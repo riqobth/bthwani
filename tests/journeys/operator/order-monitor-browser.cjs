@@ -58,9 +58,16 @@ async function verify(){
   const rows=Array.from({length:21},(_,i)=>({id:98021-i,storeId:71,storeName:'متجر المتابعة',
    status:i===0?'completed':'ready',currency:'YER',totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',
    handoverMethod:'delivery',deliverySource:'bthwani',deliveryStage:'assigned',captainId:91,paymentStatus:'held'}));
+  let refreshFailure=false,delayRefresh=false,releaseRefresh,refreshStarted;
   const route='**/operator/orders/monitor*';
-  await page.route(route,r=>{
+  await page.route(route,async r=>{
    const q=new URL(r.request().url()).searchParams;
+   if(refreshFailure&&q.get('orderId')==='98021')return r.fulfill({status:503});
+   if(delayRefresh&&q.get('orderId')==='98021'){
+    delayRefresh=false;
+    await new Promise(resolve=>{releaseRefresh=resolve;refreshStarted()});
+    return r.fulfill({json:{items:[{...rows[0],paymentStatus:'settled'}],more:false}});
+   }
    let filtered=rows.filter(x=>(!q.has('before')||x.id<Number(q.get('before')))&&
     (!q.has('orderId')||x.id===Number(q.get('orderId')))&&(!q.has('storeId')||x.storeId===Number(q.get('storeId')))&&
     (!q.has('status')||x.status===q.get('status'))&&(!q.has('stage')||q.get('stage')==='all'||x.deliveryStage===q.get('stage')));
@@ -105,7 +112,34 @@ async function verify(){
   await page.locator('.ant-drawer-open .ant-drawer-close').last().click();
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await itemsRegion.getByText('ماء الطلب',{exact:true}).waitFor();
+  const refreshDetails=page.getByRole('button',{name:'تحديث تفاصيل الطلب'});
+  refreshFailure=true;
+  await refreshDetails.click();
+  await page.getByText('تعذر تحديث الطلب. المعروض من القراءة السابقة.').waitFor();
+  assert.equal(await page.getByRole('button',{name:'عرض حساب الكابتن'}).count(),0);
+  refreshFailure=false;rows[0].paymentStatus='settled';
+  await refreshDetails.click();
+  await page.getByText('تمت التسوية',{exact:true}).waitFor();
+  rows[0].paymentStatus='held';
+  await refreshDetails.click();
+  await page.getByText('محجوز',{exact:true}).waitFor();
+  await page.locator('.ant-drawer-open .ant-drawer-close').last().click();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
+  await page.getByText('محجوز',{exact:true}).waitFor();
 
+
+  const started=new Promise(resolve=>{refreshStarted=resolve});
+  delayRefresh=true;
+  await refreshDetails.click();
+  await started;
+  await page.locator('.ant-drawer-open .ant-drawer-close').last().click();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
+  await page.getByText('محجوز',{exact:true}).waitFor();
+  const staleResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor');
+  releaseRefresh();
+  await (await staleResponse).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.getByText('تمت التسوية',{exact:true}).count(),0);
   await page.getByText('تقييم المتجر الحالي',{exact:true}).waitFor();
   await page.getByText(/من 5 · 5 تقييم/).waitFor();
   let captainReadFails=false;

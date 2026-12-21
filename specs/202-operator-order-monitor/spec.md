@@ -10,7 +10,7 @@ Commerce owns order status and Fulfillment owns delivery assignment and custody.
 - Preserve filters and pagination when opening and closing details. Failures and empty results remain distinct.
 - Verify database projection, authorization, pagination and the actual Operator journey.
 
-Details show the selected page snapshot. Refresh the list to read current state. No mutation is available in the detail drawer. Cash on delivery remains governed by Finance.
+Details initially show the selected page snapshot. Refresh the exact order from the drawer to read current state and reload its context. Failed or missing reads identify the previous snapshot and hide navigation actions until a successful read. Closing after a refresh reloads the list. No mutation is available in the detail drawer. Cash on delivery remains governed by Finance.
 
 Show the published Store rating in the drawer with a distinct unavailable state. Completed orders can open the Finance workspace filtered by order ID. Settlement remains subject to the Finance queue, confirmation, permissions and receipt recovery. The overview links expired delivery offers directly to delivery monitoring.
 

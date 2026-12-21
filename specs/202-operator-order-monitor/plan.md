@@ -12,3 +12,9 @@ A generic assignment endpoint would bypass the approved source-specific lifecycl
 - Verify against a disposable database and the Operator browser journey. Check authorization, expired offers, filtered results, paging and failed reads.
 - Status and delivery-stage indexes support filtered reads. A sparse stage filter can still require scanning many orders, particularly for unassigned deliveries. Monitor query plans and latency with production-sized synthetic data before rollout. The page limit bounds the response, not the database work.
 - Payment status currently reuses the customer order read projection. If a customer identity link is absent, the optional payment status is unavailable. A shared Commerce payment projection independent of identity remains a follow-up.
+
+## Refreshing an open detail
+
+Reuse the exact-order monitor filter and existing detail context reads. Invalidate a pending detail read when the drawer closes or the selected order changes. On failure retain the labelled previous snapshot and hide links to operational workspaces. On success reload the associated context. Refresh the list when closing a drawer after any refresh attempt.
+
+The browser journey covers failed reads, successful retry, reopening the list and a delayed response arriving after the drawer closes. No new write authority or customer data is required.

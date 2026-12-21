@@ -66,6 +66,42 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
  const [revision,setRevision]=useState(0);
+ const [detailRevision,setDetailRevision]=useState(0);
+ const [detailRefreshing,setDetailRefreshing]=useState(false);
+ const [detailError,setDetailError]=useState('');
+ const detailRequest=useRef(0);
+ const listNeedsRefresh=useRef(false);
+ function closeDetails(){
+  setSelected(null);
+  if(listNeedsRefresh.current){listNeedsRefresh.current=false;setRevision(n=>n+1)}
+ }
+ const selectedId=selected?.id;
+ useEffect(()=>{
+  void active;void selectedId;
+  setDetailRefreshing(false);setDetailError('');
+  return ()=>{detailRequest.current++};
+ },[selectedId,active]);
+ async function refreshDetails(){
+  if(selectedId===undefined||detailRefreshing)return;
+  const request=++detailRequest.current;
+  listNeedsRefresh.current=true;
+  setDetailRefreshing(true);setDetailError('');
+  try{
+   const result=await client.operatorOrderMonitor({mode:'browser'},{orderId:selectedId});
+   if(request!==detailRequest.current)return;
+   const row=result.items.find(item=>item.id===selectedId);
+   if(!row){setDetailError('لم يعد الطلب متاحًا. المعروض من القراءة السابقة. حدّث القائمة للتحقق.');return}
+   setSelected(row);setDetailRevision(n=>n+1);
+  }catch(err){
+   if(request!==detailRequest.current)return;
+   if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}
+   if(err instanceof ServiceError&&err.status===403){onForbidden();return}
+   setDetailError('تعذر تحديث الطلب. المعروض من القراءة السابقة.');
+  }finally{
+   if(request===detailRequest.current)setDetailRefreshing(false);
+  }
+ }
+
  useEffect(()=>{
   if(active)form.setFieldsValue({orderId:params.get('orderId')??'',storeId:params.get('storeId')??'',
    status:params.get('status')??undefined,stage:params.get('stage')??'all'});
@@ -74,6 +110,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
  useEffect(()=>{
   if(!active){openedLocation.current=undefined;setSelected(null);return}
   let current=true;
+  listNeedsRefresh.current=false;
   setSelected(null);setPage(null);setError('');
   if(!filters){setLoading(false);setError('مرشحات البحث غير صالحة.');return}
   setLoading(true);
@@ -137,11 +174,14 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
     <Button aria-label="تحديث" aria-busy={loading} disabled={loading} loading={loading} onClick={()=>setRevision(n=>n+1)}>تحديث</Button>
    </Space>
   </Space>
-  <Drawer title={selected?'الطلب #'+selected.id:'تفاصيل الطلب'} open={selected!==null} onClose={()=>setSelected(null)} destroyOnHidden>
+  <Drawer title={selected?'الطلب #'+selected.id:'تفاصيل الطلب'} open={selected!==null} onClose={closeDetails} destroyOnHidden>
    {selected?<Space orientation="vertical" style={{width:'100%'}}>
+    <Button aria-label="تحديث تفاصيل الطلب" loading={detailRefreshing} disabled={detailRefreshing}
+     onClick={()=>void refreshDetails()}>تحديث التفاصيل</Button>
+    {detailError?<Alert type="warning" showIcon title={detailError}/>:null}
     <Descriptions column={1} items={[
      {key:'store',label:'المتجر',children: selected.storeName+' · #'+selected.storeId},
-     {key:'rating',label:'تقييم المتجر الحالي',children:<StoreRating key={selected.storeId} client={client} id={selected.storeId}/>},
+     {key:'rating',label:'تقييم المتجر الحالي',children:<StoreRating key={selected.storeId+':'+detailRevision} client={client} id={selected.storeId}/>},
      {key:'status',label:'الحالة',children:labels[selected.status]},
      {key:'date',label:'تاريخ الإنشاء',children:date(selected.createdAt)},
      {key:'total',label:'المبلغ',children:formatMoney(selected.totalMinor,selected.currency)},
@@ -150,13 +190,13 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
-    <OrderItemsContext key={selected.id} client={client} session={session} orderId={selected.id}
+    <OrderItemsContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      currency={selected.currency} onUnauthorized={onUnauthorized}/>
-    {mode==='orders'?<OrderSupportContext key={selected.id} client={client} session={session} orderId={selected.id}
+    {!detailError&&!detailRefreshing&&mode==='orders'?<OrderSupportContext key={selected.id+':'+detailRevision} client={client} session={session} orderId={selected.id}
      onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
-    {selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}
-    {mode==='orders'&&selected.status==='completed'?<Button onClick={()=>{setSelected(null);onNavigate('ledger',selected.id)}}>مراجعة تسوية الطلب</Button>:null}
-    {mode==='orders'&&selected.handoverMethod==='delivery'?<Button onClick={()=>openDispatch(selected)}>عرض متابعة التوصيل</Button>:null}
+    {!detailError&&!detailRefreshing&&selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}
+    {!detailError&&!detailRefreshing&&mode==='orders'&&selected.status==='completed'?<Button onClick={()=>{setSelected(null);onNavigate('ledger',selected.id)}}>مراجعة تسوية الطلب</Button>:null}
+    {!detailError&&!detailRefreshing&&mode==='orders'&&selected.handoverMethod==='delivery'?<Button onClick={()=>openDispatch(selected)}>عرض متابعة التوصيل</Button>:null}
    </Space>:null}
   </Drawer>
  </Card>;
