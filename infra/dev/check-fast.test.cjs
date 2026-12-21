@@ -114,6 +114,40 @@ test('parseGoList and resolveGoPackages include direct and indirect Go consumers
   );
 });
 
+test('SQL queries, migrations, DB tests and locked-migrate avoid unrelated broadening', () => {
+  const sqlDeps = [
+    {
+      importPath: 'bthwani/internal/modules/logistics/internal/queries',
+      dir: 'internal/modules/logistics/internal/queries',
+      deps: ['context'],
+    },
+    {
+      importPath: 'bthwani/internal/modules/logistics',
+      dir: 'internal/modules/logistics',
+      deps: ['bthwani/internal/modules/logistics/internal/queries'],
+    },
+  ];
+  assert.deepEqual(
+    planChecks(['backend/internal/modules/logistics/internal/queries/query.sql'], {
+      base: 'origin/main',
+      goPackageDeps: sqlDeps,
+    }).map((s) => ({ id: s.id, args: s.args })),
+    [{ id: 'go-test', args: ['test', './internal/modules/logistics', './internal/modules/logistics/internal/queries'] }],
+  );
+  assert.deepEqual(
+    planChecks(['backend/database/tests/parcel_payload_attributes.sql'], { base: 'origin/main' }),
+    [],
+  );
+  assert.deepEqual(
+    planChecks(['backend/database/migrations/00200_parcel_payload_attributes.sql'], { base: 'origin/main' }),
+    [],
+  );
+  assert.deepEqual(
+    planChecks(['tools/locked-migrate/verify.py'], { base: 'origin/main' }),
+    [],
+  );
+});
+
 test('docs-only changes run only docs checks', () => {
   const steps = planChecks(['docs/DEVELOPMENT.md', 'specs/054-store-delivery-sources/tasks.md'], { base: 'origin/main' });
   assert.deepEqual(

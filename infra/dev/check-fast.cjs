@@ -120,10 +120,16 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
   if (!packageDeps?.length) return ['./...'];
   const changedDirs = new Set();
   for (const file of backendGoFiles) {
-    if (!file.endsWith('.go')) {
-      return ['./...'];
+    if (file.endsWith('.go')) {
+      changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
+      continue;
     }
-    changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
+    const moduleSqlMatch = file.match(/^backend\/(internal\/modules\/[^/]+)\/internal\/queries\/[^/]+\.sql$/);
+    if (moduleSqlMatch) {
+      changedDirs.add(`${moduleSqlMatch[1]}/internal/queries`);
+      continue;
+    }
+    return ['./...'];
   }
   const directImports = new Set(
     packageDeps
@@ -182,8 +188,17 @@ function planChecks(files, options = {}) {
     ];
   }
 
+  const moduleSqlFile = (file) =>
+    /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file);
+  const dbMigrationFile = (file) =>
+    /^backend\/database\/migrations\/[^/]+\.sql$/.test(file);
+  const dbTestFile = (file) =>
+    /^backend\/database\/tests\/[^/]+\.sql$/.test(file);
+  const lockedMigrateFile = (file) =>
+    /^tools\/locked-migrate\//.test(file);
   const docsFile = (file) =>
-    /^(?:docs|tools)\//.test(file) ||
+    /^docs\//.test(file) ||
+    (/^tools\//.test(file) && !lockedMigrateFile(file)) ||
     /^specs\/.+\.md$/.test(file) ||
     file === 'README.md' ||
     file === 'AGENTS.md' ||
@@ -213,14 +228,18 @@ function planChecks(files, options = {}) {
     file === 'backend/contracts/http/openapi.json';
   const backendGoFile = (file) =>
     /^backend\/.*\.go$/.test(file) ||
+    moduleSqlFile(file) ||
     file === 'backend/go.mod' ||
     file === 'backend/go.sum' ||
-    /^backend\/database\/(?:queries|migrations)\//.test(file) ||
+    /^backend\/database\/queries\//.test(file) ||
     file === 'backend/contracts/http/openapi.json';
 
   const unknownChanged = files.some(
     (file) =>
       !docsFile(file) &&
+      !lockedMigrateFile(file) &&
+      !dbMigrationFile(file) &&
+      !dbTestFile(file) &&
       !gatewayFile(file) &&
       !devPythonFile(file) &&
       !workspaceFile(file) &&

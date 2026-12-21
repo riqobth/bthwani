@@ -122,7 +122,7 @@ def cacheable_sqlc_config(base):
 def sqlc_inputs(base, executable):
     base = Path(base)
     paths = [base / "sqlc.yaml", *query_sources(base),
-             *(p for p in (base / "database").rglob("*") if p.is_file())]
+             *(p for p in (base / "database/migrations").glob("*.sql") if p.is_file())]
     return digest_files([
         *((p.relative_to(base).as_posix(), p) for p in paths),
         ("@sqlc", Path(executable)),
