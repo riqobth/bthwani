@@ -179,14 +179,21 @@ data and consumers. Correct the cause at its owner. Do not conceal structural
 defects with accumulated patches, contradictory rules, duplicate engines,
 suppressed checks or weakened assertions.
 
-Do not add dependent behavior on top of a proven structural defect. If the
-existing structure prevents a correct solution, first rebuild the affected
-responsibility at its canonical owner. Record the evidence, affected scope and
-replacement decision in the owning issue. Migrate valid behavior and data,
-verify consumer compatibility and recovery, then remove superseded paths.
-Preserve independent domain rules and working behavior. Do not perform
-destructive data operations or discard others' work without applicable
-authorization. Continue independent work if correction is blocked.
+Do not add dependent behavior on top of a proven structural defect. For a
+material defect, reproduce or substantiate it and identify the root cause,
+responsibility owner, affected contracts, data and consumers. Compare the
+current BTHWANI implementation with Fleetbase and qualified alternatives under
+[reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption). Record
+the decision and evidence in the owning issue. Reuse valid comparisons.
+
+If structure prevents a correct solution, rebuild the affected responsibility
+at its canonical owner before adding dependent behavior. Migrate valid data
+and behavior, verify consumer compatibility and recovery, then remove
+superseded paths and unnecessary layers. Preserve independent domain rules.
+Verify the integrated journey across affected applications and record the
+result at the owning issue. Keep acceptance open for unresolved gaps.
+Do not perform destructive data operations or discard others' work without
+applicable authorization. Continue independent work if correction is blocked.
 
 Verify regression at the owner and affected consumers. Add checks that detect
 recurrence where feasible. Temporary containment requires a recorded cause,

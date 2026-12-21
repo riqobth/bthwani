@@ -12,6 +12,9 @@ Preserve distinct domain rules and valid data. Verify affected consumers and rec
 retiring the old path. A necessary transition layer must have an owner, a
 documented compatibility need and a removal condition. Follow the
 [structural correction procedure](DEVELOPMENT.md#defects-evidence-and-continuous-improvement).
+Choose the replacement against the actual BTHWANI behavior, Fleetbase and
+qualified alternatives. Keep one authority for each responsibility and verify
+the affected journey before declaring the replacement complete.
 
 Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one Go module, one transactional SQL database and minimal runnable processes initially (API; worker only when required). This is a qualified starting direction, not a mandate to rewrite external components or to implement every domain up front. No mandatory microservices, DB-per-domain, parallel runtime, global abstraction, mass reference import or scaffolding. Separate processes only for proven responsibility, security, lifecycle or scale benefit.
 
