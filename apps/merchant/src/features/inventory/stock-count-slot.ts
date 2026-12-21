@@ -1,30 +1,30 @@
-import {validStockCountInput,type StockCountInput} from '@bthwani/api-client';
-import type {StockTransferStorage} from './stock-transfer-slot';
+import { validStockCountInput, type StockCountInput } from '@bthwani/api-client';
+import { createCommandSlot } from '../command-slot';
+import type { StockTransferStorage } from './stock-transfer-slot';
 
-type Pending={storeId:number;itemId:number;input:StockCountInput};
-function valid(value:Pending):boolean{
- return !!value&&typeof value==='object'&&Object.keys(value).length===3&&
-  Number.isSafeInteger(value.storeId)&&value.storeId>0&&Number.isSafeInteger(value.itemId)&&value.itemId>0&&
-  validStockCountInput(value.input);
+type Pending = { storeId: number; itemId: number; input: StockCountInput };
+function isPending(value: unknown, stockId: string): value is Pending {
+  const v = value as Pending;
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    Object.keys(v).length === 3 &&
+    Number.isSafeInteger(v.storeId) &&
+    v.storeId > 0 &&
+    Number.isSafeInteger(v.itemId) &&
+    v.itemId > 0 &&
+    validStockCountInput(v.input) &&
+    v.input.stockId === stockId
+  );
 }
-export function stockCountSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string){
- const root='bthwani.merchant.stock-count.v1.';
- const key=environment?`${root}native.${environment}.${scope}.${stockId}`:`${root}${scope}.${stockId}`;
- function read():Pending|'unavailable'|null{
-  try{
-   const raw=storage.read(key);
-   if(!raw)return null;
-   const value=JSON.parse(raw) as Pending;
-   return valid(value)&&value.input.stockId===stockId?value:'unavailable';
-  }catch{return 'unavailable'}
- }
- function write(value:Pending){
-  try{if(!valid(value)||value.input.stockId!==stockId)return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
- }
- function remove(requestId:string){
-  const saved=read();
-  if(!saved||saved==='unavailable'||saved.input.requestId!==requestId)return;
-  try{storage.clear(key)}catch{}
- }
- return {read,write,remove};
+export function stockCountSlot(scope: string, stockId: string, storage: StockTransferStorage, environment?: string) {
+  return createCommandSlot<Pending>({
+    prefix: 'bthwani.merchant.stock-count.v1.',
+    scope,
+    entityKey: stockId,
+    storage,
+    environment,
+    validate: (v): v is Pending => isPending(v, stockId),
+    requestId: (v) => v.input.requestId,
+  });
 }

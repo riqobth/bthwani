@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {ServiceError,validBundlePublicationCommand,isNonNilUuid,type BundlePublication,type BundlePublicationCommand} from '@bthwani/api-client';
 import {Banner,Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {createCommandSlot} from '../command-slot';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
@@ -17,14 +18,18 @@ function publicationSlot(access:GTINAccess){
  const scope=access.client.context(access.session);
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
  try{
-  const env=Platform.OS==='web'?'':nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const env=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
   const storage=Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage;
-  const key=`bthwani.merchant.bundle-publication.v1.${env?`native.${env}.`:''}${scope}.${access.storeId}`;
-  const read=():Pending|'unavailable'|null=>{
-   try{const raw=storage.read(key);if(!raw)return null;const p:unknown=JSON.parse(raw);return valid(p)?p:'unavailable'}catch{return 'unavailable'}
-  };
-  return {read,write:(p:Pending)=>{try{if(read()!==null||!valid(p))return false;storage.write(key,JSON.stringify(p));return true}catch{return false}},
-   remove:(id:string)=>{const p=read();if(p&&p!=='unavailable'&&p.command.requestId===id){try{storage.clear(key)}catch{}}}};
+  return createCommandSlot<Pending>({
+   prefix:'bthwani.merchant.bundle-publication.v1.',
+   scope,
+   entityKey:access.storeId,
+   storage,
+   environment:env,
+   validate:valid,
+   requestId:p=>p.command.requestId,
+   requireEmpty:true,
+  });
  }catch{return null}
 }
 export function BundlePublicationControl({access,recipeId,onSelect}:{access:GTINAccess;recipeId:string|null;onSelect:(id:string|null)=>void}){

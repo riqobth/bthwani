@@ -2,6 +2,7 @@ import {useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {parseIntegerInput,ServiceError,validBundleAssemblyInput,type BundleAssemblyInput,type BundleRecipe,type CatalogItem} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {createCommandSlot} from '../command-slot';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
@@ -12,14 +13,18 @@ function assemblySlot(access:GTINAccess){
  const scope=access.client.context(access.session);
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
  try{
-  const env=Platform.OS==='web'?'':nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const env=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
   const storage=Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage;
-  const key='bthwani.merchant.bundle-assembly.v1.'+(env?'native.'+env+'.':'')+scope+'.'+access.storeId;
-  const read=():BundleAssemblyInput|'unavailable'|null=>{
-   try{const raw=storage.read(key);if(!raw)return null;const value:unknown=JSON.parse(raw);return validBundleAssemblyInput(value)?value:'unavailable'}catch{return 'unavailable'}
-  };
-  return {read,write:(v:BundleAssemblyInput)=>{try{if(read()!==null||!validBundleAssemblyInput(v))return false;storage.write(key,JSON.stringify(v));return true}catch{return false}},
-   remove:(id:string)=>{const v=read();if(v&&v!=='unavailable'&&v.requestId===id){try{storage.clear(key)}catch{}}}};
+  return createCommandSlot<BundleAssemblyInput>({
+   prefix:'bthwani.merchant.bundle-assembly.v1.',
+   scope,
+   entityKey:access.storeId,
+   storage,
+   environment:env,
+   validate:validBundleAssemblyInput,
+   requestId:v=>v.requestId,
+   requireEmpty:true,
+  });
  }catch{return null}
 }
 export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{access:GTINAccess;items:CatalogItem[];recipe:BundleRecipe|null;onClose:()=>void;onChanged:()=>Promise<void>}){

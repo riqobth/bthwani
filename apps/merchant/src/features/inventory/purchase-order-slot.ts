@@ -1,4 +1,5 @@
 import {validRejectionInput,validPurchaseOrderInput,validStockReceiptInput,validPurchaseLotInput,validSupplierInput,type PurchaseOrderInput,type StockReceiptInput,type SupplierInput} from '@bthwani/api-client';
+import { createCommandSlot } from '../command-slot';
 import type {StockTransferStorage} from './stock-transfer-slot';
 export type SupplierStatusCommand={requestId:string;supplierId:string;revision:string;active:boolean};
 export type PurchaseCommand={storeId:number;itemId:number;stockId:string}&(
@@ -21,23 +22,13 @@ function valid(v:PurchaseCommand):boolean{
  return false;
 }
 export function purchaseOrderSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string){
- const root='bthwani.merchant.purchase-order.v1.';
- const key=environment?`${root}native.${environment}.${scope}.${stockId}`:`${root}${scope}.${stockId}`;
- function read():PurchaseCommand|'unavailable'|null{
-  try{
-   const raw=storage.read(key);
-   if(!raw)return null;
-   const value=JSON.parse(raw) as PurchaseCommand;
-   return valid(value)&&value.stockId===stockId?value:'unavailable';
-  }catch{return 'unavailable'}
- }
- function write(value:PurchaseCommand){
-  try{if(!valid(value)||value.stockId!==stockId)return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
- }
- function remove(request:string){
-  const saved=read();
-  if(!saved||saved==='unavailable'||saved.input.requestId!==request)return;
-  try{storage.clear(key)}catch{}
- }
- return {read,write,remove};
+ return createCommandSlot<PurchaseCommand>({
+  prefix:'bthwani.merchant.purchase-order.v1.',
+  scope,
+  entityKey:stockId,
+  storage,
+  environment,
+  validate:(v):v is PurchaseCommand=>valid(v as PurchaseCommand)&&(v as PurchaseCommand).stockId===stockId,
+  requestId:v=>v.input.requestId,
+ });
 }
