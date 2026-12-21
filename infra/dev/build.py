@@ -119,16 +119,26 @@ def cacheable_sqlc_config(base):
     return blocks[0] == "" and len(blocks) == len(expected) + 1 and set(blocks[1:]) == expected
 
 
+def tool_fingerprint(path):
+    """Identify a tool binary by path, size and mtime_ns without hashing megabytes on every save."""
+    p = Path(path)
+    if p.is_file():
+        st = p.stat()
+        return f"{st.st_size}:{st.st_mtime_ns}".encode("utf-8")
+    return str(path).encode("utf-8")
+
+
 def sqlc_inputs(base, executable):
     base = Path(base)
     paths = [base / "sqlc.yaml", *query_sources(base),
              *(p for p in (base / "database/migrations").glob("*.sql") if p.is_file())]
-    return digest_files([
+    digest = hashlib.sha256(digest_files([
         *((p.relative_to(base).as_posix(), p) for p in paths),
-        ("@sqlc", Path(executable)),
         ("@build.py", Path(__file__)),
         ("@sql_sources.py", Path(__file__).with_name("sql_sources.py")),
-    ])
+    ]).encode("utf-8"))
+    digest.update(b"@sqlc\0" + tool_fingerprint(executable))
+    return digest.hexdigest()
 
 
 def sqlc_evidence(base, inputs):
@@ -158,12 +168,7 @@ def openapi_inputs(base, oapi_bin, ts_bin):
     ]
     digest.update(digest_files(paths).encode("utf-8"))
     for label, tool in (("@oapi", oapi_bin), ("@ts_openapi", ts_bin)):
-        digest.update(label.encode("utf-8") + b"\0")
-        p = Path(tool)
-        if p.is_file():
-            digest.update(hashlib.sha256(p.read_bytes()).digest())
-        else:
-            digest.update(tool.encode("utf-8"))
+        digest.update(label.encode("utf-8") + b"\0" + tool_fingerprint(tool))
     return digest.hexdigest()
 
 
@@ -197,7 +202,7 @@ def generate():
         previous = sqlc_evidence(Path("."), inputs)
         reuse_sqlc = cacheable and previous is not None and previous == recorded_evidence(record)
         if not reuse_sqlc:
-            shutil.copytree("database", stage / "database")
+            shutil.copytree("database/migrations", stage / "database/migrations")
             for query in queries:
                 (stage / query.parent).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(query, stage / query)
@@ -219,6 +224,10 @@ def generate():
             subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
             outputs[stage / server.name] = server
             outputs[stage / client.name] = client
+        if reuse_sqlc and reuse_openapi:
+            print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
+            print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
+            return
         if check_schema() != (state / "applied").read_bytes():
             raise SystemExit("Schema changed. Run ./dev live up before activation.")
         if sqlc_inputs(Path("."), sqlc) != inputs:

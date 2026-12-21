@@ -14,6 +14,7 @@ const LINTABLE_EXT = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|css)$/i;
 const LINT_EXCLUDED = [
   /^(?:.*\/)?(?:dist|coverage)\//,
   /^packages\/api-client\/src\/generated\//,
+  /^backend\/contracts\/http\/openapi\.json$/,
   /^pnpm-lock\.yaml$/,
   /^infra\/dev\/migrations\.sha256$/,
 ];
@@ -193,7 +194,13 @@ function planChecks(files, options = {}) {
   const dbMigrationFile = (file) =>
     /^backend\/database\/migrations\/[^/]+\.sql$/.test(file);
   const dbTestFile = (file) =>
-    /^backend\/database\/tests\/[^/]+\.sql$/.test(file);
+    /^backend\/database\/(?:tests|benchmarks)\//.test(file) ||
+    file === 'infra/dev/delivery-demo.sql';
+  const liveMetaFile = (file) =>
+    file === 'backend/.air.toml' ||
+    file === 'backend/sqlc.yaml' ||
+    file === 'infra/dev/migrations.sha256' ||
+    file === 'infra/dev/client-tests.json';
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
   const docsFile = (file) =>
@@ -240,6 +247,7 @@ function planChecks(files, options = {}) {
       !lockedMigrateFile(file) &&
       !dbMigrationFile(file) &&
       !dbTestFile(file) &&
+      !liveMetaFile(file) &&
       !gatewayFile(file) &&
       !devPythonFile(file) &&
       !workspaceFile(file) &&
