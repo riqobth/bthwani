@@ -56,16 +56,43 @@ const assert=require('node:assert/strict');
      const refresh=page.getByRole('button',{name:'تحديث القائمة',exact:true});
      await refresh.click();
      await intercepted;
+     const events=[];
+     const relevant=r=>['/self-service/logout/browser','/self-service/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
+     const request=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'request'])};
+     const response=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,r.status()])};
+     const failed=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'failed'])};
+     page.on('request',request);page.on('response',response);page.on('requestfailed',failed);
+     // The provider commits logout but its reply is lost. The client must
+     // establish revocation by identity readback without replaying the command.
+     let logoutWrites=0;
+     const logoutCommand=u=>u.origin===url&&u.pathname==='/self-service/logout';
+     const loseLogoutReply=async route=>{
+      logoutWrites++;
+      const result=await route.fetch({maxRedirects:0});
+      assert.ok(result.ok()||(result.status()>=300&&result.status()<400));
+      await route.abort();
+     };
+     await page.route(logoutCommand,loseLogoutReply);
      try{
       await operatorLogout(page);
       await page.getByLabel('البريد الإلكتروني').waitFor();
+      assert.equal(logoutWrites,1,'provider logout must not be replayed');
+      assert.equal((await page.request.get(url+'/sessions/whoami')).status(),401);
       const late=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/store-submissions'&&r.status()===200);
       release();
       await (await late).finished();
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.ok(await page.getByLabel('البريد الإلكتروني').isVisible(),'a delayed authorized read cannot restore the Operator after logout');
       assert.equal(await page.getByRole('button',{name:'ملف المشغل',exact:true}).count(),0);
-     }finally{release();await page.unroute(queue,delay)}
+     }catch(error){
+      console.error('Operator logout boundary',JSON.stringify(events),
+       'retry-warning',await page.getByText('تعذر إنهاء الجلسة حاليًا.',{exact:true}).isVisible(),
+       'profile-visible',await page.getByRole('button',{name:'ملف المشغل',exact:true}).isVisible());
+      throw error;
+     }finally{
+      page.off('request',request);page.off('response',response);page.off('requestfailed',failed);
+      release();await page.unroute(queue,delay);await page.unroute(logoutCommand,loseLogoutReply);
+     }
      return;
     }
     if(app==='merchant'){

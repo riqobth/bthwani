@@ -103,6 +103,40 @@ test('session transport rejects wrong mode and invalid credentials before networ
   assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
+test('browser logout proves provider revocation, including a lost committed response',async()=>{
+ try{
+  for(const lost of [false,true]){
+   const seen=[];
+   global.fetch=async (input,init)=>{
+    const url=new URL(typeof input==='string'?input:input.url);
+    seen.push(url.pathname);
+    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'http://127.0.0.1:1/self-service/logout?token=test'}),{status:200});
+    if(url.pathname==='/self-service/logout'){
+     if(lost)throw new TypeError('lost response');
+     return new Response(null,{status:204});
+    }
+    assert.equal(url.pathname,'/sessions/whoami');
+    assert.equal(init.cache,'no-store');
+    return new Response(null,{status:401});
+   };
+   await client('browser').logout(browser);
+   assert.deepEqual(seen,['/self-service/logout/browser','/self-service/logout','/sessions/whoami']);
+  }
+  for(const status of [200,503]){
+   const seen=[];
+   global.fetch=async input=>{
+    const url=new URL(typeof input==='string'?input:input.url);
+    seen.push(url.pathname);
+    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'https://foreign.invalid/self-service/logout?token=test'}),{status:200});
+    assert.equal(url.pathname,'/sessions/whoami');
+    return new Response(null,{status});
+   };
+   await assert.rejects(client('browser').logout(browser),rejected(503));
+   assert.deepEqual(seen,['/self-service/logout/browser','/sessions/whoami']);
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('authorized API requests disallow automatic redirects',async()=>{
  try{
   for(const s of [native,browser]){
