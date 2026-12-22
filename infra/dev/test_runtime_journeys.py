@@ -28,6 +28,8 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_location_revocation_selects_tracking_journey(self):
         for path in ("backend/database/migrations/00204_location_session_revocation.sql",
+                     "backend/database/migrations/00205_location_revocation_bound.sql",
+                     "backend/database/tests/location_revocation_bound.sql",
                      "backend/database/tests/location_session_revocation.sql",
                      "apps/captain/src/features/delivery/stop-location.ts"):
             self.assertIn("live-location", select([path]))

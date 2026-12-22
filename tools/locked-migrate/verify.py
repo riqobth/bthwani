@@ -1460,6 +1460,13 @@ try:
             location=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if location.returncode: print("Location revocation fixture:",location.stderr[-1600:],flush=True)
         check("Delayed starts and stale stops cannot restore or erase another session",location.returncode==0)
+        result=finish(start(migrations,205))
+        if result[0]: print("Location bound migration diagnostic",result[2][-2000:],flush=True)
+        check("v205 bounds location revocations",result[0]==0 and version()=="205")
+        with (SOURCE.parent/"tests/location_revocation_bound.sql").open() as fixture:
+            bound=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if bound.returncode: print("Location bound fixture:",bound.stderr[-1600:],flush=True)
+        check("Location revocation limit fails closed without clearing a successor",bound.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)

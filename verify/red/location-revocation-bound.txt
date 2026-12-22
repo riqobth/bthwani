@@ -1,0 +1,4 @@
+FAIL  location-revocation-bound. Seeded removal failed PostgreSQL assertion (exit 3)
+Command: python3 -B tools/locked-migrate/verify-location-bound.py --mutate
+The disposable migration copy replaced the three 128-record comparisons with
+999999. PostgreSQL rejected the fixture's expected bounded behavior.
