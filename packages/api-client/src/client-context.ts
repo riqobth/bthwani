@@ -44,14 +44,17 @@ export function createClientContext(
     if (s.mode !== mode || (s.mode === "native" && !validToken(s.token)))
       throw new ServiceError(401);
   }
+  const contexts = new WeakMap<Session, string>();
   const headers = (s: Session) => {
     requireSession(s);
-    return s.mode === "native" ? { "X-Session-Token": s.token } : {};
-  };
-  const contexts = new WeakMap<Session, string>();
-  function writeHeaders(s: Session) {
     const scope = contexts.get(s);
-    return { ...headers(s), ...(scope ? { "X-Merchant-Context": scope } : {}) };
+    return {
+      ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}),
+      ...(scope ? { "X-Merchant-Context": scope } : {}),
+    };
+  };
+  function writeHeaders(s: Session) {
+    return headers(s);
   }
   function customerOrderHeaders(s: Session) {
     return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1" };

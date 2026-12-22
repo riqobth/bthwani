@@ -16,6 +16,32 @@ function fixture(body,status=200){
 }
 function client(mode){return merchantClient('http://127.0.0.1:1','http://127.0.0.1:1',mode)}
 function rejected(status){return e=>e instanceof ServiceError&&e.status===status}
+test('bound sessions send their identity scope on reads after a browser account change',async()=>{
+ const api=client('browser');
+ const session={mode:'browser'};
+ const scopeA='a'.repeat(64),scopeB='b'.repeat(64);
+ let scope=scopeA;
+ const calls=[];
+ global.fetch=async request=>{
+  calls.push(request);
+  const expected=request.headers.get('X-Merchant-Context');
+  if(expected&&expected!==scope)return Response.json({code:'forbidden'},{status:403});
+  const data=new URL(request.url).pathname==='/stores'?[valid]:valid;
+  return Response.json(data,{headers:{'X-Merchant-Context':scope}});
+ };
+ try{
+  await api.list(session);
+  assert.deepEqual(await api.detail(session,7),valid);
+  assert.equal(calls[1].headers.get('X-Merchant-Context'),scopeA);
+  scope=scopeB;
+  await assert.rejects(api.detail(session,7),rejected(403));
+  await assert.rejects(api.list(session),rejected(403));
+  const fresh={mode:'browser'};
+  assert.deepEqual(await api.list(fresh),[valid]);
+  assert.deepEqual(await api.detail(fresh,7),valid);
+  assert.equal(calls.at(-1).headers.get('X-Merchant-Context'),scopeB);
+ }finally{global.fetch=originalFetch}
+});
 test('list enforces runtime contract in both session modes',async t=>{
  try{
   for(const s of [native,browser]){
