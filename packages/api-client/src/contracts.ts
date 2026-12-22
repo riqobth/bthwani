@@ -47,6 +47,7 @@ export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
 export type SyntheticWalletChangeInput=components['schemas']['SyntheticWalletChangeInput'];
 export type SyntheticWalletChangeReview=components['schemas']['SyntheticWalletChangeReview'];
 export type SyntheticWalletChangeReceipt=components['schemas']['SyntheticWalletChangeReceipt'];
+export type SyntheticMerchantWalletChangeReceipt=components['schemas']['SyntheticMerchantWalletChangeReceipt'];
 export type SyntheticProvider=components['schemas']['SyntheticProvider'];
 export type SyntheticTopupInput=components['schemas']['SyntheticTopupInput'];
 export type SyntheticTopupReceipt=components['schemas']['SyntheticTopupReceipt'];

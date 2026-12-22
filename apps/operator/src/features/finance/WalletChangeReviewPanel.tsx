@@ -4,7 +4,7 @@ import {isNonNilUuid,ServiceError,type productClient,type Session} from '@bthwan
 
 type Client=ReturnType<typeof productClient>;
 type Receipt=Awaited<ReturnType<Client['operatorWalletChanges']>>[number];
-type Props={client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
+type Props={client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;walletOwner?:'customer'|'merchant'|'captain'};
 type Intent={requestId:string;decision:'approve'|'reject';reason:string};
 const statusLabels:Record<Receipt['status'],string>={pending:'بانتظار المراجعة',approved:'معتمد',rejected:'مرفوض'};
 const hasControlCharacters=(value:string)=>Array.from(value).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127);
@@ -20,7 +20,7 @@ function readIntent(key:string):Intent|undefined{
 }
 
 export function WalletChangeReviewPanel(props:Props){
- const {client,session,onUnauthorized,onForbidden}=props;
+ const {client,session,onUnauthorized,onForbidden,walletOwner:role='customer'}=props;
  const [verified,setVerified]=useState<{client:Client;session:Session;scope:string;personId:number}>();
  const [error,setError]=useState('');
  const [attempt,setAttempt]=useState(0);
@@ -44,11 +44,11 @@ export function WalletChangeReviewPanel(props:Props){
   return error?<Alert type="warning" title={error} action={<Button onClick={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>}/>
    :<Alert type="info" title="جارٍ التحقق من الحساب…"/>;
  }
- return <ReviewQueue key={verified.scope} {...props} scope={verified.scope} personId={verified.personId}/>;
+ return <ReviewQueue key={`${verified.scope}:${role}`} {...props} scope={verified.scope} personId={verified.personId}/>;
 }
 
-function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{personId:number;scope:string}){
- const storageKey=`bthwani:operator-wallet-review:v1:${scope}`;
+function ReviewQueue({client,session,onUnauthorized,personId,scope,walletOwner:role='customer'}:Props&{personId:number;scope:string}){
+ const storageKey=`bthwani:operator-wallet-review:v1:${scope}${role==='customer'?'':`:${role}`}`;
  const [rows,setRows]=useState<Receipt[]>();
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
@@ -69,7 +69,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
   const id=++sequence.current;
   setLoading(true);setError('');setRows(undefined);setAuthorized(false);
   try{
-   const result=await client.operatorWalletChanges(session);
+   const result=await (role==='merchant'?client.operatorMerchantWalletChanges(session):role==='captain'?client.operatorCaptainWalletChanges(session):client.operatorWalletChanges(session));
    if(sequence.current===id){setRows(result);setAuthorized(true);return result;}
   }catch(cause){
    if(sequence.current!==id)return;
@@ -88,7 +88,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
   const generation=sequence.current;
   setChecking(true);setRecovered(undefined);
   try{
-   const result=await client.operatorWalletChange(session,command.requestId);
+   const result=await (role==='merchant'?client.operatorMerchantWalletChange(session,command.requestId):role==='captain'?client.operatorCaptainWalletChange(session,command.requestId):client.operatorWalletChange(session,command.requestId));
    if(sequence.current!==generation)return;
    setRecovered(result);
    if(result.status!=='pending'){
@@ -150,7 +150,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
    sessionStorage.setItem(storageKey,JSON.stringify(command));
    setIntent(command);
    reviewAttempted=true;
-   const result=await client.reviewWalletChange(session,command);
+   const result=await (role==='merchant'?client.reviewMerchantWalletChange(session,command):role==='captain'?client.reviewCaptainWalletChange(session,command):client.reviewWalletChange(session,command));
    if(sequence.current!==generation)return;
    setRows(current=>current?.map(row=>row.requestId===requestId?result:row));
    setRecovered(result);
@@ -183,7 +183,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
   setNotice('أُزيل القرار المحفوظ. راجع الطلب قبل تسجيل قرار جديد.');
   void refreshQueue();
  }
- return <Card title="مراجعة تغيير محافظ العملاء التجريبية">
+ return <Card title={role==='merchant'?'مراجعة تغيير محافظ التجار التجريبية':role==='captain'?'مراجعة تغيير محافظ الكباتن التجريبية':'مراجعة تغيير محافظ العملاء التجريبية'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text type="secondary">تحقق من ملكية المحفظة الجديدة عبر المزود قبل اعتماد التغيير. تبقى المحفظة الحالية معتمدة حتى اكتمال المراجعة.</Typography.Text>
    <Button disabled={loading||writing||checking} onClick={()=>{setSelected(undefined);setNotice('');void refreshQueue();}}>تحديث الطلبات</Button>
@@ -200,7 +200,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
     <Typography.Text>{intent.decision==='approve'?'اعتماد':'رفض'} · {intent.reason}</Typography.Text>
     {recovered?.status==='pending'&&<>
      {intent.decision==='approve'&&<Checkbox checked={verified} disabled={writing||checking} onChange={e=>setVerified(e.target.checked)}>
-      تحققت من ملكية العميل للمحفظة لدى المزود
+      {role==='merchant'?'تحققت من ملكية التاجر للمحفظة لدى المزود':role==='captain'?'تحققت من ملكية الكابتن للمحفظة لدى المزود':'تحققت من ملكية العميل للمحفظة لدى المزود'}
      </Checkbox>}
      <Button type="primary" disabled={writing||checking||(intent.decision==='approve'&&!verified)}
       onClick={()=>void submit(intent)}>إعادة القرار نفسه</Button>
@@ -211,7 +211,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
    {loading&&<Typography.Text role="status">جارٍ تحميل الطلبات…</Typography.Text>}
    {rows?.length===0&&<Typography.Text type="secondary">لا توجد طلبات تغيير للعرض.</Typography.Text>}
    {rows?.map(row=><section key={row.requestId} aria-label={`طلب تغيير ${row.requestId}`}>
-    <Typography.Title level={5}>طلب الشخص رقم {row.personId}</Typography.Title>
+    <Typography.Title level={5}>{role==='merchant'&&'merchantId' in row?`طلب التاجر رقم ${String(row.merchantId)}`:role==='captain'?`طلب الكابتن رقم ${row.personId}`:`طلب الشخص رقم ${row.personId}`}</Typography.Title>
     <Tag color={row.status==='approved'?'success':row.status==='rejected'?'error':'warning'}>{statusLabels[row.status]}</Tag>
     <Descriptions size="small" column={1} items={[
      {key:'request',label:'مرجع الطلب',children:<span dir="ltr">{row.requestId}</span>},
@@ -236,7 +236,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope}:Props&{perso
      </Form.Item>
      {decision==='approve'&&<Form.Item>
       <Checkbox checked={verified} disabled={writing} onChange={e=>setVerified(e.target.checked)}>
-       تحققت من ملكية العميل للمحفظة لدى المزود
+       {role==='merchant'?'تحققت من ملكية التاجر للمحفظة لدى المزود':role==='captain'?'تحققت من ملكية الكابتن للمحفظة لدى المزود':'تحققت من ملكية العميل للمحفظة لدى المزود'}
       </Checkbox>
      </Form.Item>}
      <Space wrap>

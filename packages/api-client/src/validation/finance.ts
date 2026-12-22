@@ -1,6 +1,7 @@
 import { ServiceError } from '../service-error';
 import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
+import type { SyntheticMerchantWalletChangeReceipt } from '../contracts';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
@@ -295,4 +296,10 @@ export function parseSyntheticWalletChange(value:unknown, requestId?:string):Syn
    (value.status==='approved' ? !storeId(value.version)||value.version!==value.expectedVersion+1 : value.version!==null)))
   throw new ServiceError(503);
  return value as SyntheticWalletChangeReceipt;
+}
+
+export function parseSyntheticMerchantWalletChange(value:unknown,requestId?:string):SyntheticMerchantWalletChangeReceipt {
+ if(!record(value)||Array.isArray(value)||!storeId(value.merchantId))throw new ServiceError(503);
+ const {merchantId,...receipt}=value;
+ return {...parseSyntheticWalletChange(receipt,requestId),merchantId};
 }

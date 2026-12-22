@@ -46,6 +46,33 @@ func (q *Queries) AuthorizeSyntheticWalletReviewer(ctx context.Context, subject 
 	return authorized, err
 }
 
+const captainSyntheticWalletChange = `-- name: CaptainSyntheticWalletChange :one
+SELECT finance.captain_synthetic_wallet_change($1::uuid,$2::uuid)::jsonb AS receipt
+`
+
+type CaptainSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) CaptainSyntheticWalletChange(ctx context.Context, arg CaptainSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainSyntheticWalletChange, arg.Subject, arg.RequestID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const captainSyntheticWalletChanges = `-- name: CaptainSyntheticWalletChanges :one
+SELECT finance.captain_synthetic_wallet_changes($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) CaptainSyntheticWalletChanges(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainSyntheticWalletChanges, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
+}
+
 const consentMerchantAgreementVersion = `-- name: ConsentMerchantAgreementVersion :one
 SELECT finance.consent_merchant_agreement_version($1::uuid,$2::bigint,$3::uuid)::uuid AS evidence_ref
 `
@@ -184,6 +211,17 @@ func (q *Queries) ListCaptainCodCustody(ctx context.Context, subject pgtype.UUID
 	return result, err
 }
 
+const listCaptainSyntheticWalletChanges = `-- name: ListCaptainSyntheticWalletChanges :one
+SELECT finance.list_captain_synthetic_wallet_changes($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) ListCaptainSyntheticWalletChanges(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainSyntheticWalletChanges, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
+}
+
 const listCustomerWallets = `-- name: ListCustomerWallets :many
 SELECT account_id, currency, balance_minor
 FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency
@@ -229,6 +267,17 @@ func (q *Queries) ListMerchantAgreementVersions(ctx context.Context, arg ListMer
 	var versions []byte
 	err := row.Scan(&versions)
 	return versions, err
+}
+
+const listMerchantSyntheticWalletChanges = `-- name: ListMerchantSyntheticWalletChanges :one
+SELECT finance.list_merchant_synthetic_wallet_changes($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) ListMerchantSyntheticWalletChanges(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listMerchantSyntheticWalletChanges, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
 }
 
 const listMerchantWallets = `-- name: ListMerchantWallets :many
@@ -414,6 +463,49 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 	return items, nil
 }
 
+const merchantSyntheticWalletChange = `-- name: MerchantSyntheticWalletChange :one
+SELECT finance.merchant_synthetic_wallet_change($1::uuid,$2::uuid)::jsonb AS receipt
+`
+
+type MerchantSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) MerchantSyntheticWalletChange(ctx context.Context, arg MerchantSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantSyntheticWalletChange, arg.Subject, arg.RequestID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const merchantSyntheticWalletChanges = `-- name: MerchantSyntheticWalletChanges :one
+SELECT finance.merchant_synthetic_wallet_changes($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) MerchantSyntheticWalletChanges(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantSyntheticWalletChanges, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
+}
+
+const operatorCaptainSyntheticWalletChange = `-- name: OperatorCaptainSyntheticWalletChange :one
+SELECT finance.operator_captain_synthetic_wallet_change($1::uuid,$2::uuid)::jsonb AS receipt
+`
+
+type OperatorCaptainSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) OperatorCaptainSyntheticWalletChange(ctx context.Context, arg OperatorCaptainSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorCaptainSyntheticWalletChange, arg.Subject, arg.RequestID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const operatorEntryReconciliation = `-- name: OperatorEntryReconciliation :one
 SELECT finance.operator_entry_reconciliation($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -444,6 +536,22 @@ func (q *Queries) OperatorLedgerAccountReconciliation(ctx context.Context, arg O
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const operatorMerchantSyntheticWalletChange = `-- name: OperatorMerchantSyntheticWalletChange :one
+SELECT finance.operator_merchant_synthetic_wallet_change($1::uuid,$2::uuid)::jsonb AS receipt
+`
+
+type OperatorMerchantSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) OperatorMerchantSyntheticWalletChange(ctx context.Context, arg OperatorMerchantSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorMerchantSyntheticWalletChange, arg.Subject, arg.RequestID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const operatorSyntheticTopup = `-- name: OperatorSyntheticTopup :one
@@ -606,6 +714,54 @@ func (q *Queries) ReleaseOrderHold(ctx context.Context, arg ReleaseOrderHoldPara
 	return entry_id, err
 }
 
+const requestCaptainSyntheticWalletChange = `-- name: RequestCaptainSyntheticWalletChange :one
+SELECT finance.request_captain_synthetic_wallet_change($1::uuid,$2::uuid,
+ $3::text,$4::uuid)::jsonb AS receipt
+`
+
+type RequestCaptainSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+	Provider  string
+	WalletRef pgtype.UUID
+}
+
+func (q *Queries) RequestCaptainSyntheticWalletChange(ctx context.Context, arg RequestCaptainSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestCaptainSyntheticWalletChange,
+		arg.Subject,
+		arg.RequestID,
+		arg.Provider,
+		arg.WalletRef,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const requestMerchantSyntheticWalletChange = `-- name: RequestMerchantSyntheticWalletChange :one
+SELECT finance.request_merchant_synthetic_wallet_change($1::uuid,$2::uuid,
+ $3::text,$4::uuid)::jsonb AS receipt
+`
+
+type RequestMerchantSyntheticWalletChangeParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+	Provider  string
+	WalletRef pgtype.UUID
+}
+
+func (q *Queries) RequestMerchantSyntheticWalletChange(ctx context.Context, arg RequestMerchantSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestMerchantSyntheticWalletChange,
+		arg.Subject,
+		arg.RequestID,
+		arg.Provider,
+		arg.WalletRef,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const requestSyntheticWalletChange = `-- name: RequestSyntheticWalletChange :one
 SELECT finance.request_synthetic_wallet_change($1::uuid,$2::uuid,
  $3::text,$4::uuid)::jsonb AS receipt
@@ -624,6 +780,76 @@ func (q *Queries) RequestSyntheticWalletChange(ctx context.Context, arg RequestS
 		arg.RequestID,
 		arg.Provider,
 		arg.WalletRef,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const reviewCaptainSyntheticWalletChange = `-- name: ReviewCaptainSyntheticWalletChange :one
+SELECT finance.review_captain_synthetic_wallet_change($1::uuid,$2::uuid,
+ $3::text,$4::text,$5::uuid,$6::uuid,
+ $7::text,$8::uuid,$9::timestamptz)::jsonb AS receipt
+`
+
+type ReviewCaptainSyntheticWalletChangeParams struct {
+	Subject       pgtype.UUID
+	RequestID     pgtype.UUID
+	Decision      string
+	Reason        string
+	ProofID       pgtype.UUID
+	ProofSubject  pgtype.UUID
+	ProofProvider pgtype.Text
+	ProofWallet   pgtype.UUID
+	ProofExpires  pgtype.Timestamptz
+}
+
+func (q *Queries) ReviewCaptainSyntheticWalletChange(ctx context.Context, arg ReviewCaptainSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewCaptainSyntheticWalletChange,
+		arg.Subject,
+		arg.RequestID,
+		arg.Decision,
+		arg.Reason,
+		arg.ProofID,
+		arg.ProofSubject,
+		arg.ProofProvider,
+		arg.ProofWallet,
+		arg.ProofExpires,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const reviewMerchantSyntheticWalletChange = `-- name: ReviewMerchantSyntheticWalletChange :one
+SELECT finance.review_merchant_synthetic_wallet_change($1::uuid,$2::uuid,
+ $3::text,$4::text,$5::uuid,$6::uuid,
+ $7::text,$8::uuid,$9::timestamptz)::jsonb AS receipt
+`
+
+type ReviewMerchantSyntheticWalletChangeParams struct {
+	Subject       pgtype.UUID
+	RequestID     pgtype.UUID
+	Decision      string
+	Reason        string
+	ProofID       pgtype.UUID
+	ProofSubject  pgtype.UUID
+	ProofProvider pgtype.Text
+	ProofWallet   pgtype.UUID
+	ProofExpires  pgtype.Timestamptz
+}
+
+func (q *Queries) ReviewMerchantSyntheticWalletChange(ctx context.Context, arg ReviewMerchantSyntheticWalletChangeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewMerchantSyntheticWalletChange,
+		arg.Subject,
+		arg.RequestID,
+		arg.Decision,
+		arg.Reason,
+		arg.ProofID,
+		arg.ProofSubject,
+		arg.ProofProvider,
+		arg.ProofWallet,
+		arg.ProofExpires,
 	)
 	var receipt []byte
 	err := row.Scan(&receipt)

@@ -3711,3 +3711,54 @@ test('wallet ownership changes validate scope, intent and review receipts',async
   await assert.rejects(api.operatorWalletChanges(s),rejected(403));
  }finally{global.fetch=originalFetch}
 });
+
+test('Merchant wallet changes require an account-scoped receipt',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const body={requestId,provider:'synthetic-a',walletReference};
+ const pending={...body,personId:5,merchantId:101,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  const calls=fixture(pending);
+  assert.deepEqual(await api.requestMerchantWalletChange(s,body),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/merchant/wallet-changes');
+  fixture(pending);assert.deepEqual(await api.merchantWalletChange(s,requestId),pending);
+  fixture([approved]);assert.deepEqual(await api.merchantWalletChanges(s),[approved]);
+  fixture([{...pending,merchantId:0}]);await assert.rejects(api.merchantWalletChanges(s),rejected(503));
+  fixture([pending,{...pending,merchantId:102,provider:'synthetic-b'}]);await assert.rejects(api.merchantWalletChanges(s),rejected(503));
+  fixture([approved]);await assert.rejects(api.operatorMerchantWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorMerchantWalletChange(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewMerchantWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),approved);
+  const {merchantId,...customer}=pending;
+  fixture(customer);await assert.rejects(api.merchantWalletChange(s,requestId),rejected(503));
+  fixture(pending);await assert.rejects(api.customerWalletChange(s,requestId),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('Captain wallet changes use Captain routes and validate review receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const body={requestId,provider:'synthetic-a',walletReference};
+ const pending={...body,personId:5,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  const calls=fixture(pending);
+  assert.deepEqual(await api.requestCaptainWalletChange(s,body),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/captain/wallet-changes');
+  fixture(pending);assert.deepEqual(await api.captainWalletChange(s,requestId),pending);
+  fixture([approved]);assert.deepEqual(await api.captainWalletChanges(s),[approved]);
+  fixture([pending,pending]);await assert.rejects(api.captainWalletChanges(s),rejected(503));
+  fixture([approved]);await assert.rejects(api.operatorCaptainWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorCaptainWalletChange(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),approved);
+  fixture({...approved,reason:'different'});
+  await assert.rejects(api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),rejected(503));
+  fixture({...pending,merchantId:101});await assert.rejects(api.captainWalletChange(s,requestId),rejected(503));
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestCaptainWalletChange(s,{...body,requestId:'invalid'}),rejected(400));
+  await assert.rejects(api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});

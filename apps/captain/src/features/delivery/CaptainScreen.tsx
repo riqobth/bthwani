@@ -1,4 +1,5 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
+import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
 import {useCallback,useEffect,useState} from 'react';
 import {router,useGlobalSearchParams,usePathname} from 'expo-router';
 import {reconcileTracking,stopTrackingForLogout} from './live-location';
@@ -6,7 +7,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,Card,EmptyState,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
@@ -20,7 +21,7 @@ import {VehiclePanel} from '../fleet/VehiclePanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
-type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
+type Board=DispatchBoard|{kind:'account'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  useEffect(()=>{
@@ -94,6 +95,7 @@ export default function Captain(){
   router.setParams({page:next==='mission'?undefined:next});
  },[]);
  const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
+  if(page==='account')return [{kind:'account' as const}];
   if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
   if(page==='parcels')return [{kind:'parcels' as const,parcels:await client.captainParcels(session)}];
   if(page==='cod')return [{kind:'cod' as const,summary:await client.captainCodCustody(session)}];
@@ -111,7 +113,8 @@ export default function Captain(){
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
   workspacePage={page!=='account'} workspaceAccount={page==='account'}
   load={load}
-  render={(rows,send,busy,commit,reader)=>page==='history'?rows.map(board=>board.kind==='history'?
+  render={(rows,send,busy,commit,reader)=>page==='account'?
+   <CaptainWalletEntry key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
    page==='cod'?rows.map(board=>board.kind==='cod'?<CodCustodyPanel key="cod" client={reader.client} session={reader.session} initialSummary={board.summary}/>:null):
    page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
@@ -122,4 +125,21 @@ export default function Captain(){
    page==='mission'?rows.map(board=>board.kind==='mission'?
     <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
      onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;
+}
+
+function CaptainWalletEntry({client,session,scope}:{client:import('@bthwani/ui-expo/delivery-board').Client;session:Session;scope:string|undefined}){
+ const [opened,setOpened]=useState<{client:typeof client;session:Session;scope:string}>();
+ function open(){
+  const current=client.context(session);
+  if(current&&current===scope)setOpened({client,session,scope:current});
+ }
+ if(opened&&opened.client===client&&opened.session===session&&opened.scope===scope)return <Stack gap="md">
+  <Button variant="ghost" onPress={()=>setOpened(undefined)}>إغلاق تغيير المحفظة</Button>
+  <WalletChangePanel key={opened.scope} walletOwner="captain" scope={opened.scope} client={opened.client} session={opened.session}/>
+ </Stack>;
+ return <Card gap="sm">
+  <SectionTitle>محفظة الدفع</SectionTitle>
+  <Body color="muted">اطلب تغيير المحفظة المعتمدة بعد مراجعة فريق المالية.</Body>
+  <Button disabled={!scope} onPress={open}>تغيير محفظة الدفع</Button>
+ </Card>;
 }

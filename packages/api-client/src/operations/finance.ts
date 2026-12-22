@@ -18,6 +18,7 @@ parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
 parseSyntheticTopupReceipt,
 parseSyntheticWalletChange,
+parseSyntheticMerchantWalletChange,
 parseMerchantAgreementVersions,
 parseSyntheticAgreementPreviews,
 parseCaptainCodCustodySummary,
@@ -34,6 +35,11 @@ validReturnEvidenceVersion,
 import { isNonNilUuid,storeId } from "../validation/primitives";
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
   return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
+}
+function validWalletReview(body:SyntheticWalletChangeReview & {requestId:string}):boolean {
+  return !!body&&isNonNilUuid(body.requestId)&&body.requestId===body.requestId.toLowerCase()&&
+    ['approve','reject'].includes(body.decision)&&typeof body.reason==='string'&&!!body.reason&&
+    body.reason===body.reason.trim()&&Array.from(body.reason).length<=500&&!/\p{Cc}/u.test(body.reason);
 }
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
@@ -141,11 +147,98 @@ export function financeOperations(context: ClientContext) {
       return parseSyntheticWalletChange(r.data,requestId);
     }),
     reviewWalletChange:(s:Session,body:SyntheticWalletChangeReview & {requestId:string})=>bounded(async signal=>{
-      if(!body||!isNonNilUuid(body.requestId)||body.requestId!==body.requestId.toLowerCase()||
-       !['approve','reject'].includes(body.decision)||typeof body.reason!=='string'||
-       !body.reason||body.reason!==body.reason.trim()||Array.from(body.reason).length>500||/\p{Cc}/u.test(body.reason))
-       throw new ServiceError(400);
+      if(!validWalletReview(body))throw new ServiceError(400);
       const r=await api.POST('/operator/wallet-changes/{requestId}/review',{
+       signal,headers:writeHeaders(s),params:{path:{requestId:body.requestId}},body:{decision:body.decision,reason:body.reason}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseSyntheticWalletChange(r.data,body.requestId);
+      if(saved.status!==(body.decision==='approve'?'approved':'rejected')||saved.reason!==body.reason)throw new ServiceError(503);
+      return saved;
+    }),
+    requestMerchantWalletChange:(s:Session,body:SyntheticWalletChangeInput)=>bounded(async signal=>{
+      if(!body||!validSyntheticInput(body.provider,body.requestId)||!validSyntheticInput(body.provider,body.walletReference))throw new ServiceError(400);
+      const r=await api.POST('/merchant/wallet-changes',{signal,headers:writeHeaders(s),body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseSyntheticMerchantWalletChange(r.data,body.requestId);
+      if(saved.provider!==body.provider||saved.walletReference!==body.walletReference)throw new ServiceError(503);
+      return saved;
+    }),
+    merchantWalletChange:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!isNonNilUuid(requestId)||requestId!==requestId.toLowerCase())throw new ServiceError(400);
+      const r=await api.GET('/merchant/wallet-changes/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseSyntheticMerchantWalletChange(r.data,requestId);
+    }),
+    merchantWalletChanges:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/merchant/wallet-changes',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const rows=r.data.map(v=>parseSyntheticMerchantWalletChange(v));
+      if(rows.length>2||new Set(rows.map(v=>v.provider)).size!==rows.length||new Set(rows.map(v=>v.merchantId)).size>1)throw new ServiceError(503);
+      return rows;
+    }),
+    operatorMerchantWalletChanges:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/operator/merchant-wallet-changes',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const rows=r.data.map(v=>parseSyntheticMerchantWalletChange(v));
+      if(rows.some(v=>v.status!=='pending')||new Set(rows.map(v=>v.requestId)).size!==rows.length)throw new ServiceError(503);
+      return rows;
+    }),
+    operatorMerchantWalletChange:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!isNonNilUuid(requestId)||requestId!==requestId.toLowerCase())throw new ServiceError(400);
+      const r=await api.GET('/operator/merchant-wallet-changes/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseSyntheticMerchantWalletChange(r.data,requestId);
+    }),
+    reviewMerchantWalletChange:(s:Session,body:SyntheticWalletChangeReview & {requestId:string})=>bounded(async signal=>{
+      if(!validWalletReview(body))throw new ServiceError(400);
+      const r=await api.POST('/operator/merchant-wallet-changes/{requestId}/review',{
+       signal,headers:writeHeaders(s),params:{path:{requestId:body.requestId}},body:{decision:body.decision,reason:body.reason}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseSyntheticMerchantWalletChange(r.data,body.requestId);
+      if(saved.status!==(body.decision==='approve'?'approved':'rejected')||saved.reason!==body.reason)throw new ServiceError(503);
+      return saved;
+    }),
+    requestCaptainWalletChange:(s:Session,body:SyntheticWalletChangeInput)=>bounded(async signal=>{
+      if(!body||!validSyntheticInput(body.provider,body.requestId)||!validSyntheticInput(body.provider,body.walletReference))throw new ServiceError(400);
+      const r=await api.POST('/captain/wallet-changes',{signal,headers:writeHeaders(s),body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseSyntheticWalletChange(r.data,body.requestId);
+      if(saved.provider!==body.provider||saved.walletReference!==body.walletReference)throw new ServiceError(503);
+      return saved;
+    }),
+    captainWalletChange:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!isNonNilUuid(requestId)||requestId!==requestId.toLowerCase())throw new ServiceError(400);
+      const r=await api.GET('/captain/wallet-changes/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseSyntheticWalletChange(r.data,requestId);
+    }),
+    captainWalletChanges:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/captain/wallet-changes',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const rows=r.data.map(v=>parseSyntheticWalletChange(v));
+      if(rows.length>2||new Set(rows.map(v=>v.provider)).size!==rows.length)throw new ServiceError(503);
+      return rows;
+    }),
+    operatorCaptainWalletChanges:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/operator/captain-wallet-changes',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const rows=r.data.map(v=>parseSyntheticWalletChange(v));
+      if(rows.some(v=>v.status!=='pending')||new Set(rows.map(v=>v.requestId)).size!==rows.length)throw new ServiceError(503);
+      return rows;
+    }),
+    operatorCaptainWalletChange:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!isNonNilUuid(requestId)||requestId!==requestId.toLowerCase())throw new ServiceError(400);
+      const r=await api.GET('/operator/captain-wallet-changes/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseSyntheticWalletChange(r.data,requestId);
+    }),
+    reviewCaptainWalletChange:(s:Session,body:SyntheticWalletChangeReview & {requestId:string})=>bounded(async signal=>{
+      if(!validWalletReview(body))throw new ServiceError(400);
+      const r=await api.POST('/operator/captain-wallet-changes/{requestId}/review',{
        signal,headers:writeHeaders(s),params:{path:{requestId:body.requestId}},body:{decision:body.decision,reason:body.reason}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const saved=parseSyntheticWalletChange(r.data,body.requestId);

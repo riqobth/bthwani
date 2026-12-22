@@ -13,7 +13,7 @@ export const navigationGroups=[
   ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],
  ]},
  {key:'finance',label:'المالية',items:[
-  ['wallets','مطابقة شحن المحافظ','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
+  ['wallets','مطابقة شحن المحافظ','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],
   ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],
  ]},
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},

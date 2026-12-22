@@ -70,6 +70,8 @@ export const sectionDescriptions: Record<string,string> = {
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
   "wallet-changes":"راجع طلبات تغيير محافظ العملاء بعد التحقق من الملكية.",
+  "merchant-wallet-changes":"راجع طلبات تغيير محافظ التجار بعد التحقق من الملكية.",
+  "captain-wallet-changes":"راجع طلبات تغيير محافظ الكباتن بعد التحقق من الملكية.",
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
@@ -170,6 +172,16 @@ export function OperatorPanels({
             key: "wallet-changes",
             label: "مراجعة تغيير المحافظ",
             children: <WalletChangeReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
+            key: "merchant-wallet-changes",
+            label: "مراجعة تغيير محافظ التجار",
+            children: <WalletChangeReviewPanel walletOwner="merchant" client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
+            key: "captain-wallet-changes",
+            label: "مراجعة تغيير محافظ الكباتن",
+            children: <WalletChangeReviewPanel walletOwner="captain" client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "merchants",

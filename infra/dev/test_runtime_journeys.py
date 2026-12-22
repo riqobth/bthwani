@@ -23,6 +23,19 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_wallet_confirmation_selects_its_journey(self):
         for path in ("apps/customer/src/features/account/WalletReceiptLookup.tsx",
                      "apps/customer/src/features/account/WalletChangePanel.tsx",
+                     "packages/ui-expo/src/features/wallet-change/WalletChangePanel.tsx",
+                     "apps/merchant/src/features/dashboard/MerchantAccountModals.tsx",
+                     "apps/captain/src/features/delivery/CaptainScreen.tsx",
+                     "backend/internal/modules/finance/captain_wallet_ownership.go",
+                     "backend/database/migrations/00212_captain_wallet_ownership_change.sql",
+                     "backend/database/tests/synthetic_captain_wallet_ownership_change.sql",
+                     "tests/journeys/support/captain-wallet-ownership-browser.cjs",
+                     "tests/journeys/contract/captain-wallet-ownership/Missing session.request.yaml",
+                     "backend/internal/modules/finance/merchant_wallet_ownership.go",
+                     "backend/database/migrations/00211_merchant_wallet_ownership_change.sql",
+                     "backend/database/tests/synthetic_merchant_wallet_ownership_change.sql",
+                     "tests/journeys/support/merchant-wallet-ownership-browser.cjs",
+                     "tests/journeys/contract/merchant-wallet-ownership/Missing session.request.yaml",
                      "tests/journeys/support/wallet-ownership-browser.cjs",
                      "apps/operator/src/features/finance/WalletChangeReviewPanel.tsx",
                      "backend/internal/modules/finance/wallet_ownership.go",
@@ -163,7 +176,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "backend/database/migrations/00187_publish_bundle_recipes.sql",
                      "backend/database/tests/published_bundle_recipes.sql"):
             self.assertEqual(select([path]), ("shared-catalogue",))
-        self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance","wallet-recovery"))
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))

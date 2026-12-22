@@ -1,5 +1,6 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {MerchantAccountModals} from './MerchantAccountModals';
+import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
@@ -199,6 +200,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[]);
  const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
  const [securityOpen,setSecurityOpen]=useState(false);
+ const [walletScope,setWalletScope]=useState<{client:ReturnType<typeof merchantClient>;session:Session;scope:string}>();
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
  const autoSelected=useRef<string|null>(null);
  const preferredStore=useRef<number|null>(null);
@@ -222,7 +224,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
  function clearSelection(preserveSection=false){if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);setWalletScope(undefined);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -443,8 +445,18 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
+ async function openWallet(){
+  if(!client||!session||busy)return;
+  try{
+   let scope=client.context(session);
+   if(!scope){await client.list(session);scope=client.context(session)}
+   if(!scope)throw new Error('Merchant account scope unavailable');
+   setWalletScope({client,session,scope});
+  }catch(cause){setError(explain(cause))}
+ }
  const header=session&&!logoutPending?<MerchantHeader wide={wide} stores={stores} selected={selected} busy={busy}
-  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
+  onSelect={id=>{setWalletScope(undefined);switchStore(id)}} onManage={()=>{setWalletScope(undefined);switchStore(0)}} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
+  onWallet={account?.merchantState==='active'&&client?()=>void openWallet():undefined}
   scheme={scheme} onAppearance={()=>setAppearance(scheme==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
@@ -477,10 +489,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     ):null}
     {!logoutPending&&account?<Stack gap="lg">
      <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-      {wide?(selected?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:<StoreChooserNavigation/>):null}
+      {wide?(selected?<WorkspaceNavigation section={section} onChange={next=>{setWalletScope(undefined);setSection(next)}} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:<StoreChooserNavigation/>):null}
       <Stack {...(wide?{flex:1}:{})} gap="lg">
        {header}
-       {selected?<>
+       {account.merchantState==='active'&&client&&session&&walletScope?.client===client&&walletScope.session===session?<Stack gap="md">
+        <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>إغلاق تغيير المحفظة</Button>
+        <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>
+       </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
@@ -549,6 +564,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  </Stack>
  </Stack>
  </ScrollView>
- {selected&&!wide&&!logoutPending?<WorkspaceNavigation section={section} onChange={setSection} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
+ {selected&&!wide&&!logoutPending?<WorkspaceNavigation section={section} onChange={next=>{setWalletScope(undefined);setSection(next)}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
  </Stack>
 }

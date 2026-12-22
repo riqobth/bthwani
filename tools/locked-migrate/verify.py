@@ -1620,6 +1620,119 @@ try:
         if ownership.returncode: print("Wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
         check("Wallet ownership review preserves authority, versions and historical transfers",ownership.returncode==0)
 
+        result=finish(start(migrations,211))
+        if result[0]: print("Merchant wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v211 installs Merchant wallet ownership review",result[0]==0 and version()=="211")
+        with (SOURCE.parent/"tests/synthetic_merchant_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Merchant wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Merchant wallet ownership preserves role authority and global identity",ownership.returncode==0)
+
+        # Hold the suspension uncommitted while the request rechecks the
+        # Merchant admission row under its Person lock.
+        sql("INSERT INTO identity.people(id) VALUES (1999511); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19995110-0000-4000-8000-000000000001',1999511); "
+            "INSERT INTO merchants.merchants(id,person_id,state) VALUES (2999511,1999511,'active'); "
+            "INSERT INTO finance.synthetic_merchant_wallet_bindings VALUES "
+            "('synthetic-a','99590000-0000-4000-8000-000000000001',1999511,2999511); "
+            "INSERT INTO finance.synthetic_merchant_wallet_versions VALUES "
+            "(2999511,1999511,'synthetic-a',0,'99590000-0000-4000-8000-000000000001',NULL); "
+            "INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (99301)")
+        suspension=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "
+            "SELECT operators.set_merchant_state('99301000-0000-4000-8000-000000000001',1999511,'suspended'); "
+            "SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        request=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_wallet_change("
+            "'19995110-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'synthetic-a','99590000-0000-4000-8000-000000000002')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_wallet_change%'")=="1")
+        suspended,denied=finish(suspension),finish(request)
+        check("Concurrent Merchant suspension denies wallet change without deadlock",
+              suspended[0]==0 and denied[0]!=0 and "active merchant owner required" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=2999511")=="0")
+
+        sql("SELECT operators.set_merchant_state('99301000-0000-4000-8000-000000000001',1999511,'active'); "
+            "SELECT finance.request_merchant_synthetic_wallet_change("
+            "'19995110-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'synthetic-a','99590000-0000-4000-8000-000000000002')")
+        contention=cash_writer("BEGIN; INSERT INTO finance.synthetic_wallet_owners VALUES "
+            "('synthetic-a','99590000-0000-4000-8000-000000000002',1999511,'merchant'); "
+            "SELECT pg_sleep(4); ROLLBACK;")
+        wait(lambda:sleeping()=="1")
+        review=cash_writer("SET ROLE scope_runtime; SELECT finance.review_merchant_synthetic_wallet_change("
+            "'99301000-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'approved','verified','99592000-0000-4000-8000-000000000001',"
+            "'19995110-0000-4000-8000-000000000001','synthetic-a',"
+            "'99590000-0000-4000-8000-000000000002',clock_timestamp()+interval '1 second')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%review_merchant_synthetic_wallet_change%'")=="1")
+        held,expired=finish(contention),finish(review)
+        check("Wallet proof expiring during ownership contention cannot be approved",
+              held[0]==0 and expired[0]!=0 and "expired" in expired[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_change_decisions "
+                  "WHERE request_id='99591000-0000-4000-8000-000000000001'")=="0")
+
+        result=finish(start(migrations,212))
+        if result[0]: print("Captain wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v212 installs Captain wallet ownership review",result[0]==0 and version()=="212")
+        with (SOURCE.parent/"tests/synthetic_captain_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Captain wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Captain wallet ownership preserves role authority and global identity",ownership.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (1999611),(1999612); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19996110-0000-4000-8000-000000000001',1999611),('19996120-0000-4000-8000-000000000001',1999612); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (1999611,1999611,'active'),(1999612,1999612,'active'); "
+            "INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (1999611),(1999612); "
+            "INSERT INTO finance.synthetic_customer_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000004',1999611); "
+            "INSERT INTO fulfillment.captains(person_id,active) VALUES (1999612,true); "
+            "INSERT INTO finance.synthetic_captain_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000001',1999612); "
+            "INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES "
+            "(1999612,'synthetic-a',0,'99611000-0000-4000-8000-000000000001'); "
+            "SELECT finance.request_synthetic_wallet_change('19996110-0000-4000-8000-000000000001',"
+            "'99612000-0000-4000-8000-000000000001','synthetic-a','99611000-0000-4000-8000-000000000002'); "
+            "SELECT finance.request_captain_synthetic_wallet_change('19996120-0000-4000-8000-000000000001',"
+            "'99612000-0000-4000-8000-000000000002','synthetic-a','99611000-0000-4000-8000-000000000003')")
+        sql("INSERT INTO identity.people(id) VALUES (1999613); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('19996130-0000-4000-8000-000000000001',1999613); "
+            "INSERT INTO fulfillment.captains(person_id,active) VALUES (1999613,true); "
+            "INSERT INTO finance.synthetic_captain_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000005',1999613); "
+            "INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES "
+            "(1999613,'synthetic-a',0,'99611000-0000-4000-8000-000000000005')")
+        suspension=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT operators.set_captain_state("
+            "'99301000-0000-4000-8000-000000000001',1999613,false); SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        request=cash_writer("SET ROLE scope_runtime; SELECT finance.request_captain_synthetic_wallet_change("
+            "'19996130-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000003',"
+            "'synthetic-a','99611000-0000-4000-8000-000000000006')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_wallet_change%'")=="1")
+        suspended,denied=finish(suspension),finish(request)
+        check("Concurrent Captain suspension denies wallet changes without deadlock",
+              suspended[0]==0 and denied[0]!=0 and "active captain required" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1999613")=="0")
+        customer_review=cash_writer("BEGIN; SELECT id FROM identity.people WHERE id=1999611 FOR NO KEY UPDATE; "
+            "SELECT pg_sleep(3); SET LOCAL ROLE scope_runtime; SELECT finance.review_synthetic_wallet_change("
+            "'19996120-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000001','approved','verified',"
+            "'99613000-0000-4000-8000-000000000001','19996110-0000-4000-8000-000000000001','synthetic-a',"
+            "'99611000-0000-4000-8000-000000000002',clock_timestamp()+interval '10 minutes'); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        captain_review=cash_writer("BEGIN; SELECT id FROM identity.people WHERE id=1999612 FOR NO KEY UPDATE; "
+            "SELECT pg_sleep(2); SET LOCAL ROLE scope_runtime; SELECT finance.review_captain_synthetic_wallet_change("
+            "'19996110-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000002','approved','verified',"
+            "'99613000-0000-4000-8000-000000000002','19996120-0000-4000-8000-000000000001','synthetic-a',"
+            "'99611000-0000-4000-8000-000000000003',clock_timestamp()+interval '10 minutes'); COMMIT;")
+        customer_result,captain_result=finish(customer_review),finish(captain_review)
+        if customer_result[0] or captain_result[0]:
+            print("Reciprocal review diagnostic:",customer_result[2][-1000:],captain_result[2][-1000:],flush=True)
+        check("Reciprocal Customer and Captain reviews commit without blocking reviewer foreign keys",
+              customer_result[0]==captain_result[0]==0 and
+              sql("SELECT count(*) FROM finance.synthetic_wallet_proof_ids WHERE request_id IN "
+                  "('99612000-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000002')")=="2")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -262,7 +262,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -1945,6 +1945,135 @@ try:
        call(url,f"/orders/{order_id}/cancel",'POST',{'revision':original['revision']},token(b[1]))[0]==200 and
        get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
+    return
+   if mode=='merchant-wallet-ownership':
+    stage='synthetic Merchant wallet ownership fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-wallet-ownership requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (1,true),(5,true)")
+    sql("INSERT INTO finance.synthetic_merchant_wallet_bindings(provider,wallet_ref,person_id,merchant_id) VALUES ('synthetic-a','23500000-0000-4000-8000-000000000001',1,101),('synthetic-b','23500000-0000-4000-8000-000000000002',1,101),('synthetic-a','23500000-0000-4000-8000-000000000003',2,102); INSERT INTO finance.synthetic_merchant_wallet_versions(merchant_id,person_id,provider,version,wallet_ref) VALUES (101,1,'synthetic-a',0,'23500000-0000-4000-8000-000000000001'),(101,1,'synthetic-b',0,'23500000-0000-4000-8000-000000000002'),(102,2,'synthetic-a',0,'23500000-0000-4000-8000-000000000003')")
+    # An active Merchant can manage the account wallet without any Store access.
+    sql("UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND revoked_at IS NULL")
+    ledger=lambda:sql("SELECT (SELECT count(*) FROM finance.journal_entries)::text||':'||(SELECT count(*) FROM finance.postings)::text")
+    before=ledger()
+    sample={'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':'55555555-5555-4555-8555-555555555555'}
+    check('delegated Store employee and Customer cannot request Merchant ownership changes',
+      call(url,'/merchant/wallet-changes','POST',sample,token(delegate[1]))[0]==403 and
+      call(url,'/merchant/wallet-changes','POST',sample,token(customer[1]))[0]==403)
+    check('delegated Store employee cannot read Merchant ownership list',get('/merchant/wallet-changes',delegate[1])[0]==403)
+    stage='Merchant ownership browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/merchant-wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['merchant'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=101 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=101 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('Merchant approval and rejection persist with one new version',
+      bool(approved_id) and bool(rejected_id) and sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_versions WHERE merchant_id=101 AND provider='synthetic-a' AND version>0")=='1')
+    check('foreign Merchant, delegate and Customer cannot read owner receipt',
+      get('/merchant/wallet-changes/'+approved_id,b[1])[0]==404 and
+      get('/merchant/wallet-changes/'+approved_id,delegate[1])[0]==403 and
+      get('/merchant/wallet-changes/'+approved_id,customer[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/merchant-wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenMerchant':a[1],'tokenForeign':b[1]},check)
+    else:
+     print('NOT RUN optional Merchant wallet ownership Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/merchant-wallet-changes/'+approved_id+'/review'
+    check('requester cannot review own request despite Finance grant',
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار ذاتي'},token(a[1]))[0]==403)
+    check('ungranted operator cannot list or review Merchant changes',
+      get('/operator/merchant-wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'غير مصرح'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('Merchant approval replay is durable and conflicting decision rejected',
+      replay[0]==200 and replay[1]['status']=='approved' and replay[1]['merchantId']==101 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409)
+    stage='Merchant ownership concurrent request and proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/merchant/wallet-changes','POST',command,token(a[1])),commands))
+    check('concurrent Merchant requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']; path='/operator/merchant-wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':b[0],'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('wrong owner provider proof cannot approve Merchant change',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent Merchant decisions replay one result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_merchant_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('Merchant wallet changes never post ledger entries',ledger()==before)
+    return
+   if mode=='captain-wallet-ownership':
+    stage='synthetic Captain wallet ownership fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('captain-wallet-ownership requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (1,true),(5,true)")
+    sql("INSERT INTO fulfillment.captains(person_id,active) VALUES (1,true),(2,true); INSERT INTO finance.synthetic_captain_wallet_bindings(provider,wallet_ref,person_id) VALUES ('synthetic-a','23600000-0000-4000-8000-000000000001',1),('synthetic-b','23600000-0000-4000-8000-000000000002',1),('synthetic-a','23600000-0000-4000-8000-000000000003',2); INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES (1,'synthetic-a',0,'23600000-0000-4000-8000-000000000001'),(1,'synthetic-b',0,'23600000-0000-4000-8000-000000000002'),(2,'synthetic-a',0,'23600000-0000-4000-8000-000000000003')")
+    # Captain admission alone grants access to the wallet.
+    ledger=lambda:sql("SELECT (SELECT count(*) FROM finance.journal_entries)::text||':'||(SELECT count(*) FROM finance.postings)::text")
+    before=ledger()
+    sample={'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':'55555555-5555-4555-8555-555555555555'}
+    check('Store employee and Customer cannot request Captain ownership changes',
+      call(url,'/captain/wallet-changes','POST',sample,token(delegate[1]))[0]==403 and
+      call(url,'/captain/wallet-changes','POST',sample,token(customer[1]))[0]==403)
+    check('Store employee cannot read Captain ownership list',get('/captain/wallet-changes',delegate[1])[0]==403)
+    stage='Captain ownership browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/captain-wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['captain'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('Captain approval and rejection persist with one new version',
+      bool(approved_id) and bool(rejected_id) and sql("SELECT count(*) FROM finance.synthetic_captain_wallet_versions WHERE person_id=1 AND provider='synthetic-a' AND version>0")=='1')
+    check('foreign Captain, delegate and Customer cannot read owner receipt',
+      get('/captain/wallet-changes/'+approved_id,b[1])[0]==404 and
+      get('/captain/wallet-changes/'+approved_id,delegate[1])[0]==403 and
+      get('/captain/wallet-changes/'+approved_id,customer[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/captain-wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenCaptain':a[1],'tokenForeign':b[1]},check)
+    else:
+     print('NOT RUN optional Captain wallet ownership Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/captain-wallet-changes/'+approved_id+'/review'
+    check('requester cannot review own request despite Finance grant',
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار ذاتي'},token(a[1]))[0]==403)
+    check('ungranted operator cannot list or review Captain changes',
+      get('/operator/captain-wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'غير مصرح'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('Captain approval replay is durable and conflicting decision rejected',
+      replay[0]==200 and replay[1]['status']=='approved' and replay[1]['personId']==1 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409)
+    stage='Captain ownership concurrent request and proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/captain/wallet-changes','POST',command,token(a[1])),commands))
+    check('concurrent Captain requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']; path='/operator/captain-wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':b[0],'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('wrong owner provider proof cannot approve Captain change',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent Captain decisions replay one result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_captain_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('Captain wallet changes never post ledger entries',ledger()==before)
     return
    if mode=='wallet-ownership':
     stage='synthetic wallet ownership authority and historical transfer fixtures'

@@ -68,19 +68,15 @@ func writeWalletChange(w http.ResponseWriter, receipt []byte, err error) {
 	httpapi.WriteJSON(w, 200, json.RawMessage(receipt))
 }
 
-func (a Finance) RequestSyntheticWalletChange(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
+func decodeWalletChangeRequest(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, uuid.UUID, bool) {
 	if !httpapi.ValidJSONContentType(r) {
 		httpapi.WriteError(w, 400)
-		return
+		return uuid.Nil, "", uuid.Nil, false
 	}
 	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "provider", "walletReference")
 	if !ok {
 		httpapi.WriteError(w, 400)
-		return
+		return uuid.Nil, "", uuid.Nil, false
 	}
 	request, s1 := fields["requestId"].(string)
 	provider, s2 := fields["provider"].(string)
@@ -89,6 +85,18 @@ func (a Finance) RequestSyntheticWalletChange(w http.ResponseWriter, r *http.Req
 	wid, validWallet := canonicalWalletID(wallet)
 	if !s1 || !s2 || !s3 || !validReq || !validWallet || (provider != "synthetic-a" && provider != "synthetic-b") {
 		httpapi.WriteError(w, 400)
+		return uuid.Nil, "", uuid.Nil, false
+	}
+	return req, provider, wid, true
+}
+
+func (a Finance) RequestSyntheticWalletChange(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	req, provider, wid, ok := decodeWalletChangeRequest(w, r)
+	if !ok {
 		return
 	}
 	receipt, err := a.queries.RequestSyntheticWalletChange(r.Context(), financequeries.RequestSyntheticWalletChangeParams{
@@ -175,6 +183,10 @@ func (a Finance) readWalletOwnershipProof(ctx context.Context, requestID uuid.UU
 }
 
 func (a Finance) ReviewSyntheticWalletChange(w http.ResponseWriter, r *http.Request, requestID uuid.UUID) {
+	a.reviewWalletChange(w, r, requestID, "customer")
+}
+
+func (a Finance) reviewWalletChange(w http.ResponseWriter, r *http.Request, requestID uuid.UUID, role string) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {
 		return
@@ -205,7 +217,14 @@ func (a Finance) ReviewSyntheticWalletChange(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteError(w, 403)
 		return
 	}
-	saved, err := a.queries.OperatorSyntheticWalletChange(r.Context(), financequeries.OperatorSyntheticWalletChangeParams{Subject: subjectID, RequestID: reqID})
+	var saved []byte
+	if role == "captain" {
+		saved, err = a.queries.OperatorCaptainSyntheticWalletChange(r.Context(), financequeries.OperatorCaptainSyntheticWalletChangeParams{Subject: subjectID, RequestID: reqID})
+	} else if role == "merchant" {
+		saved, err = a.queries.OperatorMerchantSyntheticWalletChange(r.Context(), financequeries.OperatorMerchantSyntheticWalletChangeParams{Subject: subjectID, RequestID: reqID})
+	} else {
+		saved, err = a.queries.OperatorSyntheticWalletChange(r.Context(), financequeries.OperatorSyntheticWalletChangeParams{Subject: subjectID, RequestID: reqID})
+	}
 	if err != nil {
 		writeWalletOwnershipError(w, err)
 		return
@@ -238,7 +257,14 @@ func (a Finance) ReviewSyntheticWalletChange(w http.ResponseWriter, r *http.Requ
 		args.ProofWallet = pgtype.UUID{Bytes: wallet, Valid: true}
 		args.ProofExpires = pgtype.Timestamptz{Time: expires, Valid: true}
 	}
-	receipt, err := a.queries.ReviewSyntheticWalletChange(r.Context(), args)
+	var receipt []byte
+	if role == "captain" {
+		receipt, err = a.queries.ReviewCaptainSyntheticWalletChange(r.Context(), financequeries.ReviewCaptainSyntheticWalletChangeParams(args))
+	} else if role == "merchant" {
+		receipt, err = a.queries.ReviewMerchantSyntheticWalletChange(r.Context(), financequeries.ReviewMerchantSyntheticWalletChangeParams(args))
+	} else {
+		receipt, err = a.queries.ReviewSyntheticWalletChange(r.Context(), args)
+	}
 	writeWalletChange(w, receipt, err)
 }
 
