@@ -22,6 +22,27 @@ const statuses = new Set([
   "cancelled",
 ]);
 const actions = new Set(["accept", "arrive", "start", "complete"]);
+function validAccessNote(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "string" && value.length <= 160);
+}
+function validCoordPair(lat: unknown, lng: unknown): boolean {
+  const latEmpty = lat === undefined || lat === null;
+  const lngEmpty = lng === undefined || lng === null;
+  if (latEmpty && lngEmpty) return true;
+  if (latEmpty !== lngEmpty) return false;
+  return (
+    typeof lat === "number" && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
+  );
+}
+function validRideAccessAndPins(r: Record<string, unknown>): boolean {
+  return (
+    validAccessNote(r.pickupAccessNote) &&
+    validAccessNote(r.dropoffAccessNote) &&
+    validCoordPair(r.pickupLatitude, r.pickupLongitude) &&
+    validCoordPair(r.dropoffLatitude, r.dropoffLongitude)
+  );
+}
 
 function parseCaptainRide(value: unknown): CaptainRide {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
@@ -58,6 +79,7 @@ function parseRide(value: unknown): Ride {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
+    !validRideAccessAndPins(r) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
   ) {
@@ -86,6 +108,7 @@ export function mobilityOperations(context: ClientContext) {
     requestRide: (s: Session, body: RequestRideInput) =>
       bounded(async (signal): Promise<Ride> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass) ||
+          !validRideAccessAndPins(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }

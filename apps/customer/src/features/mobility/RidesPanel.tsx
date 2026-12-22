@@ -46,6 +46,28 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
   cancelled: { label: 'ملغاة', tone: 'neutral' },
 };
 
+function parseCoordinatePairInput(
+  rawLat: string,
+  rawLng: string,
+): { lat: number | null; lng: number | null } | 'invalid' {
+  const norm = (s: string) =>
+    s
+      .trim()
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+      .replace(/[،,]/g, '.');
+  const latStr = norm(rawLat);
+  const lngStr = norm(rawLng);
+  if (!latStr && !lngStr) return { lat: null, lng: null };
+  if (!latStr || !lngStr) return 'invalid';
+  if (!/^-?\d+(?:\.\d{1,7})?$/.test(latStr) || !/^-?\d+(?:\.\d{1,7})?$/.test(lngStr)) return 'invalid';
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return 'invalid';
+  }
+  return { lat, lng };
+}
+
 type PendingRide = RequestRideInput & { requestId: string };
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
@@ -55,7 +77,13 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupAccessNote, setPickupAccessNote] = useState('');
+  const [pickupLat, setPickupLat] = useState('');
+  const [pickupLng, setPickupLng] = useState('');
   const [dropoffAddress, setDropoffAddress] = useState('');
+  const [dropoffAccessNote, setDropoffAccessNote] = useState('');
+  const [dropoffLat, setDropoffLat] = useState('');
+  const [dropoffLng, setDropoffLng] = useState('');
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -123,7 +151,13 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setRows(prev => [ride, ...(prev ?? []).filter(item => item.id !== ride.id)]);
     setPending(undefined);
     setPickupAddress('');
+    setPickupAccessNote('');
+    setPickupLat('');
+    setPickupLng('');
     setDropoffAddress('');
+    setDropoffAccessNote('');
+    setDropoffLat('');
+    setDropoffLng('');
     setNotice(`تم تأكيد طلب الرحلة #${ride.id}.`);
     setError('');
     try {
@@ -171,9 +205,27 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       setError('أدخل نقطة الانطلاق والوجهة.');
       return;
     }
+    const parsedPickupPin = parseCoordinatePairInput(pickupLat, pickupLng);
+    if (!pending && parsedPickupPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للانطلاق، أو اتركهما فارغين.');
+      return;
+    }
+    const parsedDropoffPin = parseCoordinatePairInput(dropoffLat, dropoffLng);
+    if (!pending && parsedDropoffPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للوصول، أو اتركهما فارغين.');
+      return;
+    }
     const intent = pending ?? {
       requestId: checkpointId ?? uuid.v4(), pickupAreaId, pickupAddress: pickupAddress.trim(),
       dropoffAreaId, dropoffAddress: dropoffAddress.trim(), vehicleClass,
+      ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
+      ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
+        ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
+        : {}),
+      ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
+      ...(parsedDropoffPin !== 'invalid' && parsedDropoffPin.lat !== null && parsedDropoffPin.lng !== null
+        ? { dropoffLatitude: parsedDropoffPin.lat, dropoffLongitude: parsedDropoffPin.lng }
+        : {}),
     };
     try {
       const saved = readServiceCheckpoint('ride', scope);
@@ -292,6 +344,11 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           </Stack>
         ) : null}
         <Field label="عنوان الانطلاق" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للانطلاق (اختياري)" value={pickupAccessNote} onChangeText={setPickupAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <Row gap="sm" flexWrap="wrap">
+          <Field label="خط عرض الانطلاق (اختياري)" value={pickupLat} onChangeText={setPickupLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+          <Field label="خط طول الانطلاق (اختياري)" value={pickupLng} onChangeText={setPickupLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+        </Row>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
           disabled={busy || !!pending} onSelect={item => { setDropoffAreaId(item.serviceAreaId); setDropoffAddress(item.address); }} />
@@ -308,6 +365,12 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           </Stack>
         ) : null}
         <Field label="عنوان الوصول" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للوجهة (اختياري)" value={dropoffAccessNote} onChangeText={setDropoffAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <Row gap="sm" flexWrap="wrap">
+          <Field label="خط عرض الوصول (اختياري)" value={dropoffLat} onChangeText={setDropoffLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+          <Field label="خط طول الوصول (اختياري)" value={dropoffLng} onChangeText={setDropoffLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+        </Row>
+        <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
@@ -354,6 +417,14 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
                 </Row>
               </Row>
               <Body size="caption" color="muted">{`من: ${ride.pickupAddress} · إلى: ${ride.dropoffAddress}`}</Body>
+              {ride.pickupAccessNote ? <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body> : null}
+              {ride.pickupLatitude != null && ride.pickupLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات الانطلاق: ${ride.pickupLatitude.toFixed(5)}, ${ride.pickupLongitude.toFixed(5)}`}</Body>
+              ) : null}
+              {ride.dropoffAccessNote ? <Body size="caption" color="muted">{`تفاصيل الوصول: ${ride.dropoffAccessNote}`}</Body> : null}
+              {ride.dropoffLatitude != null && ride.dropoffLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات الوصول: ${ride.dropoffLatitude.toFixed(5)}, ${ride.dropoffLongitude.toFixed(5)}`}</Body>
+              ) : null}
               {ride.status === 'requested' || ride.status === 'assigned' ? (
                 <Button compact variant="ghost" disabled={busy} onPress={() => void cancelRide(ride)}>إلغاء الرحلة</Button>
               ) : null}

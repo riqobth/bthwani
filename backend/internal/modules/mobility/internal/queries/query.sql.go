@@ -134,18 +134,30 @@ SELECT mobility.request_ride(
     $4::bigint,
     $5::text,
     $6::text,
-    $7::uuid
+    $7::uuid,
+    $8::text,
+    $9::double precision,
+    $10::double precision,
+    $11::text,
+    $12::double precision,
+    $13::double precision
 )::jsonb AS ride
 `
 
 type RequestRideParams struct {
-	Subject        pgtype.UUID
-	PickupAreaID   int64
-	PickupAddress  string
-	DropoffAreaID  int64
-	DropoffAddress string
-	VehicleClass   string
-	RequestID      pgtype.UUID
+	Subject           pgtype.UUID
+	PickupAreaID      int64
+	PickupAddress     string
+	DropoffAreaID     int64
+	DropoffAddress    string
+	VehicleClass      string
+	RequestID         pgtype.UUID
+	PickupAccessNote  pgtype.Text
+	PickupLatitude    pgtype.Float8
+	PickupLongitude   pgtype.Float8
+	DropoffAccessNote pgtype.Text
+	DropoffLatitude   pgtype.Float8
+	DropoffLongitude  pgtype.Float8
 }
 
 func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byte, error) {
@@ -157,6 +169,12 @@ func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byt
 		arg.DropoffAddress,
 		arg.VehicleClass,
 		arg.RequestID,
+		arg.PickupAccessNote,
+		arg.PickupLatitude,
+		arg.PickupLongitude,
+		arg.DropoffAccessNote,
+		arg.DropoffLatitude,
+		arg.DropoffLongitude,
 	)
 	var ride []byte
 	err := row.Scan(&ride)

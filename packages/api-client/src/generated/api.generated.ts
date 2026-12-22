@@ -5869,6 +5869,16 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            pickupAccessNote?: string | null;
+            /** Format: double */
+            pickupLatitude?: number | null;
+            /** Format: double */
+            pickupLongitude?: number | null;
+            dropoffAccessNote?: string | null;
+            /** Format: double */
+            dropoffLatitude?: number | null;
+            /** Format: double */
+            dropoffLongitude?: number | null;
         };
         RequestRideInput: {
             /** Format: uuid */
@@ -5880,6 +5890,16 @@ export interface components {
             dropoffAreaId: number;
             dropoffAddress: string;
             vehicleClass: components["schemas"]["RideVehicleClass"];
+            pickupAccessNote?: string | null;
+            /** Format: double */
+            pickupLatitude?: number | null;
+            /** Format: double */
+            pickupLongitude?: number | null;
+            dropoffAccessNote?: string | null;
+            /** Format: double */
+            dropoffLatitude?: number | null;
+            /** Format: double */
+            dropoffLongitude?: number | null;
         };
         CancelRideInput: {
             /** Format: int64 */
