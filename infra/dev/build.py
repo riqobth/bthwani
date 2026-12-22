@@ -212,6 +212,42 @@ def validator_command(base, state, spec):
     return [str(binary), spec]
 
 
+def ensure_sqlc_generated(state, stage, sqlc, queries):
+    """Stage sqlc outputs only when SQL inputs, config, or tool binary changed."""
+    inputs = sqlc_inputs(Path("."), sqlc)
+    record = state / "sqlc-evidence"
+    cacheable = cacheable_sqlc_config(Path("."))
+    previous = sqlc_evidence(Path("."), inputs)
+    reused = cacheable and previous is not None and previous == recorded_evidence(record)
+    if not reused:
+        shutil.copytree("database/migrations", stage / "database/migrations")
+        for query in queries:
+            (stage / query.parent).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(query, stage / query)
+        shutil.copy("sqlc.yaml", stage)
+        if sqlc_inputs(stage, sqlc) != inputs:
+            raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
+        subprocess.run([sqlc, "generate"], cwd=stage, check=True)
+    return {"inputs": inputs, "record": record, "cacheable": cacheable, "previous": previous, "reused": reused}
+
+
+def ensure_openapi_generated(state, stage, oapi_bin, ts_bin, spec, server, client):
+    """Stage OpenAPI Go and TS outputs only when spec, validator, or tools changed."""
+    oapi_in = openapi_inputs(Path("."), oapi_bin, ts_bin)
+    oapi_record = state / "openapi-evidence"
+    oapi_prev = openapi_evidence(Path("."), oapi_in)
+    reused = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
+    outputs = {}
+    if not reused:
+        subprocess.run(validator_command(Path("."), state, spec), check=True)
+        subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
+                        "-package", "httpapi", "-o", stage / server.name, spec], check=True)
+        subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
+        outputs[stage / server.name] = server
+        outputs[stage / client.name] = client
+    return {"inputs": oapi_in, "record": oapi_record, "reused": reused, "outputs": outputs}
+
+
 def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
@@ -225,71 +261,47 @@ def generate():
         server = Path("internal/transport/httpapi/api.gen.go")
         client = Path("../packages/api-client/src/generated/api.generated.ts")
         sqlc = os.environ["BTHWANI_SQLC"]
-        inputs = sqlc_inputs(Path("."), sqlc)
-        record = state / "sqlc-evidence"
-        cacheable = cacheable_sqlc_config(Path("."))
-        previous = sqlc_evidence(Path("."), inputs)
-        reuse_sqlc = cacheable and previous is not None and previous == recorded_evidence(record)
-        if not reuse_sqlc:
-            shutil.copytree("database/migrations", stage / "database/migrations")
-            for query in queries:
-                (stage / query.parent).mkdir(parents=True, exist_ok=True)
-                shutil.copy2(query, stage / query)
-            shutil.copy("sqlc.yaml", stage)
-            if sqlc_inputs(stage, sqlc) != inputs:
-                raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
-            subprocess.run([sqlc, "generate"], cwd=stage, check=True)
-        oapi_bin = os.environ["BTHWANI_OAPI"]
-        ts_bin = os.environ["BTHWANI_TS_OPENAPI"]
-        oapi_in = openapi_inputs(Path("."), oapi_bin, ts_bin)
-        oapi_record = state / "openapi-evidence"
-        oapi_prev = openapi_evidence(Path("."), oapi_in)
-        reuse_openapi = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
-        outputs = {}
-        if not reuse_openapi:
-            subprocess.run(validator_command(Path("."), state, spec), check=True)
-            subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
-                            "-package", "httpapi", "-o", stage / server.name, spec], check=True)
-            subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
-            outputs[stage / server.name] = server
-            outputs[stage / client.name] = client
-        if reuse_sqlc and reuse_openapi:
+        sqlc_plan = ensure_sqlc_generated(state, stage, sqlc, queries)
+        oapi_plan = ensure_openapi_generated(
+            state, stage, os.environ["BTHWANI_OAPI"], os.environ["BTHWANI_TS_OPENAPI"], spec, server, client
+        )
+        if sqlc_plan["reused"] and oapi_plan["reused"]:
             print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
             print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
             return
-        applied = state / "applied"
         if check_schema() != applied.read_bytes():
             raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
-        if sqlc_inputs(Path("."), sqlc) != inputs:
+        if sqlc_inputs(Path("."), sqlc) != sqlc_plan["inputs"]:
             raise SystemExit("SQL generation inputs changed during pre-build; retry after the edit")
-        expected = previous
-        if reuse_sqlc:
-            if sqlc_evidence(Path("."), inputs) != expected:
+        outputs = dict(oapi_plan["outputs"])
+        expected = sqlc_plan["previous"]
+        if sqlc_plan["reused"]:
+            if sqlc_evidence(Path("."), sqlc_plan["inputs"]) != expected:
                 raise SystemExit("SQL generated outputs changed during pre-build; retry")
         else:
             generated = verify_outputs(stage)
             if generated != expected_outputs(Path(".")):
                 raise SystemExit("SQL generation did not cover the original sources")
-            expected = sqlc_evidence(stage, inputs)
+            expected = sqlc_evidence(stage, sqlc_plan["inputs"])
             outputs.update({stage / p: p for p in generated})
         for src, dst in outputs.items():
             publish_generated(src, dst)
-        evidence = sqlc_evidence(Path("."), inputs)
+        evidence = sqlc_evidence(Path("."), sqlc_plan["inputs"])
         if expected is None or evidence != expected:
             raise SystemExit("SQL generated outputs differ from verified generation; retry")
-        if not reuse_sqlc and cacheable:
+        if not sqlc_plan["reused"] and sqlc_plan["cacheable"]:
             candidate = stage / "sqlc-evidence"
             candidate.write_text(evidence + "\n")
-            publish_generated(candidate, record)
-        elif reuse_sqlc:
+            publish_generated(candidate, sqlc_plan["record"])
+        elif sqlc_plan["reused"]:
             print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
-        oapi_out = openapi_evidence(Path("."), oapi_in)
+        oapi_out = openapi_evidence(Path("."), oapi_plan["inputs"])
         if oapi_out is None:
             raise SystemExit("OpenAPI generated outputs missing; retry")
-        if not reuse_openapi:
+        if not oapi_plan["reused"]:
             candidate = stage / "openapi-evidence"
             candidate.write_text(oapi_out + "\n")
-            publish_generated(candidate, oapi_record)
+            publish_generated(candidate, oapi_plan["record"])
         else:
             print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
 
