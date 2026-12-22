@@ -48,3 +48,17 @@ test('browsing orders within currencies, pages and preserves original offers',()
  assert.equal(browseStoreOffers(rows,'صنف 1','name',99).page,0);
  assert.deepEqual(rows,original);
 });
+
+test('comparison ordering groups compatible units and currencies and places unknown prices last',()=>{
+ const {browseStoreOffers}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/offer-search.js'));
+ const rows=[
+  {id:1,currency:'YER',priceMinor:10},
+  {id:2,currency:'YER',priceMinor:100,comparisonPrice:{kind:'mass',priceMinor:500}},
+  {id:3,currency:'YER',priceMinor:200,comparisonPrice:{kind:'mass',priceMinor:400}},
+  {id:4,currency:'YER',priceMinor:0,comparisonPrice:{kind:'volume',priceMinor:0}},
+  {id:5,currency:'USD',priceMinor:1,comparisonPrice:{kind:'mass',priceMinor:1000}},
+  {id:6,currency:'YER',priceMinor:200,comparisonPrice:{kind:'mass',priceMinor:400}}
+ ];
+ assert.deepEqual(browseStoreOffers(rows,'','comparison',0).items.map(x=>x.id),[5,3,6,2,4,1]);
+ assert.deepEqual(rows.map(x=>x.id),[1,2,3,4,5,6]);
+});

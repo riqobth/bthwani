@@ -339,6 +339,10 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
 
     def test_stock_count_receiving_and_public_catalogue_have_owners(self):
+        for path in ("backend/database/migrations/00239_comparable_pack_prices.sql",
+                     "backend/database/tests/comparable_pack_prices.sql",
+                     "tests/journeys/catalogue/comparable-pack-browser.cjs"):
+            self.assertIn("catalogue-public", select([path]))
         for path, journey in (
             ("backend/internal/modules/catalog/stock_count.go", "stock-count"),
             ("backend/internal/modules/catalog/stock_receipt.go", "stock-count"),

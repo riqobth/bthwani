@@ -3,7 +3,7 @@ import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
-import {formatMoney,type StoreAppearance} from '@bthwani/api-client';
+import {formatMoney,formatComparisonPrice,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
@@ -222,7 +222,7 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
      <Button variant="secondary" expanded={categoriesOpen} disabled={categoriesBusy} onPress={()=>void openCategories()}>تصفح حسب التصنيف</Button>
      <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
      {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
-      {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة'}[order]}
+      {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة',comparison:'سعر المقارنة حسب الوحدة والعملة'}[order]}
      </Body>:null}
     </Row>
     {categoriesOpen?<Stack gap="sm">
@@ -238,7 +238,7 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
     </Stack>:null}
     {categoryId!==null&&!categoriesOpen?<Button variant="ghost" onPress={()=>selectCategory(null)}>مسح تصنيف المنتجات</Button>:null}
     {orderOpen?<Row gap="xs" flexWrap="wrap">
-     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
+     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة'],['comparison','سعر المقارنة حسب الوحدة والعملة']] as const).map(([value,label])=>
       <Button key={value} compact selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
        void changeOrder(value);
       }}>{label}</Button>)}
@@ -284,6 +284,7 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
        <SectionTitle>{inspectedOffer.title}</SectionTitle>
        <Body color="muted">{inspectedOffer.unit}</Body>
        <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
+       {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
        <Body color="muted">{inspectedOffer.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {inspectedOffer.stockQty}</Body>
       </Stack>
       {inspectedOffer.pickupStock?.length?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">

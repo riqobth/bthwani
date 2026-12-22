@@ -127,7 +127,7 @@ export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonit
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
 
-export { formatMoney,parseMoneyInput,moneyInputText } from "./money-display";
+export { formatMoney,formatComparisonPrice,parseMoneyInput,moneyInputText } from "./money-display";
 
 export { isNonNilUuid } from './validation/primitives';
 export {validPurchaseOrderInput} from './validation/stock';

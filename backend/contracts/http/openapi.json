@@ -43968,6 +43968,15 @@
               "$ref": "#/components/schemas/PublicPickupStock"
             }
           },
+          "comparisonPrice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "priceMinor"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["mass", "volume", "length"] },
+              "priceMinor": { "type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991 }
+            }
+          },
           "category": {
             "$ref": "#/components/schemas/PublicProductCategory"
           }

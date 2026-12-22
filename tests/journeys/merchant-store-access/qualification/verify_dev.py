@@ -643,7 +643,7 @@ try:
     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/purchase-receipt-history',
      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
       'storeId':pub_id,'itemId':item,'orderId':order['id'],'expectedCount':expected_count},check)
-  def qualify_catalogue_pages(d,b,pub_id,item1):
+  def qualify_catalogue_pages(d,b,pub_id,item1,op):
    global stage
    stage='focused public catalogue pages'
    subject=d[0]
@@ -681,6 +681,14 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-category-browser.cjs'],
        input=json.dumps([url,pub_id,offer['itemId']]),text=True,timeout=90,check=True)
      check('Customer category filtering, search and retry in browser',True)
+     measured_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة','','قياس','{{}}','')"))
+     measured=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{measured_product['variantId']},gen_random_uuid(),'عبوة 300 غ',300,'YER',10,true,'mass',300,3000,1000)"))
+     larger_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة الكبير','','قياس','{{}}','')"))
+     larger=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{larger_product['variantId']},gen_random_uuid(),'عبوة 500 غ',400,'YER',10,true,'mass',500,5000,800)"))
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/comparable-pack-browser.cjs'],
+       input=json.dumps([url,pub_id,measured['itemId'],larger['itemId']]),text=True,timeout=90,check=True)
+     check('Customer fixed pack comparison is visible in card and details',True)
+
     if os.environ.get('BTHWANI_POSTMAN'):
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
@@ -998,7 +1006,7 @@ try:
     return
    if mode=='catalogue-public':
     qualify_public_gtin(a,f_store_id,f_item)
-    qualify_catalogue_pages(a,b,f_store_id,f_item)
+    qualify_catalogue_pages(a,b,f_store_id,f_item,c)
     return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
@@ -3476,7 +3484,7 @@ try:
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':
-   qualify_catalogue_pages(d,b,pub_id,item1)
+   qualify_catalogue_pages(d,b,pub_id,item1,op)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':

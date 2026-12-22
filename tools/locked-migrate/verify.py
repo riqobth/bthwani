@@ -2208,6 +2208,14 @@ try:
         if expiry.returncode: print("Expiry transfer fixture:",expiry.stderr[-2500:],flush=True)
         check("Transfers preserve eligible and expired lot identities",expiry.returncode==0)
 
+        result=finish(start(migrations,239))
+        check("v239 installs comparable pack prices",result[0]==0 and version()=="239")
+        with (SOURCE.parent/"tests/comparable_pack_prices.sql").open() as fixture:
+            comparison=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                              stdin=fixture,capture_output=True,text=True,timeout=60)
+        if comparison.returncode: print("Comparable price fixture:",comparison.stderr[-2500:],flush=True)
+        check("Comparable prices preserve exact amounts and legacy omission",comparison.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -4044,3 +4044,21 @@ test('product categories validate responses, revisions and bounded suggestions',
   fixture({},403);await assert.rejects(api.operatorProductCategories(browser),rejected(403));
  }finally{global.fetch=originalFetch}
 });
+
+test('public fixed pack comparisons validate exact optional prices',async()=>{
+ const api=client('browser');
+ const offer={id:2,storeId:7,title:'أرز',unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:2};
+ const read=()=>api.searchStoreOffers(7,'أرز');
+ try{
+  for(const comparisonPrice of [{kind:'mass',priceMinor:1200},{kind:'volume',priceMinor:0},{kind:'length',priceMinor:1}]){
+   fixture([{...offer,comparisonPrice}]);
+   assert.deepEqual((await read())[0].comparisonPrice,comparisonPrice);
+  }
+  for(const comparisonPrice of [null,{kind:['mass'],priceMinor:1},{kind:'mass',priceMinor:-1},
+   {kind:'mass',priceMinor:1.5},{kind:'mass',priceMinor:1,extra:true}]){
+   fixture([{...offer,comparisonPrice}]);
+   await assert.rejects(read(),rejected(503));
+  }
+  fixture([offer]); assert.equal((await read())[0].comparisonPrice,undefined);
+ }finally{global.fetch=originalFetch}
+});

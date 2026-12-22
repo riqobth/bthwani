@@ -30,14 +30,20 @@ export function filterProductCategory(offers:Offer[],categoryId:number|null):Off
  return offers.filter(offer=>categoryId===0?!offer.category:offer.category?.id===categoryId);
 }
 
-export type OfferOrder='original'|'name'|'price';
+export type OfferOrder='original'|'name'|'price'|'comparison';
 export const offerPageSize=24;
 const names=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
 export function browseStoreOffers(offers:Offer[],query:string,order:OfferOrder,requested:number){
  const matches=searchStoreOffers(offers,query);
  const ordered=order==='original'?[...matches]:[...matches].sort((a,b)=>{
-  const difference=order==='name'?names.compare(a.title,b.title):
-   a.currency.localeCompare(b.currency,'en')||a.priceMinor-b.priceMinor;
+  let difference:number;
+  if(order==='name')difference=names.compare(a.title,b.title);
+  else if(order==='comparison'){
+   const x=a.comparisonPrice,y=b.comparisonPrice;
+   if(!x||!y)difference=Number(!x)-Number(!y);
+   else difference=a.currency.localeCompare(b.currency,'en')||
+    x.kind.localeCompare(y.kind,'en')||x.priceMinor-y.priceMinor;
+  }else difference=a.currency.localeCompare(b.currency,'en')||a.priceMinor-b.priceMinor;
   return difference||a.id-b.id;
  });
  const pages=Math.max(1,Math.ceil(ordered.length/offerPageSize));

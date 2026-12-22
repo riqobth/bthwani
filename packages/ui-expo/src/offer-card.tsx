@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {View} from 'react-native';
 import {Image as ExpoImage} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
-import {formatMoney,parseIntegerInput,type Offer} from '@bthwani/api-client';
+import {formatMoney,formatComparisonPrice,parseIntegerInput,type Offer} from '@bthwani/api-client';
 import {controlMetrics} from '@bthwani/design-tokens';
 import {useDesignTheme} from './theme/provider';
 import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from './components';
@@ -30,6 +30,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   </Row>
   <Stack gap="xs">
    <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
+   {item.comparisonPrice?<Body color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
    {item.stockQty===0||item.stockQty<=3||(quantity!==null&&quantity>0)?<Row gap="xs" flexWrap="wrap">
     {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:

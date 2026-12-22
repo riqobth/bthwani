@@ -5282,6 +5282,12 @@ export interface components {
             /** Format: int32 */
             centralStockQty?: number;
             pickupStock?: components["schemas"]["PublicPickupStock"][];
+            comparisonPrice?: {
+                /** @enum {string} */
+                kind: "mass" | "volume" | "length";
+                /** Format: int64 */
+                priceMinor: number;
+            };
             category?: components["schemas"]["PublicProductCategory"];
         };
         OrderItemInput: {
