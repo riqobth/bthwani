@@ -52,3 +52,7 @@ SELECT mobility.operator_quote_ride(sqlc.arg(target_id)::bigint,sqlc.arg(expecte
 -- name: ApproveCustomerRideFare :one
 SELECT mobility.approve_customer_ride_fare(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(expected_revision)::bigint)::jsonb AS ride;
+
+-- name: RateCustomerRide :one
+SELECT mobility.rate_customer_ride(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
+ sqlc.arg(score)::bigint)::jsonb AS ride;

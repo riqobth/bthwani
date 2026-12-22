@@ -3791,6 +3791,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mobility/rides/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record the owning Customer’s immutable rating of a completed ride. Repeating the same rating is safe. */
+        post: operations["RateCustomerRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5917,6 +5934,7 @@ export interface components {
             /** Format: double */
             dropoffLongitude?: number | null;
             fareApproved?: boolean;
+            rating?: number | null;
         };
         RequestRideInput: {
             /** Format: uuid */
@@ -6722,6 +6740,9 @@ export interface components {
             /** Format: int64 */
             fareMinor: number;
             fareCurrency: string;
+        };
+        RateRideInput: {
+            rating: number;
         };
     };
     responses: never;
@@ -26610,6 +26631,93 @@ export interface operations {
         };
         responses: {
             /** @description Updated ride */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ride"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RateCustomerRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateRideInput"];
+            };
+        };
+        responses: {
+            /** @description Completed ride with recorded rating */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

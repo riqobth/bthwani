@@ -168,6 +168,24 @@ func (q *Queries) QuoteOperatorRide(ctx context.Context, arg QuoteOperatorRidePa
 	return ride, err
 }
 
+const rateCustomerRide = `-- name: RateCustomerRide :one
+SELECT mobility.rate_customer_ride($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS ride
+`
+
+type RateCustomerRideParams struct {
+	Subject  pgtype.UUID
+	TargetID int64
+	Score    int64
+}
+
+func (q *Queries) RateCustomerRide(ctx context.Context, arg RateCustomerRideParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rateCustomerRide, arg.Subject, arg.TargetID, arg.Score)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
 const requestRide = `-- name: RequestRide :one
 SELECT mobility.request_ride(
     $1::uuid,

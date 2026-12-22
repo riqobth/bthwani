@@ -13,7 +13,7 @@ import (
 
 var fareCurrencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
-func writeRideFareResult(w http.ResponseWriter, raw []byte, err error, id int64) {
+func writeRideResult(w http.ResponseWriter, raw []byte, err error, id int64) {
 	if err != nil {
 		switch ridePgCode(err) {
 		case "40001":
@@ -54,7 +54,7 @@ func (a Mobility) ApproveCustomerRideFare(w http.ResponseWriter, r *http.Request
 	}
 	raw, err := a.queries.ApproveCustomerRideFare(r.Context(), queries.ApproveCustomerRideFareParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetID: id, ExpectedRevision: revision})
-	writeRideFareResult(w, raw, err, id)
+	writeRideResult(w, raw, err, id)
 }
 
 func (a Mobility) QuoteOperatorRide(w http.ResponseWriter, r *http.Request, id int64) {
@@ -75,5 +75,5 @@ func (a Mobility) QuoteOperatorRide(w http.ResponseWriter, r *http.Request, id i
 	}
 	raw, err := a.queries.QuoteOperatorRide(r.Context(), queries.QuoteOperatorRideParams{
 		TargetID: id, ExpectedRevision: revision, Amount: amount, Currency: currency})
-	writeRideFareResult(w, raw, err, id)
+	writeRideResult(w, raw, err, id)
 }

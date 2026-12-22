@@ -1515,6 +1515,14 @@ try:
                 if process and process.poll() is None:
                     process.kill()
                     process.communicate()
+        result=finish(start(migrations,206))
+        if result[0]: print("Ride rating migration diagnostic",result[2][-2000:],flush=True)
+        check("v206 records bounded ride ratings",result[0]==0 and version()=="206")
+        with (SOURCE.parent/"tests/ride_rating.sql").open() as fixture:
+            rating=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if rating.returncode: print("Ride rating fixture:",rating.stderr[-1600:],flush=True)
+        check("Ride ratings enforce ownership, completion and immutable replay",rating.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
