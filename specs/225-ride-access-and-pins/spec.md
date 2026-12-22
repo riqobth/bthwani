@@ -21,3 +21,13 @@ Parity with `specs/224-parcel-access-and-pins` (v201, #57). Adapts optional exac
    - Customer (`RidesPanel.tsx`): optional manual inputs for access notes and coordinate pairs, plus display on ride cards.
    - Captain (`CaptainRidesPanel.tsx` & `transport-directions.ts`): displays access notes and coordinates **only** on assigned rides; `rideDestination` prefers exact `lat,lng` when present.
    - Operator (`MobilityPanel.tsx`): displays access notes and coordinates on ride rows.
+
+## Location selection
+
+On native clients, offer map selection using the existing Expo Maps integration.
+Android uses Google Maps and iOS uses the configured Apple Maps integration.
+Selecting a point requires confirmation and does not request device location.
+Manual coordinates remain available as an optional fallback and on Web.
+Changing an address or service area clears that endpoint's coordinates and
+access instructions. The other endpoint remains unchanged. A pending request
+cannot be edited while its outcome is unresolved.

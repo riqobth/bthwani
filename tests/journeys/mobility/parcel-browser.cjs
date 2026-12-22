@@ -28,6 +28,19 @@ async function verify(){
    assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
    await buyer.getByLabel(field,{exact:true}).fill('');
   }
+  await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).fill('15.3');
+  await buyer.getByLabel('خط طول الاستلام (اختياري)',{exact:true}).fill('44.2');
+  await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).fill('15.4');
+  await buyer.getByLabel('خط طول التسليم (اختياري)',{exact:true}).fill('44.3');
+  await buyer.getByLabel('عنوان الاستلام',{exact:true}).fill('عنوان استلام جديد');
+  assert.equal(await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط طول الاستلام (اختياري)',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).inputValue(),'15.4');
+  await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للتسليم — عنوان اختبار المسار.*شارع محفوظ آخر$/}).click();
+  assert.equal(await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط طول التسليم (اختياري)',{exact:true}).inputValue(),'');
+  await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للتسليم — عنوان اختبار المسار.*شارع محفوظ للاختبار$/}).click();
+  console.log('PASS Parcel location changes clear only their own coordinates');
   assert.equal(await buyer.getByLabel('اسم المستلم',{exact:true}).inputValue(),'مستلم محفوظ');
   await buyer.getByLabel('اسم المستلم',{exact:true}).fill('');
   console.log('PASS Parcel saved address fills destination recipient only on selection');

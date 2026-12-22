@@ -22,3 +22,13 @@ Reference comparison: Fleetbase Fleet-Ops `Place` carries optional exact coordin
    - Customer (`ParcelsPanel.tsx`): optional Arabic inputs for pickup/drop-off access notes and manual latitude/longitude coordinates (works when device location permission is denied); displays saved access details and pins on parcel cards.
    - Captain (`CaptainParcelsPanel.tsx` & `transport-directions.ts`): displays access notes and pins **only** on assigned parcels; `DirectionsButton` prefers exact `lat,lng` coordinates when present.
    - Operator (`LogisticsPanel.tsx`): displays access notes and coordinates on parcel rows to support quoting and exception review.
+
+## Location selection
+
+On native clients, offer map selection using the existing Expo Maps integration.
+Android uses Google Maps and iOS uses the configured Apple Maps integration.
+Selecting a point requires confirmation and does not request device location.
+Manual coordinates remain available as an optional fallback and on Web.
+Changing an address or service area clears that endpoint's coordinates and
+access instructions. The other endpoint remains unchanged. A pending request
+cannot be edited while its outcome is unresolved.

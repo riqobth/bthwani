@@ -29,6 +29,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
+import { LocationPinPicker } from '../addresses/LocationPinPicker';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { useServiceHistory } from '../service-requests/useServiceHistory';
@@ -157,6 +158,26 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [dropoffAccessNote, setDropoffAccessNote] = useState('');
   const [dropoffLat, setDropoffLat] = useState('');
   const [dropoffLng, setDropoffLng] = useState('');
+  function changePickupLocation(areaId: number | undefined, address: string) {
+    if (areaId !== pickupAreaId || address !== pickupAddress) {
+      setPickupLat('');
+      setPickupLng('');
+      setPickupAccessNote('');
+    }
+    setPickupAreaId(areaId);
+    setPickupAddress(address);
+  }
+
+  function changeDropoffLocation(areaId: number | undefined, address: string) {
+    if (areaId !== dropoffAreaId || address !== dropoffAddress) {
+      setDropoffLat('');
+      setDropoffLng('');
+      setDropoffAccessNote('');
+    }
+    setDropoffAreaId(areaId);
+    setDropoffAddress(address);
+  }
+
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
   const [itemType, setItemType] = useState<ParcelItemType | null>(null);
@@ -474,48 +495,48 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
-          disabled={busy || !!pending} onSelect={item => { setPickupAreaId(item.serviceAreaId); setPickupAddress(item.address); }} />
+          disabled={busy || !!pending} onSelect={item => { changePickupLocation(item.serviceAreaId, item.address); }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الاستلام</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) setPickupAddress(''); setPickupAreaId(a.serviceAreaId); }}>
+                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changePickupLocation(a.serviceAreaId, ''); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={address => changePickupLocation(pickupAreaId, address)} maxLength={240} disabled={busy || !!pending} />
         <Field label="تفاصيل الوصول للاستلام (اختياري)" value={pickupAccessNote} onChangeText={setPickupAccessNote} maxLength={160} disabled={busy || !!pending} />
-        <Row gap="sm" flexWrap="wrap">
-          <Field label="خط عرض الاستلام (اختياري)" value={pickupLat} onChangeText={setPickupLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
-          <Field label="خط طول الاستلام (اختياري)" value={pickupLng} onChangeText={setPickupLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
-        </Row>
+        <LocationPinPicker locationKey={JSON.stringify([pickupAreaId, pickupAddress])} label="اختيار نقطة الاستلام من الخريطة"
+          latitudeLabel="خط عرض الاستلام (اختياري)" longitudeLabel="خط طول الاستلام (اختياري)"
+          disabled={busy || !!pending} latitude={pickupLat} longitude={pickupLng}
+          onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
           disabled={busy || !!pending} onSelect={item => {
-            setDropoffAreaId(item.serviceAreaId); setDropoffAddress(item.address); setRecipientName(item.recipientName);
+            changeDropoffLocation(item.serviceAreaId, item.address); setRecipientName(item.recipientName);
           }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة التسليم</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) setDropoffAddress(''); setDropoffAreaId(a.serviceAreaId); }}>
+                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeDropoffLocation(a.serviceAreaId, ''); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={address => changeDropoffLocation(dropoffAreaId, address)} maxLength={240} disabled={busy || !!pending} />
         <Field label="تفاصيل الوصول للتسليم (اختياري)" value={dropoffAccessNote} onChangeText={setDropoffAccessNote} maxLength={160} disabled={busy || !!pending} />
-        <Row gap="sm" flexWrap="wrap">
-          <Field label="خط عرض التسليم (اختياري)" value={dropoffLat} onChangeText={setDropoffLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
-          <Field label="خط طول التسليم (اختياري)" value={dropoffLng} onChangeText={setDropoffLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
-        </Row>
+        <LocationPinPicker locationKey={JSON.stringify([dropoffAreaId, dropoffAddress])} label="اختيار نقطة التسليم من الخريطة"
+          latitudeLabel="خط عرض التسليم (اختياري)" longitudeLabel="خط طول التسليم (اختياري)"
+          disabled={busy || !!pending} latitude={dropoffLat} longitude={dropoffLng}
+          onSelect={(lat, lng) => { setDropoffLat(lat); setDropoffLng(lng); }} />
         <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />

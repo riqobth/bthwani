@@ -60,6 +60,18 @@ async function verify() {
       await choice.press('Enter');
       assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
     }
+    await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('15.3');
+    await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).fill('44.2');
+    await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).fill('15.4');
+    await buyer.getByLabel('خط طول الوصول (اختياري)',{exact:true}).fill('44.3');
+    await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('عنوان انطلاق جديد');
+    assert.equal(await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).inputValue(),'');
+    assert.equal(await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).inputValue(),'');
+    assert.equal(await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).inputValue(),'15.4');
+    await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للوصول — عنوان اختبار المسار.*شارع محفوظ آخر$/}).click();
+    assert.equal(await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).inputValue(),'');
+    assert.equal(await buyer.getByLabel('خط طول الوصول (اختياري)',{exact:true}).inputValue(),'');
+    console.log('PASS Ride location changes clear only their own coordinates');
     if(process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE) {
       const viewport=buyer.viewportSize();
       await buyer.setViewportSize({width:390,height:850});
