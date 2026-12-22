@@ -3803,3 +3803,43 @@ test('Merchant payouts bind consent to the destination version and validate reco
   assert.equal(noCalls.length,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('Captain earnings and policy readback reject malformed or changed financial evidence',async()=>{
+ const api=client('native'),session={mode:'native',token:'synthetic-session'};
+ const id='12345678-1234-4234-8234-123456789012';
+ const policy={requestId:id,version:1,currency:'YER',amountMinor:100,funding:'platform',approvedAt:'2026-12-22T00:00:00Z'};
+ const pending={orderId:1,assignmentRevision:2,currency:'YER',amountMinor:100,policyVersion:1};
+ const receipt={...pending,entryId:3,confirmedAt:'2026-12-22T00:00:00Z'};
+ try{
+  fixture({balances:[{currency:'YER',confirmedMinor:100,codReservedMinor:50,availableMinor:50}],receipts:[receipt],pending:[]});
+  assert.equal((await api.captainEarnings(session)).receipts[0].entryId,3);
+  fixture({balances:[{currency:'YER',confirmedMinor:100,codReservedMinor:101,availableMinor:0}],receipts:[],pending:[]});
+  await assert.rejects(api.captainEarnings(session),rejected(503));
+  fixture({balances:[],receipts:[receipt],pending:[pending]});
+  await assert.rejects(api.captainEarnings(session),rejected(503));
+  fixture(policy);
+  assert.deepEqual(await api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:100}),policy);
+  fixture({...policy,amountMinor:101});
+  await assert.rejects(api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:100}),rejected(503));
+  const calls=fixture(policy);
+  await assert.rejects(api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:0}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('legacy Captain pay resolution preserves the exact reviewed intent',async()=>{
+ const api=client('native'),session={mode:'native',token:'synthetic-session'};
+ const input={requestId:'12345678-1234-4234-8234-123456789012',orderId:1,assignmentRevision:2,policyVersion:3,reason:'Verified'};
+ const receipt={...input,captainId:4,resolvedAt:'2026-12-22T00:00:00Z'};
+ try{
+  fixture(receipt);
+  assert.deepEqual(await api.resolveCaptainLegacyPay(session,input),receipt);
+  fixture({...receipt,policyVersion:9});
+  await assert.rejects(api.resolveCaptainLegacyPay(session,input),rejected(503));
+  const calls=fixture(receipt);
+  await assert.rejects(api.resolveCaptainLegacyPay(session,{...input,reason:' '}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture([{orderId:1,assignmentRevision:2,captainId:4,currency:'YER',stage:['assigned']}]);
+  await assert.rejects(api.captainLegacyPay(session),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});

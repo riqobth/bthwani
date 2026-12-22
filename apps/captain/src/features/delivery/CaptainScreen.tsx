@@ -15,13 +15,14 @@ import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {MissionHistory} from './MissionHistory';
 import {CodCustodyPanel} from './CodCustodyPanel';
+import {CaptainEarningsPanel} from './CaptainEarningsPanel';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
-type Board=DispatchBoard|{kind:'account'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
+type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  useEffect(()=>{
@@ -89,7 +90,7 @@ export default function Captain(){
  const pathPage=pathname.split('/').filter(Boolean)[0];
  const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
  const rawPage=queryPage??pathPage;
- const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'?rawPage:'mission';
+ const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'||rawPage==='earnings'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
   setOpenReminder(false);
   router.setParams({page:next==='mission'?undefined:next});
@@ -98,6 +99,7 @@ export default function Captain(){
   if(page==='account')return [{kind:'account' as const}];
   if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
   if(page==='parcels')return [{kind:'parcels' as const,parcels:await client.captainParcels(session)}];
+  if(page==='earnings')return [{kind:'earnings' as const,earnings:await client.captainEarnings(session)}];
   if(page==='cod')return [{kind:'cod' as const,summary:await client.captainCodCustody(session)}];
   if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
   if(page==='vehicle')return [{kind:'vehicle' as const,vehicle:await client.captainVehicle(session)}];
@@ -116,6 +118,7 @@ export default function Captain(){
   render={(rows,send,busy,commit,reader)=>page==='account'?
    <CaptainWalletEntry key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
+   page==='earnings'?rows.map(board=>board.kind==='earnings'?<CaptainEarningsPanel key={reader.scope??"earnings"} earnings={board.earnings} client={reader.client} session={reader.session}/>:null):
    page==='cod'?rows.map(board=>board.kind==='cod'?<CodCustodyPanel key="cod" client={reader.client} session={reader.session} initialSummary={board.summary}/>:null):
    page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
    page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit}/>:null):

@@ -1786,6 +1786,46 @@ try:
               sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
                   "AND account_kind='available' AND currency='YER'")=="300")
 
+        result=finish(start(migrations,214))
+        if result[0]: print("Captain earnings migration diagnostic",result[2][-2000:],flush=True)
+        check("v214 installs synthetic Captain earnings",result[0]==0 and version()=="214")
+        with (SOURCE.parent/"tests/captain_synthetic_earnings.sql").open() as fixture:
+            earnings=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if earnings.returncode: print("Captain earnings fixture:",earnings.stderr[-2000:],flush=True)
+        check("Captain earnings preserve assignment, legacy review and ledger invariants",earnings.returncode==0)
+        with (SOURCE.parent/"tests/captain_synthetic_earnings.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","earnings_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Captain earnings concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Captain earnings concurrency fixture committed",setup.returncode==0)
+        def earnings_claim(suffix):
+            return ("SELECT fulfillment.transition('93804000-0000-4000-8000-000000000001',id,revision,'claim',NULL) "
+                    "FROM commerce.orders WHERE request_id='93803000-0000-4000-8000-0000000000"+suffix+"';")
+        first=cash_writer("BEGIN; "+earnings_claim("21")+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer(earnings_claim("22"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent COD assignments cannot reserve the same earned funds",
+              one[0]==two[0]==0 and two[1].strip()=="-1" and
+              sql("SELECT count(*) FROM finance.cod_reservations r JOIN commerce.orders o ON o.id=r.order_id "
+                  "WHERE o.request_id IN ('93803000-0000-4000-8000-000000000021','93803000-0000-4000-8000-000000000022') "
+                  "AND r.state='reserved'")=="1")
+        sql("SELECT finance.ensure_account('captain',93805,'available','EUR'); "
+            "SELECT finance.ensure_account('captain',93805,'earned','EUR')")
+        credit=cash_writer("BEGIN; UPDATE finance.accounts SET balance_minor=9007199254740981 "
+            "WHERE owner_type='captain' AND owner_id=93805 AND account_kind='available' AND currency='EUR'; "
+            "SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        overflow=cash_writer("UPDATE finance.accounts SET balance_minor=11 WHERE owner_type='captain' "
+            "AND owner_id=93805 AND account_kind='earned' AND currency='EUR';")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%balance_minor=11%'")=="1")
+        credited,rejected=finish(credit),finish(overflow)
+        check("Concurrent funded and earned credits cannot exceed the combined safe range",
+              credited[0]==0 and rejected[0]!=0 and "Combined Captain coverage exceeds" in rejected[2] and
+              sql("SELECT balance_minor FROM finance.captain_coverage_totals WHERE captain_id=93805 AND currency='EUR'")=="9007199254740981")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

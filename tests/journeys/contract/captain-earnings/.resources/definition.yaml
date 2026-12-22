@@ -1,0 +1,10 @@
+$kind: collection
+name: BTHWANI synthetic Captain earnings
+description: Isolated Captain earnings and pay policy authorization and replay contracts.
+variables:
+  baseUrl: ""
+  tokenCaptain: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  requestId: ""
+  orderId: ""

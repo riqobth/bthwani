@@ -3,7 +3,7 @@ import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupRecei
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 import type { SyntheticMerchantWalletChangeReceipt } from '../contracts';
 
-const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle']);
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle','captain_earn']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.entryId)||
@@ -20,7 +20,7 @@ export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  };
 }
 const ledgerOwnerTypes=new Set(['platform','customer','merchant','captain']);
-const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue','expense','payout_escrow']);
+const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue','expense','payout_escrow','earned']);
 function parseLedgerAccount(value:unknown):LedgerAccount{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
   !storeId(value.id)||

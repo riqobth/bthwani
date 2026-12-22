@@ -6,7 +6,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 let phase='startup';
 (async()=>{
- const [merchantOrigin,operatorOrigin,owner,reviewer,subject,providerUrl,adminToken,wallet]=JSON.parse(readFileSync(0,'utf8'));
+ const [merchantOrigin,operatorOrigin,owner,reviewer,subject,providerUrl,adminToken,wallet,ungranted]=JSON.parse(readFileSync(0,'utf8'));
  for(const origin of [merchantOrigin,operatorOrigin,providerUrl])
   assert.match(origin,/^http:\/\/(?:merchant\.localhost|operator\.localhost|127\.0\.0\.1):[0-9]+$/);
  const browser=await launchBrowser();
@@ -135,7 +135,15 @@ let phase='startup';
    return response.status;
   },{command:delayed,scope:merchantScope});
   assert.equal(delayedStatus,409);
-  await context.close();await recovered.context.close();
+  phase='Operator without Finance permission remains in workspace';
+  const deniedContext=await browser.newContext({viewport:{width:1280,height:800}});
+  const denied=await deniedContext.newPage();
+  await serveFixtureRole(denied,operatorOrigin,'operator',{gateway:true});
+  await denied.goto(operatorOrigin);await login(denied,ungranted);
+  await openOperatorSection(denied,'سحب المستحقات');
+  await denied.getByText('ليس لهذا الحساب إذن مراجعة طلبات السحب.',{exact:true}).waitFor();
+  await denied.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true}).waitFor();
+  await deniedContext.close();await context.close();await recovered.context.close();
   console.log('PASS Merchant payout lost response, recovery, review, provider reconciliation and rejection');
  }finally{await browser.close();}
 })().catch(error=>{console.error('FAIL Merchant payout browser',phase,error);process.exitCode=1;});

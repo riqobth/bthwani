@@ -7,6 +7,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("captain-earnings", r"apps/captain/src/features/delivery/CaptainEarningsPanel\.tsx|apps/operator/src/features/finance/Captain(?:Pay|LegacyPay)Panel\.tsx|backend/internal/modules/finance/captain_earnings\.go|backend/database/(?:migrations/00214_|tests/captain_synthetic_earnings\.sql)|packages/api-client/src/operations/captain-earnings\.ts|tests/journeys/(?:support/captain-earnings-browser\.cjs|contract/(?:captain-earnings/|captain-legacy-pay/|captain_earnings\.py))"),
     ("merchant-payout", r"apps/merchant/src/features/agreements/MerchantPayoutPanel\.tsx|apps/operator/src/features/finance/(?:PayoutReviewPanel|LedgerTables)\.tsx|backend/internal/modules/finance/synthetic_payouts|backend/cmd/synthetic-payment-provider/payout|backend/database/(?:migrations/00213_|tests/synthetic_merchant_payouts\.sql)|packages/api-client/src/validation/payouts|tests/journeys/(?:support/merchant-payout-browser\.cjs|contract/merchant-payout/)"),
     ("customer-order-qualification", r"apps/customer/src/features/account/OrderQualificationPanel\.tsx|backend/internal/modules/commerce/[^/]*qualification[^/]*\.go|backend/database/(?:migrations|tests)/[^/]*order_qualification[^/]*|tests/journeys/(?:contract/order_qualification\.py|contract/order-qualification/|support/order-qualification-browser\.cjs)"),
     ("dispatch-safety", r"apps/(?:merchant/src/features/orders/BthwaniCaptainPicker|(?:operator|captain)/src/features/fleet/VehicleSafetyHoldsPanel|captain/src/features/delivery/Mission)\.tsx|backend/database/migrations/001(?:76|77|78|79|80|81|82|83)_|backend/database/tests/(?:vehicle_safety_holds|transport_vehicle_safety_holds|merchant_captain_selection)\.sql|backend/internal/modules/fulfillment/(?:vehicle_safety_holds|merchant_captain_selection)\.go|packages/api-client/src/operations/(?:vehicle-safety-holds|merchant-captain-selection)\.ts|tests/journeys/contract/(?:run_dispatch_safety_contract\.py|dispatch-safety-browser\.cjs)"),
@@ -56,6 +57,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("captain-earnings", re.compile(r"^(?:SyntheticCaptain|OperatorSyntheticCaptain)")),
     ("merchant-payout", re.compile(r"^Synthetic(?:MerchantPayout|Payout)")),
     ("customer-order-qualification", re.compile(r"^OrderQualification$")),
     ("mobility-logistics", re.compile(r"^(?:Parcel|CreateParcel|CancelParcel|ApproveParcel|ConfirmParcel|ResolveOperatorParcel|ReportCaptainParcel|TransitionCaptainParcel|UpdateOperatorParcel|CaptainParcel|Ride|RequestRide|CancelRide|CaptainRide|TransitionCaptainRide)")),

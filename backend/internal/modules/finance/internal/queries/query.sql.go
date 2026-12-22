@@ -44,6 +44,30 @@ func (q *Queries) ApplySyntheticPayoutResult(ctx context.Context, arg ApplySynth
 	return receipt, err
 }
 
+const approveCaptainPayPolicy = `-- name: ApproveCaptainPayPolicy :one
+SELECT finance.approve_captain_pay_policy($1::uuid,$2::uuid,
+ $3::text,$4::bigint)::jsonb AS receipt
+`
+
+type ApproveCaptainPayPolicyParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+	Currency  string
+	Amount    int64
+}
+
+func (q *Queries) ApproveCaptainPayPolicy(ctx context.Context, arg ApproveCaptainPayPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveCaptainPayPolicy,
+		arg.Subject,
+		arg.RequestID,
+		arg.Currency,
+		arg.Amount,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const attestReturnEvidence = `-- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence($1::uuid,$2::bigint,
  $3::bigint,$4::text)::jsonb AS receipt
@@ -200,6 +224,33 @@ func (q *Queries) CustomerSyntheticWalletChanges(ctx context.Context, subject pg
 	return receipts, err
 }
 
+const getCaptainEarning = `-- name: GetCaptainEarning :one
+SELECT finance.captain_earning($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type GetCaptainEarningParams struct {
+	Subject pgtype.UUID
+	OrderID int64
+}
+
+func (q *Queries) GetCaptainEarning(ctx context.Context, arg GetCaptainEarningParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCaptainEarning, arg.Subject, arg.OrderID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const getCaptainEarnings = `-- name: GetCaptainEarnings :one
+SELECT finance.list_captain_earnings($1::uuid)::jsonb AS receipt
+`
+
+func (q *Queries) GetCaptainEarnings(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCaptainEarnings, subject)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const getLedgerEntrySummary = `-- name: GetLedgerEntrySummary :one
 SELECT entry_id, reference_type, reference_id, currency, amount_minor
 FROM finance.entry_summaries WHERE entry_id = $1
@@ -216,6 +267,38 @@ func (q *Queries) GetLedgerEntrySummary(ctx context.Context, entryID int64) (Fin
 		&i.AmountMinor,
 	)
 	return i, err
+}
+
+const getOperatorCaptainEarning = `-- name: GetOperatorCaptainEarning :one
+SELECT finance.operator_captain_earning($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type GetOperatorCaptainEarningParams struct {
+	Subject pgtype.UUID
+	OrderID int64
+}
+
+func (q *Queries) GetOperatorCaptainEarning(ctx context.Context, arg GetOperatorCaptainEarningParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorCaptainEarning, arg.Subject, arg.OrderID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const getOperatorLegacyCaptainPay = `-- name: GetOperatorLegacyCaptainPay :one
+SELECT finance.operator_legacy_captain_pay($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type GetOperatorLegacyCaptainPayParams struct {
+	Subject pgtype.UUID
+	OrderID int64
+}
+
+func (q *Queries) GetOperatorLegacyCaptainPay(ctx context.Context, arg GetOperatorLegacyCaptainPayParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOperatorLegacyCaptainPay, arg.Subject, arg.OrderID)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const getOperatorStoreCommission = `-- name: GetOperatorStoreCommission :one
@@ -260,6 +343,17 @@ func (q *Queries) ListCaptainCodCustody(ctx context.Context, subject pgtype.UUID
 	return result, err
 }
 
+const listCaptainPayPolicies = `-- name: ListCaptainPayPolicies :one
+SELECT finance.list_operator_captain_pay_policies($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) ListCaptainPayPolicies(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainPayPolicies, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
+}
+
 const listCaptainSyntheticWalletChanges = `-- name: ListCaptainSyntheticWalletChanges :one
 SELECT finance.list_captain_synthetic_wallet_changes($1::uuid)::jsonb AS receipts
 `
@@ -300,6 +394,17 @@ func (q *Queries) ListCustomerWallets(ctx context.Context, providerSubject pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const listLegacyCaptainPay = `-- name: ListLegacyCaptainPay :one
+SELECT finance.list_operator_legacy_captain_pay($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) ListLegacyCaptainPay(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listLegacyCaptainPay, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
 }
 
 const listMerchantAgreementVersions = `-- name: ListMerchantAgreementVersions :one
@@ -364,6 +469,17 @@ func (q *Queries) ListMerchantWallets(ctx context.Context, providerSubject pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const listOperatorCaptainEarnings = `-- name: ListOperatorCaptainEarnings :one
+SELECT finance.list_operator_captain_earnings($1::uuid)::jsonb AS receipts
+`
+
+func (q *Queries) ListOperatorCaptainEarnings(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorCaptainEarnings, subject)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
 }
 
 const listOperatorCodCustody = `-- name: ListOperatorCodCustody :one
@@ -922,6 +1038,35 @@ func (q *Queries) RequestSyntheticWalletChange(ctx context.Context, arg RequestS
 		arg.RequestID,
 		arg.Provider,
 		arg.WalletRef,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const resolveLegacyCaptainPay = `-- name: ResolveLegacyCaptainPay :one
+SELECT finance.resolve_legacy_captain_pay($1::uuid,$2::uuid,
+ $3::bigint,$4::bigint,$5::bigint,
+ $6::text)::jsonb AS receipt
+`
+
+type ResolveLegacyCaptainPayParams struct {
+	Subject            pgtype.UUID
+	RequestID          pgtype.UUID
+	OrderID            int64
+	AssignmentRevision int64
+	PolicyVersion      int64
+	Reason             string
+}
+
+func (q *Queries) ResolveLegacyCaptainPay(ctx context.Context, arg ResolveLegacyCaptainPayParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveLegacyCaptainPay,
+		arg.Subject,
+		arg.RequestID,
+		arg.OrderID,
+		arg.AssignmentRevision,
+		arg.PolicyVersion,
+		arg.Reason,
 	)
 	var receipt []byte
 	err := row.Scan(&receipt)

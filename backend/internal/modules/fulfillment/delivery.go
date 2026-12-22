@@ -123,6 +123,8 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 503)
 	case next == 0:
 		httpapi.WriteError(w, 404)
+	case next == -2:
+		httpapi.WriteError(w, 422)
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:

@@ -17,6 +17,8 @@ import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { captainEarningsOperations } from "./operations/captain-earnings";
+export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings,CaptainLegacyPayCandidate,CaptainLegacyPayInput,CaptainLegacyPayResolution} from "./operations/captain-earnings";
 import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
 import { merchantCaptainSelectionOperations } from "./operations/merchant-captain-selection";
 import { catalogImageOperations } from "./operations/catalog-images";
@@ -98,6 +100,7 @@ export function productClient(
     ...discoveryOperations(context),
     ...favoriteOperations(context),
     ...financeOperations(context),
+    ...captainEarningsOperations(context),
     ...fleetOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
