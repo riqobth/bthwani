@@ -12,3 +12,8 @@ qualification passed 78 checks in 154.97 seconds, including Operator fare
 entry, Customer approval and Captain completion. The migration qualification
 also exercises SQL ownership, stale revision and assignment denial. Native
 interaction and final fare settlement remain outside this increment.
+
+The Customer now retains the reviewed amount and currency, withdraws stale
+confirmation and displays changed terms. The Web journey checks a rejected
+stale approval and recovery from a lost successful response without replay.
+The latest disposable mobility qualification passed 78 checks in 165.27 seconds.

@@ -71,6 +71,7 @@ function parseCoordinatePairInput(
 }
 
 type PendingRide = RequestRideInput & { requestId: string };
+type FareReview = { id: number; revision: number; amount: number; currency: string };
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
@@ -108,7 +109,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
 
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
   const [busy, setBusy] = useState(false);
-  const [fareReview, setFareReview] = useState<{id:number;revision:number}>();
+  const [fareReview, setFareReview] = useState<FareReview>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -292,7 +293,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     }
   }
 
-  async function approveFare(ride: Ride) {
+  async function approveFare(review: FareReview) {
     if (sending.current || busy) return;
     sending.current = true;
     resetPolling();
@@ -300,23 +301,33 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setError('');
     setNotice('');
     try {
-      const updated = await client.approveCustomerRideFare(session, ride.id, ride.revision);
+      const updated = await client.approveCustomerRideFare(session, review.id, review.revision);
+      if (updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency) {
+        throw new ServiceError(503);
+      }
       setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
+      setFareReview(undefined);
       setNotice('تمت الموافقة على أجرة الرحلة.');
     } catch (_e) {
       try {
-        const page = await fetchPage({ id: ride.id });
+        const page = await fetchPage({ id: review.id });
         const current = [...page.active, ...page.items];
         history.refreshRows(current);
-        const updated = current.find(item => item.id === ride.id);
-        if (updated?.fareApproved && updated.fareMinor === ride.fareMinor && updated.fareCurrency === ride.fareCurrency) {
+        const updated = current.find(item => item.id === review.id);
+        if (updated?.fareApproved && updated.fareMinor === review.amount && updated.fareCurrency === review.currency) {
+          setFareReview(undefined);
           setNotice('تمت الموافقة على أجرة الرحلة.');
+        } else if (updated?.status === 'requested' && !updated.fareApproved &&
+          (updated.revision !== review.revision || updated.fareMinor !== review.amount || updated.fareCurrency !== review.currency)) {
+          setError('تغيّرت تفاصيل الرحلة. راجع الأجرة المحدّثة قبل الموافقة.');
         } else {
+          setFareReview(undefined);
           setError('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.');
         }
       } catch {
+        setFareReview(undefined);
         setRows(null);
-        setError('تعذّر التحقق من الموافقة. أعد تحميل السجل.');
+        setError('تعذّر التحقق من الموافقة. أعد تحميل السجل للتحقق قبل المحاولة.');
       }
     } finally {
       sending.current = false;
@@ -491,14 +502,27 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               ) : ride.fareMinor != null && ride.fareCurrency ? (
                 <Body>{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
               ) : ride.status === 'requested' ? <Body color="muted">بانتظار تحديد الأجرة.</Body> : null}
-              {ride.status === 'requested' && ride.fareMinor != null && !ride.fareApproved ? (
-                fareReview?.id === ride.id && fareReview.revision === ride.revision ? (
+              {ride.status === 'requested' && ride.fareMinor != null && ride.fareCurrency && !ride.fareApproved ? (
+                fareReview?.id === ride.id && fareReview.revision === ride.revision &&
+                  fareReview.amount === ride.fareMinor && fareReview.currency === ride.fareCurrency ? (
                   <Stack gap="xs">
-                    <Body>{`تأكيد الموافقة على ${formatMoney(ride.fareMinor, ride.fareCurrency ?? '')}؟`}</Body>
-                    <Button disabled={busy} onPress={() => { setFareReview(undefined); void approveFare(ride); }}>تأكيد الموافقة على الأجرة</Button>
+                    <Body>{`تأكيد الموافقة على ${formatMoney(fareReview.amount, fareReview.currency)}؟`}</Body>
+                    <Button disabled={busy} onPress={() => void approveFare(fareReview)}>تأكيد الموافقة على الأجرة</Button>
                     <Button variant="ghost" disabled={busy} onPress={() => setFareReview(undefined)}>رجوع</Button>
                   </Stack>
-                ) : <Button variant="primary" disabled={busy} onPress={() => setFareReview({id:ride.id,revision:ride.revision})}>مراجعة الأجرة</Button>
+                ) : <Stack gap="xs">
+                  {fareReview?.id === ride.id ? <Body role="status" color="muted">
+                    {fareReview.amount !== ride.fareMinor || fareReview.currency !== ride.fareCurrency
+                      ? `تغيّرت الأجرة من ${formatMoney(fareReview.amount, fareReview.currency)} إلى ${formatMoney(ride.fareMinor, ride.fareCurrency)}. راجع الأجرة الجديدة.`
+                      : 'تغيّرت تفاصيل الرحلة. راجع الأجرة مجددًا قبل الموافقة.'}
+                  </Body> : null}
+                  <Button variant="primary" disabled={busy} onPress={() => {
+                    setError('');
+                    setFareReview({
+                      id: ride.id, revision: ride.revision, amount: ride.fareMinor!, currency: ride.fareCurrency!,
+                    });
+                  }}>مراجعة الأجرة</Button>
+                </Stack>
               ) : null}
               {ride.status === 'requested' && ride.fareApproved ? <Body color="muted">تمت الموافقة على الأجرة.</Body> : null}
               {ride.status === 'requested' || ride.status === 'assigned' ? (

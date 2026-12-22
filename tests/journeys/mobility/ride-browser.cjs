@@ -141,7 +141,8 @@ async function verify() {
         const stale=buyer.waitForResponse(r=>new URL(r.url()).pathname===`/mobility/rides/${id}/approve-fare`&&r.request().method()==='POST');
         await card.getByRole('button',{name:'تأكيد الموافقة على الأجرة',exact:true}).click();
         assert.equal((await stale).status(),409);
-        await buyer.getByText('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.',{exact:true}).waitFor();
+        await buyer.getByText('تغيّرت تفاصيل الرحلة. راجع الأجرة المحدّثة قبل الموافقة.',{exact:true}).waitFor();
+        await card.getByText(/تغيّرت الأجرة من .* إلى .*راجع الأجرة الجديدة/).waitFor();
         await card.getByRole('button',{name:'مراجعة الأجرة',exact:true}).click();
         let writes=0;
         await buyer.route(`**/mobility/rides/${id}/approve-fare`,async route=>{
