@@ -16,6 +16,25 @@ function fixture(body,status=200){
 }
 function client(mode){return merchantClient('http://127.0.0.1:1','http://127.0.0.1:1',mode)}
 function rejected(status){return e=>e instanceof ServiceError&&e.status===status}
+test('revoke other sessions requires and sends the verified account scope',async()=>{
+ const api=client('browser'),session={mode:'browser'},scope='a'.repeat(64);
+ const calls=[];
+ global.fetch=async request=>{
+  calls.push(request);
+  if(new URL(request.url).pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+  assert.equal(new URL(request.url).pathname,'/me/sessions/revoke-others');
+  assert.equal(request.method,'POST');
+  assert.equal(request.headers.get('X-Merchant-Context'),scope);
+  return new Response(null,{status:204});
+ };
+ try{
+  await assert.rejects(api.revokeOtherSessions(session),rejected(403));
+  assert.equal(calls.length,0);
+  await api.list(session);
+  await api.revokeOtherSessions(session);
+  assert.equal(calls.length,2);
+ }finally{global.fetch=originalFetch;}
+});
 test('bound sessions send their identity scope on reads after a browser account change',async()=>{
  const api=client('browser');
  const session={mode:'browser'};

@@ -7651,6 +7651,49 @@
         }
       }
     },
+    "/me/sessions/revoke-others": {
+      "post": {
+        "operationId": "RevokeOtherAccountSessions",
+        "parameters": [
+          {
+            "name": "X-Merchant-Context",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Other sessions revoked",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account context"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Account context mismatch"
+          },
+          "503": {
+            "description": "Provider unavailable or outcome unknown"
+          }
+        }
+      }
+    },
     "/me/register": {
       "post": {
         "operationId": "RegisterPerson",

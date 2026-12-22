@@ -141,6 +141,14 @@ func main() {
 	mux.Handle("/captain/", productRoutes)
 	mux.Handle("/merchant/", productRoutes)
 	mux.Handle("/operator/", productRoutes)
+	mux.HandleFunc("POST /me/sessions/revoke-others", func(w http.ResponseWriter, r *http.Request) {
+		if len(r.Header.Values("X-Session-Token")) == 0 &&
+			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
+			httpapi.WriteError(w, 403)
+			return
+		}
+		productRoutes.ServeHTTP(w, r)
+	})
 	mux.Handle("/me", productRoutes)
 	mux.Handle("/me/", productRoutes)
 	mux.Handle("/public/", productRoutes)

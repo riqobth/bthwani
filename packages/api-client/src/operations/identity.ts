@@ -96,11 +96,10 @@ export function identityOperations(context: ClientContext) {
       }),
     revokeOtherSessions:(s:Session)=>bounded(async(signal)=>{
       requireSession(s);
-      const headers:Record<string,string>=s.mode==='native'?{'X-Session-Token':s.token}:{};
-      const result=await fetch(identityUrl+'/sessions',{
-       signal,method:'DELETE',credentials,redirect:'error',headers:{Accept:'application/json',...headers}
-      });
-      if(!result.ok)throw new ServiceError(result.status);
+      const scope=contexts.get(s);
+      if(!scope)throw new ServiceError(403);
+      const result=await api.POST('/me/sessions/revoke-others',{signal,headers:writeHeaders(s),params:{header:{'X-Merchant-Context':scope}}});
+      if(!result.response.ok)throw new ServiceError(result.response.status);
     }),
     changePassword:(s:Session,password:string)=>bounded(async(signal)=>{
       requireSession(s);
