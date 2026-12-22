@@ -3600,3 +3600,29 @@ test('Parcel handoff codes are limited to assigned transit and confirmation bind
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('ride fare commands validate consent and quote receipts', async () => {
+ const api=client('browser');
+ const session={mode:'browser'};
+ const original=global.fetch;
+ const base={id:7,customerPersonId:2,captainPersonId:null,pickupAreaId:1,pickupAddress:'أ',
+  dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'requested',
+  fareMinor:1500,fareCurrency:'YER',fareApproved:false,revision:2,
+  createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const reply=body=>{global.fetch=async()=>new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}})};
+ try {
+  reply(base);
+  assert.deepEqual(await api.quoteOperatorRide(session,7,1,1500,'YER'),base);
+  reply({...base,fareApproved:true,revision:3});
+  assert.equal((await api.approveCustomerRideFare(session,7,2)).fareApproved,true);
+  reply({...base,id:8,fareApproved:true,revision:3});
+  await assert.rejects(api.approveCustomerRideFare(session,7,2),rejected(503));
+  reply({...base,fareMinor:1600});
+  await assert.rejects(api.quoteOperatorRide(session,7,1,1500,'YER'),rejected(503));
+  let sent=false;
+  global.fetch=async()=>{sent=true;throw Error('unexpected request')};
+  await assert.rejects(api.quoteOperatorRide(session,7,1,-1,'YER'),rejected(400));
+  await assert.rejects(api.approveCustomerRideFare(session,7,0),rejected(400));
+  assert.equal(sent,false);
+ } finally {global.fetch=original}
+});

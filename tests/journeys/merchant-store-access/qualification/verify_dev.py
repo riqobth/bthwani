@@ -1576,14 +1576,27 @@ try:
           call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(operator))[0]==200)
     st,requested=call(url,rides,'POST',ride,token(customer))
     check('ride records an unassigned request',st==201 and requested['status']=='requested' and requested.get('captainPersonId') is None)
+    check('unapproved ride is hidden from Captains',
+          all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]) and
+          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':1,'action':'accept'},token(operator))[0]==409)
+    quote_path=f"/operator/mobility/rides/{requested['id']}/quote"
+    check('ride quote requires Operator',call(url,quote_path,'POST',{'revision':1,'fareMinor':1500,'fareCurrency':'YER'},token(customer))[0]==403)
+    st,quoted=call(url,quote_path,'POST',{'revision':1,'fareMinor':1500,'fareCurrency':'YER'},token(operator))
+    check('ride quote is visible to owner and requires approval',st==200 and quoted['revision']==2 and not quoted['fareApproved'] and
+          all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]))
+    approval=f"{rides}/{requested['id']}/approve-fare"
+    check('foreign customer cannot approve ride fare',call(url,approval,'POST',{'revision':2},token(other))[0]==404)
+    st,requested=call(url,approval,'POST',{'revision':2},token(customer))
+    check('ride fare approval is durable and replayable',st==200 and requested['fareApproved'] and requested['revision']==3 and
+          call(url,approval,'POST',{'revision':2},token(customer))==(200,requested))
     ride_offer=next(x for x in get('/captain/rides',operator)[1] if x['id']==requested['id'])
     check('unassigned ride offer excludes private customer and address details',
-          set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','createdAt','updatedAt'} and
+          set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','fareMinor','fareCurrency','createdAt','updatedAt'} and
           ride_offer['pickupAreaName'] is not None)
     check('stopping availability hides and rejects new ride offers',
           call(url,'/captain/availability','PUT',{'revision':'2','minutes':0},token(operator))[0]==200 and
           all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]) and
-          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':1,'action':'accept'},token(operator))[0]==409)
+          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':3,'action':'accept'},token(operator))[0]==409)
     check('Captain can resume receiving offers',
           call(url,'/captain/availability','PUT',{'revision':'3','minutes':60},token(operator))[0]==200)
     ride_id=requested['id']
@@ -1592,10 +1605,10 @@ try:
     check('only the owner can cancel and only a Captain can see offers',
           call(url,cancel,'POST',{'revision':1},token(other))[0]==404 and get(rides,other)==(200,[]) and
           get('/captain/rides',other)[0]==403 and any(x['id']==ride_id for x in get('/captain/rides',operator)[1]))
-    for rev,(action,result) in enumerate((('accept','assigned'),('arrive','arrived'),('start','in_progress'),('complete','completed')),1):
-     if rev==3:
+    for rev,(action,result) in enumerate((('accept','assigned'),('arrive','arrived'),('start','in_progress'),('complete','completed')),3):
+     if rev==5:
       check('stale ride revision is rejected',call(url,transition,'POST',{'revision':1,'action':action},token(operator))[0]==409)
-     if rev==4:
+     if rev==6:
       check('ride already in progress cannot be cancelled',call(url,cancel,'POST',{'revision':rev},token(customer))[0]==400)
      st,updated=call(url,transition,'POST',{'revision':rev,'action':action},token(operator))
      check('authorized ride transition '+action,st==200 and updated['status']==result and updated['revision']==rev+1)
@@ -1721,8 +1734,8 @@ try:
        'address':'شارع محفوظ آخر','recipientName':'مستلم آخر','isDefault':False},token(customer))
      check('duplicate address labels remain distinguishable',st==201)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
-            input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:]}),
-            text=True,timeout=125,check=True)
+            input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:],'operator':c[2:]}),
+            text=True,timeout=180,check=True)
      check('browser ride recovers writes and reads the completed lifecycle across both roles',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-browser.cjs'],
             input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),

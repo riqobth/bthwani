@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveCustomerRideFare = `-- name: ApproveCustomerRideFare :one
+SELECT mobility.approve_customer_ride_fare($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS ride
+`
+
+type ApproveCustomerRideFareParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) ApproveCustomerRideFare(ctx context.Context, arg ApproveCustomerRideFareParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveCustomerRideFare, arg.Subject, arg.TargetID, arg.ExpectedRevision)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
 const cancelCustomerRide = `-- name: CancelCustomerRide :one
 SELECT mobility.cancel_customer_ride(
     $1::uuid,
@@ -124,6 +142,30 @@ func (q *Queries) OperatorListRides(ctx context.Context) ([]byte, error) {
 	var rides []byte
 	err := row.Scan(&rides)
 	return rides, err
+}
+
+const quoteOperatorRide = `-- name: QuoteOperatorRide :one
+SELECT mobility.operator_quote_ride($1::bigint,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS ride
+`
+
+type QuoteOperatorRideParams struct {
+	TargetID         int64
+	ExpectedRevision int64
+	Amount           int64
+	Currency         string
+}
+
+func (q *Queries) QuoteOperatorRide(ctx context.Context, arg QuoteOperatorRideParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quoteOperatorRide,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Amount,
+		arg.Currency,
+	)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
 }
 
 const requestRide = `-- name: RequestRide :one

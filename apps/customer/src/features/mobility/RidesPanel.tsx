@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
+  formatMoney,
   type ActiveServiceArea,
   type Ride,
   type RequestRideInput,
@@ -107,6 +108,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
 
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
   const [busy, setBusy] = useState(false);
+  const [fareReview, setFareReview] = useState<{id:number;revision:number}>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -290,6 +292,38 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     }
   }
 
+  async function approveFare(ride: Ride) {
+    if (sending.current || busy) return;
+    sending.current = true;
+    resetPolling();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await client.approveCustomerRideFare(session, ride.id, ride.revision);
+      setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
+      setNotice('تمت الموافقة على أجرة الرحلة.');
+    } catch (_e) {
+      try {
+        const page = await fetchPage({ id: ride.id });
+        const current = [...page.active, ...page.items];
+        history.refreshRows(current);
+        const updated = current.find(item => item.id === ride.id);
+        if (updated?.fareApproved && updated.fareMinor === ride.fareMinor && updated.fareCurrency === ride.fareCurrency) {
+          setNotice('تمت الموافقة على أجرة الرحلة.');
+        } else {
+          setError('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.');
+        }
+      } catch {
+        setRows(null);
+        setError('تعذّر التحقق من الموافقة. أعد تحميل السجل.');
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   async function cancelRide(ride: Ride) {
     if (busy) return;
     resetPolling();
@@ -334,7 +368,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     <Stack gap="lg" testID="customer-rides-panel">
       <Card elevated>
         <SectionTitle>طلب رحلة ركاب</SectionTitle>
-        <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. لا يتم فرض أجرة تلقائية في هذه المرحلة الأولية.</Body>
+        <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستراجع الأجرة التي يحددها فريق التشغيل قبل عرض الرحلة على الكباتن.</Body>
         <Row gap="xs" flexWrap="wrap">
           {classOptions.map(option => (
             <Button
@@ -446,6 +480,19 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               {ride.dropoffLatitude != null && ride.dropoffLongitude != null ? (
                 <Body size="caption" color="muted">{`إحداثيات الوصول: ${ride.dropoffLatitude.toFixed(5)}, ${ride.dropoffLongitude.toFixed(5)}`}</Body>
               ) : null}
+              {ride.fareMinor != null && ride.fareCurrency ? (
+                <Body>{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
+              ) : ride.status === 'requested' ? <Body color="muted">بانتظار تحديد الأجرة.</Body> : null}
+              {ride.status === 'requested' && ride.fareMinor != null && !ride.fareApproved ? (
+                fareReview?.id === ride.id && fareReview.revision === ride.revision ? (
+                  <Stack gap="xs">
+                    <Body>{`تأكيد الموافقة على ${formatMoney(ride.fareMinor, ride.fareCurrency ?? '')}؟`}</Body>
+                    <Button disabled={busy} onPress={() => { setFareReview(undefined); void approveFare(ride); }}>تأكيد الموافقة على الأجرة</Button>
+                    <Button variant="ghost" disabled={busy} onPress={() => setFareReview(undefined)}>رجوع</Button>
+                  </Stack>
+                ) : <Button variant="primary" disabled={busy} onPress={() => setFareReview({id:ride.id,revision:ride.revision})}>مراجعة الأجرة</Button>
+              ) : null}
+              {ride.status === 'requested' && ride.fareApproved ? <Body color="muted">تمت الموافقة على الأجرة.</Body> : null}
               {ride.status === 'requested' || ride.status === 'assigned' ? (
                 <Button compact variant="ghost" disabled={busy} onPress={() => void cancelRide(ride)}>إلغاء الرحلة</Button>
               ) : null}

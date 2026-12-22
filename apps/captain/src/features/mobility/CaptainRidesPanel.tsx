@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { DirectionsButton } from '../delivery/DirectionsButton';
 import { rideDestination } from '../delivery/transport-directions';
 import {
+  formatMoney,
   type CaptainRide,
   type RideStatus,
   type RideVehicleClass,
@@ -9,7 +10,6 @@ import {
 } from '@bthwani/api-client';
 import {
   Badge,
-  Banner,
   Body,
   Button,
   Card,
@@ -89,6 +89,9 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
         ) : null}
         {'dropoffLatitude' in ride && ride.dropoffLatitude != null && ride.dropoffLongitude != null ? (
           <Body size="caption" color="muted">{`إحداثيات الوصول: ${ride.dropoffLatitude.toFixed(5)}, ${ride.dropoffLongitude.toFixed(5)}`}</Body>
+        ) : null}
+        {'fareMinor' in ride && ride.fareMinor != null && ride.fareCurrency ? (
+          <Body emphasis="strong">{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
         ) : null}
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}

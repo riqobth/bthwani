@@ -51,12 +51,13 @@ function parseCaptainRide(value: unknown): CaptainRide {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseRide(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","fareMinor","fareCurrency","createdAt","updatedAt"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
     typeof r.vehicleClass !== "string" || !classes.has(r.vehicleClass) ||
+    !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainRideOffer;
 }
@@ -79,6 +80,8 @@ function parseRide(value: unknown): Ride {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
+    (r.fareApproved !== undefined && typeof r.fareApproved !== "boolean") ||
+    (r.fareApproved === true && (r.fareMinor == null || !r.fareCurrency)) ||
     !validRideAccessAndPins(r) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
@@ -125,6 +128,30 @@ export function mobilityOperations(context: ClientContext) {
         if (r.response.status === 404) return null;
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseRide(r.data);
+      }),
+    approveCustomerRideFare: (s: Session, id: number, revision: number) =>
+      bounded(async (signal): Promise<Ride> => {
+        if (!storeId(id) || !storeId(revision)) throw new ServiceError(400);
+        const r = await api.POST("/mobility/rides/{id}/approve-fare", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id || receipt.fareApproved !== true || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
+      }),
+    quoteOperatorRide: (s: Session, id: number, revision: number, fareMinor: number, fareCurrency: string) =>
+      bounded(async (signal): Promise<Ride> => {
+        if (!storeId(id) || !storeId(revision) || !Number.isSafeInteger(fareMinor) || fareMinor < 0 ||
+          !/^[A-Z]{3}$/.test(fareCurrency)) throw new ServiceError(400);
+        const r = await api.POST("/operator/mobility/rides/{id}/quote", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision, fareMinor, fareCurrency },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id || receipt.fareMinor !== fareMinor || receipt.fareCurrency !== fareCurrency ||
+          receipt.fareApproved !== false || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
       }),
     cancelCustomerRide: (s: Session, id: number, body: CancelRideInput) =>
       bounded(async (signal): Promise<Ride> => {

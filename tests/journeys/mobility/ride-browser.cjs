@@ -29,7 +29,7 @@ async function login(page,origin,credentials,role) {
 }
 
 async function verify() {
-  const {customerOrigin,captainOrigin,customer,captain} = JSON.parse(readFileSync(0,'utf8'));
+  const {customerOrigin,captainOrigin,customer,captain,operator} = JSON.parse(readFileSync(0,'utf8'));
   const fixture=process.argv[2]==='--fixture';
   if(fixture)assert.equal(customerOrigin,captainOrigin);
   else {
@@ -113,6 +113,30 @@ async function verify() {
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
     console.log('PASS Denied ride tracking clears private history until reloaded');
+    const op=await browser.newPage({viewport:{width:1280,height:850}});
+    if(fixture) {
+      await serveFixtureRole(op,customerOrigin,'operator');
+      await coverage.start(op,'operator',customerOrigin);
+    }
+    await op.goto(`${customerOrigin}/#/mobility`);
+    await op.getByLabel('البريد الإلكتروني',{exact:true}).fill(operator[0]);
+    await op.getByLabel('كلمة المرور',{exact:true}).fill(operator[1]);
+    await op.getByRole('button',{name:'دخول',exact:true}).click();
+    const approveFare=async id=>{
+      const row=op.getByRole('row').filter({hasText:`#${id}`});
+      await row.getByRole('button',{name:'تحديد الأجرة',exact:true}).click();
+      const dialog=op.getByRole('dialog');
+      await dialog.getByLabel('المبلغ',{exact:true}).fill('15.00');
+      const quoted=op.waitForResponse(r=>new URL(r.url()).pathname===`/operator/mobility/rides/${id}/quote` && r.request().method()==='POST');
+      await dialog.getByRole('button',{name:'إرسال عرض الأجرة',exact:true}).click();
+      assert.equal((await quoted).status(),200);
+      const card=buyer.getByText(`رحلة #${id}`,{exact:true}).locator('..').locator('..');
+      await buyer.getByRole('button',{name:'تحديث',exact:true}).first().click();
+      await card.getByRole('button',{name:'مراجعة الأجرة',exact:true}).click();
+      await card.getByRole('button',{name:'تأكيد الموافقة على الأجرة',exact:true}).click();
+      await card.getByText('تمت الموافقة على الأجرة.',{exact:true}).waitFor();
+    };
+    await approveFare(ride.id);
     failTracking=true;
     const card = driver.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     for (const [label,status] of [
@@ -182,6 +206,7 @@ async function verify() {
     assert.equal(next.dropoffAccessNote,'بجانب البنك');
     assert.equal(next.dropoffLatitude,15.3694);
     assert.equal(next.dropoffLongitude,44.191);
+    await approveFare(next.id);
     const nextCard=page=>page.getByText(`رحلة #${next.id}`,{exact:true}).locator('..').locator('..');
     await driver.getByRole('button',{name:'تحديث الآن',exact:true}).click();
     assert.equal(await nextCard(driver).getByText('تفاصيل الانطلاق: أمام مدخل البرج',{exact:true}).count(),0);
