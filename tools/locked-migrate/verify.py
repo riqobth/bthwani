@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
 from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
 P=pathlib.Path(__file__).resolve().parent
@@ -2042,6 +2043,15 @@ try:
         check("Concurrent lot counts fence stale movement revisions",one[0]==two[0]==0 and two[1].strip()=='409' and
               sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=="1")
         check("Lot count retries preserve the original receipt",json.loads(sql(count_call))==json.loads(one[1].splitlines()[0]))
+
+        result=finish(start(migrations,223))
+        check("v223 installs durable catalogue import jobs",result[0]==0 and version()=="223")
+        with (SOURCE.parent/"tests/catalogue_import_jobs.sql").open() as fixture:
+            imported=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if imported.returncode: print("Catalogue import fixture:",imported.stderr[-2500:],flush=True)
+        check("Catalogue import jobs enforce authorization, replay, rejection and close fencing",imported.returncode==0)
+        verify_catalogue_import_concurrency(sql,cash_writer,finish,wait,check,sleeping)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

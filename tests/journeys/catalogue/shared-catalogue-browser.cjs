@@ -10,8 +10,15 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 async function main(){
  const [url,merchant,operator,storeId,storeName,legacyId,buyer]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
- async function login(role,creds){
+ async function login(role,creds,blockImportStorage=false){
   const page=await browser.newPage({viewport:{width:1280,height:900}});
+  if(blockImportStorage)await page.addInitScript(()=>{
+   const get=Storage.prototype.getItem;
+   Storage.prototype.getItem=function(key){
+    if(key.startsWith('bthwani.merchant.offer-import.v1.'))throw Error('storage unavailable');
+    return get.call(this,key);
+   };
+  });
   await serveFixtureRole(page,url,role);
   await coverage.start(page,role,url);
   await page.goto(url);
@@ -46,7 +53,7 @@ async function main(){
   await op.getByText('باركود مستخدم',{exact:true}).waitFor({state:'hidden'});
   await op.getByRole('button',{name:'إلغاء',exact:true}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/operator.png'});
-  const m=await login('merchant',merchant);
+  let m=await login('merchant',merchant);
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByLabel('اسم المنتج أو الباركود').fill('00000000000017');
@@ -386,25 +393,27 @@ async function main(){
   await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).waitFor();
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).click();
-  const ids=[];
-  await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   const input=route.request().postDataJSON();ids.push(input.requestId);
+  let lost;
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   lost=route.request().postDataJSON();
    const response=await route.fetch();assert.equal(response.status(),200);
-   if(ids.length===2)await route.abort('failed');else await route.fulfill({response});
-  });
+   await route.abort('failed');
+  },{times:1});
   await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
-  await m.getByText('لم تتأكد نتيجة الصف الحالي. أعد المحاولة لاستعادة النتيجة بالمرجع نفسه.').waitFor();
-  await m.unroute('**/stores/'+storeId+'/shared-catalogue-offers');
-  await coverage.checkpoint(m);await m.reload();
+  await m.getByText('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.').waitFor();
+  // A new browser context has no access to the previous tab's storage.
+  await coverage.finish(m);await m.close();
+  m=await login('merchant',merchant,true);
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByText('تم تأكيد 1 من 2 عرضًا.').waitFor();
-  let importRetried;
-  await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   importRetried=route.request().postDataJSON().requestId;await route.continue();
+  let resumed;
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   resumed=route.request().postDataJSON();await route.continue();
   },{times:1});
   await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
   await m.getByText('اكتمل إنشاء العروض المعتمدة.').waitFor();
-  assert.equal(importRetried,ids[1]);
+  assert.equal(resumed.requestId,lost.requestId);
+  assert.equal(lost.index,0);assert.equal(resumed.index,1);
   const imported=await request(m,'/stores/'+storeId+'/items');
   assert.equal(imported.filter(x=>x.title==='أرز الاستيراد · كيس'&&x.priceMinor===100&&x.stockQty===4).length,1);
   assert.equal(imported.filter(x=>x.title==='سكر الاستيراد · كيس'&&x.priceMinor===200&&x.stockQty===5).length,1);

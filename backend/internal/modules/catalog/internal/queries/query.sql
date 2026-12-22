@@ -134,3 +134,7 @@ SELECT catalog.set_bundle_publication(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 
 -- name: PublicBundleRecipes :one
 SELECT catalog.public_bundle_recipes(sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: CatalogueImportJob :one
+SELECT catalog.offer_import_job(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(action)::text,
+ sqlc.narg(request_key)::uuid,sqlc.narg(commands)::jsonb,sqlc.narg(expected)::integer)::jsonb AS result;

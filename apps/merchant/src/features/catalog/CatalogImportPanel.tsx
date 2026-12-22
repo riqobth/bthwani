@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
-import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {executeOfferImport,importFields,mapOfferRows,offerImportStore,parseOfferCSV,type ImportCommand,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
+import {importFields,mapOfferRows,offerImportStore,parseOfferCSV,type ImportCommand,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
 import type {GTINAccess} from './GTINLookup';
 
@@ -22,7 +22,12 @@ function createStore(access:GTINAccess){
 export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:GTINAccess;items:CatalogItem[];busy:boolean;
  onChanged:()=>Promise<void>;onEdit:(id:number)=>void}){
  const store=useMemo(()=>createStore(access),[access]);
- const [progress,setProgress]=useState(()=>{try{return store?.progress()??null}catch{return 'unavailable' as const}});
+ const [legacy,setLegacy]=useState(()=>{try{return store?.progress()??null}catch{return 'unavailable' as const}});
+ const [job,setJob]=useState<CatalogueImportJob|null>(null);
+ const [loadingJob,setLoadingJob]=useState(true);
+ const [jobUnavailable,setJobUnavailable]=useState(false);
+ const draft=useRef<CatalogueImportCreate|null>(null);
+ const [draftPending,setDraftPending]=useState(false);
  const [table,setTable]=useState<ImportTable|null>(null);
  const [mapping,setMapping]=useState<ImportMapping|null>(null);
  const [review,setReview]=useState(false);
@@ -34,7 +39,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const [term,setTerm]=useState('');
  const [working,setWorking]=useState(false);
  const [message,setMessage]=useState('');
- const [rejected,setRejected]=useState(false);
+
  const [cancelConfirm,setCancelConfirm]=useState(false);
  const [mapField,setMapField]=useState<ImportField|null>(null);
  const lock=useRef(false),alive=useRef(true),authorized=useRef(access.active);
@@ -46,11 +51,30 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const existing=new Map(items.filter(i=>i.sharedVariantId).map(i=>[i.sharedVariantId!,i]));
  const eligible=(i:number)=>!!rows[i]&&!rows[i]!.error&&!!matches[i]&&(!rows[i]!.gtin||matches[i]!.gtin===rows[i]!.gtin)&&counts.get(matches[i]!.variantId)===1&&!existing.has(matches[i]!.variantId);
  const chosen=rows.map((_,i)=>i).filter(i=>selected[i]&&eligible(i));
- const disabled=busy||working||!access.active||!store||progress==='unavailable';
+ const disabled=busy||working||!access.active||loadingJob||jobUnavailable;
+ async function loadJob(){
+  setLoadingJob(true);
+  try{
+   const current=await access.client.getStoreCatalogueImport(access.session,access.storeId);
+   if(!alive.current)return;
+   setJob(current);setJobUnavailable(false);
+   if(current&&legacy&&legacy!=='unavailable'&&store){
+    try{
+     const same=current.commands.length===legacy.count&&current.commands.every((c,i)=>
+      c.title===store.command(i).title&&Object.entries(c.input).every(([key,value])=>
+       store.command(i).input[key as keyof typeof c.input]===value));
+     if(same){store.finish();setLegacy(null)}
+    }catch{setLegacy('unavailable')}
+   }
+  }catch{if(alive.current){setJobUnavailable(true);setMessage('تعذر قراءة دفعة الاستيراد من المتجر.')}}
+  finally{if(alive.current)setLoadingJob(false)}
+ }
+ // biome-ignore lint/correctness/useExhaustiveDependencies: The panel is keyed by account and Store.
+ useEffect(()=>{if(access.active)void loadJob()},[access.active]);
  function beginWork(){if(lock.current||disabled)return false;lock.current=true;setWorking(true);setMessage('');return true}
  function endWork(){lock.current=false;if(alive.current)setWorking(false)}
  async function pick(){
-  if(!beginWork())return;
+  if(!store||legacy==='unavailable'||!beginWork())return;
   try{
    const text=await readOfferFile();if(text===null||!alive.current)return;
    const parsed=parseOfferCSV(text);
@@ -59,7 +83,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   }catch(e){if(alive.current)setMessage(e instanceof Error?e.message:'تعذر قراءة الملف.')}finally{endWork()}
  }
  function prepare(){
-  if(!table||!mapping||disabled)return;
+  if(!table||!mapping||!store||legacy==='unavailable'||disabled)return;
   try{store!.saveMapping(table.headers,mapping)}catch{setMessage('تعذر حفظ مطابقة الأعمدة.');return}
   setMatches({});setSelected({});setFocus(null);setResults([]);setReview(true);setMessage('');
  }
@@ -88,24 +112,43 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    if(alive.current){setResults(old=>after?[...old,...page]:page);setTerm(q)}
   }catch{if(alive.current)setMessage('تعذر البحث في الكتالوج.')}finally{endWork()}
  }
- async function run(){
+ async function stage(body:CatalogueImportCreate,fromLegacy=false){
   if(!beginWork())return;
-  setRejected(false);setCancelConfirm(false);
   try{
-   const outcome=await executeOfferImport(store!,
-    input=>access.client.createStoreSharedCatalogueOffer(access.session,access.storeId,input),
-    ()=>!alive.current||!authorized.current,p=>{if(alive.current)setProgress(p)},
-    e=>e instanceof ServiceError&&[400,409].includes(e.status));
+   const saved=await access.client.createStoreCatalogueImport(access.session,access.storeId,body);
+   if(!alive.current)return;
+   setJob(saved.closed?null:saved);draft.current=null;setDraftPending(false);
+   if(fromLegacy&&store){store.finish();setLegacy(null)}
+   setMessage(saved.closed?'الدفعة السابقة مغلقة.':'تم حفظ الصفوف المعتمدة في المتجر. ابدأ التنفيذ عند الجاهزية.');
+  }catch(e){
    if(alive.current){
-    if(outcome==='complete')setMessage('اكتمل إنشاء العروض المعتمدة.');
-    if(outcome==='rejected'){setRejected(true);setMessage('رُفض الصف الحالي. يمكنك إنهاء الدفعة بعد مراجعة العروض المؤكدة.')}
-    if(outcome==='unknown')setMessage('لم تتأكد نتيجة الصف الحالي. أعد المحاولة لاستعادة النتيجة بالمرجع نفسه.');
+    if(e instanceof ServiceError&&e.status===409){
+     draft.current=null;setDraftPending(false);
+     setMessage('توجد دفعة مفتوحة للمتجر. حدّث حالة الدفعة.');
+     await loadJob();
+    }else setMessage('لم تتأكد نتيجة حفظ الدفعة. أعد المحاولة بالمرجع نفسه أو حدّث الحالة.');
    }
-  }catch{if(alive.current)setMessage('تعذر حفظ التقدم. أعد المحاولة لاستعادة العملية نفسها.')}
-  finally{endWork();if(alive.current){try{await onChanged()}catch{}}}
+  }finally{endWork()}
+ }
+ async function run(){
+  if(!job||!beginWork())return;
+  setCancelConfirm(false);
+  let current=job;
+  try{
+   while(current.next<current.commands.length&&alive.current&&authorized.current){
+    const next=await access.client.stepStoreCatalogueImport(access.session,access.storeId,current.requestId,current.next);
+    if(!alive.current)return;
+    if(next.next===current.next&&!next.rejection)throw Error('progress');
+    current=next;setJob(current);
+    if(current.rejection){setMessage('رُفض الصف الحالي. راجع العروض المؤكدة قبل إنهاء الدفعة.');return}
+   }
+   if(current.next===current.commands.length&&alive.current)setMessage('اكتمل إنشاء العروض المعتمدة.');
+  }catch{
+   if(alive.current)setMessage('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.');
+  }finally{endWork();if(alive.current){try{await onChanged()}catch{}}}
  }
  function approve(){
-  if(disabled||!chosen.length||!supportsMerchantRequestId()||lock.current)return;
+  if(disabled||!store||legacy==='unavailable'||!chosen.length||!supportsMerchantRequestId()||lock.current||draft.current)return;
   try{
    const commands:ImportCommand[]=chosen.map(i=>{
     const row=rows[i]!,v=matches[i]!;
@@ -114,29 +157,49 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     if(!validSharedCatalogueOffer(input))throw Error('بيانات غير صالحة.');
     return {title:v.title+' · '+v.label,input};
    });
-   store!.begin(commands);setProgress(store!.progress());setMessage('تم حفظ الصفوف المعتمدة. ابدأ التنفيذ عند الجاهزية.');
-  }catch{setMessage('تعذر حفظ مراجع الاستعادة. لم يُرسل أي عرض.');}
+   const body={requestId:merchantRequestId(),commands};
+   draft.current=body;setDraftPending(true);void stage(body);
+  }catch{setMessage('تعذر تجهيز الصفوف. لم يُرسل أي عرض.')}
  }
- function finish(){
-  if(!progress||progress==='unavailable'||working||!store)return;
-  try{store.finish();setProgress(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSelected({});
-   setRejected(false);setCancelConfirm(false);setMessage('تم إغلاق الدفعة.');}
-  catch{setMessage('تعذر إغلاق الدفعة. أعد المحاولة.')}
+ function migrateLegacy(){
+  if(!store||!legacy||legacy==='unavailable'||!supportsMerchantRequestId()||disabled)return;
+  try{
+   const commands=Array.from({length:legacy.count},(_,i)=>store.command(i));
+   const body={requestId:commands[0]!.input.requestId,commands};
+   draft.current=body;setDraftPending(true);void stage(body,true);
+  }catch{setMessage('تعذر قراءة مرجع الدفعة السابقة.')}
+ }
+ async function finish(){
+  if(!job||!beginWork())return;
+  try{
+   await access.client.stepStoreCatalogueImport(access.session,access.storeId,job.requestId,job.next,true);
+   if(alive.current){
+    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSelected({});
+    setCancelConfirm(false);setMessage('تم إغلاق الدفعة.');
+   }
+  }catch{
+   if(alive.current){setMessage('تغيرت حالة الدفعة أو تعذر تأكيد الإغلاق. حدّث الحالة.');await loadJob()}
+  }finally{endWork()}
  }
  return <Card gap="sm">
   <ItemTitle>استيراد عروض CSV</ItemTitle>
   <Body color="muted">حتى 100 صف و64 KiB. احفظ الباركود كنص للحفاظ على الأصفار الأولى.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
-  {progress==='unavailable'||!store?<Banner tone="warning">تعذر فتح سياق الاستعادة. تحقق من الحساب والمتجر قبل الاستيراد.</Banner>:null}
-  {progress&&progress!=='unavailable'?<Stack gap="sm">
-   <Body role="status">تم تأكيد {progress.next} من {progress.count} عرضًا.</Body>
-   {progress.next<progress.count?<Body>الصف التالي · {(()=>{try{return store!.command(progress.next).title}catch{return 'تعذر قراءة الصف'}})()}</Body>:null}
-   {progress.next<progress.count?<Button disabled={disabled} onPress={()=>void run()}>تنفيذ أو استئناف الدفعة</Button>:
-    <Button disabled={disabled} onPress={finish}>إغلاق الدفعة</Button>}
-   {rejected?<Button variant="secondary" disabled={disabled} onPress={()=>setCancelConfirm(true)}>إنهاء بعد الرفض</Button>:null}
-   {cancelConfirm&&rejected?<Button variant="secondary" disabled={disabled} onPress={finish}>تأكيد ترك الصفوف المتبقية</Button>:null}
+  {legacy==='unavailable'||!store?<Banner tone="warning">تعذر فتح سياق الاستعادة. تحقق من الحساب والمتجر قبل الاستيراد.</Banner>:null}
+  <Button variant="secondary" disabled={busy||working||loadingJob||!access.active} onPress={()=>void loadJob()}>تحديث حالة الدفعة</Button>
+  {jobUnavailable?<Banner tone="warning">تعذر قراءة حالة الدفعة. حدّث الحالة قبل المتابعة.</Banner>:null}
+  {job?<Stack gap="sm">
+   <Body role="status">تم تأكيد {job.next} من {job.commands.length} عرضًا.</Body>
+   {job.next<job.commands.length?<Body>الصف التالي · {job.commands[job.next]?.title}</Body>:null}
+   {job.rejection?<Banner tone="warning">رُفض الصف الحالي. راجع العروض المؤكدة قبل إنهاء الدفعة.</Banner>:null}
+   {job.next<job.commands.length?<Button disabled={disabled} onPress={()=>void run()}>تنفيذ أو استئناف الدفعة</Button>:
+    <Button disabled={disabled} onPress={()=>void finish()}>إغلاق الدفعة</Button>}
+   {job.rejection?<Button variant="secondary" disabled={disabled} onPress={()=>setCancelConfirm(true)}>إنهاء بعد الرفض</Button>:null}
+   {cancelConfirm?<Button variant="secondary" disabled={disabled} onPress={()=>void finish()}>تأكيد ترك الصفوف المتبقية</Button>:null}
   </Stack>:null}
-  {!progress&&store?<Stack gap="sm">
+  {!job&&legacy&&legacy!=='unavailable'?<Button disabled={disabled} onPress={migrateLegacy}>استعادة الدفعة المحفوظة في علامة التبويب</Button>:null}
+  {!job&&draftPending&&draft.current?<Button disabled={disabled} onPress={()=>{if(draft.current)void stage(draft.current,!!legacy)}}>إعادة حفظ الدفعة بالمرجع نفسه</Button>:null}
+  {!job&&!legacy&&!draftPending&&store?<Stack gap="sm">
    <Button variant="secondary" disabled={disabled} onPress={()=>void pick()}>اختيار ملف CSV</Button>
    {table&&mapping&&!review?<Stack gap="sm">
     <Body>طابق الأعمدة مع بيانات العرض.</Body>

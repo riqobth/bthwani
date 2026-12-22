@@ -41158,6 +41158,198 @@
           }
         }
       }
+    },
+    "/stores/{id}/catalogue-import": {
+      "get": {
+        "operationId": "GetStoreCatalogueImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store catalogue import state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 1,
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueImportJob"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Store access denied"
+          },
+          "404": {
+            "description": "Job unavailable"
+          },
+          "409": {
+            "description": "Conflicting job or progress"
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateStoreCatalogueImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store catalogue import state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Store access denied"
+          },
+          "404": {
+            "description": "Job unavailable"
+          },
+          "409": {
+            "description": "Conflicting job or progress"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueImportCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/catalogue-import/advance": {
+      "post": {
+        "operationId": "AdvanceStoreCatalogueImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store catalogue import state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Store access denied"
+          },
+          "404": {
+            "description": "Job unavailable"
+          },
+          "409": {
+            "description": "Conflicting job or progress"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueImportStep"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/catalogue-import/close": {
+      "post": {
+        "operationId": "CloseStoreCatalogueImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store catalogue import state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Store access denied"
+          },
+          "404": {
+            "description": "Job unavailable"
+          },
+          "409": {
+            "description": "Conflicting job or progress"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueImportStep"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -54584,6 +54776,107 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          }
+        }
+      },
+      "CatalogueImportCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "input"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 245
+          },
+          "input": {
+            "$ref": "#/components/schemas/SharedCatalogueOfferInput"
+          }
+        }
+      },
+      "CatalogueImportCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "commands"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commands": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/CatalogueImportCommand"
+            }
+          }
+        }
+      },
+      "CatalogueImportStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "index"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "CatalogueImportJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "commands",
+          "next",
+          "rejection",
+          "closed"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commands": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/CatalogueImportCommand"
+            }
+          },
+          "next": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "rejection": {
+            "type": "integer",
+            "nullable": true,
+            "enum": [
+              400,
+              404,
+              409
+            ]
+          },
+          "closed": {
+            "type": "boolean"
           }
         }
       }

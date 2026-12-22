@@ -243,3 +243,8 @@ export type ShipmentLotPage={shipmentId:string;lots:{lotId:string;code:string;un
 export type StockLotCountInput=components['schemas']['StockLotCountInput'];
 export type StockLotCountPage=components['schemas']['StockLotCountPage'];
 export type StockLotCountReceipt=components['schemas']['StockLotCountReceipt'];
+
+export type CatalogueImportCommand=components['schemas']['CatalogueImportCommand'];
+export type CatalogueImportCreate=components['schemas']['CatalogueImportCreate'];
+export type CatalogueImportJob=components['schemas']['CatalogueImportJob'];
+export type CatalogueImportStep=components['schemas']['CatalogueImportStep'];

@@ -712,6 +712,16 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
      input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id,b[2:]]),text=True,timeout=180,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     variant=int(sql("SELECT v.id FROM catalog.shared_variants v JOIN catalog.shared_products p ON p.id=v.product_id WHERE p.title='أرز الاستيراد'"))
+     job_id=str(uuidlib.uuid4())
+     commands=[{'title':'أرز الاستيراد','input':{'requestId':str(uuidlib.uuid4()),'variantId':variant,
+      'unit':'كيس','priceMinor':100,'currency':'YER','stockQty':4,'available':True}}]
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-import',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'jobId':job_id,'commands':json.dumps(commands,ensure_ascii=False)},check)
+     check('Postman import conflict and close leave the original offer intact',
+      sql(f"SELECT count(*) FROM catalog.products WHERE store_id={f_store_id} AND shared_variant_id={variant}")=='1')
     return
    if mode=='store-appearance':
     stage='focused store appearance'

@@ -28,6 +28,34 @@ func (q *Queries) BundlePublication(ctx context.Context, arg BundlePublicationPa
 	return result, err
 }
 
+const catalogueImportJob = `-- name: CatalogueImportJob :one
+SELECT catalog.offer_import_job($1::uuid,$2::bigint,$3::text,
+ $4::uuid,$5::jsonb,$6::integer)::jsonb AS result
+`
+
+type CatalogueImportJobParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Action      string
+	RequestKey  pgtype.UUID
+	Commands    []byte
+	Expected    pgtype.Int4
+}
+
+func (q *Queries) CatalogueImportJob(ctx context.Context, arg CatalogueImportJobParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, catalogueImportJob,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Action,
+		arg.RequestKey,
+		arg.Commands,
+		arg.Expected,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const catalogueProposalCandidates = `-- name: CatalogueProposalCandidates :one
 SELECT catalog.proposal_candidates($1::uuid,$2::bigint,
  $3::text,$4::bigint)::jsonb AS result

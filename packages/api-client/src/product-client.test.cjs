@@ -3156,6 +3156,22 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   fixture(variant);assert.deepEqual(await api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),variant);
   fixture({...variant,variantId:10});await assert.rejects(api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),rejected(503));
   fixture(receipt);assert.deepEqual(await api.createStoreSharedCatalogueOffer(browser,7,offer),receipt);
+  const importJob={requestId:rid,commands:[{title:'Milk',input:offer}],next:0,rejection:null,closed:false};
+  fixture([importJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),importJob);
+  fixture([]);assert.equal(await api.getStoreCatalogueImport(browser,7),null);
+  fixture(importJob);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),importJob);
+  fixture({...importJob,next:1});assert.equal((await api.stepStoreCatalogueImport(browser,7,rid,0)).next,1);
+  fixture({...importJob,closed:true});assert.equal((await api.stepStoreCatalogueImport(browser,7,rid,0,true)).closed,true);
+  for(const bad of [null,{}, {...importJob,next:2},{...importJob,rejection:409,next:1},
+   {...importJob,commands:[]},{...importJob,commands:[...importJob.commands,...importJob.commands]},
+   {...importJob,commands:[{title:'Milk',input:{...offer,variantId:0}}]}]){
+   fixture([bad]);await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture({...importJob,requestId:'00000000-0000-4000-8000-000000000099'});
+  await assert.rejects(api.stepStoreCatalogueImport(browser,7,rid,0),rejected(503));
+  fixture({...importJob,commands:[{title:'Changed',input:offer}]});
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),rejected(503));
+
   for(const [key,value] of [['storeId',8],['requestId','other'],['variantId',10],['itemId',0]]){fixture({...receipt,[key]:value});await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,offer),rejected(503));}
   for(const [key,value] of [['requestId','bad'],['variantId',0],['unit',0],['unit',''],['unit',' trim'],['unit','x'.repeat(41)],['priceMinor',1.5],['priceMinor',-1],['currency','YER\n'],['stockQty',1.5],['stockQty',-1],['stockQty',2147483648],['available',1]]){
    const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,{...offer,[key]:value}),rejected(400));assert.equal(calls.length,0);
