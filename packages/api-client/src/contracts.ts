@@ -256,3 +256,5 @@ export type ProductCategoryUpdate=components['schemas']['ProductCategoryUpdate']
 export type ProductCategorySuggestion=components['schemas']['ProductCategorySuggestion'];
 
 export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence'];
+
+export type PurchaseReceiptHistoryEntry=components['schemas']['PurchaseReceiptHistoryEntry'];

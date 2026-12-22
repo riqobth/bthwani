@@ -4808,6 +4808,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/purchase-orders/{orderId}/received-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreItemPurchaseReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8425,6 +8441,30 @@ export interface components {
             incoming: string;
             unverifiedOrders: string;
             unitEpoch: string;
+        };
+        PurchaseReceiptHistoryEntry: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            unit: string;
+            /** Format: uuid */
+            branchId: string | null;
+            lotCode: string | null;
+            /** Format: date */
+            expiresOn: string | null;
+            /** Format: date-time */
+            recordedAt: string;
+            branchName: string | null;
         };
     };
     responses: never;
@@ -33693,6 +33733,74 @@ export interface operations {
             };
             /** @description Unavailable */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListStoreItemPurchaseReceipts: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceiptHistoryEntry"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,5 +1,6 @@
 import {parseReplenishmentEvidence} from '../validation/replenishment';
 import {parseStockLotCountPage,parseStockLotCountReceipt,validStockLotCountInput} from '../validation/stock-lot-count';
+import {parsePurchaseReceiptHistory} from '../validation/purchase-receipt-history';
 import {parseCountApprovalHistory} from '../validation/count-approval-history';
 import type { ClientContext } from '../client-context';
 import type {
@@ -736,6 +737,15 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         )
           throw new ServiceError(503);
         return order;
+      }),
+    purchaseReceiptHistory:(s:Session,id:number,itemId:number,orderId:string,before?:string)=>
+      bounded(async signal=>{
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/received-deliveries',{
+          signal,headers:headers(s),params:{path:{id,itemId,orderId},query:{before}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parsePurchaseReceiptHistory(r.data,id,itemId,orderId,before);
       }),
     purchaseDeliveryRejections: (s: Session, id: number, itemId: number, orderId: string, before?: string) =>
       bounded(async (signal) => {

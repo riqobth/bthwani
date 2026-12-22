@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/catalogue/purchase-receipt-history.test.cjs
+# defect: packages/api-client/src/validation/purchase-receipt-history.ts:12 operand: delete ||row.itemId!==item
+# exit: 1
+# digest: 0d157c189a3ead9e
+FAIL  purchase-receipt-history. a planted defect made the check fail at packages/api-client/src/validation/purchase-receipt-history.ts:12: operand: delete ||row.itemId!==item (exit 1)
+TAP version 13
+# (node:420111) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:420111) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/purchase-receipt-history.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+# Subtest: receipt history binds order, scope, location and lot evidence
+not ok 1 - receipt history binds order, scope, location and lot evidence
+  ---
+  duration_ms: 85.891305
+  type: 'test'
+  location: '<project>/tests/journeys/catalogue/purchase-receipt-history.test.cjs:18:1'
+  failureType: 'testCodeFailure'
+  error: 'Accepted invalid history'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    reject (<project>/tests/journeys/catalogue/purchase-receipt-history.test.cjs:20:105)
+    TestContext.<anonymous> (<project>/tests/journeys/catalogue/purchase-receipt-history.test.cjs:25:63)
+    async Test.run (node:internal/test_runner/test:1439:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+  ...
+# Subtest: receipt history bounds pages and orders timestamps
+ok 2 - receipt history bounds pages and orders timestamps
+  ---
+  duration_ms: 0.80538
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 210.602378

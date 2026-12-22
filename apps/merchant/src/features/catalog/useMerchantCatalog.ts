@@ -340,6 +340,10 @@ export function useMerchantCatalog({
         throw error;
       }finally{setBusy(false)}
     },
+    receipts:async(itemId,orderId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseReceiptHistory(session,selected.id,itemId,orderId,before);
+    },
     rejections:async(itemId,orderId,before)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.purchaseDeliveryRejections(session,selected.id,itemId,orderId,before);

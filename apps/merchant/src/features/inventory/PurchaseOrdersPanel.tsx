@@ -1,8 +1,9 @@
+import {PurchaseReceiptHistoryPanel} from './PurchaseReceiptHistoryPanel';
 import {ReplenishmentPanel} from './ReplenishmentPanel';
 import type {ReplenishmentEvidence} from '@bthwani/api-client';
 import type {LotCountActions} from './LotCountPanel';
 import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type StockLotBalance,type StockLotAdjustmentInput,
- type PurchaseOrderProgress,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
+ type PurchaseOrderProgress,type PurchaseReceiptHistoryEntry,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -22,6 +23,7 @@ export type PurchaseActions={
  lotBalances:(itemId:number,before?:string)=>Promise<StockLotBalance[]>;
  lotRecovery:(itemId:number,root:string)=>StockLotAdjustmentInput|'unavailable'|null;
  adjustLot:(itemId:number,root:string,input:StockLotAdjustmentInput)=>Promise<void>;
+ receipts:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseReceiptHistoryEntry[]>;
  rejections:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseDeliveryRejection[]>;
  suppliers:(after?:string)=>Promise<Supplier[]>;
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;
@@ -153,6 +155,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,stockVersion,unit,ac
     <Button variant="ghost" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id);setRejecting(true)}}>تسجيل رفض تسليم</Button>
     <Button variant="ghost" disabled={blocked||!supportsMerchantRequestId()} onPress={()=>{choose(null);setCancelTarget(p);setReview(false)}}>إلغاء المتبقي</Button>
    </>:null}
+   <PurchaseReceiptHistoryPanel key={p.id+':'+p.received} orderId={p.id} read={(orderId,before)=>actions.receipts(itemId,orderId,before)} busy={busy||running}/>
    <Button variant="ghost" disabled={busy||running} onPress={()=>void loadRejections(p.id)}>سجل رفض التسليم</Button>
    {rejections?.orderId===p.id?<>
     {rejections.rows.map(r=><Body key={r.requestId}>{r.reference} · {r.quantity} · {r.reason}</Body>)}

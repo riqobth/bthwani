@@ -167,3 +167,7 @@ SELECT inventory.create_reviewed_purchase(sqlc.arg(subject)::uuid,sqlc.arg(targe
 -- name: OwnerCountApprovalHistory :one
 SELECT inventory.owner_count_approval_history(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(stock)::uuid,sqlc.narg(before_basis)::bigint)::jsonb AS result;
+
+-- name: PurchaseReceiptPage :one
+SELECT inventory.purchase_receipt_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS receipts;

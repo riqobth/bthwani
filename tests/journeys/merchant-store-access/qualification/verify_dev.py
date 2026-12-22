@@ -11,7 +11,7 @@ APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -596,6 +596,53 @@ try:
       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
        'storeId':pub_id,'itemId':tracked,'stockId':root,'requestId':receipt['requestId'],
        'movement':receipt['expectedMovement'],'lotId':receipt['lotId']},check)
+  def qualify_purchase_receipt_history(d,b,op,pub_req,pub_id,item1):
+   global stage
+   stage='focused purchase receipt history'
+   item=item1['id']
+   item_path=f'/stores/{pub_id}/items/{item}'
+   st,city=call(url,'/operator/cities','POST',{'name':'مدينة سجل الشراء','countryCode':'YE'},token(op[1]))
+   assert st==200
+   st,zone=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة سجل الشراء'},token(op[1]))
+   assert st==200
+   branch='a0710000-0000-4000-8000-000000000021'
+   branch_name='فرع الاستلام'
+   st,_=call(url,f'/stores/{pub_id}/branches/{branch}','PUT',
+    {'name':branch_name,'address':'شارع الاستلام','serviceAreaId':zone['id'],'enabled':True,'revision':'0'},token(d[1]))
+   assert st==200
+   stock=get(item_path+'/stock',d[1])[1]['stockId']
+   orders=item_path+'/purchase-orders'
+   st,order=call(url,orders,'POST',{'requestId':str(uuid.uuid4()),'supplier':'مورد سجل الاستلام','quantity':4},token(d[1]))
+   assert st==200
+   base=orders+'/'+order['id']
+   def body(reference):return {'requestId':str(uuid.uuid4()),'stockId':stock,'quantity':1,'reference':reference}
+   central=body('central-history');located={**body('branch-history'),'branchId':branch}
+   lot={**body('lot-history'),'lotCode':'LOT-HISTORY','expiresOn':'2090-12-31'}
+   for path,payload in [(base+'/receipts',central),(base+'/receipts',located),(base+'/lot-receipts',lot)]:
+    st,_=call(url,path,'POST',payload,token(d[1]))
+    assert st==200
+   path=base+'/received-deliveries'
+   st,rows=get(path,d[1])
+   check('purchase history returns all three durable receipts',st==200 and len(rows)==3 and
+    {r['requestId'] for r in rows}=={central['requestId'],located['requestId'],lot['requestId']})
+   check('purchase history preserves location and lot evidence',
+    any(r['branchId']==branch and r['branchName']==branch_name for r in rows) and
+    any(r['lotCode']=='LOT-HISTORY' and r['expiresOn']=='2090-12-31' for r in rows))
+   check('purchase history denies foreign access and invalid boundaries',
+    get(path,b[1])[0]==404 and call(url,path)[0]==401 and get(path+'?before='+str(uuid.uuid4()),d[1])[0]==404)
+   check('purchase history cursor excludes its boundary',
+    len(get(path+'?before='+rows[0]['requestId'],d[1])[1])==2)
+   expected_count=3
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-receipt-history-browser.cjs'],
+     input=json.dumps([url,d[2],d[3],pub_req['name'],item,order['id'],branch_name]),text=True,timeout=90,check=True)
+    expected_count=4
+    check('Merchant history refreshes after a new receipt',
+     sql(f"SELECT count(*) FROM inventory.purchase_order_receipts WHERE order_id='{order['id']}'")=='4')
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/purchase-receipt-history',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+      'storeId':pub_id,'itemId':item,'orderId':order['id'],'expectedCount':expected_count},check)
   def qualify_catalogue_pages(d,b,pub_id,item1):
    global stage
    stage='focused public catalogue pages'
@@ -3416,6 +3463,10 @@ try:
    check('isolated affiliation fixture deactivated',
          call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
+  if primary_mode=='purchase-receipt-history-only':
+   qualify_purchase_receipt_history(d,b,op,pub_req,pub_id,item1)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='stock-count-only':
    qualify_stock_count(d,b,op,pub_req,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)

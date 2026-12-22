@@ -662,6 +662,32 @@ func (q *Queries) PurchaseOrderPage(ctx context.Context, arg PurchaseOrderPagePa
 	return result, err
 }
 
+const purchaseReceiptPage = `-- name: PurchaseReceiptPage :one
+SELECT inventory.purchase_receipt_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS receipts
+`
+
+type PurchaseReceiptPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	OrderKey    pgtype.UUID
+	BeforeKey   pgtype.UUID
+}
+
+func (q *Queries) PurchaseReceiptPage(ctx context.Context, arg PurchaseReceiptPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseReceiptPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.BeforeKey,
+	)
+	var receipts []byte
+	err := row.Scan(&receipts)
+	return receipts, err
+}
+
 const purchaseRejectionPage = `-- name: PurchaseRejectionPage :one
 SELECT inventory.purchase_rejection_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid)::jsonb AS rejections

@@ -2178,6 +2178,15 @@ try:
                            stdin=fixture,capture_output=True,text=True)
         if history.returncode: print("Count history fixture:",history.stderr[-2500:],flush=True)
         check("Count history respects scope, shared stock and cursor pages",history.returncode==0)
+        result=finish(start(migrations,236))
+        if result[0]: print("Purchase receipt history migration diagnostic:",result[2][-2500:],flush=True)
+        check("v236 installs scoped purchase receipt history",result[0]==0 and version()=="236")
+        with (SOURCE.parent/"tests/purchase_receipt_history.sql").open() as fixture:
+            receipts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                            stdin=fixture,capture_output=True,text=True)
+        if receipts.returncode: print("Purchase receipt history fixture:",receipts.stderr[-2500:],flush=True)
+        check("Purchase receipt history respects scope, locations and cursor pages",receipts.returncode==0)
+
 
 
 
