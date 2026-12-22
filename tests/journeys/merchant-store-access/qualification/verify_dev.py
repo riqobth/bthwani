@@ -854,7 +854,9 @@ try:
     qualify_shipment_unit(a,b,f_store_id,'متجر سريع',c)
     return
    if mode=='replenishment':
-    qualify_replenishment(a,d,b,f_store_id,'متجر سريع',f_item['id'])
+    other=register(4)
+    sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{other[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+    qualify_replenishment(a,other,b,f_store_id,'متجر سريع',f_item['id'])
     return
    if mode=='stock-count':
     qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
