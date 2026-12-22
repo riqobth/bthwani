@@ -4616,6 +4616,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemStockShipmentLotPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7056,6 +7072,9 @@ export interface components {
             stockId?: string;
             /** Format: uuid */
             branchId?: string;
+            /** Format: uuid */
+            lotId?: string;
+            untracked?: boolean;
         };
         StockShipment: {
             /** Format: uuid */
@@ -7089,6 +7108,9 @@ export interface components {
             reference: string;
             /** Format: date-time */
             recordedAt: string;
+            /** Format: uuid */
+            lotId?: string;
+            untracked?: boolean;
         };
         SupplierInput: {
             /** Format: uuid */
@@ -32293,6 +32315,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    GetStoreItemStockShipmentLotPage: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                shipmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded in-transit shipment allocations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lots: {
+                            /** Format: uuid */
+                            lotId: string;
+                            code: string;
+                            unit: string;
+                            /** Format: date */
+                            expiresOn: string | null;
+                            quantity: number;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        untracked: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

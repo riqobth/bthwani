@@ -174,8 +174,12 @@ export function parsePurchaseOrders(value:unknown):import('../contracts').Purcha
 
 export function validStockShipmentInput(v:unknown):v is import('../contracts').StockShipmentInput{
  if(!record(v)||!isNonNilUuid(v.requestId)||!positive(v.quantity)||!reference(v.reference))return false;
- return v.action==='dispatch'?Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined:
-  (v.action==='receive'||v.action==='return'||v.action==='loss')&&Object.keys(v).length===5&&isNonNilUuid(v.shipmentId)&&v.stockId===undefined&&v.branchId===undefined;
+ if(v.action==='dispatch')return Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined&&v.lotId===undefined&&v.untracked===undefined;
+ if(v.action!=='receive'&&v.action!=='return'&&v.action!=='loss'||!isNonNilUuid(v.shipmentId))return false;
+ const keys=Object.keys(v);
+ return keys.every(k=>['requestId','action','quantity','reference','shipmentId','lotId','untracked'].includes(k))&&
+  (keys.length===5&&v.lotId===undefined&&v.untracked===undefined||
+   keys.length===6&&(isNonNilUuid(v.lotId)&&v.untracked===undefined||v.untracked===true&&v.lotId===undefined));
 }
 export function parseStockShipment(v:unknown):import('../contracts').StockShipment{
  if(!record(v)||Object.keys(v).length!==11||!isNonNilUuid(v.id)||!isNonNilUuid(v.stockId)||!isNonNilUuid(v.branchId)||
@@ -191,7 +195,8 @@ export function parseStockShipments(v:unknown):import('../contracts').StockShipm
 export function parseStockShipmentEvents(v:unknown):import('../contracts').StockShipmentEvent[]{
  if(!Array.isArray(v)||v.length>100)fail();
  for(const row of v){
-  if(!record(row)||Object.keys(row).length!==5||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
+  if(!record(row)||!(Object.keys(row).length===5&&row.lotId===undefined&&row.untracked===undefined||
+    Object.keys(row).length===6&&row.action!=='dispatch'&&(isNonNilUuid(row.lotId)&&row.untracked===undefined||row.untracked===true&&row.lotId===undefined))||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
    !reference(row.reference)||(row.action!=='dispatch'&&row.action!=='receive'&&row.action!=='return'&&row.action!=='loss')||
    typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))fail();
  }

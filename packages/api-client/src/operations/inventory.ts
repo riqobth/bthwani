@@ -11,6 +11,7 @@ import type {
   PurchaseOrderInput,
   Session,
   ShipmentExpiryReview,
+  ShipmentLotPage,
   StockCountInput,
   StockLotAdjustmentInput,
   StockLotAdjustmentReceipt,
@@ -453,6 +454,29 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         )
           throw new ServiceError(503);
         return out as StockLotAdjustmentReceipt;
+      }),
+    stockShipmentLots: (s: Session, id: number, itemId: number, shipmentId: string, after?: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId) || !isNonNilUuid(shipmentId) || (after !== undefined && !isNonNilUuid(after)))
+          throw new ServiceError(400);
+        const r = await api.GET('/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/lots', {
+          signal, headers: headers(s), params: { path: { id, itemId, shipmentId }, query: { after } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = r.data;
+        if (!record(page) || page.shipmentId !== shipmentId || !Array.isArray(page.lots) || page.lots.length > 100 ||
+          !Number.isInteger(page.untracked) || page.untracked < 0 || page.untracked > 2147483647 ||
+          (page.next !== null && !isNonNilUuid(page.next))) throw new ServiceError(503);
+        let previous = after ?? '';
+        for (const lot of page.lots) {
+          if (!record(lot) || !isNonNilUuid(lot.lotId) || lot.lotId <= previous ||
+            !validLotCode(lot.code) || typeof lot.unit !== 'string' || !lot.unit || Array.from(lot.unit).length > 40 || !validDraftText(lot.unit) ||
+            (lot.expiresOn !== null && !validIsoDate(lot.expiresOn)) ||
+            !Number.isInteger(lot.quantity) || lot.quantity < 1 || lot.quantity > 2147483647) throw new ServiceError(503);
+          previous = lot.lotId;
+        }
+        if (page.next !== null && (page.lots.length !== 100 || page.next !== previous)) throw new ServiceError(503);
+        return page as ShipmentLotPage;
       }),
     stockShipmentExpiryReview: (s: Session, id: number, itemId: number, shipmentId: string, after?: string) =>
       bounded(async (signal) => {

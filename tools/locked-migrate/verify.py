@@ -1995,6 +1995,30 @@ try:
               sql(f"SELECT sum(quantity) FROM inventory.stock_lot_balances WHERE stock_id=(SELECT stock_id FROM catalog.store_items WHERE id={assembly_output})")=="2")
         check("Tracked assembly retry returns its original receipt",json.loads(sql(assembly_call))==json.loads(one[1].splitlines()[0]))
 
+        result=finish(start(migrations,221))
+        if result[0]: print("Shipment lot migration diagnostic",result[2][-2000:],flush=True)
+        check("v221 installs explicit shipment lot resolution",result[0]==0 and version()=="221")
+        with (SOURCE.parent/"tests/shipment_lot_resolution.sql").open() as fixture:
+            shipment_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if shipment_test.returncode: print("Shipment lot fixture:",shipment_test.stderr[-2500:],flush=True)
+        check("Shipment lot selection preserves scope, provenance, ambiguity and replay",shipment_test.returncode==0)
+        with (SOURCE.parent/"tests/shipment_lot_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Shipment lot concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Shipment lot concurrency fixture committed",setup.returncode==0)
+        shipment_store,shipment_item,shipment_lot=sql("SELECT p.store_id||','||p.offer_id||','||b.lot_id FROM inventory.stock_shipments p JOIN inventory.shipment_lot_balances b ON b.shipment_id=p.id JOIN inventory.stock_lots l ON l.id=b.lot_id WHERE p.id='92403100-0000-4000-8000-000000000010' AND l.code='B'").split(',')
+        shipment_call=f"SELECT inventory.record_stock_shipment_lot('92403200-0000-4000-8000-000000000002',{shipment_store},{shipment_item},'92403100-0000-4000-8000-000000000011','92403100-0000-4000-8000-000000000010',NULL,NULL,'receive',2,'receive','{shipment_lot}',false);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+shipment_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+shipment_call.replace("000000000011","000000000012").replace("'receive',2,'receive'","'loss',2,'loss'"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%record_stock_shipment_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent shipment resolutions cannot consume the same lot twice",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT quantity FROM inventory.shipment_lot_balances WHERE shipment_id='92403100-0000-4000-8000-000000000010' AND lot_id='{shipment_lot}'")=="1")
+        check("Shipment lot retry returns its original receipt",json.loads(sql(shipment_call))==json.loads(one[1].splitlines()[0]))
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

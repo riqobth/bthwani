@@ -40869,6 +40869,143 @@
           }
         }
       }
+    },
+    "/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/lots": {
+      "get": {
+        "operationId": "GetStoreItemStockShipmentLotPage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded in-transit shipment allocations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "shipmentId",
+                    "lots",
+                    "next",
+                    "untracked"
+                  ],
+                  "properties": {
+                    "lots": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "lotId",
+                          "code",
+                          "unit",
+                          "expiresOn",
+                          "quantity"
+                        ],
+                        "properties": {
+                          "lotId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "expiresOn": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    },
+                    "shipmentId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "untracked": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -50516,6 +50653,13 @@
           "branchId": {
             "type": "string",
             "format": "uuid"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "untracked": {
+            "type": "boolean"
           }
         }
       },
@@ -50634,6 +50778,13 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "untracked": {
+            "type": "boolean"
           }
         }
       },

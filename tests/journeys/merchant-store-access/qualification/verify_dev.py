@@ -1748,6 +1748,41 @@ try:
       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
        'storeId':f_store_id,'requestId':assembly_request,'recipeId':recipe,'outputItemId':output},check)
     check('Tracked assembly replay creates no second output',sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output} AND recipe_id='{recipe}'")=='1')
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة الشحنة')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة الشحنة')")
+    branch='92404500-0000-4000-8000-000000000001'
+    sql(f"SELECT merchants.save_store_branch('{a[0]}',{f_store_id},'{branch}',0,'فرع الشحنة','شارع',{area},true)")
+    shipment_item=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'صنف شحنة','قطعة',100,'YER',1,true)"))
+    shipment_stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={shipment_item}")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{shipment_item},gen_random_uuid(),'مورد',5)->>'id'")
+    for code,quantity,days in [('A',2,10),('B',3,20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{shipment_item},'{purchase}',gen_random_uuid(),'{shipment_stock}',NULL,{quantity},'shipment-{code}','{code}',current_date+{days})")
+    shipment_path=f'/stores/{f_store_id}/items/{shipment_item}/stock/shipments'
+    dispatch={'requestId':str(uuidlib.uuid4()),'action':'dispatch','stockId':shipment_stock,'branchId':branch,'quantity':6,'reference':'شحنة اختبار'}
+    status,shipment=call(url,shipment_path,'POST',dispatch,token(a[1]))
+    check('Mixed tracked and untracked shipment dispatches',status==200)
+    lot_path=shipment_path+'/'+shipment['id']+'/lots'
+    status,page=get(lot_path,a[1])
+    check('Shipment lots preserve quantities and owner scope',status==200 and page['untracked']==1 and len(page['lots'])==2 and
+     get(lot_path,b[1])[0]==404 and call(url,lot_path)[0]==401)
+    check('Ambiguous shipment resolution is rejected',call(url,shipment_path,'POST',
+     {'requestId':str(uuidlib.uuid4()),'action':'receive','shipmentId':shipment['id'],'quantity':1,'reference':'ambiguous'},token(a[1]))[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shipment-lot-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',shipment_item]),text=True,timeout=100,check=True)
+    status,page=get(lot_path,a[1])
+    check('Recovered shipment consumes only the selected lot',status==200 and page['untracked']==1 and
+     {l['code']:l['quantity'] for l in page['lots']}=={'A':2,'B':2})
+    if os.environ.get('BTHWANI_POSTMAN'):
+     lot_ids={l['code']:l['lotId'] for l in page['lots']}
+     request_id=sql(f"SELECT request_id FROM inventory.stock_shipment_events WHERE shipment_id='{shipment['id']}' AND intent->>'action'='receive'")
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/shipment-lot-resolution',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'itemId':shipment_item,'shipmentId':shipment['id'],'requestId':request_id,
+       'lotId':lot_ids['B'],'otherLotId':lot_ids['A']},check)
+     check('Postman replay preserves the selected shipment lot',
+      sql(f"SELECT count(*) FROM inventory.stock_shipment_events WHERE shipment_id='{shipment['id']}' AND intent->>'action'='receive'")=='1')
+
+
     return
    st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
    check('focused city created',st==200)

@@ -143,3 +143,13 @@ SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_s
 -- name: OwnerShipmentExpiryReview :one
 SELECT inventory.owner_shipment_expiry_review(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: RecordStockShipmentLot :one
+SELECT inventory.record_stock_shipment_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.narg(shipment_key)::uuid,
+ sqlc.narg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(action)::text,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text,sqlc.narg(lot)::uuid,sqlc.arg(untracked)::boolean)::jsonb AS result;
+
+-- name: OwnerShipmentLotPage :one
+SELECT inventory.owner_shipment_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;

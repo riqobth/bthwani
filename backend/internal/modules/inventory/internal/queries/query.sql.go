@@ -454,6 +454,32 @@ func (q *Queries) OwnerShipmentExpiryReview(ctx context.Context, arg OwnerShipme
 	return result, err
 }
 
+const ownerShipmentLotPage = `-- name: OwnerShipmentLotPage :one
+SELECT inventory.owner_shipment_lot_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type OwnerShipmentLotPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) OwnerShipmentLotPage(ctx context.Context, arg OwnerShipmentLotPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerShipmentLotPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerStockLotPage = `-- name: OwnerStockLotPage :one
 SELECT inventory.owner_stock_lot_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid)::jsonb AS lots
@@ -764,6 +790,48 @@ func (q *Queries) RecordStockShipment(ctx context.Context, arg RecordStockShipme
 		arg.Action,
 		arg.Units,
 		arg.Reference,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const recordStockShipmentLot = `-- name: RecordStockShipmentLot :one
+SELECT inventory.record_stock_shipment_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::uuid,$8::text,$9::integer,
+ $10::text,$11::uuid,$12::boolean)::jsonb AS result
+`
+
+type RecordStockShipmentLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	ShipmentKey pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Action      string
+	Units       int32
+	Reference   string
+	Lot         pgtype.UUID
+	Untracked   bool
+}
+
+func (q *Queries) RecordStockShipmentLot(ctx context.Context, arg RecordStockShipmentLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordStockShipmentLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.ShipmentKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Action,
+		arg.Units,
+		arg.Reference,
+		arg.Lot,
+		arg.Untracked,
 	)
 	var result []byte
 	err := row.Scan(&result)

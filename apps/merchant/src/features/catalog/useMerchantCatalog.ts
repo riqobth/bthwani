@@ -174,6 +174,10 @@ export function useMerchantCatalog({
     return shipmentSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
   const shipments:ShipmentActions={
+    lots:async(itemId,shipmentId,after)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.stockShipmentLots(session,selected.id,itemId,shipmentId,after);
+    },
     expiry:async(itemId,shipmentId,after)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.stockShipmentExpiryReview(session,selected.id,itemId,shipmentId,after);

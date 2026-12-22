@@ -3911,3 +3911,23 @@ test('inspected wallet refund binds the exact evidence and rejects mixed funding
   assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('shipment lot pages validate provenance, ordering and untracked quantity',async()=>{
+ const api=client('browser'),shipmentId='11111111-1111-4111-8111-111111111111';
+ const lot={lotId:'22222222-2222-4222-8222-222222222222',code:'A',unit:'piece',expiresOn:null,quantity:2};
+ const page={shipmentId,lots:[lot],untracked:1,next:null};
+ try{
+  fixture(page);assert.deepEqual(await api.stockShipmentLots(browser,7,8,shipmentId),page);
+  for(const bad of [{...page,shipmentId:lot.lotId},{...page,lots:[lot,lot]},{...page,untracked:-1},
+   {...page,lots:[{...lot,expiresOn:'2026-02-31'}]},{...page,next:lot.lotId}]){
+   fixture(bad);await assert.rejects(api.stockShipmentLots(browser,7,8,shipmentId),rejected(503));
+  }
+  const calls=fixture({});await assert.rejects(api.stockShipmentLots(browser,7,8,'bad'),rejected(400));assert.equal(calls.length,0);
+  const input={requestId:shipmentId,action:'receive',shipmentId,quantity:1,reference:'arrival',lotId:lot.lotId};
+  const invalid=fixture({});
+  for(const body of [{...input,untracked:true},{...input,lotId:'bad'},{...input,lotId:undefined,untracked:false}]){
+   await assert.rejects(api.recordStockShipment(browser,7,8,body),rejected(400));
+  }
+  assert.equal(invalid.length,0);
+ }finally{global.fetch=originalFetch}
+});

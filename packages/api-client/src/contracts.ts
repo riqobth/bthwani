@@ -237,3 +237,5 @@ export type SyntheticMerchantPayoutInput=components['schemas']['SyntheticMerchan
 export type SyntheticCaptainPayoutInput=components['schemas']['SyntheticCaptainPayoutInput'];
 export type SyntheticPayoutReview=components['schemas']['SyntheticPayoutReview'];
 export type SyntheticMerchantPayoutDestination=components['schemas']['SyntheticMerchantPayoutDestination'];
+
+export type ShipmentLotPage={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string|null;quantity:number}[];untracked:number;next:string|null};
