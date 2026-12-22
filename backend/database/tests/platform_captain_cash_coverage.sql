@@ -101,6 +101,14 @@ BEGIN
  ASSERT NOT EXISTS (SELECT FROM finance.cod_custody WHERE order_id=second_order AND status='handed_over');
  ASSERT finance.settle_order_by_policy(customer,second_order)=-2;
  ASSERT finance.settle_order_by_policy(op,second_order)>0;
+ IF to_regprocedure('commerce.customer_order_qualification(uuid)') IS NOT NULL THEN
+   ASSERT commerce.customer_order_qualification(customer)='{"verifiedSuccessfulOrderCount":1,"requiresReview":false}'::jsonb;
+   UPDATE finance.journal_entries SET currency='USD'
+   WHERE id=(SELECT collect_entry_id FROM finance.cod_custody WHERE order_id=second_order);
+   ASSERT commerce.customer_order_qualification(customer)='{"verifiedSuccessfulOrderCount":0,"requiresReview":true}'::jsonb;
+   UPDATE finance.journal_entries SET currency='YER'
+   WHERE id=(SELECT collect_entry_id FROM finance.cod_custody WHERE order_id=second_order);
+ END IF;
  ASSERT finance.settle_order_by_policy(op,second_order)=
     (SELECT id FROM finance.journal_entries WHERE idempotency_key='order_settle:'||second_order::text);
  ASSERT (SELECT sum(p.amount_minor) FROM finance.postings p JOIN finance.journal_entries e ON e.id=p.entry_id

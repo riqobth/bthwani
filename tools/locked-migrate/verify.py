@@ -1523,6 +1523,34 @@ try:
         if rating.returncode: print("Ride rating fixture:",rating.stderr[-1600:],flush=True)
         check("Ride ratings enforce ownership, completion and immutable replay",rating.returncode==0)
 
+        result=finish(start(migrations,207))
+        if result[0]: print("Customer qualification migration diagnostic",result[2][-2000:],flush=True)
+        check("v207 installs verified Customer order qualification",result[0]==0 and version()=="207")
+        with (SOURCE.parent/"tests/customer_order_qualification.sql").open() as fixture:
+            qualification=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if qualification.returncode: print("Customer qualification fixture:",qualification.stderr[-1600:],flush=True)
+        check("Qualification preserves verified payment, ownership and replay",qualification.returncode==0)
+        with (SOURCE.parent/"tests/customer_order_qualification.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","qualification_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Qualification concurrency fixture:",setup.stderr[-1600:],flush=True)
+        check("Qualification concurrency fixture prepared in disposable database",setup.returncode==0)
+        order="(SELECT id FROM commerce.orders WHERE customer_person_id=98101 AND status='completed')"
+        store="(SELECT store_id FROM commerce.orders WHERE customer_person_id=98101 AND status='completed')"
+        settle=f"SELECT finance.settle_completed_order(lpad('98102',32,'0')::uuid,{store},{order},500)"
+        suspension="SELECT operators.set_merchant_state(lpad('98103',32,'0')::uuid,98102,'suspended')"
+        account_lock=cash_writer("BEGIN; SELECT id FROM finance.accounts WHERE owner_type='platform' AND account_kind='escrow' AND currency='YER' FOR UPDATE; SELECT pg_sleep(8); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        settlement=cash_writer(settle)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%finance.settle_completed_order%'")=="1")
+        suspend=cash_writer(suspension)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%operators.set_merchant_state%'")=="1")
+        check("Merchant suspension waits for authorized settlement",settlement.poll() is None and suspend.poll() is None)
+        lock_result,settled,suspended=finish(account_lock),finish(settlement),finish(suspend)
+        check("Settlement commits before suspension without duplicate postings",lock_result[0]==settled[0]==suspended[0]==0
+              and int(settled[1].strip())>0 and suspended[1].strip()=="98102"
+              and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id="+order)=="1")
+        check("Suspended Merchant cannot settle or replay a settlement",sql(settle)=="0")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

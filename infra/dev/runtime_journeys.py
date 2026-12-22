@@ -7,6 +7,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("customer-order-qualification", r"apps/customer/src/features/account/OrderQualificationPanel\.tsx|backend/internal/modules/commerce/[^/]*qualification[^/]*\.go|backend/database/(?:migrations|tests)/[^/]*order_qualification[^/]*|tests/journeys/(?:contract/order_qualification\.py|contract/order-qualification/|support/order-qualification-browser\.cjs)"),
     ("dispatch-safety", r"apps/(?:merchant/src/features/orders/BthwaniCaptainPicker|(?:operator|captain)/src/features/fleet/VehicleSafetyHoldsPanel|captain/src/features/delivery/Mission)\.tsx|backend/database/migrations/001(?:76|77|78|79|80|81|82|83)_|backend/database/tests/(?:vehicle_safety_holds|transport_vehicle_safety_holds|merchant_captain_selection)\.sql|backend/internal/modules/fulfillment/(?:vehicle_safety_holds|merchant_captain_selection)\.go|packages/api-client/src/operations/(?:vehicle-safety-holds|merchant-captain-selection)\.ts|tests/journeys/contract/(?:run_dispatch_safety_contract\.py|dispatch-safety-browser\.cjs)"),
     ("vehicle-fuel", r"apps/operator/src/features/fleet/(?:FleetPanel|VehicleFuelPanel)\.tsx|backend/internal/modules/fulfillment/vehicle_fuel\.go|backend/database/migrations/00158_|backend/database/tests/vehicle_fuel_reports\.sql|packages/api-client/src/operations/vehicle-fuel\.ts|tests/journeys/operator/vehicle-fuel-browser\.cjs"),
     ("captain-maintenance", r"apps/captain/src/features/fleet/(?:MaintenanceReminder|MaintenanceDueNotice|VehiclePanel)\.tsx|apps/captain/src/features/fleet/maintenance-date\.ts|apps/captain/src/features/delivery/CaptainScreen\.tsx|backend/internal/modules/fulfillment/captain_maintenance_reminder\.go|backend/database/migrations/00161_|backend/database/tests/captain_maintenance_reminder\.sql|packages/api-client/src/operations/captain-maintenance-reminder\.ts|tests/journeys/captain/maintenance-reminder-browser\.cjs"),
@@ -46,6 +47,7 @@ SHARED = re.compile(
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("customer-order-qualification", re.compile(r"^/me/order-qualification$")),
     ("mobility-logistics", re.compile(r"^/(?:logistics|mobility|captain/(?:parcels|rides)|operator/(?:logistics|mobility|parcels|rides))(?:/|$)")),
     ("support", re.compile(r"^/(?:support|operator/support)(?:/|$)")),
     ("favorites", re.compile(r"^/(?:me/favorites|favorites)(?:/|$)")),
@@ -53,6 +55,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("customer-order-qualification", re.compile(r"^OrderQualification$")),
     ("mobility-logistics", re.compile(r"^(?:Parcel|CreateParcel|CancelParcel|ApproveParcel|ConfirmParcel|ResolveOperatorParcel|ReportCaptainParcel|TransitionCaptainParcel|UpdateOperatorParcel|CaptainParcel|Ride|RequestRide|CancelRide|CaptainRide|TransitionCaptainRide)")),
     ("support", re.compile(r"^(?:Support|OperatorSupport)")),
     ("favorites", re.compile(r"^Favorite")),

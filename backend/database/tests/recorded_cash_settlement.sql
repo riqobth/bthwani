@@ -48,6 +48,15 @@ BEGIN
  UPDATE finance.journal_entries SET currency='YER'
  WHERE id=(SELECT handover_entry_id FROM finance.cod_custody WHERE order_id=9290101);
  ASSERT finance.settle_order_by_policy(operator,9290101)>0;
+ -- The current schema also projects verified qualification evidence.
+ IF to_regprocedure('commerce.customer_order_qualification(uuid)') IS NOT NULL THEN
+   ASSERT commerce.customer_order_qualification(customer)='{"verifiedSuccessfulOrderCount":1,"requiresReview":false}'::jsonb;
+   UPDATE finance.journal_entries SET currency='USD'
+   WHERE id=(SELECT handover_entry_id FROM finance.cod_custody WHERE order_id=9290101);
+   ASSERT commerce.customer_order_qualification(customer)='{"verifiedSuccessfulOrderCount":0,"requiresReview":true}'::jsonb;
+   UPDATE finance.journal_entries SET currency='YER'
+   WHERE id=(SELECT handover_entry_id FROM finance.cod_custody WHERE order_id=9290101);
+ END IF;
  ASSERT finance.settle_order_by_policy(operator,9290101)=
    (SELECT id FROM finance.journal_entries WHERE idempotency_key='order_settle:9290101');
  ASSERT finance.settle_completed_order(operator,store_id,9290101,500)=-1;

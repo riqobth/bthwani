@@ -8,6 +8,18 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_customer_order_qualification_selects_its_journey(self):
+        for path in ("apps/customer/src/features/account/OrderQualificationPanel.tsx",
+                     "backend/internal/modules/commerce/order_qualification.go",
+                     "tests/journeys/contract/order_qualification.py",
+                     "tests/journeys/support/order-qualification-browser.cjs",
+                     "tests/journeys/contract/order-qualification/Qualified customer.request.yaml"):
+            self.assertIn("customer-order-qualification", select([path]))
+        diff = ('@@ -1,0 +1,1 @@ "/me/order-qualification": {\n'
+                '+ "get": {}\n')
+        self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                         ("customer-order-qualification",))
+
     def test_dispatch_safety_selects_its_journey(self):
         for path in ("apps/merchant/src/features/orders/BthwaniCaptainPicker.tsx",
                      "apps/captain/src/features/fleet/VehicleSafetyHoldsPanel.tsx",
@@ -181,7 +193,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
 
     def test_account_recovery_owners_select_recovery(self):

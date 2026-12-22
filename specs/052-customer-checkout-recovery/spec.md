@@ -23,3 +23,7 @@ Customer order history lets customers alternate between all orders, current work
 A Customer can open an individual order receipt from their order history, refresh its stable link and view the recorded lines, total, handover and current payment status. The link is read-only, fetches only that order, displays no snapshot during an account-verification or order-read outage and reveals no details to another account. This is product readback, not proof of funds capture or a tax invoice.
 
 After Commerce confirms the exact order, expose its receipt from checkout without disrupting an active multi-Store review. Do not expose a receipt for an unconfirmed reservation.
+
+Continuing a pending sibling in a resumed review records the confirmed order
+in that same review. Match the original journey, request and Store, and retain
+the other outcomes. A matching Store in a different journey is insufficient.

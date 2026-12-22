@@ -180,3 +180,6 @@ SELECT o.id, coalesce((
  FROM (SELECT * FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
 ),'[]'::jsonb)::jsonb AS items
 FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
+
+-- name: CustomerOrderQualification :one
+SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;

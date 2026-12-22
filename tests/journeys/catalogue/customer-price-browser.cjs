@@ -511,6 +511,64 @@ async function verify(){
    assert.equal(recoveryErrors,0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    console.log('PASS historical review restores its own recorded and closed Stores without another order');
+   stage='continue a pending sibling from a resumed multi-Store review';
+   const resumedGroupId=randomUUID();
+   const resumedFirst={...firstReview,requestId:randomUUID()};
+   // The saved review differs from the current editable two-item cart.
+   const resumedSecond={...pendingReview,requestId:randomUUID(),
+    items:pendingReview.items.map(item=>({...item,quantity:1}))};
+   const resumedGroupURL=url+'/orders/checkout-journey?journeyId='+resumedGroupId;
+   for(const data of [resumedFirst,resumedSecond]){
+    const prepared=await page.request.put(resumedGroupURL,{headers:browserWrites,data});
+    assert.equal(prepared.status(),200);
+   }
+   const firstCommitted=await page.request.post(url+'/orders',{headers:browserWrites,data:resumedFirst});
+   assert.equal(firstCommitted.status(),200);
+   const resumedOrder=await firstCommitted.json();
+   // The first Store was committed before restart. Acknowledge its saved
+   // attempt so later independent browser scenarios do not open its recovery.
+   const firstClosed=await page.request.post(url+'/orders/checkout-attempt/'+resumedFirst.requestId+'/close',{headers:browserWrites});
+   assert.equal(firstClosed.status(),200);
+   const stockAtResume=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   const secondStock=stockAtResume.find(item=>item.id===secondItemId).stockQty;
+   await navigate(url+'/?cart=1');
+   await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+   await page.getByTestId('basket-review-order-'+resumedOrder.id).waitFor();
+   const pendingSibling=page.getByTestId('checkout-journey-'+resumedSecond.requestId);
+   await pendingSibling.getByRole('button',{name:'عرض المحاولة المحفوظة',exact:true}).click();
+   await page.getByText('المتجر رقم '+secondStoreId+'. سنستعلم عن النتيجة قبل إعادة الحجز.',{exact:true}).waitFor();
+   const writesBeforeSibling=packWrites.length;
+   const receiptReads=[];
+   const collectReceipt=r=>{if(r.url()===url+'/orders/requests/'+resumedSecond.requestId)receiptReads.push(r)};
+   page.on('request',collectReceipt);
+   const siblingResponse=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+   const siblingResult=await siblingResponse;
+   assert.equal(siblingResult.status(),200);
+   const siblingOrder=await siblingResult.json();
+   assert.equal(siblingResult.request().postDataJSON().requestId,resumedSecond.requestId);
+   assert.equal(siblingOrder.storeId,secondStoreId);
+   await page.getByTestId('basket-review-order-'+siblingOrder.id).waitFor();
+   await page.getByTestId('basket-review-order-'+resumedOrder.id).waitFor();
+   page.off('request',collectReceipt);
+   assert.equal(receiptReads.length,1);
+   assert.equal(packWrites.length,writesBeforeSibling+1);
+   const stockAfterSibling=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   assert.equal(stockAfterSibling.find(item=>item.id===secondItemId).stockQty,secondStock-1);
+   const resumedRead=await (await page.request.get(resumedGroupURL)).json();
+   assert.deepEqual(resumedRead.stores.find(item=>item.requestId===resumedSecond.requestId),{
+    requestId:resumedSecond.requestId,storeId:secondStoreId,state:'recorded',orderId:siblingOrder.id
+   });
+   for(const recorded of [resumedOrder,siblingOrder]){
+    const cancelled=await page.request.post(url+'/orders/'+recorded.id+'/cancel',{
+     headers:browserWrites,data:{revision:recorded.revision}
+    });
+    assert.equal(cancelled.status(),200);
+    assert.equal((await cancelled.json()).status,'cancelled');
+   }
+   const restoredSibling=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   assert.equal(restoredSibling.find(item=>item.id===secondItemId).stockQty,secondStock);
+   console.log('PASS resumed sibling reconciles and records exactly one order in the original review');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();

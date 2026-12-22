@@ -5,6 +5,93 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/me/order-qualification": {
+      "get": {
+        "operationId": "GetCustomerOrderQualification",
+        "responses": {
+          "200": {
+            "description": "Verified successful order evidence for the current Customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderQualification"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/operator/ledger/entries/{id}/reconciliation": {
       "get": {
         "operationId": "GetOperatorLedgerEntryReconciliation",
@@ -33551,6 +33638,24 @@
   },
   "components": {
     "schemas": {
+      "OrderQualification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "verifiedSuccessfulOrderCount",
+          "requiresReview"
+        ],
+        "properties": {
+          "verifiedSuccessfulOrderCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "requiresReview": {
+            "type": "boolean"
+          }
+        }
+      },
       "SharedCatalogueLinkInput": {
         "type": "object",
         "additionalProperties": false,

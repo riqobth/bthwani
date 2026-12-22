@@ -11,7 +11,7 @@ import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,re
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import { BasketReview } from '../checkout/BasketReview';
-import { recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
+import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
@@ -115,11 +115,14 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
- async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true){
+ async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true,recovered=false){
   if(!scope)return 'تم تسجيل الطلب رقم '+orderId+'. راجع طلباتك.';
   confirmationFeedback();
   setRecentReceipt({scope,id:orderId});
-  setReviewFlow(current=>recordReviewOutcome(current,scope,reviewed.storeId,orderId));
+  setReviewFlow(current=>recovered
+   ?recordRecoveredReviewOutcome(current,scope,reviewed.requestId,reviewed.storeId,orderId,
+     [...(journey?[journey]:[]),...previousJourneys])
+   :recordReviewOutcome(current,scope,reviewed.storeId,orderId));
   let changedCart=false;
   const retiredCart=updateCart(reviewed.storeId,current=>{
    const next=retireReviewedCart(current,reviewed.items);
@@ -152,7 +155,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      throw error;
     }
    }
-   return finishCheckout(client,session,reviewed,saved.id);
+   return finishCheckout(client,session,reviewed,saved.id,true,reconcile);
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  // Opening the cart tab starts from the cart overview.
@@ -238,7 +241,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
      return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
     }
-    if(receipt)return finishCheckout(client,session,retry,receipt.id,false);
+    if(receipt)return finishCheckout(client,session,retry,receipt.id,false,true);
     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>

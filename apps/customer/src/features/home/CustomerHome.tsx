@@ -11,6 +11,7 @@ import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/del
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
+import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
@@ -157,6 +158,7 @@ export default function Customer() {
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
               </Stack>:null}
+              {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'?<AddressesPanel
                 addresses={addresses}
                 addressesReady={addressesReady}

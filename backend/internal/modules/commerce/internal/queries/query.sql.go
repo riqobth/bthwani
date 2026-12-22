@@ -127,6 +127,17 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 	return order_id, err
 }
 
+const customerOrderQualification = `-- name: CustomerOrderQualification :one
+SELECT commerce.customer_order_qualification($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) CustomerOrderQualification(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerOrderQualification, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
 SELECT commerce.customer_order_request($1::uuid, $2::uuid)::bigint AS order_id
 `

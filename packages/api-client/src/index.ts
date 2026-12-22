@@ -28,6 +28,8 @@ import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { accountRecoveryOperations } from "./operations/account-recovery";
 export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";
+import {orderQualificationOperations} from "./operations/order-qualification";
+export type {OrderQualification} from "./operations/order-qualification";
 import { identityOperations, identitySessionOperations } from "./operations/identity";
 export type { AccountSession, AccountSessionPage } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
@@ -100,6 +102,7 @@ export function productClient(
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),
+    ...orderQualificationOperations(context),
     ...accountRecoveryOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),

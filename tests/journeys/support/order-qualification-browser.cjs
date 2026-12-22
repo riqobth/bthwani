@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+
+let phase='startup';
+(async()=>{
+ const [origin,qualified,review]=JSON.parse(readFileSync(0,'utf8'));
+ assert.match(origin,/^http:\/\/customer\.localhost:[0-9]+$/);
+ const browser=await launchBrowser();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  phase='bundle freshness';
+  await serveFixtureRole(page,origin,'customer',{gateway:true});
+  phase='qualified account';
+  await page.goto(origin+'/?account=1');
+  const login=async ([email,password])=>{
+   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
+   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
+   await page.getByText('دخول',{exact:true}).click();
+  };
+  await login(qualified);
+  await page.getByText('الطلبات المكتملة التي تم التحقق من دفعها 3 من 3',{exact:true}).waitFor();
+  await page.getByText('اكتمل عدد الطلبات المطلوب للتأهل للطلبات المعتادة.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('تحتاج أدلة بعض الطلبات المكتملة إلى مراجعة.',{exact:true}).count(),0);
+  await page.getByText('تسجيل الخروج',{exact:true}).click();
+  phase='review account';
+  await login(review);
+  await page.getByText('الطلبات المكتملة التي تم التحقق من دفعها 0 من 3',{exact:true}).waitFor();
+  await page.getByText('تحتاج أدلة بعض الطلبات المكتملة إلى مراجعة.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('اكتمل عدد الطلبات المطلوب للتأهل للطلبات المعتادة.',{exact:true}).count(),0);
+  console.log('PASS Customer qualification progress, review and account switching');
+  await page.close();
+ }finally{await browser.close()}
+})().catch(error=>{console.error('FAIL Customer qualification browser',phase,error.name);process.exitCode=1});
