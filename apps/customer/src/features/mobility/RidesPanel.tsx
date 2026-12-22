@@ -480,7 +480,15 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               {ride.dropoffLatitude != null && ride.dropoffLongitude != null ? (
                 <Body size="caption" color="muted">{`إحداثيات الوصول: ${ride.dropoffLatitude.toFixed(5)}, ${ride.dropoffLongitude.toFixed(5)}`}</Body>
               ) : null}
-              {ride.fareMinor != null && ride.fareCurrency ? (
+              {ride.status === 'completed' ? (
+                <Stack gap="xs">
+                  <ItemTitle>إيصال الرحلة</ItemTitle>
+                  {ride.fareApproved && ride.fareMinor != null && ride.fareCurrency ? (
+                    <Body>{`الأجرة النهائية: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
+                  ) : <Body color="muted">الأجرة النهائية غير متاحة في السجل.</Body>}
+                  <Body size="caption" color="muted">لا يثبت هذا الإيصال تحصيل الدفع.</Body>
+                </Stack>
+              ) : ride.fareMinor != null && ride.fareCurrency ? (
                 <Body>{`الأجرة: ${formatMoney(ride.fareMinor, ride.fareCurrency)}`}</Body>
               ) : ride.status === 'requested' ? <Body color="muted">بانتظار تحديد الأجرة.</Body> : null}
               {ride.status === 'requested' && ride.fareMinor != null && !ride.fareApproved ? (

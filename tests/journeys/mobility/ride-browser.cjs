@@ -165,6 +165,9 @@ async function verify() {
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     failTracking=false;
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
+    await buyerCard.getByText('إيصال الرحلة',{exact:true}).waitFor();
+    await buyerCard.getByText(/الأجرة النهائية:/).waitFor();
+    await buyerCard.getByText('لا يثبت هذا الإيصال تحصيل الدفع.',{exact:true}).waitFor();
     const rideSearch=buyer.getByLabel('البحث برقم الرحلة في السجل',{exact:true});
     await rideSearch.fill('999999999');
     await buyer.getByText('لا توجد رحلات سابقة مطابقة للبحث.',{exact:true}).waitFor();
@@ -187,6 +190,9 @@ async function verify() {
     await buyer.getByText('تم تأكيد طلب الرحلة #'+ride.id+'.',{exact:true}).waitFor();
     assert.equal(writes,1);
     await buyer.unroute('**/mobility/rides');
+    await buyer.reload();
+    await buyerCard.getByText('إيصال الرحلة',{exact:true}).waitFor();
+    await buyerCard.getByText(/الأجرة النهائية:/).waitFor();
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('نقطة اختبار المراجعة');
     await buyer.getByLabel('تفاصيل الوصول للانطلاق (اختياري)',{exact:true}).fill('أمام مدخل البرج');
     await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('15.3547');
