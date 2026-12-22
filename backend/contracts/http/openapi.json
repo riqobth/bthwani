@@ -41023,6 +41023,79 @@
         }
       }
     },
+    "/stores/{id}/items/{itemId}/stock/{stockId}/count-approvals": {
+      "get": {
+        "operationId": "GetStoreItemCountApprovalHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "stockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized stock count approvals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountApprovalHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        }
+      }
+    },
     "/stores/{id}/items/{itemId}/stock/{stockId}/count-lots": {
       "get": {
         "operationId": "GetStoreItemStockLotCountPage",
@@ -55342,6 +55415,116 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40
+          }
+        }
+      },
+      "CountApprovalEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "expectedMovement",
+          "physicalQty",
+          "expectedQty",
+          "differenceQty",
+          "reason",
+          "approvedBy",
+          "unit",
+          "lotCount",
+          "lotId",
+        "lotCode",
+          "recordedAt"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedMovement": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "physicalQty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "expectedQty": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,9})$"
+          },
+          "differenceQty": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,9})$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "approvedBy": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "lotCount": {
+            "type": "boolean"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "lotCode": { "type": "string", "minLength": 1, "maxLength": 80, "nullable": true },
+        "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CountApprovalHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "itemId",
+          "stockId",
+          "entries",
+          "next"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/CountApprovalEntry"
+            }
+          },
+          "next": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "nullable": true
           }
         }
       },

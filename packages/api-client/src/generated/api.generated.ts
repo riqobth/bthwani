@@ -4632,6 +4632,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/{stockId}/count-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemCountApprovalHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items/{itemId}/stock/{stockId}/count-lots": {
         parameters: {
             query?: never;
@@ -8253,6 +8269,34 @@ export interface components {
             /** Format: int32 */
             availableAfter: number;
             unit: string;
+        };
+        CountApprovalEntry: {
+            /** Format: uuid */
+            requestId: string;
+            expectedMovement: string;
+            /** Format: int32 */
+            physicalQty: number;
+            expectedQty: string;
+            differenceQty: string;
+            reason: string;
+            approvedBy: string;
+            unit: string;
+            lotCount: boolean;
+            /** Format: uuid */
+            lotId: string | null;
+            lotCode: string | null;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        CountApprovalHistory: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            entries: components["schemas"]["CountApprovalEntry"][];
+            next: string | null;
         };
         StockLotCountPage: {
             /** Format: uuid */
@@ -32702,6 +32746,67 @@ export interface operations {
                         shipmentId: string;
                         untracked: number;
                     };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetStoreItemCountApprovalHistory: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized stock count approvals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountApprovalHistory"];
                 };
             };
             /** @description Invalid input */

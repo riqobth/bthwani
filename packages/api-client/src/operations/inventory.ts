@@ -1,5 +1,6 @@
 import {parseReplenishmentEvidence} from '../validation/replenishment';
 import {parseStockLotCountPage,parseStockLotCountReceipt,validStockLotCountInput} from '../validation/stock-lot-count';
+import {parseCountApprovalHistory} from '../validation/count-approval-history';
 import type { ClientContext } from '../client-context';
 import type {
   BundleAssemblyInput,
@@ -861,6 +862,15 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         const detail = parseStockDetail(r.data);
         if (detail.storeId !== id || detail.itemId !== itemId) throw new ServiceError(503);
         return detail;
+      }),
+    countApprovalHistory: (s:Session,id:number,itemId:number,stockId:string,before?:string)=>
+      bounded(async signal=>{
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||(before!==undefined&&!validStockMovementCursor(before)))throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/stock/{stockId}/count-approvals',{
+          signal,headers:headers(s),params:{path:{id,itemId,stockId},query:{before}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseCountApprovalHistory(r.data,id,itemId,stockId,before);
       }),
     stockMovements: (s: Session, id: number, itemId: number, stockId: string, before: string) =>
       bounded(async (signal) => {

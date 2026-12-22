@@ -4,6 +4,7 @@ import type { StockDetail,StockMovementPage,StockReservationPage } from '@bthwan
 import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
 import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
+import {CountApprovalHistoryPanel} from './CountApprovalHistoryPanel';
 import {StockCountPanel,type StockCountActions} from './StockCountPanel';
 import {StockShipmentsPanel,type ShipmentActions} from './StockShipmentsPanel';
 import {PurchaseOrdersPanel,type PurchaseActions} from './PurchaseOrdersPanel';
@@ -33,6 +34,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {detail?<>
    <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
+   <CountApprovalHistoryPanel key={`approval-${identity}`} itemId={detail.itemId} stockId={detail.stockId} read={counts.history} busy={busy}/>
    <StockReceivingPanel key={`receive-${identity}`} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
    <StockShipmentsPanel key={`shipments-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
    <LotCountPanel key={`lot-count-${identity}`} storeId={detail.storeId} itemId={detail.itemId} root={detail.stockId} actions={purchases.lotCounts} locations={locations} busy={busy}/>

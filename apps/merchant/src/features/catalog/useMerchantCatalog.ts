@@ -439,6 +439,7 @@ export function useMerchantCatalog({
     }
   };
   const stockCounts:StockCountActions={
+    history:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.countApprovalHistory(s,storeId,itemId,stockId,before)),
     recovery:(itemId,stockId)=>{
       const slot=countSlot(stockId);
       if(!slot)return "unverified";

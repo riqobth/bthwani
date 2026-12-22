@@ -1,0 +1,53 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/catalogue/count-approval-history.test.cjs
+# defect: packages/api-client/src/validation/count-approval-history.ts:9 compare: !== becomes ===
+# exit: 1
+# digest: 02df4468ae2628ed
+FAIL  count-approval-history. a planted defect made the check fail at packages/api-client/src/validation/count-approval-history.ts:9: compare: !== becomes === (exit 1)
+TAP version 13
+# (node:333561) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:333561) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/count-approval-history.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+# Subtest: history validates scope, signed quantities and lot evidence
+not ok 1 - history validates scope, signed quantities and lot evidence
+  ---
+  duration_ms: 102.676839
+  type: 'test'
+  location: '<project>/tests/journeys/catalogue/count-approval-history.test.cjs:18:1'
+  failureType: 'testCodeFailure'
+  error: 'request failed'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    fail (<project>/packages/api-client/src/validation/count-approval-history.ts:6:29)
+    parseCountApprovalHistory (<project>/packages/api-client/src/validation/count-approval-history.ts:10:62)
+    TestContext.<anonymous> (<project>/tests/journeys/catalogue/count-approval-history.test.cjs:21:8)
+    async Test.run (node:internal/test_runner/test:1439:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+  ...
+# Subtest: history cursors descend and bind the next page to the last row
+not ok 2 - history cursors descend and bind the next page to the last row
+  ---
+  duration_ms: 0.61896
+  type: 'test'
+  location: '<project>/tests/journeys/catalogue/count-approval-history.test.cjs:33:1'
+  failureType: 'testCodeFailure'
+  error: 'request failed'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    fail (<project>/packages/api-client/src/validation/count-approval-history.ts:6:29)
+    parseCountApprovalHistory (<project>/packages/api-client/src/validation/count-approval-history.ts:10:62)
+    TestContext.<anonymous> (<project>/tests/journeys/catalogue/count-approval-history.test.cjs:36:8)
+    async Test.run (node:internal/test_runner/test:1439:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 195.838822

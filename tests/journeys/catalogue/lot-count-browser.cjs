@@ -43,6 +43,11 @@ async function verify(){
   const replay=await response;assert.deepEqual(replay.request().postDataJSON(),input);assert.deepEqual(await replay.json(),result);
   await panel.getByText('سُجّل جرد الدفعة. حدّث الأرصدة قبل جرد جديد.',{exact:true}).waitFor();
   await panel.getByText(/السبب فرق العد الفعلي · اعتمد مالك المتجر/).waitFor();
+  const history=page.getByTestId('count-approvals-'+result.stockId);
+  await history.getByRole('button',{name:'عرض سجل اعتمادات الجرد',exact:true}).click();
+  await history.getByText(/السبب: فرق العد الفعلي/).first().waitFor();
+  await history.getByText(/اعتمد مالك المتجر/).first().waitFor();
+  await history.getByText(/الدفعة: A/).waitFor();
   console.log('PASS Merchant counts held lots and recovers a lost response');
  }finally{await browser.close()}
 }

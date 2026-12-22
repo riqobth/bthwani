@@ -2170,6 +2170,15 @@ try:
                              stdin=fixture,capture_output=True,text=True)
         if approvals.returncode: print("Count approval fixture:",approvals.stderr[-2500:],flush=True)
         check("Count approvals preserve scope, differences and historical replay",approvals.returncode==0)
+        result=finish(start(migrations,235))
+        if result[0]: print("Count history migration diagnostic:",result[2][-2500:],flush=True)
+        check("v235 installs scoped count approval history",result[0]==0 and version()=="235")
+        with (SOURCE.parent/"tests/count_approval_history.sql").open() as fixture:
+            history=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True)
+        if history.returncode: print("Count history fixture:",history.stderr[-2500:],flush=True)
+        check("Count history respects scope, shared stock and cursor pages",history.returncode==0)
+
 
 
 

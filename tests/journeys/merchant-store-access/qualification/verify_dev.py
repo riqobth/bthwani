@@ -497,6 +497,14 @@ try:
    check('count returns signed difference and authorized approval',results[winner][1]['reason']=='فرق العد الفعلي' and
      results[winner][1]['differenceQty']==str(bodies[winner]['physicalQty']-snapshot['availableQty']) and
      bool(results[winner][1]['approvedBy']))
+   history_path=item_path+'/stock/'+snapshot['stockId']+'/count-approvals'
+   status,history=get(history_path,d[1])
+   check('owner reads durable count evidence',status==200 and len(history['entries'])==1 and
+     history['entries'][0]['requestId']==bodies[winner]['requestId'] and
+     history['entries'][0]['differenceQty']==results[winner][1]['differenceQty'])
+   check('count history denies foreign access and invalid cursor',get(history_path,b[1])[0]==404 and
+     call(url,history_path)[0]==401 and get(history_path+'?before=0',d[1])[0]==400)
+   check('count history cursor excludes its own entry',get(history_path+'?before='+movement,d[1])[1]['entries']==[])
    check('count creates exactly one durable receipt and preserves balance on retry',
      sql('SELECT count(*) FROM inventory.central_counts')=='1' and central_balance()==bodies[winner]['physicalQty'])
    if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -526,6 +534,10 @@ try:
    check('branch count records scoped receipt and durable balance',st==200 and receipt['branchId']==branch and
      receipt['availableAfter']==4 and branch_balance()==4 and central_balance()==central_before_branch)
    check('branch count replays exact receipt',count(branch_body)==(st,receipt))
+   branch_history=get(item_path+'/stock/'+basis['stockId']+'/count-approvals',d[1])[1]
+   check('branch count history stays at its location',len(branch_history['entries'])==1 and
+     branch_history['entries'][0]['requestId']==branch_body['requestId'] and
+     branch_history['entries'][0]['differenceQty']=='1')
    check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
    check('branch count retry and rejection preserve both balances',branch_balance()==4 and central_balance()==central_before_branch)
    if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -577,6 +589,9 @@ try:
     check('Merchant restores a reasoned lot count',sql(f"SELECT count(*) FROM inventory.count_approvals WHERE command->>'stock'='{root}'")=='1')
     if os.environ.get('BTHWANI_POSTMAN'):
      receipt=json.loads(sql(f"SELECT receipt FROM inventory.count_approvals WHERE command->>'stock'='{root}'"))
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/count-approval-history',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+       'storeId':pub_id,'itemId':tracked,'stockId':root},check)
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/lot-stock-counts',
       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
        'storeId':pub_id,'itemId':tracked,'stockId':root,'requestId':receipt['requestId'],

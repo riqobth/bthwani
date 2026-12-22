@@ -1,4 +1,4 @@
-import {parseIntegerInput,ServiceError,type StockCountInput,type StockCountReceipt} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,type StockCountInput,type StockCountReceipt,type CountApprovalHistory} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -6,6 +6,7 @@ import {StockTransferStorageError} from './stock-transfer-slot';
 import {validCountReason} from '@bthwani/api-client';
 
 export type StockCountActions={
+ history:(itemId:number,stockId:string,before?:string)=>Promise<CountApprovalHistory|null>;
  recovery:(itemId:number,stockId:string)=>StockCountInput|'unverified'|'different-offer'|'unavailable'|null;
  count:(itemId:number,stockId:string,input:StockCountInput)=>Promise<StockCountReceipt>;
 };

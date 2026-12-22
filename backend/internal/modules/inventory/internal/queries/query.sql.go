@@ -420,6 +420,32 @@ func (q *Queries) OwnerBundleAvailability(ctx context.Context, arg OwnerBundleAv
 	return result, err
 }
 
+const ownerCountApprovalHistory = `-- name: OwnerCountApprovalHistory :one
+SELECT inventory.owner_count_approval_history($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bigint)::jsonb AS result
+`
+
+type OwnerCountApprovalHistoryParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Stock       pgtype.UUID
+	BeforeBasis pgtype.Int8
+}
+
+func (q *Queries) OwnerCountApprovalHistory(ctx context.Context, arg OwnerCountApprovalHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerCountApprovalHistory,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Stock,
+		arg.BeforeBasis,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerLotCountPage = `-- name: OwnerLotCountPage :one
 SELECT inventory.owner_lot_count_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid)::jsonb AS result

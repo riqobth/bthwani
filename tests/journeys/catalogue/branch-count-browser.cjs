@@ -57,6 +57,10 @@ async function verify(){
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
   await row.getByText(/السبب فرق العد الفعلي · اعتمد مالك المتجر/).waitFor();
+  const history=page.getByTestId('count-approvals-'+receipt.stockId);
+  await history.getByRole('button',{name:'عرض سجل اعتمادات الجرد',exact:true}).click();
+  await history.getByText(/السبب: فرق العد الفعلي/).first().waitFor();
+  await history.getByText(/اعتمد مالك المتجر/).first().waitFor();
   assert.equal(posts,1);
   await page.getByRole('button',{name:branchName+' · 2 رغيف',exact:true}).waitFor();
   console.log('Merchant branch count lost-response recovery passed');
