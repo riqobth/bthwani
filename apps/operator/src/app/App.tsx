@@ -15,7 +15,6 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 const operatorBrand=themes.light.brand;
-const browserSession={mode:'browser'} as const;
 
 import {navigationGroups,personalSections} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
@@ -43,7 +42,7 @@ export function App() {
   const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const {client,authState,submissions,openSupportCount,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,session,authState,submissions,openSupportCount,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
   // biome-ignore lint/correctness/useExhaustiveDependencies: searchRevision retries the authorized read.
   useEffect(()=>{
@@ -51,7 +50,7 @@ export function App() {
    setCampaignMatches([]);
    if(authState!=='ready'||!searching){setCampaignRead('idle');return}
    setCampaignRead('loading');
-   void client.operatorCampaigns({mode:'browser'}).then(rows=>{
+   void client.operatorCampaigns(session).then(rows=>{
     if(live){setCampaignMatches(rows);setCampaignRead('ready')}
    },err=>{
     if(!live)return;
@@ -60,7 +59,7 @@ export function App() {
     setCampaignRead('error');
    });
    return ()=>{live=false};
-  },[authState,client,searching,searchRevision,onUnauthorized]);
+  },[authState,client,session,searching,searchRevision,onUnauthorized]);
   if (authState === 'checking') {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -154,7 +153,7 @@ export function App() {
         <Space wrap>
          {pwaInstall}
          <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
-         <OperatorProfileMenu client={client} session={browserSession} loggingOut={loggingOut}
+         <OperatorProfileMenu client={client} session={session} loggingOut={loggingOut}
           onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>
        </Layout.Header>
@@ -171,7 +170,7 @@ export function App() {
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
-         <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
+         <OperatorPanels client={client} session={session} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
           activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>

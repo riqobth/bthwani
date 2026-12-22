@@ -10,10 +10,8 @@ import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-sear
 type Client=ReturnType<typeof productClient>;
 type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
-const session:Session={mode:'browser'};
-
-export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
- client:Client;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
+export function OperationsOverview({client,session,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
+ client:Client;session:Session;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
  onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;
 }){
  const [query,setQuery]=useState('');
@@ -51,7 +49,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
     setFailed([o,s,c,p,r,b].some(x=>x.status==='rejected'));setReading(false);
    });
   return ()=>{current=false};
- },[client,refresh]);
+ },[client,session,refresh]);
  useEffect(()=>{
   setExactStore(storeTarget?.id);
   setQuery(storeTarget?String(storeTarget.id):'');
@@ -95,7 +93,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
-  <OrderAttention client={client} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
+  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">

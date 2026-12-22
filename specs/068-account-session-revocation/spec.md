@@ -10,6 +10,9 @@ A signed-in person can end all other sessions while retaining the current sessio
 - FR-002 Require explicit confirmation and allow cancellation.
 - FR-003 Protect browser requests with an origin check.
 - FR-004 Report uncertain outcomes without automatically repeating the command.
+- FR-005 Bind the revocation to the product account previously verified by the
+  client. The Identity owner validates the expected account and forwards the
+  same captured credential to the provider. Reject mismatched or absent scope.
 
 ## Acceptance criteria
 

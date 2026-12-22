@@ -7,8 +7,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 type AuthState =
   "checking" | "unauthenticated" | "forbidden" | "ready" | "error";
-const BROWSER_SESSION: Session = { mode: "browser" };
 export function useOperatorSession() {
+  const session = useRef<Session>({ mode: "browser" });
   const client = useMemo(
     () =>
       productClient(window.location.origin, window.location.origin, "browser"),
@@ -35,14 +35,16 @@ export function useOperatorSession() {
     setQueueReadState('loading');
     setBannerError(null);
     try {
-      const rows = await client.storeSubmissions(BROWSER_SESSION);
+      await client.me(session.current);
+      if (!current()) return;
+      const rows = await client.storeSubmissions(session.current);
       if (!current()) return;
       setSubmissions(rows);
       setQueueReadState('ready');
       setAuthState("ready");
       try {
         const cases = await client.supportCases(
-          BROWSER_SESSION,
+          session.current,
           true,
           undefined,
           "open",
@@ -57,6 +59,7 @@ export function useOperatorSession() {
       if (!current()) return;
       if (err instanceof ServiceError) {
         if (err.status === 401) {
+          session.current = { mode: "browser" };
           setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
@@ -64,7 +67,7 @@ export function useOperatorSession() {
           setAuthState("unauthenticated");
           return;
         }
-        if (err.status === 403) {
+        if (err.status === 403 || err.status === 404) {
           setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
@@ -94,7 +97,8 @@ export function useOperatorSession() {
     setLoggingOut(true);
     setBannerError(null);
     try {
-      await client.logout(BROWSER_SESSION);
+      await client.logout(session.current);
+      session.current = { mode: "browser" };
       setSubmissions([]);
       setOpenSupportCount(0);
       setOpenSupportMore(false);
@@ -109,6 +113,7 @@ export function useOperatorSession() {
 
   const onUnauthorized=useCallback(()=>{
     readGeneration.current++;
+    session.current={mode:'browser'};
     setLoadingQueue(false);
     setQueueReadState('denied');
     setSubmissions([]);
@@ -127,6 +132,7 @@ export function useOperatorSession() {
   },[]);
   return {
     client,
+    session: session.current,
     authState,
     submissions,
     openSupportCount,

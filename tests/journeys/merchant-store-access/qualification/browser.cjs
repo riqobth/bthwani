@@ -391,7 +391,7 @@ async function verify() {
     await other.getByRole('button',{name:'تغيير المتجر',exact:true})
       .filter({hasText:renamed}).and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
     assert.equal(await other.getByTestId('merchant-header-menu').count(),1,'account menu must survive Store hydration');
-    const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/self-service/logout/browser'&&r.status()===200);
+    const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/me/logout'&&r.status()===204);
     await Promise.all([logoutFlow,other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click()]);
     await other.getByLabel('البريد الإلكتروني').waitFor();
     await page.bringToFront();

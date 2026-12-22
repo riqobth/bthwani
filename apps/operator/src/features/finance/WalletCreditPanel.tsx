@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, Space, Typography } from 'antd';
 import {
   formatMoney,ServiceError,
@@ -45,7 +45,7 @@ export function WalletCreditPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<LedgerEntrySummary | null>(null);
-  const scopedSession = useMemo<Session>(()=>session.mode==='browser'?{mode:'browser'}:session,[session]);
+  const scopedSession = session;
   const [storageKey,setStorageKey]=useState<string>();
   const [pending,setPending]=useState(false);
   const [recover,setRecover]=useState(0);

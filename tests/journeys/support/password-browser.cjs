@@ -57,7 +57,7 @@ const assert=require('node:assert/strict');
      await refresh.click();
      await intercepted;
      const events=[];
-     const relevant=r=>['/self-service/logout/browser','/self-service/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
+     const relevant=r=>['/me/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
      const request=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'request'])};
      const response=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,r.status()])};
      const failed=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'failed'])};
@@ -65,7 +65,7 @@ const assert=require('node:assert/strict');
      // The provider commits logout but its reply is lost. The client must
      // establish revocation by identity readback without replaying the command.
      let logoutWrites=0;
-     const logoutCommand=u=>u.origin===url&&u.pathname==='/self-service/logout';
+     const logoutCommand=u=>u.origin===url&&u.pathname==='/me/logout';
      const loseLogoutReply=async route=>{
       logoutWrites++;
       const result=await route.fetch({maxRedirects:0});
@@ -203,9 +203,9 @@ const assert=require('node:assert/strict');
    assert.deepEqual(Object.keys(current).sort(),['id','identity']);
    assert.deepEqual(Object.keys(current.identity),['id']);
    let listed;
-   await page.route('**/sessions?*',async route=>{
-    const response=await route.fetch();listed=await response.json();
-    for(const row of listed){assert.deepEqual(Object.keys(row).sort(),['authenticated_at','expires_at','id','identity']);assert.deepEqual(Object.keys(row.identity),['id'])}
+   await page.route('**/me/sessions?*',async route=>{
+    const response=await route.fetch();const pageData=await response.json();listed=pageData.items;
+    for(const row of listed)assert.deepEqual(Object.keys(row).sort(),['authenticatedAt','expiresAt','id']);
     return route.fulfill({response});
    });
    await page.getByText('عرض الجلسات الأخرى',{exact:true}).click();

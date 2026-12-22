@@ -1,9 +1,10 @@
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
- const [modulePath,url,token,expected,foreign]=JSON.parse(readFileSync(0,'utf8'));
+ const [modulePath,apiUrl,url,token,expected,foreign]=JSON.parse(readFileSync(0,'utf8'));
  const {productClient}=require(modulePath);
- const client=productClient(url,url,'native'),session={mode:'native',token};
+ const client=productClient(apiUrl,url,'native'),session={mode:'native',token};
+ try{await client.me(session)}catch(error){if(error.status!==404)throw error}
  const first=await client.accountSessions(session);
  assert.ok(first.next);
  const pages=[first];
