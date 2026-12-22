@@ -1728,6 +1728,26 @@ try:
       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
        'storeId':f_store_id,'orderId':tracked['id'],'revision':accepted['revision']},check)
     check('Postman replay cannot create another replacement receipt',sql(f"SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id={tracked['id']}")=='1')
+    source=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'مكوّن الدفعات','قطعة',100,'YER',0,true)"))
+    output=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'ناتج الدفعات','حزمة',500,'YER',0,true)"))
+    source_stock=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={source}')
+    recipe=sql(f"SELECT catalog.save_bundle_recipe('{a[0]}',{f_store_id},gen_random_uuid(),'حزمة الدفعات',ARRAY[{source}]::bigint[],ARRAY[2])->>'id'")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{source},gen_random_uuid(),'مورد',4)->>'id'")
+    for code,days in [('A',10),('B',20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{source},'{purchase}',gen_random_uuid(),'{source_stock}',NULL,2,'assembly-{code}','{code}',current_date+{days})")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','tracked-bundle-assembly'],
+     input=json.dumps([url,b[2:],b[2:],a[2:],{'store':f_store_id,'output':output},'متجر سريع']),text=True,timeout=110,check=True)
+    assembly_request=sql(f"SELECT request_id FROM inventory.bundle_assemblies WHERE output_item_id={output} AND recipe_id='{recipe}'")
+    assembly_path=f'/stores/{f_store_id}/bundle-assemblies/{assembly_request}'
+    status,assembly=get(assembly_path,a[1])
+    check('Tracked assembly has durable lot provenance after lost response',status==200 and assembly['lotTrace']['output']['code']=='OUT' and
+     sum(x['quantity'] for x in assembly['lotTrace']['inputs'])==4 and len(assembly['lotTrace']['inputs'])==2)
+    check('Customer cannot read tracked assembly receipt',get(assembly_path,b[1])[0]==404)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/tracked-bundle-assembly',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'requestId':assembly_request,'recipeId':recipe,'outputItemId':output},check)
+    check('Tracked assembly replay creates no second output',sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output} AND recipe_id='{recipe}'")=='1')
     return
    st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
    check('focused city created',st==200)

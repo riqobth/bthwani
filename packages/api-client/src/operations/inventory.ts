@@ -208,7 +208,8 @@ function validReviewedLots(lots: unknown[], next: unknown, after?: string): bool
 export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
   return (
     record(v) &&
-    Object.keys(v).length === 4 &&
+    (Object.keys(v).length === 4 || (Object.keys(v).length === 5 && validLotCode(v.outputLotCode))) &&
+    (v.outputLotCode === undefined || validLotCode(v.outputLotCode)) &&
     lowerUuid(v.requestId) &&
     lowerUuid(v.recipeId) &&
     storeId(v.outputItemId) &&
@@ -219,7 +220,7 @@ export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
 function parseAssemblyReceipt(v: unknown, store: number, request: string): BundleAssemblyReceipt {
   if (
     !record(v) ||
-    Object.keys(v).length !== 6 ||
+    (Object.keys(v).length !== 6 && Object.keys(v).length !== 7) ||
     !validBundleAssemblyInput({
       requestId: v.requestId,
       recipeId: v.recipeId,
@@ -255,6 +256,26 @@ function parseAssemblyReceipt(v: unknown, store: number, request: string): Bundl
     }
   }
   if (incoming !== 1) throw new ServiceError(503);
+  if (Object.hasOwn(v,'lotTrace')) {
+    const trace=v.lotTrace;
+    const validLot=(l:unknown):l is Record<string,unknown>=>record(l)&&lowerUuid(l.lotId)&&validLotCode(l.code)&&validIsoDate(l.expiresOn);
+    if (!record(trace)||Object.keys(trace).length!==2||!validLot(trace.output)||Object.keys(trace.output).length!==3||
+      !Array.isArray(trace.inputs)||trace.inputs.length<1||trace.inputs.length>100) throw new ServiceError(503);
+    const ids=new Set([trace.output.lotId as string]), amounts=new Map<string,number>();
+    let earliest='';
+    for(const lot of trace.inputs){
+      if(!validLot(lot)||Object.keys(lot).length!==5||!lowerUuid(lot.stockId)||!quantity(lot.quantity)||ids.has(lot.lotId as string)) throw new ServiceError(503);
+      ids.add(lot.lotId as string);
+      amounts.set(lot.stockId,(amounts.get(lot.stockId)??0)+lot.quantity);
+      if(!earliest||(lot.expiresOn as string)<earliest)earliest=lot.expiresOn as string;
+    }
+    for(const m of v.movements)if(m.kind==='assembly_out'){
+      if(amounts.get(m.stockId)!==m.quantity)throw new ServiceError(503);
+      amounts.delete(m.stockId);
+    }
+    if(amounts.size||earliest!==trace.output.expiresOn)throw new ServiceError(503);
+  } else if(Object.keys(v).length!==6) throw new ServiceError(503);
+  if(Object.keys(v).length===7&&!Object.hasOwn(v,'lotTrace'))throw new ServiceError(503);
   return v as BundleAssemblyReceipt;
 }
 
@@ -496,7 +517,8 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         if (
           out.recipeId !== input.recipeId ||
           out.outputItemId !== input.outputItemId ||
-          out.bundles !== input.bundles
+          out.bundles !== input.bundles ||
+          out.lotTrace?.output.code !== input.outputLotCode
         )
           throw new ServiceError(503);
         return out;

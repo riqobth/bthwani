@@ -357,6 +357,41 @@ async function verify() {
    console.log('PASS Merchant bounded order pages, active queue and unavailable read recovery');
    return;
   }
+  if(process.argv[2]==='tracked-bundle-assembly'){
+   const page=await open('merchant',merchantLogin);
+   const openAssembly=async()=>{
+    await openMerchantSection(page,'المنتجات والمخزون',storeName);
+    await page.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+   };
+   await openAssembly();
+   await page.getByRole('button',{name:'عرض المسودات المحفوظة',exact:true}).click();
+   await page.getByRole('button',{name:'تجميع الحزمة حزمة الدفعات',exact:true}).click();
+   await page.getByLabel('البحث عن عرض الناتج').fill(String(review.output));
+   await page.getByRole('button',{name:new RegExp('ناتج التجميع.*'+review.output)}).click();
+   await page.getByLabel('عدد الحزم للتجميع').fill('2');
+   await page.getByLabel('رمز دفعة الناتج (اختياري للمكونات المتتبعة)').fill('OUT');
+   await page.getByRole('button',{name:'مراجعة التجميع',exact:true}).click();
+   const path=`/stores/${review.store}/bundle-assemblies`;
+   let original;
+   await page.route(u=>u.pathname===path,async route=>{
+    original=route.request().postDataJSON();assert.equal(original.outputLotCode,'OUT');
+    assert.equal((await route.fetch()).status(),200);await route.abort();
+   },{times:1});
+   await page.getByRole('button',{name:'تأكيد تسجيل التجميع',exact:true}).click();
+   await page.getByText('لم تتأكد النتيجة. أعد تأكيد محاولة التجميع نفسها.').waitFor();
+   await coverage.checkpoint(page);await page.reload();await openAssembly();
+   let retry;
+   await page.route(u=>u.pathname===path,async route=>{retry=route.request().postDataJSON();await route.continue()},{times:1});
+   const response=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'إعادة تأكيد التجميع',exact:true}).click();
+   const receipt=await (await response).json();
+   assert.deepEqual(retry,original);assert.equal(receipt.lotTrace.output.code,'OUT');
+   await page.getByText(/تم تأكيد التجميع.*الدفعة OUT/).waitFor();
+   await page.getByText(/دفعة المكوّن A · 2 · الصلاحية/).waitFor();
+   await page.getByText(/دفعة المكوّن B · 2 · الصلاحية/).waitFor();
+   console.log('PASS Merchant tracked bundle assembly and lost response recovery');
+   return;
+  }
   if(process.argv[2]==='expired-held-lot-replacement'){
    const page=await open('merchant',merchantLogin);
    await openMerchantOrders(page);

@@ -225,9 +225,11 @@ export type BundlePublicationCommand={requestId:string;expectedRevision:number;p
 export type BundlePublicationReceipt=BundlePublication&{requestId:string};
 export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
 
-export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number};
+export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number;outputLotCode?:string};
 export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
-export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};
+export type BundleAssemblyLot={lotId:string;code:string;expiresOn:string};
+export type BundleAssemblyReceipt=Omit<BundleAssemblyInput,'outputLotCode'>&{storeId:number;movements:BundleAssemblyMovement[];
+ lotTrace?:{output:BundleAssemblyLot;inputs:(BundleAssemblyLot&{stockId:string;quantity:number})[]}};
 export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string;quantity:number}[];next:string|null};
 
 export type SyntheticMerchantPayoutReceipt=components['schemas']['SyntheticMerchantPayoutReceipt'];

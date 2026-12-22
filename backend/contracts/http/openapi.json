@@ -29120,6 +29120,11 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 10000
+                  },
+                  "outputLotCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 }
               }
@@ -29208,6 +29213,80 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 2147483647
+                          }
+                        }
+                      }
+                    },
+                    "lotTrace": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "output",
+                        "inputs"
+                      ],
+                      "properties": {
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "lotId",
+                            "code",
+                            "expiresOn"
+                          ],
+                          "properties": {
+                            "lotId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "expiresOn": {
+                              "type": "string",
+                              "format": "date"
+                            }
+                          }
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "stockId",
+                              "lotId",
+                              "code",
+                              "expiresOn",
+                              "quantity"
+                            ],
+                            "properties": {
+                              "stockId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "lotId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "expiresOn": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 2147483647
+                              }
+                            }
                           }
                         }
                       }
@@ -29345,6 +29424,80 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 2147483647
+                          }
+                        }
+                      }
+                    },
+                    "lotTrace": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "output",
+                        "inputs"
+                      ],
+                      "properties": {
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "lotId",
+                            "code",
+                            "expiresOn"
+                          ],
+                          "properties": {
+                            "lotId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "expiresOn": {
+                              "type": "string",
+                              "format": "date"
+                            }
+                          }
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "stockId",
+                              "lotId",
+                              "code",
+                              "expiresOn",
+                              "quantity"
+                            ],
+                            "properties": {
+                              "stockId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "lotId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "expiresOn": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 2147483647
+                              }
+                            }
                           }
                         }
                       }

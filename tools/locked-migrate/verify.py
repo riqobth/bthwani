@@ -1970,6 +1970,31 @@ try:
               sql("SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id=9691101")=="1" and
               sql("SELECT revision FROM commerce.orders WHERE id=9691101")=="2")
 
+        result=finish(start(migrations,220))
+        if result[0]: print("Tracked assembly migration diagnostic",result[2][-2000:],flush=True)
+        check("v220 supports dated tracked bundle assembly",result[0]==0 and version()=="220")
+        with (SOURCE.parent/"tests/tracked_bundle_assembly.sql").open() as fixture:
+            tracked=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if tracked.returncode: print("Tracked assembly fixture:",tracked.stderr[-2500:],flush=True)
+        check("Tracked assembly preserves lot provenance, expiry, legacy replay and checkout",tracked.returncode==0)
+        with (SOURCE.parent/"tests/tracked_bundle_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Tracked assembly concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Tracked assembly concurrency fixture committed",setup.returncode==0)
+        assembly_recipe,assembly_store,assembly_output=sql("SELECT r.id||','||r.store_id||','||i.id FROM catalog.bundle_recipes r JOIN catalog.store_items i ON i.store_id=r.store_id AND i.unit='حزمة' WHERE r.name='تجميع متزامن'").split(',')
+        assembly_call=f"SELECT inventory.assemble_bundle_with_lot('92401200-0000-4000-8000-000000000002',{assembly_store},'97000000-0000-4000-8000-000000000001','{assembly_recipe}',{assembly_output},2,'OUT');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+assembly_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+assembly_call.replace("000000000001","000000000002",1))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%assemble_bundle_with_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent tracked assemblies cannot consume the same lots twice",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE recipe_id='{assembly_recipe}'")=="1" and
+              sql(f"SELECT sum(quantity) FROM inventory.stock_lot_balances WHERE stock_id=(SELECT stock_id FROM catalog.store_items WHERE id={assembly_output})")=="2")
+        check("Tracked assembly retry returns its original receipt",json.loads(sql(assembly_call))==json.loads(one[1].splitlines()[0]))
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

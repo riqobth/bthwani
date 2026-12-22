@@ -1,0 +1,122 @@
+-- +goose Up
+-- +goose StatementBegin
+CREATE FUNCTION inventory.assemble_bundle_with_lot(subject uuid,target_store bigint,request_key uuid,recipe uuid,
+ output_item bigint,bundles integer,output_code text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE actor bigint; prior inventory.bundle_assemblies%ROWTYPE; output_stock uuid; source_ids uuid[];
+ demands bigint[]; current_ids uuid[]; s inventory.stock%ROWTYPE; i integer; needed bigint; untracked bigint;
+ lines jsonb:='[]'::jsonb; receipt jsonb; lots jsonb; entry jsonb; trace jsonb:='[]'::jsonb;
+ lot inventory.stock_lots%ROWTYPE; output_lot uuid; earliest date; taken bigint;
+BEGIN
+ actor:=inventory.purchase_actor(subject,target_store);
+ IF actor IS NULL THEN RETURN '404'::jsonb; END IF;
+ IF request_key IS NULL OR request_key='00000000-0000-0000-0000-000000000000'::uuid OR recipe IS NULL
+ OR output_item IS NULL OR output_item NOT BETWEEN 1 AND 9007199254740991 OR bundles IS NULL OR bundles NOT BETWEEN 1 AND 10000
+ OR (output_code IS NOT NULL AND (char_length(output_code) NOT BETWEEN 1 AND 80 OR output_code<>btrim(output_code)
+  OR output_code ~ '[[:cntrl:]]')) THEN RETURN '400'::jsonb; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('inventory.bundle-assembly:'||request_key::text,0));
+ SELECT * INTO prior FROM inventory.bundle_assemblies WHERE request_id=request_key;
+ IF FOUND THEN
+  IF (prior.store_id,prior.actor_id,prior.recipe_id,prior.output_item_id,prior.bundles,
+      prior.result->'lotTrace'->'output'->>'code')
+   IS DISTINCT FROM (target_store,actor,recipe,output_item,bundles,output_code) THEN RETURN '409'::jsonb; END IF;
+  RETURN prior.result;
+ END IF;
+ IF NOT EXISTS(SELECT FROM catalog.bundle_recipes WHERE id=recipe AND store_id=target_store) THEN RETURN '404'::jsonb; END IF;
+ SELECT stock_id INTO output_stock FROM catalog.store_items WHERE id=output_item AND store_id=target_store;
+ IF NOT FOUND THEN RETURN '404'::jsonb; END IF;
+ SELECT array_agg(stock_id ORDER BY stock_id),array_agg(demand ORDER BY stock_id) INTO source_ids,demands FROM (
+  SELECT i.stock_id,sum(c.quantity::bigint*bundles::bigint) AS demand
+  FROM catalog.bundle_recipe_components c JOIN catalog.store_items i ON i.id=c.item_id AND i.store_id=c.store_id
+  WHERE c.recipe_id=recipe AND c.store_id=target_store GROUP BY i.stock_id
+ ) d;
+ IF source_ids IS NULL OR output_stock=ANY(source_ids) THEN RETURN '409'::jsonb; END IF;
+ PERFORM id FROM inventory.stock WHERE id=ANY(source_ids||ARRAY[output_stock]) ORDER BY id FOR UPDATE;
+ PERFORM id FROM catalog.store_items WHERE store_id=target_store AND
+  (id=output_item OR id IN (SELECT item_id FROM catalog.bundle_recipe_components WHERE recipe_id=recipe))
+  ORDER BY id FOR SHARE;
+ SELECT array_agg(DISTINCT i.stock_id ORDER BY i.stock_id) INTO current_ids
+ FROM catalog.bundle_recipe_components c JOIN catalog.store_items i ON i.id=c.item_id AND i.store_id=c.store_id
+ WHERE c.recipe_id=recipe AND c.store_id=target_store;
+ IF current_ids IS DISTINCT FROM source_ids OR
+  (SELECT stock_id FROM catalog.store_items WHERE id=output_item AND store_id=target_store) IS DISTINCT FROM output_stock
+ THEN RETURN '409'::jsonb; END IF;
+ IF EXISTS(SELECT FROM catalog.store_items WHERE stock_id=ANY(source_ids||ARRAY[output_stock])
+  AND revision=9223372036854775807) THEN RETURN '409'::jsonb; END IF;
+ SELECT * INTO STRICT s FROM inventory.stock WHERE id=output_stock;
+ IF s.branch_id IS NOT NULL OR s.parent_stock_id IS NOT NULL OR s.available_qty::bigint+bundles>2147483647
+ THEN RETURN '409'::jsonb; END IF;
+ IF output_code IS NOT NULL AND EXISTS(SELECT FROM inventory.stock_lots
+  WHERE root_stock_id=output_stock AND code=output_code AND unit=s.unit) THEN RETURN '409'::jsonb; END IF;
+ -- Validate all sources before writing any movement.
+ FOR i IN 1..cardinality(source_ids) LOOP
+  SELECT * INTO STRICT s FROM inventory.stock WHERE id=source_ids[i];
+  SELECT s.available_qty::bigint-coalesce(sum(quantity::bigint),0) INTO untracked
+   FROM inventory.stock_lot_balances WHERE stock_id=s.id;
+  IF s.branch_id IS NOT NULL OR s.parent_stock_id IS NOT NULL OR demands[i]>2147483647
+   OR (output_code IS NULL AND untracked<demands[i]) OR s.available_qty<demands[i]
+  THEN RETURN '409'::jsonb; END IF;
+ END LOOP;
+ INSERT INTO inventory.bundle_assemblies(request_id,store_id,recipe_id,output_item_id,actor_id,bundles,result)
+ VALUES(request_key,target_store,recipe,output_item,actor,bundles,'{}');
+ FOR i IN 1..cardinality(source_ids) LOOP
+  SELECT * INTO STRICT s FROM inventory.stock WHERE id=source_ids[i];
+  needed:=demands[i];
+  IF output_code IS NOT NULL THEN
+   lots:=inventory.take_stock_lots(s.id,needed::integer,s.available_qty,false);
+   SELECT coalesce(sum((v->>'quantity')::bigint),0) INTO taken FROM jsonb_array_elements(lots) v;
+   IF taken<>needed THEN RAISE EXCEPTION 'Tracked input shortage' USING ERRCODE='40001'; END IF;
+   FOR entry IN SELECT value FROM jsonb_array_elements(lots) LOOP
+    SELECT * INTO STRICT lot FROM inventory.stock_lots WHERE id=(entry->>'lotId')::uuid;
+    IF lot.root_stock_id<>s.id OR lot.unit<>s.unit OR lot.expires_on IS NULL OR
+     lot.expires_on<timezone('Asia/Aden',clock_timestamp())::date THEN
+     RAISE EXCEPTION 'Dated eligible input required' USING ERRCODE='40001'; END IF;
+    earliest:=least(earliest,lot.expires_on);
+    trace:=trace||jsonb_build_array(jsonb_build_object('stockId',s.id,'lotId',lot.id,'code',lot.code,
+      'expiresOn',to_char(lot.expires_on,'YYYY-MM-DD'),'quantity',(entry->>'quantity')::integer));
+    IF jsonb_array_length(trace)>100 THEN RAISE EXCEPTION 'Too many input lots' USING ERRCODE='40001'; END IF;
+   END LOOP;
+  END IF;
+  UPDATE inventory.stock SET available_qty=available_qty-needed::integer WHERE id=s.id;
+  INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after,quantity,assembly_id)
+  VALUES(s.id,'assembly_out','native',s.unit,s.unit,s.available_qty,s.available_qty-needed::integer,needed::integer,request_key);
+  PERFORM catalog.bump_stock_offer_revisions(s.id);
+  lines:=lines||jsonb_build_array(jsonb_build_object('stockId',s.id,'kind','assembly_out','quantity',needed,
+   'availableBefore',s.available_qty,'availableAfter',s.available_qty-needed::integer));
+ END LOOP;
+ SELECT * INTO STRICT s FROM inventory.stock WHERE id=output_stock;
+ UPDATE inventory.stock SET available_qty=available_qty+bundles WHERE id=s.id;
+ INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after,quantity,assembly_id)
+ VALUES(s.id,'assembly_in','native',s.unit,s.unit,s.available_qty,s.available_qty+bundles,bundles,request_key);
+ PERFORM catalog.bump_stock_offer_revisions(s.id);
+ lines:=lines||jsonb_build_array(jsonb_build_object('stockId',s.id,'kind','assembly_in','quantity',bundles,
+  'availableBefore',s.available_qty,'availableAfter',s.available_qty+bundles));
+ receipt:=jsonb_build_object('requestId',request_key,'storeId',target_store,'recipeId',recipe,'outputItemId',output_item,
+  'bundles',bundles,'movements',lines);
+ IF output_code IS NOT NULL THEN
+  IF earliest IS NULL THEN RAISE EXCEPTION 'Missing input expiry' USING ERRCODE='40001'; END IF;
+  INSERT INTO inventory.stock_lots(root_stock_id,code,expires_on,unit)
+  VALUES(output_stock,output_code,earliest,s.unit) RETURNING id INTO output_lot;
+  PERFORM inventory.put_stock_lots(output_stock,jsonb_build_array(jsonb_build_object('lotId',output_lot,'quantity',bundles)));
+  receipt:=receipt||jsonb_build_object('lotTrace',jsonb_build_object('output',jsonb_build_object(
+   'lotId',output_lot,'code',output_code,'expiresOn',to_char(earliest,'YYYY-MM-DD')),'inputs',trace));
+ END IF;
+ UPDATE inventory.bundle_assemblies SET result=receipt WHERE request_id=request_key;
+ RETURN receipt;
+EXCEPTION WHEN serialization_failure THEN
+ RETURN '409'::jsonb;
+END;
+$$;
+-- +goose StatementEnd
+
+-- Preserve the original entry point and its request namespace.
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION inventory.assemble_bundle(subject uuid,target_store bigint,request_key uuid,recipe uuid,
+ output_item bigint,bundles integer) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT inventory.assemble_bundle_with_lot(subject,target_store,request_key,recipe,output_item,bundles,NULL);
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.assemble_bundle_with_lot(uuid,bigint,uuid,uuid,bigint,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION inventory.assemble_bundle_with_lot(uuid,bigint,uuid,uuid,bigint,integer,text) TO scope_runtime;
+-- +goose Down
+-- Preserve assembled lots and their provenance through forward recovery.

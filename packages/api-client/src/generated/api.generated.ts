@@ -25528,6 +25528,7 @@ export interface operations {
                     /** Format: int64 */
                     outputItemId: number;
                     bundles: number;
+                    outputLotCode?: string;
                 };
             };
         };
@@ -25557,6 +25558,25 @@ export interface operations {
                             availableBefore: number;
                             availableAfter: number;
                         }[];
+                        lotTrace?: {
+                            output: {
+                                /** Format: uuid */
+                                lotId: string;
+                                code: string;
+                                /** Format: date */
+                                expiresOn: string;
+                            };
+                            inputs: {
+                                /** Format: uuid */
+                                stockId: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                code: string;
+                                /** Format: date */
+                                expiresOn: string;
+                                quantity: number;
+                            }[];
+                        };
                     };
                 };
             };
@@ -25641,6 +25661,25 @@ export interface operations {
                             availableBefore: number;
                             availableAfter: number;
                         }[];
+                        lotTrace?: {
+                            output: {
+                                /** Format: uuid */
+                                lotId: string;
+                                code: string;
+                                /** Format: date */
+                                expiresOn: string;
+                            };
+                            inputs: {
+                                /** Format: uuid */
+                                stockId: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                code: string;
+                                /** Format: date */
+                                expiresOn: string;
+                                quantity: number;
+                            }[];
+                        };
                     };
                 };
             };

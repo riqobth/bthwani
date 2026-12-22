@@ -15,6 +15,18 @@ func TestValidAssemblyReceipt(t *testing.T) {
 	if !validAssemblyReceipt(valid, 7, request) {
 		t.Fatal("valid receipt rejected")
 	}
+	tracked := valid
+	tracked.LotTrace = &assemblyLotTrace{
+		Output: assemblyLot{LotID: uuid.New(), Code: "OUT", ExpiresOn: "2026-12-25"},
+		Inputs: []assemblyInputLot{{assemblyLot: assemblyLot{LotID: uuid.New(), Code: "A", ExpiresOn: "2026-12-25"}, StockID: valid.Movements[0].StockID, Quantity: 4}},
+	}
+	if !validAssemblyReceipt(tracked, 7, request) {
+		t.Fatal("valid tracked receipt rejected")
+	}
+	tracked.LotTrace.Inputs[0].Quantity = 3
+	if validAssemblyReceipt(tracked, 7, request) {
+		t.Fatal("unbalanced tracked receipt accepted")
+	}
 	cases := []assemblyReceipt{}
 	v := valid
 	v.StoreID = 8

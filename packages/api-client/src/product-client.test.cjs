@@ -3567,6 +3567,16 @@ test('bundle assembly validates durable physical receipts and rejects changed co
   assert.deepEqual(await api.assembleStoreBundle(browser,7,input),receipt);
   assert.deepEqual(await calls[0].json(),input);
   fixture(receipt);assert.deepEqual(await api.bundleAssembly(browser,7,requestId),receipt);
+  const outputLot={lotId:'55555555-5555-4555-8555-555555555555',code:'OUT',expiresOn:'2026-12-25'};
+  const inputLot={lotId:'66666666-6666-4666-8666-666666666666',stockId:movements[0].stockId,code:'A',expiresOn:'2026-12-25',quantity:4};
+  const tracked={...receipt,lotTrace:{output:outputLot,inputs:[inputLot]}};
+  fixture(tracked);assert.deepEqual(await api.assembleStoreBundle(browser,7,{...input,outputLotCode:'OUT'}),tracked);
+  fixture(tracked);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(503));
+  for(const trace of [{output:{...outputLot,expiresOn:'2026-12-26'},inputs:[inputLot]},
+   {output:outputLot,inputs:[{...inputLot,quantity:3}]},{output:outputLot,inputs:[inputLot,inputLot]},
+   {output:outputLot,inputs:[{...inputLot,stockId:movements[1].stockId}]}]){
+   fixture({...receipt,lotTrace:trace});await assert.rejects(api.bundleAssembly(browser,7,requestId),rejected(503));
+  }
   for(const bad of [{...input,bundles:0},{...input,bundles:10001},{...input,outputItemId:0},{...input,recipeId:'bad'}]){
    calls=fixture({});await assert.rejects(api.assembleStoreBundle(browser,7,bad),rejected(400));assert.equal(calls.length,0);
   }
