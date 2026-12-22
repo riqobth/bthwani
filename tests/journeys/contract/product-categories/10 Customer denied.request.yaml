@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/catalogue-categories/suggest"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"titles":["خبز طازج"]}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 1010

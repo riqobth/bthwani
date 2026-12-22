@@ -11,7 +11,7 @@ function validAttributes(v:unknown){
 function variant(v:unknown):SharedCatalogueVariant{
  if(!record(v)||!storeId(v.productId)||!storeId(v.variantId)||typeof v.title!=='string'||!v.title||
   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!revision(v.revision)||
-  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
+  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||(v.categoryId!=null&&!storeId(v.categoryId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
  return v as SharedCatalogueVariant;
 }
 function page(v:unknown,after:number){

@@ -248,3 +248,8 @@ export type CatalogueImportCommand=components['schemas']['CatalogueImportCommand
 export type CatalogueImportCreate=components['schemas']['CatalogueImportCreate'];
 export type CatalogueImportJob=components['schemas']['CatalogueImportJob'];
 export type CatalogueImportStep=components['schemas']['CatalogueImportStep'];
+
+export type ProductCategory=components['schemas']['ProductCategory'];
+export type ProductCategoryCreate=components['schemas']['ProductCategoryCreate'];
+export type ProductCategoryUpdate=components['schemas']['ProductCategoryUpdate'];
+export type ProductCategorySuggestion=components['schemas']['ProductCategorySuggestion'];

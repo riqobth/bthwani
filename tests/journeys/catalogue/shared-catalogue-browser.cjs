@@ -387,12 +387,49 @@ async function main(){
    await op.getByRole('row').filter({hasText:name}).waitFor();
    await op.getByRole('dialog').waitFor({state:'hidden'});
   }
+  await op.getByRole('button',{name:'إدارة تصنيفات المنتجات',exact:true}).click();
+  await op.getByRole('button',{name:'إضافة تصنيف',exact:true}).click();
+  const categoryEditor=op.getByRole('dialog').filter({has:op.getByLabel('الاسم العربي',{exact:true})});
+  await categoryEditor.getByLabel('الاسم العربي',{exact:true}).fill('حبوب');
+  await categoryEditor.getByRole('button',{name:'إضافة اسم بديل',exact:true}).click();
+  await categoryEditor.getByLabel('اسم بديل',{exact:true}).fill('أرز');
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/category-editor.png'});
+  let categoryRequest;
+  await op.route('**/operator/catalogue/categories',async route=>{
+   if(route.request().method()!=='POST'){await route.continue();return}
+   categoryRequest=route.request().postDataJSON().requestId;
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await categoryEditor.getByRole('button',{name:'حفظ',exact:true}).click();
+  await op.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
+  let retryCategoryRequest;
+  await op.route('**/operator/catalogue/categories',async route=>{
+   retryCategoryRequest=route.request().postDataJSON().requestId;await route.continue();
+  },{times:1});
+  await categoryEditor.getByRole('button',{name:'حفظ',exact:true}).click();
+  try{await op.getByRole('row').filter({hasText:'حبوب'}).waitFor({timeout:8000})}
+  catch(e){console.error('Category dialogs',await op.getByRole('dialog').allTextContents());throw e}
+  assert.equal(retryCategoryRequest,categoryRequest);
+  await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  await op.getByRole('row').filter({hasText:'أرز الاستيراد'}).getByRole('button',{name:'تصنيف المنتج',exact:true}).click();
+  const assign=op.getByRole('dialog').filter({has:op.getByLabel('تصنيف المنتج',{exact:true})});
+  await assign.getByLabel('تصنيف المنتج',{exact:true}).click();
+  await op.getByText('حبوب',{exact:true}).last().click();
+  await op.route('**/operator/catalogue/products/*/category',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await assign.getByRole('button',{name:'حفظ التصنيف',exact:true}).click();
+  await assign.getByRole('button',{name:'التحقق من حالة المنتج',exact:true}).click();
+  await op.getByText('تم تأكيد تصنيف المنتج.',{exact:true}).waitFor();
   const chooser=m.waitForEvent('filechooser');
   await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
   await (await chooser).setFiles({name:'offers.csv',mimeType:'text/csv',buffer:Buffer.from(
    'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
    'أرز,كيس,100,YER,4,true,00000000000031\nسكر,كيس,200,YER,5,true,00000000000048\n')});
   await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح التصنيفات',exact:true}).click();
+  await m.getByText('تصنيفات مقترحة · حبوب',{exact:true}).waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/category-suggestions.png'});
   await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).waitFor();
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).click();

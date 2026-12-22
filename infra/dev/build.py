@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from sql_sources import query_sources, expected_outputs, verify_outputs
+from sqlc_schema import prepare_sqlc_schema
 
 
 def install_fingerprint(root):
@@ -147,6 +148,7 @@ def sqlc_inputs(base, executable):
         *((p.relative_to(base).as_posix(), p) for p in paths),
         ("@build.py", Path(__file__)),
         ("@sql_sources.py", Path(__file__).with_name("sql_sources.py")),
+        ("@sqlc_schema.py", Path(__file__).with_name("sqlc_schema.py")),
     ]).encode("utf-8"))
     digest.update(b"@sqlc\0" + tool_fingerprint(executable))
     return digest.hexdigest()
@@ -227,6 +229,7 @@ def ensure_sqlc_generated(state, stage, sqlc, queries):
         shutil.copy("sqlc.yaml", stage)
         if sqlc_inputs(stage, sqlc) != inputs:
             raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
+        prepare_sqlc_schema(stage)
         subprocess.run([sqlc, "generate"], cwd=stage, check=True)
     return {"inputs": inputs, "record": record, "cacheable": cacheable, "previous": previous, "reused": reused}
 

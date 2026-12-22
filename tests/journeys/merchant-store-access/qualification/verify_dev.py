@@ -736,6 +736,13 @@ try:
        'jobId':str(uuidlib.uuid4()),'commands':json.dumps(commands,ensure_ascii=False)},check)
      check('Postman update replay changes the offer once',
       sql(f"SELECT price_minor||','||revision FROM catalog.owner_items WHERE id={item['id']} AND provider_subject='{a[0]}'")==f"175,{item['revision']+1}")
+     product_id,product_revision=sql("SELECT id||','||revision FROM catalog.shared_products WHERE title='سكر الاستيراد'").split(',')
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/product-categories',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'tokenCustomer':b[1],'storeId':f_store_id,'categoryRequest':str(uuidlib.uuid4()),
+       'productId':product_id,'productRevision':product_revision},check)
+     check('Postman category assignment survives retirement without a stale write',
+      sql(f"SELECT p.revision||','||(c.active::text) FROM catalog.shared_products p JOIN catalog.product_categories c ON c.id=p.category_id WHERE p.id={product_id}")==f"{int(product_revision)+1},false")
     return
    if mode=='store-appearance':
     stage='focused store appearance'

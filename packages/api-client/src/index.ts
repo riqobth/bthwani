@@ -11,6 +11,7 @@ import type { Session } from "./contracts";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
 export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 import { catalogOperations } from "./operations/catalog";
+import { productCategoryOperations } from "./operations/product-categories";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
 import { checkoutOperations } from "./operations/checkout";
@@ -86,6 +87,7 @@ export function productClient(
     ...inventoryOperations(context),
     ...bundleRecipeOperations(context),
     ...sharedCatalogueOperations(context),
+    ...productCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...marketingOperations(context),

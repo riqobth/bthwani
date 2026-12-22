@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/catalogue-categories/suggest"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"titles":["خبز طازج"]}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response contract", () => { pm.expect(pm.response.json()).to.eql([[]]); });
+    language: text/javascript
+order: 1008

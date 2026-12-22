@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const assignProductCategory = `-- name: AssignProductCategory :one
+SELECT catalog.assign_product_category($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type AssignProductCategoryParams struct {
+	Subject  pgtype.UUID
+	Product  int64
+	Expected int64
+	Category pgtype.Int8
+}
+
+func (q *Queries) AssignProductCategory(ctx context.Context, arg AssignProductCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assignProductCategory,
+		arg.Subject,
+		arg.Product,
+		arg.Expected,
+		arg.Category,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bundlePublication = `-- name: BundlePublication :one
 SELECT catalog.bundle_publication($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -386,6 +410,34 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Li
 	return items, nil
 }
 
+const manageProductCategory = `-- name: ManageProductCategory :one
+SELECT catalog.manage_product_category($1::uuid,$2::text,$3::bigint,
+ $4::uuid,$5::bigint,$6::jsonb)::jsonb AS result
+`
+
+type ManageProductCategoryParams struct {
+	Subject    pgtype.UUID
+	Action     string
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   pgtype.Int8
+	Payload    []byte
+}
+
+func (q *Queries) ManageProductCategory(ctx context.Context, arg ManageProductCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, manageProductCategory,
+		arg.Subject,
+		arg.Action,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Payload,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorCatalogueProposalPage = `-- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page($1::uuid,NULL::bigint,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -473,6 +525,22 @@ type OperatorVariantImageParams struct {
 
 func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantImageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorVariantImage, arg.Subject, arg.Variant)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const productCategoryPage = `-- name: ProductCategoryPage :one
+SELECT catalog.product_category_page($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ProductCategoryPageParams struct {
+	Subject pgtype.UUID
+	AfterID int64
+}
+
+func (q *Queries) ProductCategoryPage(ctx context.Context, arg ProductCategoryPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, productCategoryPage, arg.Subject, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -845,6 +913,24 @@ func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalog
 		arg.Attributes,
 		arg.Gtin,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const suggestProductCategories = `-- name: SuggestProductCategories :one
+SELECT catalog.suggest_product_categories($1::uuid,$2::bigint,
+ $3::jsonb)::jsonb AS result
+`
+
+type SuggestProductCategoriesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Titles      []byte
+}
+
+func (q *Queries) SuggestProductCategories(ctx context.Context, arg SuggestProductCategoriesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, suggestProductCategories, arg.Subject, arg.TargetStore, arg.Titles)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

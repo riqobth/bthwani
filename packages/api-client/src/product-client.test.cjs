@@ -3979,3 +3979,40 @@ test('lot count validates the allocation basis and immutable receipt',async()=>{
   assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('product categories validate responses, revisions and bounded suggestions',async()=>{
+ const api=client('browser'),rid='12345678-abcd-4000-8000-123456789abc';
+ const category={id:4,nameAr:'حبوب',nameEn:'Grains',aliases:['أرز'],active:true,revision:'1'};
+ const {id,revision,...fields}=category;
+ const suggestion={id,nameAr:category.nameAr,nameEn:category.nameEn};
+ try{
+  let calls=fixture([category]);
+  assert.deepEqual(await api.operatorProductCategories(browser,3),[category]);
+  assert.equal(new URL(calls[0].url).searchParams.get('after'),'3');
+  for(const value of [null,{},[category,category],[{...category,id:0}],[{...category,revision:'0'}],
+   [{...category,aliases:Array(9).fill('أرز')}],[{...category,active:null}]]){
+   fixture(value);await assert.rejects(api.operatorProductCategories(browser),rejected(503));
+  }
+  calls=fixture(category);
+  assert.deepEqual(await api.createOperatorProductCategory(browser,{...fields,requestId:rid}),category);
+  assert.equal(calls[0].method,'POST');
+  fixture({...category,nameAr:'آخر'});
+  await assert.rejects(api.createOperatorProductCategory(browser,{...fields,requestId:rid}),rejected(503));
+  fixture({...category,revision:'2',active:false});
+  assert.equal((await api.updateOperatorProductCategory(browser,id,{...fields,revision,active:false})).revision,'2');
+  fixture({revision:'2'});assert.equal(await api.assignOperatorProductCategory(browser,9,'1',id),'2');
+  fixture([[suggestion],[]]);
+  assert.deepEqual(await api.suggestStoreProductCategories(browser,7,['أرز','خبز']),[[suggestion],[]]);
+  for(const bad of [[],[[suggestion,suggestion]],[null],[[{...suggestion,id:0}]],[[...Array(4).fill(suggestion)]]]){
+   fixture(bad);await assert.rejects(api.suggestStoreProductCategories(browser,7,['أرز']),rejected(503));
+  }
+  calls=fixture({});
+  for(const call of [()=>api.operatorProductCategories(browser,-1),()=>api.createOperatorProductCategory(browser,{...fields,requestId:'bad'}),
+   ()=>api.updateOperatorProductCategory(browser,0,{...fields,revision}),()=>api.assignOperatorProductCategory(browser,9,'0',id),
+   ()=>api.suggestStoreProductCategories(browser,7,[]),()=>api.suggestStoreProductCategories(browser,7,Array(101).fill('أرز'))]){
+   await assert.rejects(call(),rejected(400));
+  }
+  assert.equal(calls.length,0);
+  fixture({},403);await assert.rejects(api.operatorProductCategories(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});

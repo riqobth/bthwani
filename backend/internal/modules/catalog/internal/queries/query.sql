@@ -138,3 +138,18 @@ SELECT catalog.public_bundle_recipes(sqlc.arg(target_store)::bigint,sqlc.narg(af
 -- name: CatalogueImportJob :one
 SELECT catalog.offer_import_job(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(action)::text,
  sqlc.narg(request_key)::uuid,sqlc.narg(commands)::jsonb,sqlc.narg(expected)::integer)::jsonb AS result;
+
+-- name: ProductCategoryPage :one
+SELECT catalog.product_category_page(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: ManageProductCategory :one
+SELECT catalog.manage_product_category(sqlc.arg(subject)::uuid,sqlc.arg(action)::text,sqlc.arg(target)::bigint,
+ sqlc.narg(request_key)::uuid,sqlc.narg(expected)::bigint,sqlc.arg(payload)::jsonb)::jsonb AS result;
+
+-- name: AssignProductCategory :one
+SELECT catalog.assign_product_category(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(category)::bigint)::jsonb AS result;
+
+-- name: SuggestProductCategories :one
+SELECT catalog.suggest_product_categories(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(titles)::jsonb)::jsonb AS result;

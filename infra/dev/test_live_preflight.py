@@ -22,7 +22,7 @@ class LivePreflightTests(unittest.TestCase):
         self.root = Path(self.temp.name) / "product"
         # A regression must never reach the real checkout or its live services.
         (self.root / "infra/dev").mkdir(parents=True)
-        for name in ("dev", "infra/dev/live.py", "infra/dev/build.py", "infra/dev/sql_sources.py", "infra/dev/lifecycle.py"):
+        for name in ("dev", "infra/dev/live.py", "infra/dev/build.py", "infra/dev/sql_sources.py", "infra/dev/sqlc_schema.py", "infra/dev/lifecycle.py"):
             shutil.copyfile(ROOT / name, self.root / name)
         self.env = {**os.environ, "HOME": str(self.home), "PATH": str(self.home / "empty-bin")}
 

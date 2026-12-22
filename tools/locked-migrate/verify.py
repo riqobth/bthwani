@@ -2066,6 +2066,43 @@ try:
         if updated.returncode: print("Catalogue update fixture:",updated.stderr[-2500:],flush=True)
         check("Catalogue import updates preserve revisions, ownership and tracked stock",updated.returncode==0)
 
+        result=finish(start(migrations,225))
+        if result[0]: print("Product category migration diagnostic:",result[2][-2500:],flush=True)
+        check("v225 installs managed product categories",result[0]==0 and version()=="225")
+        with (SOURCE.parent/"tests/product_categories.sql").open() as fixture:
+            categorized=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if categorized.returncode: print("Product category fixture:",categorized.stderr[-2500:],flush=True)
+        check("Product categories enforce ownership, replay, revision and retirement",categorized.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (92571); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('92571000-0000-4000-8000-000000000001',92571); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (92571,92571,'active')")
+        category_subject="92571000-0000-4000-8000-000000000001"
+        category_payload='{"nameAr":"تصنيف التزامن","nameEn":"","aliases":[],"active":true}'
+        category_id=json.loads(sql(f"SELECT catalog.manage_product_category('{category_subject}','create',0,gen_random_uuid(),NULL,'{category_payload}')"))["id"]
+        category_product=json.loads(sql(f"SELECT catalog.save_shared_product('{category_subject}',0,0,'منتج التزامن للتصنيف','','قطعة','{{}}','')"))["productId"]
+        assign_call=f"SELECT catalog.assign_product_category('{category_subject}',{category_product},1,{category_id});"
+        retire_payload=category_payload.replace("true","false")
+        retire_call=f"SELECT catalog.manage_product_category('{category_subject}','update',{category_id},NULL,1,'{retire_payload}');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+assign_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+retire_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%manage_product_category%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent category retirement serializes with assignment",one[0]==two[0]==0 and
+              sql(f"SELECT category_id||','||revision FROM catalog.shared_products WHERE id={category_product}")==f"{category_id},2" and
+              sql(f"SELECT active FROM catalog.product_categories WHERE id={category_id}")=="f" and
+              json.loads(sql(assign_call.replace(",1,",",2,")))["revision"]=="2")
+
+        suspended=cash_writer("BEGIN; UPDATE operators.operators SET state='suspended' WHERE id=92571; SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        denied=cash_writer("SET ROLE scope_runtime; "+retire_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%manage_product_category%'")=="1")
+        suspension,denial=finish(suspended),finish(denied)
+        check("Concurrent Operator suspension denies category edits",suspension[0]==denial[0]==0 and
+              denial[1].strip()=="" and sql(f"SELECT revision FROM catalog.product_categories WHERE id={category_id}")=="2")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -64,3 +64,9 @@ ts	id	event	commit	hash	note	result
 2026-12-22T02:00:24Z	ride-rating-client	run	3e27c49a	4ab350cede483b1c	exit 0, 8.7 s	holds
 2026-12-22T02:01:41Z	ride-rating-client	run	4fecf643	4ab350cede483b1c	exit 0, 0.3 s	holds
 2026-12-22T02:01:41Z	ride-rating-client	sync	4fecf643	4ab350cede483b1c	Focused client tests passed; a seeded mismatched receipt failed the test in a disposable copy.	holds
+2026-12-22T18:52:02Z	product-category-client	add	64fe1908	9f732801582e7cbf	Category client rejects invalid commands and malformed or out-of-scope response shapes before exposing them.	unchecked
+2026-12-22T18:52:06Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 13.1 s	holds
+2026-12-22T18:53:11Z	product-category-client	amend	64fe1908	9f732801582e7cbf	was {"property":"Category client rejects invalid commands and malformed or out-of-scope response shapes before exposing them.","covers":"packages/api-client/src/operations/product-categories.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh client","level":"sampled"} evidence: A focused Node test exercises the actual category client without relying on ignored workspace dependency links in mutation copies.	unchecked
+2026-12-22T18:53:11Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.3 s	holds
+2026-12-22T18:53:13Z	product-category-client	mutate	64fe1908	9f732801582e7cbf	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/product-category-client.txt	killed 1 of 1
+2026-12-22T18:53:36Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.2 s	holds

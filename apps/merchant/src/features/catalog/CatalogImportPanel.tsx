@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
-import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCommand,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCommand,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant,type ProductCategorySuggestion} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
@@ -35,6 +35,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const [review,setReview]=useState(false);
  const [matches,setMatches]=useState<Record<number,SharedCatalogueVariant>>({});
  const [suggestions,setSuggestions]=useState<Record<number,SharedCatalogueVariant[]>>({});
+ const [categorySuggestions,setCategorySuggestions]=useState<Record<number,ProductCategorySuggestion[]>>({});
  const [selected,setSelected]=useState<Record<number,boolean>>({});
  const [focus,setFocus]=useState<number|null>(null);
  const [query,setQuery]=useState('');
@@ -78,7 +79,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  function endWork(){lock.current=false;if(alive.current)setWorking(false)}
  function applyTable(parsed:ImportTable){
   let saved:ImportMapping|null=null;try{saved=store?.mapping(parsed.headers)??null}catch{}
-  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSuggestions({});setSelected({});setFocus(null);setMapField(null);
+  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});setFocus(null);setMapField(null);
  }
  async function pick(){
   if(!store||legacy==='unavailable'||!beginWork())return;
@@ -103,7 +104,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   if(!table||!mapping||!store||legacy==='unavailable'||disabled)return;
   setMessage('');
   try{store!.saveMapping(table.headers,mapping)}catch{setMessage('تعذر تذكر المطابقة على هذا الجهاز. يمكنك متابعة الاستيراد.');}
-  setMatches({});setSuggestions({});setSelected({});setFocus(null);setResults([]);setReview(true);
+  setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});setFocus(null);setResults([]);setReview(true);
  }
  function match(i:number,v:SharedCatalogueVariant){
   setMatches(old=>({...old,[i]:v}));setSelected(old=>({...old,[i]:!existing.has(v.variantId)}));setFocus(null);setResults([]);setMessage('');
@@ -133,6 +134,18 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     setMessage(result.failed?'تعذر جلب بعض الاقتراحات. أعد المحاولة أو ابحث يدويًا.':'راجع الاقتراحات واختر المطابقة المناسبة لكل صف.');
    }
   }finally{endWork()}
+ }
+ async function suggestCategories(){
+  if(!beginWork())return;
+  try{
+   const indices=rows.map((r,i)=>!r.error&&r.title.length>0&&Array.from(r.title).length<=120?i:-1).filter(i=>i>=0);
+   if(!indices.length)return;
+   const result=await access.client.suggestStoreProductCategories(access.session,access.storeId,indices.map(i=>rows[i]!.title));
+   if(alive.current&&authorized.current){
+    setCategorySuggestions(Object.fromEntries(indices.map((i,n)=>[i,result[n]??[]])));
+    setMessage('اقتراحات التصنيف للمراجعة فقط. يدير المشغّل تصنيف المنتج المشترك.');
+   }
+  }catch{if(alive.current)setMessage('تعذر جلب اقتراحات التصنيف. يمكنك متابعة الاستيراد.')}finally{endWork()}
  }
  async function search(after=0){
   if(!beginWork())return;
@@ -205,7 +218,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   try{
    await access.client.stepStoreCatalogueImport(access.session,access.storeId,job.requestId,job.next,true);
    if(alive.current){
-    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSuggestions({});setSelected({});
+    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});
     setCancelConfirm(false);setMessage('تم إغلاق الدفعة.');
    }
   }catch{
@@ -253,6 +266,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     <Button variant="secondary" disabled={disabled} onPress={()=>setReview(false)}>تعديل مطابقة الأعمدة</Button>
     <Button variant="secondary" disabled={disabled} onPress={()=>void autoMatch()}>مطابقة الباركود تلقائيًا</Button>
     <Button variant="secondary" disabled={disabled||!rows.some((r,i)=>!r.error&&!r.gtin&&!matches[i])} onPress={()=>void suggestNames()}>اقتراح مطابقات بالأسماء</Button>
+    <Button variant="secondary" disabled={disabled||!rows.some(r=>!r.error&&r.title.length>0&&Array.from(r.title).length<=120)} onPress={()=>void suggestCategories()}>اقتراح التصنيفات</Button>
     <Body role="status">جديد {rows.filter((_,i)=>!!matches[i]&&!existing.has(matches[i]!.variantId)).length} ·
      موجود {rows.filter((_,i)=>!!matches[i]&&existing.has(matches[i]!.variantId)).length} ·
      يحتاج مراجعة {rows.filter((r,i)=>!!r.error||!matches[i]||counts.get(matches[i]!.variantId)!>1).length}</Body>
@@ -261,6 +275,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
      return <Stack key={r.line} gap="xs">
       <Body emphasis="strong">صف {r.line} · {r.title}</Body>
       <Body>{r.unit} · {formatMoney(r.priceMinor,r.currency)} ({r.priceMinor} وحدة صغرى) · المخزون {r.stockQty} · {r.available?'متاح':'متوقف'}</Body>
+      {categorySuggestions[i]?.length?<Body color="muted">تصنيفات مقترحة · {categorySuggestions[i]!.map(c=>c.nameAr).join('، ')}</Body>:null}
       {r.error?<Banner tone="warning">{r.error}</Banner>:<>
        {!v&&suggestions[i]?.length?<Stack gap="xs">
         <Body color="muted">اقتراحات الكتالوج · اختر المطابقة بعد المراجعة</Body>
