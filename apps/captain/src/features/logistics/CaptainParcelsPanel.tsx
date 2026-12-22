@@ -202,7 +202,19 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
           </Row>
         ) : null}
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in parcel ? parcel.pickupAddress : parcel.pickupAreaName ?? `منطقة #${parcel.pickupAreaId}`}`}</Body>
+        {'pickupAccessNote' in parcel && parcel.pickupAccessNote ? (
+          <Body size="caption" color="muted">{`تفاصيل الاستلام: ${parcel.pickupAccessNote}`}</Body>
+        ) : null}
+        {'pickupLatitude' in parcel && parcel.pickupLatitude != null && parcel.pickupLongitude != null ? (
+          <Body size="caption" color="muted">{`إحداثيات الاستلام: ${parcel.pickupLatitude.toFixed(5)}, ${parcel.pickupLongitude.toFixed(5)}`}</Body>
+        ) : null}
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in parcel ? parcel.dropoffAddress : parcel.dropoffAreaName ?? `منطقة #${parcel.dropoffAreaId}`}`}</Body>
+        {'dropoffAccessNote' in parcel && parcel.dropoffAccessNote ? (
+          <Body size="caption" color="muted">{`تفاصيل التسليم: ${parcel.dropoffAccessNote}`}</Body>
+        ) : null}
+        {'dropoffLatitude' in parcel && parcel.dropoffLatitude != null && parcel.dropoffLongitude != null ? (
+          <Body size="caption" color="muted">{`إحداثيات التسليم: ${parcel.dropoffLatitude.toFixed(5)}, ${parcel.dropoffLongitude.toFixed(5)}`}</Body>
+        ) : null}
         {'operatorNote' in parcel && parcel.operatorNote ? (
           <Body size="caption" color="muted">{`ملاحظة المشغل: ${parcel.operatorNote}`}</Body>
         ) : null}

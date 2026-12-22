@@ -101,6 +101,28 @@ function formatWeightGrams(grams: number): string {
   return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
 }
 
+function parseCoordinatePairInput(
+  rawLat: string,
+  rawLng: string,
+): { lat: number | null; lng: number | null } | 'invalid' {
+  const norm = (s: string) =>
+    s
+      .trim()
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+      .replace(/[،,]/g, '.');
+  const latStr = norm(rawLat);
+  const lngStr = norm(rawLng);
+  if (!latStr && !lngStr) return { lat: null, lng: null };
+  if (!latStr || !lngStr) return 'invalid';
+  if (!/^-?\d+(?:\.\d{1,7})?$/.test(latStr) || !/^-?\d+(?:\.\d{1,7})?$/.test(lngStr)) return 'invalid';
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return 'invalid';
+  }
+  return { lat, lng };
+}
+
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
   const [code,setCode]=useState('');
   const proof=parseHandoffProofInput(code);
@@ -128,7 +150,13 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupAccessNote, setPickupAccessNote] = useState('');
+  const [pickupLat, setPickupLat] = useState('');
+  const [pickupLng, setPickupLng] = useState('');
   const [dropoffAddress, setDropoffAddress] = useState('');
+  const [dropoffAccessNote, setDropoffAccessNote] = useState('');
+  const [dropoffLat, setDropoffLat] = useState('');
+  const [dropoffLng, setDropoffLng] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
   const [itemType, setItemType] = useState<ParcelItemType | null>(null);
@@ -200,7 +228,13 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setRows(prev => [receipt, ...(prev ?? []).filter(row => row.id !== receipt.id)]);
     setPending(undefined);
     setPickupAddress('');
+    setPickupAccessNote('');
+    setPickupLat('');
+    setPickupLng('');
     setDropoffAddress('');
+    setDropoffAccessNote('');
+    setDropoffLat('');
+    setDropoffLng('');
     setRecipientName('');
     setDescription('');
     setItemType(null);
@@ -259,6 +293,16 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
       return;
     }
+    const parsedPickupPin = parseCoordinatePairInput(pickupLat, pickupLng);
+    if (!pending && parsedPickupPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للاستلام، أو اتركهما فارغين.');
+      return;
+    }
+    const parsedDropoffPin = parseCoordinatePairInput(dropoffLat, dropoffLng);
+    if (!pending && parsedDropoffPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للتسليم، أو اتركهما فارغين.');
+      return;
+    }
     const intent: PendingParcel = pending ?? {
       requestId: checkpointId ?? uuid.v4(),
       pickupAreaId,
@@ -271,6 +315,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       ...(sizeClass ? { sizeClass } : {}),
       ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
       ...(fragile ? { fragile: true } : {}),
+      ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
+      ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
+        ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
+        : {}),
+      ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
+      ...(parsedDropoffPin !== 'invalid' && parsedDropoffPin.lat !== null && parsedDropoffPin.lng !== null
+        ? { dropoffLatitude: parsedDropoffPin.lat, dropoffLongitude: parsedDropoffPin.lng }
+        : {}),
     };
     try {
       const saved = readServiceCheckpoint('parcel', scope);
@@ -436,6 +488,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           </Stack>
         ) : null}
         <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للاستلام (اختياري)" value={pickupAccessNote} onChangeText={setPickupAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <Row gap="sm" flexWrap="wrap">
+          <Field label="خط عرض الاستلام (اختياري)" value={pickupLat} onChangeText={setPickupLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+          <Field label="خط طول الاستلام (اختياري)" value={pickupLng} onChangeText={setPickupLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+        </Row>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
           disabled={busy || !!pending} onSelect={item => {
@@ -454,6 +511,12 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           </Stack>
         ) : null}
         <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للتسليم (اختياري)" value={dropoffAccessNote} onChangeText={setDropoffAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <Row gap="sm" flexWrap="wrap">
+          <Field label="خط عرض التسليم (اختياري)" value={dropoffLat} onChangeText={setDropoffLat} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+          <Field label="خط طول التسليم (اختياري)" value={dropoffLng} onChangeText={setDropoffLng} keyboardType="decimal-pad" maxLength={12} disabled={busy || !!pending} />
+        </Row>
+        <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
         <Stack gap="xs">
@@ -545,6 +608,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 </Row>
               ) : null}
               <Body size="caption" color="muted">{`من: ${row.pickupAddress} · إلى: ${row.dropoffAddress} (${row.recipientName})`}</Body>
+              {row.pickupAccessNote ? <Body size="caption" color="muted">{`تفاصيل الاستلام: ${row.pickupAccessNote}`}</Body> : null}
+              {row.pickupLatitude != null && row.pickupLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات الاستلام: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Body>
+              ) : null}
+              {row.dropoffAccessNote ? <Body size="caption" color="muted">{`تفاصيل التسليم: ${row.dropoffAccessNote}`}</Body> : null}
+              {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Body>
+              ) : null}
               {row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency ? (
                 <Body emphasis="strong" color="accent">{`عرض السعر: ${formatMoney(row.quoteMinor, row.quoteCurrency)}`}</Body>
               ) : null}

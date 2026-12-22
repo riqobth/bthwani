@@ -5697,6 +5697,16 @@ export interface components {
             sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
             weightGrams?: number | null;
             fragile?: boolean;
+            pickupAccessNote?: string | null;
+            /** Format: double */
+            pickupLatitude?: number | null;
+            /** Format: double */
+            pickupLongitude?: number | null;
+            dropoffAccessNote?: string | null;
+            /** Format: double */
+            dropoffLatitude?: number | null;
+            /** Format: double */
+            dropoffLongitude?: number | null;
         };
         CaptainParcelOffer: {
             /** Format: int64 */
@@ -5772,6 +5782,16 @@ export interface components {
             sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
             weightGrams?: number | null;
             fragile?: boolean;
+            pickupAccessNote?: string | null;
+            /** Format: double */
+            pickupLatitude?: number | null;
+            /** Format: double */
+            pickupLongitude?: number | null;
+            dropoffAccessNote?: string | null;
+            /** Format: double */
+            dropoffLatitude?: number | null;
+            /** Format: double */
+            dropoffLongitude?: number | null;
         };
         CreateParcelRequestInput: {
             /** Format: int64 */
@@ -5791,6 +5811,16 @@ export interface components {
             sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
             weightGrams?: number | null;
             fragile?: boolean;
+            pickupAccessNote?: string | null;
+            /** Format: double */
+            pickupLatitude?: number | null;
+            /** Format: double */
+            pickupLongitude?: number | null;
+            dropoffAccessNote?: string | null;
+            /** Format: double */
+            dropoffLatitude?: number | null;
+            /** Format: double */
+            dropoffLongitude?: number | null;
         };
         CancelParcelInput: {
             /** Format: int64 */

@@ -282,8 +282,11 @@ async function verify(){
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor();
   console.log('PASS Denied parcel refresh clears private history until reloaded');
 
-  // Verify structured payload attributes + Operator exception resolution (409 conflict + returned closure across all 3 roles).
-  for(const [label,value] of [['عنوان الاستلام','شارع استلام إرجاع'],['عنوان التسليم','شارع تسليم إرجاع'],
+  // Verify structured payload attributes, independent access details/pins + Operator exception resolution (409 conflict + returned closure across all 3 roles).
+  for(const [label,value] of [['عنوان الاستلام','شارع استلام إرجاع'],['تفاصيل الوصول للاستلام (اختياري)','البوابة الشمالية - الدور 2'],
+   ['خط عرض الاستلام (اختياري)','15.3547'],['خط طول الاستلام (اختياري)','44.2066'],
+   ['عنوان التسليم','شارع تسليم إرجاع'],['تفاصيل الوصول للتسليم (اختياري)','مقابل الصيدلية - شقة 4'],
+   ['خط عرض التسليم (اختياري)','15.3694'],['خط طول التسليم (اختياري)','44.1910'],
    ['اسم المستلم','مستلم إرجاع'],['وصف الطرد','طرد إرجاع اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   await buyer.getByRole('button',{name:'إلكترونيات',exact:true}).click();
   await buyer.getByRole('button',{name:'متوسط',exact:true}).click();
@@ -291,12 +294,21 @@ async function verify(){
   await buyer.getByRole('button',{name:'قابل للكسر',exact:true}).click();
   const retCreated=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
-  const retParcel=await (await retCreated).json();
+  const retResp=await retCreated;
+  const retText=await retResp.text();
+  assert.equal(retResp.status(),201,`Expected 201 creating parcel, got ${retResp.status()}: ${retText} (sent ${retResp.request().postData()})`);
+  const retParcel=JSON.parse(retText);
   assert.ok(retParcel?.id);
   assert.equal(retParcel.itemType,'electronics');
   assert.equal(retParcel.sizeClass,'medium');
   assert.equal(retParcel.weightGrams,2500);
   assert.equal(retParcel.fragile,true);
+  assert.equal(retParcel.pickupAccessNote,'البوابة الشمالية - الدور 2');
+  assert.equal(retParcel.pickupLatitude,15.3547);
+  assert.equal(retParcel.pickupLongitude,44.2066);
+  assert.equal(retParcel.dropoffAccessNote,'مقابل الصيدلية - شقة 4');
+  assert.equal(retParcel.dropoffLatitude,15.3694);
+  assert.equal(retParcel.dropoffLongitude,44.191);
   await buyer.getByText('تم تأكيد طلب الطرد #'+retParcel.id+'.',{exact:true}).waitFor();
 
   await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
@@ -305,6 +317,10 @@ async function verify(){
   await retOpRow.getByText('متوسط',{exact:true}).waitFor();
   await retOpRow.getByText('2.5 كجم',{exact:true}).waitFor();
   await retOpRow.getByText('قابل للكسر',{exact:true}).waitFor();
+  await retOpRow.getByText('وصول الاستلام: البوابة الشمالية - الدور 2',{exact:true}).waitFor();
+  await retOpRow.getByText('دبوس الاستلام: 15.35470, 44.20660',{exact:true}).waitFor();
+  await retOpRow.getByText('وصول التسليم: مقابل الصيدلية - شقة 4',{exact:true}).waitFor();
+  await retOpRow.getByText('دبوس التسليم: 15.36940, 44.19100',{exact:true}).waitFor();
   await retOpRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
   const retQuoteDialog=op.getByRole('dialog');
   await retQuoteDialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('1500');
@@ -327,9 +343,19 @@ async function verify(){
   await retCapPanel.getByText('قابل للكسر',{exact:true}).waitFor();
   assert.equal(await retCapPanel.getByText('المستلم: مستلم إرجاع',{exact:true}).count(),0);
   assert.equal(await retCapPanel.getByText('الوصف: طرد إرجاع اختبار',{exact:true}).count(),0);
+  assert.equal(await retCapPanel.getByText('تفاصيل الاستلام: البوابة الشمالية - الدور 2',{exact:true}).count(),0);
+  assert.equal(await retCapPanel.getByText('تفاصيل التسليم: مقابل الصيدلية - شقة 4',{exact:true}).count(),0);
+  assert.equal(await retCapPanel.getByText('إحداثيات الاستلام: 15.35470, 44.20660',{exact:true}).count(),0);
+  assert.equal(await retCapPanel.getByText('إحداثيات التسليم: 15.36940, 44.19100',{exact:true}).count(),0);
   for(const action of ['قبول الطرد','تأكيد الاستلام']){
    await retCapPanel.getByRole('button',{name:action,exact:true}).click();
    await captain.getByText('تم تحديث حالة الطرد #'+retParcel.id,{exact:false}).waitFor({timeout:30000});
+   if(action==='قبول الطرد'){
+    await retCapPanel.getByText('تفاصيل الاستلام: البوابة الشمالية - الدور 2',{exact:true}).waitFor();
+    await retCapPanel.getByText('إحداثيات الاستلام: 15.35470, 44.20660',{exact:true}).waitFor();
+    await retCapPanel.getByText('تفاصيل التسليم: مقابل الصيدلية - شقة 4',{exact:true}).waitFor();
+    await retCapPanel.getByText('إحداثيات التسليم: 15.36940, 44.19100',{exact:true}).waitFor();
+   }
   }
 
   // First exception attempt -> Operator opens resolve modal -> Captain retries -> Operator gets 409.

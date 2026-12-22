@@ -157,7 +157,13 @@ SELECT logistics.create_parcel_request(
     $9::text,
     $10::text,
     $11::int,
-    $12::boolean
+    $12::boolean,
+    $13::text,
+    $14::double precision,
+    $15::double precision,
+    $16::text,
+    $17::double precision,
+    $18::double precision
 )::jsonb AS parcel
 `
 
@@ -174,6 +180,12 @@ type CreateParcelRequestParams struct {
 	SizeClass         pgtype.Text
 	WeightGrams       pgtype.Int4
 	Fragile           bool
+	PickupAccessNote  pgtype.Text
+	PickupLatitude    pgtype.Float8
+	PickupLongitude   pgtype.Float8
+	DropoffAccessNote pgtype.Text
+	DropoffLatitude   pgtype.Float8
+	DropoffLongitude  pgtype.Float8
 }
 
 func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelRequestParams) ([]byte, error) {
@@ -190,6 +202,12 @@ func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelReque
 		arg.SizeClass,
 		arg.WeightGrams,
 		arg.Fragile,
+		arg.PickupAccessNote,
+		arg.PickupLatitude,
+		arg.PickupLongitude,
+		arg.DropoffAccessNote,
+		arg.DropoffLatitude,
+		arg.DropoffLongitude,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)

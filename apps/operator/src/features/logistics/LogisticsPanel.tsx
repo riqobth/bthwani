@@ -274,7 +274,19 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       render: (_, row) => (
         <Space orientation="vertical" size={0}>
           <Typography.Text>{`من: ${row.pickupAddress}`}</Typography.Text>
+          {row.pickupAccessNote ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`وصول الاستلام: ${row.pickupAccessNote}`}</Typography.Text>
+          ) : null}
+          {row.pickupLatitude != null && row.pickupLongitude != null ? (
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الاستلام: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Typography.Text>
+          ) : null}
           <Typography.Text type="secondary">{`إلى: ${row.dropoffAddress}`}</Typography.Text>
+          {row.dropoffAccessNote ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`وصول التسليم: ${row.dropoffAccessNote}`}</Typography.Text>
+          ) : null}
+          {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
+          ) : null}
         </Space>
       ),
     },

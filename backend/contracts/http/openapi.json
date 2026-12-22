@@ -40550,6 +40550,44 @@
           },
           "fragile": {
             "type": "boolean"
+          },
+          "pickupAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "pickupLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "dropoffAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "dropoffLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "dropoffLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
           }
         }
       },
@@ -40840,6 +40878,44 @@
           },
           "fragile": {
             "type": "boolean"
+          },
+          "pickupAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "pickupLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "dropoffAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "dropoffLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "dropoffLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
           }
         }
       },
@@ -40916,6 +40992,44 @@
           },
           "fragile": {
             "type": "boolean"
+          },
+          "pickupAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "pickupLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "dropoffAccessNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "dropoffLatitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "dropoffLongitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
           }
         }
       },

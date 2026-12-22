@@ -44,6 +44,27 @@ function validPayloadAttributes(r: Record<string, unknown>): boolean {
     (r.fragile === undefined || typeof r.fragile === "boolean")
   );
 }
+function validAccessNote(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "string" && value.length <= 160);
+}
+function validCoordPair(lat: unknown, lng: unknown): boolean {
+  const latEmpty = lat === undefined || lat === null;
+  const lngEmpty = lng === undefined || lng === null;
+  if (latEmpty && lngEmpty) return true;
+  if (latEmpty !== lngEmpty) return false;
+  return (
+    typeof lat === "number" && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
+  );
+}
+function validAccessAndPins(r: Record<string, unknown>): boolean {
+  return (
+    validAccessNote(r.pickupAccessNote) &&
+    validAccessNote(r.dropoffAccessNote) &&
+    validCoordPair(r.pickupLatitude, r.pickupLongitude) &&
+    validCoordPair(r.dropoffLatitude, r.dropoffLongitude)
+  );
+}
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
 }
@@ -95,6 +116,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validPayloadAttributes(r) ||
+    !validAccessAndPins(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
     !validQuoteExpiry(r.quoteExpiresAt) ||
     (r.exceptionReason !== undefined && r.exceptionReason !== null && (typeof r.exceptionReason !== "string" || !exceptionReasons.has(r.exceptionReason))) ||
@@ -144,6 +166,7 @@ export function logisticsOperations(context: ClientContext) {
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
           !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
+          !validAccessAndPins(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }

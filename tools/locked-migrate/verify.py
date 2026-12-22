@@ -1431,6 +1431,13 @@ try:
             parcel_payload=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if parcel_payload.returncode: print("Parcel payload fixture:",parcel_payload.stderr[-1600:],flush=True)
         check("Parcel payload attributes preserve idempotency and offer privacy in real PostgreSQL",parcel_payload.returncode==0)
+        result=finish(start(migrations,201))
+        if result[0]: print("Parcel access and pins migration diagnostic",result[2][-2000:],flush=True)
+        check("v201 adds parcel access details and pin coordinates",result[0]==0 and version()=="201")
+        with (SOURCE.parent/"tests/parcel_access_and_pins.sql").open() as fixture:
+            parcel_pins=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_pins.returncode: print("Parcel access and pins fixture:",parcel_pins.stderr[-1600:],flush=True)
+        check("Parcel access details and pin coordinates enforce pairing, idempotency and offer privacy in real PostgreSQL",parcel_pins.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)
