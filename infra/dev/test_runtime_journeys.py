@@ -215,6 +215,9 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertIn("vehicle-fuel", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
 
     def test_narrow_owners_do_not_schedule_other_journeys(self):
+        for path in ("backend/database/migrations/00238_expiry_transfer_allocation.sql",
+                     "backend/database/tests/expiry_transfer_allocation.sql"):
+            self.assertEqual(select([path]), ("stock-transfer",))
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("shared-catalogue",))
