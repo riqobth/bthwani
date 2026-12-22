@@ -523,10 +523,11 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           throw new ServiceError(503);
         return page as ShipmentExpiryReview;
       }),
-    previewBundleAvailability: (s: Session, id: number, components: { itemId: number; quantity: number }[]) =>
+    previewBundleAvailability: (s: Session, id: number, components: { itemId: number; quantity: number }[], branchId?: string) =>
       bounded(async (signal) => {
         if (
           !storeId(id) ||
+          (branchId !== undefined && !lowerUuid(branchId)) ||
           !Array.isArray(components) ||
           components.length < 1 ||
           components.length > 50 ||
@@ -538,7 +539,7 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           signal,
           headers: writeHeaders(s),
           params: { path: { id } },
-          body: { components },
+          body: { components, ...(branchId ? { branchId } : {}) },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (

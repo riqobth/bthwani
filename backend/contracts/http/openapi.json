@@ -30203,6 +30203,10 @@
                         }
                       }
                     }
+                  },
+                  "branchId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }
@@ -30211,7 +30215,7 @@
         },
         "responses": {
           "200": {
-            "description": "Current central stock capacity",
+            "description": "Current saleable stock capacity at the selected location",
             "content": {
               "application/json": {
                 "schema": {

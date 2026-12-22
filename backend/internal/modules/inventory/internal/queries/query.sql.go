@@ -452,8 +452,8 @@ func (q *Queries) OwnerBundleAssembly(ctx context.Context, arg OwnerBundleAssemb
 }
 
 const ownerBundleAvailability = `-- name: OwnerBundleAvailability :one
-SELECT inventory.owner_bundle_availability($1::uuid,$2::bigint,
- $3::bigint[],$4::integer[])::jsonb AS result
+SELECT inventory.owner_bundle_availability_at_location($1::uuid,$2::bigint,
+ $3::bigint[],$4::integer[],$5::uuid)::jsonb AS result
 `
 
 type OwnerBundleAvailabilityParams struct {
@@ -461,6 +461,7 @@ type OwnerBundleAvailabilityParams struct {
 	TargetStore int64
 	Items       []int64
 	Units       []int32
+	Branch      pgtype.UUID
 }
 
 func (q *Queries) OwnerBundleAvailability(ctx context.Context, arg OwnerBundleAvailabilityParams) ([]byte, error) {
@@ -469,6 +470,7 @@ func (q *Queries) OwnerBundleAvailability(ctx context.Context, arg OwnerBundleAv
 		arg.TargetStore,
 		arg.Items,
 		arg.Units,
+		arg.Branch,
 	)
 	var result []byte
 	err := row.Scan(&result)

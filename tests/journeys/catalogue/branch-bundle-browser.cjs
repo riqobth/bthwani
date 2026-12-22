@@ -20,8 +20,18 @@ async function verify(){
    await button('تجميع الحزمة حزمة الفرع').click();
   };
   await open();
+  await page.getByText('عدد الحزم المقدّر في الموقع · 1',{exact:true}).waitFor();
   await button('تحميل مواقع الفروع').click();
+  const previewPath='/stores/'+store+'/bundle-availability/preview';
+  await page.route(u=>u.pathname===previewPath,async route=>{
+   assert.equal(route.request().postDataJSON().branchId,branch);
+   await route.fulfill({status:503,json:{code:'unavailable'}});
+  },{times:1});
   await button('فرع التجميع').click();
+  await page.getByText('تعذّر حساب التوفر في الموقع المحدد.').waitFor();
+  assert.equal(await page.getByText('عدد الحزم المقدّر في الموقع · 1',{exact:true}).count(),0);
+  await button('تحديث تقدير الموقع').click();
+  await page.getByText('عدد الحزم المقدّر في الموقع · 2',{exact:true}).waitFor();
   await page.getByLabel('البحث عن عرض الناتج').fill(String(output));
   await page.getByRole('button',{name:new RegExp('ناتج التجميع.*'+output)}).click();
   await page.getByLabel('عدد الحزم للتجميع').fill('2');

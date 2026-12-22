@@ -10,6 +10,9 @@ from runtime_journeys import main, select, shard
 class RuntimeJourneysTest(unittest.TestCase):
     def test_branch_bundle_selects_merchant_journey(self):
         for path in ("backend/database/migrations/00232_branch_bundle_assembly.sql",
+                     "backend/database/migrations/00233_branch_bundle_availability.sql",
+                     "backend/database/tests/branch_bundle_availability.sql",
+                     "backend/internal/modules/inventory/bundle_availability.go",
                      "apps/merchant/src/features/catalog/BundleAssemblyControl.tsx",
                      "tests/journeys/catalogue/branch-bundle-browser.cjs"):
             self.assertIn("branch-bundle", select([path]))

@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {parseIntegerInput,ServiceError,validBundleAssemblyInput,validDraftText,type BundleAssemblyInput,type BundleAssemblyReceipt,type BundleRecipe,type CatalogItem,type StoreBranch} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
@@ -37,6 +37,19 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
  const [branch,setBranch]=useState<string>();
  const [loadingBranches,setLoadingBranches]=useState(false);
  const [branchError,setBranchError]=useState(false);
+ const [estimate,setEstimate]=useState<{key:string;count:number}|null>(null);
+ const [estimateError,setEstimateError]=useState<string|null>(null);
+ const [estimateAttempt,setEstimateAttempt]=useState(0);
+ const estimateKey=recipe?recipe.id+':'+(branch??'central')+':'+estimateAttempt:null;
+ useEffect(()=>{
+  if(!recipe||!access.active||pending||!estimateKey)return;
+  let live=true;
+  setEstimate(null);setEstimateError(null);
+  void access.client.previewBundleAvailability(access.session,access.storeId,recipe.components,branch)
+   .then(count=>{if(live)setEstimate({key:estimateKey,count})},
+    ()=>{if(live)setEstimateError(estimateKey)});
+  return ()=>{live=false};
+ },[access.client,access.session,access.storeId,access.active,recipe,branch,pending,estimateKey]);
  async function loadBranches(){
   setLoadingBranches(true);setBranchError(false);
   try{setBranches(await access.client.storeBranches(access.session,access.storeId))}
@@ -92,6 +105,10 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
     onPress={()=>setBranch(b.id)}>{b.name}</Button>)}
    {!branches?<Button variant="ghost" disabled={busy||confirm||loadingBranches} onPress={()=>void loadBranches()}>تحميل مواقع الفروع</Button>:null}
    {branchError?<Banner tone="warning">تعذّر تحميل الفروع. يمكنك إعادة المحاولة أو التجميع في المخزون المركزي.</Banner>:null}
+   {estimate?.key===estimateKey?<Body role="status">عدد الحزم المقدّر في الموقع · {estimate.count}</Body>:null}
+   {estimateError===estimateKey?<Banner tone="warning">تعذّر حساب التوفر في الموقع المحدد.</Banner>:null}
+   <Body color="muted">التقدير يستبعد الدفعات المنتهية. التجميع المتتبع يتطلب دفعات مؤرخة صالحة.</Body>
+   <Button variant="ghost" disabled={busy||confirm} onPress={()=>setEstimateAttempt(n=>n+1)}>تحديث تقدير الموقع</Button>
    <Field label="البحث عن عرض الناتج" value={query} disabled={busy||confirm} onChangeText={setQuery}/>
    {matches.slice(0,10).map(i=><Button key={i.id} variant="secondary" selected={output===i.id} disabled={busy||confirm}
     onPress={()=>setOutput(i.id)}>ناتج التجميع — {i.title} ({i.id})</Button>)}

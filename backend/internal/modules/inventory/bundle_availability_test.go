@@ -26,3 +26,27 @@ func TestBundleComponents(t *testing.T) {
 		t.Fatal(ids, units, ok)
 	}
 }
+
+func TestBundlePreviewLocation(t *testing.T) {
+	const id = "10000000-0000-4000-8000-000000000001"
+	for _, raw := range []string{
+		`{"branchId":"` + id + `","components":[{"itemId":1,"quantity":2}]}`,
+		`{"components":[{"itemId":1,"quantity":2}],"branchId":"` + id + `"}`,
+	} {
+		ids, units, branch, ok := bundlePreviewInput(strings.NewReader(raw))
+		if !ok || len(ids) != 1 || ids[0] != 1 || units[0] != 2 || !branch.Valid {
+			t.Errorf("rejected %s", raw)
+		}
+	}
+	for _, raw := range []string{
+		`{"components":[{"itemId":1,"quantity":2}],"branchId":null}`,
+		`{"components":[{"itemId":1,"quantity":2}],"branchId":"bad"}`,
+		`{"components":[{"itemId":1,"quantity":2}],"branchId":"` + id + `","branchId":"` + id + `"}`,
+		`{"components":[{"itemId":1,"quantity":2,"quantity":3}],"branchId":"` + id + `"}`,
+		`{"components":[{"itemId":1,"quantity":2}],"extra":1}`,
+	} {
+		if _, _, _, ok := bundlePreviewInput(strings.NewReader(raw)); ok {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+}

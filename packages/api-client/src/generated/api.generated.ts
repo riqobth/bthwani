@@ -26507,11 +26507,13 @@ export interface operations {
                         itemId: number;
                         quantity: number;
                     }[];
+                    /** Format: uuid */
+                    branchId?: string;
                 };
             };
         };
         responses: {
-            /** @description Current central stock capacity */
+            /** @description Current saleable stock capacity at the selected location */
             200: {
                 headers: {
                     [name: string]: unknown;

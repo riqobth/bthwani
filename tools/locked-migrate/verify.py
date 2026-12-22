@@ -2154,6 +2154,15 @@ try:
                                  stdin=fixture,capture_output=True,text=True)
         if branch_bundle.returncode: print("Branch bundle fixture:",branch_bundle.stderr[-2500:],flush=True)
         check("Branch bundle assembly preserves lot provenance, location and replay",branch_bundle.returncode==0)
+        result=finish(start(migrations,233))
+        if result[0]: print("Branch preview migration diagnostic:",result[2][-2500:],flush=True)
+        check("v233 adds branch availability without rewriting stock",result[0]==0 and version()=="233")
+        with (SOURCE.parent/"tests/branch_bundle_availability.sql").open() as fixture:
+            branch_preview=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                  stdin=fixture,capture_output=True,text=True)
+        if branch_preview.returncode: print("Branch preview fixture:",branch_preview.stderr[-2500:],flush=True)
+        check("Branch bundle preview respects shared stock, location and authorization",branch_preview.returncode==0)
+
 
 
         latest=int(version())

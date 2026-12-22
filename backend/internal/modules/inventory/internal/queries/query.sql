@@ -129,8 +129,8 @@ SELECT inventory.owner_order_stock_review(sqlc.arg(subject)::uuid, sqlc.arg(targ
  sqlc.arg(target_order)::bigint, sqlc.narg(after_id)::uuid)::jsonb AS review;
 
 -- name: OwnerBundleAvailability :one
-SELECT inventory.owner_bundle_availability(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
+SELECT inventory.owner_bundle_availability_at_location(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[],sqlc.narg(branch)::uuid)::jsonb AS result;
 
 -- name: AssembleBundle :one
 SELECT inventory.assemble_bundle_at_location(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,

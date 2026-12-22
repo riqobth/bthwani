@@ -634,7 +634,7 @@ try:
    if os.environ.get('BTHWANI_POSTMAN'):
     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/branch-bundle-assembly',
      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':owner[1],'tokenCustomer':customer[1],
-      'storeId':store,'requestId':request,'recipeId':recipe,'outputItemId':output,'branchId':branch},check)
+      'storeId':store,'requestId':request,'recipeId':recipe,'outputItemId':output,'branchId':branch,'sourceItemId':source},check)
    revision=sql(f'SELECT revision FROM catalog.store_items WHERE id={source}')
    sql(f"SELECT inventory.transfer_branch_stock('{owner[0]}',{store},{source},gen_random_uuid(),'{branch}','to_branch',2,{revision})")
    endpoint=f'/stores/{store}/bundle-assemblies'
