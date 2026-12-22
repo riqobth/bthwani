@@ -18,6 +18,7 @@ type localConfig struct {
 	identity        *url.URL
 	paymentProvider *url.URL
 	paymentToken    string
+	payoutToken     string
 	listen          string
 	browserOrigins  []string
 }
@@ -75,6 +76,11 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 		return c, err
 	}
 	providerURL, providerToken := get("BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL"), get("BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN")
+	payoutToken := get("BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN")
+	if payoutToken != "" && (providerURL == "" || providerToken == payoutToken || len(payoutToken) < 32) {
+		return c, errors.New("distinct synthetic payout token required")
+	}
+	c.payoutToken = payoutToken
 	if providerURL != "" || providerToken != "" {
 		c.paymentProvider, err = localOrigin(providerURL)
 		if err != nil || len(providerToken) < 32 {

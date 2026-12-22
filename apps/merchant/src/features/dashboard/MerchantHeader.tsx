@@ -9,9 +9,9 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
+export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onWallet?:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
+ onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
@@ -66,6 +66,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onManage()}}>إدارة متاجري</Button>
    </>:menu==='account'?<>
     <Body emphasis="strong">الحساب</Body>
+    {onPayout?<Button compact variant="ghost" onPress={()=>{setMenu(null);onPayout()}}>طلب سحب المستحقات</Button>:null}
     {onWallet?<Button compact variant="ghost" onPress={()=>{setMenu(null);onWallet()}}>تغيير محفظة التاجر</Button>:null}
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>

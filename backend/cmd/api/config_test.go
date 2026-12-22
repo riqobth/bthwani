@@ -106,3 +106,27 @@ func TestSyntheticLocalConfig(t *testing.T) {
 		t.Fatal("duplicate local browser origin accepted")
 	}
 }
+
+func TestSyntheticPayoutTokenConfig(t *testing.T) {
+	env := map[string]string{
+		"BTHWANI_API_SYNTHETIC_LOCAL":              "1",
+		"BTHWANI_API_IDENTITY_URL":                 "http://127.0.0.1:12345",
+		"BTHWANI_API_RUNTIME_DSN":                  "postgres://scope_runtime:fixture@127.0.0.1:23456/stores?sslmode=disable",
+		"BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL":   "http://127.0.0.1:12346",
+		"BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": "01234567890123456789012345678901",
+	}
+	get := func(key string) string { return env[key] }
+	env["BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN"] = env["BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN"]
+	if _, err := loadLocalConfig(get); err == nil {
+		t.Fatal("shared payout token accepted")
+	}
+	env["BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN"] = "short"
+	if _, err := loadLocalConfig(get); err == nil {
+		t.Fatal("short payout token accepted")
+	}
+	env["BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN"] = "abcdefghijklmnopqrstuvwxyzABCDEF"
+	config, err := loadLocalConfig(get)
+	if err != nil || config.payoutToken != env["BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN"] {
+		t.Fatal("payout token not configured")
+	}
+}

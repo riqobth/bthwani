@@ -1733,6 +1733,59 @@ try:
               sql("SELECT count(*) FROM finance.synthetic_wallet_proof_ids WHERE request_id IN "
                   "('99612000-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000002')")=="2")
 
+        result=finish(start(migrations,213))
+        if result[0]: print("Merchant payout migration diagnostic",result[2][-2000:],flush=True)
+        check("v213 installs synthetic Merchant payouts",result[0]==0 and version()=="213")
+        with (SOURCE.parent/"tests/synthetic_merchant_payouts.sql").open() as fixture:
+            payout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if payout.returncode: print("Merchant payout fixture:",payout.stderr[-2000:],flush=True)
+        check("Merchant payout authority, destination and ledger invariants",payout.returncode==0)
+        sql("INSERT INTO identity.people(id) VALUES (1999711); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19997110-0000-4000-8000-000000000001',1999711); "
+            "INSERT INTO merchants.merchants(id,person_id,state) VALUES (2999711,1999711,'active'); "
+            "INSERT INTO finance.synthetic_merchant_wallet_bindings VALUES "
+            "('synthetic-a','99711000-0000-4000-8000-000000000001',1999711,2999711); "
+            "INSERT INTO finance.synthetic_merchant_wallet_versions VALUES "
+            "(2999711,1999711,'synthetic-a',0,'99711000-0000-4000-8000-000000000001',NULL); "
+            "SELECT finance.ensure_account('merchant',2999711,'available','YER'); "
+            "UPDATE finance.accounts SET balance_minor=1000 WHERE owner_type='merchant' "
+            "AND owner_id=2999711 AND account_kind='available' AND currency='YER'")
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000001',"
+            "'synthetic-a','YER',700,0); SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000002',"
+            "'synthetic-a','YER',700,0)")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_payout%'")=="1")
+        r1,r2=finish(first),finish(second)
+        check("Concurrent Merchant payouts cannot overdraw available funds",
+              r1[0]==0 and r2[0]!=0 and "insufficient payout balance" in r2[2] and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='available' AND currency='YER'")=="300" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='payout_escrow' AND currency='YER'")=="700" and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_payouts WHERE merchant_id=2999711")=="1")
+
+        cancellation=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.cancel_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000003'); "
+            "SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        delayed=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000003',"
+            "'synthetic-a','YER',1,0)")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_payout%'")=="1")
+        canceled,denied=finish(cancellation),finish(delayed)
+        check("Canceled payout fences a delayed request without moving funds",
+              canceled[0]==0 and denied[0]!=0 and "payout request canceled" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_payouts "
+                  "WHERE request_id='99712000-0000-4000-8000-000000000003'")=="0" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='available' AND currency='YER'")=="300")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -229,3 +229,8 @@ export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:n
 export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
 export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};
 export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string;quantity:number}[];next:string|null};
+
+export type SyntheticMerchantPayoutReceipt=components['schemas']['SyntheticMerchantPayoutReceipt'];
+export type SyntheticMerchantPayoutInput=components['schemas']['SyntheticMerchantPayoutInput'];
+export type SyntheticPayoutReview=components['schemas']['SyntheticPayoutReview'];
+export type SyntheticMerchantPayoutDestination=components['schemas']['SyntheticMerchantPayoutDestination'];

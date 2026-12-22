@@ -114,6 +114,7 @@ func main() {
 	a := newAPI(db, config.identity.String(), localClient)
 	if config.paymentProvider != nil {
 		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, localClient)
+		a.Finance.ConfigureSyntheticPayoutToken(config.payoutToken)
 	}
 	productRoutes := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 400) }})
 	l, err := net.Listen("tcp4", config.listen)

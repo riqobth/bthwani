@@ -8,6 +8,16 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_merchant_payout_selects_its_journey(self):
+        for path in ("apps/merchant/src/features/agreements/MerchantPayoutPanel.tsx",
+                     "apps/operator/src/features/finance/PayoutReviewPanel.tsx",
+                     "backend/internal/modules/finance/synthetic_payouts.go",
+                     "backend/database/migrations/00213_synthetic_merchant_payouts.sql",
+                     "backend/database/tests/synthetic_merchant_payouts.sql",
+                     "packages/api-client/src/validation/payouts.ts",
+                     "tests/journeys/support/merchant-payout-browser.cjs"):
+            self.assertIn("merchant-payout", select([path]))
+
     def test_customer_order_qualification_selects_its_journey(self):
         for path in ("apps/customer/src/features/account/OrderQualificationPanel.tsx",
                      "backend/internal/modules/commerce/order_qualification.go",
@@ -223,7 +233,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
 
     def test_account_recovery_owners_select_recovery(self):

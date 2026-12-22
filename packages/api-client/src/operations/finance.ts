@@ -1,8 +1,11 @@
+import {parseMerchantPayout,parseMerchantPayouts,parseMerchantPayoutDestinations,parseMerchantPayoutCancellation,validMerchantPayoutInput,validPayoutRequestId,validPayoutReview} from '../validation/payouts';
 import type { ClientContext } from "../client-context";
 import type {
 SyntheticTopupInput,
 SyntheticWalletChangeInput,
 SyntheticWalletChangeReview,
+SyntheticMerchantPayoutInput,
+SyntheticPayoutReview,
 SyntheticProvider,
 Session,
 SetStoreCommissionInput,
@@ -109,6 +112,64 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseAgreementConsentReceipt(r.data, versionId);
       }),
+    merchantPayoutDestinations:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/merchant/payout-destinations',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayoutDestinations(r.data);
+    }),
+    merchantPayouts:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/merchant/payouts',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayouts(r.data,true);
+    }),
+    cancelMerchantPayout:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!validPayoutRequestId(requestId))throw new ServiceError(400);
+      const r=await api.POST('/merchant/payouts/{requestId}/cancel',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayoutCancellation(r.data,requestId);
+    }),
+    merchantPayout:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!validPayoutRequestId(requestId))throw new ServiceError(400);
+      const r=await api.GET('/merchant/payouts/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayout(r.data,requestId);
+    }),
+    requestMerchantPayout:(s:Session,body:SyntheticMerchantPayoutInput)=>bounded(async signal=>{
+      if(!validMerchantPayoutInput(body))throw new ServiceError(400);
+      const r=await api.POST('/merchant/payouts',{signal,headers:writeHeaders(s),body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseMerchantPayout(r.data,body.requestId);
+      if(saved.provider!==body.provider||saved.currency!==body.currency||saved.amountMinor!==body.amountMinor||saved.bindingVersion!==body.bindingVersion)throw new ServiceError(503);
+      return saved;
+    }),
+    operatorPayouts:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/operator/payouts',{signal,headers:writeHeaders(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayouts(r.data,false);
+    }),
+    operatorPayout:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!validPayoutRequestId(requestId))throw new ServiceError(400);
+      const r=await api.GET('/operator/payouts/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseMerchantPayout(r.data,requestId);
+    }),
+    reviewPayout:(s:Session,requestId:string,body:SyntheticPayoutReview)=>bounded(async signal=>{
+      if(!validPayoutRequestId(requestId)||!validPayoutReview(body))throw new ServiceError(400);
+      const r=await api.POST('/operator/payouts/{requestId}/review',{signal,headers:writeHeaders(s),params:{path:{requestId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseMerchantPayout(r.data,requestId);
+      if(saved.reason!==body.reason||(body.decision==='reject'?saved.status!=='rejected':
+        !['approved','confirmed','failed'].includes(saved.status)))throw new ServiceError(503);
+      return saved;
+    }),
+    reconcilePayout:(s:Session,requestId:string)=>bounded(async signal=>{
+      if(!validPayoutRequestId(requestId))throw new ServiceError(400);
+      const r=await api.POST('/operator/payouts/{requestId}/reconcile',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseMerchantPayout(r.data,requestId);
+      if(!['approved','confirmed','failed'].includes(saved.status))throw new ServiceError(503);
+      return saved;
+    }),
     requestWalletChange: (s:Session, body:SyntheticWalletChangeInput) => bounded(async signal=>{
       if(!body||!validSyntheticInput(body.provider,body.requestId)||!validSyntheticInput(body.provider,body.walletReference))
         throw new ServiceError(400);

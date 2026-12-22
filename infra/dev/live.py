@@ -65,8 +65,21 @@ def config():
     if not payment_tokens.exists():
         fd = os.open(payment_tokens, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as f:
-            json.dump({"read": secrets.token_hex(32), "admin": secrets.token_hex(32)}, f)
+            json.dump({"read": secrets.token_hex(32), "admin": secrets.token_hex(32), "payout": secrets.token_hex(32)}, f)
     payment_tokens.chmod(0o600)
+    tokens = json.loads(payment_tokens.read_text())
+    if "payout" not in tokens:
+        tokens["payout"] = secrets.token_hex(32)
+        fd, tmp = tempfile.mkstemp(prefix=".payment-tokens-", dir=state)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(tokens, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, payment_tokens)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
     path = state / "local.json"
     if not path.exists():
         with path.open("x") as f:
@@ -502,14 +515,15 @@ def ensure_shared(selected_roles, running):
         run("systemctl", "--user", "stop", unit("payments"))
     start("payments", root, [state / "synthetic-payment-provider"],
           {"SYNTHETIC_LISTEN": "127.0.0.1:60283", "SYNTHETIC_READ_TOKEN": payment_tokens["read"],
-           "SYNTHETIC_ADMIN_TOKEN": payment_tokens["admin"]})
+           "SYNTHETIC_ADMIN_TOKEN": payment_tokens["admin"], "SYNTHETIC_PAYOUT_TOKEN": payment_tokens["payout"],
+           "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
     payment_record.write_bytes(payment_version)
     if args.wallet_demo:
         wallet_demo(payment_tokens["admin"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
-    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode()).digest()
+    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() + payment_tokens["payout"].encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
@@ -518,7 +532,8 @@ def ensure_shared(selected_roles, running):
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
            "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL": "http://127.0.0.1:60283",
-           "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": payment_tokens["read"]})
+           "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": payment_tokens["read"],
+           "BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN": payment_tokens["payout"]})
     api_config.write_bytes(api_version)
     routes_json = json.dumps(gateway_routes(), separators=(",", ":"))
     gateway_version = hashlib.sha256((state / "gateway").read_bytes() + routes_json.encode()).digest()

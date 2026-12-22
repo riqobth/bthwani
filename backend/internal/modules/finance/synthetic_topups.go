@@ -19,6 +19,10 @@ func (a *Finance) ConfigureSyntheticPaymentProvider(origin, token string, client
 	a.providerOrigin, a.providerToken, a.providerClient = origin, token, client
 }
 
+func (a *Finance) ConfigureSyntheticPayoutToken(token string) {
+	a.payoutToken = token
+}
+
 type syntheticTransfer struct {
 	Provider        string `json:"provider"`
 	Reference       string `json:"reference"`

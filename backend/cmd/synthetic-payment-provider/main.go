@@ -1,5 +1,5 @@
 // synthetic-payment-provider serves isolated, authenticated qualification fixtures.
-// It is never a payment processor and stores no data beyond its process lifetime.
+// It is never a payment processor. Payout fixtures persist in an isolated state file.
 package main
 
 import (
@@ -50,10 +50,12 @@ func authorized(r *http.Request, token string) bool {
 }
 
 type simulator struct {
-	readToken, adminToken string
-	mu                    sync.Mutex
-	transfers             map[string]transfer
-	ownership             map[string]ownershipProof
+	readToken, adminToken   string
+	payoutToken, payoutPath string
+	payouts                 map[string]payout
+	mu                      sync.Mutex
+	transfers               map[string]transfer
+	ownership               map[string]ownershipProof
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -137,12 +139,25 @@ func (s *simulator) handler() http.Handler {
 	mux.HandleFunc("GET /v2/transactions/{reference}", s.read)
 	mux.HandleFunc("POST /admin/ownership", s.seedOwnership)
 	mux.HandleFunc("GET /ownership/{requestId}", s.readOwnership)
+	mux.HandleFunc("PUT /payouts/{reference}", s.payoutRequest)
+	mux.HandleFunc("GET /payouts/{reference}", s.payoutRequest)
+	mux.HandleFunc("POST /admin/payouts", s.payoutRequest)
 	return mux
 }
 func main() {
 	read, admin := os.Getenv("SYNTHETIC_READ_TOKEN"), os.Getenv("SYNTHETIC_ADMIN_TOKEN")
-	if read == "" || admin == "" || read == admin {
+	payoutToken, payoutPath := os.Getenv("SYNTHETIC_PAYOUT_TOKEN"), os.Getenv("SYNTHETIC_PAYOUT_STATE")
+	if read == "" || admin == "" || payoutToken == "" || read == admin || payoutToken == read || payoutToken == admin {
 		log.Fatal("distinct synthetic provider tokens required")
+	}
+	lock, err := lockPayoutState(payoutPath)
+	if err != nil {
+		log.Fatal("synthetic payout state lock unavailable")
+	}
+	defer lock.Close()
+	payouts, err := loadPayoutState(payoutPath)
+	if err != nil {
+		log.Fatal("invalid synthetic payout state")
 	}
 	address := os.Getenv("SYNTHETIC_LISTEN")
 	if address == "" {
@@ -154,7 +169,7 @@ func main() {
 			log.Fatal("explicit loopback listener required")
 		}
 	}
-	server := http.Server{Addr: address, Handler: (&simulator{readToken: read, adminToken: admin, transfers: make(map[string]transfer)}).handler(),
+	server := http.Server{Addr: address, Handler: (&simulator{readToken: read, adminToken: admin, payoutToken: payoutToken, payoutPath: payoutPath, payouts: payouts, transfers: make(map[string]transfer)}).handler(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }

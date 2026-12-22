@@ -17,6 +17,7 @@ const KIND_LABELS: Record<LedgerAccount['accountKind'], string> = {
   clearing: 'مقاصة',
   revenue: 'إيرادات',
   expense: 'مصروفات',
+  payout_escrow: 'حجز السحب',
 };
 
 const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; color: string }> = {
@@ -26,6 +27,9 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   order_settle: { text: 'تسوية طلب', color: 'default' },
   cod_collect: { text: 'تحصيل نقدي COD', color: 'warning' },
   cod_handover: { text: 'تسليم نقدي COD', color: 'success' },
+  payout_hold: { text: 'حجز سحب المستحقات', color: 'processing' },
+  payout_release: { text: 'فك حجز السحب', color: 'warning' },
+  payout_settle: { text: 'تسوية سحب المستحقات', color: 'success' },
 };
 
 export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){

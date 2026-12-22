@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -170,19 +170,24 @@ try:
  provider_binary=pathlib.Path(provider_build.name)/'synthetic-payment-provider'
  sp.run([os.environ['BTHWANI_GO'],'build','-mod=readonly','-o',str(provider_binary),'./cmd/synthetic-payment-provider'],
         cwd=P,env={**os.environ,'CGO_ENABLED':'0','GOOS':'linux'},check=True,timeout=120)
- provider_read=secrets.token_hex(32); provider_admin=secrets.token_hex(32)
+ provider_read=secrets.token_hex(32); provider_admin=secrets.token_hex(32); provider_payout=secrets.token_hex(32)
+ provider_state=pathlib.Path(provider_build.name)/"payout-state"
+ provider_state.mkdir(mode=0o700)
  # Docker may allocate a different ephemeral published port on restart.
  # Keep the provider origin stable for original-reference recovery.
  with socket.socket() as listener:
   listener.bind(('127.0.0.1',0)); provider_port=listener.getsockname()[1]
  launch(tag+'-payments','--network',net,'--read-only','--cap-drop','ALL',
-        '-p',f'127.0.0.1:{provider_port}:8080','-v',str(provider_binary)+':/synthetic-payment-provider:ro',
+        '-p',f'127.0.0.1:{provider_port}:8080','--user',f'{os.getuid()}:{os.getgid()}',
+        '-v',str(provider_binary)+':/synthetic-payment-provider:ro','-v',str(provider_state)+':/payout-state',
         '-e','SYNTHETIC_READ_TOKEN='+provider_read,'-e','SYNTHETIC_ADMIN_TOKEN='+provider_admin,
+        '-e','SYNTHETIC_PAYOUT_TOKEN='+provider_payout,'-e','SYNTHETIC_PAYOUT_STATE=/payout-state/payouts.json',
         '--entrypoint','/synthetic-payment-provider',pg)
  provider_url=f'http://127.0.0.1:{port(tag+"-payments",8080)}'
  wait(lambda:call(provider_url,'/health')[0]==200)
  os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL']=provider_url
  os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN']=provider_read
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN']=provider_payout
  if len(focused_journeys)>1 or (focused_journeys and primary_mode is not None):
   sql('CREATE DATABASE stores_template TEMPLATE stores','postgres')
  stage='kratos config'
@@ -262,7 +267,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -1945,6 +1950,94 @@ try:
        call(url,f"/orders/{order_id}/cancel",'POST',{'revision':original['revision']},token(b[1]))[0]==200 and
        get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
+    return
+   if mode=='merchant-payout':
+    stage='synthetic Merchant payout fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-payout requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_payout_reviewers(person_id) VALUES (1),(5); INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (5)")
+    wallet='23700000-0000-4000-8000-000000000001'
+    sql(f"INSERT INTO finance.synthetic_merchant_wallet_bindings(provider,wallet_ref,person_id,merchant_id) VALUES ('synthetic-a','{wallet}',1,101),('synthetic-a','23700000-0000-4000-8000-000000000002',2,102); INSERT INTO finance.synthetic_merchant_wallet_versions(merchant_id,person_id,provider,version,wallet_ref) VALUES (101,1,'synthetic-a',0,'{wallet}'),(102,2,'synthetic-a',0,'23700000-0000-4000-8000-000000000002')")
+    # Seed a synthetic opening balance in the isolated database as its owner.
+    sql("SELECT finance.ensure_account('merchant',101,'available','YER')")
+    sql("UPDATE finance.accounts SET balance_minor=100000 WHERE owner_type='merchant' AND owner_id=101 AND account_kind='available' AND currency='YER'")
+    sql("UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND revoked_at IS NULL")
+    destinations=get('/merchant/payout-destinations',a[1])
+    check('active Merchant sees only its approved payout destination',destinations==(200,[{'provider':'synthetic-a','walletReference':wallet,'bindingVersion':0}]))
+    def payout_command(amount=100,version=0):
+     return {'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','currency':'YER','amountMinor':amount,'bindingVersion':version}
+    def payout_request(command,session):
+     return call(url,'/merchant/payouts','POST',command,token(session))
+    def payout_review(rid,decision,reason='تمت المراجعة',session=None):
+     return call(url,'/operator/payouts/'+rid+'/review','POST',{'decision':decision,'reason':reason},token(session or reviewer[1]))
+    def payout_reconcile(rid,session=None):
+     return call(url,'/operator/payouts/'+rid+'/reconcile','POST',None,token(session or reviewer[1]))
+    def available():
+     return sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=101 AND account_kind='available' AND currency='YER'")
+    def held():
+     return sql("SELECT coalesce((SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=101 AND account_kind='payout_escrow' AND currency='YER'),0)")
+    sample=payout_command()
+    check('delegated Store employee and Customer cannot request or read Merchant payouts',
+      payout_request(sample,delegate[1])[0]==403 and payout_request(sample,customer[1])[0]==403 and
+      get('/merchant/payout-destinations',delegate[1])[0]==403 and get('/merchant/payouts',customer[1])[0]==403)
+    check('ungranted operator cannot read payout queue',get('/operator/payouts',c[1])[0]==403)
+    stage='Merchant payout browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/merchant-payout-browser.cjs'],
+      input=json.dumps([role_origins['merchant'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin,wallet]),
+      text=True,timeout=180,check=True)
+    confirmed_id=sql("SELECT request_id FROM finance.synthetic_merchant_payouts WHERE merchant_id=101 AND amount=300")
+    check('browser confirmation and rejection post once and release their holds',
+      bool(confirmed_id) and available()=='99700' and held()=='0' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payout_results WHERE request_id='"+confirmed_id+"' AND status='confirmed'")=='1' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payout_reviews r JOIN finance.synthetic_merchant_payouts p USING(request_id) WHERE p.merchant_id=101 AND r.decision='rejected'")=='1')
+    check('foreign Merchant and requester cannot review or read another payout',
+      get('/merchant/payouts/'+confirmed_id,b[1])[0]==404 and get('/merchant/payouts/'+confirmed_id,delegate[1])[0]==403 and
+      payout_review(confirmed_id,'reject',session=a[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/merchant-payout',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'requestId':confirmed_id,'tokenOperator':reviewer[1],
+       'tokenMerchant':a[1],'tokenForeign':b[1]},check)
+    else: print('NOT RUN optional Merchant payout Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    stage='Merchant payout failure and original destination'
+    failure=payout_command(200); status,receipt=payout_request(failure,a[1]); fid=failure['requestId']
+    check('payout reserves once and replays identical intent',status==200 and receipt['status']=='pending' and
+      payout_request(failure,a[1])==(200,receipt) and available()=='99500' and held()=='200')
+    check('changed payout intent and self review are denied',
+      payout_request({**failure,'amountMinor':201},a[1])[0]==409 and payout_review(fid,'approve',session=a[1])[0]==403)
+    check('unapproved payout cannot dispatch',payout_reconcile(fid)[0]==409)
+    check('payout approval records authorization without dispatch',payout_review(fid,'approve')[1]['status']=='approved' and held()=='200')
+    replacement='23700000-0000-4000-8000-000000000003'; wid=str(uuidlib.uuid4())
+    status,change=call(url,'/merchant/wallet-changes','POST',
+      {'requestId':wid,'provider':'synthetic-a','walletReference':replacement},token(a[1]))
+    proof={'requestId':wid,'provider':'synthetic-a','walletReference':replacement,'ownerSubject':a[0],
+      'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    check('wallet replacement approved after payout capture',status==200 and
+      call(provider_url,'/admin/ownership','POST',proof,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      call(url,'/operator/merchant-wallet-changes/'+wid+'/review','POST',{'decision':'approve','reason':'تم التحقق'},token(reviewer[1]))[0]==200)
+    check('stale payout destination rejected',payout_request(payout_command(1,0),a[1])[0]==409)
+    check('provider pending retains reservation and captured destination',
+      payout_reconcile(fid)[1]['status']=='approved' and held()=='200' and
+      call(provider_url,'/payouts/'+fid,headers={'Authorization':'Bearer '+provider_payout})[1]['walletReference']==wallet)
+    result={'provider':'synthetic-a','reference':fid,'walletReference':wallet,'ownerSubject':a[0],
+      'amountMinor':200,'currency':'YER','status':'failed'}
+    check('confirmed failure releases once and replays',
+      call(provider_url,'/admin/payouts','POST',result,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      payout_reconcile(fid)[1]['status']=='failed' and payout_reconcile(fid)[1]['status']=='failed' and
+      available()=='99700' and held()=='0')
+    stage='Merchant payout concurrent reservation'
+    commands=[payout_command(80000,1) for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:payout_request(command,a[1]),commands))
+    check('concurrent payouts cannot reserve more than available',sorted(st for st,_ in results)==[200,409] and
+      available()=='19700' and held()=='80000')
+    winner=commands[next(i for i,(st,_) in enumerate(results) if st==200)]['requestId']
+    check('rejection releases the concurrent reservation',payout_review(winner,'reject')[1]['status']=='rejected' and
+      available()=='99700' and held()=='0')
+    check('payout journals are balanced and have one hold per request',
+      sql("SELECT count(*) FROM (SELECT j.id FROM finance.journal_entries j JOIN finance.postings p ON p.entry_id=j.id WHERE j.reference_type IN ('payout_hold','payout_release','payout_settle') GROUP BY j.id HAVING sum(p.amount_minor)<>0 OR count(*)<>2) bad")=='0' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payouts WHERE merchant_id=101")== '4')
     return
    if mode=='merchant-wallet-ownership':
     stage='synthetic Merchant wallet ownership fixtures'

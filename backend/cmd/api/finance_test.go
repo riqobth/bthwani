@@ -21,6 +21,10 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 		{"credit", a.ReconcileSyntheticTopup, "/operator/wallets/reconcile"},
 		{"request wallet change", a.RequestSyntheticWalletChange, "/me/wallet-changes"},
 		{"review queue", a.ListOperatorSyntheticWalletChanges, "/operator/wallet-changes"},
+		{"request Merchant payout", a.RequestMerchantSyntheticPayout, "/merchant/payouts"},
+		{"Merchant payouts", a.ListMerchantSyntheticPayouts, "/merchant/payouts"},
+		{"Merchant payout destinations", a.ListMerchantSyntheticPayoutDestinations, "/merchant/payout-destinations"},
+		{"Operator payouts", a.ListOperatorSyntheticPayouts, "/operator/payouts"},
 		{"request Merchant wallet change", a.RequestMerchantSyntheticWalletChange, "/merchant/wallet-changes"},
 		{"Merchant wallet changes", a.ListMerchantSyntheticWalletChanges, "/merchant/wallet-changes"},
 		{"Merchant review queue", a.ListOperatorMerchantSyntheticWalletChanges, "/operator/merchant-wallet-changes"},
@@ -41,6 +45,7 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 	for _, call := range []func(http.ResponseWriter, *http.Request, uuid.UUID){
 		a.GetMerchantSyntheticWalletChange, a.GetOperatorMerchantSyntheticWalletChange, a.ReviewMerchantSyntheticWalletChange,
 		a.GetCaptainSyntheticWalletChange, a.GetOperatorCaptainSyntheticWalletChange, a.ReviewCaptainSyntheticWalletChange,
+		a.GetMerchantSyntheticPayout, a.GetOperatorSyntheticPayout, a.ReviewSyntheticPayout, a.ReconcileSyntheticPayout, a.CancelMerchantSyntheticPayout,
 	} {
 		w := httptest.NewRecorder()
 		call(w, httptest.NewRequest(http.MethodGet, "/merchant/wallet-changes", nil), uuid.New())

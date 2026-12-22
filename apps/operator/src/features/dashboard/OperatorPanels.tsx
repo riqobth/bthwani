@@ -25,6 +25,7 @@ const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPan
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.PayoutReviewPanel })));
 const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
@@ -69,6 +70,7 @@ export const sectionDescriptions: Record<string,string> = {
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
+  "payouts":"راجع طلبات سحب مستحقات التجار وطابق نتائج التحويل.",
   "wallet-changes":"راجع طلبات تغيير محافظ العملاء بعد التحقق من الملكية.",
   "merchant-wallet-changes":"راجع طلبات تغيير محافظ التجار بعد التحقق من الملكية.",
   "captain-wallet-changes":"راجع طلبات تغيير محافظ الكباتن بعد التحقق من الملكية.",
@@ -167,6 +169,11 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "payouts",
+            label: "سحب المستحقات",
+            children: <PayoutReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "wallet-changes",

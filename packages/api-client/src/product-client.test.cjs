@@ -3762,3 +3762,44 @@ test('Captain wallet changes use Captain routes and validate review receipts',as
   assert.equal(noCalls.length,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('Merchant payouts bind consent to the destination version and validate recovery receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const destination={provider:'synthetic-a',walletReference,bindingVersion:0};
+ const input={requestId,provider:'synthetic-a',currency:'YER',amountMinor:1250,bindingVersion:0};
+ const pending={...input,merchantId:12,personId:5,walletReference,status:'pending',reason:'',holdEntryId:31,settlementEntryId:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',reviewedAt:'2026-12-22T03:00:00Z'};
+ const confirmed={...approved,status:'confirmed',settlementEntryId:32};
+ try{
+  fixture([destination]);assert.deepEqual(await api.merchantPayoutDestinations(s),[destination]);
+  fixture([destination,destination]);await assert.rejects(api.merchantPayoutDestinations(s),rejected(503));
+  const calls=fixture(pending);assert.deepEqual(await api.requestMerchantPayout(s,input),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/merchant/payouts');
+  assert.deepEqual(await calls[0].json(),input);
+  fixture({...pending,bindingVersion:1});await assert.rejects(api.requestMerchantPayout(s,input),rejected(503));
+  fixture(pending);assert.deepEqual(await api.merchantPayout(s,requestId),pending);
+  const cancellationCalls=fixture({requestId,cancelled:true});
+  assert.deepEqual(await api.cancelMerchantPayout(s,requestId),{requestId,cancelled:true});
+  assert.equal(new URL(cancellationCalls[0].url).pathname,`/merchant/payouts/${requestId}/cancel`);
+  fixture({requestId,cancelled:false});assert.deepEqual(await api.cancelMerchantPayout(s,requestId),{requestId,cancelled:false});
+  fixture({requestId:walletReference,cancelled:true});await assert.rejects(api.cancelMerchantPayout(s,requestId),rejected(503));
+
+  fixture([pending]);assert.deepEqual(await api.merchantPayouts(s),[pending]);
+  fixture([pending,{...pending,requestId:walletReference,merchantId:13}]);
+  await assert.rejects(api.merchantPayouts(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.operatorPayouts(s),[approved]);
+  fixture(approved);assert.deepEqual(await api.operatorPayout(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewPayout(s,requestId,{decision:'approve',reason:'تم التحقق'}),approved);
+  fixture(confirmed);assert.deepEqual(await api.reconcilePayout(s,requestId),confirmed);
+  for(const bad of [{...confirmed,settlementEntryId:null},{...confirmed,holdEntryId:0},{...confirmed,extra:true},
+   {...confirmed,reviewedAt:'invalid'},{...confirmed,status:['confirmed']},{...confirmed,requestId:walletReference}]){
+   fixture(bad);await assert.rejects(api.operatorPayout(s,requestId),rejected(503));
+  }
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestMerchantPayout(s,{...input,bindingVersion:-1}),rejected(400));
+  await assert.rejects(api.reviewPayout(s,requestId,{decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});

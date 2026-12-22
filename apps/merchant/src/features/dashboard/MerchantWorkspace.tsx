@@ -18,6 +18,7 @@ import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
+import {MerchantPayoutPanel} from '../agreements/MerchantPayoutPanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
@@ -200,7 +201,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[]);
  const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
  const [securityOpen,setSecurityOpen]=useState(false);
- const [walletScope,setWalletScope]=useState<{client:ReturnType<typeof merchantClient>;session:Session;scope:string}>();
+ const [walletScope,setWalletScope]=useState<{client:ReturnType<typeof merchantClient>;session:Session;scope:string;view:'wallet'|'payout'}>();
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
  const autoSelected=useRef<string|null>(null);
  const preferredStore=useRef<number|null>(null);
@@ -445,18 +446,19 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
- async function openWallet(){
+ async function openWallet(view:'wallet'|'payout'='wallet'){
   if(!client||!session||busy)return;
   try{
    let scope=client.context(session);
    if(!scope){await client.list(session);scope=client.context(session)}
    if(!scope)throw new Error('Merchant account scope unavailable');
-   setWalletScope({client,session,scope});
+   setWalletScope({client,session,scope,view});
   }catch(cause){setError(explain(cause))}
  }
  const header=session&&!logoutPending?<MerchantHeader wide={wide} stores={stores} selected={selected} busy={busy}
   onSelect={id=>{setWalletScope(undefined);switchStore(id)}} onManage={()=>{setWalletScope(undefined);switchStore(0)}} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
   onWallet={account?.merchantState==='active'&&client?()=>void openWallet():undefined}
+  onPayout={account?.merchantState==='active'&&client?()=>void openWallet('payout'):undefined}
   scheme={scheme} onAppearance={()=>setAppearance(scheme==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
@@ -493,8 +495,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Stack {...(wide?{flex:1}:{})} gap="lg">
        {header}
        {account.merchantState==='active'&&client&&session&&walletScope?.client===client&&walletScope.session===session?<Stack gap="md">
-        <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>إغلاق تغيير المحفظة</Button>
-        <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>
+        <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>{walletScope.view==='wallet'?'إغلاق تغيير المحفظة':'إغلاق السحب'}</Button>
+        {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{

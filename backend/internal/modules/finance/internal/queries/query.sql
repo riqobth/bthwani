@@ -176,3 +176,37 @@ SELECT finance.operator_captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,
 SELECT finance.review_captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
  sqlc.arg(decision)::text,sqlc.arg(reason)::text,sqlc.narg(proof_id)::uuid,sqlc.narg(proof_subject)::uuid,
  sqlc.narg(proof_provider)::text,sqlc.narg(proof_wallet)::uuid,sqlc.narg(proof_expires)::timestamptz)::jsonb AS receipt;
+
+-- name: RequestMerchantSyntheticPayout :one
+SELECT finance.request_merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(binding_version)::bigint)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayout :one
+SELECT finance.merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayouts :one
+SELECT finance.merchant_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorSyntheticPayout :one
+SELECT finance.operator_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ListSyntheticPayouts :one
+SELECT finance.list_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ReviewSyntheticPayout :one
+SELECT finance.review_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: SyntheticPayoutDispatch :one
+SELECT finance.synthetic_payout_dispatch(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS dispatch;
+
+-- name: ApplySyntheticPayoutResult :one
+SELECT finance.apply_synthetic_payout_result(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid,sqlc.arg(owner_subject)::uuid,
+ sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(status)::text)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayoutDestinations :one
+SELECT finance.merchant_synthetic_payout_destinations(sqlc.arg(subject)::uuid)::jsonb AS destinations;
+
+-- name: CancelMerchantSyntheticPayout :one
+SELECT finance.cancel_merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
