@@ -7,6 +7,8 @@ const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 
 let phase='startup';
+const partial=process.argv.includes('--partial');
+const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
 (async()=>{
  const [origins,customer,merchant,operator,order,storeName,item]=JSON.parse(readFileSync(0,'utf8'));
  for(const role of ['customer','merchant','operator'])
@@ -31,8 +33,12 @@ let phase='startup';
   await row.getByRole('button',{name:'مراجعة الاسترداد',exact:true}).click();
   await op.getByText('مصدر الاسترداد من رصيد التاجر',{exact:true}).waitFor();
   await op.getByText('مصدر الاسترداد من إيراد المنصة',{exact:true}).waitFor();
+  if(partial){
+   await op.getByText('الكمية المفحوصة للإرجاع',{exact:true}).waitFor();
+   await op.getByText('1 من 2',{exact:true}).waitFor();
+  }
   let writes=0;
-  const endpoint=`/operator/orders/${order.id}/items/${item}/synthetic-refund`;
+  const endpoint=`/operator/orders/${order.id}/items/${item}/${refundPath}`;
   await op.route(url=>url.pathname===endpoint,async route=>{
    if(route.request().method()!=='PUT'){await route.continue();return;}
    writes++;
@@ -41,6 +47,7 @@ let phase='startup';
    await route.abort('failed');
   });
   await op.getByRole('button',{name:'مراجعة وتأكيد الاسترداد',exact:true}).click();
+  if(partial)await op.getByText('أؤكد التحقق من الكمية المرتجعة ومن مصادر التمويل والمبلغ الموضّح.',{exact:true}).waitFor();
   await op.getByRole('button',{name:'تأكيد تسجيل الاسترداد',exact:true}).click();
   await op.getByText('تم التحقق من الاسترداد المسجّل دون تكرار الإجراء.',{exact:true}).waitFor();
   assert.equal(writes,1);
@@ -49,7 +56,7 @@ let phase='startup';
   const buyer=await open('customer',customer,'/?order='+order.id);
   await buyer.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).waitFor();
   await buyer.getByText('مسجّل',{exact:true}).waitFor();
-  await buyer.route(url=>url.pathname===`/customer/orders/${order.id}/items/${item}/synthetic-refund`,
+  await buyer.route(url=>url.pathname===`/customer/orders/${order.id}/items/${item}/${refundPath}`,
    route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
   await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).click();
   await buyer.getByText('تعذّر قراءة سجل الاسترداد.',{exact:true}).waitFor();

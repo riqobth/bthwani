@@ -300,6 +300,24 @@ func (q *Queries) CustomerInspectedWalletRefund(ctx context.Context, arg Custome
 	return receipt, err
 }
 
+const customerPartialInspectedWalletRefund = `-- name: CustomerPartialInspectedWalletRefund :one
+SELECT finance.customer_partial_inspected_wallet_refund($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS receipt
+`
+
+type CustomerPartialInspectedWalletRefundParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetItem  int64
+}
+
+func (q *Queries) CustomerPartialInspectedWalletRefund(ctx context.Context, arg CustomerPartialInspectedWalletRefundParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerPartialInspectedWalletRefund, arg.Subject, arg.TargetOrder, arg.TargetItem)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const customerSyntheticTopup = `-- name: CustomerSyntheticTopup :one
 SELECT finance.customer_synthetic_topup($1::uuid,$2::text,
  $3::uuid)::jsonb AS receipt
@@ -789,6 +807,24 @@ func (q *Queries) MerchantInspectedWalletRefund(ctx context.Context, arg Merchan
 	return receipt, err
 }
 
+const merchantPartialInspectedWalletRefund = `-- name: MerchantPartialInspectedWalletRefund :one
+SELECT finance.merchant_partial_inspected_wallet_refund($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS receipt
+`
+
+type MerchantPartialInspectedWalletRefundParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetItem  int64
+}
+
+func (q *Queries) MerchantPartialInspectedWalletRefund(ctx context.Context, arg MerchantPartialInspectedWalletRefundParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantPartialInspectedWalletRefund, arg.Subject, arg.TargetOrder, arg.TargetItem)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const merchantSyntheticPayout = `-- name: MerchantSyntheticPayout :one
 SELECT finance.merchant_synthetic_payout($1::uuid,$2::uuid)::jsonb AS receipt
 `
@@ -1035,6 +1071,24 @@ func (q *Queries) ReadOrderSettlement(ctx context.Context, arg ReadOrderSettleme
 	return receipt, err
 }
 
+const readPartialInspectedWalletRefund = `-- name: ReadPartialInspectedWalletRefund :one
+SELECT finance.read_partial_inspected_wallet_refund($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS receipt
+`
+
+type ReadPartialInspectedWalletRefundParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetItem  int64
+}
+
+func (q *Queries) ReadPartialInspectedWalletRefund(ctx context.Context, arg ReadPartialInspectedWalletRefundParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readPartialInspectedWalletRefund, arg.Subject, arg.TargetOrder, arg.TargetItem)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const readReturnPaymentEvidence = `-- name: ReadReturnPaymentEvidence :one
 SELECT finance.read_return_payment_evidence_page($1::uuid,
  $2::bigint,$3::bigint,$4::boolean)::jsonb AS page
@@ -1129,6 +1183,35 @@ type RefundInspectedWalletOrderParams struct {
 
 func (q *Queries) RefundInspectedWalletOrder(ctx context.Context, arg RefundInspectedWalletOrderParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, refundInspectedWalletOrder,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.RequestKey,
+		arg.ExpectedVersion,
+		arg.Reason,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const refundPartialInspectedWalletOrder = `-- name: RefundPartialInspectedWalletOrder :one
+SELECT finance.refund_partial_inspected_wallet_order($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,
+ $6::text)::jsonb AS receipt
+`
+
+type RefundPartialInspectedWalletOrderParams struct {
+	Subject         pgtype.UUID
+	TargetOrder     int64
+	TargetItem      int64
+	RequestKey      pgtype.UUID
+	ExpectedVersion string
+	Reason          string
+}
+
+func (q *Queries) RefundPartialInspectedWalletOrder(ctx context.Context, arg RefundPartialInspectedWalletOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, refundPartialInspectedWalletOrder,
 		arg.Subject,
 		arg.TargetOrder,
 		arg.TargetItem,

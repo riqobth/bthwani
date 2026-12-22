@@ -126,6 +126,32 @@ try:
         check("domain ownership upgrade preserves function identity, ACLs and execution settings",sql(function_metadata)==before_functions)
         check("no obsolete schema or function body reference remains",sql("SELECT NOT EXISTS(SELECT FROM pg_namespace WHERE nspname='scope_probe') AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('identity','merchants','operators','catalog','commerce','finance','fulfillment') AND p.prosrc LIKE '%scope_probe.%')")=="t")
         check("runtime direct write restrictions preserved",all(sql("SELECT NOT has_table_privilege('scope_runtime','"+t+"','INSERT,UPDATE,DELETE')")=="t" for t in new_tables))
+        result=finish(start(migrations,217))
+        if result[0]: print("Partial refund migration diagnostic",result[2][-2000:],flush=True)
+        check("v217 installs proportional inspected wallet refunds",result[0]==0 and version()=="217")
+        with (SOURCE.parent/"tests/partial_inspected_wallet_refund.sql").open() as fixture:
+            partial=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if partial.returncode: print("Partial refund fixture:",partial.stderr[-2500:],flush=True)
+        check("Partial refunds preserve quantity, authorization and original ledger shares",partial.returncode==0)
+        with (SOURCE.parent/"tests/partial_inspected_wallet_refund.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","partial_refund_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Partial refund concurrency fixture:",setup.stderr[-2500:],flush=True)
+        check("Partial refund concurrency fixture committed",setup.returncode==0)
+        partial_item=sql("SELECT item_id FROM commerce.order_items WHERE order_id=19995011")
+        partial_version=sql(f"SELECT finance.read_partial_inspected_wallet_refund('19995001-0000-4000-8000-000000000001',19995011,{partial_item})->>'evidenceVersion'")
+        partial_call=f"SELECT finance.refund_partial_inspected_wallet_order('19995001-0000-4000-8000-000000000001',19995011,{partial_item},'25000000-0000-4000-8000-000000000001','{partial_version}','partial_return_verified');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+partial_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+partial_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%refund_partial_inspected_wallet_order%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent partial refund retries share one durable posting",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM finance.partial_inspected_wallet_refunds WHERE order_id=19995011")=="1" and
+              sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='partial_order_refund:19995011'")=="1")
+        conflict=partial_call.replace("25000000-0000-4000-8000-000000000001","25000000-0000-4000-8000-000000000002")
+        check("Conflicting partial refund cannot duplicate posting",sql(conflict)=="409")
+
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_release.sql").open() as fixture:

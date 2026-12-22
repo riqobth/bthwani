@@ -17,6 +17,7 @@ import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { partialInspectedWalletRefundOperations } from "./operations/partial-inspected-wallet-refund";
 import { inspectedWalletRefundOperations } from "./operations/inspected-wallet-refund";
 import { captainPayoutOperations } from "./operations/captain-payouts";
 import { captainEarningsOperations } from "./operations/captain-earnings";
@@ -105,6 +106,7 @@ export function productClient(
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
     ...inspectedWalletRefundOperations(context),
+    ...partialInspectedWalletRefundOperations(context),
     ...fleetOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
@@ -134,3 +136,5 @@ export {validRejectionInput} from './operations/inventory';
 export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";
 
 export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, InspectedWalletRefundInput, InspectedWalletRefundReadback, InspectedWalletRefund } from "./operations/inspected-wallet-refund";
+
+export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./operations/partial-inspected-wallet-refund";

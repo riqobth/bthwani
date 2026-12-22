@@ -291,3 +291,20 @@ SELECT finance.customer_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg
 -- name: MerchantInspectedWalletRefund :one
 SELECT finance.merchant_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: ReadPartialInspectedWalletRefund :one
+SELECT finance.read_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: RefundPartialInspectedWalletOrder :one
+SELECT finance.refund_partial_inspected_wallet_order(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::text,
+ sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CustomerPartialInspectedWalletRefund :one
+SELECT finance.customer_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: MerchantPartialInspectedWalletRefund :one
+SELECT finance.merchant_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;

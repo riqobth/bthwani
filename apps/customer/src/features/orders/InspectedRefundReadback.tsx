@@ -8,7 +8,8 @@ type Receipt=Awaited<ReturnType<Client['customerInspectedWalletRefund']>>;
 export function InspectedRefundReadback({client,session,order}:{client:Client;session:Session;order:Order}){
  const item=order.items.length===1?order.items[0]:undefined;
  const returned=item&&order.returnedItems?.find(row=>row.itemId===item.itemId);
- const eligible=!!item&&!!returned?.inspectedAt&&returned.quantity===item.quantity;
+ const eligible=!!item&&!!returned?.inspectedAt&&returned.quantity>0&&returned.quantity<=item.quantity;
+ const partial=!!item&&!!returned&&returned.quantity<item.quantity;
  const [receipt,setReceipt]=useState<Receipt>();
  const [failed,setFailed]=useState(false),[loading,setLoading]=useState(false);
  const generation=useRef(0);
@@ -18,19 +19,20 @@ export function InspectedRefundReadback({client,session,order}:{client:Client;se
   const current=++generation.current;
   setLoading(true);setFailed(false);setReceipt(undefined);
   try{
-   const next=await client.customerInspectedWalletRefund(session,order.id,itemId);
+   const next=partial?await client.customerPartialInspectedWalletRefund(session,order.id,itemId):
+    await client.customerInspectedWalletRefund(session,order.id,itemId);
    if(current===generation.current)setReceipt(next);
   }catch(error){
    if(current===generation.current&&!(error instanceof ServiceError&&error.status===404))setFailed(true);
   }finally{if(current===generation.current)setLoading(false);}
- },[client,session,order.id,itemId,eligible]);
+ },[client,session,order.id,itemId,eligible,partial]);
  useEffect(()=>{void load();return ()=>{generation.current++;};},[load]);
  if(!eligible)return null;
  return <Stack gap="xs">
   <Body emphasis="strong">الاسترداد إلى الرصيد الداخلي</Body>
   {loading?<Body role="status">جارٍ قراءة سجل الاسترداد…</Body>:
    receipt?<><Badge tone="success">مسجّل</Badge>
-    <Body>{item?.title} · الكمية {item?.quantity}</Body>
+    <Body>{item?.title} · الكمية المرتجعة {returned?.quantity} من {item?.quantity}</Body>
     <Body>المبلغ {formatMoney(receipt.amountMinor,receipt.currency)}</Body>
     <Body color="muted">مرجع القيد {receipt.refundEntryId}</Body>
     <Body color="muted">قيد داخلي تجريبي دون تحويل خارجي.</Body>

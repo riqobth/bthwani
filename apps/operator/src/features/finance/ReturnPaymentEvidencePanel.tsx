@@ -114,6 +114,8 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
    {refundRow?<Modal open footer={null} title="مراجعة الاسترداد" closable={false} keyboard={false} mask={{closable:false}}>
     <InspectedWalletRefundPanel key={`${refundRow.orderId}:${refundRow.itemId}`} client={client} session={session}
     orderId={refundRow.orderId} itemId={refundRow.itemId} title={refundRow.title} onUnauthorized={onUnauthorized}
+    partial={refundRow.returnedQuantity<refundRow.soldQuantity} soldQuantity={refundRow.soldQuantity}
+    returnedQuantity={refundRow.returnedQuantity}
     onForbidden={onForbidden} onClose={()=>setRefundRow(undefined)}/>
    </Modal>:null}
   </Space>
