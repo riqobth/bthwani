@@ -6,14 +6,18 @@ type Client=ReturnType<typeof productClient>;
 type Receipt=Awaited<ReturnType<Client['customerInspectedWalletRefund']>>;
 
 export function InspectedRefundReadback({client,session,order}:{client:Client;session:Session;order:Order}){
- const item=order.items.length===1?order.items[0]:undefined;
- const returned=item&&order.returnedItems?.find(row=>row.itemId===item.itemId);
- const eligible=!!item&&!!returned?.inspectedAt&&returned.quantity>0&&returned.quantity<=item.quantity;
- const partial=!!item&&!!returned&&returned.quantity<item.quantity;
+ return <Stack gap="xs">{order.items.map(item=><ItemRefundReadback key={item.itemId}
+  client={client} session={session} order={order} item={item}/>)}</Stack>;
+}
+
+function ItemRefundReadback({client,session,order,item}:{client:Client;session:Session;order:Order;item:Order['items'][number]}){
+ const returned=order.returnedItems?.find(row=>row.itemId===item.itemId);
+ const eligible=!!returned?.inspectedAt&&returned.quantity>0&&returned.quantity<=item.quantity;
+ const partial=!!returned&&(returned.quantity<item.quantity||item.lineTotalMinor<order.totalMinor);
  const [receipt,setReceipt]=useState<Receipt>();
  const [failed,setFailed]=useState(false),[loading,setLoading]=useState(false);
  const generation=useRef(0);
- const itemId=item?.itemId;
+ const itemId=item.itemId;
  const load=useCallback(async()=>{
   if(!eligible||itemId===undefined)return;
   const current=++generation.current;

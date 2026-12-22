@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -162,7 +162,7 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ('214',) if focused_journeys==['captain-payout'] and primary_mode is None else ('216',) if focused_journeys==['partial-inspected-refund'] and primary_mode is None else ('215',) if focused_journeys==['inspected-refund'] and primary_mode is None else ()
+ target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ('214',) if focused_journeys==['captain-payout'] and primary_mode is None else ('217',) if focused_journeys==['multiline-inspected-refund'] and primary_mode is None else ('216',) if focused_journeys==['partial-inspected-refund'] and primary_mode is None else ('215',) if focused_journeys==['inspected-refund'] and primary_mode is None else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='synthetic payment provider'
@@ -267,7 +267,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -590,7 +590,7 @@ try:
    global active_mode,stage
    active_mode=mode
    stage='focused delivery/address setup'
-   if mode in ('inspected-refund','partial-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
+   if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    if mode=='account-recovery':
@@ -828,18 +828,25 @@ try:
      check('old browser password rejected',verify_password(b,new)[0] in (400,401))
     return
 
-   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund'):
+   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
-    if mode in ('inspected-refund','partial-inspected-refund'):
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
      sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
        VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
        INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
        INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
        INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
        SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
+    multi=mode=='multiline-inspected-refund'
+    extra_item=None
+    if multi:
+     status,extra=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),'title':'صنف إضافي','unit':'قطعة','priceMinor':125,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+     assert status==200
+     extra_item=extra['id']
     req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
          'items':[{'itemId':f_item['id'],'quantity':2}]}
+    if multi:req['items'].append({'itemId':extra_item,'quantity':1})
     st,order=call(url,'/orders','POST',req,token(b[1]))
     assert st==200
     order_id=order['id']
@@ -855,7 +862,7 @@ try:
      check('incomplete orders cannot receive Store ratings',
       get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
 
-    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
+    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
     assert credit_fixture(credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
     for action in ('accept','mark_ready','complete'):
@@ -920,14 +927,14 @@ try:
        (SELECT jsonb_agg(to_jsonb(r) ORDER BY stock_id,order_id) FROM inventory.reservations r)))""")
     return_path=store_orders+f"/{order_id}/returns/{f_item['id']}"
     def record_return(body,who=a,path=return_path):return call(url,path,'PUT',body,token(who[1]))
-    if mode in ('inspected-refund','partial-inspected-refund'):
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
      stage='synthetic inspected refund'
      evidence='/operator/returns/payment-evidence'
      assert create(b)[0]==200 and acknowledge(a)[0]==200
      assert record_return({'action':'receive','quantity':1 if mode=='partial-inspected-refund' else 2})[0]==200
      assert record_return({'action':'inspect','condition':'apparently_intact'})[0]==200
      assert call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))[0]==200
-     if focused_journeys in (['inspected-refund'],['partial-inspected-refund']) and primary_mode is None:
+     if focused_journeys in (['inspected-refund'],['partial-inspected-refund'],['multiline-inspected-refund']) and primary_mode is None:
       before=sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')
       check('refund migration upgrades settled historical orders',migrate().returncode==0 and version()==str(latest) and
        sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')==before)
@@ -937,8 +944,8 @@ try:
      item=f_item['id']
      att_path=f'/operator/returns/{order_id}/items/{item}/evidence-attestation'
      attest=lambda v:call(url,att_path,'PUT',{'version':v},token(c[1]))
-     partial=mode=='partial-inspected-refund'
-     check('settled inspected order is available',current['paymentState']=='settled' and (current['returnedQuantity']<current['soldQuantity'] if partial else current['returnedQuantity']==current['soldQuantity']))
+     partial=mode in ('partial-inspected-refund','multiline-inspected-refund')
+     check('settled inspected order is available',current['paymentState']=='settled' and (current['returnedQuantity']<current['soldQuantity'] if partial and not multi else current['returnedQuantity']==current['soldQuantity']))
      assert attest(attestation_version)[0]==200
      suffix='synthetic-partial-refund' if partial else 'synthetic-refund'
      op_path=f'/operator/orders/{order_id}/items/{item}/{suffix}'
@@ -996,18 +1003,19 @@ try:
      check('refund receipt and exact replay survive API restart',
        get(op_path,c[1])==receipt and refund(contenders[winner])==receipt and
        get(customer_path,b[1])[1]['refundEntryId']==receipt[1]['refundEntryId'])
-     if os.environ.get('BTHWANI_POSTMAN') and not partial:
+     if os.environ.get('BTHWANI_POSTMAN') and (not partial or multi):
       sys.path.insert(0,str(TEST))
       from postman_evidence import run_collection
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
-       JOURNEYS/'contract/inspected-refund',P/'contracts/http/openapi.json',
+       JOURNEYS/('contract/multiline-inspected-refund' if multi else 'contract/inspected-refund'),P/'contracts/http/openapi.json',
        {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenMerchant':a[1],
         'orderId':order_id,'itemId':item,'requestId':contenders[winner]['requestId'],'version':refund_version},check)
      if os.environ.get('BTHWANI_BROWSER')=='1':
-      credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':500,'currency':'YER'}
+      credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
       assert credit_fixture(credit,token(c[1]))[0]==200
       request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
        'items':[{'itemId':item,'quantity':2}]}
+      if multi:request['items'].append({'itemId':extra_item,'quantity':1})
       status,browser_order=call(url,'/orders','POST',request,token(b[1]))
       assert status==200
       bid=browser_order['id']
@@ -1019,16 +1027,23 @@ try:
       assert call(url,bpath+'/after-delivery-review','PUT',{'reason':'damaged_item'},token(b[1]))[0]==200
       assert call(url,store_orders+f'/{bid}/after-delivery-review','PUT',{'action':'acknowledge'},token(a[1]))[0]==200
       breturn=store_orders+f'/{bid}/returns/{item}'
-      assert call(url,breturn,'PUT',{'action':'receive','quantity':1 if partial else 2},token(a[1]))[0]==200
+      assert call(url,breturn,'PUT',{'action':'receive','quantity':1 if partial and not multi else 2},token(a[1]))[0]==200
       assert call(url,breturn,'PUT',{'action':'inspect','condition':'apparently_intact'},token(a[1]))[0]==200
       assert call(url,f'/operator/orders/{bid}/settle','POST',None,token(c[1]))[0]==200
       page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
       reviewed=next(row for row in page if row['orderId']==bid)['attestation']['version']
       assert call(url,f'/operator/returns/{bid}/items/{item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/inspected-refund-browser.cjs',*(['--partial'] if partial else [])],
-       input=json.dumps([role_origins,b[2:],a[2:],c[2:],{'id':bid},'متجر سريع',item]),text=True,timeout=160,check=True)
+      if multi:
+       extra_return=store_orders+f'/{bid}/returns/{extra_item}'
+       assert call(url,extra_return,'PUT',{'action':'receive','quantity':1},token(a[1]))[0]==200
+       assert call(url,extra_return,'PUT',{'action':'inspect','condition':'apparently_intact'},token(a[1]))[0]==200
+       page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
+       reviewed=next(row for row in page if row['orderId']==bid and row['itemId']==extra_item)['attestation']['version']
+       assert call(url,f'/operator/returns/{bid}/items/{extra_item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/inspected-refund-browser.cjs',*(['--partial'] if partial else []),*(['--multiline'] if multi else [])],
+       input=json.dumps([role_origins,b[2:],a[2:],c[2:],{'id':bid},'متجر سريع',item,extra_item]),text=True,timeout=160,check=True)
       check('Browser confirmation recovery and role readback record one refund',
-       sql(f"SELECT count(*) FROM finance.{'partial_inspected_wallet_refunds' if partial else 'inspected_wallet_refunds'} WHERE order_id={bid}")=='1')
+       sql(f"SELECT count(*) FROM finance.{'partial_inspected_wallet_refunds' if partial else 'inspected_wallet_refunds'} WHERE order_id={bid}")==('2' if multi else '1'))
      sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
      check('revoked Operator cannot replay or read',refund(contenders[winner])[0]==403 and get(op_path,c[1])[0]==403)
      return

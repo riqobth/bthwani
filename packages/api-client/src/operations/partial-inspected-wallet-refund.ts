@@ -14,7 +14,7 @@ export type PartialInspectedWalletRefund=PartialInspectedWalletRefundPreview|Par
 const bad=():never=>{throw new ServiceError(503)};
 const object=(v:unknown):v is Record<string,unknown>=>record(v)&&!Array.isArray(v);
 function quantities(v:Record<string,unknown>){
- return storeId(v.soldQuantity)&&storeId(v.returnedQuantity)&&v.returnedQuantity<v.soldQuantity;
+ return storeId(v.soldQuantity)&&storeId(v.returnedQuantity)&&v.returnedQuantity<=v.soldQuantity;
 }
 export function validPartialInspectedWalletRefundInput(v:unknown):v is PartialInspectedWalletRefundInput{
  return object(v)&&Object.keys(v).length===3&&isNonNilUuid(v.requestId)&&v.requestId===v.requestId.toLowerCase()&&
