@@ -25880,6 +25880,8 @@ export interface operations {
                     outputItemId: number;
                     bundles: number;
                     outputLotCode?: string;
+                    /** Format: uuid */
+                    branchId?: string;
                 };
             };
         };
@@ -25928,6 +25930,8 @@ export interface operations {
                                 quantity: number;
                             }[];
                         };
+                        /** Format: uuid */
+                        branchId?: string;
                     };
                 };
             };
@@ -26031,6 +26035,8 @@ export interface operations {
                                 quantity: number;
                             }[];
                         };
+                        /** Format: uuid */
+                        branchId?: string;
                     };
                 };
             };

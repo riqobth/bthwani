@@ -1,6 +1,6 @@
 import {useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
-import {parseIntegerInput,ServiceError,validBundleAssemblyInput,validDraftText,type BundleAssemblyInput,type BundleAssemblyReceipt,type BundleRecipe,type CatalogItem} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,validBundleAssemblyInput,validDraftText,type BundleAssemblyInput,type BundleAssemblyReceipt,type BundleRecipe,type CatalogItem,type StoreBranch} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {createCommandSlot} from '../command-slot';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -33,6 +33,17 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
  const [output,setOutput]=useState<number|null>(null);
  const [raw,setRaw]=useState('1');
  const [lotCode,setLotCode]=useState('');
+ const [branches,setBranches]=useState<StoreBranch[]|null>(null);
+ const [branch,setBranch]=useState<string>();
+ const [loadingBranches,setLoadingBranches]=useState(false);
+ const [branchError,setBranchError]=useState(false);
+ async function loadBranches(){
+  setLoadingBranches(true);setBranchError(false);
+  try{setBranches(await access.client.storeBranches(access.session,access.storeId))}
+  catch{setBranchError(true);setBranches(null)}
+  finally{setLoadingBranches(false)}
+ }
+ const branchName=branches?.find(b=>b.id===branch&&b.enabled)?.name;
  const [query,setQuery]=useState('');
  const [confirm,setConfirm]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -48,15 +59,15 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
   if(lock.current||!slot||pending==='unavailable'||!access.active)return;
   let command=pending;
   if(!command){
-   if(!recipe||!output||!bundles||!confirm||!codeValid||!supportsMerchantRequestId())return;
-   command={requestId:merchantRequestId(),recipeId:recipe.id,outputItemId:output,bundles,...(code?{outputLotCode:code}:{})};
+   if(!recipe||!output||!bundles||!confirm||!codeValid||(branch&&!branchName)||!supportsMerchantRequestId())return;
+   command={requestId:merchantRequestId(),recipeId:recipe.id,outputItemId:output,bundles,...(code?{outputLotCode:code}:{}),...(branch?{branchId:branch}:{})};
    if(!slot.write(command)){setMessage('تعذّر حفظ محاولة آمنة. لم يُرسل الطلب.');return}
    setPending(command);
   }
   lock.current=true;setBusy(true);setMessage('');
   try{
    const receipt=await access.client.assembleStoreBundle(access.session,access.storeId,command);
-   slot.remove(command.requestId);setPending(null);setConfirm(false);setOutput(null);setRaw('1');setLotCode('');
+   slot.remove(command.requestId);setPending(null);setConfirm(false);setOutput(null);setRaw('1');setLotCode('');setBranch(undefined);
    setTrace(receipt.lotTrace);
    setMessage('تم تأكيد التجميع · '+receipt.bundles+' حزمة.'+(receipt.lotTrace?' الدفعة '+receipt.lotTrace.output.code+' · الصلاحية '+receipt.lotTrace.output.expiresOn:''));
    try{await onChanged()}catch{setMessage('تم تأكيد التجميع. حدّث الكتالوج لعرض المخزون الحالي.')}
@@ -72,10 +83,15 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
   <ItemTitle>تجميع الحزمة المخزنة</ItemTitle>
   {pending==='unavailable'?<Banner tone="warning">تعذّر قراءة محاولة التجميع السابقة.</Banner>:null}
   {pending&&pending!=='unavailable'?<Stack gap="xs">
-   <Body>المسودة {pending.recipeId} · الناتج {pending.outputItemId} · العدد {pending.bundles}{pending.outputLotCode?' · الدفعة '+pending.outputLotCode:''}</Body>
+   <Body>المسودة {pending.recipeId} · الناتج {pending.outputItemId} · العدد {pending.bundles} · الموقع {pending.branchId??'المخزون المركزي'}{pending.outputLotCode?' · الدفعة '+pending.outputLotCode:''}</Body>
    <Button disabled={busy} onPress={()=>void submit()}>إعادة تأكيد التجميع</Button>
   </Stack>:recipe?<Stack gap="sm">
-   <Body>{recipe.name} · اختر عرضًا مستقلًا لاستلام الناتج في المخزون المركزي.</Body>
+   <Body>{recipe.name} · اختر موقع التجميع وعرضًا مستقلًا لاستلام الناتج.</Body>
+   <Button variant="secondary" selected={!branch} disabled={busy||confirm} onPress={()=>setBranch(undefined)}>المخزون المركزي</Button>
+   {branches?.filter(b=>b.enabled).map(b=><Button key={b.id} variant="secondary" selected={branch===b.id} disabled={busy||confirm}
+    onPress={()=>setBranch(b.id)}>{b.name}</Button>)}
+   {!branches?<Button variant="ghost" disabled={busy||confirm||loadingBranches} onPress={()=>void loadBranches()}>تحميل مواقع الفروع</Button>:null}
+   {branchError?<Banner tone="warning">تعذّر تحميل الفروع. يمكنك إعادة المحاولة أو التجميع في المخزون المركزي.</Banner>:null}
    <Field label="البحث عن عرض الناتج" value={query} disabled={busy||confirm} onChangeText={setQuery}/>
    {matches.slice(0,10).map(i=><Button key={i.id} variant="secondary" selected={output===i.id} disabled={busy||confirm}
     onPress={()=>setOutput(i.id)}>ناتج التجميع — {i.title} ({i.id})</Button>)}
@@ -85,9 +101,9 @@ export function BundleAssemblyControl({access,items,recipe,onClose,onChanged}:{a
    <Field label="رمز دفعة الناتج (اختياري للمكونات المتتبعة)" value={lotCode} disabled={busy||confirm} onChangeText={setLotCode}/>
    <Body color="muted">عند إدخال رمز جديد، تُستخدم دفعات المكونات المؤرخة الأقرب انتهاءً، وتُحفظ أقرب صلاحية للناتج.</Body>
    {bundles?<Body>{recipe.components.map(c=>(items.find(i=>i.id===c.itemId)?.title??String(c.itemId))+' × '+c.quantity*bundles).join(' · ')}</Body>:null}
-   {confirm?<Banner tone="warning">سيُخصم المخزون المبيّن وتُضاف {bundles} حزمة إلى عرض الناتج.{code?' دفعة الناتج '+code+'.':''}</Banner>:null}
+   {confirm?<Banner tone="warning">سيُخصم المخزون المبيّن وتُضاف {bundles} حزمة إلى عرض الناتج في {branchName??'المخزون المركزي'}.{code?' دفعة الناتج '+code+'.':''}</Banner>:null}
    {confirm?<Button disabled={busy||!!pending||!slot} onPress={()=>void submit()}>تأكيد تسجيل التجميع</Button>:
-    <Button disabled={!output||!bundles||!codeValid||busy||!!pending||!slot||!supportsMerchantRequestId()} onPress={()=>setConfirm(true)}>مراجعة التجميع</Button>}
+    <Button disabled={!output||!bundles||!codeValid||!!(branch&&!branchName)||busy||!!pending||!slot||!supportsMerchantRequestId()} onPress={()=>setConfirm(true)}>مراجعة التجميع</Button>}
    {confirm?<Button variant="ghost" onPress={()=>setConfirm(false)}>تعديل التجميع</Button>:null}
    <Button variant="ghost" disabled={busy} onPress={()=>{setConfirm(false);setOutput(null);onClose()}}>إغلاق التجميع</Button>
   </Stack>:null}

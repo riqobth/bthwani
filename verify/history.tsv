@@ -89,3 +89,14 @@ ts	id	event	commit	hash	note	result
 2026-12-22T20:28:05Z	replenishment-estimate	run	a113bc27	9ebdf76c605c71f0	exit 0, 0.2 s	holds
 2026-12-22T20:28:11Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
 2026-12-22T20:28:11Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Reviewed runtime calculation and boundary assertions; excluded erased type declarations.	holds
+2026-12-22T21:07:51Z	branch-bundle-intent	add	d1d030e9	324f5646a61b3e1c	Assembly commands accept only valid optional branch and lot intent within bundle limits.	unchecked
+2026-12-22T21:07:51Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.3 s	holds
+2026-12-22T21:07:55Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:08:47Z	branch-bundle-intent	amend	d1d030e9	324f5646a61b3e1c	was {"property":"Assembly commands accept only valid optional branch and lot intent within bundle limits.","covers":"packages/api-client/src/operations/inventory.ts","command":"node --experimental-transform-types --test tests/journeys/catalogue/branch-bundle.test.cjs","level":"sampled"} evidence: Use compact test output for the same assertions so generated failure evidence has clean whitespace.	unchecked
+2026-12-22T21:08:47Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 1 s	holds
+2026-12-22T21:08:53Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:09:05Z	branch-bundle-intent	amend	d1d030e9	324f5646a61b3e1c	was {"property":"Assembly commands accept only valid optional branch and lot intent within bundle limits.","covers":"packages/api-client/src/operations/inventory.ts","command":"node --experimental-transform-types --test --test-reporter=dot tests/journeys/catalogue/branch-bundle.test.cjs","level":"sampled"} evidence: Use JUnit output for whitespace-safe generated failure evidence.	unchecked
+2026-12-22T21:09:06Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.5 s	holds
+2026-12-22T21:09:10Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:09:19Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.3 s	holds
+2026-12-22T21:09:22Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8

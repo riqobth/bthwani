@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -601,6 +601,54 @@ try:
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
        'categoryId':category['id'],'uncategorizedId':item1['id']},check)
+  def qualify_branch_bundle(owner,customer,operator,store,store_name):
+   global stage
+   stage='branch bundle assembly'
+   city=sql(f"SELECT geography.create_city('{operator[0]}','YE','مدينة تجميع الفرع')")
+   area=sql(f"SELECT geography.create_service_area('{operator[0]}',{city},'منطقة تجميع الفرع')")
+   branch=str(uuidlib.uuid4())
+   sql(f"SELECT merchants.save_store_branch('{owner[0]}',{store},'{branch}',0,'فرع التجميع','شارع',{area},true)")
+   source=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'مكوّن الفرع','قطعة',100,'YER',0,true)"))
+   output=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'ناتج الفرع','حزمة',500,'YER',0,true)"))
+   root=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={source}')
+   purchase=sql(f"SELECT inventory.create_purchase_order('{owner[0]}',{store},{source},gen_random_uuid(),'مورد',6)->>'id'")
+   for code,days in [('A',10),('B',20)]:
+    sql(f"SELECT inventory.receive_purchase_lot('{owner[0]}',{store},{source},'{purchase}',gen_random_uuid(),'{root}',NULL,3,'branch-{code}','{code}',current_date+{days})")
+   revision=sql(f'SELECT revision FROM catalog.store_items WHERE id={source}')
+   sql(f"SELECT inventory.transfer_branch_stock('{owner[0]}',{store},{source},gen_random_uuid(),'{branch}','to_branch',4,{revision})")
+   recipe=sql(f"SELECT catalog.save_bundle_recipe('{owner[0]}',{store},gen_random_uuid(),'حزمة الفرع',ARRAY[{source}]::bigint[],ARRAY[2])->>'id'")
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-bundle-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,output,branch]),text=True,timeout=110,check=True)
+   else:
+    status,_=call(url,f'/stores/{store}/bundle-assemblies','POST',
+     {'requestId':str(uuidlib.uuid4()),'recipeId':recipe,'outputItemId':output,'bundles':2,'outputLotCode':'OUT','branchId':branch},token(owner[1]))
+    check('Branch assembly HTTP succeeds',status==200)
+   request=sql(f"SELECT request_id FROM inventory.bundle_assemblies WHERE output_item_id={output}")
+   status,receipt=call(url,f'/stores/{store}/bundle-assemblies/{request}','GET',None,token(owner[1]))
+   check('Branch assembly durable receipt identifies location and source lots',status==200 and receipt['branchId']==branch and
+    sum(x['quantity'] for x in receipt['lotTrace']['inputs'])==4)
+   check('Customer cannot read branch assembly',call(url,f'/stores/{store}/bundle-assemblies/{request}','GET',None,token(customer[1]))[0]==404)
+   check('Branch assembly preserves central stock',sql(f"SELECT available_qty FROM inventory.stock WHERE id='{root}'")=='2')
+   check('Branch assembly creates only one receipt',sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output}")=='1')
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/branch-bundle-assembly',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':owner[1],'tokenCustomer':customer[1],
+      'storeId':store,'requestId':request,'recipeId':recipe,'outputItemId':output,'branchId':branch},check)
+   revision=sql(f'SELECT revision FROM catalog.store_items WHERE id={source}')
+   sql(f"SELECT inventory.transfer_branch_stock('{owner[0]}',{store},{source},gen_random_uuid(),'{branch}','to_branch',2,{revision})")
+   endpoint=f'/stores/{store}/bundle-assemblies'
+   commands=[{'requestId':str(uuidlib.uuid4()),'recipeId':recipe,'outputItemId':output,
+              'bundles':1,'outputLotCode':'RACE-'+str(i),'branchId':branch} for i in range(2)]
+   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    results=list(pool.map(lambda body:call(url,endpoint,'POST',body,token(owner[1])),commands))
+   check('Concurrent branch assemblies cannot consume the same lots',sorted(r[0] for r in results)==[200,409])
+   winner=next(i for i,r in enumerate(results) if r[0]==200)
+   check('Concurrent winner replays its original receipt',call(url,endpoint,'POST',commands[winner],token(owner[1]))==results[winner])
+   changed={k:v for k,v in commands[winner].items() if k!='branchId'}
+   check('A retry cannot change the assembly location',call(url,endpoint,'POST',changed,token(owner[1]))[0]==409)
+   check('Concurrent assemblies preserve one additional durable receipt',
+    sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output}")=='2')
   def qualify_shipment_unit(owner,other,store,store_name,operator):
    global stage
    stage='shipment unit conflict'
@@ -849,6 +897,9 @@ try:
     from order_qualification import verify_order_qualification
     verify_order_qualification(url,role_origins['customer'],a,b,c,foreign,unmapped,
       f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT,credit_fixture)
+    return
+   if mode=='branch-bundle':
+    qualify_branch_bundle(a,b,c,f_store_id,'متجر سريع')
     return
    if mode=='shipment-unit':
     qualify_shipment_unit(a,b,f_store_id,'متجر سريع',c)

@@ -8,6 +8,12 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_branch_bundle_selects_merchant_journey(self):
+        for path in ("backend/database/migrations/00232_branch_bundle_assembly.sql",
+                     "apps/merchant/src/features/catalog/BundleAssemblyControl.tsx",
+                     "tests/journeys/catalogue/branch-bundle-browser.cjs"):
+            self.assertIn("branch-bundle", select([path]))
+
     def test_shipment_unit_selects_merchant_journey(self):
         for path in ("backend/database/migrations/00231_shipment_unit_conflict.sql",
                      "apps/merchant/src/features/catalog/OfferEditForm.tsx",
@@ -266,7 +272,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
 
     def test_account_recovery_owners_select_recovery(self):

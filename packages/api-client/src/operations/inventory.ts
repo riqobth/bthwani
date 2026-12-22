@@ -212,8 +212,9 @@ function validReviewedLots(lots: unknown[], next: unknown, after?: string): bool
 export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
   return (
     record(v) &&
-    (Object.keys(v).length === 4 || (Object.keys(v).length === 5 && validLotCode(v.outputLotCode))) &&
-    (v.outputLotCode === undefined || validLotCode(v.outputLotCode)) &&
+    Object.keys(v).every(k=>['requestId','recipeId','outputItemId','bundles','outputLotCode','branchId'].includes(k)) &&
+    (!Object.hasOwn(v,'outputLotCode') || validLotCode(v.outputLotCode)) &&
+    (!Object.hasOwn(v,'branchId') || lowerUuid(v.branchId)) &&
     lowerUuid(v.requestId) &&
     lowerUuid(v.recipeId) &&
     storeId(v.outputItemId) &&
@@ -224,7 +225,8 @@ export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
 function parseAssemblyReceipt(v: unknown, store: number, request: string): BundleAssemblyReceipt {
   if (
     !record(v) ||
-    (Object.keys(v).length !== 6 && Object.keys(v).length !== 7) ||
+    Object.keys(v).length !== 6 + Number(Object.hasOwn(v,'lotTrace')) + Number(Object.hasOwn(v,'branchId')) ||
+    (Object.hasOwn(v,'branchId') && !lowerUuid(v.branchId)) ||
     !validBundleAssemblyInput({
       requestId: v.requestId,
       recipeId: v.recipeId,
@@ -278,8 +280,7 @@ function parseAssemblyReceipt(v: unknown, store: number, request: string): Bundl
       amounts.delete(m.stockId);
     }
     if(amounts.size||earliest!==trace.output.expiresOn)throw new ServiceError(503);
-  } else if(Object.keys(v).length!==6) throw new ServiceError(503);
-  if(Object.keys(v).length===7&&!Object.hasOwn(v,'lotTrace'))throw new ServiceError(503);
+  }
   return v as BundleAssemblyReceipt;
 }
 
@@ -563,6 +564,7 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           out.recipeId !== input.recipeId ||
           out.outputItemId !== input.outputItemId ||
           out.bundles !== input.bundles ||
+          out.branchId !== input.branchId ||
           out.lotTrace?.output.code !== input.outputLotCode
         )
           throw new ServiceError(503);

@@ -225,7 +225,7 @@ export type BundlePublicationCommand={requestId:string;expectedRevision:number;p
 export type BundlePublicationReceipt=BundlePublication&{requestId:string};
 export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
 
-export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number;outputLotCode?:string};
+export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number;outputLotCode?:string;branchId?:string};
 export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
 export type BundleAssemblyLot={lotId:string;code:string;expiresOn:string};
 export type BundleAssemblyReceipt=Omit<BundleAssemblyInput,'outputLotCode'>&{storeId:number;movements:BundleAssemblyMovement[];

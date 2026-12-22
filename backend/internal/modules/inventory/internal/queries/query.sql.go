@@ -47,8 +47,8 @@ func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) 
 }
 
 const assembleBundle = `-- name: AssembleBundle :one
-SELECT inventory.assemble_bundle_with_lot($1::uuid,$2::bigint,
- $3::uuid,$4::uuid,$5::bigint,$6::integer,$7::text)::jsonb AS result
+SELECT inventory.assemble_bundle_at_location($1::uuid,$2::bigint,
+ $3::uuid,$4::uuid,$5::bigint,$6::integer,$7::text,$8::uuid)::jsonb AS result
 `
 
 type AssembleBundleParams struct {
@@ -59,6 +59,7 @@ type AssembleBundleParams struct {
 	OutputItem  int64
 	Bundles     int32
 	OutputCode  pgtype.Text
+	Branch      pgtype.UUID
 }
 
 func (q *Queries) AssembleBundle(ctx context.Context, arg AssembleBundleParams) ([]byte, error) {
@@ -70,6 +71,7 @@ func (q *Queries) AssembleBundle(ctx context.Context, arg AssembleBundleParams) 
 		arg.OutputItem,
 		arg.Bundles,
 		arg.OutputCode,
+		arg.Branch,
 	)
 	var result []byte
 	err := row.Scan(&result)

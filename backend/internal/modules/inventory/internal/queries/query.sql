@@ -133,8 +133,8 @@ SELECT inventory.owner_bundle_availability(sqlc.arg(subject)::uuid,sqlc.arg(targ
  sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
 
 -- name: AssembleBundle :one
-SELECT inventory.assemble_bundle_with_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer,sqlc.narg(output_code)::text)::jsonb AS result;
+SELECT inventory.assemble_bundle_at_location(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer,sqlc.narg(output_code)::text,sqlc.narg(branch)::uuid)::jsonb AS result;
 
 -- name: OwnerBundleAssembly :one
 SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,

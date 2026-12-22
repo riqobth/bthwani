@@ -2143,6 +2143,18 @@ try:
         if shipment_unit.returncode: print("Shipment unit fixture:",shipment_unit.stderr[-2500:],flush=True)
         check("Shipment unit conflicts preserve stock, authorization and recovery",shipment_unit.returncode==0)
         verify_shipment_unit_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        prior_inventory=sql("SELECT (SELECT count(*) FROM inventory.stock)||','||(SELECT count(*) FROM inventory.movements)||','||(SELECT count(*) FROM inventory.bundle_assemblies)")
+        result=finish(start(migrations,232))
+        if result[0]: print("Branch bundle migration diagnostic:",result[2][-2500:],flush=True)
+        check("v232 adds branch assembly without rewriting inventory",
+              result[0]==0 and version()=="232" and prior_inventory==
+              sql("SELECT (SELECT count(*) FROM inventory.stock)||','||(SELECT count(*) FROM inventory.movements)||','||(SELECT count(*) FROM inventory.bundle_assemblies)"))
+        with (SOURCE.parent/"tests/branch_bundle_assembly.sql").open() as fixture:
+            branch_bundle=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                 stdin=fixture,capture_output=True,text=True)
+        if branch_bundle.returncode: print("Branch bundle fixture:",branch_bundle.stderr[-2500:],flush=True)
+        check("Branch bundle assembly preserves lot provenance, location and replay",branch_bundle.returncode==0)
+
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

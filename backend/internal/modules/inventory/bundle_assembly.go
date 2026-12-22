@@ -25,6 +25,7 @@ type assemblyReceipt struct {
 	OutputItemID int64              `json:"outputItemId"`
 	Bundles      int32              `json:"bundles"`
 	Movements    []assemblyMovement `json:"movements"`
+	BranchID     *uuid.UUID         `json:"branchId,omitempty"`
 	LotTrace     *assemblyLotTrace  `json:"lotTrace,omitempty"`
 }
 type assemblyLot struct {
@@ -48,6 +49,9 @@ func validAssemblyLot(l assemblyLot) bool {
 }
 
 func validAssemblyReceipt(v assemblyReceipt, store int64, request uuid.UUID) bool {
+	if v.BranchID != nil && *v.BranchID == uuid.Nil {
+		return false
+	}
 	if v.RequestID != request || request == uuid.Nil || v.StoreID != store || v.RecipeID == uuid.Nil ||
 		!httpapi.ValidSafeID(v.OutputItemID) || v.Bundles < 1 || v.Bundles > 10000 || len(v.Movements) < 2 || len(v.Movements) > 51 {
 		return false
@@ -109,12 +113,15 @@ func validAssemblyReceipt(v assemblyReceipt, store int64, request uuid.UUID) boo
 func writeAssembly(w http.ResponseWriter, raw []byte, store int64, request uuid.UUID, expected *assemblyReceipt) {
 	var out assemblyReceipt
 	if json.Unmarshal(raw, &out) != nil || !validAssemblyReceipt(out, store, request) ||
-		(expected != nil && (out.RecipeID != expected.RecipeID || out.OutputItemID != expected.OutputItemID || out.Bundles != expected.Bundles ||
+		(expected != nil && (!sameAssemblyBranch(out.BranchID, expected.BranchID) || out.RecipeID != expected.RecipeID || out.OutputItemID != expected.OutputItemID || out.Bundles != expected.Bundles ||
 			(expected.LotTrace == nil) != (out.LotTrace == nil) || (expected.LotTrace != nil && expected.LotTrace.Output.Code != out.LotTrace.Output.Code))) {
 		httpapi.WriteError(w, 503)
 		return
 	}
 	httpapi.WriteJSON(w, 200, out)
+}
+func sameAssemblyBranch(a, b *uuid.UUID) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 func (a Inventory) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, store int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -125,12 +132,23 @@ func (a Inventory) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, s
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1024, []string{"requestId", "recipeId", "outputItemId", "bundles"}, []string{"outputLotCode"})
+	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1024, []string{"requestId", "recipeId", "outputItemId", "bundles"}, []string{"outputLotCode", "branchId"})
 	request, rok := stockUUID(f["requestId"])
 	recipe, pok := stockUUID(f["recipeId"])
 	output, ook := httpapi.ParseStrictInt64(f["outputItemId"], 1, 9007199254740991)
 	bundles, bok := httpapi.ParseStrictInt32(f["bundles"], 1, 10000)
 	var code pgtype.Text
+	var branch pgtype.UUID
+	var expectedBranch *uuid.UUID
+	if value, present := f["branchId"]; present {
+		id, valid := stockUUID(value)
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		branch = bundleUUID(id)
+		expectedBranch = &id
+	}
 	var expectedTrace *assemblyLotTrace
 	if value, present := f["outputLotCode"]; present {
 		text, valid := value.(string)
@@ -146,11 +164,11 @@ func (a Inventory) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	raw, err := a.queries.AssembleBundle(r.Context(), queries.AssembleBundleParams{Subject: bundleUUID(subject), TargetStore: store,
-		RequestKey: bundleUUID(request), Recipe: bundleUUID(recipe), OutputItem: output, Bundles: bundles, OutputCode: code})
+		RequestKey: bundleUUID(request), Recipe: bundleUUID(recipe), OutputItem: output, Bundles: bundles, OutputCode: code, Branch: branch})
 	if !purchaseStatus(w, raw, err) {
 		return
 	}
-	writeAssembly(w, raw, store, request, &assemblyReceipt{RecipeID: recipe, OutputItemID: output, Bundles: bundles, LotTrace: expectedTrace})
+	writeAssembly(w, raw, store, request, &assemblyReceipt{RecipeID: recipe, OutputItemID: output, Bundles: bundles, LotTrace: expectedTrace, BranchID: expectedBranch})
 }
 func (a Inventory) GetStoreBundleAssembly(w http.ResponseWriter, r *http.Request, store int64, request uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
