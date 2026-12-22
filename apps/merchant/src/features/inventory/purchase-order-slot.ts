@@ -10,7 +10,8 @@ export type PurchaseCommand={storeId:number;itemId:number;stockId:string}&(
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)&&v!=='00000000-0000-0000-0000-000000000000';
 function valid(v:PurchaseCommand):boolean{
  if(!v||typeof v!=='object'||!Number.isSafeInteger(v.storeId)||v.storeId<1||!Number.isSafeInteger(v.itemId)||v.itemId<1||!uuid(v.stockId))return false;
- if(v.kind==='create')return Object.keys(v).length===5&&validPurchaseOrderInput(v.input);
+ if(v.kind==='create')return Object.keys(v).length===5&&validPurchaseOrderInput(v.input)&&
+  (v.input.reviewedStockId===undefined||v.input.reviewedStockId===v.stockId);
  if(v.kind==='reject')return Object.keys(v).length===6&&uuid(v.orderId)&&validRejectionInput(v.input)&&v.input.stockId===v.stockId;
  if(v.kind==='cancel')return Object.keys(v).length===6&&uuid(v.orderId)&&!!v.input&&Object.keys(v.input).length===3&&
   uuid(v.input.requestId)&&v.input.stockId===v.stockId&&Number.isInteger(v.input.quantity)&&v.input.quantity>0&&v.input.quantity<=2147483647;

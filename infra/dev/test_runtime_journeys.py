@@ -8,6 +8,13 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_replenishment_selects_merchant_journey(self):
+        for path in ("backend/database/migrations/00227_replenishment_advice.sql",
+                     "backend/internal/modules/inventory/replenishment.go",
+                     "apps/merchant/src/features/inventory/ReplenishmentPanel.tsx",
+                     "tests/journeys/catalogue/replenishment-browser.cjs"):
+            self.assertIn("replenishment", select([path]))
+
     def test_public_product_categories_select_customer_journey(self):
         for path in (
             "backend/database/migrations/00226_public_product_categories.sql",
@@ -253,7 +260,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
 
     def test_account_recovery_owners_select_recovery(self):

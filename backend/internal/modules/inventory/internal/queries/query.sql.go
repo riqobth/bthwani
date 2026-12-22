@@ -258,6 +258,42 @@ func (q *Queries) CreatePurchaseOrder(ctx context.Context, arg CreatePurchaseOrd
 	return result, err
 }
 
+const createReviewedPurchase = `-- name: CreateReviewedPurchase :one
+SELECT inventory.create_reviewed_purchase($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::text,$7::integer,$8::uuid,
+ $9::bigint)::jsonb AS result
+`
+
+type CreateReviewedPurchaseParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetOffer   int64
+	RequestKey    pgtype.UUID
+	Supplier      pgtype.UUID
+	SupplierName  string
+	Units         int32
+	ExpectedStock pgtype.UUID
+	ExpectedEpoch int64
+}
+
+func (q *Queries) CreateReviewedPurchase(ctx context.Context, arg CreateReviewedPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createReviewedPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Supplier,
+		arg.SupplierName,
+		arg.Units,
+		arg.ExpectedStock,
+		arg.ExpectedEpoch,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createSupplier = `-- name: CreateSupplier :one
 SELECT inventory.create_supplier($1::uuid,$2::bigint,
  $3::uuid,$4::text)::jsonb AS result
@@ -930,6 +966,24 @@ func (q *Queries) RejectPurchaseDelivery(ctx context.Context, arg RejectPurchase
 	var rejection []byte
 	err := row.Scan(&rejection)
 	return rejection, err
+}
+
+const replenishmentEvidence = `-- name: ReplenishmentEvidence :one
+SELECT inventory.replenishment_evidence($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ReplenishmentEvidenceParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+}
+
+func (q *Queries) ReplenishmentEvidence(ctx context.Context, arg ReplenishmentEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, replenishmentEvidence, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setSupplierActive = `-- name: SetSupplierActive :one

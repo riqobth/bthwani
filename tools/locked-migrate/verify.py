@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from replenishment_concurrency import verify as verify_replenishment_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
 from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
@@ -2111,6 +2112,26 @@ try:
                 stdin=fixture,capture_output=True,text=True,timeout=30)
         if public_categories.returncode: print("Public category fixture:",public_categories.stderr[-2500:],flush=True)
         check("Public categories preserve publication, private scope, stock and retirement",public_categories.returncode==0)
+
+        result=finish(start(migrations,227))
+        if result[0]: print("Replenishment migration diagnostic:",result[2][-2500:],flush=True)
+        check("v227 adds replenishment evidence",result[0]==0 and version()=="227")
+        result=finish(start(migrations,228))
+        if result[0]: print("Replenishment unit migration diagnostic:",result[2][-2500:],flush=True)
+        check("v228 projects the unit epoch for stale review",result[0]==0 and version()=="228")
+        result=finish(start(migrations,229))
+        if result[0]: print("Reviewed purchase migration diagnostic:",result[2][-2500:],flush=True)
+        check("v229 guards reviewed purchases against unit changes",result[0]==0 and version()=="229")
+        result=finish(start(migrations,230))
+        if result[0]: print("Purchase receipt migration diagnostic:",result[2][-2500:],flush=True)
+        check("v230 guards receipts against prior unit periods",result[0]==0 and version()=="230")
+        with (SOURCE.parent/"tests/replenishment_advice.sql").open() as fixture:
+            replenishment=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if replenishment.returncode: print("Replenishment fixture:",replenishment.stderr[-2500:],flush=True)
+        check("Replenishment respects stock, purchase and unit evidence",replenishment.returncode==0)
+
+        verify_replenishment_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

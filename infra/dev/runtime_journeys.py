@@ -7,6 +7,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("replenishment", r"apps/merchant/src/features/inventory/(?:ReplenishmentPanel\.tsx|replenishment\.ts|PurchaseOrdersPanel\.tsx|StockDetailPanel\.tsx|purchase-order-slot\.ts)|backend/internal/modules/inventory/(?:replenishment|purchase_orders)\.go|backend/database/(?:migrations/0022[789]_|tests/replenishment_advice\.sql)|packages/api-client/src/validation/replenishment\.ts|tests/journeys/(?:catalogue/replenishment(?:-browser)?\.cjs|catalogue/replenishment\.test\.cjs|contract/replenishment-evidence/)"),
     ("captain-earnings", r"apps/captain/src/features/delivery/CaptainEarningsPanel\.tsx|apps/operator/src/features/finance/Captain(?:Pay|LegacyPay)Panel\.tsx|backend/internal/modules/finance/captain_earnings\.go|backend/database/(?:migrations/00214_|tests/captain_synthetic_earnings\.sql)|packages/api-client/src/operations/captain-earnings\.ts|tests/journeys/(?:support/captain-earnings-browser\.cjs|contract/(?:captain-earnings/|captain-legacy-pay/|captain_earnings\.py))"),
     ("merchant-payout", r"apps/merchant/src/features/agreements/MerchantPayoutPanel\.tsx|apps/operator/src/features/finance/(?:PayoutReviewPanel|LedgerTables)\.tsx|backend/internal/modules/finance/synthetic_payouts|backend/cmd/synthetic-payment-provider/payout|backend/database/(?:migrations/00213_|tests/synthetic_merchant_payouts\.sql)|packages/api-client/src/validation/payouts|tests/journeys/(?:support/merchant-payout-browser\.cjs|contract/merchant-payout/)"),
     ("customer-order-qualification", r"apps/customer/src/features/account/OrderQualificationPanel\.tsx|backend/internal/modules/commerce/[^/]*qualification[^/]*\.go|backend/database/(?:migrations|tests)/[^/]*order_qualification[^/]*|tests/journeys/(?:contract/order_qualification\.py|contract/order-qualification/|support/order-qualification-browser\.cjs)"),
@@ -49,6 +50,7 @@ SHARED = re.compile(
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("replenishment", re.compile(r"^/stores/[^/]+/items/[^/]+/replenishment-evidence$")),
     ("customer-order-qualification", re.compile(r"^/me/order-qualification$")),
     ("mobility-logistics", re.compile(r"^/(?:logistics|mobility|captain/(?:parcels|rides)|operator/(?:logistics|mobility|parcels|rides))(?:/|$)")),
     ("support", re.compile(r"^/(?:support|operator/support)(?:/|$)")),
@@ -57,6 +59,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("replenishment", re.compile(r"^ReplenishmentEvidence$")),
     ("captain-earnings", re.compile(r"^(?:SyntheticCaptain|OperatorSyntheticCaptain)")),
     ("merchant-payout", re.compile(r"^Synthetic(?:MerchantPayout|Payout)")),
     ("customer-order-qualification", re.compile(r"^OrderQualification$")),

@@ -253,3 +253,5 @@ export type ProductCategory=components['schemas']['ProductCategory'];
 export type ProductCategoryCreate=components['schemas']['ProductCategoryCreate'];
 export type ProductCategoryUpdate=components['schemas']['ProductCategoryUpdate'];
 export type ProductCategorySuggestion=components['schemas']['ProductCategorySuggestion'];
+
+export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence'];

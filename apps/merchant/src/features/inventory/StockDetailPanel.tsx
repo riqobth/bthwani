@@ -24,20 +24,21 @@ export type ReadStockHistory={
 
 export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
  const detail=typeof result==='object'?result:null;
+ const identity=detail?`${detail.storeId}:${detail.itemId}:${detail.stockId}`:'';
  return <Card gap="sm" padding="md">
   <SectionTitle>تفاصيل المخزون</SectionTitle>
   {result==='loading'?<Body role="status">جارٍ تحميل تفاصيل المخزون.</Body>:null}
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
-   <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
-   <StockCountPanel key={'count-'+detail.stockId} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
-   <StockReceivingPanel key={'receive-'+detail.stockId} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
-   <StockShipmentsPanel key={'shipments-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
-   <LotCountPanel key={'lot-count-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} root={detail.stockId} actions={purchases.lotCounts} locations={locations} busy={busy}/>
-   <StockLotPanel key={'lots-'+detail.stockId} itemId={detail.itemId} root={detail.stockId} actions={purchases} locations={locations} busy={busy}/>
-   <PurchaseOrdersPanel key={'purchases-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
-   <StockSnapshot detail={detail} busy={busy} history={history}/>
+   <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
+   <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
+   <StockReceivingPanel key={`receive-${identity}`} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
+   <StockShipmentsPanel key={`shipments-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
+   <LotCountPanel key={`lot-count-${identity}`} storeId={detail.storeId} itemId={detail.itemId} root={detail.stockId} actions={purchases.lotCounts} locations={locations} busy={busy}/>
+   <StockLotPanel key={`lots-${identity}`} itemId={detail.itemId} root={detail.stockId} actions={purchases} locations={locations} busy={busy}/>
+   <PurchaseOrdersPanel key={`purchases-${identity}`} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} stockVersion={detail.recentMovements[0]?.id} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
+   <StockSnapshot key={identity} detail={detail} busy={busy} history={history}/>
   </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>
  </Card>

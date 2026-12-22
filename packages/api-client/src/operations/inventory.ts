@@ -1,3 +1,4 @@
+import {parseReplenishmentEvidence} from '../validation/replenishment';
 import {parseStockLotCountPage,parseStockLotCountReceipt,validStockLotCountInput} from '../validation/stock-lot-count';
 import type { ClientContext } from '../client-context';
 import type {
@@ -679,6 +680,18 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           throw new ServiceError(503);
         return out;
       }),
+    replenishmentEvidence: (s: Session, id: number, itemId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId)) throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/replenishment-evidence',{
+          signal, headers:headers(s), params:{path:{id,itemId}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        let evidence:ReturnType<typeof parseReplenishmentEvidence>;
+        try { evidence=parseReplenishmentEvidence(r.data); } catch { throw new ServiceError(503); }
+        if(evidence.storeId!==id||evidence.itemId!==itemId)throw new ServiceError(503);
+        return evidence;
+      }),
     purchaseOrders: (s: Session, id: number, itemId: number, before?: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !storeId(itemId) || (before !== undefined && !isNonNilUuid(before)))
@@ -714,7 +727,8 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           order.requestId !== body.requestId ||
           order.supplier !== body.supplier ||
           order.quantity !== body.quantity ||
-          order.supplierId !== body.supplierId
+          order.supplierId !== body.supplierId ||
+          (body.reviewedStockId !== undefined && order.stockId !== body.reviewedStockId)
         )
           throw new ServiceError(503);
         return order;

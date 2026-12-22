@@ -1,0 +1,46 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test tests/journeys/catalogue/replenishment.test.cjs
+# defect: apps/merchant/src/features/inventory/replenishment.ts:20 number: 365 becomes 366
+# exit: 1
+# digest: c42a745abf189ddc
+FAIL  replenishment-estimate. a planted defect made the check fail at apps/merchant/src/features/inventory/replenishment.ts:20: number: 365 becomes 366 (exit 1)
+(node:2672093) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2672093) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/apps/merchant/src/features/inventory/replenishment.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/apps/merchant/package.json.
+(node:2672093) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/integer-input.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+✔ estimate uses exact ceiling, reviewed incoming and available stock (86.354834ms)
+✖ missing history and invalid inputs cannot prefill (2.220836ms)
+✔ evidence rejects malformed quantities, scopes and periods (24.47216ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 227.025884
+
+✖ failing tests:
+
+test at tests/journeys/catalogue/replenishment.test.cjs:31:1
+✖ missing history and invalid inputs cannot prefill (2.220836ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'estimate'
+  - 'invalid'
+  
+      at TestContext.<anonymous> (<project>/tests/journeys/catalogue/replenishment.test.cjs:37:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'estimate',
+    expected: 'invalid',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

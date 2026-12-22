@@ -41925,6 +41925,62 @@
           }
         }
       }
+    },
+    "/stores/{id}/items/{itemId}/replenishment-evidence": {
+      "get": {
+        "operationId": "GetStoreItemReplenishmentEvidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized stock and purchase evidence for an advisory estimate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplenishmentEvidence"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -51431,6 +51487,16 @@
           "supplierId": {
             "type": "string",
             "format": "uuid"
+          },
+          "reviewedStockId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stock identity used by a reviewed replenishment suggestion. Requires reviewedUnitEpoch and supplierId."
+          },
+          "reviewedUnitEpoch": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Unit period from the reviewed evidence. Both review fields must be provided together."
           }
         }
       },
@@ -55788,6 +55854,70 @@
               "minLength": 3,
               "maxLength": 80
             }
+          }
+        }
+      },
+      "ReplenishmentEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "itemId",
+          "stockId",
+          "unit",
+          "historyDays",
+          "available",
+          "consumed",
+          "incoming",
+          "unverifiedOrders",
+          "unitEpoch"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "historyDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 28
+          },
+          "available": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,29})$"
+          },
+          "consumed": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,29})$"
+          },
+          "incoming": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,29})$"
+          },
+          "unverifiedOrders": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,29})$"
+          },
+          "unitEpoch": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,29})$"
           }
         }
       }

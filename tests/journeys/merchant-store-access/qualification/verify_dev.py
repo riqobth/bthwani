@@ -10,8 +10,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -601,6 +601,31 @@ try:
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
        'categoryId':category['id'],'uncategorizedId':item1['id']},check)
+  def qualify_replenishment(owner,other,customer_account,store,store_name,item):
+   global stage
+   stage='replenishment advice'
+   stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={item}")
+   sql(f"UPDATE inventory.movements SET recorded_at=statement_timestamp()-interval '30 days' WHERE stock_id='{stock}' AND kind='opening'")
+   customer=sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{customer_account[0]}'")
+   order=int(sql('SELECT coalesce(max(id),0)+1 FROM commerce.orders'))
+   sql(f"INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor) VALUES({order},gen_random_uuid(),{customer},{store},'pending','YER',0); SELECT inventory.reserve({order},'{stock}','رغيف',4); SELECT inventory.finish_reservation({order},'{stock}','consumed');")
+   sql(f"SELECT inventory.create_supplier('{owner[0]}',{store},gen_random_uuid(),'مورد التقدير'); SELECT inventory.create_purchase_order('{owner[0]}',{store},{item},gen_random_uuid(),'مورد سابق',2)")
+   path=f'/stores/{store}/items/{item}/replenishment-evidence'
+   st,e=get(path,owner[1])
+   check('replenishment reads authorized stock and purchase progress',st==200 and e['stockId']==stock and
+    e['historyDays']==28 and e['available']=='6' and e['consumed']=='4' and e['incoming']=='2')
+   check('replenishment rejects unrelated and unauthenticated actors',get(path,other[1])[0]==404 and get(path)[0]==401)
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/replenishment-evidence',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':store,'itemId':item,'tokenMerchant':owner[1],'tokenOther':other[1]},check)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    revision=sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")
+    alias=int(sql(f"SELECT catalog.create_shared_offer('{owner[0]}',{store},{item},gen_random_uuid(),{revision},200,'YER',true)"))
+    independent=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'صنف مراجعة الوحدة','قطعة',100,'YER',2,true)"))
+    check('Replenishment shared offer uses the same stock',alias>0 and sql(f"SELECT stock_id FROM catalog.store_items WHERE id={alias}")==stock)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/replenishment-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,item,alias,independent]),text=True,timeout=120,check=True)
+    check('Merchant reviews replenishment before one purchase',sql(f"SELECT count(*) FROM inventory.purchase_orders WHERE stock_id='{stock}' AND quantity=1")=='1')
   def run_focused_journey(mode):
    global active_mode,stage
    active_mode=mode
@@ -792,6 +817,9 @@ try:
     from order_qualification import verify_order_qualification
     verify_order_qualification(url,role_origins['customer'],a,b,c,foreign,unmapped,
       f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT,credit_fixture)
+    return
+   if mode=='replenishment':
+    qualify_replenishment(a,d,b,f_store_id,'متجر سريع',f_item['id'])
     return
    if mode=='stock-count':
     qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
@@ -3265,6 +3293,10 @@ try:
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
   if primary_mode=='stock-count-only':
    qualify_stock_count(d,b,op,pub_req,pub_id,item1)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
+  if primary_mode=='replenishment-only':
+   qualify_replenishment(d,b,a,pub_id,pub_req['name'],item1['id'])
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':

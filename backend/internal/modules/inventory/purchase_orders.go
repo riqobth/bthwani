@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -40,7 +41,7 @@ func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "supplier", "quantity"}, []string{"supplierId"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "supplier", "quantity"}, []string{"supplierId", "reviewedStockId", "reviewedUnitEpoch"})
 	request, requestOK := stockUUID(fields["requestId"])
 	supplier, supplierOK := fields["supplier"].(string)
 	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
@@ -51,6 +52,38 @@ func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.R
 	var raw []byte
 	var err error
 	var supplierID uuid.UUID
+	if value, present := fields["reviewedStockId"]; present {
+		stock, stockOK := stockUUID(value)
+		epochText, textOK := fields["reviewedUnitEpoch"].(string)
+		epoch, epochErr := strconv.ParseInt(epochText, 10, 64)
+		supplierID, supplierOK := stockUUID(fields["supplierId"])
+		if !stockOK || !textOK || !replenishmentCount.MatchString(epochText) || epochErr != nil ||
+			epoch < 0 || !supplierOK {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.CreateReviewedPurchase(r.Context(), queries.CreateReviewedPurchaseParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+			RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Supplier: pgtype.UUID{Bytes: supplierID, Valid: true},
+			SupplierName: supplier, Units: units, ExpectedStock: pgtype.UUID{Bytes: stock, Valid: true}, ExpectedEpoch: epoch,
+		})
+		if !purchaseStatus(w, raw, err) {
+			return
+		}
+		var out httpapi.PurchaseOrder
+		if json.Unmarshal(raw, &out) != nil || out.SupplierId == nil || *out.SupplierId != supplierID ||
+			out.StoreId != store || out.ItemId != item || out.RequestId != request || out.StockId != stock ||
+			out.Supplier != supplier || out.Quantity != units || out.Id == uuid.Nil || out.Unit == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, out)
+		return
+	}
+	if _, present := fields["reviewedUnitEpoch"]; present {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	if value, present := fields["supplierId"]; present {
 		var valid bool
 		supplierID, valid = stockUUID(value)

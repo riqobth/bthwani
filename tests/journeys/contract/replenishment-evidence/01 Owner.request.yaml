@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/replenishment-evidence"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("stock evidence", () => {
+        const e=pm.response.json();
+        pm.expect(e.available).to.eql("6");
+        pm.expect(e.consumed).to.eql("4");
+        pm.expect(e.incoming).to.eql("2");
+        pm.expect(e.historyDays).to.eql(28);
+      });
+    language: text/javascript
+order: 1001

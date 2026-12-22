@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/items/{{itemId}}/replenishment-evidence"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(401));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+    language: text/javascript
+order: 1003

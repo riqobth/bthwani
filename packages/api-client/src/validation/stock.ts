@@ -152,8 +152,15 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
 }
 
 export function validPurchaseOrderInput(value:unknown):value is import('../contracts').PurchaseOrderInput{
- return record(value)&&(Object.keys(value).length===3&&value.supplierId===undefined||
-  Object.keys(value).length===4&&isNonNilUuid(value.supplierId))&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
+ if(!record(value)||!isNonNilUuid(value.requestId)||!positive(value.quantity)||!reference(value.supplier))return false;
+ const keys=Object.keys(value);
+ if(!keys.every(k=>['requestId','supplier','quantity','supplierId','reviewedStockId','reviewedUnitEpoch'].includes(k)))return false;
+ if(value.supplierId!==undefined&&!isNonNilUuid(value.supplierId))return false;
+ const reviewed=value.reviewedStockId!==undefined||value.reviewedUnitEpoch!==undefined;
+ if(reviewed&&(!isNonNilUuid(value.supplierId)||!isNonNilUuid(value.reviewedStockId)||
+  typeof value.reviewedUnitEpoch!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.reviewedUnitEpoch)||
+  BigInt(value.reviewedUnitEpoch)>9223372036854775807n))return false;
+ return keys.length===(reviewed?6:value.supplierId!==undefined?4:3);
 }
 export function parsePurchaseOrder(value:unknown):import('../contracts').PurchaseOrder{
  if(!record(value)||!(Object.keys(value).length===8&&value.supplierId===undefined||Object.keys(value).length===9&&isNonNilUuid(value.supplierId))||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||

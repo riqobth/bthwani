@@ -1,0 +1,77 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts=on;
+INSERT INTO identity.people(id) VALUES (92591),(92592),(92593),(92594);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('92591000-0000-4000-8000-000000000001',92591),('92592000-0000-4000-8000-000000000002',92592),
+ ('92593000-0000-4000-8000-000000000003',92593);
+INSERT INTO operators.operators(id,person_id,state) VALUES (92591,92591,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (92592,92592,'active'),(92593,92593,'active');
+DO $$
+DECLARE op uuid:='92591000-0000-4000-8000-000000000001';
+ m uuid:='92592000-0000-4000-8000-000000000002'; other uuid:='92593000-0000-4000-8000-000000000003';
+ store bigint; item bigint; city bigint; area bigint; stock uuid; branch uuid:=gen_random_uuid();
+ po uuid; lot uuid; rev bigint; e jsonb; old_item bigint; old_stock uuid;
+ supplier uuid; request uuid:=gen_random_uuid(); epoch bigint; reviewed jsonb;
+ receipt_request uuid:=gen_random_uuid(); receipt jsonb;
+BEGIN
+ city:=geography.create_city(op,'YE','مدينة التجديد'); area:=geography.create_service_area(op,city,'منطقة التجديد');
+ store:=merchants.create_draft(m,gen_random_uuid(),'متجر التجديد');
+ PERFORM merchants.save_draft(m,store,1,'متجر التجديد','عدن','شارع','بقالة','submitted');
+ PERFORM merchants.review_submission(op,store,2,'publish','');
+ item:=catalog.create_item(m,store,gen_random_uuid(),'صنف التجديد','قطعة',100,'YER',20,true);
+ SELECT stock_id INTO stock FROM catalog.store_items WHERE id=item;
+ UPDATE inventory.movements SET recorded_at=statement_timestamp()-interval '30 days' WHERE stock_id=stock AND kind='opening';
+ PERFORM merchants.save_store_branch(m,store,branch,0,'فرع التجديد','شارع',area,true);
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=item;
+ PERFORM inventory.transfer_branch_stock(m,store,item,gen_random_uuid(),branch,'to_branch',5,rev);
+ INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+ VALUES(9259401,gen_random_uuid(),92594,store,'pending','YER',0);
+ PERFORM inventory.reserve(9259401,stock,'قطعة',2);
+ PERFORM inventory.finish_reservation(9259401,stock,'consumed');
+ po:=(inventory.create_purchase_order(m,store,item,gen_random_uuid(),'مورد',10)->>'id')::uuid;
+ PERFORM inventory.receive_purchase_lot(m,store,item,po,gen_random_uuid(),stock,NULL,4,'delivery','LOT',current_date+10);
+ SELECT id INTO lot FROM inventory.stock_lots WHERE root_stock_id=stock AND code='LOT';
+ UPDATE inventory.stock_lots SET expires_on=timezone('Asia/Aden',statement_timestamp())::date-1 WHERE id=lot;
+ PERFORM inventory.reject_purchase_delivery(m,store,item,po,gen_random_uuid(),stock,2,'rejected','damage');
+ e:=inventory.replenishment_evidence(m,store,item);
+ ASSERT e->>'stockId'=stock::text AND e->>'historyDays'='28';
+ ASSERT e->>'available'='18' AND e->>'consumed'='2' AND e->>'incoming'='6' AND e->>'unverifiedOrders'='0';
+ ASSERT inventory.replenishment_evidence(other,store,item)='404'::jsonb;
+ ASSERT inventory.replenishment_evidence(m,store,9223372036854775807)='404'::jsonb;
+ UPDATE merchants.store_branches SET enabled=false WHERE store_id=store AND id=branch;
+ ASSERT inventory.replenishment_evidence(m,store,item)->>'available'='13';
+ old_item:=catalog.create_item(m,store,gen_random_uuid(),'صنف وحدة','قطعة',100,'YER',2,true);
+ SELECT stock_id INTO old_stock FROM catalog.store_items WHERE id=old_item;
+ PERFORM inventory.create_purchase_order(m,store,old_item,gen_random_uuid(),'مورد',3);
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=old_item;
+ ASSERT catalog.update_item(m,store,old_item,rev,'صنف وحدة','كيس',100,'YER',2,true)>0;
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=old_item;
+ ASSERT catalog.update_item(m,store,old_item,rev,'صنف وحدة','قطعة',100,'YER',2,true)>0;
+ e:=inventory.replenishment_evidence(m,store,old_item);
+ ASSERT (e->>'unitEpoch')::bigint>0 AND e->>'historyDays'='0' AND e->>'incoming'='0' AND e->>'unverifiedOrders'='1';
+ PERFORM inventory.create_purchase_order(m,store,old_item,gen_random_uuid(),'مورد جديد',4);
+ e:=inventory.replenishment_evidence(m,store,old_item);
+ ASSERT e->>'incoming'='4' AND e->>'unverifiedOrders'='1';
+ supplier:=(inventory.create_supplier(m,store,gen_random_uuid(),'مورد المراجعة')->>'id')::uuid;
+ epoch:=(e->>'unitEpoch')::bigint;
+ ASSERT inventory.create_reviewed_purchase(other,store,old_item,request,supplier,'مورد المراجعة',2,old_stock,epoch)='404'::jsonb;
+ ASSERT inventory.create_reviewed_purchase(m,store,old_item,request,supplier,'مورد المراجعة',2,gen_random_uuid(),epoch)='409'::jsonb;
+ reviewed:=inventory.create_reviewed_purchase(m,store,old_item,request,supplier,'مورد المراجعة',2,old_stock,epoch);
+ ASSERT reviewed->>'stockId'=old_stock::text AND reviewed->>'quantity'='2';
+ receipt:=inventory.receive_purchase_order(m,store,old_item,(reviewed->>'id')::uuid,receipt_request,old_stock,NULL,1,'REVIEW-1');
+ ASSERT jsonb_typeof(receipt)='object';
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=old_item;
+ ASSERT catalog.update_item(m,store,old_item,rev,'صنف وحدة','كيس',100,'YER',2,true)>0;
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=old_item;
+ ASSERT catalog.update_item(m,store,old_item,rev,'صنف وحدة','قطعة',100,'YER',2,true)>0;
+ ASSERT inventory.create_reviewed_purchase(m,store,old_item,gen_random_uuid(),supplier,'مورد المراجعة',2,old_stock,epoch)='409'::jsonb;
+ ASSERT inventory.create_reviewed_purchase(m,store,old_item,request,supplier,'مورد المراجعة',2,old_stock,epoch)=reviewed;
+ ASSERT inventory.create_reviewed_purchase(m,store,old_item,request,supplier,'مورد المراجعة',3,old_stock,epoch)='409'::jsonb;
+ ASSERT inventory.receive_purchase_order(m,store,old_item,(reviewed->>'id')::uuid,gen_random_uuid(),old_stock,NULL,1,'REVIEW-2')='409'::jsonb;
+ ASSERT inventory.receive_purchase_order(m,store,old_item,(reviewed->>'id')::uuid,receipt_request,old_stock,NULL,1,'REVIEW-1')=receipt;
+ ASSERT jsonb_typeof(inventory.cancel_purchase_order(m,store,old_item,(reviewed->>'id')::uuid,gen_random_uuid(),old_stock,1))='object';
+ ASSERT NOT has_table_privilege('scope_runtime','inventory.purchase_orders','SELECT');
+END;
+$$;
+ROLLBACK;

@@ -1,0 +1,47 @@
+$ node --experimental-transform-types --test tests/journeys/catalogue/replenishment.test.cjs
+mutate replenishment-estimate
+files apps/merchant/src/features/inventory/replenishment.ts (lines 14 to 39)
+planted 32 of 39 possible edits (sampled, seed 1, at most 32).
+killed    32. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     32 of 32 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    apps/merchant/src/features/inventory/replenishment.ts:20  number: 365 becomes 366. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:21  number: 1 becomes 0. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:21  number: 365 becomes 366. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  condition: leadDays === null || coverageDays === null || !/^[0-9]{1,30}$/.test(normalized) becomes true. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  condition: leadDays === null || coverageDays === null || !/^[0-9]{1,30}$/.test(normalized) becomes false. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  operand: delete leadDays === null ||. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  operand: delete || coverageDays === null. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  operand: delete || !/^[0-9]{1,30}$/.test(normalized). exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  logic: || becomes &&. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  compare: === becomes !==. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:23  logic: || becomes &&. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:24  word: 'invalid' becomes 'no-history'. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:24  word: 'invalid' becomes 'estimate'. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:26  condition: expected > BigInt(e.incoming) becomes true. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:26  condition: expected > BigInt(e.incoming) becomes false. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:26  compare: > becomes >=. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:26  word: 'invalid' becomes 'no-history'. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:27  condition: e.historyDays < 1 becomes false. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:27  compare: < becomes <=. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:27  number: 1 becomes 0. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:27  word: 'no-history' becomes 'estimate'. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:28  arithmetic: * becomes /. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:28  arithmetic: + becomes -. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:30  arithmetic: + becomes -. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:30  arithmetic: - becomes +. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:30  arithmetic: / becomes *. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:31  arithmetic: - becomes +. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:31  arithmetic: - becomes +. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:34  word: 'estimate' becomes 'invalid'. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:37  compare: > becomes >=. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:37  logic: && becomes ||. exit 1
+  killed    apps/merchant/src/features/inventory/replenishment.ts:37  compare: <= becomes <. exit 1

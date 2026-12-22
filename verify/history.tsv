@@ -77,3 +77,15 @@ ts	id	event	commit	hash	note	result
 2026-12-22T19:23:20Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 29, survived 3, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 29 of 32
 2026-12-22T19:23:34Z	public-category-projection	run	dcdaa57a	76b60a1bb170c1b5	exit 0, 0.2 s	holds
 2026-12-22T19:23:39Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 32, survived 0, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 32 of 32
+2026-12-22T19:53:22Z	replenishment-estimate	add	a113bc27	d144c4eb0cdad0ae	Replenishment estimates use exact observed demand, saleable stock and reviewed incoming without prefill outside purchase limits.	unchecked
+2026-12-22T19:53:31Z	replenishment-estimate	mutate	a113bc27	d144c4eb0cdad0ae	killed 30, survived 2, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 30 of 32
+2026-12-22T19:54:08Z	replenishment-estimate	mutate	a113bc27	d144c4eb0cdad0ae	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T19:56:13Z	replenishment-estimate	run	a113bc27	d144c4eb0cdad0ae	exit 0, 0.3 s	holds
+2026-12-22T20:20:23Z	replenishment-estimate	run	a113bc27	9ebdf76c605c71f0	exit 0, 0.2 s	holds
+2026-12-22T20:20:29Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 28, survived 4, invalid 0. 32 planted of 45 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 28 of 32
+2026-12-22T20:20:30Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Reviewed formatting and bounded integer calculation; browser and SQL cover separate boundaries.	holds
+2026-12-22T20:21:08Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T20:21:08Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Mutation scope excludes erased TypeScript union declarations; reviewed runtime calculation and tests.	holds
+2026-12-22T20:28:05Z	replenishment-estimate	run	a113bc27	9ebdf76c605c71f0	exit 0, 0.2 s	holds
+2026-12-22T20:28:11Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T20:28:11Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Reviewed runtime calculation and boundary assertions; excluded erased type declarations.	holds

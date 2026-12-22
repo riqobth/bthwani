@@ -4776,6 +4776,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/replenishment-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemReplenishmentEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7176,6 +7192,13 @@ export interface components {
             quantity: number;
             /** Format: uuid */
             supplierId?: string;
+            /**
+             * Format: uuid
+             * @description Stock identity used by a reviewed replenishment suggestion. Requires reviewedUnitEpoch and supplierId.
+             */
+            reviewedStockId?: string;
+            /** @description Unit period from the reviewed evidence. Both review fields must be provided together. */
+            reviewedUnitEpoch?: string;
         };
         PurchaseOrder: {
             /** Format: uuid */
@@ -8333,6 +8356,21 @@ export interface components {
             nameAr: string;
             nameEn: string;
             aliases: string[];
+        };
+        ReplenishmentEvidence: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            unit: string;
+            historyDays: number;
+            available: string;
+            consumed: string;
+            incoming: string;
+            unverifiedOrders: string;
+            unitEpoch: string;
         };
     };
     responses: never;
@@ -33485,6 +33523,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    GetStoreItemReplenishmentEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized stock and purchase evidence for an advisory estimate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplenishmentEvidence"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
