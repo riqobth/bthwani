@@ -200,13 +200,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit', 'exception'].includes(row.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerParcelHistory(session,query), [client, session]);
   const history = useServiceHistory<ParcelRequest>(fetchPage,rows,setRows);
+  const { denyAccess } = history;
   const fetchParcels = useCallback(async () => {
     return readServiceRefresh(fetchPage,rows);
   }, [fetchPage,rows]);
   const onParcelDenied = useCallback(() => {
-    setRows(null);
+    denyAccess();
     setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
-  }, []);
+  }, [denyAccess]);
   const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
     enabled: !busy && !loading && !restoring && hasActiveParcel,
     fetchRows: fetchParcels,

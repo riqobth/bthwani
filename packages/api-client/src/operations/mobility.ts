@@ -82,6 +82,7 @@ function parseRide(value: unknown): Ride {
     !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
     (r.fareApproved !== undefined && typeof r.fareApproved !== "boolean") ||
     (r.fareApproved === true && (r.fareMinor == null || !r.fareCurrency)) ||
+    (r.rating != null && (!Number.isInteger(r.rating) || (r.rating as number) < 1 || (r.rating as number) > 5 || r.status !== "completed")) ||
     !validRideAccessAndPins(r) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
@@ -151,6 +152,17 @@ export function mobilityOperations(context: ClientContext) {
         const receipt = parseRide(r.data);
         if (receipt.id !== id || receipt.fareMinor !== fareMinor || receipt.fareCurrency !== fareCurrency ||
           receipt.fareApproved !== false || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
+      }),
+    rateCustomerRide: (s: Session, id: number, rating: number) =>
+      bounded(async (signal): Promise<Ride> => {
+        if (!storeId(id) || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new ServiceError(400);
+        const r = await api.POST("/mobility/rides/{id}/rating", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { rating },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id || receipt.status !== "completed" || receipt.rating !== rating) throw new ServiceError(503);
         return receipt;
       }),
     cancelCustomerRide: (s: Session, id: number, body: CancelRideInput) =>

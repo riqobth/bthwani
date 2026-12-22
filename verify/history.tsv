@@ -59,3 +59,8 @@ ts	id	event	commit	hash	note	result
 2026-12-22T01:42:00Z	location-revocation-bound	run	c4fc0342	e284dc16c5e5846e	exit 0, 47.1 s	holds
 2026-12-22T01:43:43Z	location-revocation-bound	run	c4fc0342	e284dc16c5e5846e	exit 0, 44.6 s	holds
 2026-12-22T01:44:51Z	location-revocation-bound	sync	c4fc0342	e284dc16c5e5846e	Focused PostgreSQL bound and mutation checks passed after preserving existing fences during compaction.	holds
+2026-12-22T01:59:49Z	ride-rating-client	add	3e27c49a	4ab350cede483b1c	Rating requests and receipts must match the completed ride and selected score.	unchecked
+2026-12-22T01:59:57Z	ride-rating-client	run	3e27c49a	4ab350cede483b1c	exit 1, 6.4 s	broken
+2026-12-22T02:00:24Z	ride-rating-client	run	3e27c49a	4ab350cede483b1c	exit 0, 8.7 s	holds
+2026-12-22T02:01:41Z	ride-rating-client	run	4fecf643	4ab350cede483b1c	exit 0, 0.3 s	holds
+2026-12-22T02:01:41Z	ride-rating-client	sync	4fecf643	4ab350cede483b1c	Focused client tests passed; a seeded mismatched receipt failed the test in a disposable copy.	holds

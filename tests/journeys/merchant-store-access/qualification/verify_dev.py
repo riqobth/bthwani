@@ -668,14 +668,14 @@ try:
       run(str(compiler),'--ignoreConfig','--module','Node16','--target','ES2022','--strict','--skipLibCheck','--esModuleInterop','--rootDir',str(ROOT/'packages/api-client/src'),'--outDir',str(out),str(ROOT/'packages/api-client/src/index.ts'))
       (out/'package.json').write_text('{"type":"commonjs"}')
       (out/'node_modules').symlink_to(ROOT/'packages/api-client/node_modules',target_is_directory=True)
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,b[1],new]),text=True,timeout=30,check=True)
       st,flow=call(kurl,'/self-service/login/api');assert st==200
       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
       check('native selective revocation preserves current and foreign sessions',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
       st,flow=call(kurl,'/self-service/login/api');assert st==200
       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],None]),text=True,timeout=30,check=True)
       check('native revocation preserves current session and revokes other',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
       ids=[]
       for _ in range(6):
@@ -684,7 +684,7 @@ try:
        ids.append(extra['session']['id'])
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/session-list-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],ids,call(kurl,'/sessions/whoami',headers=token(a[1]))[1]['id']]),text=True,timeout=30,check=True)
       check('foreign session remains valid after denied revocation',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],None]),text=True,timeout=30,check=True)
 
 
      def verify_password(who,password):
@@ -1614,6 +1614,17 @@ try:
      check('authorized ride transition '+action,st==200 and updated['status']==result and updated['revision']==rev+1)
     check('owner and Operator read the exact completed ride',get(rides,customer)==(200,[updated]) and
           any(x==updated for x in get('/operator/mobility/rides',operator)[1]))
+    rating_path=f'{rides}/{ride_id}/rating'
+    check('foreign customer cannot rate a completed ride',call(url,rating_path,'POST',{'rating':5},token(other))[0]==404)
+    check('invalid ride ratings are rejected',call(url,rating_path,'POST',{'rating':0},token(customer))[0]==400)
+    def rate_same_ride(_):
+     return call(url,rating_path,'POST',{'rating':5},token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+     ratings=list(pool.map(rate_same_ride,range(4)))
+    updated=ratings[0][1]
+    check('concurrent rating retries return one durable receipt',all(result==(200,updated) for result in ratings) and
+          updated['rating']==5 and updated['revision']==8 and get(rides,customer)==(200,[updated]))
+    check('committed ride rating cannot change',call(url,rating_path,'POST',{'rating':1},token(customer))[0]==409)
     st,to_cancel=call(url,rides,'POST',ride,token(customer))
     assert st==201
     st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
