@@ -31,6 +31,10 @@ func DecodeNullableObjectFields(body io.Reader, limit int, nullable []string, na
 	return decodeObjectFields(body, limit, names, nil, nullable, true)
 }
 
+func DecodeObjectFieldsWithOptionalNullable(body io.Reader, limit int, required, optional, nullable []string) (map[string]any, bool) {
+	return decodeObjectFields(body, limit, required, optional, nullable, false)
+}
+
 func decodeObjectFields(body io.Reader, limit int, required, optional, nullable []string, exact bool) (map[string]any, bool) {
 	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
 	if err != nil || len(raw) > limit || !utf8.Valid(raw) {

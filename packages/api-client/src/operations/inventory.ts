@@ -943,6 +943,7 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           receipt.stockId !== body.stockId ||
           receipt.branchId !== body.branchId ||
           receipt.expectedMovement !== body.expectedMovement ||
+          receipt.reason !== body.reason ||
           receipt.physicalQty !== body.physicalQty
         )
           throw new ServiceError(503);

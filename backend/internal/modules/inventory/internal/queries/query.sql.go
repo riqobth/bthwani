@@ -46,6 +46,46 @@ func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) 
 	return receipt, err
 }
 
+const approveStockCount = `-- name: ApproveStockCount :one
+SELECT inventory.approve_stock_count($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::uuid,$8::boolean,
+ $9::bigint,$10::integer,$11::text)::jsonb AS result
+`
+
+type ApproveStockCountParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Lot         pgtype.UUID
+	LotCount    bool
+	Expected    int64
+	Physical    int32
+	Reason      pgtype.Text
+}
+
+func (q *Queries) ApproveStockCount(ctx context.Context, arg ApproveStockCountParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveStockCount,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Lot,
+		arg.LotCount,
+		arg.Expected,
+		arg.Physical,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const assembleBundle = `-- name: AssembleBundle :one
 SELECT inventory.assemble_bundle_at_location($1::uuid,$2::bigint,
  $3::uuid,$4::uuid,$5::bigint,$6::integer,$7::text,$8::uuid)::jsonb AS result
@@ -107,103 +147,6 @@ func (q *Queries) CancelPurchaseOrder(ctx context.Context, arg CancelPurchaseOrd
 	var cancellation []byte
 	err := row.Scan(&cancellation)
 	return cancellation, err
-}
-
-const countBranchStock = `-- name: CountBranchStock :one
-SELECT inventory.count_branch_stock($1::uuid,$2::bigint,
- $3::bigint,$4::uuid,$5::uuid,
- $6::uuid,$7::bigint,$8::integer)::jsonb AS receipt
-`
-
-type CountBranchStockParams struct {
-	Subject          pgtype.UUID
-	TargetStore      int64
-	TargetOffer      int64
-	RequestKey       pgtype.UUID
-	Stock            pgtype.UUID
-	Branch           pgtype.UUID
-	ExpectedMovement int64
-	Physical         int32
-}
-
-func (q *Queries) CountBranchStock(ctx context.Context, arg CountBranchStockParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, countBranchStock,
-		arg.Subject,
-		arg.TargetStore,
-		arg.TargetOffer,
-		arg.RequestKey,
-		arg.Stock,
-		arg.Branch,
-		arg.ExpectedMovement,
-		arg.Physical,
-	)
-	var receipt []byte
-	err := row.Scan(&receipt)
-	return receipt, err
-}
-
-const countCentralStock = `-- name: CountCentralStock :one
-SELECT inventory.count_central_stock($1::uuid,$2::bigint,
- $3::bigint,$4::uuid,$5::uuid,
- $6::bigint,$7::integer)::jsonb AS receipt
-`
-
-type CountCentralStockParams struct {
-	Subject          pgtype.UUID
-	TargetStore      int64
-	TargetOffer      int64
-	RequestKey       pgtype.UUID
-	Stock            pgtype.UUID
-	ExpectedMovement int64
-	Physical         int32
-}
-
-func (q *Queries) CountCentralStock(ctx context.Context, arg CountCentralStockParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, countCentralStock,
-		arg.Subject,
-		arg.TargetStore,
-		arg.TargetOffer,
-		arg.RequestKey,
-		arg.Stock,
-		arg.ExpectedMovement,
-		arg.Physical,
-	)
-	var receipt []byte
-	err := row.Scan(&receipt)
-	return receipt, err
-}
-
-const countStockLot = `-- name: CountStockLot :one
-SELECT inventory.count_stock_lot($1::uuid,$2::bigint,
- $3::bigint,$4::uuid,$5::uuid,$6::uuid,
- $7::bigint,$8::integer)::jsonb AS result
-`
-
-type CountStockLotParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	TargetOffer int64
-	RequestKey  pgtype.UUID
-	Stock       pgtype.UUID
-	Lot         pgtype.UUID
-	Expected    int64
-	Physical    int32
-}
-
-func (q *Queries) CountStockLot(ctx context.Context, arg CountStockLotParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, countStockLot,
-		arg.Subject,
-		arg.TargetStore,
-		arg.TargetOffer,
-		arg.RequestKey,
-		arg.Stock,
-		arg.Lot,
-		arg.Expected,
-		arg.Physical,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
 }
 
 const createPurchaseBatch = `-- name: CreatePurchaseBatch :one

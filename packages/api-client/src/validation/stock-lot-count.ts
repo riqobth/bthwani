@@ -1,14 +1,15 @@
 import type {StockLotCountInput,StockLotCountPage,StockLotCountReceipt} from '../contracts';
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,isIsoDate,record,storeId,validDraftText} from './primitives';
-import {validStockMovementCursor} from './stock';
+import {validStockMovementCursor,validCountReason,validCountEvidence} from './stock';
 
 const quantity=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=2147483647;
 const held=(v:unknown):v is string=>typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
 const text=(v:unknown,max:number):v is string=>typeof v==='string'&&v.length>0&&Array.from(v).length<=max&&validDraftText(v);
 function fail():never{throw new ServiceError(503)}
 export function validStockLotCountInput(v:unknown):v is StockLotCountInput{
- return record(v)&&Object.keys(v).length===4&&isNonNilUuid(v.requestId)&&validStockMovementCursor(v.expectedMovement)&&
+ return record(v)&&Object.keys(v).every(k=>['requestId','expectedMovement','lotId','physicalQty','reason'].includes(k))&&
+  (v.reason===undefined||validCountReason(v.reason))&&isNonNilUuid(v.requestId)&&validStockMovementCursor(v.expectedMovement)&&
   (v.lotId===null||isNonNilUuid(v.lotId))&&quantity(v.physicalQty);
 }
 export function parseStockLotCountPage(v:unknown,stock:string,after?:string):StockLotCountPage{
@@ -27,9 +28,9 @@ export function parseStockLotCountPage(v:unknown,stock:string,after?:string):Sto
  return v as unknown as StockLotCountPage;
 }
 export function parseStockLotCountReceipt(v:unknown,store:number,item:number,stock:string,input:StockLotCountInput):StockLotCountReceipt{
- if(!record(v)||Object.keys(v).length!==11||v.storeId!==store||v.itemId!==item||v.stockId!==stock||
+ if(!record(v)||Object.keys(v).some(k=>!['requestId','storeId','itemId','stockId','expectedMovement','lotId','physicalQty','held','availableBefore','availableAfter','unit','reason','differenceQty','approvedBy'].includes(k))||v.storeId!==store||v.itemId!==item||v.stockId!==stock||
   v.requestId!==input.requestId||v.expectedMovement!==input.expectedMovement||v.lotId!==input.lotId||
   v.physicalQty!==input.physicalQty||!quantity(v.held)||!quantity(v.availableBefore)||!quantity(v.availableAfter)||
-  v.availableAfter+v.held!==input.physicalQty||!text(v.unit,40)||!storeId(v.storeId)||!storeId(v.itemId))fail();
+  v.availableAfter+v.held!==input.physicalQty||!validCountEvidence(v,v.held)||v.reason!==input.reason||!text(v.unit,40)||!storeId(v.storeId)||!storeId(v.itemId))fail();
  return v as unknown as StockLotCountReceipt;
 }

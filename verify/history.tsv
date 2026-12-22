@@ -103,3 +103,13 @@ ts	id	event	commit	hash	note	result
 2026-12-22T21:32:06Z	branch-bundle-intent	run	301d18d1	a6658bf2d6557db7	exit 0, 0.3 s	holds
 2026-12-22T21:32:07Z	branch-bundle-intent	sync	301d18d1	a6658bf2d6557db7	Reviewed the added preview branch parameter and unchanged assembly intent validation.	holds
 2026-12-22T21:32:10Z	branch-bundle-intent	mutate	301d18d1	a6658bf2d6557db7	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T22:20:47Z	count-discrepancy-evidence	add	f4141da1	26e8ae29abecc2e2	Count receipts bind the signed difference and approver to the reviewed quantity and reason.	unchecked
+2026-12-22T22:20:48Z	count-discrepancy-evidence	run	f4141da1	26e8ae29abecc2e2	exit 0, 0.3 s	holds
+2026-12-22T22:20:55Z	branch-bundle-intent	run	f4141da1	a0bd41b968000fde	exit 0, 0.3 s	holds
+2026-12-22T22:20:55Z	branch-bundle-intent	sync	f4141da1	a0bd41b968000fde	Reviewed the added count receipt reason comparison in the shared inventory client; assembly intent validation remains unchanged.	holds
+2026-12-22T22:20:58Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 7, survived 1, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 7 of 8
+2026-12-22T22:21:12Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8
+2026-12-22T22:37:43Z	count-discrepancy-evidence	amend	f4141da1	26e8ae29abecc2e2	was {"property":"Count receipts bind the signed difference and approver to the reviewed quantity and reason.","covers":"packages/api-client/src/validation/stock.ts","command":"node --experimental-transform-types --test --test-reporter=junit tests/journeys/catalogue/count-evidence.test.cjs","level":"sampled"} evidence: Use the TAP reporter for portable failing evidence without XML whitespace.	unchecked
+2026-12-22T22:37:43Z	count-discrepancy-evidence	run	f4141da1	26e8ae29abecc2e2	exit 0, 0.3 s	holds
+2026-12-22T22:37:46Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8
+2026-12-22T22:38:08Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8

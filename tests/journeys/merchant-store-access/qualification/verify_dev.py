@@ -481,9 +481,10 @@ try:
    snapshot=get(item_path+'/stock',d[1])[1]
    movement=snapshot['recentMovements'][0]['id']
    def count_body(quantity):
-    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity}
+    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity,'reason':'فرق العد الفعلي'}
    bodies=[count_body(8),count_body(7)]
    def count(body,who=d):return call(url,item_path+'/stock/count','POST',body,token(who[1]))
+   check('new counts require evidence',count({k:v for k,v in bodies[0].items() if k!='reason'})[0]==400)
    check('count requires current Store ownership',count(bodies[0],b)[0]==404 and call(url,item_path+'/stock/count','POST',bodies[0])[0]==401)
    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
     results=list(pool.map(count,bodies))
@@ -492,7 +493,10 @@ try:
    def central_balance():return get(item_path+'/stock',d[1])[1]['availableQty']
    check('winning count changes durable central quantity',central_balance()==bodies[winner]['physicalQty'])
    check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
-     count({**bodies[winner],'physicalQty':9})[0]==409)
+     count({**bodies[winner],'physicalQty':9})[0]==409 and count({**bodies[winner],'reason':'سبب آخر'})[0]==409)
+   check('count returns signed difference and authorized approval',results[winner][1]['reason']=='فرق العد الفعلي' and
+     results[winner][1]['differenceQty']==str(bodies[winner]['physicalQty']-snapshot['availableQty']) and
+     bool(results[winner][1]['approvedBy']))
    check('count creates exactly one durable receipt and preserves balance on retry',
      sql('SELECT count(*) FROM inventory.central_counts')=='1' and central_balance()==bodies[winner]['physicalQty'])
    if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -515,7 +519,7 @@ try:
    def branch_balance():return next(row['availableQty'] for row in get(item_path+'/stock/locations',d[1])[1]['branches'] if row['id']==branch)
    central_before_branch=central_balance()
    basis=get(item_path+'/stock/locations',d[1])[1]['branches'][0]['countBasis']
-   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4}
+   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4,'reason':'فرق العد الفعلي'}
    check('branch count requires owner and matching branch',count(branch_body,b)[0]==404 and
      count({**branch_body,'branchId':str(uuid.uuid4())})[0]==404)
    st,receipt=count(branch_body)
@@ -559,6 +563,24 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
+   tracked=int(sql(f"SELECT catalog.create_item('{d[0]}',{pub_id},gen_random_uuid(),'صنف جرد','قطعة',100,'YER',0,true)"))
+   root=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={tracked}')
+   po=sql(f"SELECT inventory.create_purchase_order('{d[0]}',{pub_id},{tracked},gen_random_uuid(),'مورد',5)->>'id'")
+   for code,quantity,days in [('A',2,10),('B',3,20)]:
+    sql(f"SELECT inventory.receive_purchase_lot('{d[0]}',{pub_id},{tracked},'{po}',gen_random_uuid(),'{root}',NULL,{quantity},'count-{code}','{code}',current_date+{days})")
+   sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+    SELECT 1987409,gen_random_uuid(),person_id,{pub_id},'pending','YER',0 FROM identity.identity_links WHERE provider_subject='{b[0]}';
+    SELECT inventory.reserve(1987409,'{root}','قطعة',2);""")
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/lot-count-browser.cjs'],
+     input=json.dumps([url,d[2],d[3],pub_req['name'],tracked]),text=True,timeout=100,check=True)
+    check('Merchant restores a reasoned lot count',sql(f"SELECT count(*) FROM inventory.count_approvals WHERE command->>'stock'='{root}'")=='1')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     receipt=json.loads(sql(f"SELECT receipt FROM inventory.count_approvals WHERE command->>'stock'='{root}'"))
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/lot-stock-counts',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+       'storeId':pub_id,'itemId':tracked,'stockId':root,'requestId':receipt['requestId'],
+       'movement':receipt['expectedMovement'],'lotId':receipt['lotId']},check)
   def qualify_catalogue_pages(d,b,pub_id,item1):
    global stage
    stage='focused public catalogue pages'

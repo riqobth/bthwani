@@ -75,7 +75,8 @@ func (a Inventory) CountStoreItemStockLot(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeNullableObjectFields(r.Body, 4096, []string{"lotId"}, "requestId", "expectedMovement", "lotId", "physicalQty")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(r.Body, 4096, []string{"requestId", "expectedMovement", "lotId", "physicalQty"}, []string{"reason"}, []string{"lotId"})
+	reason, reasonOK := countReason(fields)
 	request, requestOK := stockUUID(fields["requestId"])
 	physical, physicalOK := httpapi.ParseStrictInt32(fields["physicalQty"], 0, math.MaxInt32)
 	movementText, _ := fields["expectedMovement"].(string)
@@ -89,19 +90,21 @@ func (a Inventory) CountStoreItemStockLot(w http.ResponseWriter, r *http.Request
 		}
 		lot = bundleUUID(id)
 	}
-	if !ok || !requestOK || !physicalOK || !movementOK {
+	if !ok || !reasonOK || !requestOK || !physicalOK || !movementOK {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.CountStockLot(r.Context(), queries.CountStockLotParams{
+	raw, err := a.queries.ApproveStockCount(r.Context(), queries.ApproveStockCountParams{
 		Subject: bundleUUID(subject), TargetStore: store, TargetOffer: item, RequestKey: bundleUUID(request),
-		Stock: bundleUUID(stock), Lot: lot, Expected: movement, Physical: physical})
+		Stock: bundleUUID(stock), Lot: lot, LotCount: true, Expected: movement, Physical: physical, Reason: reason,
+	})
 	if !purchaseStatus(w, raw, err) {
 		return
 	}
 	var out httpapi.StockLotCountReceipt
 	if json.Unmarshal(raw, &out) != nil || out.RequestId != request || out.StockId != stock || out.StoreId != store || out.ItemId != item ||
 		out.ExpectedMovement != movementText || out.PhysicalQty != physical || out.Unit == "" || out.Held < 0 || out.AvailableBefore < 0 ||
+		!validCountEvidence(reason, out.Reason, out.DifferenceQty, out.ApprovedBy, physical, out.AvailableBefore, out.Held) ||
 		int64(out.AvailableAfter)+int64(out.Held) != int64(physical) || (out.LotId != nil) != lot.Valid ||
 		(lot.Valid && *out.LotId != lot.Bytes) {
 		httpapi.WriteError(w, 503)

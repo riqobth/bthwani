@@ -10,7 +10,7 @@ auth:
 body:
   type: json
   content: |-
-    {"requestId":"{{requestId}}","expectedMovement":"{{movement}}","lotId":"{{lotId}}","physicalQty":4}
+    {"requestId":"{{requestId}}","expectedMovement":"{{movement}}","lotId":"{{lotId}}","physicalQty":4,"reason":"فرق العد الفعلي"}
 scripts:
   - type: afterResponse
     code: |-

@@ -36,6 +36,7 @@ async function verify(){
    receipt=await response.json();
    await route.abort();
   });
+  await row.getByLabel('سبب الجرد أو الفرق').fill('فرق العد الفعلي');
   await row.getByRole('button',{name:'مراجعة الجرد',exact:true}).click();
   await row.getByRole('button',{name:'تأكيد الجرد',exact:true}).click();
   await row.getByText('النتيجة غير مؤكدة. أعد التحقق من نفس الجرد.',{exact:true}).waitFor();
@@ -55,6 +56,7 @@ async function verify(){
   const result=await response;
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
+  await row.getByText(/السبب فرق العد الفعلي · اعتمد مالك المتجر/).waitFor();
   assert.equal(posts,1);
   await page.getByRole('button',{name:branchName+' · 2 رغيف',exact:true}).waitFor();
   console.log('Merchant branch count lost-response recovery passed');

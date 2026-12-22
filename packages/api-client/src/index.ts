@@ -65,7 +65,7 @@ export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
-export { validStockTransferInput,validStockCountInput,validStockReceiptInput } from "./validation/stock";
+export { validStockTransferInput,validStockCountInput,validStockReceiptInput,validCountReason } from "./validation/stock";
 export {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,

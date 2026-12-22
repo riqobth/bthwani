@@ -299,11 +299,12 @@ export function useMerchantCatalog({
         if(!previous&&!slot.write(command))throw new StockTransferStorageError();
         setBusy(true);setError('');
         try{
-          await client.countStockLot(session,command.storeId,command.itemId,command.stockId,command.input);
+          const receipt=await client.countStockLot(session,command.storeId,command.itemId,command.stockId,command.input);
           slot.remove(command.input.requestId);
           const [offers,snapshot]=await Promise.allSettled([client.items(session,command.storeId),client.stockDetail(session,command.storeId,command.itemId)]);
           if(offers.status==='fulfilled')setItems(offers.value);else setError('سُجّل الجرد. حدّث المنتجات قبل تعديل المخزون.');
           if(snapshot.status==='fulfilled')setStockDetail({storeId:command.storeId,itemId:command.itemId,result:snapshot.value});
+          return receipt;
         }catch(error){
           if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(command.input.requestId);
           throw error;

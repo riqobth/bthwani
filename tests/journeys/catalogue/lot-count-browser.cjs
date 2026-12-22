@@ -23,13 +23,16 @@ async function verify(){
   await panel.getByLabel('العدد الفعلي للدفعة').fill('١');
   assert.equal(await panel.getByRole('button',{name:'مراجعة جرد الدفعة',exact:true}).isDisabled(),true);
   await panel.getByLabel('العدد الفعلي للدفعة').fill('٣');
+  await panel.getByLabel('سبب جرد الدفعة أو الفرق').fill('فرق العد الفعلي');
   await panel.getByRole('button',{name:'مراجعة جرد الدفعة',exact:true}).click();
   let input,result;
   const path=u=>u.pathname.endsWith('/count-lots');
   await page.route(path,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    input=route.request().postDataJSON();const response=await route.fetch();
-   assert.equal(response.status(),200);result=await response.json();await route.abort();
+   assert.equal(response.status(),200);result=await response.json();
+   assert.equal(result.reason,'فرق العد الفعلي');assert.equal(result.differenceQty,'1');assert.ok(result.approvedBy);
+   await route.abort();
   });
   await panel.getByRole('button',{name:'تأكيد جرد الدفعة',exact:true}).click();
   await panel.getByText('النتيجة غير مؤكدة. أعد التحقق من الجرد نفسه.',{exact:true}).waitFor();
@@ -39,6 +42,7 @@ async function verify(){
   await panel.getByRole('button',{name:'إعادة التحقق من جرد الدفعة',exact:true}).click();
   const replay=await response;assert.deepEqual(replay.request().postDataJSON(),input);assert.deepEqual(await replay.json(),result);
   await panel.getByText('سُجّل جرد الدفعة. حدّث الأرصدة قبل جرد جديد.',{exact:true}).waitFor();
+  await panel.getByText(/السبب فرق العد الفعلي · اعتمد مالك المتجر/).waitFor();
   console.log('PASS Merchant counts held lots and recovers a lost response');
  }finally{await browser.close()}
 }

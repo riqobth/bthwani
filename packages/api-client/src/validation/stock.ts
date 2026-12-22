@@ -1,6 +1,6 @@
 import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt,StockReceiptInput,StockReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
-import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
+import { record,storeId,isNonNilUuid,trimmedText,validDraftText } from './primitives';
 
 const qty=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=2147483647;
 const positive=(v:unknown):v is number=>qty(v)&&v>0;
@@ -46,15 +46,23 @@ export function validStockMovementCursor(value:unknown):value is string{
 }
 
 export function validStockCountInput(value:unknown):value is StockCountInput{
- return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
-  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+ return record(value)&&Object.keys(value).every(k=>['requestId','stockId','expectedMovement','physicalQty','branchId','reason'].includes(k))&&
+  (value.branchId===undefined||isNonNilUuid(value.branchId))&&(value.reason===undefined||validCountReason(value.reason))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
   validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
 }
+export function validCountReason(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&Array.from(v).length<=240&&v.trim()===v&&validDraftText(v);
+}
+export function validCountEvidence(v:Record<string,unknown>,held:number):boolean{
+ if(v.reason===undefined&&v.differenceQty===undefined&&v.approvedBy===undefined)return true;
+ return validCountReason(v.reason)&&typeof v.approvedBy==='string'&&/^[1-9][0-9]{0,18}$/.test(v.approvedBy)&&
+  v.differenceQty===String(Number(v.physicalQty)-Number(v.availableBefore)-held);
+}
 export function parseStockCountReceipt(value:unknown):StockCountReceipt{
- if(!record(value)||!(Object.keys(value).length===10&&value.branchId===undefined||
-  Object.keys(value).length===11&&isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+ if(!record(value)||Object.keys(value).some(k=>!['requestId','stockId','storeId','itemId','expectedMovement','unit','physicalQty','heldQty','availableBefore','availableAfter','branchId','reason','differenceQty','approvedBy'].includes(k))||
+  !(value.branchId===undefined||isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
   !storeId(value.storeId)||!storeId(value.itemId)||!validStockMovementCursor(value.expectedMovement)||
-  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||
+  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||!validCountEvidence(value,value.heldQty)||
   value.heldQty+value.availableAfter!==value.physicalQty)fail();
  unit(value.unit);
  return value as unknown as StockCountReceipt;

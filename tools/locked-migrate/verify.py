@@ -2162,6 +2162,14 @@ try:
                                   stdin=fixture,capture_output=True,text=True)
         if branch_preview.returncode: print("Branch preview fixture:",branch_preview.stderr[-2500:],flush=True)
         check("Branch bundle preview respects shared stock, location and authorization",branch_preview.returncode==0)
+        result=finish(start(migrations,234))
+        if result[0]: print("Count approval migration diagnostic:",result[2][-2500:],flush=True)
+        check("v234 installs count approval evidence",result[0]==0 and version()=="234")
+        with (SOURCE.parent/"tests/count_discrepancy_evidence.sql").open() as fixture:
+            approvals=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                             stdin=fixture,capture_output=True,text=True)
+        if approvals.returncode: print("Count approval fixture:",approvals.stderr[-2500:],flush=True)
+        check("Count approvals preserve scope, differences and historical replay",approvals.returncode==0)
 
 
 

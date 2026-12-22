@@ -18,15 +18,11 @@ SELECT inventory.transfer_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_s
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(branch)::uuid,
  sqlc.arg(flow)::text,sqlc.arg(units)::integer,sqlc.arg(expected)::bigint)::jsonb AS receipt;
 
--- name: CountCentralStock :one
-SELECT inventory.count_central_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+-- name: ApproveStockCount :one
+SELECT inventory.approve_stock_count(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
- sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
-
--- name: CountBranchStock :one
-SELECT inventory.count_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
- sqlc.arg(branch)::uuid,sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
+ sqlc.narg(branch)::uuid,sqlc.narg(lot)::uuid,sqlc.arg(lot_count)::boolean,
+ sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer,sqlc.narg(reason)::text)::jsonb AS result;
 
 -- name: ReceiveStock :one
 SELECT inventory.receive_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -157,11 +153,6 @@ SELECT inventory.owner_shipment_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: OwnerLotCountPage :one
 SELECT inventory.owner_lot_count_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(stock)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
-
--- name: CountStockLot :one
-SELECT inventory.count_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(lot)::uuid,
- sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer)::jsonb AS result;
 
 -- name: ReplenishmentEvidence :one
 SELECT inventory.replenishment_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,

@@ -42634,6 +42634,7 @@
           "physicalQty"
         ],
         "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 240, "description": "Required for new counts. Omit only to replay a historical receipt." },
           "branchId": {
             "type": "string",
             "format": "uuid"
@@ -42675,6 +42676,9 @@
           "availableAfter"
         ],
         "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "differenceQty": { "type": "string", "pattern": "^-?(0|[1-9][0-9]{0,9})$" },
+          "approvedBy": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
           "branchId": {
             "type": "string",
             "format": "uuid"
@@ -55239,6 +55243,7 @@
           "physicalQty"
         ],
         "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 240, "description": "Required for new counts. Omit only to replay a historical receipt." },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -55277,6 +55282,9 @@
           "unit"
         ],
         "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "differenceQty": { "type": "string", "pattern": "^-?(0|[1-9][0-9]{0,9})$" },
+          "approvedBy": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
           "requestId": {
             "type": "string",
             "format": "uuid"
