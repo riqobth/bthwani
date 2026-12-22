@@ -11,8 +11,9 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 async function main(){
  const [url,merchant,operator,storeId,storeName,legacyId,buyer]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
- async function login(role,creds,blockImportStorage=false){
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+ async function login(role,creds,blockImportStorage=false,context=null){
+  const sessionContext=context??await browser.newContext({viewport:{width:1280,height:900}});
+  const page=await sessionContext.newPage();
   if(blockImportStorage)await page.addInitScript(()=>{
    const get=Storage.prototype.getItem;
    Storage.prototype.getItem=function(key){
@@ -23,6 +24,7 @@ async function main(){
   await serveFixtureRole(page,url,role);
   await coverage.start(page,role,url);
   await page.goto(url);
+  if(context)return page;
   await page.getByLabel('البريد الإلكتروني').fill(creds[0]);
   await page.getByLabel('كلمة المرور').fill(creds[1]);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
@@ -444,6 +446,26 @@ async function main(){
   assert.equal(updated.find(x=>x.title==='سكر الاستيراد · كيس').priceMinor,200);
   await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
   await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // A custom heading mapping survives a new tab in the same browser profile.
+  const mappedCSV=Buffer.from('title,unit,customPrice,currency,stockQty,available\nخبز,حبة,10,YER,2,true\n');
+  const pickMapping=async page=>{
+   const chooser=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+   await (await chooser).setFiles({name:'mapping.csv',mimeType:'text/csv',buffer:mappedCSV});
+  }
+  await pickMapping(m);
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · غير محدد/}).click();
+  await m.getByRole('button',{name:'customPrice',exact:true}).click();
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  const firstTab=m;
+  m=await login('merchant',merchant,false,firstTab.context());
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await pickMapping(m);
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · customPrice/}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isEnabled(),true);
+  await m.getByRole('button',{name:'استعادة المطابقة التلقائية',exact:true}).click();
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · غير محدد/}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isDisabled(),true);
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

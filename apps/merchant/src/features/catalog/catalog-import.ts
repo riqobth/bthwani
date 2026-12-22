@@ -77,7 +77,7 @@ export function changesExistingOffer(row:ImportRow,item:CatalogItem){
 
 export type ImportCommand={title:string;input:SharedCatalogueOfferInput};
 export type ImportProgress={count:number;next:number};
-export function offerImportStore(storage:StockTransferStorage,scope:string,storeId:number,environment=''){
+export function offerImportStore(storage:StockTransferStorage,scope:string,storeId:number,environment='',preferences:StockTransferStorage=storage){
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(storeId)||storeId<1)throw Error('scope');
  const key='bthwani.merchant.offer-import.v1.'+(environment?environment+'.':'')+scope+'.'+storeId;
  function progress():ImportProgress|null{
@@ -95,12 +95,32 @@ export function offerImportStore(storage:StockTransferStorage,scope:string,store
  return {
   progress,command,
   mapping:(headers:string[]):ImportMapping|null=>{
-   const raw=storage.read(key+'.mapping');if(!raw)return null;
+   const prefKey=key+'.mapping';
+   let raw=preferences.read(prefKey);
+   let legacy=false;
+   if(!raw&&preferences!==storage){raw=storage.read(prefKey);legacy=!!raw}
+   if(!raw)return null;
    const saved=JSON.parse(raw) as {headers:string[];mapping:ImportMapping};
-   return JSON.stringify(saved.headers)===JSON.stringify(headers)&&saved.mapping&&
-    importFields.every(k=>Number.isInteger(saved.mapping[k])&&saved.mapping[k]>=-1&&saved.mapping[k]<headers.length)?saved.mapping:null;
+   const valid=saved&&JSON.stringify(saved.headers)===JSON.stringify(headers)&&saved.mapping&&
+    importFields.every(k=>Number.isInteger(saved.mapping[k])&&saved.mapping[k]>=-1&&saved.mapping[k]<headers.length);
+   if(!valid)return null;
+   if(legacy){
+    try{preferences.write(prefKey,raw);storage.clear(prefKey)}catch{}
+   }
+   return saved.mapping;
   },
-  saveMapping:(headers:string[],mapping:ImportMapping)=>storage.write(key+'.mapping',JSON.stringify({headers,mapping})),
+  saveMapping:(headers:string[],mapping:ImportMapping)=>{
+   const value=JSON.stringify({headers,mapping});
+   // Keep native secure-store values small, including multibyte headings.
+   let bytes=0;for(const c of value){const n=c.codePointAt(0)!;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
+   if(bytes>1800||headers.length>32||!importFields.every(k=>Number.isInteger(mapping[k])&&mapping[k]>=-1&&mapping[k]<headers.length))throw Error('storage');
+   preferences.write(key+'.mapping',value);
+   if(preferences!==storage){try{storage.clear(key+'.mapping')}catch{}}
+  },
+  clearMapping:()=>{
+   preferences.clear(key+'.mapping');
+   if(preferences!==storage)storage.clear(key+'.mapping');
+  },
   begin:(commands:ImportCommand[])=>{
    if(progress()||!commands.length||commands.length>100||commands.some(c=>!validSharedCatalogueOffer(c.input))||
     new Set(commands.map(c=>c.input.variantId)).size!==commands.length||new Set(commands.map(c=>c.input.requestId)).size!==commands.length)throw Error('storage');

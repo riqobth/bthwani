@@ -7,6 +7,7 @@ import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/s
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {changesExistingOffer,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
+import {webImportPreferenceStorage} from './import-preferences-storage';
 import type {GTINAccess} from './GTINLookup';
 
 const labels:Record<ImportField,string>={title:'اسم المنتج',unit:'وحدة البيع',priceMinor:'السعر بالوحدة الصغرى',
@@ -16,7 +17,7 @@ function createStore(access:GTINAccess){
   const scope=access.client.context(access.session);
   if(!scope)return null;
   const env=Platform.OS==='web'?'':nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
-  return offerImportStore(Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,scope,access.storeId,env);
+  return offerImportStore(Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,scope,access.storeId,env,Platform.OS==='web'?webImportPreferenceStorage:nativeStockTransferStorage);
  }catch{return null}
 }
 export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:GTINAccess;items:CatalogItem[];busy:boolean;
@@ -99,8 +100,9 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  }
  function prepare(){
   if(!table||!mapping||!store||legacy==='unavailable'||disabled)return;
-  try{store!.saveMapping(table.headers,mapping)}catch{setMessage('تعذر حفظ مطابقة الأعمدة.');return}
-  setMatches({});setSelected({});setFocus(null);setResults([]);setReview(true);setMessage('');
+  setMessage('');
+  try{store!.saveMapping(table.headers,mapping)}catch{setMessage('تعذر تذكر المطابقة على هذا الجهاز. يمكنك متابعة الاستيراد.');}
+  setMatches({});setSelected({});setFocus(null);setResults([]);setReview(true);
  }
  function match(i:number,v:SharedCatalogueVariant){
   setMatches(old=>({...old,[i]:v}));setSelected(old=>({...old,[i]:!existing.has(v.variantId)}));setFocus(null);setResults([]);setMessage('');
@@ -222,6 +224,10 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    </Stack>:null}
    {table&&mapping&&!review?<Stack gap="sm">
     <Body>طابق الأعمدة مع بيانات العرض.</Body>
+    <Button variant="secondary" disabled={disabled} onPress={()=>{
+     let cleared=true;try{store?.clearMapping()}catch{cleared=false}
+     setMapping(table.mapping);setMapField(null);setMessage(cleared?'تمت استعادة المطابقة التلقائية.':'تعذر مسح المطابقة المحفوظة على الجهاز.');
+    }}>استعادة المطابقة التلقائية</Button>
     {importFields.map(k=><Stack key={k} gap="xs">
      <Button variant="secondary" disabled={disabled} onPress={()=>setMapField(mapField===k?null:k)}>
       {labels[k]} · {mapping[k]>=0?table.headers[mapping[k]]:'غير محدد'}</Button>

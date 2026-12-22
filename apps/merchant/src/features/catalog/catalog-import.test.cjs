@@ -68,3 +68,31 @@ test('workbook rows share mapping and preserve text and missing trailing cells',
  assert.equal(mapOfferRows(t,t.mapping)[1].error,'');
  assert.throws(()=>workbookOfferTable([['a'],['a','b']]));
 });
+test('mapping persists across tabs and is isolated by account, Store and environment',()=>{
+ const tab=storage(),durable=storage(),otherTab=storage(),t=parseOfferCSV(csv);
+ const a=offerImportStore(tab,scope,1,'',durable);
+ const custom={...t.mapping,priceMinor:3,currency:2};
+ a.saveMapping(t.headers,custom);
+ const reopened=offerImportStore(otherTab,scope,1,'',durable);
+ assert.deepEqual(reopened.mapping(t.headers),custom);
+ assert.equal(reopened.mapping([...t.headers].reverse()),null);
+ assert.equal(offerImportStore(otherTab,'b'.repeat(64),1,'',durable).mapping(t.headers),null);
+ assert.equal(offerImportStore(otherTab,scope,2,'',durable).mapping(t.headers),null);
+ assert.equal(offerImportStore(otherTab,scope,1,'different',durable).mapping(t.headers),null);
+ reopened.clearMapping();
+ assert.equal(a.mapping(t.headers),null);
+});
+test('legacy tab mapping migrates only after persistent storage succeeds',()=>{
+ const tab=storage(),durable=storage(),t=parseOfferCSV(csv);
+ offerImportStore(tab,scope,1).saveMapping(t.headers,t.mapping);
+ const failing={...durable,write:()=>{throw Error('blocked')}};
+ const a=offerImportStore(tab,scope,1,'',failing);
+ assert.deepEqual(a.mapping(t.headers),t.mapping);
+ assert.deepEqual(offerImportStore(tab,scope,1).mapping(t.headers),t.mapping);
+ assert.throws(()=>a.saveMapping(t.headers,t.mapping));
+ const b=offerImportStore(tab,scope,1,'',durable);
+ assert.deepEqual(b.mapping(t.headers),t.mapping);
+ assert.equal(offerImportStore(tab,scope,1).mapping(t.headers),null);
+ assert.deepEqual(offerImportStore(storage(),scope,1,'',durable).mapping(t.headers),t.mapping);
+ assert.throws(()=>b.saveMapping(['x'.repeat(2000)],t.mapping));
+});
