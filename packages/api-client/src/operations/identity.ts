@@ -186,76 +186,45 @@ function sessionDate(value: unknown): value is string {
   return typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
 }
 export function identitySessionOperations(context: ClientContext) {
-  const { bounded, requireSession, identityUrl, credentials } = context;
-  function sessionHeaders(s: Session): Record<string, string> {
+  const { bounded, requireSession, api, contexts, headers, writeHeaders } = context;
+  function boundScope(s: Session): string {
     requireSession(s);
-    return { Accept: "application/json", ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}) };
+    const scope=contexts.get(s);
+    if(!scope) throw new ServiceError(403);
+    return scope;
   }
   return {
     accountSessions: (s: Session, token?: string) =>
       bounded(async (signal): Promise<AccountSessionPage> => {
         if (token !== undefined && (!/^[1-9][0-9]{0,2}$/.test(token) || Number(token) > 200))
           throw new ServiceError(400);
-        const h = sessionHeaders(s);
-        const current = await fetch(`${identityUrl}/sessions/whoami`, {
-          signal,
-          credentials,
-          redirect: "error",
-          headers: h,
+        const scope=boundScope(s);
+        const response=await api.GET("/me/sessions",{
+          signal,headers:headers(s),params:{header:{"X-Merchant-Context":scope},query:{page:token?Number(token):1}}
         });
-        if (!current.ok) throw new ServiceError(current.status);
-        const me: unknown = await current.json();
-        if (
-          !record(me) ||
-          typeof me.id !== "string" ||
-          !sessionUuid.test(me.id) ||
-          !record(me.identity) ||
-          typeof me.identity.id !== "string" ||
-          !sessionUuid.test(me.identity.id)
-        )
+        if(!response.response.ok) throw new ServiceError(response.response.status);
+        const data:unknown=response.data;
+        if(!record(data)||!Array.isArray(data.items)||data.items.length>5||
+          (data.next!==undefined && (typeof data.next!=='string'||!/^[1-9][0-9]{0,2}$/.test(data.next)||Number(data.next)>200)))
           throw new ServiceError(503);
-        // The pinned Kratos session handler uses SQL pagination with one-based pages.
-        const page = token ? Number(token) : 1;
-        const query = new URLSearchParams({ per_page: "5", page: String(page) });
-        const response = await fetch(`${identityUrl}/sessions?${query}`, {
-          signal,
-          credentials,
-          redirect: "error",
-          headers: h,
-        });
-        if (!response.ok) throw new ServiceError(response.status);
-        const data: unknown = await response.json();
-        if (!Array.isArray(data) || data.length > 100) throw new ServiceError(503);
-        const items: AccountSession[] = [];
-        for (const row of data) {
-          if (
-            !record(row) ||
-            !record(row.identity) ||
-            row.identity.id !== me.identity.id ||
-            typeof row.id !== "string" ||
-            !sessionUuid.test(row.id) ||
-            !sessionDate(row.authenticated_at) ||
-            !sessionDate(row.expires_at)
-          )
-            throw new ServiceError(503);
-          if (row.id !== me.id)
-            items.push({ id: row.id, authenticatedAt: row.authenticated_at, expiresAt: row.expires_at });
+        const items:AccountSession[]=[];
+        const seen=new Set<string>();
+        for(const row of data.items){
+          if(!record(row)||typeof row.id!=='string'||!sessionUuid.test(row.id)||seen.has(row.id)||
+            !sessionDate(row.authenticatedAt)||!sessionDate(row.expiresAt)) throw new ServiceError(503);
+          seen.add(row.id);
+          items.push({id:row.id,authenticatedAt:row.authenticatedAt,expiresAt:row.expiresAt});
         }
-        if (data.length === 5 && page >= 200) throw new ServiceError(503);
-        const next = data.length === 5 ? String(page + 1) : undefined;
-        return { items, ...(next ? { next } : {}) };
+        return {items,...(typeof data.next==='string'?{next:data.next}:{})};
       }),
     revokeAccountSession: (s: Session, id: string) =>
       bounded(async (signal) => {
         if (!sessionUuid.test(id)) throw new ServiceError(400);
-        const result = await fetch(`${identityUrl}/sessions/${id}`, {
-          signal,
-          credentials,
-          redirect: "error",
-          method: "DELETE",
-          headers: sessionHeaders(s),
+        const scope=boundScope(s);
+        const result=await api.DELETE("/me/sessions/{id}",{
+          signal,headers:writeHeaders(s),params:{path:{id},header:{"X-Merchant-Context":scope}}
         });
-        if (!result.ok) throw new ServiceError(result.status);
+        if(!result.response.ok) throw new ServiceError(result.response.status);
       }),
   };
 }

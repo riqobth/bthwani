@@ -205,52 +205,24 @@ export function createClientContext(
         throw new ServiceError(r.status);
       return;
     }
-    // A lost logout reply is an uncertain command result, not evidence that
-    // the session survived. Send the command once and verify the identity
-    // authority directly; Store-role reads cannot qualify provider revocation.
+    const scope = contexts.get(s);
+    if (!scope) throw new ServiceError(403);
+    // A lost reply is uncertain. Send once, then read only the bound account.
     try {
-      const flow = await fetch(identityUrl + "/self-service/logout/browser", {
-        signal,
-        credentials,
-        redirect: "error",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
+      const result = await api.POST("/me/logout", {
+        signal, headers: headers(s), params: { header: { "X-Merchant-Context": scope } },
       });
-      if (flow.status !== 401) {
-        if (!flow.ok) throw new ServiceError(flow.status);
-        const v: unknown = await flow.json();
-        if (!record(v) || typeof v.logout_url !== "string")
-          throw new ServiceError(503);
-        const target = new URL(v.logout_url, identityUrl);
-        if (
-          target.origin !== new URL(identityUrl).origin ||
-          target.pathname !== "/self-service/logout"
-        )
-          throw new ServiceError(503);
-        const r = await fetch(target.toString(), {
-          signal,
-          credentials,
-          redirect: "manual",
-          cache: "no-store",
-        });
-        if (!r.ok && r.type !== "opaqueredirect")
-          throw new ServiceError(r.status);
-      }
+      if (result.response.status === 204) return;
+      if ([400, 401, 403].includes(result.response.status)) throw new ServiceError(result.response.status);
     } catch (error) {
-      if (signal.aborted) throw error;
-      // Do not retry a possibly committed logout. Continue only to readback.
+      if ((error instanceof ServiceError && error.status !== 503) || signal.aborted) throw error;
     }
     try {
-      const session = await fetch(identityUrl + "/sessions/whoami", {
-        signal,
-        credentials,
-        redirect: "error",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-      });
-      if (session.status === 401) return;
-    } catch {
-      // A missing response is not a confirmed revocation.
+      const current = await api.GET("/me", { signal, headers: headers(s) });
+      if (current.response.status === 401) return;
+      if (current.response.status === 403) throw new ServiceError(403);
+    } catch (error) {
+      if (error instanceof ServiceError) throw error;
     }
     throw new ServiceError(503);
   }

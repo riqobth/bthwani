@@ -148,40 +148,34 @@ test('session transport rejects wrong mode and invalid credentials before networ
   assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
-test('browser logout proves provider revocation, including a lost committed response',async()=>{
+test('browser logout is bound, never replayed and reads back uncertain results',async()=>{
+ const scope='a'.repeat(64);
  try{
-  for(const lost of [false,true]){
+  for(const outcome of ['success','lost','switched','unknown']){
+   const api=client('browser'), session={mode:'browser'};
+   global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':scope}});
+   await api.list(session);
    const seen=[];
-   global.fetch=async (input,init)=>{
-    const url=new URL(typeof input==='string'?input:input.url);
-    seen.push(url.pathname);
-    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'http://127.0.0.1:1/self-service/logout?token=test'}),{status:200});
-    if(url.pathname==='/self-service/logout'){
-     if(lost)throw new TypeError('lost response');
-     return new Response(null,{status:204});
+   global.fetch=async request=>{
+    const path=new URL(request.url).pathname;
+    seen.push(path);
+    assert.equal(request.headers.get('X-Merchant-Context'),scope);
+    if(path==='/me/logout'){
+     if(outcome==='lost')throw new TypeError('lost response');
+     return new Response(null,{status:outcome==='success'?204:503});
     }
-    assert.equal(url.pathname,'/sessions/whoami');
-    assert.equal(init.cache,'no-store');
-    return new Response(null,{status:401});
+    assert.equal(path,'/me');
+    return new Response(null,{status:outcome==='lost'?401:outcome==='switched'?403:503});
    };
-   await client('browser').logout(browser);
-   assert.deepEqual(seen,['/self-service/logout/browser','/self-service/logout','/sessions/whoami']);
+   if(outcome==='success'||outcome==='lost')await api.logout(session);
+   else await assert.rejects(api.logout(session),rejected(outcome==='switched'?403:503));
+   assert.deepEqual(seen,outcome==='success'?['/me/logout']:['/me/logout','/me']);
   }
-  for(const status of [200,503]){
-   const seen=[];
-   global.fetch=async input=>{
-    const url=new URL(typeof input==='string'?input:input.url);
-    seen.push(url.pathname);
-    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'https://foreign.invalid/self-service/logout?token=test'}),{status:200});
-    assert.equal(url.pathname,'/sessions/whoami');
-    return new Response(null,{status});
-   };
-   await assert.rejects(client('browser').logout(browser),rejected(503));
-   assert.deepEqual(seen,['/self-service/logout/browser','/sessions/whoami']);
-  }
+  const calls=fixture({});
+  await assert.rejects(client('browser').logout({mode:'browser'}),rejected(403));
+  assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch}
 });
-
 test('authorized API requests disallow automatic redirects',async()=>{
  try{
   for(const s of [native,browser]){
@@ -1859,60 +1853,35 @@ test('discovery contracts isolate private and public review and favorite results
  }finally{global.fetch=originalFetch;}
 });
 
-test('account session list fails closed on other identities, malformed dates and invalid pagination',async t=>{
- const api=client('browser');
- const id='10000000-0000-4000-8000-000000000001';
- const identity={id:'10000000-0000-4000-8000-000000000002'};
- const me={id,identity};
- const nextId='10000000-0000-4000-8000-000000000003';
- const session={id:nextId,identity,authenticated_at:'2026-01-01T00:00:00Z',expires_at:'2026-01-02T00:00:00Z'};
- function responses(...entries){
-  const calls=[];
-  global.fetch=async(input,init)=>{
-   calls.push([String(input),init]);
-   const [body,status=200]=entries.shift();
-   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
-  };
-  return calls;
- }
+test('account sessions require a bound account and validate scoped responses',async()=>{
+ const api=client('browser'), session={mode:'browser'},scope='a'.repeat(64);
+ const id='10000000-0000-4000-8000-000000000003';
+ const item={id,authenticatedAt:'2026-01-01T00:00:00Z',expiresAt:'2026-01-02T00:00:00Z'};
  try{
-  for(const cursor of ['0','001','201','x']){
-   const calls=responses();
-   await assert.rejects(api.accountSessions(browser,cursor),rejected(400));
-   assert.equal(calls.length,0);
-  }
-  for(const [name,entries] of [
-   ['session lookup closed',[[{},401]]],
-   ['invalid current record',[[null]]],
-   ['malformed current session ID',[[{...me,id:'not-an-id'}]]],
-   ['unverified identity',[[{...me,identity:{id:'not-an-id'}}]]],
-   ['list outage',[[me],[{},503]]],
-   ['non-list readback',[[me],[{}]]],
-   ['another identity on the same page',[[me],[[{...session,identity:{id:nextId}}]]]],
-   ['missing row identity',[[me],[[{...session,identity:null}]]]],
-   ['malformed listed session ID',[[me],[[{...session,id:'not-an-id'}]]]],
-   ['invalid issued date',[[me],[[{...session,authenticated_at:'invalid'}]]]],
-   ['invalid expiration date',[[me],[[{...session,expires_at:null}]]]]
-  ]){
-   await t.test(name,async()=>{
-    const calls=responses(...entries);
-    const status=entries[0][1]===401?401:503;
-    await assert.rejects(api.accountSessions(browser),rejected(status));
-    assert.equal(calls.length,entries.length);
-   });
-  }
-  responses([me],[Array.from({length:5},(_,i)=>({...session,id:'10000000-0000-4000-8000-'+String(i+10).padStart(12,'0')}))]);
-  await assert.rejects(api.accountSessions(browser,'200'),rejected(503));
-  const calls=responses([me],[[{...session,id},session]]);
-  assert.deepEqual(await api.accountSessions(browser,'2'),{items:[{id:nextId,authenticatedAt:session.authenticated_at,expiresAt:session.expires_at}]});
-  assert.equal(new URL(calls[1][0]).searchParams.get('page'),'2');
-  assert.equal(calls[1][1].credentials,'same-origin');
-  const blocked=responses();
-  await assert.rejects(api.revokeAccountSession(browser,'wrong-id'),rejected(400));
+  const blocked=fixture({});
+  await assert.rejects(api.accountSessions(session),rejected(403));
+  await assert.rejects(api.revokeAccountSession(session,id),rejected(403));
+  for(const cursor of ['0','001','201','x'])await assert.rejects(api.accountSessions(session,cursor),rejected(400));
+  await assert.rejects(api.revokeAccountSession(session,'wrong-id'),rejected(400));
   assert.equal(blocked.length,0);
-  responses([{},403]);
-  await assert.rejects(api.revokeAccountSession(browser,nextId),rejected(403));
- }finally{global.fetch=originalFetch;}
+  global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':scope}});
+  await api.list(session);
+  let calls=[];
+  global.fetch=async request=>{
+   calls.push(request);
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   return Response.json({items:[item],next:'3'});
+  };
+  assert.deepEqual(await api.accountSessions(session,'2'),{items:[item],next:'3'});
+  assert.equal(new URL(calls[0].url).searchParams.get('page'),'2');
+  for(const body of [null,{}, {items:[{...item,id:'bad'}]}, {items:[{...item,expiresAt:null}]},
+    {items:[item,item]}, {items:[],next:'201'}]){
+   global.fetch=async()=>Response.json(body);
+   await assert.rejects(api.accountSessions(session),rejected(503));
+  }
+  global.fetch=async()=>Response.json({}, {status:403});
+  await assert.rejects(api.revokeAccountSession(session,id),rejected(403));
+ }finally{global.fetch=originalFetch}
 });
 
 test('password changes do not proceed without a valid flow and browser CSRF data',async t=>{

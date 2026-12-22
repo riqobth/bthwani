@@ -33414,6 +33414,139 @@
           }
         }
       }
+    },
+    "/me/sessions": {
+      "get": {
+        "operationId": "ListAccountSessions",
+        "parameters": [
+          {
+            "name": "X-Merchant-Context",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Other sessions for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSessionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Account context mismatch"
+          },
+          "404": {
+            "description": "Session unavailable"
+          },
+          "503": {
+            "description": "Provider unavailable or outcome unknown"
+          }
+        }
+      }
+    },
+    "/me/sessions/{id}": {
+      "delete": {
+        "operationId": "RevokeAccountSession",
+        "parameters": [
+          {
+            "name": "X-Merchant-Context",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Session revoked"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Account context mismatch"
+          },
+          "404": {
+            "description": "Session unavailable"
+          },
+          "503": {
+            "description": "Provider unavailable or outcome unknown"
+          }
+        }
+      }
+    },
+    "/me/logout": {
+      "post": {
+        "operationId": "LogoutAccount",
+        "parameters": [
+          {
+            "name": "X-Merchant-Context",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Browser session revoked and cookie cleared"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Account context mismatch"
+          },
+          "404": {
+            "description": "Session unavailable"
+          },
+          "503": {
+            "description": "Provider unavailable or outcome unknown"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -44894,6 +45027,47 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
+          }
+        }
+      },
+      "AccountSessionItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "authenticatedAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authenticatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountSessionPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountSessionItem"
+            },
+            "maxItems": 5
+          },
+          "next": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,2}$"
           }
         }
       }
