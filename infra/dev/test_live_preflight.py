@@ -135,6 +135,22 @@ class LivePreflightTests(unittest.TestCase):
         log = self.home / "commands.log"
         self.env["LIVE_TEST_LOG"] = str(log)
         self.env["LIVE_TEST_ROLE"] = role
+        # These fixtures model service discovery and migration state. A real
+        # preview may own the fixed loopback ports on the host. Probe ephemeral
+        # ports in the fixture subprocess so host listeners cannot mask the
+        # migration preflight assertions. Production port checks remain intact.
+        python_fixture = self.home / "fixture-python"
+        python_fixture.mkdir()
+        (python_fixture / "sitecustomize.py").write_text(
+            "import socket\n"
+            "class FixtureSocket(socket.socket):\n"
+            "    def bind(self, address):\n"
+            "        if self.family == socket.AF_INET and isinstance(address, tuple) and address[0] == '127.0.0.1':\n"
+            "            return super().bind((address[0], 0))\n"
+            "        return super().bind(address)\n"
+            "socket.socket = FixtureSocket\n"
+        )
+        self.env["PYTHONPATH"] = str(python_fixture)
         node = bin_dir / "node"
         node.write_text("#!/bin/sh\nprintf 'v24.24.0\\n'\n")
         node.chmod(0o700)
