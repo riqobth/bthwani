@@ -13,9 +13,8 @@ SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigi
  sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
  sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
 
--- name: ListPublicStoreItems :many
-SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty
-FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
+-- name: PublicCentralCatalogue :one
+SELECT catalog.public_central_catalogue(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
 
 -- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,

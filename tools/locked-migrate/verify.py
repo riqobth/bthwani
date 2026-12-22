@@ -2103,6 +2103,15 @@ try:
         check("Concurrent Operator suspension denies category edits",suspension[0]==denial[0]==0 and
               denial[1].strip()=="" and sql(f"SELECT revision FROM catalog.product_categories WHERE id={category_id}")=="2")
 
+        result=finish(start(migrations,226))
+        if result[0]: print("Public category migration diagnostic:",result[2][-2500:],flush=True)
+        check("v226 projects public product categories",result[0]==0 and version()=="226")
+        with (SOURCE.parent/"tests/public_product_categories.sql").open() as fixture:
+            public_categories=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if public_categories.returncode: print("Public category fixture:",public_categories.stderr[-2500:],flush=True)
+        check("Public categories preserve publication, private scope, stock and retirement",public_categories.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -60,12 +60,16 @@ func rankOffers(items []httpapi.PublicCatalogItem, query string) []httpapi.Publi
 	}
 	for _, item := range items {
 		title, unit := offerSearchText(item.Title), offerSearchText(item.Unit)
+		category := ""
+		if item.Category != nil {
+			category = offerSearchText(strings.Join(append([]string{item.Category.NameAr, item.Category.NameEn}, item.Category.Aliases...), " "))
+		}
 		score := 0
 		if normalized == strconv.FormatInt(item.Id, 10) {
 			score = 4
 		} else {
 			for _, term := range terms {
-				if !strings.Contains(title, term) && !strings.Contains(unit, term) {
+				if !strings.Contains(title, term) && !strings.Contains(unit, term) && !strings.Contains(category, term) {
 					score = -1
 					break
 				}

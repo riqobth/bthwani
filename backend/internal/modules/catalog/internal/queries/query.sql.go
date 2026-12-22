@@ -367,49 +367,6 @@ func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) 
 	return items, nil
 }
 
-const listPublicStoreItems = `-- name: ListPublicStoreItems :many
-SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty
-FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id
-`
-
-type ListPublicStoreItemsRow struct {
-	ID         int64
-	StoreID    int64
-	Title      string
-	Unit       string
-	PriceMinor int64
-	Currency   string
-	StockQty   int32
-}
-
-func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]ListPublicStoreItemsRow, error) {
-	rows, err := q.db.Query(ctx, listPublicStoreItems, storeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPublicStoreItemsRow
-	for rows.Next() {
-		var i ListPublicStoreItemsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StoreID,
-			&i.Title,
-			&i.Unit,
-			&i.PriceMinor,
-			&i.Currency,
-			&i.StockQty,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const manageProductCategory = `-- name: ManageProductCategory :one
 SELECT catalog.manage_product_category($1::uuid,$2::text,$3::bigint,
  $4::uuid,$5::bigint,$6::jsonb)::jsonb AS result
@@ -584,6 +541,17 @@ SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
 
 func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, publicCatalogueWithPickup, targetStore)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
+const publicCentralCatalogue = `-- name: PublicCentralCatalogue :one
+SELECT catalog.public_central_catalogue($1::bigint)::jsonb AS catalogue
+`
+
+func (q *Queries) PublicCentralCatalogue(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCentralCatalogue, targetStore)
 	var catalogue []byte
 	err := row.Scan(&catalogue)
 	return catalogue, err

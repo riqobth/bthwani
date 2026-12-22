@@ -9,9 +9,25 @@ export function searchStoreOffers(offers:Offer[],query:string):Offer[]{
  const id=parseIntegerInput(text,1,Number.MAX_SAFE_INTEGER);
  return offers.filter(offer=>{
   if(offer.id===id)return true;
-  const fields=[offer.title,offer.unit].map(searchText);
+  const category=offer.category;
+  const fields=[offer.title,offer.unit,...(category?[category.nameAr,category.nameEn,...category.aliases]:[])].map(searchText);
   return terms.every(term=>fields.some(field=>field.includes(term)));
  });
+}
+
+export function storeProductCategories(offers:Offer[]){
+ const categories=new Map<number,NonNullable<Offer['category']>>();
+ let uncategorized=false;
+ for(const offer of offers){
+  if(offer.category)categories.set(offer.category.id,offer.category);
+  else uncategorized=true;
+ }
+ return {categories:[...categories.values()].sort((a,b)=>names.compare(a.nameAr,b.nameAr)||a.id-b.id),uncategorized};
+}
+
+export function filterProductCategory(offers:Offer[],categoryId:number|null):Offer[]{
+ if(categoryId===null)return offers;
+ return offers.filter(offer=>categoryId===0?!offer.category:offer.category?.id===categoryId);
 }
 
 export type OfferOrder='original'|'name'|'price';

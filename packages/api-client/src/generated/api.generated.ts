@@ -5204,6 +5204,7 @@ export interface components {
             /** Format: int32 */
             centralStockQty?: number;
             pickupStock?: components["schemas"]["PublicPickupStock"][];
+            category?: components["schemas"]["PublicProductCategory"];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -8326,6 +8327,13 @@ export interface components {
         };
         ProductCategorySuggestions: components["schemas"]["ProductCategorySuggestion"][][];
         ProductCategoryPage: components["schemas"]["ProductCategory"][];
+        PublicProductCategory: {
+            /** Format: int64 */
+            id: number;
+            nameAr: string;
+            nameEn: string;
+            aliases: string[];
+        };
     };
     responses: never;
     parameters: never;

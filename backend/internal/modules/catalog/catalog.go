@@ -246,26 +246,11 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteJSON(w, 200, rankOffers(items, query))
 		return
 	}
-	rows, err := a.queries.ListPublicStoreItems(r.Context(), id)
-	if err != nil {
+	raw, readErr := a.queries.PublicCentralCatalogue(r.Context(), id)
+	var items []httpapi.PublicCatalogItem
+	if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	out := make([]httpapi.PublicCatalogItem, 0, len(rows))
-	for _, v := range rows {
-		if v.Title == "" {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		out = append(out, httpapi.PublicCatalogItem{
-			Id:         v.ID,
-			StoreId:    v.StoreID,
-			Title:      v.Title,
-			Unit:       v.Unit,
-			PriceMinor: v.PriceMinor,
-			Currency:   v.Currency,
-			StockQty:   v.StockQty,
-		})
-	}
-	httpapi.WriteJSON(w, 200, rankOffers(out, query))
+	httpapi.WriteJSON(w, 200, rankOffers(items, query))
 }

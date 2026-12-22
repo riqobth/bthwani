@@ -2785,6 +2785,21 @@ test('catalog search validates scope and preserves server ranking',async()=>{
  }finally{global.fetch=originalFetch}
 });
 
+test('public catalogue validates optional managed category metadata',async()=>{
+ try{
+  const api=client('browser');
+  const row={id:11,storeId:7,title:'منتج',unit:'قطعة',priceMinor:250,currency:'YER',stockQty:3};
+  const category={id:9,nameAr:'ألبان',nameEn:'Dairy',aliases:['حليب']};
+  fixture([{...row,category}]);
+  assert.deepEqual((await api.searchStoreOffers(7,'حليب'))[0].category,category);
+  for(const invalid of [null,{...category,id:0},{...category,aliases:['a']},
+   {...category,aliases:Array(9).fill('حليب')},{...category,extra:true},{...category,nameAr:''}]){
+   fixture([{...row,category:invalid}]);
+   await assert.rejects(api.searchStoreOffers(7,'حليب'),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('catalogue pages enforce cursor, size and Store scope',async()=>{
  try{
   const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};

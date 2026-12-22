@@ -70,3 +70,10 @@ ts	id	event	commit	hash	note	result
 2026-12-22T18:53:11Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.3 s	holds
 2026-12-22T18:53:13Z	product-category-client	mutate	64fe1908	9f732801582e7cbf	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/product-category-client.txt	killed 1 of 1
 2026-12-22T18:53:36Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.2 s	holds
+2026-12-22T19:22:21Z	public-category-projection	add	dcdaa57a	76b60a1bb170c1b5	Public offer category metadata is validated before Customer display.	unchecked
+2026-12-22T19:22:21Z	public-category-projection	run	dcdaa57a	76b60a1bb170c1b5	exit 0, 0.2 s	holds
+2026-12-22T19:22:28Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 0, survived 4, invalid 0. 4 planted of 61 possible, seed 1. Report in verify/mutation/public-category-projection.txt	killed 0 of 4
+2026-12-22T19:22:58Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 13, survived 7, invalid 0. 20 planted of 32 possible, seed 1. Report in verify/mutation/public-category-projection.txt	killed 13 of 20
+2026-12-22T19:23:20Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 29, survived 3, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 29 of 32
+2026-12-22T19:23:34Z	public-category-projection	run	dcdaa57a	76b60a1bb170c1b5	exit 0, 0.2 s	holds
+2026-12-22T19:23:39Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 32, survived 0, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 32 of 32

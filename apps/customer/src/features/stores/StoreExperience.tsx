@@ -18,7 +18,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
-import { browseStoreOffers,type OfferOrder } from "../discovery/offer-search";
+import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
 
 const bakeryIllustration=require('../../../assets/market-illustration.png');
@@ -56,6 +56,10 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
  const [query,setQuery]=useState('');
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
+ const [categoriesOpen,setCategoriesOpen]=useState(false);
+ const [categoriesBusy,setCategoriesBusy]=useState(false);
+ const [categoriesFailed,setCategoriesFailed]=useState(false);
+ const [categoryId,setCategoryId]=useState<number|null>(null);
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(null);
  const [failedModalImage,setFailedModalImage]=useState<string>();
@@ -119,8 +123,9 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
  const failedSearch=searchFailed?.storeId===store.id&&searchFailed.query===normalizedQuery;
  const results=useMemo(()=>{
   const matching=normalizedQuery?(currentSearch?.rows??[]):offers;
-  return browseStoreOffers(matching,'',order,requestedPage);
- },[offers,normalizedQuery,currentSearch,order,requestedPage]);
+  return browseStoreOffers(filterProductCategory(matching,categoryId),'',order,requestedPage);
+ },[offers,normalizedQuery,currentSearch,order,requestedPage,categoryId]);
+ const productCategories=useMemo(()=>storeProductCategories(offers),[offers]);
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -135,6 +140,17 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
   return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
  },[api,store.id,visibleImageIds]);
  function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0)}
+ async function openCategories(){
+  if(categoriesBusy)return;
+  if(categoriesOpen&&!categoriesFailed){setCategoriesOpen(false);return}
+  setCategoriesOpen(true);setCategoriesFailed(false);
+  if(complete)return;
+  setCategoriesBusy(true);
+  try{if(!await onRequestAll())setCategoriesFailed(true)}
+  catch{setCategoriesFailed(true)}
+  finally{setCategoriesBusy(false)}
+ }
+ function selectCategory(id:number|null){setCategoryId(id);setRequestedPage(0)}
  async function nextPage(){
   if(pageBusy)return;
   if(results.page+1<results.pages){setRequestedPage(results.page+1);return}
@@ -203,11 +219,24 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
     <Row alignItems="center" gap="sm" flexWrap="wrap">
+     <Button variant="secondary" expanded={categoriesOpen} disabled={categoriesBusy} onPress={()=>void openCategories()}>تصفح حسب التصنيف</Button>
      <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
      {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
       {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة'}[order]}
      </Body>:null}
     </Row>
+    {categoriesOpen?<Stack gap="sm">
+     {categoriesBusy?<Body role="status" color="muted">جارٍ تحميل التصنيفات…</Body>:categoriesFailed?
+      <Stack gap="xs"><Body role="alert" color="warning">تعذر تحميل التصنيفات.</Body>
+       <Button variant="secondary" onPress={()=>void openCategories()}>إعادة تحميل التصنيفات</Button></Stack>:
+      <Row gap="xs" flexWrap="wrap">
+       <Button compact selected={categoryId===null} variant={categoryId===null?'tonal':'ghost'} onPress={()=>selectCategory(null)}>كل المنتجات</Button>
+       {productCategories.categories.map(c=><Button key={c.id} compact selected={categoryId===c.id}
+        variant={categoryId===c.id?'tonal':'ghost'} onPress={()=>selectCategory(c.id)}>{c.nameAr}</Button>)}
+       {productCategories.uncategorized?<Button compact selected={categoryId===0} variant={categoryId===0?'tonal':'ghost'} onPress={()=>selectCategory(0)}>بدون تصنيف</Button>:null}
+      </Row>}
+    </Stack>:null}
+    {categoryId!==null&&!categoriesOpen?<Button variant="ghost" onPress={()=>selectCategory(null)}>مسح تصنيف المنتجات</Button>:null}
     {orderOpen?<Row gap="xs" flexWrap="wrap">
      {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
       <Button key={value} compact selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{

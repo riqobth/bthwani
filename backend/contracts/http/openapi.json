@@ -43642,6 +43642,9 @@
             "items": {
               "$ref": "#/components/schemas/PublicPickupStock"
             }
+          },
+          "category": {
+            "$ref": "#/components/schemas/PublicProductCategory"
           }
         }
       },
@@ -55750,6 +55753,42 @@
         "maxItems": 100,
         "items": {
           "$ref": "#/components/schemas/ProductCategory"
+        }
+      },
+      "PublicProductCategory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "nameAr",
+          "nameEn",
+          "aliases"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "nameAr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80
+            }
+          }
         }
       }
     },

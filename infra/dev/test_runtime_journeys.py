@@ -8,6 +8,15 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_public_product_categories_select_customer_journey(self):
+        for path in (
+            "backend/database/migrations/00226_public_product_categories.sql",
+            "backend/internal/modules/catalog/offer_search.go",
+            "packages/api-client/src/validation/catalog.ts",
+            "apps/customer/src/features/discovery/offer-search.ts",
+        ):
+            self.assertIn("catalogue-public", select([path]))
+
     def test_captain_earnings_selects_its_journey(self):
         for path in ("apps/captain/src/features/delivery/CaptainEarningsPanel.tsx",
                      "apps/operator/src/features/finance/CaptainPayPanel.tsx",
