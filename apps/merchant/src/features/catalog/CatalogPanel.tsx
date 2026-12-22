@@ -7,6 +7,7 @@ import { useMemo,useState } from 'react';
 import {View,useWindowDimensions} from 'react-native';
 import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
+import {CatalogImportPanel} from './CatalogImportPanel';
 import {BundleAvailabilityPreview} from './BundleAvailabilityPreview';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
@@ -198,6 +199,12 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     </Stack>
    </Stack>:null}
    <CatalogExportPanel access={gtinAccess} busy={busy}/>
+   <CatalogImportPanel key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess}
+    items={items} busy={formLocked||listLocked} onChanged={onCatalogueChanged} onEdit={id=>{
+     if(listLocked)return;
+     setQuery('');setStockReview(false);setActionsId(null);onCloseStock();
+     setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
+    }}/>
    <Card gap="sm">
     <ItemTitle>إضافة عرض من الكتالوج</ItemTitle>
     <Body>اختر منتجًا من كتالوج المشغّل وحدد سعره ومخزونه في متجرك.</Body>

@@ -1,0 +1,53 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
+const csv='title,unit,priceMinor,currency,stockQty,available,gtin\r\n"خبز، ""طازج""",حبة,0,YER,٢,true,00000000000017\r\n';
+const scope='a'.repeat(64);
+const input=n=>({requestId:'00000000-0000-4000-8000-00000000000'+n,variantId:n,unit:'حبة',priceMinor:20,currency:'YER',stockQty:2,available:true});
+function storage(){
+ const data=new Map();
+ return {read:k=>data.get(k)??null,write:(k,v)=>{data.set(k,v)},clear:k=>{data.delete(k)}};
+}
+test('CSV recognizes headings, quotes, Arabic digits and leading zeros',()=>{
+ const t=parseOfferCSV('\uFEFF'+csv),[r]=mapOfferRows(t,t.mapping);
+ assert.deepEqual(r,{line:2,title:'خبز، "طازج"',unit:'حبة',priceMinor:0,currency:'YER',stockQty:2,available:true,gtin:'00000000000017',error:''});
+ const reordered=parseOfferCSV('stock,unit,name,priceMinor,currency,available\n3,each,Bread,5,yer,0');
+ assert.equal(mapOfferRows(reordered,reordered.mapping)[0].currency,'YER');
+});
+test('invalid CSV, duplicated columns, invalid values and duplicate codes are rejected',()=>{
+ for(const s of ['a,a\n1,2','a,b\n"bad,2','a,b\n1','a\n'+'x'.repeat(65536),'a\n'+Array(102).fill('x').join('\n')])assert.throws(()=>parseOfferCSV(s));
+ const t=parseOfferCSV(csv+csv.split('\r\n')[1]+'\r\n');
+ assert.match(mapOfferRows(t,t.mapping)[1].error,/مكرر/);
+ const m={...t.mapping,unit:t.mapping.title};
+ assert.match(mapOfferRows(t,m)[0].error,/الأعمدة/);
+ const bad=parseOfferCSV('title,unit,priceMinor,currency,stockQty,available,gtin\nA,each,-1,YER,0,true,123');
+ assert.ok(mapOfferRows(bad,bad.mapping)[0].error);
+});
+test('mapping and commands are scoped; unknown replays the same command after reload',async()=>{
+ const s=storage(),a=offerImportStore(s,scope,1),other=offerImportStore(s,scope,2);
+ const t=parseOfferCSV(csv);a.saveMapping(t.headers,t.mapping);
+ assert.deepEqual(a.mapping(t.headers),t.mapping);assert.equal(a.mapping(['other']),null);
+ a.begin([1,2,3].map(n=>({title:'item '+n,input:input(n)})));
+ assert.equal(other.progress(),null);
+ const calls=[],done=[];
+ const send=async c=>{calls.push(c.requestId);if(c.variantId===2&&calls.length===2)throw Error('lost')};
+ assert.equal(await executeOfferImport(a,send,()=>false,p=>done.push(p.next),()=>false),'unknown');
+ assert.deepEqual(done,[1]);
+ const restored=offerImportStore(s,scope,1);
+ assert.equal(await executeOfferImport(restored,send,()=>false,p=>done.push(p.next),()=>false),'complete');
+ assert.deepEqual(calls,[1,2,2,3].map(n=>input(n).requestId));
+ assert.deepEqual(done,[1,2,3]);restored.finish();assert.equal(a.progress(),null);
+});
+test('rejection stops later writes and interrupted persistence safely replays',async()=>{
+ const s=storage(),a=offerImportStore(s,scope,1);
+ a.begin([1,2].map(n=>({title:'item '+n,input:input(n)})));
+ let calls=0;
+ assert.equal(await executeOfferImport(a,async()=>{calls++;throw Error('conflict')},()=>false,()=>{},()=>true),'rejected');
+ assert.equal(calls,1);assert.equal(a.progress().next,0);
+ const advance=a.advance;a.advance=()=>{throw Error('disk')};
+ await assert.rejects(executeOfferImport(a,async()=>{calls++},()=>false,()=>{},()=>false));
+ a.advance=advance;assert.equal(a.command(0).input.requestId,input(1).requestId);
+ assert.equal(await executeOfferImport(a,async()=>{calls++},()=>true,()=>{},()=>false),'stopped');
+ assert.equal(calls,2);
+});

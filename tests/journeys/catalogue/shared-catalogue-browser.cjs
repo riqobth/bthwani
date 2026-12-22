@@ -366,6 +366,49 @@ async function main(){
   const assembledItems=await request(m,'/stores/'+storeId+'/items');
   assert.equal(assembledItems.find(x=>x.id===legacyId).stockQty,5);
   assert.equal(assembledItems.find(x=>x.id===itemId).stockQty,5);
+  // Import two new offers and lose the second response after the server commits.
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  for(const [name,code] of [['أرز الاستيراد','00000000000031'],['سكر الاستيراد','00000000000048']]){
+   await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+   await op.getByLabel('اسم المنتج',{exact:true}).fill(name);
+   await op.getByLabel('اسم المتغير',{exact:true}).fill('كيس');
+   await op.getByLabel('الباركود',{exact:true}).fill(code);
+   await op.getByRole('button',{name:'حفظ',exact:true}).click();
+   await op.getByRole('row').filter({hasText:name}).waitFor();
+   await op.getByRole('dialog').waitFor({state:'hidden'});
+  }
+  const chooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV',exact:true}).click();
+  await (await chooser).setFiles({name:'offers.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
+   'أرز,كيس,100,YER,4,true,00000000000031\nسكر,كيس,200,YER,5,true,00000000000048\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).waitFor();
+  await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).click();
+  const ids=[];
+  await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
+   const input=route.request().postDataJSON();ids.push(input.requestId);
+   const response=await route.fetch();assert.equal(response.status(),200);
+   if(ids.length===2)await route.abort('failed');else await route.fulfill({response});
+  });
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('لم تتأكد نتيجة الصف الحالي. أعد المحاولة لاستعادة النتيجة بالمرجع نفسه.').waitFor();
+  await m.unroute('**/stores/'+storeId+'/shared-catalogue-offers');
+  await coverage.checkpoint(m);await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByText('تم تأكيد 1 من 2 عرضًا.').waitFor();
+  let importRetried;
+  await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
+   importRetried=route.request().postDataJSON().requestId;await route.continue();
+  },{times:1});
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('اكتمل إنشاء العروض المعتمدة.').waitFor();
+  assert.equal(importRetried,ids[1]);
+  const imported=await request(m,'/stores/'+storeId+'/items');
+  assert.equal(imported.filter(x=>x.title==='أرز الاستيراد · كيس'&&x.priceMinor===100&&x.stockQty===4).length,1);
+  assert.equal(imported.filter(x=>x.title==='سكر الاستيراد · كيس'&&x.priceMinor===200&&x.stockQty===5).length,1);
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

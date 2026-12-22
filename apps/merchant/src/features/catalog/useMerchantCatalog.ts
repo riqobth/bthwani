@@ -11,7 +11,7 @@ type StockReceiptInput,
 type StockLotAdjustmentInput,
 type UpdateCatalogItemInput,
 } from "@bthwani/api-client";
-import type { Dispatch,SetStateAction } from "react";
+import {useRef,type Dispatch,type SetStateAction} from "react";
 import {
 nativeStockTransferEnvironment,
 stockTransferSlot,
@@ -78,6 +78,9 @@ export function useMerchantCatalog({
   explain,
   clearData,
 }: Options) {
+  const catalogueScope=useRef({client,session,storeId:selected?.id,logoutPending});
+  catalogueScope.current={client,session,storeId:selected?.id,logoutPending};
+  const catalogueRefresh=useRef(0);
   async function loadStock(itemId: number) {
     if (!client || !session || !selected || busy || logoutPending) return;
     const storeId = selected.id;
@@ -681,7 +684,12 @@ export function useMerchantCatalog({
   }
   async function refreshSharedCatalogue(){
     if(!client||!session||!selected)throw new ServiceError(403);
-    setItems(await client.items(session,selected.id));
+    const request=++catalogueRefresh.current;
+    const items=await client.items(session,selected.id);
+    const current=catalogueScope.current;
+    if(request!==catalogueRefresh.current||current.client!==client||current.session!==session||
+       current.storeId!==selected.id||current.logoutPending)return;
+    setItems(items);
     setNotice("تم تحديث الكتالوج.");
   }
   return {
