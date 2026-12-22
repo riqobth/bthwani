@@ -268,10 +268,18 @@ current BTHWANI implementation with Fleetbase and qualified alternatives under
 [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption). Record
 the decision and evidence in the owning issue. Reuse valid comparisons.
 
-If structure prevents a correct solution, rebuild the affected responsibility
-at its canonical owner before adding dependent behavior. Migrate valid data
-and behavior, verify consumer compatibility and recovery, then remove
-superseded paths and unnecessary layers. Preserve independent domain rules.
+Choose the simplest complete solution that satisfies the approved behavior,
+security and data invariants. Do not chase individual symptoms with successive
+patches when a common structural cause is proven. Do not introduce duplicate
+rules, competing write paths, unnecessary abstractions or contradictory behavior.
+When structure prevents a correct solution, rebuild the affected responsibility
+at its canonical owner before adding dependent behavior. Plan the transition
+of valid data and behavior, verify affected consumers and recovery, then remove
+the superseded implementation and unnecessary layers as part of the replacement.
+Do not leave obsolete paths active. A necessary compatibility path must have
+an owner, a demonstrated need and a removal condition. Preserve independent
+domain rules and valid data. Never use forced deletion to discard others' work
+or protected data; destructive operations require applicable authorization.
 Verify the integrated journey across affected applications and record the
 result at the owning issue. Keep acceptance open for unresolved gaps.
 Do not perform destructive data operations or discard others' work without
@@ -282,6 +290,9 @@ recurrence where feasible. Temporary containment requires a recorded cause,
 risk, owner, next action and removal condition at the existing work item.
 Containment does not establish final acceptance. Reassess repeated defects and
 avoid broad rewrites without evidence that the affected structure requires one.
+Prefer a verified, coherent replacement over repeated local fixes when the
+root cause warrants it. Reuse valid evidence and measure time to acceptance
+and rework when observable. Continue independent ready work while blocked.
 
 Use fast feedback before expensive verification, select affected checks by actual dependencies, broaden for integration risk. Test checks themselves when changed or shown deficient with positive and negative cases; no required check may silently skip applicable scope. Report pass/fail/not run/blocked/not applicable separately, with reason and evidence at exact revision, inputs, resolved dependencies, artifact and environment. Reuse evidence only if these and affected scope match; old, canceled or skipped CI is not proof. Coverage, test count or a green check alone is not acceptance. For material improvements, compare the affected behavior with the prior state and relevant qualified references against the intended outcome. Use proportionate evidence of the gain and check for regressions. Measure time to accepted outcome, edit-to-visible latency, build/test duration, resource use and defects when they guide choices. Improve measured bottlenecks, not activity volume. Regularly remove proven redundant steps, tools and dependencies after consumer and recovery checks.
 
