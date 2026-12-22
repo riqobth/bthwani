@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/catalogue-import/workbook"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"data":"{{workbook}}","sheet":""}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 3000

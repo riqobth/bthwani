@@ -713,6 +713,11 @@ try:
      input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id,b[2:]]),text=True,timeout=180,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
     if os.environ.get('BTHWANI_POSTMAN'):
+     import base64
+     workbook=base64.b64encode((JOURNEYS/'catalogue/fixtures/offers.xlsx').read_bytes()).decode()
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-workbook',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'workbook':workbook},check)
      variant=int(sql("SELECT v.id FROM catalog.shared_variants v JOIN catalog.shared_products p ON p.id=v.product_id WHERE p.title='أرز الاستيراد'"))
      job_id=str(uuidlib.uuid4())
      commands=[{'title':'أرز الاستيراد','input':{'requestId':str(uuidlib.uuid4()),'variantId':variant,

@@ -5,7 +5,7 @@ import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-exp
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {changesExistingOffer,importFields,mapOfferRows,offerImportStore,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
+import {changesExistingOffer,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
 import type {GTINAccess} from './GTINLookup';
 
@@ -29,6 +29,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const draft=useRef<CatalogueImportCreate|null>(null);
  const [draftPending,setDraftPending]=useState(false);
  const [table,setTable]=useState<ImportTable|null>(null);
+ const [workbook,setWorkbook]=useState<{data:string;sheets:string[]}|null>(null);
  const [mapping,setMapping]=useState<ImportMapping|null>(null);
  const [review,setReview]=useState(false);
  const [matches,setMatches]=useState<Record<number,SharedCatalogueVariant>>({});
@@ -73,14 +74,28 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  useEffect(()=>{if(access.active)void loadJob()},[access.active]);
  function beginWork(){if(lock.current||disabled)return false;lock.current=true;setWorking(true);setMessage('');return true}
  function endWork(){lock.current=false;if(alive.current)setWorking(false)}
+ function applyTable(parsed:ImportTable){
+  let saved:ImportMapping|null=null;try{saved=store?.mapping(parsed.headers)??null}catch{}
+  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSelected({});setFocus(null);setMapField(null);
+ }
  async function pick(){
   if(!store||legacy==='unavailable'||!beginWork())return;
   try{
-   const text=await readOfferFile();if(text===null||!alive.current)return;
-   const parsed=parseOfferCSV(text);
-   let saved:ImportMapping|null=null;try{saved=store!.mapping(parsed.headers)}catch{}
-   setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSelected({});setFocus(null);setMapField(null);
-  }catch(e){if(alive.current)setMessage(e instanceof Error?e.message:'تعذر قراءة الملف.')}finally{endWork()}
+   const file=await readOfferFile();if(file===null||!alive.current)return;
+   if(file.kind==='csv'){const parsed=parseOfferCSV(file.text);setWorkbook(null);applyTable(parsed);return}
+   const preview=await access.client.previewStoreCatalogueWorkbook(access.session,access.storeId,file.data);
+   if(!alive.current)return;
+   if(preview.sheet){const parsed=workbookOfferTable(preview.rows);setWorkbook(null);applyTable(parsed)}
+   else{setWorkbook({data:file.data,sheets:preview.sheets});setTable(null);setMapping(null);setReview(false)}
+  }catch(e){if(alive.current)setMessage(e instanceof ServiceError?'تعذر فتح المصنف. تحقق من حدود الملف والصلاحية.':e instanceof Error?e.message:'تعذر قراءة الملف.')}finally{endWork()}
+ }
+ async function chooseSheet(sheet:string){
+  if(!workbook||!beginWork())return;
+  try{
+   const preview=await access.client.previewStoreCatalogueWorkbook(access.session,access.storeId,workbook.data,sheet);
+   if(!alive.current)return;
+   const parsed=workbookOfferTable(preview.rows);setWorkbook(null);applyTable(parsed);
+  }catch{if(alive.current)setMessage('تعذر فتح الورقة. تحقق من عناوين الأعمدة وحدود الصفوف.')}finally{endWork()}
  }
  function prepare(){
   if(!table||!mapping||!store||legacy==='unavailable'||disabled)return;
@@ -183,8 +198,8 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   }finally{endWork()}
  }
  return <Card gap="sm">
-  <ItemTitle>استيراد عروض CSV</ItemTitle>
-  <Body color="muted">حتى 100 صف و64 KiB. احفظ الباركود كنص للحفاظ على الأصفار الأولى.</Body>
+  <ItemTitle>استيراد عروض CSV وExcel</ItemTitle>
+  <Body color="muted">حتى 100 صف. حد CSV ‏64 KiB وExcel ‏1 MiB. يُرسل ملف Excel إلى خادم BTHWANI للمعاينة. احفظ الباركود كنص واستخدم قيمًا دون صيغ.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {legacy==='unavailable'||!store?<Banner tone="warning">تعذر فتح سياق الاستعادة. تحقق من الحساب والمتجر قبل الاستيراد.</Banner>:null}
   <Button variant="secondary" disabled={busy||working||loadingJob||!access.active} onPress={()=>void loadJob()}>تحديث حالة الدفعة</Button>
@@ -201,7 +216,10 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   {!job&&legacy&&legacy!=='unavailable'?<Button disabled={disabled} onPress={migrateLegacy}>استعادة الدفعة المحفوظة في علامة التبويب</Button>:null}
   {!job&&draftPending&&draft.current?<Button disabled={disabled} onPress={()=>{if(draft.current)void stage(draft.current,!!legacy)}}>إعادة حفظ الدفعة بالمرجع نفسه</Button>:null}
   {!job&&!legacy&&!draftPending&&store?<Stack gap="sm">
-   <Button variant="secondary" disabled={disabled} onPress={()=>void pick()}>اختيار ملف CSV</Button>
+   <Button variant="secondary" disabled={disabled} onPress={()=>void pick()}>اختيار ملف CSV أو Excel</Button>
+   {workbook?<Stack gap="sm"><Body>اختر ورقة للمعاينة.</Body>
+    {workbook.sheets.map(name=><Button key={name} variant="secondary" disabled={disabled} onPress={()=>void chooseSheet(name)}>{name}</Button>)}
+   </Stack>:null}
    {table&&mapping&&!review?<Stack gap="sm">
     <Body>طابق الأعمدة مع بيانات العرض.</Body>
     {importFields.map(k=><Stack key={k} gap="xs">

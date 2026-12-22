@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {changesExistingOffer,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
+const {changesExistingOffer,workbookOfferTable,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
 const csv='title,unit,priceMinor,currency,stockQty,available,gtin\r\n"خبز، ""طازج""",حبة,0,YER,٢,true,00000000000017\r\n';
 const scope='a'.repeat(64);
 const input=n=>({requestId:'00000000-0000-4000-8000-00000000000'+n,variantId:n,unit:'حبة',priceMinor:20,currency:'YER',stockQty:2,available:true});
@@ -59,4 +59,12 @@ test('existing offers require a change before they can be selected for update',(
  for(const patch of [{unit:'عبوة'},{priceMinor:1},{currency:'USD'},{stockQty:3},{available:false}]){
   assert.equal(changesExistingOffer(row,{...item,...patch}),true);
  }
+});
+
+test('workbook rows share mapping and preserve text and missing trailing cells',()=>{
+ const t=workbookOfferTable([['title','unit','priceMinor','currency','stockQty','available','gtin'],
+  ['Bread','each','10','YER','2','true','00000000000017'],['Salt','each','0','YER','0','false']]);
+ assert.equal(mapOfferRows(t,t.mapping)[0].gtin,'00000000000017');
+ assert.equal(mapOfferRows(t,t.mapping)[1].error,'');
+ assert.throws(()=>workbookOfferTable([['a'],['a','b']]));
 });

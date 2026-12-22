@@ -196,6 +196,19 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=variant(r.data);if(row.variantId!==id)throw new ServiceError(503);return row;
   }),
+  previewStoreCatalogueWorkbook:(s:Session,id:number,data:string,sheet='')=>bounded(async signal=>{
+   if(!storeId(id)||data.length<1||data.length>1398104||sheet.length>31)throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/catalogue-import/workbook',{signal,headers:writeHeaders(s),params:{path:{id}},body:{data,sheet}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const p=r.data;
+   if(!p||!Array.isArray(p.sheets)||!p.sheets.length||p.sheets.length>20||
+    p.sheets.some(n=>typeof n!=='string'||!n||n.length>31)||new Set(p.sheets).size!==p.sheets.length||
+    typeof p.sheet!=='string'||p.sheet!==''&&!p.sheets.includes(p.sheet)||
+    sheet!==''&&p.sheet!==sheet||!Array.isArray(p.rows)||p.rows.length>101||
+    p.rows.some(row=>!Array.isArray(row)||row.length>32||row.some(c=>typeof c!=='string'||Array.from(c).length>512))||
+    (p.sheet===''?p.rows.length!==0:p.rows.length<2))throw new ServiceError(503);
+   return p;
+  }),
   getStoreCatalogueImport:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}/catalogue-import',{signal,headers:headers(s),params:{path:{id}}});

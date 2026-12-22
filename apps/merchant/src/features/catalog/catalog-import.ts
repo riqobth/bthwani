@@ -30,13 +30,23 @@ export function parseOfferCSV(text:string):ImportTable{
  }
  if(quoted)throw Error('تنسيق CSV غير صالح.');
  if(field||row.length||closed)endRow();
- const headers=rows.shift();
- if(!headers||!headers.length||headers.some(h=>!h.trim())||new Set(headers.map(h=>h.trim().toLowerCase())).size!==headers.length)throw Error('أضف عناوين الأعمدة.');
- const data=rows.filter(r=>r.some(c=>c.trim()!==''));
+ return offerTableFromRows(rows);
+}
+export function offerTableFromRows(rows:string[][]):ImportTable{
+ const headers=rows[0];
+ if(!headers||!headers.length||headers.length>32||headers.some(h=>!h.trim())||
+  new Set(headers.map(h=>h.trim().toLowerCase())).size!==headers.length)throw Error('أضف عناوين الأعمدة.');
+ const data=rows.slice(1).filter(r=>r.some(c=>c.trim()!==''));
  if(!data.length||data.length>100||data.some(r=>r.length!==headers.length))throw Error('تحقق من عدد الصفوف والأعمدة.');
  const mapping=Object.fromEntries(importFields.map(k=>[k,headers.findIndex(h=>aliases[k].includes(h.trim().toLowerCase()))])) as ImportMapping;
  return {headers,rows:data,mapping};
 }
+export function workbookOfferTable(rows:string[][]):ImportTable{
+ const width=rows[0]?.length??0;
+ if(rows.some(r=>r.length>width))throw Error('تحقق من عدد الأعمدة.');
+ return offerTableFromRows(rows.map(r=>[...r,...Array<string>(width-r.length).fill('')]));
+}
+
 export type ImportRow={line:number;title:string;unit:string;priceMinor:number;currency:string;stockQty:number;available:boolean;gtin:string;error:string};
 export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[]{
  const indices=importFields.map(k=>mapping[k]).filter(n=>n>=0);

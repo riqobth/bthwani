@@ -1,6 +1,7 @@
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 // Run against the isolated qualification gateway and synthetic accounts.
 const {readFileSync}=require('node:fs');
+const path=require('node:path');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
@@ -385,7 +386,7 @@ async function main(){
    await op.getByRole('dialog').waitFor({state:'hidden'});
   }
   const chooser=m.waitForEvent('filechooser');
-  await m.getByRole('button',{name:'اختيار ملف CSV',exact:true}).click();
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
   await (await chooser).setFiles({name:'offers.csv',mimeType:'text/csv',buffer:Buffer.from(
    'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
    'أرز,كيس,100,YER,4,true,00000000000031\nسكر,كيس,200,YER,5,true,00000000000048\n')});
@@ -425,10 +426,9 @@ async function main(){
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   // Existing offers require explicit opt-in and show the reviewed values.
   const updateChooser=m.waitForEvent('filechooser');
-  await m.getByRole('button',{name:'اختيار ملف CSV',exact:true}).click();
-  await (await updateChooser).setFiles({name:'updates.csv',mimeType:'text/csv',buffer:Buffer.from(
-   'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
-   'أرز,كيس,150,YER,6,true,00000000000031\nسكر,كيس,250,YER,5,true,00000000000048\n')});
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await updateChooser).setFiles(path.join(__dirname,'fixtures/offers.xlsx'));
+  await m.getByRole('button',{name:'Offers',exact:true}).click();
   await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
   await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
   const selectUpdates=m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true});
