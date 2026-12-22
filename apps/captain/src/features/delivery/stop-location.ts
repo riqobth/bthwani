@@ -1,15 +1,45 @@
-// Always attempt both local cleanup steps and the server notification.
+// Legacy records without a person ID may be recovered only from a board
+// that currently contains the order for the authenticated Captain.
+export function canRecoverLocation(personId:number|undefined,currentPersonId:number,orderId:number,ids:number[]):boolean{
+ return Number.isSafeInteger(currentPersonId)&&currentPersonId>0&&
+  (personId===undefined?ids.includes(orderId):personId===currentPersonId);
+}
+
+export async function startLocationCollection(operations:{
+ persistStarting:()=>Promise<void>;
+ startRemote:()=>Promise<void>;
+ startNative:()=>Promise<void>;
+ persistActive:()=>Promise<void>;
+ recover:()=>Promise<unknown>;
+}):Promise<void>{
+ await operations.persistStarting();
+ try{
+  await operations.startRemote();
+  await operations.startNative();
+  await operations.persistActive();
+ }catch{
+  await operations.recover();
+  throw new Error('location-start');
+ }
+}
+
+// Keep the session key until the server confirms scoped revocation.
 export async function stopLocationCollection(operations:{
- clearStorage:()=>Promise<void>;
+ markStopping:()=>Promise<void>;
  stopNative:()=>Promise<void>;
  nativeStopped:()=>void;
  clearRemote:()=>Promise<void>;
-}):Promise<void>{
- let storageCleared=false,nativeStopped=false;
- try{await operations.clearStorage();storageCleared=true}catch{}
+ clearStorage:()=>Promise<void>;
+}):Promise<boolean>{
+ let marked=false,nativeStopped=false,remoteCleared=false;
+ try{await operations.markStopping();marked=true}catch{}
  try{await operations.stopNative();nativeStopped=true}catch{}
- // Keep the stop control available until both local steps succeed.
- if(storageCleared&&nativeStopped)operations.nativeStopped();
- try{await operations.clearRemote()}catch{}
- if(!storageCleared||!nativeStopped)throw new Error('location-stop');
+ if(marked&&nativeStopped)operations.nativeStopped();
+ try{await operations.clearRemote();remoteCleared=true}catch{}
+ if(nativeStopped&&remoteCleared){
+  try{await operations.clearStorage()}catch{throw new Error('location-stop')}
+  operations.nativeStopped();
+ }
+ if(!nativeStopped||(!marked&&!remoteCleared))throw new Error('location-stop');
+ return remoteCleared;
 }

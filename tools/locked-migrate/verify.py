@@ -1452,6 +1452,14 @@ try:
             fare=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if fare.returncode: print("Ride fare fixture:",fare.stderr[-1600:],flush=True)
         check("Ride fare revisions, consent and offer privacy hold in PostgreSQL",fare.returncode==0)
+        result=finish(start(migrations,204))
+        if result[0]: print("Location revocation migration diagnostic",result[2][-2000:],flush=True)
+        check("v204 fences revoked location sessions",result[0]==0 and version()=="204"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','fulfillment.location_session_revocations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/location_session_revocation.sql").open() as fixture:
+            location=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if location.returncode: print("Location revocation fixture:",location.stderr[-1600:],flush=True)
+        check("Delayed starts and stale stops cannot restore or erase another session",location.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)

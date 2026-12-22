@@ -1,0 +1,4 @@
+FAIL  location-session-revocation. Removing displaced-session revocation caused the PostgreSQL fixture to fail (exit 3)
+Mutation: removed the insertion of the displaced session into the revocation table in a disposable copy of migration 00204.
+Result: ERROR: assertion failed, PL/pgSQL inline_code_block line 45 at ASSERT.
+The isolated database and its anonymous volumes were removed.

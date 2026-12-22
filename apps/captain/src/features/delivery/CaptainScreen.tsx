@@ -1,7 +1,7 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {useCallback,useEffect,useState} from 'react';
 import {router,useGlobalSearchParams,usePathname} from 'expo-router';
-import {reconcileTracking,stopTracking} from './live-location';
+import {reconcileTracking,stopTrackingForLogout} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -24,8 +24,8 @@ type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  useEffect(()=>{
-  void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
- },[board.tasks]);
+  void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId),session.mode==='native'?session.token:undefined).catch(()=>{});
+ },[board.tasks,session]);
  const {expires}=board;
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{
@@ -105,7 +105,7 @@ export default function Captain(){
  },[page]);
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
- return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
+ return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTrackingForLogout} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
   workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/><PwaInstall label="تثبيت بثواني للكابتن"/></Stack>}
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}

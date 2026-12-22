@@ -26,6 +26,12 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "tests/journeys/operator/order-monitor-browser.cjs"):
             self.assertIn("support", select([path]))
 
+    def test_location_revocation_selects_tracking_journey(self):
+        for path in ("backend/database/migrations/00204_location_session_revocation.sql",
+                     "backend/database/tests/location_session_revocation.sql",
+                     "apps/captain/src/features/delivery/stop-location.ts"):
+            self.assertIn("live-location", select([path]))
+
     def test_parcel_expiry_selects_mobility_journey(self):
         for path in ("backend/database/migrations/00165_parcel_quote_expiry.sql",
                      "backend/database/migrations/00196_parcel_quote_eligibility.sql",

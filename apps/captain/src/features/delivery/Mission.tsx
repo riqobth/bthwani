@@ -20,7 +20,9 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
   if(trackingBusy||session.mode!=='native')return;
   setTrackingBusy(true);setTrackingError('');
   try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
-  catch{setTrackingError(tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
+  catch(e){setTrackingError(e instanceof Error&&e.message==='location-remote-pending'
+   ?'توقف جمع الموقع على الجهاز. ستُعاد محاولة إنهاء الجلسة عند الاتصال.'
+   :tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
   finally{setTrackingBusy(false);}
  }
  const [show,setShow]=useState(false);

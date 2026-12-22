@@ -52,3 +52,6 @@ ts	id	event	commit	hash	note	result
 2026-12-22T01:09:40Z	ride-fare-consent	add	5771467b	a04c2688c73db9c1	A requested ride can be assigned only after its current fare revision is approved by its owner	unchecked
 2026-12-22T01:09:56Z	ride-fare-consent	run	5771467b	a04c2688c73db9c1	exit 0, 250.4 s	holds
 2026-12-22T01:14:29Z	ride-fare-consent	sync	5771467b	a04c2688c73db9c1	SQL fixture passed and caught removal of the fare consent guard in a disposable migration copy.	holds
+2026-12-22T01:29:09Z	location-session-revocation	add	11d6f3e2	e9b5f88fb155339b	Revoked or displaced Captain location sessions cannot restart or overwrite a successor	unchecked
+2026-12-22T01:29:13Z	location-session-revocation	run	11d6f3e2	e9b5f88fb155339b	exit 0, 247.7 s	holds
+2026-12-22T01:33:35Z	location-session-revocation	sync	11d6f3e2	e9b5f88fb155339b	PostgreSQL qualification passed, including displaced and stopped session replay; a seeded removal failed the fixture.	holds
