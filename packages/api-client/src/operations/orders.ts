@@ -160,6 +160,7 @@ export function ordersOperations(context: ClientContext) {
             "complete",
             "authorize",
             "reoffer",
+            "replace_expired_lots",
           ].includes(body.action)
         )
           throw new ServiceError(400);

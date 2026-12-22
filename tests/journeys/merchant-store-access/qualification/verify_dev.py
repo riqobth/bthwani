@@ -1005,7 +1005,6 @@ try:
        get(customer_path,b[1])[1]['refundEntryId']==receipt[1]['refundEntryId'])
      if os.environ.get('BTHWANI_POSTMAN') and (not partial or multi):
       sys.path.insert(0,str(TEST))
-      from postman_evidence import run_collection
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
        JOURNEYS/('contract/multiline-inspected-refund' if multi else 'contract/inspected-refund'),P/'contracts/http/openapi.json',
        {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenMerchant':a[1],
@@ -1705,6 +1704,30 @@ try:
     status,row=get(f"/orders/{order['id']}",b[1])
     check('Customer reads the same accepted order at the next revision',status==200 and row['status']=='accepted' and int(row['revision'])==int(order['revision'])+1)
     check('lost reply did not duplicate reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')
+    # Establish a separate tracked offer and expire its first held lot.
+    item_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف دفعات','قطعة',0,'YER',0,true)"))
+    stock_id=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={item_id}')
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{item_id},gen_random_uuid(),'مورد',4)->>'id'")
+    for code,days in [('A',10),('B',20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{item_id},'{purchase}',gen_random_uuid(),'{stock_id}',NULL,2,'test-{code}','{code}',current_date+{days})")
+    status,tracked=call(url,'/orders','POST',{**payload,'requestId':str(uuidlib.uuid4()),'items':[{'itemId':item_id,'quantity':2}]},token(b[1]))
+    check('Customer reserves the earliest recorded lot',status==200)
+    sql(f"UPDATE inventory.stock_lots SET expires_on=timezone('Asia/Aden',clock_timestamp())::date-1 WHERE root_stock_id='{stock_id}' AND code='A'")
+    transition=f"/stores/{f_store_id}/orders/{tracked['id']}/transition"
+    check('Customer cannot replace held lots',call(url,transition,'POST',{'action':'replace_expired_lots','revision':tracked['revision']},token(b[1]))[0]==404)
+    status,accepted=call(url,transition,'POST',{'action':'accept','revision':tracked['revision']},token(a[1]))
+    check('Expired hold cannot be marked ready',status==200 and call(url,transition,'POST',{'action':'mark_ready','revision':accepted['revision']},token(a[1]))[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','expired-held-lot-replacement'],
+     input=json.dumps([url,b[2:],b[2:],a[2:],{'order':accepted},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Lost replacement reply leaves one durable allocation receipt',sql(f"SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id={tracked['id']}")=='1')
+    check('Replacement clears expired holds without changing order status',get(f"/stores/{f_store_id}/orders/{tracked['id']}/stock-review",a[1])[1]['lots']==[] and get(f"/orders/{tracked['id']}",b[1])[1]['status']=='accepted')
+    status,again=call(url,transition,'POST',{'action':'replace_expired_lots','revision':accepted['revision']},token(a[1]))
+    check('Original replacement revision replays without a second write',status==200 and int(again['revision'])==int(accepted['revision'])+1)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/expired-held-lot-replacement',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'orderId':tracked['id'],'revision':accepted['revision']},check)
+    check('Postman replay cannot create another replacement receipt',sql(f"SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id={tracked['id']}")=='1')
     return
    st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
    check('focused city created',st==200)

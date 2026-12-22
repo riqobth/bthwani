@@ -131,7 +131,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        </Body>
       ))}
       {['pending','accepted','ready'].includes(order.status)?
-       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders}/>:null}
+       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (

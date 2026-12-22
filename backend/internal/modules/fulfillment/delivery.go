@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -118,6 +119,11 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 	next, err := a.queries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 	})
+	var stockConflict *pgconn.PgError
+	if errors.As(err, &stockConflict) && stockConflict.Code == "P0421" {
+		httpapi.WriteError(w, 409)
+		return
+	}
 	switch {
 	case err != nil:
 		httpapi.WriteError(w, 503)

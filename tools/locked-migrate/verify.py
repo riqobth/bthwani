@@ -1946,6 +1946,30 @@ try:
         check("Concurrent refunds on distinct lines serialize and preserve the whole principal",one[0]==two[0]==0 and
               sql("SELECT count(*)||':'||sum(amount_minor) FROM finance.partial_inspected_wallet_refunds WHERE order_id=19997021")=="2:4008")
 
+        result=finish(start(migrations,219))
+        if result[0]: print("Expired hold migration diagnostic",result[2][-2000:],flush=True)
+        check("v219 adds revision-bound expired hold replacement",result[0]==0 and version()=="219")
+        with (SOURCE.parent/"tests/expired_held_lot_replacement.sql").open() as fixture:
+            replacement=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if replacement.returncode: print("Expired hold replacement fixture:",replacement.stderr[-2500:],flush=True)
+        check("Expired holds require eligible tracked stock and preserve replay and release",replacement.returncode==0)
+        with (SOURCE.parent/"tests/expired_held_lot_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Expired hold concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Expired hold concurrency fixture committed",setup.returncode==0)
+        replacement_store=sql("SELECT store_id FROM commerce.orders WHERE id=9691101")
+        replace=f"SELECT commerce.transition_store_order('96912000-0000-4000-8000-000000000002',{replacement_store},9691101,1,'replace_expired_lots');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+replace+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+replace)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%replace_expired_lots%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent replacement retries share one receipt and revision",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id=9691101")=="1" and
+              sql("SELECT revision FROM commerce.orders WHERE id=9691101")=="2")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

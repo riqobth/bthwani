@@ -325,7 +325,9 @@ export function useMerchantOrders({
           setOrders("unavailable");
         }
       }
-      setNotice("تم تحديث حالة الطلب.");
+      setNotice(input.action === "replace_expired_lots"
+        ? "تم استبدال الدفعات المحجوزة المنتهية."
+        : "تم تحديث حالة الطلب.");
     } catch (e) {
       setOrders("unavailable");
       try {
@@ -342,7 +344,9 @@ export function useMerchantOrders({
         } else {
           setError(
             e instanceof ServiceError && e.status === 409
-              ? "تغيّرت حالة الطلب. راجع الحالة المحدّثة."
+              ? input.action === "replace_expired_lots"
+                ? "تعذّر الاستبدال. راجع حالة الطلب وتوفر دفعات صالحة في الموقع نفسه."
+                : "تغيّرت حالة الطلب أو تعذّر تسليم دفعاته. راجع الطلب والدفعات المحجوزة."
               : "لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.",
           );
         }

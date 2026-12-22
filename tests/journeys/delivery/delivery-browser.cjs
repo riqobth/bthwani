@@ -357,6 +357,31 @@ async function verify() {
    console.log('PASS Merchant bounded order pages, active queue and unavailable read recovery');
    return;
   }
+  if(process.argv[2]==='expired-held-lot-replacement'){
+   const page=await open('merchant',merchantLogin);
+   await openMerchantOrders(page);
+   const order=review.order;
+   const card=page.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+   const path=`/stores/${order.storeId}/orders/${order.id}/transition`;
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByRole('button',{name:'استبدال الدفعات المنتهية',exact:true}).click();
+   await card.getByText('سيُستبدل المحجوز المنتهي بدفعات صالحة مسجلة في الموقع نفسه إن توفرت.',{exact:true}).waitFor();
+   let writes=0;
+   await page.route(u=>u.pathname===path,async route=>{
+    assert.equal(++writes,1);
+    assert.deepEqual(route.request().postDataJSON(),{action:'replace_expired_lots',revision:order.revision});
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   });
+   const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===path&&r.method()==='POST'});
+   await card.getByRole('button',{name:'تأكيد استبدال الدفعات',exact:true}).click();
+   await lost;
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByText('لم نجد دفعات مسجلة محجوزة تجاوزت صلاحيتها.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   console.log('PASS Merchant confirms expired lot replacement and reads back after a lost reply');
+   return;
+  }
   if(['merchant-order-recovery','merchant-rejection'].includes(process.argv[2])){
    const page=await open('merchant',merchantLogin);
    await openMerchantOrders(page);

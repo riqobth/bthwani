@@ -5162,7 +5162,7 @@ export interface components {
         };
         OrderTransitionInput: {
             /** @enum {string} */
-            action: "accept" | "reject" | "mark_ready" | "complete" | "authorize" | "reoffer";
+            action: "accept" | "reject" | "mark_ready" | "complete" | "authorize" | "reoffer" | "replace_expired_lots";
             revision: string;
         };
         WalletBalance: {

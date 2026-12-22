@@ -42893,7 +42893,8 @@
               "mark_ready",
               "complete",
               "authorize",
-              "reoffer"
+              "reoffer",
+              "replace_expired_lots"
             ]
           },
           "revision": {

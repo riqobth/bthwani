@@ -370,6 +370,10 @@ test('store orders and merchant wallets validate contract and actions',async()=>
   const accepted={...order,status:'accepted',revision:'2'};
   fixture(accepted);
   assert.deepEqual(await client('browser').transitionStoreOrder(browser,7,5,{action:'accept',revision:'1'}),accepted);
+  const replaced={...accepted,revision:'3'};
+  const replacementRequests=fixture(replaced);
+  assert.deepEqual(await client('browser').transitionStoreOrder(browser,7,5,{action:'replace_expired_lots',revision:'2'}),replaced);
+  assert.deepEqual(await replacementRequests[0].clone().json(),{action:'replace_expired_lots',revision:'2'});
   await assert.rejects(client('browser').transitionStoreOrder(browser,7,5,{action:'invalid',revision:'1'}),rejected(400));
   const wallets=[{accountId:1,currency:'YER',balanceMinor:428}];
   fixture(wallets);
