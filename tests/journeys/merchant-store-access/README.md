@@ -228,3 +228,16 @@ drop the destination, reserve different terms, close, cancel, or release
 an existing order. Verify the old-binary read/close path and the maintained
 browser recovery flow before choosing a rollback pairing. This is not
 approval to activate a deployment.
+
+## Local synthetic wallet confirmation
+
+Run `./dev live up all --wallet-demo` to seed a separate Customer account
+and two synthetic transfers. The command prints the private local login file
+location and the two transfer references. Use the Operator preview to
+reconcile a reference, then open the Customer account to read its receipt.
+The second provider begins in the pending state.
+
+The synthetic payment service listens on loopback. Its transfer fixtures are
+in memory and are reseeded when `--wallet-demo` is used again after a restart.
+Confirmed and failed receipts remain in Finance and can be recovered by the
+original reference. The demo does not activate a real payment provider.

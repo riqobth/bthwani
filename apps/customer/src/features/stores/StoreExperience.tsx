@@ -8,7 +8,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
+import { type CustomerAddress,type Offer,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useEffect,useMemo,useRef,useState,type ReactNode } from 'react';
@@ -47,8 +47,8 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
- api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
+ api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
@@ -100,7 +100,7 @@ export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage
   const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
   if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
  }
- const cartPanel=review.lines.length?<CartReview key={store.id} api={api} review={review} offers={cartOffers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
+ const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();

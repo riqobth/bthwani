@@ -45,3 +45,32 @@ func TestReviewedCheckoutAttemptCanonicalBody(t *testing.T) {
 		t.Fatal("valid reviewed delivery attempt rejected")
 	}
 }
+
+func TestCashConfirmationReviewedIdentity(t *testing.T) {
+	const raw = `{"requestId":"11111111-1111-4111-8111-111111111112","storeId":1,"handoverMethod":"delivery","deliverySource":"bthwani","deliveryDestination":{"serviceAreaId":3,"address":"شارع الزبيري","recipientName":"منى"},"paymentMode":"cash","riskConfirmed":true,"items":[{"itemId":2,"quantity":1,"expected":{"title":"B","unit":"kg","currency":"YER","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(raw))
+	if !ok || input.RiskConfirmed == nil || !*input.RiskConfirmed {
+		t.Fatal("cash confirmation rejected")
+	}
+	withoutExpected := strings.Replace(raw, `,"expected":{"title":"B","unit":"kg","currency":"YER","priceMinor":100}`, "", 1)
+	if _, _, _, ok := decodeCreateOrder(strings.NewReader(withoutExpected)); ok {
+		t.Fatal("confirmation without reviewed price accepted")
+	}
+	confirmed, err := checkoutBody(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.RiskConfirmed = nil
+	unconfirmed, err := checkoutBody(input)
+	if err != nil || bytes.Equal(confirmed, unconfirmed) {
+		t.Fatal("confirmation lost from reviewed intent")
+	}
+	for _, invalid := range []string{
+		strings.Replace(raw, `"riskConfirmed":true`, `"riskConfirmed":"true"`, 1),
+		strings.Replace(raw, `"paymentMode":"cash"`, `"paymentMode":"wallet"`, 1),
+	} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(invalid)); ok {
+			t.Fatal("invalid confirmation accepted")
+		}
+	}
+}

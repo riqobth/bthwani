@@ -16,7 +16,7 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 		call func(http.ResponseWriter, *http.Request)
 		path string
 	}{
-		{"credit", a.CreditCustomerWallet, "/operator/wallets/credit"},
+		{"credit", a.ReconcileSyntheticTopup, "/operator/wallets/reconcile"},
 		{"ledger accounts", a.ListOperatorLedgerAccounts, "/operator/ledger/accounts"},
 		{"ledger entries", a.ListOperatorLedgerEntries, "/operator/ledger/entries"},
 		{"commissions", a.ListOperatorStoreCommissions, "/operator/commissions"},

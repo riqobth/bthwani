@@ -11,6 +11,9 @@ DECLARE
     purchase bigint;
     city_id bigint;
     area_id bigint;
+    wallet_ref uuid := gen_random_uuid();
+    transfer_ref uuid := gen_random_uuid();
+    receipt jsonb;
 BEGIN
     IF EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
        AND EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
@@ -37,7 +40,11 @@ BEGIN
     END IF;
     purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],
         'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي');
-    IF purchase <= 0 OR finance.credit_customer_wallet(reviewer,7101,gen_random_uuid(),600,'YER') <= 0 THEN
+    INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id)
+    VALUES ('synthetic-a',wallet_ref,7101);
+    receipt := finance.reconcile_synthetic_topup(reviewer,'synthetic-a',transfer_ref,wallet_ref,
+        'confirmed','YER',600,0,600);
+    IF purchase <= 0 OR receipt->>'status' <> 'confirmed' THEN
         RAISE EXCEPTION 'Demo order creation failed';
     END IF;
     UPDATE operators.operators SET state='suspended' WHERE person_id=7103;

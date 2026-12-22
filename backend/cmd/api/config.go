@@ -14,10 +14,12 @@ import (
 // This candidate is an explicitly synthetic, same-machine development server.
 // It does not implement a deployable HTTPS or production database boundary.
 type localConfig struct {
-	db             *pgxpool.Config
-	identity       *url.URL
-	listen         string
-	browserOrigins []string
+	db              *pgxpool.Config
+	identity        *url.URL
+	paymentProvider *url.URL
+	paymentToken    string
+	listen          string
+	browserOrigins  []string
 }
 
 var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -71,6 +73,14 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	c.identity, err = localOrigin(get("BTHWANI_API_IDENTITY_URL"))
 	if err != nil {
 		return c, err
+	}
+	providerURL, providerToken := get("BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL"), get("BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN")
+	if providerURL != "" || providerToken != "" {
+		c.paymentProvider, err = localOrigin(providerURL)
+		if err != nil || len(providerToken) < 32 {
+			return c, errors.New("explicit synthetic payment provider origin and token required")
+		}
+		c.paymentToken = providerToken
 	}
 	c.listen = get("BTHWANI_API_LISTEN")
 	if c.listen == "" {

@@ -52,32 +52,6 @@ func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg Conse
 	return evidence_ref, err
 }
 
-const creditCustomerWallet = `-- name: CreditCustomerWallet :one
-SELECT finance.credit_customer_wallet($1::uuid, $2::bigint,
- $3::uuid, $4::bigint, $5::text)::bigint AS entry_id
-`
-
-type CreditCustomerWalletParams struct {
-	OperatorSubject pgtype.UUID
-	TargetPerson    int64
-	RequestKey      pgtype.UUID
-	CreditAmount    int64
-	Curr            string
-}
-
-func (q *Queries) CreditCustomerWallet(ctx context.Context, arg CreditCustomerWalletParams) (int64, error) {
-	row := q.db.QueryRow(ctx, creditCustomerWallet,
-		arg.OperatorSubject,
-		arg.TargetPerson,
-		arg.RequestKey,
-		arg.CreditAmount,
-		arg.Curr,
-	)
-	var entry_id int64
-	err := row.Scan(&entry_id)
-	return entry_id, err
-}
-
 const customerCheckoutCashAvailable = `-- name: CustomerCheckoutCashAvailable :one
 SELECT coalesce(finance.customer_checkout_cash_available($1::bigint,$2::text)::integer,-1)::integer AS availability
 `
@@ -92,6 +66,24 @@ func (q *Queries) CustomerCheckoutCashAvailable(ctx context.Context, arg Custome
 	var availability int32
 	err := row.Scan(&availability)
 	return availability, err
+}
+
+const customerSyntheticTopup = `-- name: CustomerSyntheticTopup :one
+SELECT finance.customer_synthetic_topup($1::uuid,$2::text,
+ $3::uuid)::jsonb AS receipt
+`
+
+type CustomerSyntheticTopupParams struct {
+	Subject     pgtype.UUID
+	Provider    string
+	TransferRef pgtype.UUID
+}
+
+func (q *Queries) CustomerSyntheticTopup(ctx context.Context, arg CustomerSyntheticTopupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerSyntheticTopup, arg.Subject, arg.Provider, arg.TransferRef)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const getLedgerEntrySummary = `-- name: GetLedgerEntrySummary :one
@@ -405,6 +397,24 @@ func (q *Queries) OperatorLedgerAccountReconciliation(ctx context.Context, arg O
 	return result, err
 }
 
+const operatorSyntheticTopup = `-- name: OperatorSyntheticTopup :one
+SELECT finance.operator_synthetic_topup($1::uuid,$2::text,
+ $3::uuid)::jsonb AS receipt
+`
+
+type OperatorSyntheticTopupParams struct {
+	Subject     pgtype.UUID
+	Provider    string
+	TransferRef pgtype.UUID
+}
+
+func (q *Queries) OperatorSyntheticTopup(ctx context.Context, arg OperatorSyntheticTopupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorSyntheticTopup, arg.Subject, arg.Provider, arg.TransferRef)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const previewOperatorAgreements = `-- name: PreviewOperatorAgreements :one
 SELECT finance.preview_operator_agreements($1::uuid,$2::bigint,$3::bigint)::jsonb AS preview
 `
@@ -460,6 +470,41 @@ func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnP
 	var page []byte
 	err := row.Scan(&page)
 	return page, err
+}
+
+const reconcileSyntheticTopup = `-- name: ReconcileSyntheticTopup :one
+SELECT finance.reconcile_synthetic_topup($1::uuid,$2::text,
+ $3::uuid,$4::uuid,$5::text,
+ $6::text,$7::bigint,$8::bigint,$9::bigint)::jsonb AS receipt
+`
+
+type ReconcileSyntheticTopupParams struct {
+	OperatorSubject pgtype.UUID
+	Provider        string
+	TransferRef     pgtype.UUID
+	WalletRef       pgtype.UUID
+	Outcome         string
+	Currency        string
+	Gross           int64
+	Fee             int64
+	Net             int64
+}
+
+func (q *Queries) ReconcileSyntheticTopup(ctx context.Context, arg ReconcileSyntheticTopupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reconcileSyntheticTopup,
+		arg.OperatorSubject,
+		arg.Provider,
+		arg.TransferRef,
+		arg.WalletRef,
+		arg.Outcome,
+		arg.Currency,
+		arg.Gross,
+		arg.Fee,
+		arg.Net,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const recordCodCollection = `-- name: RecordCodCollection :one

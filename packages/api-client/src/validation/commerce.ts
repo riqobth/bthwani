@@ -174,6 +174,8 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const hasSource=value.deliverySource!==undefined;
  const deliverySource=value.deliverySource;
  const paymentMode=value.paymentMode;
+ const riskConfirmed=value.riskConfirmed;
+ if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash')))throw new ServiceError(status);
  if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash')throw new ServiceError(status);
  if(paymentMode==='cash'&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
  const hasCoupon=value.couponCode!==undefined;
@@ -181,7 +183,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if(pickupSelection&&handoverMethod!=='pickup')throw new ServiceError(status);
@@ -208,6 +210,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(pickupSelection===undefined?{}:{pickupSelection}),
   ...(couponCode===undefined?{}:{couponCode}),
   ...(paymentMode===undefined?{}:{paymentMode}),
+  ...(riskConfirmed===undefined?{}:{riskConfirmed}),
  };
 }
 

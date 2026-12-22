@@ -4,7 +4,7 @@ SELECT commerce.create_order_with_tender(sqlc.arg(subject)::uuid, sqlc.arg(targe
  sqlc.narg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
  sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint,
- sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text)::bigint AS order_id;
+ sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
 WITH page AS MATERIALIZED (

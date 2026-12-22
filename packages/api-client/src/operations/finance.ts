@@ -1,6 +1,7 @@
 import type { ClientContext } from "../client-context";
 import type {
-CreditWalletInput,
+SyntheticTopupInput,
+SyntheticProvider,
 Session,
 SetStoreCommissionInput,
 } from "../contracts";
@@ -13,6 +14,7 @@ parseLedgerAccountReconciliation,
 parseLedgerEntryReconciliation,
 parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
+parseSyntheticTopupReceipt,
 parseMerchantAgreementVersions,
 parseSyntheticAgreementPreviews,
 parseCaptainCodCustodySummary,
@@ -27,6 +29,9 @@ parseWallets,
 validReturnEvidenceVersion,
 } from "../validation/finance";
 import { isNonNilUuid,storeId } from "../validation/primitives";
+function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
+  return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
+}
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
@@ -95,31 +100,23 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseAgreementConsentReceipt(r.data, versionId);
       }),
-    creditCustomerWallet: (s: Session, body: CreditWalletInput) =>
-      bounded(async (signal) => {
-        if (
-          !isNonNilUuid(body.requestId) ||
-          !storeId(body.personId) ||
-          !storeId(body.amountMinor) ||
-          typeof body.currency !== "string" ||
-          !/^[A-Z]{3}$/.test(body.currency)
-        )
-          throw new ServiceError(400);
-        const r = await api.POST("/operator/wallets/credit", {
-          signal,
-          headers: writeHeaders(s),
-          body,
+    reconcileSyntheticTopup: (s: Session, body: SyntheticTopupInput) =>
+      bounded(async signal => {
+        if (!body || !validSyntheticInput(body.provider, body.reference)) throw new ServiceError(400);
+        const r = await api.POST("/operator/wallets/reconcile", {
+          signal, headers: writeHeaders(s), body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        const saved = parseLedgerEntrySummary(r.data);
-        if (
-          saved.referenceType !== "topup" ||
-          saved.referenceId !== body.personId ||
-          saved.amountMinor !== body.amountMinor ||
-          saved.currency !== body.currency
-        )
-          throw new ServiceError(503);
-        return saved;
+        return parseSyntheticTopupReceipt(r.data, body.provider, body.reference);
+      }),
+    customerSyntheticTopup: (s: Session, provider: SyntheticProvider, reference: string) =>
+      bounded(async signal => {
+        if (!validSyntheticInput(provider, reference)) throw new ServiceError(400);
+        const r = await api.GET("/me/wallet-topups/{provider}/{reference}", {
+          signal, headers: writeHeaders(s), params: {path: {provider, reference}},
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseSyntheticTopupReceipt(r.data, provider, reference);
       }),
     operatorLedgerAccountReconciliation: (s: Session, id:number) =>
       bounded(async(signal)=>{

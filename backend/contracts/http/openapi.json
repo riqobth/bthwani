@@ -4626,163 +4626,6 @@
         }
       }
     },
-    "/operator/wallets/credit": {
-      "post": {
-        "operationId": "CreditCustomerWallet",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreditWalletInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Customer wallet credited via double-entry journal",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerEntrySummary"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired or revoked session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Actor is not an active operator or invalid browser origin",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Target person not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Request already used with different input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/wallet": {
       "get": {
         "operationId": "GetCustomerWallets",
@@ -33634,6 +33477,269 @@
           }
         }
       }
+    },
+    "/operator/wallets/reconcile": {
+      "post": {
+        "operationId": "ReconcileSyntheticTopup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyntheticTopupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified synthetic provider transfer and its recorded outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticTopupReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor is not an active operator or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target person not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request already used with different input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider result unavailable or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/wallet-topups/{provider}/{reference}": {
+      "get": {
+        "operationId": "GetCustomerSyntheticTopup",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified synthetic provider transfer and its recorded outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticTopupReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Actor is not an active operator or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target person not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider result unavailable or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -35522,6 +35628,10 @@
           "items"
         ],
         "properties": {
+          "riskConfirmed": {
+            "type": "boolean",
+            "description": "Explicit in-app confirmation of the reviewed cash order when required before qualification."
+          },
           "paymentMode": {
             "type": "string",
             "enum": [
@@ -35885,38 +35995,6 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
-          }
-        }
-      },
-      "CreditWalletInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "personId",
-          "amountMinor",
-          "currency"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "personId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "amountMinor": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$"
           }
         }
       },
@@ -36317,7 +36395,8 @@
               "available",
               "escrow",
               "clearing",
-              "revenue"
+              "revenue",
+              "expense"
             ]
           },
           "currency": {
@@ -37194,6 +37273,10 @@
           "items"
         ],
         "properties": {
+          "riskConfirmed": {
+            "type": "boolean",
+            "description": "Explicit confirmation of the reviewed cash order."
+          },
           "paymentMode": {
             "type": "string",
             "enum": [
@@ -45173,6 +45256,97 @@
           "next": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,2}$"
+          }
+        }
+      },
+      "SyntheticProvider": {
+        "type": "string",
+        "enum": [
+          "synthetic-a",
+          "synthetic-b"
+        ]
+      },
+      "SyntheticTopupInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "reference"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SyntheticProvider"
+          },
+          "reference": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SyntheticTopupReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "reference",
+          "status",
+          "personId",
+          "currency",
+          "grossMinor",
+          "feeMinor",
+          "netMinor",
+          "entryId"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SyntheticProvider"
+          },
+          "reference": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "failed",
+              "confirmed"
+            ]
+          },
+          "personId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "grossMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "feeMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "netMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "entryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       }

@@ -360,55 +360,96 @@ async function verify() {
    return;
   }
 
-  const exerciseWalletCredit=async(page,personId)=>{
-   const endpoint=url+'/operator/wallets/credit';
-   const select=()=>openOperatorSection(page,'شحن المحافظ');
-   const amount=page.getByLabel('المبلغ بالوحدة الصغرى');
-   const send=page.getByRole('button',{name:'شحن المحفظة',exact:true});
-   async function fields(value){
-    await page.getByLabel('رقم الشخص').fill(String(personId));
-    await amount.fill(value);
-    await page.getByLabel('العملة').fill('YER');
-   }
-   await select();
-   await fields('250');
-   let intent,writes=0;
+  const exerciseWalletReconciliation=async(page,personId,secondOperator)=>{
+   const endpoint=url+'/operator/wallets/reconcile';
+   const references=[1,2,3].map(n=>'23300000-0000-4000-8000-00000000000'+n);
+   const select=()=>openOperatorSection(page,'مطابقة شحن المحافظ');
+   const reference=page.getByLabel('مرجع التحويل الأصلي',{exact:true});
+   const send=page.getByRole('button',{name:'مطابقة التحويل',exact:true});
+   const requests=[];
+   let first=true;
    await page.route(endpoint,async route=>{
-    if(route.request().method()!=='POST')return route.continue();
-    writes++;
+    assert.equal(route.request().method(),'POST');
     const body=route.request().postDataJSON();
-    if(intent){
-     assert.deepEqual(body,intent);
-     return route.continue();
-    }
-    intent=body;
-    assert.equal((await route.fetch()).status(),200);
-    await route.abort();
+    requests.push(body);
+    if(first){
+     first=false;
+     const committed=await route.fetch();
+     assert.equal(committed.status(),200);
+     const result=await committed.json();
+     assert.equal(result.status,'confirmed');
+     assert.equal(result.personId,personId);
+     assert.equal(result.grossMinor,250);
+     assert.equal(result.feeMinor,5);
+     assert.equal(result.netMinor,245);
+     assert.ok(result.entryId>0);
+     await route.abort();
+    }else await route.continue();
    });
-   for(const invalid of ['250.5','9007199254740992','1e3']){
-    await amount.fill(invalid);
-    await send.click();
-    await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.',{exact:true}).waitFor();
-    assert.equal(writes,0);
-   }
-   await amount.fill('٢٥٠');
-   await send.click();
-   await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.',{exact:true}).waitFor();
-   assert.equal(intent.amountMinor,250);
-   await coverage.checkpoint(page);await page.reload();
    await select();
-   await page.getByText('محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث.',{exact:true}).waitFor();
-   assert.equal(writes,1,'reloading must not replay a wallet credit automatically');
-   await fields('251');
+   for(const invalid of ['', 'not-a-reference','00000000-0000-0000-0000-000000000000']){
+    await reference.fill(invalid);
+    await send.click();
+    await page.getByText('أدخل مرجع التحويل الأصلي بصيغة صحيحة.',{exact:true}).waitFor();
+    assert.equal(requests.length,0);
+   }
+   await reference.fill(references[0]);
    await send.click();
-   await page.getByText('هناك شحن غير مؤكّد. أدخل نفس رقم الشخص والمبلغ والعملة قبل بدء شحن آخر.',{exact:true}).waitFor();
-   assert.equal(writes,1);
-   await fields('٢٥٠');
+   await page.getByText('لم تتضح نتيجة المطابقة. أعد المحاولة بالمرجع نفسه للتحقق من النتيجة.',{exact:true}).waitFor();
+   assert.deepEqual(requests,[{provider:'synthetic-a',reference:references[0]}]);
+   assert.equal(await reference.isDisabled(),true);
+   await coverage.checkpoint(page);
+   await page.reload();
+   await select();
+   await page.getByText('تحقق من نتيجة المحاولة بالمرجع نفسه قبل متابعة مرجع آخر.',{exact:true}).waitFor();
+   assert.equal(await reference.inputValue(),references[0]);
+   assert.equal(await reference.isDisabled(),true);
+   assert.equal(requests.length,1,'reloading must not replay a reconciliation');
+   if(secondOperator){
+    const login=async([email,password])=>{
+     await page.getByLabel('البريد الإلكتروني').fill(email);
+     await page.getByLabel('كلمة المرور').fill(password);
+     await page.getByRole('button',{name:'دخول',exact:true}).click();
+    };
+    await operatorLogout(page);
+    await login(secondOperator);
+    await select();
+    assert.equal(await reference.inputValue(),'','another operator must not see the retained reference');
+    assert.equal(await reference.isEnabled(),true);
+    await operatorLogout(page);
+    await login(operatorCreds);
+    await select();
+    await page.getByText('تحقق من نتيجة المحاولة بالمرجع نفسه قبل متابعة مرجع آخر.',{exact:true}).waitFor();
+    assert.equal(await reference.inputValue(),references[0]);
+    assert.equal(requests.length,1,'account switching must not replay a reconciliation');
+   }
+   const retry=page.waitForResponse(r=>r.url()===endpoint&&r.request().method()==='POST');
    await send.click();
-   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
-   assert.equal(writes,2);
+   const confirmed=await retry;
+   assert.equal(confirmed.status(),200);
+   const confirmedBody=await confirmed.json();
+   assert.equal(confirmedBody.status,'confirmed');
+   assert.ok(confirmedBody.entryId>0);
+   await page.getByText('تحويل مؤكد',{exact:true}).waitFor();
+   await page.getByText('2.50 YER',{exact:true}).waitFor();
+   await page.getByText('0.05 YER',{exact:true}).waitFor();
+   await page.getByText('2.45 YER',{exact:true}).waitFor();
+   assert.deepEqual(requests[1],requests[0]);
+   for(const [index,status,label] of [[1,'pending','قيد الانتظار'],[2,'failed','فشل التحويل']]){
+    await reference.fill(references[index]);
+    const response=page.waitForResponse(r=>r.url()===endpoint&&r.request().method()==='POST');
+    await send.click();
+    const r=await response;
+    assert.equal(r.status(),200);
+    const value=await r.json();
+    assert.equal(value.status,status);
+    assert.equal(value.entryId,null);
+    await page.getByText(label,{exact:true}).waitFor();
+    await page.getByText('لا يوجد قيد مؤكد',{exact:true}).waitFor();
+   }
+   assert.equal(requests.length,4);
    await page.unroute(endpoint);
-   console.log('PASS Operator recovers the same credit key across reload and cannot change the unresolved amount');
+   console.log('PASS Operator reconciles confirmed, pending and failed references and recovers a committed result after reload');
   };
   if(process.argv[2]==='--agreement-preview'){
    const page=await openOperatorApp(operatorCreds);
@@ -460,7 +501,7 @@ async function verify() {
 
   if(process.argv[2]==='--wallet-recovery'){
    const page=await openOperatorApp(operatorCreds);
-   await exerciseWalletCredit(page,customerPersonId);
+   await exerciseWalletReconciliation(page,customerPersonId,returnStoreName);
    return;
   }
 
@@ -604,7 +645,6 @@ async function verify() {
   }
 
 
-  await exerciseWalletCredit(page,customerPersonId);
 
   const admissionWrites = [];
   page.on('request', request => {

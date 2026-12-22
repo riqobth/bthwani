@@ -649,8 +649,8 @@ test('operator store submission queue, review decisions, and wallet credits enfo
  const submission={id:12,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'submitted',revision:'2',reviewNote:''};
  const published={...submission,stage:'published',revision:'3'};
  const returned={...submission,stage:'draft',revision:'3',reviewNote:'يرجى توضيح العنوان'};
- const creditInput={requestId:'e1111111-1111-4111-8111-111111111111',personId:5,amountMinor:250,currency:'YER'};
- const creditEntry={entryId:42,referenceType:'topup',referenceId:5,currency:'YER',amountMinor:250};
+ const topupInput={provider:'synthetic-a',reference:'e1111111-1111-4111-8111-111111111111'};
+ const topupReceipt={...topupInput,personId:5,currency:'YER',grossMinor:250,feeMinor:10,netMinor:240,status:'confirmed',entryId:42};
  try{
   const listReqs=fixture([submission]);
   assert.deepEqual(await client('browser').storeSubmissions(browser),[submission]);
@@ -666,10 +666,9 @@ test('operator store submission queue, review decisions, and wallet credits enfo
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:''}),rejected(400));
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:'   '}),rejected(400));
   await assert.rejects(client('browser').decideStoreSubmission(browser,0,{decision:'publish',revision:'2',note:''}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,requestId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,personId:0}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,amountMinor:0}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,currency:'yer'}),rejected(400));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,{...topupInput,reference:'00000000-0000-0000-0000-000000000000'}),rejected(400));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,{...topupInput,provider:'other'}),rejected(400));
+  await assert.rejects(client('browser').customerSyntheticTopup(browser,'synthetic-a','bad'),rejected(400));
   assert.equal(badRequests.length,0);
 
   fixture(published);
@@ -681,16 +680,22 @@ test('operator store submission queue, review decisions, and wallet credits enfo
   fixture({code:'conflict'},409);
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'publish',revision:'2',note:''}),rejected(409));
 
-  const creditReqs=fixture(creditEntry);
-  assert.deepEqual(await client('browser').creditCustomerWallet(browser,creditInput),creditEntry);
-  assert.equal(creditReqs[0].method,'POST');
-  assert.deepEqual(await creditReqs[0].json(),creditInput);
-  for(const badEntry of [{...creditEntry,referenceType:'order_hold'},{...creditEntry,referenceId:6},{...creditEntry,amountMinor:251},{...creditEntry,currency:'USD'}]){
-   fixture(badEntry);
-   await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(503));
+  const topupReqs=fixture(topupReceipt);
+  assert.deepEqual(await client('browser').reconcileSyntheticTopup(browser,topupInput),topupReceipt);
+  assert.equal(topupReqs[0].method,'POST');
+  assert.deepEqual(await topupReqs[0].json(),topupInput);
+  fixture(topupReceipt);
+  assert.deepEqual(await client('browser').customerSyntheticTopup(browser,topupInput.provider,topupInput.reference),topupReceipt);
+  for(const status of ['pending','failed']){
+   const receipt={...topupReceipt,status,entryId:null}; fixture(receipt);
+   assert.deepEqual(await client('browser').reconcileSyntheticTopup(browser,topupInput),receipt);
+  }
+  for(const bad of [{...topupReceipt,provider:'synthetic-b'},{...topupReceipt,netMinor:241},{...topupReceipt,entryId:null},{...topupReceipt,status:'pending'},{...topupReceipt,extra:1}]){
+   fixture(bad);
+   await assert.rejects(client('browser').reconcileSyntheticTopup(browser,topupInput),rejected(503));
   }
   fixture({code:'conflict'},409);
-  await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(409));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,topupInput),rejected(409));
  }finally{global.fetch=originalFetch}
 });
 
@@ -1323,6 +1328,11 @@ test('checkout and orders enforce handover method and delivery destination snaps
   assert.deepEqual(await api.saveCheckoutAttempt(browser,cashBody),cashBody);
   await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,deliverySource:'store'}),rejected(400));
   await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,paymentMode:'other'}),rejected(400));
+  const confirmedCash={...cashBody,riskConfirmed:true};
+  result=confirmedCash;
+  assert.deepEqual(await api.saveCheckoutAttempt(browser,confirmedCash),confirmedCash);
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,riskConfirmed:'yes'}),rejected(400));
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...deliveryBody,riskConfirmed:true}),rejected(400));
 
   result=deliveryOrder;
   assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);

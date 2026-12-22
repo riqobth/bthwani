@@ -29,7 +29,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode", "riskConfirmed"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -81,6 +81,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["riskConfirmed"]; found {
+		confirmed, ok := raw.(bool)
+		if !ok || (confirmed && (fields["paymentMode"] != "cash")) {
+			return out, nil, nil, false
+		}
+		out.RiskConfirmed = &confirmed
 	}
 	if raw, found := fields["paymentMode"]; found {
 		value, ok := raw.(string)
@@ -156,11 +163,16 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		quantities = append(quantities, qty)
 	}
 
+	if out.RiskConfirmed != nil && *out.RiskConfirmed && items[0].Expected == nil {
+		return out, nil, nil, false
+	}
+
 	return httpapi.CreateOrderInput{
 		RequestId:           reqID,
 		StoreId:             storeID,
 		Items:               items,
 		PaymentMode:         out.PaymentMode,
+		RiskConfirmed:       out.RiskConfirmed,
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,

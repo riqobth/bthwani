@@ -12,6 +12,7 @@ import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
+import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
@@ -189,6 +190,7 @@ export default function Customer() {
                 </Body>
                )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
               </Stack>:null}
+              {account==='1'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {orders==='1'&&reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}

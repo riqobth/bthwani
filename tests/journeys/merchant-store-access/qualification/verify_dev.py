@@ -1,6 +1,6 @@
 import sys, select
 import concurrent.futures
-import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, uuid, urllib.request, urllib.error, urllib.parse, http.cookiejar
 import functools, http.server, threading
 from postman_evidence import run_collection
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
@@ -48,6 +48,7 @@ pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa
 ki='oryd/kratos@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643'
 pw=secrets.token_hex(24); rp=secrets.token_hex(24)
 owned=[]; network=False; proc=None; recovery_gateway=None; recovery_ui=[]; checks=0; stage='setup'
+provider_build=None
 def run(*args, input=None, timeout=60):
  r=sp.run(args,input=input,text=True,capture_output=True,timeout=timeout)
  if r.returncode:
@@ -92,6 +93,22 @@ def check(name,condition):
  if not condition: raise AssertionError(name)
  checks+=1; print('PASS',name,flush=True)
 def token(t): return {'X-Session-Token':t}
+def seed_transfer(reference,person,gross,currency='YER',fee=0,status='confirmed',provider='synthetic-a'):
+ # Fixtures bind a synthetic provider wallet to its owner through the database
+ # owner. The application sees only the provider and original transfer reference.
+ person=int(person)
+ if provider not in ('synthetic-a','synthetic-b'): raise ValueError('invalid fixture provider')
+ wallet=str(uuid.uuid5(uuid.NAMESPACE_URL,f'bthwani:{provider}:person:{person}'))
+ sql(f"INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id) VALUES ('{provider}','{wallet}',{person}) ON CONFLICT DO NOTHING")
+ evidence={'provider':provider,'reference':reference,'walletReference':wallet,'status':status,
+           'currency':currency,'grossMinor':gross,'feeMinor':fee,'netMinor':gross-fee}
+ return call(provider_url,'/admin/transfers','POST',evidence,{'Authorization':'Bearer '+provider_admin})
+def credit_fixture(body,headers):
+ provider='synthetic-a'
+ reference=body['requestId']
+ status,_=seed_transfer(reference,body['personId'],body['amountMinor'],body['currency'])
+ if status!=200:return status,None
+ return call(url,'/operator/wallets/reconcile','POST',{'provider':provider,'reference':reference},headers)
 subjects_by_token={}
 def register(i):
  e=f'probe-{i}-{secrets.token_hex(5)}@example.invalid'; password=secrets.token_urlsafe(30)
@@ -146,6 +163,24 @@ try:
  target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
+ stage='synthetic payment provider'
+ provider_build=tempfile.TemporaryDirectory(prefix='bthwani-payment-provider-')
+ provider_binary=pathlib.Path(provider_build.name)/'synthetic-payment-provider'
+ sp.run([os.environ['BTHWANI_GO'],'build','-mod=readonly','-o',str(provider_binary),'./cmd/synthetic-payment-provider'],
+        cwd=P,env={**os.environ,'CGO_ENABLED':'0','GOOS':'linux'},check=True,timeout=120)
+ provider_read=secrets.token_hex(32); provider_admin=secrets.token_hex(32)
+ # Docker may allocate a different ephemeral published port on restart.
+ # Keep the provider origin stable for original-reference recovery.
+ with socket.socket() as listener:
+  listener.bind(('127.0.0.1',0)); provider_port=listener.getsockname()[1]
+ launch(tag+'-payments','--network',net,'--read-only','--cap-drop','ALL',
+        '-p',f'127.0.0.1:{provider_port}:8080','-v',str(provider_binary)+':/synthetic-payment-provider:ro',
+        '-e','SYNTHETIC_READ_TOKEN='+provider_read,'-e','SYNTHETIC_ADMIN_TOKEN='+provider_admin,
+        '--entrypoint','/synthetic-payment-provider',pg)
+ provider_url=f'http://127.0.0.1:{port(tag+"-payments",8080)}'
+ wait(lambda:call(provider_url,'/health')[0]==200)
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL']=provider_url
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN']=provider_read
  if len(focused_journeys)>1 or (focused_journeys and primary_mode is not None):
   sql('CREATE DATABASE stores_template TEMPLATE stores','postgres')
  stage='kratos config'
@@ -225,7 +260,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if 'account-recovery' in focused_journeys or 'customer-order-qualification' in focused_journeys:
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -701,7 +736,7 @@ try:
     sys.path.insert(0,str(JOURNEYS/'contract'))
     from order_qualification import verify_order_qualification
     verify_order_qualification(url,role_origins['customer'],a,b,c,foreign,unmapped,
-      f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT)
+      f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT,credit_fixture)
     return
    if mode=='stock-count':
     qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
@@ -805,7 +840,7 @@ try:
       get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
 
     credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
-    assert call(url,'/operator/wallets/credit','POST',credit,token(c[1]))[0]==200
+    assert credit_fixture(credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
     for action in ('accept','mark_ready','complete'):
      revision=get(order_path,b[1])[1]['revision']
@@ -1911,15 +1946,52 @@ try:
     return
    if mode=='wallet-recovery':
     stage='focused wallet credit recovery through Chrome reload'
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2]),text=True,timeout=95,check=True)
+    for suffix,gross,fee,outcome in [(1,250,5,'confirmed'),(2,300,6,'pending'),(3,400,8,'failed')]:
+     reference=f'23300000-0000-4000-8000-{suffix:012d}'
+     check('synthetic provider transfer '+outcome,seed_transfer(reference,2,gross,fee=fee,status=outcome)[0]==200)
+    second_operator=register(4)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{second_operator[0]}',4); INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active')")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2,second_operator[2:]]),text=True,timeout=95,check=True)
+    references=[f'23300000-0000-4000-8000-{n:012d}' for n in (1,2,3)]
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/wallet-receipt-browser.cjs'],
+      input=json.dumps([role_origins['customer'],b[2:],a[2:],{'provider':'synthetic-a',
+       'reference':references[0],'pendingReference':references[1],'failedReference':references[2]}]),
+      text=True,timeout=95,check=True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/wallet-confirmation',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenForeign':a[1]},check)
+    else:
+     print('NOT RUN optional wallet Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
     st,wallet=get('/wallet',b[1])
     check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
     check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    reconcile=lambda provider,ref:call(url,'/operator/wallets/reconcile','POST',
+      {'provider':provider,'reference':ref},token(c[1]))
+    original=reconcile('synthetic-a',references[0])
+    postings=sql('SELECT count(*) FROM finance.postings')
+    docker('restart',tag+'-payments')
+    wait(lambda:call(provider_url,'/health')[0]==200)
+    check('terminal receipt survives provider restart without reposting',
+      original[0]==200 and reconcile('synthetic-a',references[0])==original and
+      sql('SELECT count(*) FROM finance.postings')==postings)
+    check('unavailable pending transfer remains unknown after restart',reconcile('synthetic-a',references[1])[0]==404)
+    check('pending transfer may be reseeded and reconciled without posting',
+      seed_transfer(references[1],2,300,fee=6,status='pending')[0]==200 and
+      reconcile('synthetic-a',references[1])[1]['status']=='pending' and sql('SELECT count(*) FROM finance.postings')==postings)
+    b_reference='23300000-0000-4000-8000-000000000004'
+    check('second provider transfer seeded',seed_transfer(b_reference,1,600,fee=12,provider='synthetic-b')[0]==200)
+    st,b_receipt=reconcile('synthetic-b',b_reference)
+    receipt_path='/me/wallet-topups/synthetic-b/'+b_reference
+    check('second provider protocol reconciles and reads only for its owner',
+      st==200 and b_receipt['grossMinor']==600 and b_receipt['feeMinor']==12 and b_receipt['netMinor']==588 and
+      get(receipt_path,a[1])==(200,b_receipt) and get(receipt_path,b[1])[0]==404 and
+      reconcile('synthetic-b',b_reference)==(200,b_receipt))
    elif mode in ('live-location','mission-history'):
     stage='focused authorized live delivery location'
     check('synthetic Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
     check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
-    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
+    check('synthetic Customer funded',credit_fixture({'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
     if mode=='mission-history':
      status,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
      check('synthetic history stock created',status==200)
@@ -2042,12 +2114,12 @@ try:
     stage='synthetic ledger reconciliation'
     person=int(sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{b[0]}'"))
     check('Synthetic credit creates a ledger account',
-      call(url,'/operator/wallets/credit','POST',{'requestId':'a1320000-0000-4000-8000-000000000001',
+      credit_fixture({'requestId':'a1320000-0000-4000-8000-000000000001',
         'personId':person,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
     accounts=get('/operator/ledger/accounts',c[1])[1]
     account=next(x['id'] for x in accounts if x['ownerType']=='customer' and x['ownerId']==person)
     path=f'/operator/ledger/accounts/{account}/reconciliation'
-    entry=int(sql("SELECT id FROM finance.journal_entries WHERE idempotency_key='topup:a1320000-0000-4000-8000-000000000001'"))
+    entry=int(sql("SELECT id FROM finance.journal_entries WHERE idempotency_key='synthetic_topup:synthetic-a:a1320000-0000-4000-8000-000000000001'"))
     entry_path=f'/operator/ledger/entries/{entry}/reconciliation'
     before=sql("SELECT count(*) FROM finance.postings")
     st,entry_result=get(entry_path,c[1])
@@ -2116,10 +2188,17 @@ try:
        input=json.dumps([url,b[2:],f_store_id,f_item['id'],free_item['id']]),text=True,timeout=100,check=True)
      check('Customer browser selects cash, submits and reads the receipt',True)
     payload={'requestId':'a1300000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery',
-      'deliverySource':'bthwani','paymentMode':'cash','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
-      'items':[{'itemId':f_item['id'],'quantity':1}]}
+      'deliverySource':'bthwani','paymentMode':'cash','riskConfirmed':True,'deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
+      'items':[{'itemId':f_item['id'],'quantity':1,'expected':{'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER'}}]}
     check('conflicting wallet selection does not create an order',
-      call(url,'/orders','POST',{**payload,'paymentMode':'wallet'},token(b[1]))[0]==409)
+      call(url,'/orders','POST',{**{k:v for k,v in payload.items() if k!='riskConfirmed'},'paymentMode':'wallet'},token(b[1]))[0]==409)
+    check('unconfirmed cash checkout has no order effect',
+      call(url,'/orders','POST',{k:v for k,v in payload.items() if k!='riskConfirmed'},token(b[1]))[0]==409 and
+      sql("SELECT count(*) FROM commerce.orders WHERE request_id='a1300000-0000-4000-8000-000000000002'")=='0')
+    changed={**payload,'items':[{**payload['items'][0],'expected':{**payload['items'][0]['expected'],'priceMinor':251}}]}
+    check('changed confirmed cash price rolls back order and confirmation',
+      call(url,'/orders','POST',changed,token(b[1]))[0]==409 and
+      sql("SELECT count(*) FROM commerce.orders WHERE request_id='a1300000-0000-4000-8000-000000000002'")=='0')
     st,order=call(url,'/orders','POST',payload,token(b[1]))
     check('eligible cash order is created and replayable',st==200 and call(url,'/orders','POST',payload,token(b[1]))==(st,order))
     oid=order['id']
@@ -2160,7 +2239,7 @@ try:
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
-    check('synthetic wallet credit fixture',call(url,'/operator/wallets/credit','POST',{'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
+    check('synthetic wallet credit fixture',credit_fixture({'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
     status,order=call(url,'/orders','POST',{'requestId':'e9900000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic Customer creates a paid pickup',status==200)
     oid=order['id']
@@ -2678,12 +2757,12 @@ try:
   stage='finance double-entry ledger'
   check('runtime cannot write finance tables directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.accounts','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.postings','INSERT,UPDATE,DELETE')")=='t')
   credit_req={'requestId':'d1111111-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'}
-  check('non-operator denied wallet credit',call(url,'/operator/wallets/credit','POST',credit_req,token(a[1]))[0]==403)
+  check('non-operator denied wallet credit',credit_fixture(credit_req,token(a[1]))[0]==403)
   with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-   cred_results=list(pool.map(lambda _:call(url,'/operator/wallets/credit','POST',credit_req,token(op[1])),range(3)))
+   cred_results=list(pool.map(lambda _:credit_fixture(credit_req,token(op[1])),range(3)))
   check('concurrent wallet credit idempotent',all(r==cred_results[0] and r[0]==200 for r in cred_results))
   check('customer wallet reflects credit',get('/wallet',a[1])[1][0]['balanceMinor']==1000 and get('/wallet',a[1])[1][0]['currency']=='YER')
-  check('changed wallet credit requestId conflicts',call(url,'/operator/wallets/credit','POST',{**credit_req,'amountMinor':500},token(op[1]))[0]==409)
+  check('changed wallet credit requestId conflicts',credit_fixture({**credit_req,'amountMinor':500},token(op[1]))[0]==409)
   st,o4=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o4 for payment and settlement',st==200 and o4['totalMinor']==450)
   check('settle without escrow hold rejected',call(url,f"/stores/{pub_id}/orders/{o3['id']}/settle",'POST',{'commissionBps':500},token(d[1]))[0]==409)
@@ -2973,7 +3052,7 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'onboarding/onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
    check('onboarding browser journey isolated from persistent preview',True)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
-   check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
+   check('browser checkout funds',credit_fixture({**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    order_ids_before={o['id'] for o in get('/orders',a[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:],None,{'storeId':pub_id,'item':next(row for row in stock_before if row['id']==item1['id'])}]),text=True,timeout=125,check=True)
@@ -3105,7 +3184,7 @@ try:
   if os.environ.get('BTHWANI_BROWSER')=='1':
    orders_before_geo_browser=len(get('/orders',a[1])[1])
    wallet_before_geo_browser=get('/wallet',a[1])[1]
-   browser_credit_status,_=call(url,'/operator/wallets/credit','POST',
+   browser_credit_status,_=credit_fixture(
     {'requestId':'f1234567-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'},token(op[1]))
    funded_wallet=get('/wallet',a[1])[1]
    check('service-area browser checkout has explicit synthetic funding',browser_credit_status==200 and
@@ -3213,7 +3292,7 @@ try:
   stage='historical order terms readback'
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
-  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
+  check('historical readback fixture funding',credit_fixture({'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
   sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',3) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
@@ -3320,7 +3399,7 @@ try:
        SELECT version_id,person_id,5,gen_random_uuid() FROM finance.agreement_consents;
        INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
        SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions;""")
-  check('fixture credit for versioned order',call(url,'/operator/wallets/credit','POST',{'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
+  check('fixture credit for versioned order',credit_fixture({'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
   version_req={'requestId':'82010000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':8201,'quantity':1}]}
   # Durable reviewed preparation is separate from actual reservation and money.
   offer=next(i for i in call(url,f'/public/stores/{pub_id}/items')[1] if i['id']==8201)
@@ -3536,7 +3615,7 @@ try:
   set_pickup(True)
   mid=mixed['id']
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
-  check('synthetic credit for exact mixed-order payment',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+  check('synthetic credit for exact mixed-order payment',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
   wallet_before=get('/wallet',a[1])[1]
   status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
   check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
@@ -3584,11 +3663,11 @@ try:
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
    # The scheduled purchase runs inside the fixed-pack browser scenario.
-   expected_orders,expected_free=(7,2) if pack_id is not None else (2,1)
+   expected_orders,expected_free=(8,2) if pack_id is not None else (2,1)
    check('actual Customer browser creates the exact pickup and mixed orders for the enabled journeys',len(created_browser)==expected_orders and len(browser_free)==expected_free and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
-    check('all fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==3 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
+    check('all fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==4 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
     sibling_orders=[o for o in created_browser if o['storeId']==second_store_id]
     check('resumed sibling releases the independent Store stock once',len(sibling_orders)==1 and sibling_orders[0]['status']=='cancelled' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={sibling_orders[0]['id']}")=='released:1' and get(f"/stores/{second_store_id}/items/{second_offer['id']}/stock",d[1])[1]['availableQty']==4)
    browser_order=browser_mixed[0]
@@ -3613,7 +3692,7 @@ try:
    st,replacement_window=get(availability,other[1])
    check('replacement Captain available on the platform',st==200 and set_window(other,replacement_window['revision'],60)[0]==200)
    check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
-   check('synthetic funding for platform delivery',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+   check('synthetic funding for platform delivery',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
    funded=get('/wallet',a[1])[1][0]['balanceMinor']
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name'],None,None,other[2:]]),text=True,timeout=125,check=True)
    status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
@@ -3958,4 +4037,5 @@ finally:
    if network: docker('network','rm',net)
    assert not docker('ps','-a','--filter','name='+tag,'--format','{{.Names}}')
    assert not docker('network','ls','--filter','name='+tag,'--format','{{.Name}}')
+   if provider_build: provider_build.cleanup()
    print('CLEANUP verified',flush=True)

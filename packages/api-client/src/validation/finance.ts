@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
+import type { SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
@@ -19,7 +19,7 @@ export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  };
 }
 const ledgerOwnerTypes=new Set(['platform','customer','merchant','captain']);
-const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue']);
+const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue','expense']);
 function parseLedgerAccount(value:unknown):LedgerAccount{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
   !storeId(value.id)||
@@ -269,4 +269,15 @@ export function parseLedgerEntryReconciliation(value:unknown,id:number):import('
  if(mismatches>count||value.status!==status)throw new ServiceError(503);
  return {entryId:id,currency:value.currency,debitMinor:String(debit),creditMinor:String(credit),
   postingCount:String(count),currencyMismatchCount:String(mismatches),status};
+}
+
+export function parseSyntheticTopupReceipt(value:unknown, provider:SyntheticProvider, reference:string):SyntheticTopupReceipt {
+ if (!record(value) || Array.isArray(value) || Object.keys(value).length!==9 ||
+  value.provider!==provider || value.reference!==reference || !isNonNilUuid(value.reference) ||
+  !storeId(value.personId) || typeof value.currency!=='string' || !/^[A-Z]{3}$/.test(value.currency) ||
+  !storeId(value.grossMinor) || !nonnegativeMinor(value.feeMinor) || !storeId(value.netMinor) ||
+  value.grossMinor-value.feeMinor!==value.netMinor ||
+  typeof value.status!=='string' || !['pending','failed','confirmed'].includes(value.status) ||
+  (value.status==='confirmed' ? !storeId(value.entryId) : value.entryId!==null)) throw new ServiceError(503);
+ return value as SyntheticTopupReceipt;
 }

@@ -1551,6 +1551,67 @@ try:
               and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id="+order)=="1")
         check("Suspended Merchant cannot settle or replay a settlement",sql(settle)=="0")
 
+        result=finish(start(migrations,208))
+        if result[0]: print("Cash confirmation migration diagnostic",result[2][-2000:],flush=True)
+        check("v208 installs cash confirmation",result[0]==0 and version()=="208")
+        with (SOURCE.parent/"tests/cash_checkout_confirmation.sql").open() as fixture:
+            confirmation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if confirmation.returncode: print("Cash confirmation fixture:",confirmation.stderr[-2000:],flush=True)
+        check("Cash confirmation denies unconfirmed creation and preserves replay",confirmation.returncode==0)
+        with (SOURCE.parent/"tests/cash_checkout_confirmation.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","cash_confirmation_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Cash confirmation concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Cash confirmation concurrency fixture prepared",setup.returncode==0)
+        cash_subject="'94003000-0000-4000-8000-000000000001'::uuid"
+        cash_request="'94003000-0000-4000-8000-000000000099'::uuid"
+        cash_store="(SELECT store_id FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000011')"
+        cash_item="(SELECT item_id FROM commerce.order_items WHERE order_id=(SELECT id FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000011') LIMIT 1)"
+        create_cash=f"SELECT commerce.create_order_with_tender({cash_subject},{cash_store},{cash_request},ARRAY[{cash_item}],ARRAY[1],'delivery',(SELECT id FROM geography.service_areas WHERE name='منطقة اختيار النقد' LIMIT 1),'شارع','مستلم','bthwani',NULL,NULL,NULL,'cash',true)"
+        guarded=cash_writer(f"BEGIN; SELECT commerce.guard_checkout_attempt({cash_subject},{cash_request},'{{}}'); SELECT pg_sleep(4); {create_cash}; COMMIT;")
+        wait(lambda:sleeping()=="1")
+        direct=cash_writer(create_cash)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%commerce.create_order_with_tender%'")=="1")
+        g,d=finish(guarded),finish(direct)
+        if g[0] or d[0] or g[1].strip().splitlines()[-1:] != [d[1].strip()]:
+            print("Cash concurrency diagnostics",g,d,flush=True)
+        check("Concurrent guarded and direct cash requests share one order without deadlock",
+              g[0]==d[0]==0 and g[1].strip().splitlines()[-1]==d[1].strip() and
+              sql("SELECT count(*) FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000099'")=="1")
+
+        result=finish(start(migrations,209))
+        if result[0]: print("Synthetic wallet migration diagnostic",result[2][-2000:],flush=True)
+        check("v209 installs synthetic wallet confirmation",result[0]==0 and version()=="209")
+        with (SOURCE.parent/"tests/synthetic_wallet_confirmation.sql").open() as fixture:
+            wallet_confirmation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if wallet_confirmation.returncode: print("Synthetic wallet fixture:",wallet_confirmation.stderr[-2000:],flush=True)
+        check("Synthetic wallet confirmation preserves evidence and balanced postings",wallet_confirmation.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (99301),(99302); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('99301000-0000-4000-8000-000000000001',99301); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (99301,99301,'active'); "
+            "INSERT INTO finance.synthetic_customer_wallet_bindings VALUES "
+            "('synthetic-a','99300000-0000-4000-8000-000000000001',99302)")
+        synthetic_confirm = ("SELECT finance.reconcile_synthetic_topup("
+            "'99301000-0000-4000-8000-000000000001','synthetic-a',"
+            "'99300000-0000-4000-8000-000000000002','99300000-0000-4000-8000-000000000001',"
+            "'confirmed','YER',1500,30,1470)")
+        first_credit=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+synthetic_confirm+"; SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second_credit=cash_writer("SET ROLE scope_runtime; "+synthetic_confirm)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+                        "AND wait_event_type='Lock' AND query LIKE '%finance.reconcile_synthetic_topup%'")=="1")
+        first_result,second_result=finish(first_credit),finish(second_credit)
+        check("Concurrent synthetic confirmations post one balanced journal",
+              first_result[0]==second_result[0]==0 and
+              sql("SELECT count(*) FROM finance.synthetic_topups WHERE provider='synthetic-a' "
+                  "AND transfer_ref='99300000-0000-4000-8000-000000000002' AND status='confirmed'")=="1" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='customer' "
+                  "AND owner_id=99302 AND currency='YER' AND account_kind='available'")=="1500" and
+              sql("SELECT sum(amount_minor) FROM finance.postings WHERE entry_id="
+                  "(SELECT entry_id FROM finance.synthetic_topups WHERE provider='synthetic-a' "
+                  "AND transfer_ref='99300000-0000-4000-8000-000000000002')")=="0")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

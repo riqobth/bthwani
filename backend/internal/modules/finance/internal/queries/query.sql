@@ -1,6 +1,11 @@
--- name: CreditCustomerWallet :one
-SELECT finance.credit_customer_wallet(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
- sqlc.arg(request_key)::uuid, sqlc.arg(credit_amount)::bigint, sqlc.arg(curr)::text)::bigint AS entry_id;
+-- name: ReconcileSyntheticTopup :one
+SELECT finance.reconcile_synthetic_topup(sqlc.arg(operator_subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid,sqlc.arg(wallet_ref)::uuid,sqlc.arg(outcome)::text,
+ sqlc.arg(currency)::text,sqlc.arg(gross)::bigint,sqlc.arg(fee)::bigint,sqlc.arg(net)::bigint)::jsonb AS receipt;
+
+-- name: CustomerSyntheticTopup :one
+SELECT finance.customer_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
 
 -- name: HoldOrderPayment :one
 SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
@@ -101,3 +106,7 @@ SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(
 
 -- name: OperatorEntryReconciliation :one
 SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_entry)::bigint)::jsonb AS result;
+
+-- name: OperatorSyntheticTopup :one
+SELECT finance.operator_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;

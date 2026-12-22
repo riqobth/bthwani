@@ -154,7 +154,7 @@ export function OperatorPanels({
           },
           {
             key: "wallets",
-            label: "شحن المحافظ",
+            label: "مطابقة شحن المحافظ",
             children: (
               <WalletCreditPanel
                 client={client}

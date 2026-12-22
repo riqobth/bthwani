@@ -493,22 +493,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/wallets/credit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CreditCustomerWallet"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/wallet": {
         parameters: {
             query?: never;
@@ -3888,6 +3872,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/wallets/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReconcileSyntheticTopup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet-topups/{provider}/{reference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerSyntheticTopup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4355,6 +4371,8 @@ export interface components {
             serviceAreaName: string;
         };
         CreateOrderInput: {
+            /** @description Explicit in-app confirmation of the reviewed cash order when required before qualification. */
+            riskConfirmed?: boolean;
             /**
              * @description Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior.
              * @enum {string}
@@ -4452,15 +4470,6 @@ export interface components {
             currency: string;
             /** Format: int64 */
             amountMinor: number;
-        };
-        CreditWalletInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            personId: number;
-            /** Format: int64 */
-            amountMinor: number;
-            currency: string;
         };
         OrderPayInput: {
             /** Format: uuid */
@@ -4570,7 +4579,7 @@ export interface components {
             /** Format: int64 */
             ownerId: number;
             /** @enum {string} */
-            accountKind: "available" | "escrow" | "clearing" | "revenue";
+            accountKind: "available" | "escrow" | "clearing" | "revenue" | "expense";
             currency: string;
             /** Format: int64 */
             balanceMinor: number;
@@ -4800,6 +4809,8 @@ export interface components {
             expected: components["schemas"]["ExpectedOffer"];
         };
         ReviewedCheckoutInput: {
+            /** @description Explicit confirmation of the reviewed cash order. */
+            riskConfirmed?: boolean;
             /** @enum {string} */
             paymentMode?: "wallet" | "cash";
             /** Format: uuid */
@@ -6839,6 +6850,31 @@ export interface components {
         AccountSessionPage: {
             items: components["schemas"]["AccountSessionItem"][];
             next?: string;
+        };
+        /** @enum {string} */
+        SyntheticProvider: "synthetic-a" | "synthetic-b";
+        SyntheticTopupInput: {
+            provider: components["schemas"]["SyntheticProvider"];
+            /** Format: uuid */
+            reference: string;
+        };
+        SyntheticTopupReceipt: {
+            provider: components["schemas"]["SyntheticProvider"];
+            /** Format: uuid */
+            reference: string;
+            /** @enum {string} */
+            status: "pending" | "failed" | "confirmed";
+            /** Format: int64 */
+            personId: number;
+            currency: string;
+            /** Format: int64 */
+            grossMinor: number;
+            /** Format: int64 */
+            feeMinor: number;
+            /** Format: int64 */
+            netMinor: number;
+            /** Format: int64 */
+            entryId: number | null;
         };
     };
     responses: never;
@@ -9327,91 +9363,6 @@ export interface operations {
                 };
             };
             /** @description Stale revision or invalid transition */
-            409: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Dependency unavailable; no protected data returned */
-            503: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    CreditCustomerWallet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreditWalletInput"];
-            };
-        };
-        responses: {
-            /** @description Customer wallet credited via double-entry journal */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LedgerEntrySummary"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Missing, invalid, expired or revoked session */
-            401: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Actor is not an active operator or invalid browser origin */
-            403: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Target person not found */
-            404: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Request already used with different input */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -27153,6 +27104,153 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ReconcileSyntheticTopup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyntheticTopupInput"];
+            };
+        };
+        responses: {
+            /** @description Verified synthetic provider transfer and its recorded outcome */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyntheticTopupReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target person not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request already used with different input */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Provider result unavailable or unknown */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCustomerSyntheticTopup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified synthetic provider transfer and its recorded outcome */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyntheticTopupReceipt"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target person not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Provider result unavailable or unknown */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

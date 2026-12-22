@@ -20,6 +20,18 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
                          ("customer-order-qualification",))
 
+    def test_wallet_confirmation_selects_its_journey(self):
+        for path in ("apps/customer/src/features/account/WalletReceiptLookup.tsx",
+                     "backend/internal/modules/finance/synthetic_topups.go",
+                     "backend/cmd/synthetic-payment-provider/main.go",
+                     "backend/database/migrations/00209_synthetic_wallet_confirmation.sql",
+                     "tests/journeys/support/wallet-receipt-browser.cjs",
+                     "tests/journeys/contract/wallet-confirmation/Operator replay.request.yaml"):
+            self.assertIn("wallet-recovery", select([path]))
+
+    def test_cash_confirmation_selects_its_journey(self):
+        self.assertIn("platform-cash", select(["backend/database/migrations/00208_cash_checkout_confirmation.sql"]))
+
     def test_dispatch_safety_selects_its_journey(self):
         for path in ("apps/merchant/src/features/orders/BthwaniCaptainPicker.tsx",
                      "apps/captain/src/features/fleet/VehicleSafetyHoldsPanel.tsx",

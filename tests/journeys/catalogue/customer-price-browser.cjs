@@ -569,6 +569,75 @@ async function verify(){
    const restoredSibling=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
    assert.equal(restoredSibling.find(item=>item.id===secondItemId).stockQty,secondStock);
    console.log('PASS resumed sibling reconciles and records exactly one order in the original review');
+   stage='reject changed terms for a pending sibling without disturbing the recorded Store';
+   const changedGroupId=randomUUID();
+   const changedFirst={...firstReview,requestId:randomUUID()};
+   const changedSibling={...pendingReview,requestId:randomUUID()};
+   const changedGroupURL=url+'/orders/checkout-journey?journeyId='+changedGroupId;
+   for(const data of [changedFirst,changedSibling]){
+    const saved=await page.request.put(changedGroupURL,{headers:browserWrites,data});
+    assert.equal(saved.status(),200);
+   }
+   const changedFirstResponse=await page.request.post(url+'/orders',{headers:browserWrites,data:changedFirst});
+   assert.equal(changedFirstResponse.status(),200);
+   const changedFirstOrder=await changedFirstResponse.json();
+   const closeFirst=await page.request.post(url+'/orders/checkout-attempt/'+changedFirst.requestId+'/close',{headers:browserWrites});
+   assert.equal(closeFirst.status(),200);
+   const secondItemsURL=url+'/stores/'+secondStoreId+'/items';
+   const secondMerchant=await browser.newContext();
+   const secondOwnerItems=await secondMerchant.request.get(secondItemsURL,{headers});
+   assert.equal(secondOwnerItems.status(),200);
+   const beforeChange=(await secondOwnerItems.json()).find(item=>item.id===secondItemId);
+   const {title:secondTitle,unit:secondUnit,priceMinor:secondPrice,currency:secondCurrency,
+    stockQty:secondQty,available:secondAvailable,revision:secondRevision}=beforeChange;
+   const changeSecond=await secondMerchant.request.put(secondItemsURL+'/'+secondItemId,{headers,data:{
+    title:secondTitle,unit:secondUnit,priceMinor:secondPrice+1,currency:secondCurrency,
+    stockQty:secondQty,available:secondAvailable,revision:secondRevision
+   }});
+   assert.equal(changeSecond.status(),200);
+   const changedItem=await changeSecond.json();
+   try{
+    await navigate(url+'/?cart=1');
+    await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+    await page.getByTestId('basket-review-order-'+changedFirstOrder.id).waitFor();
+    const changedPending=page.getByTestId('checkout-journey-'+changedSibling.requestId);
+    await changedPending.getByRole('button',{name:'عرض المحاولة المحفوظة',exact:true}).click();
+    const writesBeforeChanged=packWrites.length;
+    const rejected=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+    await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+    const rejectedResponse=await rejected;
+    assert.equal(rejectedResponse.status(),409);
+    assert.equal(rejectedResponse.request().postDataJSON().requestId,changedSibling.requestId);
+    await page.getByText('لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.',{exact:true}).waitFor();
+    assert.equal(packWrites.length,writesBeforeChanged+1);
+    assert.equal((await page.request.get(url+'/orders/requests/'+changedSibling.requestId)).status(),404);
+    const afterRejection=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+    assert.equal(afterRejection.find(item=>item.id===secondItemId).stockQty,secondQty);
+    await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+    await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
+    await page.getByText('تم إنهاء المحاولة. راجع طلباتك.',{exact:true}).waitFor();
+    await customerTab('السلة');
+    await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+    await page.getByTestId('basket-review-order-'+changedFirstOrder.id).waitFor();
+    await page.getByTestId('checkout-journey-'+changedSibling.requestId).getByText(/أُنهيت المحاولة دون طلب/).waitFor();
+    assert.equal(packWrites.length,writesBeforeChanged+1);
+    const changedRead=await (await page.request.get(changedGroupURL)).json();
+    assert.deepEqual(changedRead.stores.find(item=>item.requestId===changedSibling.requestId),{
+     requestId:changedSibling.requestId,storeId:secondStoreId,state:'closed',orderId:null
+    });
+   }finally{
+    const restore=await secondMerchant.request.put(secondItemsURL+'/'+secondItemId,{headers,data:{
+     title:secondTitle,unit:secondUnit,priceMinor:secondPrice,currency:secondCurrency,
+     stockQty:secondQty,available:secondAvailable,revision:changedItem.revision
+    }});
+    assert.equal(restore.status(),200);
+    const cancelled=await page.request.post(url+'/orders/'+changedFirstOrder.id+'/cancel',{
+     headers:browserWrites,data:{revision:changedFirstOrder.revision}
+    });
+    assert.equal(cancelled.status(),200);
+    await secondMerchant.close();
+   }
+   console.log('PASS changed sibling terms require a new review while the recorded Store order remains intact');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();

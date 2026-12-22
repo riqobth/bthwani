@@ -9,7 +9,7 @@ import uuid
 
 
 def verify_order_qualification(url, origin, merchant, customer, operator, foreign, unmapped,
-                               store_id, item_id, call, sql, check, token, journeys, root):
+                               store_id, item_id, call, sql, check, token, journeys, root, credit_fixture):
     path = '/me/order-qualification'
     def read(account, count, review):
         return call(url, path, headers=token(account[1])) == (200, {
@@ -25,7 +25,7 @@ def verify_order_qualification(url, origin, merchant, customer, operator, foreig
     check('synthetic Store commission captured', call(url, f'/operator/stores/{store_id}/commission',
         'PUT', {'commissionBps': 0}, token(operator[1]))[0] == 200)
     for person, amount in ((2, 750), (4, 250)):
-        check('synthetic wallet funded', call(url, '/operator/wallets/credit', 'POST',
+        check('synthetic wallet funded', credit_fixture(
             {'requestId': str(uuid.uuid4()), 'personId': person, 'amountMinor': amount, 'currency': 'YER'},
             token(operator[1]))[0] == 200)
 

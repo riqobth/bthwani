@@ -145,8 +145,9 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		RecipientName:   recipientName,
 		DeliverySource:  deliverySource,
 		PickupBranch:    branch, PickupRevision: pickupRevision,
-		CouponCode: couponCode,
-		Tender:     tender,
+		CouponCode:    couponCode,
+		Tender:        tender,
+		RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed,
 	})
 	var pgErr *pgconn.PgError
 	switch {

@@ -16,6 +16,7 @@ const KIND_LABELS: Record<LedgerAccount['accountKind'], string> = {
   escrow: 'ضمان',
   clearing: 'مقاصة',
   revenue: 'إيرادات',
+  expense: 'مصروفات',
 };
 
 const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; color: string }> = {
