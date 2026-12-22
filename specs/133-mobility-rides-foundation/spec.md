@@ -21,6 +21,10 @@ First owner-backed vertical slice of the independent `mobility/` module (`#56`) 
 - **Customer UI (`apps/customer`)**: `RidesPanel.tsx` accessible via `/?rides=1` and `خدمة نقل الركاب` button in account card.
 
 ## Acceptance
+- Customer can keep a ride before confirming cancellation. Confirmation applies to
+  the reviewed revision. A changed revision requires another review and a lost
+  response is reconciled from the owned history without automatically repeating
+  the cancellation.
 - SQL fixture `backend/database/tests/mobility_rides.sql` passes.
 - `python3 -B tools/locked-migrate/verify.py` passes through `v112`.
 - Go unit tests in `./internal/modules/mobility/...` pass.

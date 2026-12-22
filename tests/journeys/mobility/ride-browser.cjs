@@ -251,6 +251,9 @@ async function verify() {
     await nextCard(driver).getByText('إحداثيات الوصول: 15.36940, 44.19100',{exact:true}).waitFor();
     const stale=buyer.waitForResponse(r=>new URL(r.url()).pathname===`/mobility/rides/${next.id}/cancel`&&r.request().method()==='POST');
     await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'الاحتفاظ بالرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'تأكيد إلغاء الرحلة',exact:true}).click();
     assert.equal((await stale).status(),409);
     await buyer.getByText('تغيّرت حالة الرحلة. تم تحديث القائمة.',{exact:true}).waitFor();
     await nextCard(buyer).getByText('تم قبول الرحلة',{exact:true}).waitFor();
@@ -263,11 +266,13 @@ async function verify() {
     await buyer.route('**/mobility/rides/history*', route => route.request().method()==='GET'
       ? route.fulfill({status:503,json:{error:'unavailable'}}) : route.continue(), {times:1});
     await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'تأكيد إلغاء الرحلة',exact:true}).click();
     await buyer.getByText('لم يتأكد إلغاء الطلب وتعذّر تحديث السجل. أعد تحميل السجل للتحقق.',{exact:true}).waitFor();
     assert.equal(cancellationWrites,1);
     assert.equal(await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).count(),0);
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'تأكيد إلغاء الرحلة',exact:true}).click();
     await buyer.getByText('لم يتأكد إلغاء الطلب. راجع الحالة المحدّثة قبل إعادة المحاولة.',{exact:true}).waitFor();
     assert.equal(cancellationWrites,2);
     await buyer.unroute(cancelPath);
@@ -278,6 +283,7 @@ async function verify() {
       await route.abort('failed');
     });
     await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'تأكيد إلغاء الرحلة',exact:true}).click();
     await buyer.getByText(`تم إلغاء الرحلة #${next.id}.`,{exact:true}).waitFor();
     assert.equal(cancellationWrites,3);
     await buyer.unroute(cancelPath);

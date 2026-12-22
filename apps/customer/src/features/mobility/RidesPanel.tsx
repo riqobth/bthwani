@@ -110,6 +110,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [vehicleClass, setVehicleClass] = useState<RideVehicleClass>('economy');
   const [busy, setBusy] = useState(false);
   const [fareReview, setFareReview] = useState<FareReview>();
+  const [cancelReview, setCancelReview] = useState<{ id: number; revision: number }>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -336,7 +337,9 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   }
 
   async function cancelRide(ride: Ride) {
-    if (busy) return;
+    if (sending.current || busy || cancelReview?.id !== ride.id || cancelReview.revision !== ride.revision) return;
+    sending.current = true;
+    setCancelReview(undefined);
     resetPolling();
     setBusy(true);
     setError('');
@@ -367,6 +370,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         }
       }
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -526,7 +530,16 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
               ) : null}
               {ride.status === 'requested' && ride.fareApproved ? <Body color="muted">تمت الموافقة على الأجرة.</Body> : null}
               {ride.status === 'requested' || ride.status === 'assigned' ? (
-                <Button compact variant="ghost" disabled={busy} onPress={() => void cancelRide(ride)}>إلغاء الرحلة</Button>
+                cancelReview?.id === ride.id && cancelReview.revision === ride.revision ? (
+                  <Stack gap="xs">
+                    <Body>هل تريد تأكيد إلغاء هذه الرحلة؟</Body>
+                    <Button disabled={busy} onPress={() => void cancelRide(ride)}>تأكيد إلغاء الرحلة</Button>
+                    <Button compact variant="ghost" disabled={busy} onPress={() => setCancelReview(undefined)}>الاحتفاظ بالرحلة</Button>
+                  </Stack>
+                ) : <Stack gap="xs">
+                  {cancelReview?.id === ride.id ? <Body role="status" color="muted">تغيّرت حالة الرحلة. راجعها قبل تأكيد الإلغاء.</Body> : null}
+                  <Button compact variant="ghost" disabled={busy} onPress={() => setCancelReview({ id: ride.id, revision: ride.revision })}>إلغاء الرحلة</Button>
+                </Stack>
               ) : null}
             </Stack>
           ))
