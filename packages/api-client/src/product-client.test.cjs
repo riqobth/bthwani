@@ -1923,6 +1923,33 @@ test('password changes do not proceed without a valid flow and browser CSRF data
   assert.equal(calls,0);
  }finally{global.fetch=originalFetch;}
 });
+test('browser password changes require the settings flow to match the verified account',async()=>{
+ const {createHash,webcrypto}=require('node:crypto');
+ const originalCrypto=globalThis.crypto;
+ if(!originalCrypto)globalThis.crypto=webcrypto;
+ const subject='10000000-0000-4000-8000-000000000001';
+ const other='10000000-0000-4000-8000-000000000002';
+ const scope=createHash('sha256').update('merchant-draft:'+subject).digest('hex');
+ const api=client('browser'),session={mode:'browser'};
+ let flowSubject=other;
+ const submissions=[];
+ global.fetch=async(input,init)=>{
+  if(input instanceof Request)return Response.json([],{headers:{'X-Merchant-Context':scope}});
+  if(String(input).includes('/settings/browser'))return Response.json({id:subject,identity:{id:flowSubject},ui:{nodes:[{attributes:{name:'csrf_token',value:'csrf'}}]}});
+  submissions.push([input,init]);
+  return Response.json({state:'success'});
+ };
+ try{
+  await api.list(session);
+  await assert.rejects(api.changePassword(session,'synthetic-pass'),rejected(403));
+  assert.equal(submissions.length,0);
+  flowSubject=subject;
+  await api.changePassword(session,'synthetic-pass');
+  assert.equal(submissions.length,1);
+  await assert.rejects(api.changePassword({mode:'browser'},'synthetic-pass'),rejected(403));
+  assert.equal(submissions.length,1);
+ }finally{global.fetch=originalFetch;if(!originalCrypto)delete globalThis.crypto;}
+});
 
 test('private order documents validate scope, format and immutable send',async()=>{
  const api=client('native');

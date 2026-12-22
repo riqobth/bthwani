@@ -14,6 +14,13 @@ parseMerchantAccount,
 parseMerchantAccounts,
 } from "../validation/identity";
 import { record,storeId } from "../validation/primitives";
+const providerIdentityId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function matchesBrowserIdentity(id:unknown,scope:string|undefined):Promise<boolean>{
+  if(typeof id!=='string'||!providerIdentityId.test(id)||!scope||!globalThis.crypto?.subtle)return false;
+  const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode('merchant-draft:'+id.toLowerCase()));
+  const actual=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  return actual===scope;
+}
 export function identityOperations(context: ClientContext) {
   const {
     api,
@@ -112,6 +119,9 @@ export function identityOperations(context: ClientContext) {
        const csrf=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
        if(!record(csrf)||!record(csrf.attributes)||typeof csrf.attributes.value!=='string')throw new ServiceError(503);
        body.csrf_token=csrf.attributes.value;
+       // Kratos binds the settings flow to its identity and checks it against
+       // the submitting session. Verify that identity before sending a secret.
+       if(!record(data.identity)||!await matchesBrowserIdentity(data.identity.id,contexts.get(s)))throw new ServiceError(403);
       }
       const result=await fetch(identityUrl+'/self-service/settings?flow='+encodeURIComponent(data.id),{
        signal,method:'POST',credentials,redirect:'error',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
