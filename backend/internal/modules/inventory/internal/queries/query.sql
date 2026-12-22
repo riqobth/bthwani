@@ -153,3 +153,12 @@ SELECT inventory.record_stock_shipment_lot(sqlc.arg(subject)::uuid,sqlc.arg(targ
 -- name: OwnerShipmentLotPage :one
 SELECT inventory.owner_shipment_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: OwnerLotCountPage :one
+SELECT inventory.owner_lot_count_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(stock)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: CountStockLot :one
+SELECT inventory.count_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(lot)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer)::jsonb AS result;

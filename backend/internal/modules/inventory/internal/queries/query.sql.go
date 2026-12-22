@@ -171,6 +171,39 @@ func (q *Queries) CountCentralStock(ctx context.Context, arg CountCentralStockPa
 	return receipt, err
 }
 
+const countStockLot = `-- name: CountStockLot :one
+SELECT inventory.count_stock_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,$6::uuid,
+ $7::bigint,$8::integer)::jsonb AS result
+`
+
+type CountStockLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Lot         pgtype.UUID
+	Expected    int64
+	Physical    int32
+}
+
+func (q *Queries) CountStockLot(ctx context.Context, arg CountStockLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, countStockLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Lot,
+		arg.Expected,
+		arg.Physical,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createPurchaseBatch = `-- name: CreatePurchaseBatch :one
 SELECT inventory.create_purchase_batch($1::uuid,$2::bigint,
  $3::uuid,$4::uuid,$5::jsonb)::jsonb AS batch
@@ -398,6 +431,32 @@ func (q *Queries) OwnerBundleAvailability(ctx context.Context, arg OwnerBundleAv
 		arg.TargetStore,
 		arg.Items,
 		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerLotCountPage = `-- name: OwnerLotCountPage :one
+SELECT inventory.owner_lot_count_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type OwnerLotCountPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Stock       pgtype.UUID
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) OwnerLotCountPage(ctx context.Context, arg OwnerLotCountPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerLotCountPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Stock,
+		arg.AfterID,
 	)
 	var result []byte
 	err := row.Scan(&result)

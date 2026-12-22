@@ -1,0 +1,84 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts=on;
+INSERT INTO identity.people(id) VALUES (924061),(924062),(924063),(924064);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('92406100-0000-4000-8000-000000000001',924061),('92406200-0000-4000-8000-000000000002',924062),
+ ('92406300-0000-4000-8000-000000000003',924063);
+INSERT INTO operators.operators(id,person_id,state) VALUES (924061,924061,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (924062,924062,'active'),(924063,924063,'active');
+DO $$
+DECLARE op uuid:='92406100-0000-4000-8000-000000000001'; m uuid:='92406200-0000-4000-8000-000000000002';
+ other uuid:='92406300-0000-4000-8000-000000000003'; store bigint; item bigint; city bigint; area bigint;
+ stock uuid; branch uuid:=gen_random_uuid(); bs uuid; po uuid; a uuid; b uuid; basis bigint; req uuid:=gen_random_uuid();
+ page jsonb; result jsonb; legacy jsonb; legacy_req uuid:=gen_random_uuid(); legacy_basis bigint; rev bigint; order_key bigint:=9240601;
+BEGIN
+ city:=geography.create_city(op,'YE','مدينة الجرد'); area:=geography.create_service_area(op,city,'منطقة الجرد');
+ store:=merchants.create_draft(m,gen_random_uuid(),'متجر الجرد');
+ PERFORM merchants.save_draft(m,store,1,'متجر الجرد','عدن','شارع','بقالة','submitted');
+ PERFORM merchants.review_submission(op,store,2,'publish','');
+ item:=catalog.create_item(m,store,gen_random_uuid(),'صنف جرد','قطعة',100,'YER',1,true);
+ SELECT stock_id INTO stock FROM catalog.store_items WHERE id=item;
+ PERFORM merchants.save_store_branch(m,store,branch,0,'فرع','شارع',area,true);
+ SELECT max(id) INTO legacy_basis FROM inventory.movements WHERE stock_id=stock;
+ legacy:=inventory.count_central_stock(m,store,item,legacy_req,stock,legacy_basis,1);
+ ASSERT jsonb_typeof(legacy)='object';
+ po:=(inventory.create_purchase_order(m,store,item,gen_random_uuid(),'مورد',5)->>'id')::uuid;
+ PERFORM inventory.receive_purchase_lot(m,store,item,po,gen_random_uuid(),stock,NULL,2,'a','A',current_date+10);
+ PERFORM inventory.receive_purchase_lot(m,store,item,po,gen_random_uuid(),stock,NULL,3,'b','B',current_date+20);
+ SELECT id INTO a FROM inventory.stock_lots WHERE root_stock_id=stock AND code='A';
+ SELECT id INTO b FROM inventory.stock_lots WHERE root_stock_id=stock AND code='B';
+ INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+ VALUES(order_key,gen_random_uuid(),924064,store,'pending','YER',0);
+ PERFORM inventory.reserve(order_key,stock,'قطعة',2);
+ page:=inventory.owner_lot_count_page(m,store,item,stock,NULL);
+ ASSERT (page->'untracked'->>'available')::integer=1;
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(page->'lots') l WHERE l->>'lotId'=a::text AND
+  (l->>'available')::integer=0 AND (l->>'held')::integer=2);
+ ASSERT inventory.owner_lot_count_page(other,store,item,stock,NULL)='404'::jsonb;
+ basis:=(page->>'expectedMovement')::bigint;
+ INSERT INTO fulfillment.captains(person_id,active) VALUES(924064,true);
+ INSERT INTO fulfillment.deliveries(order_id,captain_id,stage) VALUES(order_key,924064,'authorized');
+ UPDATE fulfillment.deliveries SET stage='picked_up' WHERE order_id=order_key;
+ ASSERT (inventory.owner_lot_count_page(m,store,item,stock,NULL)->>'blocked')::boolean;
+ ASSERT inventory.count_stock_lot(m,store,item,gen_random_uuid(),stock,a,basis,3)='409'::jsonb;
+ ASSERT inventory.count_central_stock(m,store,item,gen_random_uuid(),stock,basis,7)='409'::jsonb;
+ ASSERT inventory.count_central_stock(m,store,item,legacy_req,stock,legacy_basis,1)=legacy;
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=item;
+ ASSERT catalog.update_item(m,store,item,rev,'صنف جرد','قطعة',100,'YER',5,true)=-1;
+ UPDATE fulfillment.deliveries SET stage='authorized' WHERE order_id=order_key;
+ ASSERT inventory.count_central_stock(m,store,item,gen_random_uuid(),stock,basis,7)='409'::jsonb;
+ ASSERT inventory.count_central_stock(m,store,item,legacy_req,stock,legacy_basis,1)=legacy;
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=item;
+ ASSERT catalog.update_item(m,store,item,rev,'صنف جرد','قطعة',100,'YER',5,true)=-1;
+ ASSERT inventory.count_stock_lot(m,store,item,gen_random_uuid(),stock,a,basis,1)='409'::jsonb;
+ ASSERT inventory.count_stock_lot(other,store,item,gen_random_uuid(),stock,a,basis,3)='404'::jsonb;
+ result:=inventory.count_stock_lot(m,store,item,req,stock,a,basis,3);
+ ASSERT jsonb_typeof(result)='object' AND (result->>'availableAfter')::integer=1;
+ ASSERT inventory.count_stock_lot(m,store,item,req,stock,a,basis,3)=result;
+ ASSERT inventory.count_stock_lot(m,store,item,req,stock,b,basis,3)='409'::jsonb;
+ ASSERT inventory.count_stock_lot(m,store,item,gen_random_uuid(),stock,b,basis,3)='409'::jsonb;
+ ASSERT (SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=a)=1;
+ ASSERT (SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=b)=3;
+ page:=inventory.owner_lot_count_page(m,store,item,stock,NULL); basis:=(page->>'expectedMovement')::bigint;
+ ASSERT jsonb_typeof(inventory.count_stock_lot(m,store,item,gen_random_uuid(),stock,NULL,basis,2))='object';
+ ASSERT (SELECT s.available_qty FROM inventory.stock s WHERE s.id=stock)=6;
+ page:=inventory.owner_lot_count_page(m,store,item,stock,NULL); basis:=(page->>'expectedMovement')::bigint;
+ UPDATE inventory.stock_lots SET expires_on=timezone('Asia/Aden',clock_timestamp())::date-1 WHERE id=a;
+ ASSERT inventory.replace_expired_order_lots(order_key,1,924062);
+ ASSERT inventory.count_stock_lot(m,store,item,gen_random_uuid(),stock,b,basis,3)='409'::jsonb;
+ PERFORM inventory.finish_reservation(order_key,stock,'released');
+ SELECT revision INTO rev FROM catalog.store_items WHERE id=item;
+ PERFORM inventory.transfer_branch_stock(m,store,item,gen_random_uuid(),branch,'to_branch',2,rev);
+ SELECT s.id INTO bs FROM inventory.stock s WHERE s.parent_stock_id=stock AND s.branch_id=branch;
+ page:=inventory.owner_lot_count_page(m,store,item,bs,NULL); basis:=(page->>'expectedMovement')::bigint;
+ SELECT lot_id INTO a FROM inventory.stock_lot_balances WHERE stock_id=bs AND quantity>0 LIMIT 1;
+ ASSERT inventory.count_branch_stock(m,store,item,gen_random_uuid(),bs,branch,basis,2)='409'::jsonb;
+ ASSERT jsonb_typeof(inventory.count_stock_lot(m,store,item,gen_random_uuid(),bs,a,basis,1))='object';
+ ASSERT (SELECT available_qty FROM inventory.stock WHERE id=bs)=1;
+ SELECT quantity INTO rev FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=b;
+ ASSERT jsonb_typeof(inventory.adjust_stock_lot(m,store,item,gen_random_uuid(),stock,b,rev::integer,1,'damaged'))='object';
+ ASSERT NOT has_table_privilege('scope_runtime','inventory.lot_counts','SELECT,INSERT,UPDATE,DELETE');
+END;
+$$;
+ROLLBACK;

@@ -1,3 +1,4 @@
+import type {LotCountActions} from './LotCountPanel';
 import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type StockLotBalance,type StockLotAdjustmentInput,
  type PurchaseOrderProgress,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
@@ -11,6 +12,7 @@ function today(){
  return ['year','month','day'].map(t=>parts.find(p=>p.type===t)?.value).join('-');
 }
 export type PurchaseActions={
+ lotCounts:LotCountActions;
  read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
  lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
  searchLots:(code:string,before?:string)=>Promise<PurchaseLot[]>;

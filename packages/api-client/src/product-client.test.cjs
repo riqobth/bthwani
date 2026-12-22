@@ -3931,3 +3931,26 @@ test('shipment lot pages validate provenance, ordering and untracked quantity',a
   assert.equal(invalid.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('lot count validates the allocation basis and immutable receipt',async()=>{
+ const api=client('browser'),stock='11111111-1111-4111-8111-111111111111',
+  lot='22222222-2222-4222-8222-222222222222',request='33333333-3333-4333-8333-333333333333';
+ const page={stockId:stock,unit:'piece',branchId:null,expectedMovement:'12',blocked:false,
+  untracked:{available:1,held:'0'},lots:[{lotId:lot,code:'A',unit:'piece',expiresOn:null,available:0,held:'2'}],next:null};
+ const input={requestId:request,expectedMovement:'12',lotId:lot,physicalQty:3};
+ const receipt={requestId:request,storeId:7,itemId:8,stockId:stock,lotId:lot,expectedMovement:'12',
+  physicalQty:3,held:2,availableBefore:0,availableAfter:1,unit:'piece'};
+ try{
+  fixture(page);assert.deepEqual(await api.stockLotCountPage(browser,7,8,stock),page);
+  for(const bad of [{...page,stockId:lot},{...page,expectedMovement:'0'},{...page,untracked:{available:1,held:'-1'}},
+   {...page,lots:[...page.lots,...page.lots]},{...page,lots:[{...page.lots[0],expiresOn:'2026-02-31'}]}]){
+   fixture(bad);await assert.rejects(api.stockLotCountPage(browser,7,8,stock),rejected(503));
+  }
+  fixture(receipt);assert.deepEqual(await api.countStockLot(browser,7,8,stock,input),receipt);
+  for(const bad of [{...receipt,lotId:null},{...receipt,held:1},{...receipt,expectedMovement:'13'}]){
+   fixture(bad);await assert.rejects(api.countStockLot(browser,7,8,stock,input),rejected(503));
+  }
+  const calls=fixture({});await assert.rejects(api.countStockLot(browser,7,8,stock,{...input,physicalQty:-1}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});

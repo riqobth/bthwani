@@ -42,7 +42,7 @@ export function StockCountPanel({detail,actions,busy,onReload}:{detail:CountDeta
  }
  return <Card gap="sm" padding="md" testID={detail.branchId?'stock-count-'+detail.branchId:'stock-count-central'}>
   <Body emphasis="strong">{detail.branchName?'جرد '+detail.branchName:'جرد الرصيد غير المنقول إلى الفروع'}</Body>
-  <Body>أدخل العدد الموجود فعليًا في هذا الموقع شاملًا المحجوز.</Body>
+  <Body>أدخل العدد الموجود فعليًا في هذا الموقع شاملًا المحجوز. للرصيد المسجل بدفعات استخدم جرد الدفعات حسب الموقع.</Body>
   <Body>المتاح {detail.availableQty} {detail.unit} · المحجوز {detail.heldQty} {detail.unit}</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {typeof recovery==='string'?<Banner tone="warning" role="alert">تعذر بدء جرد جديد. تحقق من الحساب أو افتح العرض صاحب العملية المعلقة.</Banner>:null}

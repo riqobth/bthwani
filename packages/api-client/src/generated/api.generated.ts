@@ -4632,6 +4632,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/{stockId}/count-lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemStockLotCountPage"];
+        put?: never;
+        post: operations["CountStoreItemStockLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8043,6 +8059,64 @@ export interface components {
             returnedQuantity: number;
         };
         PartialInspectedWalletRefund: components["schemas"]["PartialInspectedWalletRefundPreview"] | components["schemas"]["PartialInspectedWalletRefundReceipt"];
+        StockLotCountInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedMovement: string;
+            /** Format: uuid */
+            lotId: string | null;
+            /** Format: int32 */
+            physicalQty: number;
+        };
+        StockLotCountReceipt: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            lotId: string | null;
+            expectedMovement: string;
+            /** Format: int32 */
+            physicalQty: number;
+            /** Format: int32 */
+            held: number;
+            /** Format: int32 */
+            availableBefore: number;
+            /** Format: int32 */
+            availableAfter: number;
+            unit: string;
+        };
+        StockLotCountPage: {
+            /** Format: uuid */
+            stockId: string;
+            unit: string;
+            /** Format: uuid */
+            branchId: string | null;
+            expectedMovement: string;
+            blocked: boolean;
+            untracked: {
+                /** Format: int32 */
+                available: number;
+                held: string;
+            };
+            lots: {
+                /** Format: uuid */
+                lotId: string;
+                code: string;
+                unit: string;
+                /** Format: date */
+                expiresOn: string | null;
+                /** Format: int32 */
+                available: number;
+                held: string;
+            }[];
+            /** Format: uuid */
+            next: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -32380,6 +32454,144 @@ export interface operations {
             };
             /** @description Unavailable */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetStoreItemStockLotCountPage: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stock allocation count basis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLotCountPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Count basis unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CountStoreItemStockLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockLotCountInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded allocation count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLotCountReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Count basis unavailable */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2019,6 +2019,30 @@ try:
               sql(f"SELECT quantity FROM inventory.shipment_lot_balances WHERE shipment_id='92403100-0000-4000-8000-000000000010' AND lot_id='{shipment_lot}'")=="1")
         check("Shipment lot retry returns its original receipt",json.loads(sql(shipment_call))==json.loads(one[1].splitlines()[0]))
 
+        result=finish(start(migrations,222))
+        if result[0]: print("Lot count migration diagnostic",result[2][-2000:],flush=True)
+        check("v222 installs allocation-specific stock counts",result[0]==0 and version()=="222")
+        with (SOURCE.parent/"tests/lot_stock_counts.sql").open() as fixture:
+            counted=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if counted.returncode: print("Lot count fixture:",counted.stderr[-2500:],flush=True)
+        check("Lot counts preserve holds, custody, branch isolation, legacy replay and movement basis",counted.returncode==0)
+        with (SOURCE.parent/"tests/lot_stock_count_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Lot count concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Lot count concurrency fixture committed",setup.returncode==0)
+        count_store,count_item,count_stock,count_lot,count_basis=sql("SELECT i.store_id||','||i.id||','||i.stock_id||','||l.id||','||(SELECT max(id) FROM inventory.movements WHERE stock_id=i.stock_id) FROM catalog.store_items i JOIN inventory.stock_lots l ON l.root_stock_id=i.stock_id JOIN merchants.store_owners o ON o.store_id=i.store_id JOIN merchants.merchants m ON m.id=o.merchant_id WHERE l.code='A' AND m.person_id=924072 ORDER BY i.id DESC LIMIT 1").split(',')
+        count_call=f"SELECT inventory.count_stock_lot('92407200-0000-4000-8000-000000000002',{count_store},{count_item},'92407100-0000-4000-8000-000000000011','{count_stock}','{count_lot}',{count_basis},3);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+count_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+count_call.replace("000000000011","000000000012").replace(",3);",",4);"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%count_stock_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent lot counts fence stale movement revisions",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=="1")
+        check("Lot count retries preserve the original receipt",json.loads(sql(count_call))==json.loads(one[1].splitlines()[0]))
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

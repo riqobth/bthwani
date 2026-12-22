@@ -1,3 +1,4 @@
+import {parseStockLotCountPage,parseStockLotCountReceipt,validStockLotCountInput} from '../validation/stock-lot-count';
 import type { ClientContext } from '../client-context';
 import type {
   BundleAssemblyInput,
@@ -14,6 +15,7 @@ import type {
   ShipmentLotPage,
   StockCountInput,
   StockLotAdjustmentInput,
+  StockLotCountInput,
   StockLotAdjustmentReceipt,
   StockLotBalance,
   StockReceiptInput,
@@ -454,6 +456,24 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         )
           throw new ServiceError(503);
         return out as StockLotAdjustmentReceipt;
+      }),
+    stockLotCountPage: (s: Session, id: number, itemId: number, stockId: string, after?: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||(after!==undefined&&!isNonNilUuid(after))) throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/stock/{stockId}/count-lots',{
+          signal,headers:headers(s),params:{path:{id,itemId,stockId},query:{after}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseStockLotCountPage(r.data,stockId,after);
+      }),
+    countStockLot: (s: Session, id: number, itemId: number, stockId: string, input: StockLotCountInput) =>
+      bounded(async (signal) => {
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!validStockLotCountInput(input))throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/items/{itemId}/stock/{stockId}/count-lots',{
+          signal,headers:writeHeaders(s),params:{path:{id,itemId,stockId}},body:input,
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseStockLotCountReceipt(r.data,id,itemId,stockId,input);
       }),
     stockShipmentLots: (s: Session, id: number, itemId: number, shipmentId: string, after?: string) =>
       bounded(async (signal) => {

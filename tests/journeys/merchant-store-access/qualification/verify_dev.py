@@ -1781,6 +1781,31 @@ try:
        'lotId':lot_ids['B'],'otherLotId':lot_ids['A']},check)
      check('Postman replay preserves the selected shipment lot',
       sql(f"SELECT count(*) FROM inventory.stock_shipment_events WHERE shipment_id='{shipment['id']}' AND intent->>'action'='receive'")=='1')
+    count_item=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'صنف جرد','قطعة',100,'YER',1,true)"))
+    count_stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={count_item}")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{count_item},gen_random_uuid(),'مورد',5)->>'id'")
+    for code,quantity,days in [('A',2,10),('B',3,20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{count_item},'{purchase}',gen_random_uuid(),'{count_stock}',NULL,{quantity},'count-{code}','{code}',current_date+{days})")
+    status,order=call(url,'/orders','POST',{**payload,'requestId':str(uuidlib.uuid4()),'items':[{'itemId':count_item,'quantity':2}]},token(b[1]))
+    check('Tracked count fixture holds the earliest lot',status==200)
+    count_path=f'/stores/{f_store_id}/items/{count_item}/stock/{count_stock}/count-lots'
+    status,basis=get(count_path,a[1])
+    check('Count basis includes held-only lots and is owner scoped',status==200 and
+     any(l['code']=='A' and l['held']=='2' and l['available']==0 for l in basis['lots']) and get(count_path,b[1])[0]==404)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/lot-count-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',count_item]),text=True,timeout=100,check=True)
+    check('Count recovery writes one receipt and preserves the held allocation',
+     sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=='1' and
+     sql(f"SELECT (inventory.count_lot_quantities('{count_stock}',(SELECT id FROM inventory.stock_lots WHERE root_stock_id='{count_stock}' AND code='A'))->>'held')")=='2')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     count_receipt=json.loads(sql(f"SELECT receipt FROM inventory.lot_counts WHERE stock_id='{count_stock}'"))
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/lot-stock-counts',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'itemId':count_item,'stockId':count_stock,'requestId':count_receipt['requestId'],
+       'movement':count_receipt['expectedMovement'],'lotId':count_receipt['lotId']},check)
+     check('Postman count replay preserves one receipt',sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=='1')
+
+
 
 
     return

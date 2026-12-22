@@ -1,3 +1,4 @@
+export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
 export {
   validBundleAssemblyInput,
