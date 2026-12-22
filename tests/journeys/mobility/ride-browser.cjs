@@ -122,17 +122,39 @@ async function verify() {
     await op.getByLabel('البريد الإلكتروني',{exact:true}).fill(operator[0]);
     await op.getByLabel('كلمة المرور',{exact:true}).fill(operator[1]);
     await op.getByRole('button',{name:'دخول',exact:true}).click();
-    const approveFare=async id=>{
+    const quoteFare=async (id,amount)=>{
       const row=op.getByRole('row').filter({hasText:`#${id}`});
       await row.getByRole('button',{name:'تحديد الأجرة',exact:true}).click();
       const dialog=op.getByRole('dialog');
-      await dialog.getByLabel('المبلغ',{exact:true}).fill('15.00');
+      await dialog.getByLabel('المبلغ',{exact:true}).fill(amount);
       const quoted=op.waitForResponse(r=>new URL(r.url()).pathname===`/operator/mobility/rides/${id}/quote` && r.request().method()==='POST');
       await dialog.getByRole('button',{name:'إرسال عرض الأجرة',exact:true}).click();
       assert.equal((await quoted).status(),200);
+    };
+    const approveFare=async id=>{
+      await quoteFare(id,'15.00');
       const card=buyer.getByText(`رحلة #${id}`,{exact:true}).locator('..').locator('..');
       await buyer.getByRole('button',{name:'تحديث',exact:true}).first().click();
       await card.getByRole('button',{name:'مراجعة الأجرة',exact:true}).click();
+      if(id===ride.id){
+        await quoteFare(id,'16.00');
+        const stale=buyer.waitForResponse(r=>new URL(r.url()).pathname===`/mobility/rides/${id}/approve-fare`&&r.request().method()==='POST');
+        await card.getByRole('button',{name:'تأكيد الموافقة على الأجرة',exact:true}).click();
+        assert.equal((await stale).status(),409);
+        await buyer.getByText('لم تتأكد الموافقة. راجع الأجرة والحالة المحدّثتين قبل المحاولة.',{exact:true}).waitFor();
+        await card.getByRole('button',{name:'مراجعة الأجرة',exact:true}).click();
+        let writes=0;
+        await buyer.route(`**/mobility/rides/${id}/approve-fare`,async route=>{
+          writes++;const response=await route.fetch();assert.equal(response.status(),200);
+          await route.abort('failed');
+        });
+        await card.getByRole('button',{name:'تأكيد الموافقة على الأجرة',exact:true}).click();
+        await card.getByText('تمت الموافقة على الأجرة.',{exact:true}).waitFor();
+        assert.equal(writes,1);
+        await buyer.unroute(`**/mobility/rides/${id}/approve-fare`);
+        console.log('PASS Changed ride fare requires new consent and lost approval recovers without replay');
+        return;
+      }
       await card.getByRole('button',{name:'تأكيد الموافقة على الأجرة',exact:true}).click();
       await card.getByText('تمت الموافقة على الأجرة.',{exact:true}).waitFor();
     };
