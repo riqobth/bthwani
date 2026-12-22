@@ -22,6 +22,11 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_wallet_confirmation_selects_its_journey(self):
         for path in ("apps/customer/src/features/account/WalletReceiptLookup.tsx",
+                     "apps/customer/src/features/account/WalletChangePanel.tsx",
+                     "tests/journeys/support/wallet-ownership-browser.cjs",
+                     "apps/operator/src/features/finance/WalletChangeReviewPanel.tsx",
+                     "backend/internal/modules/finance/wallet_ownership.go",
+                     "backend/database/migrations/00210_synthetic_wallet_ownership_change.sql",
                      "backend/internal/modules/finance/synthetic_topups.go",
                      "backend/cmd/synthetic-payment-provider/main.go",
                      "backend/database/migrations/00209_synthetic_wallet_confirmation.sql",

@@ -110,3 +110,27 @@ SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(ta
 -- name: OperatorSyntheticTopup :one
 SELECT finance.operator_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
  sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
+
+-- name: RequestSyntheticWalletChange :one
+SELECT finance.request_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid)::jsonb AS receipt;
+
+-- name: CustomerSyntheticWalletChange :one
+SELECT finance.customer_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: AuthorizeSyntheticWalletReviewer :one
+SELECT finance.authorize_synthetic_wallet_reviewer(sqlc.arg(subject)::uuid)::boolean AS authorized;
+
+-- name: ListSyntheticWalletChanges :one
+SELECT finance.list_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorSyntheticWalletChange :one
+SELECT finance.operator_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewSyntheticWalletChange :one
+SELECT finance.review_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text,sqlc.narg(proof_id)::uuid,sqlc.narg(proof_subject)::uuid,
+ sqlc.narg(proof_provider)::text,sqlc.narg(proof_wallet)::uuid,sqlc.narg(proof_expires)::timestamptz)::jsonb AS receipt;
+
+-- name: CustomerSyntheticWalletChanges :one
+SELECT finance.customer_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;

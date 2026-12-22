@@ -3677,3 +3677,37 @@ test('ride fare commands validate consent and quote receipts', async () => {
   assert.equal(sent,false);
  } finally {global.fetch=original}
 });
+
+test('wallet ownership changes validate scope, intent and review receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const id='e1111111-1111-4111-8111-111111111111';
+ const wallet='e2222222-2222-4222-8222-222222222222';
+ const body={requestId:id,provider:'synthetic-a',walletReference:wallet};
+ const pending={...body,personId:5,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  let calls=fixture(pending);
+  assert.deepEqual(await api.requestWalletChange(s,body),pending);
+  assert.equal(calls[0].method,'POST');assert.deepEqual(await calls[0].json(),body);
+  fixture(pending);assert.deepEqual(await api.customerWalletChange(s,id),pending);
+  fixture([pending]);assert.deepEqual(await api.customerWalletChanges(s),[pending]);
+  fixture([pending,pending]);await assert.rejects(api.customerWalletChanges(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.customerWalletChanges(s),[approved]);
+  fixture([pending]);assert.deepEqual(await api.operatorWalletChanges(s),[pending]);
+  fixture([approved]);await assert.rejects(api.operatorWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorWalletChange(s,id),approved);
+  fixture({...approved,requestId:wallet});await assert.rejects(api.operatorWalletChange(s,id),rejected(503));
+  fixture(approved);
+  assert.deepEqual(await api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:'تم التحقق'}),approved);
+  for(const bad of [{...approved,version:4},{...approved,reason:''},{...approved,reviewedAt:'invalid'},
+   {...approved,requestId:wallet},{...approved,extra:true}]){
+   fixture(bad);await assert.rejects(api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:'تم التحقق'}),rejected(503));
+  }
+  calls=fixture(pending);
+  await assert.rejects(api.requestWalletChange(s,{...body,walletReference:'bad'}),rejected(400));
+  await assert.rejects(api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:' '}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({code:'forbidden'},403);
+  await assert.rejects(api.operatorWalletChanges(s),rejected(403));
+ }finally{global.fetch=originalFetch}
+});

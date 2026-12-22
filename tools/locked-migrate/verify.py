@@ -1612,6 +1612,14 @@ try:
                   "(SELECT entry_id FROM finance.synthetic_topups WHERE provider='synthetic-a' "
                   "AND transfer_ref='99300000-0000-4000-8000-000000000002')")=="0")
 
+        result=finish(start(migrations,210))
+        if result[0]: print("Wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v210 installs synthetic wallet ownership review",result[0]==0 and version()=="210")
+        with (SOURCE.parent/"tests/synthetic_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Wallet ownership review preserves authority, versions and historical transfers",ownership.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -1,3 +1,5 @@
+import datetime as datetimelib
+import uuid as uuidlib
 import sys, select
 import concurrent.futures
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, uuid, urllib.request, urllib.error, urllib.parse, http.cookiejar
@@ -8,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -260,7 +262,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -1943,6 +1945,85 @@ try:
        call(url,f"/orders/{order_id}/cancel",'POST',{'revision':original['revision']},token(b[1]))[0]==200 and
        get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
+    return
+   if mode=='wallet-ownership':
+    stage='synthetic wallet ownership authority and historical transfer fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('wallet-ownership requires BTHWANI_BROWSER=1')
+    reviewer=register(4)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{reviewer[0]}',4); INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (4,true)")
+    old_reference='23400000-0000-4000-8000-000000000001'
+    new_old_reference='23400000-0000-4000-8000-000000000002'
+    new_reference='23400000-0000-4000-8000-000000000003'
+    new_wallet='55555555-5555-4555-8555-555555555555'
+    reconcile=lambda reference:call(url,'/operator/wallets/reconcile','POST',{'provider':'synthetic-a','reference':reference},token(c[1]))
+    check('historical pending transfer seeded',seed_transfer(old_reference,2,100,fee=2,status='pending')[0]==200)
+    st,original=reconcile(old_reference)
+    check('historical transfer captured before wallet change',st==200 and original['status']=='pending')
+    stage='wallet ownership browser and scoped authority'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['customer'],role_origins['operator'],b[2:],reviewer[2:],b[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_wallet_change_requests WHERE person_id=2 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_wallet_change_requests WHERE person_id=2 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('approval and rejection persist with one new wallet version',
+      bool(approved_id) and bool(rejected_id) and
+      sql("SELECT count(*) FROM finance.synthetic_customer_wallet_versions WHERE person_id=2 AND provider='synthetic-a' AND wallet_ref='55555555-5555-4555-8555-555555555555'")=='1')
+    check('foreign customer cannot read or replay the request',
+      get('/me/wallet-changes/'+approved_id,a[1])[0]==404 and
+      call(url,'/me/wallet-changes','POST',{'requestId':approved_id,'provider':'synthetic-a','walletReference':new_wallet},token(a[1]))[0] in (403,409))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenCustomer':b[1],'tokenForeign':a[1]},check)
+    else:
+     print('NOT RUN optional wallet ownership Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/wallet-changes/'+approved_id+'/review'
+    check('ungranted operator cannot list or review ownership changes',
+      get('/operator/wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'approve','reason':'تم التحقق من ملكية المحفظة'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('recorded approval replays without provider proof or another version',
+      replay[0]==200 and replay[1]['status']=='approved' and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409 and
+      sql("SELECT count(*) FROM finance.synthetic_customer_wallet_versions WHERE person_id=2 AND provider='synthetic-a'")=='1')
+    stage='retired and new wallet transfer qualification'
+    check('previously captured transfer can settle after retirement',
+      seed_transfer(old_reference,2,100,fee=2,status='confirmed')[0]==200 and
+      reconcile(old_reference)[1]['status']=='confirmed')
+    check('new transfer to retired wallet rejected',
+      seed_transfer(new_old_reference,2,200,fee=4)[0]==200 and reconcile(new_old_reference)[0]==409)
+    evidence={'provider':'synthetic-a','reference':new_reference,'walletReference':new_wallet,
+      'status':'confirmed','currency':'YER','grossMinor':300,'feeMinor':6,'netMinor':294}
+    check('new approved wallet accepts transfer',
+      call(provider_url,'/admin/transfers','POST',evidence,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      reconcile(new_reference)[1]['status']=='confirmed' and
+      sql("SELECT count(*) FROM finance.postings p JOIN finance.journal_entries e ON e.id=p.entry_id WHERE e.reference_type='topup' AND e.reference_id=2")!='0')
+    check('financial postings remain balanced',
+      sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    stage='concurrent wallet requests and provider proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/me/wallet-changes','POST',command,token(b[1])),commands))
+    check('concurrent requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']
+    path='/operator/wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':a[0],'proofId':str(uuidlib.uuid4()),'status':'pending',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('pending provider proof cannot approve',seed_proof(proof)[0]==200 and review('approve','تحقق')[0]==409)
+    proof['status']='verified'
+    check('proof for a different subject cannot approve',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent identical decisions replay one durable result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('conflicting decision cannot replace recorded result',review('reject','سبب مختلف')[0]==409)
     return
    if mode=='wallet-recovery':
     stage='focused wallet credit recovery through Chrome reload'

@@ -53,6 +53,7 @@ type simulator struct {
 	readToken, adminToken string
 	mu                    sync.Mutex
 	transfers             map[string]transfer
+	ownership             map[string]ownershipProof
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -134,6 +135,8 @@ func (s *simulator) handler() http.Handler {
 	mux.HandleFunc("POST /admin/transfers", s.seed)
 	mux.HandleFunc("GET /transfers/{provider}/{reference}", s.read)
 	mux.HandleFunc("GET /v2/transactions/{reference}", s.read)
+	mux.HandleFunc("POST /admin/ownership", s.seedOwnership)
+	mux.HandleFunc("GET /ownership/{requestId}", s.readOwnership)
 	return mux
 }
 func main() {

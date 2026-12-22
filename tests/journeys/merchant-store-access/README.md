@@ -241,3 +241,9 @@ The synthetic payment service listens on loopback. Its transfer fixtures are
 in memory and are reseeded when `--wallet-demo` is used again after a restart.
 Confirmed and failed receipts remain in Finance and can be recovered by the
 original reference. The demo does not activate a real payment provider.
+
+The demo also provisions a synthetic Finance reviewer. To exercise a wallet
+change, request one of the printed candidate wallet references in the Customer
+account, then run `./dev live up all --wallet-demo` again to seed the provider's
+ownership proof for that request. The Operator can then record the verification
+and approve or reject it. Proof expires ten minutes after the request.

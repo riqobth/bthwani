@@ -27,7 +27,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
   {value:'/support',label:'دعم الطلبات'},{value:'/captains',label:'إدارة الكباتن'},{value:'/fleet',label:'الأسطول والمركبات'},
   {value:'/logistics',label:'الطرود واللوجستيات'},{value:'/mobility',label:'نقل الركاب'},
   {value:'/geography',label:'المدن ومناطق الخدمة'},{value:'/policies',label:'السياسات'},
-  {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/ledger',label:'دفتر الأستاذ'},
+  {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/wallet-changes',label:'مراجعة تغيير المحافظ'},{value:'/ledger',label:'دفتر الأستاذ'},
   {value:'/return-payment-evidence',label:'أدلة دفع المرتجعات'},{value:'/security',label:'أمان الحساب'},
  ],
 };

@@ -14,7 +14,7 @@ import time
 import tempfile
 import urllib.error
 import urllib.request
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import check_schema, install_fingerprint, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
@@ -267,6 +267,9 @@ def delivery_demo():
 
 
 def wallet_demo(admin_token):
+    # The demo explicitly provisions a synthetic Finance reviewer.
+    seed_operator()
+    reviewer_subject = register(*(state / "operator.txt").read_text().splitlines())
     path = state / "wallet-customer.txt"
     if not path.exists():
         with path.open("x") as f:
@@ -291,6 +294,16 @@ def wallet_demo(admin_token):
         AND wallet_ref='72010000-0000-4000-8000-000000000002' AND person_id=7201)
       THEN RAISE EXCEPTION 'Conflicting wallet demo owner'; END IF;
     END $$;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM identity.identity_links l JOIN operators.operators o ON o.person_id=l.person_id
+        WHERE l.provider_subject='{reviewer_subject}' AND o.person_id=5 AND o.state='active')
+      THEN RAISE EXCEPTION 'Conflicting wallet demo reviewer'; END IF;
+    END $$;
+    INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (5) ON CONFLICT DO NOTHING;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM finance.synthetic_wallet_reviewers WHERE person_id=5 AND enabled)
+      THEN RAISE EXCEPTION 'Wallet demo reviewer is disabled'; END IF;
+    END $$;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
@@ -303,6 +316,28 @@ def wallet_demo(admin_token):
         with http.open(request, timeout=5) as response:
             if response.status != 200:
                 raise RuntimeError("Synthetic wallet demo seed failed")
+    # Only the two documented synthetic candidate wallets receive demo proof.
+    # Re-running the demo after a request seeds the provider's original proof.
+    proof_query = """SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'requestId',r.request_id,'provider',r.provider,'walletReference',r.wallet_ref,
+      'ownerSubject',r.subject,'expiresAt',r.created_at+interval '10 minutes')), '[]'::jsonb)
+      FROM finance.synthetic_wallet_change_requests r
+      WHERE r.person_id=7201 AND
+        ((r.provider='synthetic-a' AND r.wallet_ref='72010000-0000-4000-8000-000000000003')
+         OR (r.provider='synthetic-b' AND r.wallet_ref='72010000-0000-4000-8000-000000000004'))
+        AND NOT EXISTS (SELECT FROM finance.synthetic_wallet_change_decisions d
+          WHERE d.request_id=r.request_id)"""
+    raw = sp.check_output([*compose, "exec", "-T", "db", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                           "-U", "postgres", "-d", "stores", "-c", proof_query], text=True)
+    for proof in json.loads(raw):
+        proof["proofId"] = str(uuid5(NAMESPACE_URL, "bthwani:synthetic-wallet-proof:" + proof["requestId"]))
+        proof["status"] = "verified"
+        request = urllib.request.Request("http://127.0.0.1:60283/admin/ownership",
+            json.dumps(proof).encode(), {"Content-Type": "application/json", "Authorization": "Bearer " + admin_token})
+        with http.open(request, timeout=5) as response:
+            if response.status != 200:
+                raise RuntimeError("Synthetic ownership proof seed failed")
+    print("Synthetic candidate wallets: 72010000-0000-4000-8000-000000000003 (A), 72010000-0000-4000-8000-000000000004 (B)")
     print("Synthetic wallet Customer login:", path)
     print("Synthetic transfer references: 72010000-0000-4000-8000-000000000001 (A), 72010000-0000-4000-8000-000000000002 (B)")
 
@@ -398,7 +433,8 @@ def ensure_shared(selected_roles, running):
                       "infra/dev/identity/mail-sink.go"])
     build_if_changed("synthetic-payment-provider",
                      [root / "backend/go.mod", root / "backend/go.sum",
-                      root / "backend/cmd/synthetic-payment-provider/main.go"],
+                      *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
+                        if not p.name.endswith("_test.go"))],
                      ["go", "build", "-mod=readonly", "-o", state / "synthetic-payment-provider",
                       "./cmd/synthetic-payment-provider"], cwd=root / "backend")
     if "db" not in running:

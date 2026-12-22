@@ -25,6 +25,7 @@ const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPan
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
 const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
@@ -68,6 +69,7 @@ export const sectionDescriptions: Record<string,string> = {
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
+  "wallet-changes":"راجع طلبات تغيير محافظ العملاء بعد التحقق من الملكية.",
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
@@ -163,6 +165,11 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "wallet-changes",
+            label: "مراجعة تغيير المحافظ",
+            children: <WalletChangeReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "merchants",

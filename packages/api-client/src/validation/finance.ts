@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
+import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
@@ -280,4 +280,19 @@ export function parseSyntheticTopupReceipt(value:unknown, provider:SyntheticProv
   typeof value.status!=='string' || !['pending','failed','confirmed'].includes(value.status) ||
   (value.status==='confirmed' ? !storeId(value.entryId) : value.entryId!==null)) throw new ServiceError(503);
  return value as SyntheticTopupReceipt;
+}
+
+export function parseSyntheticWalletChange(value:unknown, requestId?:string):SyntheticWalletChangeReceipt {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
+  !isNonNilUuid(value.requestId)||value.requestId!==value.requestId.toLowerCase()||
+  (requestId!==undefined&&value.requestId!==requestId)||!storeId(value.personId)||
+  (value.provider!=='synthetic-a'&&value.provider!=='synthetic-b')||!isNonNilUuid(value.walletReference)||
+  value.walletReference!==value.walletReference.toLowerCase()||
+  (value.status!=='pending'&&value.status!=='approved'&&value.status!=='rejected')||
+  typeof value.reason!=='string'||Array.from(value.reason).length>500||!nonnegativeMinor(value.expectedVersion)||
+  (value.status==='pending' ? value.reason!==''||value.version!==null||value.reviewedAt!==null :
+   !value.reason.trim()||typeof value.reviewedAt!=='string'||!Number.isFinite(Date.parse(value.reviewedAt))||
+   (value.status==='approved' ? !storeId(value.version)||value.version!==value.expectedVersion+1 : value.version!==null)))
+  throw new ServiceError(503);
+ return value as SyntheticWalletChangeReceipt;
 }
