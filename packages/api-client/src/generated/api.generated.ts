@@ -8168,6 +8168,7 @@ export interface components {
         CatalogueImportCommand: {
             title: string;
             input: components["schemas"]["SharedCatalogueOfferInput"];
+            update?: components["schemas"]["CatalogueImportUpdate"];
         };
         CatalogueImportCreate: {
             /** Format: uuid */
@@ -8187,6 +8188,12 @@ export interface components {
             /** @enum {integer|null} */
             rejection: 400 | 404 | 409 | null;
             closed: boolean;
+        };
+        CatalogueImportUpdate: {
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            revision: string;
         };
     };
     responses: never;

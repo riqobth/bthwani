@@ -54794,6 +54794,9 @@
           },
           "input": {
             "$ref": "#/components/schemas/SharedCatalogueOfferInput"
+          },
+          "update": {
+            "$ref": "#/components/schemas/CatalogueImportUpdate"
           }
         }
       },
@@ -54877,6 +54880,32 @@
           },
           "closed": {
             "type": "boolean"
+          }
+        }
+      },
+      "CatalogueImportUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "title",
+          "revision"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 245
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,17}$"
           }
         }
       }

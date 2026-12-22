@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
-import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCommand,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {importFields,mapOfferRows,offerImportStore,parseOfferCSV,type ImportCommand,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
+import {changesExistingOffer,importFields,mapOfferRows,offerImportStore,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
 import type {GTINAccess} from './GTINLookup';
 
@@ -49,7 +49,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const counts=new Map<number,number>();
  Object.values(matches).forEach(v=>{counts.set(v.variantId,(counts.get(v.variantId)??0)+1)});
  const existing=new Map(items.filter(i=>i.sharedVariantId).map(i=>[i.sharedVariantId!,i]));
- const eligible=(i:number)=>!!rows[i]&&!rows[i]!.error&&!!matches[i]&&(!rows[i]!.gtin||matches[i]!.gtin===rows[i]!.gtin)&&counts.get(matches[i]!.variantId)===1&&!existing.has(matches[i]!.variantId);
+ const eligible=(i:number)=>!!rows[i]&&!rows[i]!.error&&!!matches[i]&&(!rows[i]!.gtin||matches[i]!.gtin===rows[i]!.gtin)&&counts.get(matches[i]!.variantId)===1&&(!existing.has(matches[i]!.variantId)||changesExistingOffer(rows[i]!,existing.get(matches[i]!.variantId)!));
  const chosen=rows.map((_,i)=>i).filter(i=>selected[i]&&eligible(i));
  const disabled=busy||working||!access.active||loadingJob||jobUnavailable;
  async function loadJob(){
@@ -61,7 +61,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    if(current&&legacy&&legacy!=='unavailable'&&store){
     try{
      const same=current.commands.length===legacy.count&&current.commands.every((c,i)=>
-      c.title===store.command(i).title&&Object.entries(c.input).every(([key,value])=>
+      !c.update&&c.title===store.command(i).title&&Object.entries(c.input).every(([key,value])=>
        store.command(i).input[key as keyof typeof c.input]===value));
      if(same){store.finish();setLegacy(null)}
     }catch{setLegacy('unavailable')}
@@ -88,7 +88,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   setMatches({});setSelected({});setFocus(null);setResults([]);setReview(true);setMessage('');
  }
  function match(i:number,v:SharedCatalogueVariant){
-  setMatches(old=>({...old,[i]:v}));setSelected(old=>({...old,[i]:true}));setFocus(null);setResults([]);setMessage('');
+  setMatches(old=>({...old,[i]:v}));setSelected(old=>({...old,[i]:!existing.has(v.variantId)}));setFocus(null);setResults([]);setMessage('');
  }
  async function autoMatch(){
   if(!beginWork())return;
@@ -100,7 +100,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     const page=await access.client.storeSharedCatalogue(access.session,access.storeId,row.gtin);
     const exact=page.find(v=>v.gtin===row.gtin);if(exact)found[i]=exact;
    }
-   if(alive.current){setMatches(old=>({...old,...found}));setSelected(old=>({...old,...Object.fromEntries(Object.keys(found).map(k=>[k,true]))}));
+   if(alive.current){setMatches(old=>({...old,...found}));setSelected(old=>({...old,...Object.fromEntries(Object.entries(found).map(([k,v])=>[k,!existing.has(v.variantId)]))}));
     setMessage('اكتملت مطابقة الباركود. راجع الصفوف قبل الاعتماد.');}
   }catch{if(alive.current)setMessage('تعذرت المطابقة. أعد المحاولة.')}finally{endWork()}
  }
@@ -140,9 +140,9 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
     if(!alive.current)return;
     if(next.next===current.next&&!next.rejection)throw Error('progress');
     current=next;setJob(current);
-    if(current.rejection){setMessage('رُفض الصف الحالي. راجع العروض المؤكدة قبل إنهاء الدفعة.');return}
+    if(current.rejection){setMessage('رُفض الصف الحالي. قد تكون النسخة تغيرت أو يتطلب المخزون جردًا. راجع العروض المؤكدة قبل إنهاء الدفعة.');return}
    }
-   if(current.next===current.commands.length&&alive.current)setMessage('اكتمل إنشاء العروض المعتمدة.');
+   if(current.next===current.commands.length&&alive.current)setMessage('اكتملت معالجة العروض المعتمدة.');
   }catch{
    if(alive.current)setMessage('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.');
   }finally{endWork();if(alive.current){try{await onChanged()}catch{}}}
@@ -150,12 +150,13 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  function approve(){
   if(disabled||!store||legacy==='unavailable'||!chosen.length||!supportsMerchantRequestId()||lock.current||draft.current)return;
   try{
-   const commands:ImportCommand[]=chosen.map(i=>{
+   const commands:CatalogueImportCommand[]=chosen.map(i=>{
     const row=rows[i]!,v=matches[i]!;
     const input={requestId:merchantRequestId(),variantId:v.variantId,unit:row.unit,priceMinor:row.priceMinor,
      currency:row.currency,stockQty:row.stockQty,available:row.available};
     if(!validSharedCatalogueOffer(input))throw Error('بيانات غير صالحة.');
-    return {title:v.title+' · '+v.label,input};
+    const old=existing.get(v.variantId);
+    return {title:v.title+' · '+v.label,input,...(old?{update:{itemId:old.id,title:old.title,revision:old.revision}}:{})};
    });
    const body={requestId:merchantRequestId(),commands};
    draft.current=body;setDraftPending(true);void stage(body);
@@ -191,7 +192,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   {job?<Stack gap="sm">
    <Body role="status">تم تأكيد {job.next} من {job.commands.length} عرضًا.</Body>
    {job.next<job.commands.length?<Body>الصف التالي · {job.commands[job.next]?.title}</Body>:null}
-   {job.rejection?<Banner tone="warning">رُفض الصف الحالي. راجع العروض المؤكدة قبل إنهاء الدفعة.</Banner>:null}
+   {job.rejection?<Banner tone="warning">رُفض الصف الحالي. قد تكون النسخة تغيرت أو يتطلب المخزون جردًا. راجع العروض المؤكدة قبل إنهاء الدفعة.</Banner>:null}
    {job.next<job.commands.length?<Button disabled={disabled} onPress={()=>void run()}>تنفيذ أو استئناف الدفعة</Button>:
     <Button disabled={disabled} onPress={()=>void finish()}>إغلاق الدفعة</Button>}
    {job.rejection?<Button variant="secondary" disabled={disabled} onPress={()=>setCancelConfirm(true)}>إنهاء بعد الرفض</Button>:null}
@@ -214,6 +215,9 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    {review?<Stack gap="sm">
     <Button variant="secondary" disabled={disabled} onPress={()=>setReview(false)}>تعديل مطابقة الأعمدة</Button>
     <Button variant="secondary" disabled={disabled} onPress={()=>void autoMatch()}>مطابقة الباركود تلقائيًا</Button>
+    <Body role="status">جديد {rows.filter((_,i)=>!!matches[i]&&!existing.has(matches[i]!.variantId)).length} ·
+     موجود {rows.filter((_,i)=>!!matches[i]&&existing.has(matches[i]!.variantId)).length} ·
+     يحتاج مراجعة {rows.filter((r,i)=>!!r.error||!matches[i]||counts.get(matches[i]!.variantId)!>1).length}</Body>
     {rows.map((r,i)=>{
      const v=matches[i],old=v?existing.get(v.variantId):undefined;
      return <Stack key={r.line} gap="xs">
@@ -222,10 +226,12 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
       {r.error?<Banner tone="warning">{r.error}</Banner>:<>
        {v?<><Body>المطابقة · {v.title} · {v.brand} · {v.label}</Body>
         <Button variant="ghost" disabled={disabled} onPress={()=>{setMatches(old=>{const next={...old};delete next[i];return next});setSelected(old=>({...old,[i]:false}))}}>إزالة المطابقة</Button></>:null}
-       {old?<><Body>العرض موجود بالفعل في المتجر.</Body><Button variant="secondary" disabled={disabled} onPress={()=>onEdit(old.id)}>تحرير العرض الموجود</Button></>:null}
+       {old?<><Body>العرض الحالي · {old.unit} · {formatMoney(old.priceMinor,old.currency)} · المخزون {old.stockQty} · {old.available?'متاح':'متوقف'}</Body>
+        <Body color="muted">{changesExistingOffer(r,old)?'يتطلب التحديث موافقتك. قد تتطلب الكميات المتتبعة جردًا منفصلًا.':'لا توجد تغييرات على العرض.'}</Body>
+        <Button variant="secondary" disabled={disabled} onPress={()=>onEdit(old.id)}>تحرير العرض الموجود</Button></>:null}
        {v&&counts.get(v.variantId)!>1?<Banner tone="warning">المتغير مكرر في الملف.</Banner>:null}
        {eligible(i)?<Button variant={selected[i]?'tonal':'secondary'} selected={!!selected[i]} disabled={disabled}
-        onPress={()=>setSelected(old=>({...old,[i]:!old[i]}))}>{selected[i]?'محدد للاعتماد':'تحديد للاعتماد'}</Button>:null}
+        onPress={()=>setSelected(old=>({...old,[i]:!old[i]}))}>{old?(selected[i]?'التحديث محدد للاعتماد':'تحديد التحديث للاعتماد'):(selected[i]?'محدد للاعتماد':'تحديد للاعتماد')}</Button>:null}
        <Button variant="ghost" disabled={disabled} onPress={()=>{setFocus(i);setQuery(r.title);setResults([]);setTerm('')}}>بحث عن المطابقة</Button>
       </>}
       {focus===i?<Stack gap="sm">
@@ -238,7 +244,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
       </Stack>:null}
      </Stack>;
     })}
-    <Button disabled={disabled||!chosen.length} onPress={approve}>اعتماد إنشاء {chosen.length} عرضًا جديدًا بالأسعار والكميات المعروضة</Button>
+    <Button disabled={disabled||!chosen.length} onPress={approve}>{chosen.some(i=>existing.has(matches[i]!.variantId))?`اعتماد ${chosen.length} عرضًا بالأسعار والكميات المعروضة`:`اعتماد إنشاء ${chosen.length} عرضًا جديدًا بالأسعار والكميات المعروضة`}</Button>
    </Stack>:null}
   </Stack>:null}
  </Card>;

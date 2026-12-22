@@ -2053,6 +2053,19 @@ try:
         check("Catalogue import jobs enforce authorization, replay, rejection and close fencing",imported.returncode==0)
         verify_catalogue_import_concurrency(sql,cash_writer,finish,wait,check,sleeping)
 
+        result=finish(start(migrations,224))
+        check("v224 extends catalogue imports with reviewed updates",result[0]==0 and version()=="224")
+        previous_job=json.loads(sql("SELECT catalog.offer_import_job('92542000-0000-4000-8000-000000000001',"
+            "(SELECT store_id FROM catalog.offer_import_jobs WHERE id='92542000-0000-4000-8000-000000000002'),"
+            "'read',NULL,NULL,NULL)"))[0]
+        check("v224 preserves previously approved creation jobs",previous_job["next"]==1 and
+              "update" not in previous_job["commands"][0])
+        with (SOURCE.parent/"tests/catalogue_import_updates.sql").open() as fixture:
+            updated=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if updated.returncode: print("Catalogue update fixture:",updated.stderr[-2500:],flush=True)
+        check("Catalogue import updates preserve revisions, ownership and tracked stock",updated.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

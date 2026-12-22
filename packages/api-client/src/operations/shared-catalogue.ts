@@ -32,10 +32,16 @@ function importJob(value:unknown):CatalogueImportJob{
   !Number.isInteger(value.next)||Number(value.next)<0||Number(value.next)>value.commands.length||
   !(value.rejection===null||typeof value.rejection==='number'&&[400,404,409].includes(value.rejection))||
   value.rejection!==null&&Number(value.next)===value.commands.length)throw new ServiceError(503);
- const ids=new Set<string>(),variants=new Set<number>();
+ const ids=new Set<string>(),variants=new Set<number>(),items=new Set<number>();
  for(const c of value.commands){
   if(!record(c)||typeof c.title!=='string'||!c.title||Array.from(c.title).length>245||/[\p{Cc}]/u.test(c.title)||
    !record(c.input)||!validSharedCatalogueOffer(c.input as SharedCatalogueOfferInput))throw new ServiceError(503);
+  if(c.update!==undefined){
+   if(!record(c.update)||!storeId(c.update.itemId)||typeof c.update.title!=='string'||!c.update.title||
+    Array.from(c.update.title).length>245||/[\p{Cc}]/u.test(c.update.title)||!revision(c.update.revision)||items.has(c.update.itemId))
+    throw new ServiceError(503);
+   items.add(c.update.itemId);
+  }
   const input=c.input as SharedCatalogueOfferInput;
   if(ids.has(input.requestId)||variants.has(input.variantId))throw new ServiceError(503);
   ids.add(input.requestId);variants.add(input.variantId);
@@ -44,7 +50,9 @@ function importJob(value:unknown):CatalogueImportJob{
 }
 function sameImportCommand(a:CatalogueImportCommand,b:CatalogueImportCommand){
  const x=a.input,y=b.input;
- return a.title===b.title&&x.requestId===y.requestId&&x.variantId===y.variantId&&x.unit===y.unit&&
+ const u=a.update,v=b.update;
+ return (!u&&!v||!!u&&!!v&&u.itemId===v.itemId&&u.title===v.title&&u.revision===v.revision)&&
+  a.title===b.title&&x.requestId===y.requestId&&x.variantId===y.variantId&&x.unit===y.unit&&
   x.priceMinor===y.priceMinor&&x.currency===y.currency&&x.stockQty===y.stockQty&&x.available===y.available;
 }
 export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:ClientContext){

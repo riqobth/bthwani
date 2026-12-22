@@ -411,13 +411,39 @@ async function main(){
    resumed=route.request().postDataJSON();await route.continue();
   },{times:1});
   await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
-  await m.getByText('اكتمل إنشاء العروض المعتمدة.').waitFor();
+  await m.getByText('اكتملت معالجة العروض المعتمدة.').waitFor();
   assert.equal(resumed.requestId,lost.requestId);
   assert.equal(lost.index,0);assert.equal(resumed.index,1);
   const imported=await request(m,'/stores/'+storeId+'/items');
   assert.equal(imported.filter(x=>x.title==='أرز الاستيراد · كيس'&&x.priceMinor===100&&x.stockQty===4).length,1);
   assert.equal(imported.filter(x=>x.title==='سكر الاستيراد · كيس'&&x.priceMinor===200&&x.stockQty===5).length,1);
   await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // Restore browser storage for a new import after proving server recovery.
+  await coverage.finish(m);await m.close();
+  m=await login('merchant',merchant);
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  // Existing offers require explicit opt-in and show the reviewed values.
+  const updateChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV',exact:true}).click();
+  await (await updateChooser).setFiles({name:'updates.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
+   'أرز,كيس,150,YER,6,true,00000000000031\nسكر,كيس,250,YER,5,true,00000000000048\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  const selectUpdates=m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true});
+  await selectUpdates.nth(1).waitFor();
+  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await selectUpdates.nth(0).click();
+  await m.getByRole('button',{name:/اعتماد 1 عرضًا بالأسعار والكميات المعروضة/}).click();
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('اكتملت معالجة العروض المعتمدة.').waitFor();
+  const updated=await request(m,'/stores/'+storeId+'/items');
+  assert.equal(updated.find(x=>x.title==='أرز الاستيراد · كيس').priceMinor,150);
+  assert.equal(updated.find(x=>x.title==='أرز الاستيراد · كيس').stockQty,6);
+  assert.equal(updated.find(x=>x.title==='سكر الاستيراد · كيس').priceMinor,200);
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

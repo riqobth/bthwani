@@ -722,6 +722,15 @@ try:
        'storeId':f_store_id,'jobId':job_id,'commands':json.dumps(commands,ensure_ascii=False)},check)
      check('Postman import conflict and close leave the original offer intact',
       sql(f"SELECT count(*) FROM catalog.products WHERE store_id={f_store_id} AND shared_variant_id={variant}")=='1')
+     item=json.loads(sql(f"SELECT to_jsonb(i) FROM catalog.owner_items i WHERE provider_subject='{a[0]}' AND store_id={f_store_id} AND shared_variant_id={variant}"))
+     commands=[{'title':'أرز الاستيراد','input':{'requestId':str(uuidlib.uuid4()),'variantId':variant,
+      'unit':item['unit'],'priceMinor':175,'currency':item['currency'],'stockQty':item['stock_qty'],'available':item['available']},
+      'update':{'itemId':item['id'],'title':item['title'],'revision':str(item['revision'])}}]
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-import-updates',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'storeId':f_store_id,'itemId':item['id'],
+       'jobId':str(uuidlib.uuid4()),'commands':json.dumps(commands,ensure_ascii=False)},check)
+     check('Postman update replay changes the offer once',
+      sql(f"SELECT price_minor||','||revision FROM catalog.owner_items WHERE id={item['id']} AND provider_subject='{a[0]}'")==f"175,{item['revision']+1}")
     return
    if mode=='store-appearance':
     stage='focused store appearance'

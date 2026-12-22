@@ -3171,6 +3171,15 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   await assert.rejects(api.stepStoreCatalogueImport(browser,7,rid,0),rejected(503));
   fixture({...importJob,commands:[{title:'Changed',input:offer}]});
   await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),rejected(503));
+  const update={itemId:12,title:'Milk · litre',revision:'2'};
+  const updating={...importJob,commands:[{title:'Milk',input:offer,update}]};
+  fixture(updating);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:updating.commands}),updating);
+  for(const invalid of [{...update,itemId:0},{...update,revision:'0'},{...update,title:''}]){
+   fixture([{...updating,commands:[{title:'Milk',input:offer,update:invalid}]}]);
+   await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture(updating);await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),rejected(503));
+
 
   for(const [key,value] of [['storeId',8],['requestId','other'],['variantId',10],['itemId',0]]){fixture({...receipt,[key]:value});await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,offer),rejected(503));}
   for(const [key,value] of [['requestId','bad'],['variantId',0],['unit',0],['unit',''],['unit',' trim'],['unit','x'.repeat(41)],['priceMinor',1.5],['priceMinor',-1],['currency','YER\n'],['stockQty',1.5],['stockQty',-1],['stockQty',2147483648],['available',1]]){

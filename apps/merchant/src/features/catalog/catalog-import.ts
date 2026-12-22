@@ -1,4 +1,4 @@
-import {normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type SharedCatalogueOfferInput} from '@bthwani/api-client';
+import {normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueOfferInput} from '@bthwani/api-client';
 import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin'] as const;
@@ -58,6 +58,11 @@ export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[
   if(validMapping&&gtin&&(counts.get(gtin)??0)>1)error='باركود مكرر في الملف.';
   return {line:i+2,title,unit,priceMinor:priceMinor??0,currency,stockQty:stockQty??0,available,gtin:gtin??'',error};
  });
+}
+
+export function changesExistingOffer(row:ImportRow,item:CatalogItem){
+ return row.unit!==item.unit||row.priceMinor!==item.priceMinor||row.currency!==item.currency||
+  row.stockQty!==item.stockQty||row.available!==item.available;
 }
 
 export type ImportCommand={title:string;input:SharedCatalogueOfferInput};

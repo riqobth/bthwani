@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
+const {changesExistingOffer,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
 const csv='title,unit,priceMinor,currency,stockQty,available,gtin\r\n"خبز، ""طازج""",حبة,0,YER,٢,true,00000000000017\r\n';
 const scope='a'.repeat(64);
 const input=n=>({requestId:'00000000-0000-4000-8000-00000000000'+n,variantId:n,unit:'حبة',priceMinor:20,currency:'YER',stockQty:2,available:true});
@@ -50,4 +50,13 @@ test('rejection stops later writes and interrupted persistence safely replays',a
  a.advance=advance;assert.equal(a.command(0).input.requestId,input(1).requestId);
  assert.equal(await executeOfferImport(a,async()=>{calls++},()=>true,()=>{},()=>false),'stopped');
  assert.equal(calls,2);
+});
+
+test('existing offers require a change before they can be selected for update',()=>{
+ const table=parseOfferCSV(csv),row=mapOfferRows(table,table.mapping)[0];
+ const item={unit:row.unit,priceMinor:row.priceMinor,currency:row.currency,stockQty:row.stockQty,available:row.available};
+ assert.equal(changesExistingOffer(row,item),false);
+ for(const patch of [{unit:'عبوة'},{priceMinor:1},{currency:'USD'},{stockQty:3},{available:false}]){
+  assert.equal(changesExistingOffer(row,{...item,...patch}),true);
+ }
 });
