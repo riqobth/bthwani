@@ -216,6 +216,7 @@ async function verify(){
   await docs.getByLabel('رقم الوثيقة',{exact:true}).fill('INS-FLEET');
   await docs.getByRole('button',{name:'حفظ الوثيقة',exact:true}).click();
   await docs.getByText(/تم حفظ «التأمين»/).waitFor();
+  await docs.getByText(/غير مضافة \d+ · قيد المراجعة [1-9]/).waitFor();
   await click(review,'تحديث الوثائق');
   const insurance=review.getByRole('row').filter({has:review.getByText('INS-FLEET',{exact:true})});
   await insurance.getByText('FLEET77',{exact:true}).waitFor();
