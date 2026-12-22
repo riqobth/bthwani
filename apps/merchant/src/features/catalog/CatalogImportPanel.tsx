@@ -5,7 +5,7 @@ import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-exp
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {changesExistingOffer,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
+import {changesExistingOffer,suggestOfferMatches,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
 import {webImportPreferenceStorage} from './import-preferences-storage';
 import type {GTINAccess} from './GTINLookup';
@@ -34,6 +34,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const [mapping,setMapping]=useState<ImportMapping|null>(null);
  const [review,setReview]=useState(false);
  const [matches,setMatches]=useState<Record<number,SharedCatalogueVariant>>({});
+ const [suggestions,setSuggestions]=useState<Record<number,SharedCatalogueVariant[]>>({});
  const [selected,setSelected]=useState<Record<number,boolean>>({});
  const [focus,setFocus]=useState<number|null>(null);
  const [query,setQuery]=useState('');
@@ -77,7 +78,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  function endWork(){lock.current=false;if(alive.current)setWorking(false)}
  function applyTable(parsed:ImportTable){
   let saved:ImportMapping|null=null;try{saved=store?.mapping(parsed.headers)??null}catch{}
-  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSelected({});setFocus(null);setMapField(null);
+  setTable(parsed);setMapping(saved??parsed.mapping);setReview(false);setMatches({});setSuggestions({});setSelected({});setFocus(null);setMapField(null);
  }
  async function pick(){
   if(!store||legacy==='unavailable'||!beginWork())return;
@@ -102,7 +103,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   if(!table||!mapping||!store||legacy==='unavailable'||disabled)return;
   setMessage('');
   try{store!.saveMapping(table.headers,mapping)}catch{setMessage('تعذر تذكر المطابقة على هذا الجهاز. يمكنك متابعة الاستيراد.');}
-  setMatches({});setSelected({});setFocus(null);setResults([]);setReview(true);
+  setMatches({});setSuggestions({});setSelected({});setFocus(null);setResults([]);setReview(true);
  }
  function match(i:number,v:SharedCatalogueVariant){
   setMatches(old=>({...old,[i]:v}));setSelected(old=>({...old,[i]:!existing.has(v.variantId)}));setFocus(null);setResults([]);setMessage('');
@@ -120,6 +121,18 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    if(alive.current){setMatches(old=>({...old,...found}));setSelected(old=>({...old,...Object.fromEntries(Object.entries(found).map(([k,v])=>[k,!existing.has(v.variantId)]))}));
     setMessage('اكتملت مطابقة الباركود. راجع الصفوف قبل الاعتماد.');}
   }catch{if(alive.current)setMessage('تعذرت المطابقة. أعد المحاولة.')}finally{endWork()}
+ }
+ async function suggestNames(){
+  if(!beginWork())return;
+  try{
+   const result=await suggestOfferMatches(rows,matches,
+    title=>access.client.storeSharedCatalogue(access.session,access.storeId,title),
+    ()=>!alive.current||!authorized.current);
+   if(alive.current&&authorized.current){
+    setSuggestions(result.suggestions);
+    setMessage(result.failed?'تعذر جلب بعض الاقتراحات. أعد المحاولة أو ابحث يدويًا.':'راجع الاقتراحات واختر المطابقة المناسبة لكل صف.');
+   }
+  }finally{endWork()}
  }
  async function search(after=0){
   if(!beginWork())return;
@@ -192,7 +205,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   try{
    await access.client.stepStoreCatalogueImport(access.session,access.storeId,job.requestId,job.next,true);
    if(alive.current){
-    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSelected({});
+    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSuggestions({});setSelected({});
     setCancelConfirm(false);setMessage('تم إغلاق الدفعة.');
    }
   }catch{
@@ -239,6 +252,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    {review?<Stack gap="sm">
     <Button variant="secondary" disabled={disabled} onPress={()=>setReview(false)}>تعديل مطابقة الأعمدة</Button>
     <Button variant="secondary" disabled={disabled} onPress={()=>void autoMatch()}>مطابقة الباركود تلقائيًا</Button>
+    <Button variant="secondary" disabled={disabled||!rows.some((r,i)=>!r.error&&!r.gtin&&!matches[i])} onPress={()=>void suggestNames()}>اقتراح مطابقات بالأسماء</Button>
     <Body role="status">جديد {rows.filter((_,i)=>!!matches[i]&&!existing.has(matches[i]!.variantId)).length} ·
      موجود {rows.filter((_,i)=>!!matches[i]&&existing.has(matches[i]!.variantId)).length} ·
      يحتاج مراجعة {rows.filter((r,i)=>!!r.error||!matches[i]||counts.get(matches[i]!.variantId)!>1).length}</Body>
@@ -248,6 +262,11 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
       <Body emphasis="strong">صف {r.line} · {r.title}</Body>
       <Body>{r.unit} · {formatMoney(r.priceMinor,r.currency)} ({r.priceMinor} وحدة صغرى) · المخزون {r.stockQty} · {r.available?'متاح':'متوقف'}</Body>
       {r.error?<Banner tone="warning">{r.error}</Banner>:<>
+       {!v&&suggestions[i]?.length?<Stack gap="xs">
+        <Body color="muted">اقتراحات الكتالوج · اختر المطابقة بعد المراجعة</Body>
+        {suggestions[i].map(option=><Button key={option.variantId} variant="secondary" disabled={disabled} onPress={()=>match(i,option)}>
+         {option.title} · {option.brand} · {option.label} {option.gtin}</Button>)}
+       </Stack>:null}
        {v?<><Body>المطابقة · {v.title} · {v.brand} · {v.label}</Body>
         <Button variant="ghost" disabled={disabled} onPress={()=>{setMatches(old=>{const next={...old};delete next[i];return next});setSelected(old=>({...old,[i]:false}))}}>إزالة المطابقة</Button></>:null}
        {old?<><Body>العرض الحالي · {old.unit} · {formatMoney(old.priceMinor,old.currency)} · المخزون {old.stockQty} · {old.available?'متاح':'متوقف'}</Body>

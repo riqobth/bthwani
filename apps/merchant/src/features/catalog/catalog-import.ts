@@ -1,4 +1,4 @@
-import {normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueOfferInput} from '@bthwani/api-client';
+import {normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant,type SharedCatalogueOfferInput} from '@bthwani/api-client';
 import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin'] as const;
@@ -68,6 +68,37 @@ export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[
   if(validMapping&&gtin&&(counts.get(gtin)??0)>1)error='باركود مكرر في الملف.';
   return {line:i+2,title,unit,priceMinor:priceMinor??0,currency,stockQty:stockQty??0,available,gtin:gtin??'',error};
  });
+}
+
+// Name results are suggestions only. A Merchant must explicitly choose a
+// variant before it can enter an approved import command.
+export async function suggestOfferMatches(
+ rows:ImportRow[],matches:Record<number,SharedCatalogueVariant>,
+ search:(title:string)=>Promise<SharedCatalogueVariant[]>,stopped:()=>boolean
+):Promise<{suggestions:Record<number,SharedCatalogueVariant[]>;failed:number}>{
+ const suggestions:Record<number,SharedCatalogueVariant[]>={};
+ const titles=new Map<string,number[]>();
+ rows.forEach((row,i)=>{
+  if(row.error||row.gtin||matches[i]||!row.title)return;
+  const indices=titles.get(row.title)??[];indices.push(i);titles.set(row.title,indices);
+ });
+ const queue=[...titles.entries()];let cursor=0,failed=0;
+ const normalize=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/[ـً-ْٰ]/g,'').trim();
+ async function worker(){
+  while(!stopped()){
+   const entry=queue[cursor++];if(!entry)return;
+   const [title,indices]=entry;
+   try{
+    const variants=await search(title);
+    const q=normalize(title);
+    const score=(v:SharedCatalogueVariant)=>normalize(v.title)===q?2:normalize(v.title).startsWith(q)?1:0;
+    const ranked=[...variants].sort((a,b)=>score(b)-score(a)||a.variantId-b.variantId).slice(0,3);
+    for(const i of indices)suggestions[i]=ranked;
+   }catch{failed+=indices.length}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+ return {suggestions,failed};
 }
 
 export function changesExistingOffer(row:ImportRow,item:CatalogItem){

@@ -446,6 +446,19 @@ async function main(){
   assert.equal(updated.find(x=>x.title==='سكر الاستيراد · كيس').priceMinor,200);
   await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
   await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // Name suggestions require a separate selection and update approval.
+  const nameChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await nameChooser).setFiles({name:'names.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available\nأرز الاستيراد,كيس,300,YER,6,true\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح مطابقات بالأسماء',exact:true}).click();
+  await m.getByText('اقتراحات الكتالوج · اختر المطابقة بعد المراجعة').waitFor();
+  assert.equal(await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).count(),0);
+  await m.getByRole('button',{name:/أرز الاستيراد.*00000000000031/}).click();
+  await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).waitFor();
+  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await m.getByRole('button',{name:'تعديل مطابقة الأعمدة',exact:true}).click();
   // A custom heading mapping survives a new tab in the same browser profile.
   const mappedCSV=Buffer.from('title,unit,customPrice,currency,stockQty,available\nخبز,حبة,10,YER,2,true\n');
   const pickMapping=async page=>{

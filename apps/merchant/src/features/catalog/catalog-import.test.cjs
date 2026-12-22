@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {changesExistingOffer,workbookOfferTable,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
+const {changesExistingOffer,suggestOfferMatches,workbookOfferTable,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
 const csv='title,unit,priceMinor,currency,stockQty,available,gtin\r\n"خبز، ""طازج""",حبة,0,YER,٢,true,00000000000017\r\n';
 const scope='a'.repeat(64);
 const input=n=>({requestId:'00000000-0000-4000-8000-00000000000'+n,variantId:n,unit:'حبة',priceMinor:20,currency:'YER',stockQty:2,available:true});
@@ -95,4 +95,21 @@ test('legacy tab mapping migrates only after persistent storage succeeds',()=>{
  assert.equal(offerImportStore(tab,scope,1).mapping(t.headers),null);
  assert.deepEqual(offerImportStore(storage(),scope,1,'',durable).mapping(t.headers),t.mapping);
  assert.throws(()=>b.saveMapping(['x'.repeat(2000)],t.mapping));
+});
+
+test('name suggestions are bounded, deduplicated and never select matches',async()=>{
+ const t=parseOfferCSV('title,unit,priceMinor,currency,stockQty,available,gtin\n'+
+  'أرز,حبة,10,YER,1,true,\nأرز,حبة,20,YER,1,true,\nسكر,حبة,10,YER,1,true,\nخبز,حبة,10,YER,1,true,\n');
+ const rows=mapOfferRows(t,t.mapping),calls=[];
+ const result=await suggestOfferMatches(rows,{},async title=>{
+  calls.push(title);
+  if(title==='سكر')throw Error('offline');
+  return [4,3,2,1].map(variantId=>({variantId,title}));
+ },()=>false);
+ assert.deepEqual(calls.sort(),['أرز','سكر','خبز'].sort());
+ assert.equal(result.failed,1);
+ assert.deepEqual(result.suggestions[0].map(v=>v.variantId),[1,2,3]);
+ assert.deepEqual(result.suggestions[1],result.suggestions[0]);
+ assert.equal(result.suggestions[2],undefined);
+ assert.deepEqual((await suggestOfferMatches(rows,{},async()=>{throw Error('unexpected')},()=>true)).suggestions,{});
 });
