@@ -4512,6 +4512,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/orders/{orderId}/items/{itemId}/synthetic-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the current synthetic refund preview or recorded receipt. */
+        get: operations["GetOperatorInspectedWalletRefund"];
+        /** @description Record a reviewed synthetic refund against the exact evidence version. */
+        put: operations["RecordInspectedWalletRefund"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/orders/{orderId}/items/{itemId}/synthetic-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read an authorized recorded synthetic refund. */
+        get: operations["GetCustomerInspectedWalletRefund"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/orders/{orderId}/items/{itemId}/synthetic-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read an authorized recorded synthetic refund. */
+        get: operations["GetMerchantInspectedWalletRefund"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5072,7 +5124,7 @@ export interface components {
             /** Format: int64 */
             entryId: number;
             /** @enum {string} */
-            referenceType: "topup" | "order_hold" | "order_release" | "order_settle" | "cod_collect" | "cod_handover" | "payout_hold" | "payout_release" | "payout_settle" | "captain_earn";
+            referenceType: "topup" | "order_hold" | "order_release" | "order_settle" | "cod_collect" | "cod_handover" | "payout_hold" | "payout_release" | "payout_settle" | "captain_earn" | "order_refund";
             /** Format: int64 */
             referenceId: number;
             currency: string;
@@ -7746,6 +7798,85 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             cancelled: boolean;
+        };
+        InspectedWalletRefundPreview: {
+            /** @enum {string} */
+            status: "eligible";
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            walletMinor: number;
+            /** @enum {integer} */
+            cashMinor: 0;
+            /** Format: int64 */
+            merchantMinor: number;
+            /** Format: int64 */
+            platformMinor: number;
+            /** Format: int64 */
+            holdEntryId: number;
+            /** Format: int64 */
+            settlementEntryId: number;
+            evidenceVersion: string;
+        };
+        InspectedWalletRefundReceipt: {
+            /** @enum {string} */
+            status: "recorded";
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            walletMinor: number;
+            /** @enum {integer} */
+            cashMinor: 0;
+            /** Format: int64 */
+            merchantMinor: number;
+            /** Format: int64 */
+            platformMinor: number;
+            /** Format: int64 */
+            holdEntryId: number;
+            /** Format: int64 */
+            settlementEntryId: number;
+            evidenceVersion: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            refundEntryId: number;
+            /** @enum {string} */
+            reason: "full_return_verified";
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        InspectedWalletRefund: components["schemas"]["InspectedWalletRefundPreview"] | components["schemas"]["InspectedWalletRefundReceipt"];
+        InspectedWalletRefundInput: {
+            /** Format: uuid */
+            requestId: string;
+            version: string;
+            /** @enum {string} */
+            reason: "full_return_verified";
+        };
+        InspectedWalletRefundReadback: {
+            /** @enum {string} */
+            status: "recorded";
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: int64 */
+            refundEntryId: number;
         };
     };
     responses: never;
@@ -31295,6 +31426,346 @@ export interface operations {
             /** @description Service or synthetic provider result unavailable */
             503: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOperatorInspectedWalletRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized refund evidence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectedWalletRefund"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid or expired session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient authority */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No authorized refund evidence */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence or funding is ineligible or changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordInspectedWalletRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectedWalletRefundInput"];
+            };
+        };
+        responses: {
+            /** @description Current authorized refund evidence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectedWalletRefundReceipt"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid or expired session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient authority */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No authorized refund evidence */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence or funding is ineligible or changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetCustomerInspectedWalletRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized refund evidence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectedWalletRefundReadback"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid or expired session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient authority */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No authorized refund evidence */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence or funding is ineligible or changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetMerchantInspectedWalletRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized refund evidence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectedWalletRefundReadback"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid or expired session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient authority */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No authorized refund evidence */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence or funding is ineligible or changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {

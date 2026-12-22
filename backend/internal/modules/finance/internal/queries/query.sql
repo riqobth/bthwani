@@ -274,3 +274,20 @@ SELECT finance.captain_synthetic_payout_dispatch(sqlc.arg(subject)::uuid,sqlc.ar
 SELECT finance.apply_captain_synthetic_payout_result(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
  sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid,sqlc.arg(owner_subject)::uuid,
  sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(status)::text)::jsonb AS receipt;
+
+-- name: ReadInspectedWalletRefund :one
+SELECT finance.read_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: RefundInspectedWalletOrder :one
+SELECT finance.refund_inspected_wallet_order(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::text,
+ sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CustomerInspectedWalletRefund :one
+SELECT finance.customer_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: MerchantInspectedWalletRefund :one
+SELECT finance.merchant_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;

@@ -133,19 +133,7 @@ func main() {
 			return minimizeSessionResponse(r)
 		}}
 	mux := http.NewServeMux()
-	mux.Handle("/appearance/", productRoutes)
-	mux.Handle("/stores", productRoutes)
-	mux.Handle("/stores/", productRoutes)
-	mux.Handle("/orders", productRoutes)
-	mux.Handle("/orders/", productRoutes)
-	mux.Handle("/delivery-locations/", productRoutes)
-	mux.Handle("/content/", productRoutes)
-	mux.Handle("/logistics/", productRoutes)
-	mux.Handle("/mobility/", productRoutes)
-	mux.Handle("/wallet", productRoutes)
-	mux.Handle("/captain/", productRoutes)
-	mux.Handle("/merchant/", productRoutes)
-	mux.Handle("/operator/", productRoutes)
+	registerProductRoutes(mux, productRoutes)
 	scopedIdentityMutation := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) == 0 &&
 			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {

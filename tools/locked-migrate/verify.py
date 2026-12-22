@@ -1868,6 +1868,32 @@ try:
         one,two=finish(first),finish(second)
         check("Captain payout cancellation fences delayed submission",one[0]==0 and two[0]!=0 and "payout request canceled" in two[2])
 
+        result=finish(start(migrations,216))
+        if result[0]: print("Inspected refund migration diagnostic",result[2][-2000:],flush=True)
+        check("v216 installs bounded inspected wallet refunds",result[0]==0 and version()=="216")
+        with (SOURCE.parent/"tests/inspected_wallet_refund.sql").open() as fixture:
+            refund=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if refund.returncode: print("Inspected refund fixture:",refund.stderr[-2500:],flush=True)
+        check("Inspected wallet refunds preserve authorization, evidence and ledger balances",refund.returncode==0)
+        with (SOURCE.parent/"tests/inspected_wallet_refund.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","refund_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Inspected refund concurrency fixture:",setup.stderr[-2500:],flush=True)
+        check("Inspected refund concurrency fixture committed",setup.returncode==0)
+        refund_item=sql("SELECT item_id FROM commerce.order_items WHERE order_id=19994011")
+        refund_version=sql(f"SELECT finance.read_inspected_wallet_refund('19994001-0000-4000-8000-000000000001',19994011,{refund_item})->>'evidenceVersion'")
+        refund_call=f"SELECT finance.refund_inspected_wallet_order('19994001-0000-4000-8000-000000000001',19994011,{refund_item},'24000000-0000-4000-8000-000000000001','{refund_version}','full_return_verified');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+refund_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+refund_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%refund_inspected_wallet_order%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent identical refund retries share one durable posting",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM finance.inspected_wallet_refunds WHERE order_id=19994011")=="1" and
+              sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_refund:19994011'")=="1")
+        conflict=refund_call.replace("24000000-0000-4000-8000-000000000001","24000000-0000-4000-8000-000000000002")
+        check("Conflicting refund intent cannot duplicate posting",sql(conflict)=="409")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

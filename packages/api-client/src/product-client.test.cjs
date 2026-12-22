@@ -3871,3 +3871,29 @@ test('Captain payouts bind the approved destination and reject changed evidence'
   assert.equal(noCalls.length,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('inspected wallet refund binds the exact evidence and rejects mixed funding or private readback',async()=>{
+ const api=client('native'),s={mode:'native',token:'synthetic-session'};
+ const requestId='12345678-1234-4234-8234-123456789012',version='a'.repeat(64);
+ const preview={status:'eligible',orderId:11,itemId:12,currency:'YER',amountMinor:100,walletMinor:100,
+  cashMinor:0,merchantMinor:95,platformMinor:5,holdEntryId:21,settlementEntryId:22,evidenceVersion:version};
+ const input={requestId,version,reason:'full_return_verified'};
+ const receipt={...preview,status:'recorded',requestId,refundEntryId:23,reason:input.reason,recordedAt:'2026-12-22T00:00:00Z'};
+ const readback={status:'recorded',orderId:11,itemId:12,currency:'YER',amountMinor:100,refundEntryId:23,recordedAt:receipt.recordedAt};
+ try{
+  fixture(preview);assert.deepEqual(await api.operatorInspectedWalletRefund(s,11,12),preview);
+  for(const bad of [{...preview,walletMinor:99},{...preview,cashMinor:1},{...preview,platformMinor:6},
+   {...preview,orderId:13},{...preview,settlementEntryId:21},{...preview,extra:true}]){
+   fixture(bad);await assert.rejects(api.operatorInspectedWalletRefund(s,11,12),rejected(503));
+  }
+  fixture(receipt);assert.deepEqual(await api.recordInspectedWalletRefund(s,11,12,input),receipt);
+  fixture({...receipt,evidenceVersion:'b'.repeat(64)});
+  await assert.rejects(api.recordInspectedWalletRefund(s,11,12,input),rejected(503));
+  fixture(readback);assert.deepEqual(await api.customerInspectedWalletRefund(s,11,12),readback);
+  fixture(readback);assert.deepEqual(await api.merchantInspectedWalletRefund(s,11,12),readback);
+  fixture({...readback,requestId});await assert.rejects(api.merchantInspectedWalletRefund(s,11,12),rejected(503));
+  const calls=fixture(receipt);
+  await assert.rejects(api.recordInspectedWalletRefund(s,11,12,{...input,reason:'other'}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch;}
+});

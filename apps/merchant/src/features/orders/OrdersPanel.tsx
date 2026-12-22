@@ -1,4 +1,5 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {InspectedRefundReadback} from './InspectedRefundReadback';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
@@ -123,6 +124,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        </>}
       </Stack>:null}
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
+      <InspectedRefundReadback client={client} session={session} order={order}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
         • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})

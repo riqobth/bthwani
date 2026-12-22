@@ -1,0 +1,71 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+
+let phase='startup';
+(async()=>{
+ const [origins,customer,merchant,operator,order,storeName,item]=JSON.parse(readFileSync(0,'utf8'));
+ for(const role of ['customer','merchant','operator'])
+  assert.match(origins[role],new RegExp(`^http://${role}\\.localhost:[0-9]+$`));
+ const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
+ const open=async(role,[email,password],target='/')=>{
+  const page=await browser.newPage({viewport:role==='operator'?{width:1280,height:800}:{width:390,height:844}});
+  await serveFixtureRole(page,origins[role],role,{gateway:true});
+  await coverage.start(page,role,origins[role]);
+  await page.goto(origins[role]+target);
+  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
+  await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  return page;
+ };
+ try{
+  phase='Operator preview and lost response';
+  const op=await open('operator',operator);
+  await openOperatorSection(op,'أدلة دفع المرتجعات');
+  const row=op.getByRole('row').filter({hasText:`طلب ${order.id} · متجر`});
+  await row.getByRole('button',{name:'مراجعة الاسترداد',exact:true}).click();
+  await op.getByText('مصدر الاسترداد من رصيد التاجر',{exact:true}).waitFor();
+  await op.getByText('مصدر الاسترداد من إيراد المنصة',{exact:true}).waitFor();
+  let writes=0;
+  const endpoint=`/operator/orders/${order.id}/items/${item}/synthetic-refund`;
+  await op.route(url=>url.pathname===endpoint,async route=>{
+   if(route.request().method()!=='PUT'){await route.continue();return;}
+   writes++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  });
+  await op.getByRole('button',{name:'مراجعة وتأكيد الاسترداد',exact:true}).click();
+  await op.getByRole('button',{name:'تأكيد تسجيل الاسترداد',exact:true}).click();
+  await op.getByText('تم التحقق من الاسترداد المسجّل دون تكرار الإجراء.',{exact:true}).waitFor();
+  assert.equal(writes,1);
+
+  phase='Customer durable read and retry';
+  const buyer=await open('customer',customer,'/?order='+order.id);
+  await buyer.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).waitFor();
+  await buyer.getByText('مسجّل',{exact:true}).waitFor();
+  await buyer.route(url=>url.pathname===`/customer/orders/${order.id}/items/${item}/synthetic-refund`,
+   route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+  await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).click();
+  await buyer.getByText('تعذّر قراءة سجل الاسترداد.',{exact:true}).waitFor();
+  await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).click();
+  await buyer.getByText('مسجّل',{exact:true}).waitFor();
+
+  phase='Merchant durable read';
+  const seller=await open('merchant',merchant);
+  await openMerchantSection(seller,'الطلبات',storeName);
+  const lookup=seller.getByTestId('merchant-order-lookup');
+  await lookup.getByLabel('رقم الطلب',{exact:true}).fill(String(order.id));
+  await lookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
+  await seller.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).waitFor();
+  await seller.getByText('مسجّل',{exact:true}).waitFor();
+  await seller.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).click();
+  await seller.getByText('مسجّل',{exact:true}).waitFor();
+ }catch(error){throw new Error(`Inspected refund browser failed during ${phase}`,{cause:error});}
+ finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
