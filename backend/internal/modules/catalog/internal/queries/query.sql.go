@@ -121,6 +121,50 @@ func (q *Queries) CatalogueProposalPage(ctx context.Context, arg CataloguePropos
 	return result, err
 }
 
+const createMeasuredSharedOffer = `-- name: CreateMeasuredSharedOffer :one
+SELECT catalog.create_measured_shared_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::bigint,
+ $7::text,$8::integer,$9::boolean,$10::text,
+ $11::bigint,$12::bigint,$13::bigint)::jsonb AS result
+`
+
+type CreateMeasuredSharedOfferParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	Variant       int64
+	RequestKey    pgtype.UUID
+	Unit          string
+	Price         int64
+	Currency      string
+	Quantity      int32
+	Available     bool
+	Kind          string
+	BaseAmount    int64
+	AvailableBase int64
+	RateMinor     int64
+}
+
+func (q *Queries) CreateMeasuredSharedOffer(ctx context.Context, arg CreateMeasuredSharedOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createMeasuredSharedOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Variant,
+		arg.RequestKey,
+		arg.Unit,
+		arg.Price,
+		arg.Currency,
+		arg.Quantity,
+		arg.Available,
+		arg.Kind,
+		arg.BaseAmount,
+		arg.AvailableBase,
+		arg.RateMinor,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createSharedCatalogueOffer = `-- name: CreateSharedCatalogueOffer :one
 SELECT catalog.create_shared_catalogue_offer($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::bigint,

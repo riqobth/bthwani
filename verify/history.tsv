@@ -126,3 +126,11 @@ ts	id	event	commit	hash	note	result
 2026-12-22T23:00:17Z	branch-bundle-intent	sync	118d546f	513f2e2913aa684f	Reviewed the added purchase receipt history read; bundle input validation remains unchanged.	holds
 2026-12-22T23:00:55Z	purchase-receipt-history	run	118d546f	f6e11ef12f2a8d0b	exit 0, 0.3 s	holds
 2026-12-22T23:00:58Z	purchase-receipt-history	mutate	118d546f	f6e11ef12f2a8d0b	killed 8, survived 0, invalid 0. 8 planted of 97 possible, seed 1. Report in verify/mutation/purchase-receipt-history.txt	killed 8 of 8
+2026-12-22T23:22:20Z	fixed-sale-pack-conversion	add	7cd5f00c	e2ef8a06c04315c0	Fixed sale packs preserve exact integer base quantities and minor prices without rounding.	unchecked
+2026-12-22T23:22:23Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.2 s	holds
+2026-12-22T23:22:28Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 5, survived 3, invalid 0. 8 planted of 185 possible, seed 1. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 5 of 8
+2026-12-22T23:22:48Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 8 of 8
+2026-12-22T23:23:04Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.3 s	holds
+2026-12-22T23:23:21Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.2 s	holds
+2026-12-22T23:23:30Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 8 of 8
+2026-12-22T23:23:30Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.3 s	holds

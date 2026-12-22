@@ -3171,6 +3171,19 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   fixture(variant);assert.deepEqual(await api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),variant);
   fixture({...variant,variantId:10});await assert.rejects(api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),rejected(503));
   fixture(receipt);assert.deepEqual(await api.createStoreSharedCatalogueOffer(browser,7,offer),receipt);
+  const measured={...offer,unit:'عبوة 250 غ',priceMinor:300,stockQty:8,
+   measurement:{kind:'mass',baseAmount:250,availableBase:2000,rateMinor:1200}};
+  fixture(receipt);assert.deepEqual(await api.createStoreSharedCatalogueOffer(browser,7,measured),receipt);
+  for(const bad of [
+   {...measured,unit:'عبوة 250 مل'}, {...measured,stockQty:7}, {...measured,priceMinor:301},
+   {...measured,measurement:null}, {...measured,measurement:{...measured.measurement,kind:'weight'}},
+   {...measured,measurement:{...measured.measurement,baseAmount:0}},
+   {...measured,measurement:{...measured.measurement,availableBase:-1}},
+   {...measured,measurement:{...measured.measurement,rateMinor:Number.MAX_SAFE_INTEGER+1}}
+  ]){
+   const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,bad),rejected(400));assert.equal(calls.length,0);
+  }
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[{title:'Milk',input:measured}]}),rejected(400));
   const importJob={requestId:rid,commands:[{title:'Milk',input:offer}],next:0,rejection:null,closed:false};
   fixture([importJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),importJob);
   fixture([]);assert.equal(await api.getStoreCatalogueImport(browser,7),null);

@@ -2191,6 +2191,15 @@ try:
 
 
 
+        result=finish(start(migrations,237))
+        if result[0]: print("Fixed pack migration diagnostic:",result[2][-2500:],flush=True)
+        check("v237 installs fixed sale packs",result[0]==0 and version()=="237")
+        with (SOURCE.parent/"tests/fixed_sale_packs.sql").open() as fixture:
+            packs=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                         stdin=fixture,capture_output=True,text=True)
+        if packs.returncode: print("Fixed pack fixture:",packs.stderr[-2500:],flush=True)
+        check("Fixed packs preserve exact quantities, identity and authorization",packs.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

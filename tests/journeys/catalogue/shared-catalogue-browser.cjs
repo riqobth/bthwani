@@ -80,13 +80,19 @@ async function main(){
   await m.getByLabel('سعر المقدار المرجعي').fill('200');
   await m.getByText('عبوة 500 مم',{exact:true}).waitFor();
   await m.getByText('عدد العبوات: 6',{exact:true}).waitFor();
-  await m.getByRole('button',{name:'إغلاق حساب العبوات',exact:true}).click();
+  await m.getByRole('button',{name:'وزن ثابت',exact:true}).click();
+  await m.getByLabel('مقدار العبوة').fill('250');
+  await m.getByLabel('إجمالي المقدار المتاح').fill('1750');
+  await m.getByLabel('سعر المقدار المرجعي').fill('500');
+  await m.getByRole('button',{name:'اعتماد بيانات العبوة',exact:true}).click();
+  assert.equal(await m.getByLabel('وحدة البيع').inputValue(),'عبوة 250 غ');
+  assert.equal(await m.getByLabel('وحدة البيع').isDisabled(),true);
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
-  await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('125');
-  await m.getByLabel('المخزون الأولي').fill('7');
   let requestId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   requestId=route.request().postDataJSON().requestId;
+   const body=route.request().postDataJSON();
+   assert.deepEqual(body.measurement,{kind:'mass',baseAmount:250,availableBase:1750,rateMinor:500});
+   requestId=body.requestId;
    const response=await route.fetch();assert.equal(response.status(),200);
    await route.abort('failed');
   },{times:1});
@@ -97,7 +103,9 @@ async function main(){
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   let retryId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   retryId=route.request().postDataJSON().requestId;await route.continue();
+   const body=route.request().postDataJSON();
+   assert.deepEqual(body.measurement,{kind:'mass',baseAmount:250,availableBase:1750,rateMinor:500});
+   retryId=body.requestId;await route.continue();
   },{times:1});
   const retry=m.waitForResponse(r=>r.url().endsWith('/shared-catalogue-offers')&&r.request().method()==='POST');
   await m.getByRole('button',{name:/إعادة تأكيد إضافة المتغير/}).click();

@@ -1,5 +1,5 @@
 import {CatalogueProposals} from './CatalogueProposals';
-import {FixedPackForm} from './FixedPackForm';
+import {FixedPackForm,type PackMeasurement} from './FixedPackForm';
 import {normalizeGTIN,ServiceError,validSharedCatalogueOffer,parseIntegerInput,type SharedCatalogueOfferInput,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
 import {useMemo,useRef,useState} from 'react';
@@ -36,6 +36,7 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
  const [term,setTerm]=useState('');
  const [selected,setSelected]=useState<SharedCatalogueVariant|null>(null);
  const [packOpen,setPackOpen]=useState(false);
+ const [measurement,setMeasurement]=useState<PackMeasurement|undefined>();
  const [unit,setUnit]=useState('قطعة');
  const [price,setPrice]=useState('');
  const [currency,setCurrency]=useState('YER');
@@ -44,13 +45,17 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const lock=useRef(false);
+ function resetPack(){
+  if(measurement){setMeasurement(undefined);setUnit('قطعة');setPrice('');setQty('1')}
+  setPackOpen(false);
+ }
  async function search(after=0){
   if(lock.current||!access.active)return;
   lock.current=true;setBusy(true);setError('');
   try{
    const q=after?term:(normalizeGTIN(query)??query.trim());
    const data=await access.client.storeSharedCatalogue(access.session,access.storeId,q,after);
-   setRows(old=>after?[...old,...data]:data);setTerm(q);setSelected(null);
+   setRows(old=>after?[...old,...data]:data);setTerm(q);setSelected(null);resetPack();
   }catch{setError('تعذر تحميل الكتالوج.')}finally{lock.current=false;setBusy(false)}
  }
  async function submit(){
@@ -59,7 +64,7 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
   let input=pending;
   if(!input){
    if(!selected||p===null||n===null||!supportsMerchantRequestId())return;
-   input={requestId:merchantRequestId(),variantId:selected.variantId,unit:unit.trim(),priceMinor:p,currency:currency.trim(),stockQty:n,available};
+   input={requestId:merchantRequestId(),variantId:selected.variantId,unit:unit.trim(),priceMinor:p,currency:currency.trim(),stockQty:n,available,...(measurement?{measurement}:{})};
    if(!validSharedCatalogueOffer(input))return;
    if(!slot.write(input)){setError('تعذر حفظ مرجع العملية للاستعادة.');return}
    setPending(input);
@@ -67,7 +72,7 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
   lock.current=true;setBusy(true);setError('');
   try{
    await access.client.createStoreSharedCatalogueOffer(access.session,access.storeId,input);
-   slot.clear(input.requestId);setPending(null);setSelected(null);setPrice('');setQty('1');setAvailable(true);
+   slot.clear(input.requestId);setPending(null);setSelected(null);setPrice('');setQty('1');setUnit('قطعة');setMeasurement(undefined);setPackOpen(false);setAvailable(true);
    try{await onChanged()}catch{setError('تم الحفظ. تعذر تحديث قائمة الأصناف، حدّثها لاحقًا.')}
   }catch(e){
    if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
@@ -87,21 +92,25 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
    <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked}/>
    <Button variant="secondary" disabled={busy||blocked} onPress={()=>void search()}>بحث في الكتالوج</Button>
    {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked}
-    onPress={()=>{setSelected(row);setPackOpen(false);setError('')}}>{row.scopeStoreId===null?'مشترك':'خاص بمتجرك'} · {row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
+    onPress={()=>{if(selected?.variantId!==row.variantId)resetPack();setSelected(row);setError('')}}>{row.scopeStoreId===null?'مشترك':'خاص بمتجرك'} · {row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
    {rows.length>0&&rows.length%50===0?<Button variant="secondary" disabled={busy||blocked} onPress={()=>void search(rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
    {selected?<Stack gap="sm">
     <Badge tone="accent">{selected.scopeStoreId===null?'منتج مشترك':'خاص بمتجرك'}</Badge><Body>{selected.title} · {selected.label}</Body>
     <Button variant="secondary" disabled={busy||blocked||!!pending} onPress={()=>setPackOpen(v=>!v)}>حساب عبوات ثابتة القياس</Button>
     {packOpen?<FixedPackForm busy={busy||blocked} currency={currency.trim()} onClose={()=>setPackOpen(false)}
-     onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setQty(String(pack.stockQty));setPackOpen(false)}}/>:null}
-    <Field label="وحدة البيع" value={unit} onChangeText={setUnit} disabled={busy||blocked}/>
-    <Field label="السعر بالوحدة الصغرى للعملة" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||blocked}/>
-    <Field label="العملة" value={currency} onChangeText={setCurrency} disabled={busy||blocked}/>
-    <Field label="المخزون الأولي" keyboardType="numeric" value={qty} onChangeText={setQty} disabled={busy||blocked}/>
+     onApply={(pack,definition)=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setQty(String(pack.stockQty));setMeasurement(definition);setPackOpen(false)}}/>:null}
+    {measurement?<Stack gap="xs">
+     <Body>تم اعتماد القياس والسعر والمخزون من حساب العبوات.</Body>
+     <Button variant="secondary" disabled={busy||blocked} onPress={resetPack}>إلغاء تعريف العبوة</Button>
+    </Stack>:null}
+    <Field label="وحدة البيع" value={unit} onChangeText={setUnit} disabled={busy||blocked||!!measurement}/>
+    <Field label="السعر بالوحدة الصغرى للعملة" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||blocked||!!measurement}/>
+    <Field label="العملة" value={currency} onChangeText={setCurrency} disabled={busy||blocked||!!measurement}/>
+    <Field label="المخزون الأولي" keyboardType="numeric" value={qty} onChangeText={setQty} disabled={busy||blocked||!!measurement}/>
     <Row gap="sm"><Button variant="secondary" selected={available} disabled={busy||blocked} onPress={()=>setAvailable(v=>!v)}>{available?'متاح للبيع':'غير متاح للبيع'}</Button></Row>
     <Button disabled={busy||blocked||!canSave} onPress={()=>void submit()}>إضافة إلى المتجر</Button>
    </Stack>:null}
   </>:null}
-  <CatalogueProposals access={access} selected={selected} blocked={blocked||busy} onSelect={v=>{setSelected(v);setPackOpen(false);setError('')}}/>
+  <CatalogueProposals access={access} selected={selected} blocked={blocked||busy} onSelect={v=>{if(selected?.variantId!==v.variantId)resetPack();setSelected(v);setError('')}}/>
  </Stack>;
 }

@@ -4933,6 +4933,31 @@ export interface components {
             /** Format: int32 */
             stockQty: number;
             available: boolean;
+            measurement?: components["schemas"]["FixedSalePackMeasurement"];
+        };
+        /** @description Fixed sale pack in grams, millilitres or millimetres. Rate is in minor currency units per kilogram, litre or metre. */
+        FixedSalePackMeasurement: {
+            /** @enum {string} */
+            kind: "mass" | "volume" | "length";
+            /** Format: int64 */
+            baseAmount: number;
+            /** Format: int64 */
+            availableBase: number;
+            /** Format: int64 */
+            rateMinor: number;
+        };
+        CatalogueImportOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            variantId: number;
+            unit: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
+            /** Format: int32 */
+            stockQty: number;
+            available: boolean;
         };
         SharedCatalogueOfferReceipt: {
             /** Format: int64 */
@@ -8343,7 +8368,7 @@ export interface components {
         };
         CatalogueImportCommand: {
             title: string;
-            input: components["schemas"]["SharedCatalogueOfferInput"];
+            input: components["schemas"]["CatalogueImportOfferInput"];
             update?: components["schemas"]["CatalogueImportUpdate"];
         };
         CatalogueImportCreate: {

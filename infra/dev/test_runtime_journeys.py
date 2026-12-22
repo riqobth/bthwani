@@ -218,7 +218,9 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("shared-catalogue",))
-        for path in ("backend/internal/modules/catalog/bundle_availability.go",
+        for path in ("backend/database/migrations/00237_fixed_sale_packs.sql",
+                     "backend/database/tests/fixed_sale_packs.sql",
+                     "backend/internal/modules/catalog/bundle_availability.go",
                      "backend/database/migrations/00185_bundle_availability_preview.sql",
                      "backend/database/tests/bundle_availability_preview.sql",
                      "backend/internal/modules/catalog/bundle_recipes.go",

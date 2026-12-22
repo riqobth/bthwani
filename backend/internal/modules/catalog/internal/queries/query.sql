@@ -68,6 +68,12 @@ SELECT catalog.create_shared_catalogue_offer(sqlc.arg(subject)::uuid,sqlc.arg(ta
  sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
  sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean)::jsonb AS result;
 
+-- name: CreateMeasuredSharedOffer :one
+SELECT catalog.create_measured_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
+ sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean,sqlc.arg(kind)::text,
+ sqlc.arg(base_amount)::bigint,sqlc.arg(available_base)::bigint,sqlc.arg(rate_minor)::bigint)::jsonb AS result;
+
 -- name: UpdateSharedVariant :one
 SELECT catalog.update_shared_variant(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(label)::text,sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;

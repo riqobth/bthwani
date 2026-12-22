@@ -1,4 +1,4 @@
-import {formatMoney} from '@bthwani/api-client';
+import {formatMoney,parseIntegerInput,type SharedCatalogueOfferInput} from '@bthwani/api-client';
 import {useState} from 'react';
 import {Banner, Button, Card, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
 import {fixedPack,measurementBase,measurementInput,type FixedPack,type MeasureUnit,type PackKind} from './fixed-pack';
@@ -10,7 +10,8 @@ const errors={
  range:'الكمية أو السعر الناتج يتجاوز الحدود المدعومة.'
 };
 
-export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;currency:string;onApply:(pack:FixedPack)=>void;onClose:()=>void}){
+export type PackMeasurement=NonNullable<SharedCatalogueOfferInput['measurement']>;
+export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;currency:string;onApply:(pack:FixedPack,measurement:PackMeasurement)=>void;onClose:()=>void}){
  const [kind,setKind]=useState<PackKind>('mass');
  const [unit,setUnit]=useState<MeasureUnit>('base');
  const [unitError,setUnitError]=useState(false);
@@ -57,7 +58,10 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
    <Body>عدد العبوات: {result.pack.stockQty}</Body>
    <Body>سعر العبوة: {formatMoney(result.pack.priceMinor,currency)}</Body>
   </Stack>:touched?<Banner tone="warning" role="alert">{errors[result.reason]}</Banner>:null}
-  <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{if(result.ok)onApply(result.pack)}}>اعتماد بيانات العبوة</Button>
+  <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{
+   const baseAmount=measurementBase(size,unit),availableBase=measurementBase(available,unit),rateMinor=parseIntegerInput(rate,0,Number.MAX_SAFE_INTEGER);
+   if(result.ok&&baseAmount!==null&&availableBase!==null&&rateMinor!==null)onApply(result.pack,{kind,baseAmount,availableBase,rateMinor});
+  }}>اعتماد بيانات العبوة</Button>
   <Button disabled={busy} onPress={onClose}>إغلاق حساب العبوات</Button>
  </Card>;
 }

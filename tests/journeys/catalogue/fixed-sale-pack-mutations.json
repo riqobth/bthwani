@@ -1,0 +1,50 @@
+[
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "BigInt(match[1]!)*1000n",
+    "replace": "BigInt(match[1]!)*100n",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "stockBase%sizeBase!==0n",
+    "replace": "stockBase%sizeBase===0n",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "priceNumerator%1000n!==0n",
+    "replace": "priceNumerator%1000n===0n",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "count=stockBase/sizeBase",
+    "replace": "count=stockBase*sizeBase",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "price=priceNumerator/1000n",
+    "replace": "price=priceNumerator/100n",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "kind==='mass'?'غ'",
+    "replace": "kind==='mass'?'مل'",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "count>2147483647n",
+    "replace": "count>2147483648n",
+    "why": "Change fixed pack arithmetic or identity"
+  },
+  {
+    "file": "apps/merchant/src/features/catalog/fixed-pack.ts",
+    "find": "sizeValue===0",
+    "replace": "sizeValue===1",
+    "why": "Change fixed pack arithmetic or identity"
+  }
+]
