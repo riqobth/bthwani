@@ -24,7 +24,7 @@ JOURNEYS = (
     ("support", r"apps/(customer|operator)/src/features/support/|backend/internal/modules/support/|packages/api-client/src/operations/support\.ts|backend/database/migrations/000(83|84|85|86|88|89|90|91)_|backend/database/migrations/00173_|backend/database/tests/operator_order_support\.sql|apps/operator/src/features/orders/OrderSupportContext\.tsx|tests/journeys/operator/order-monitor-browser\.cjs|tests/journeys/support/live-browser\.cjs"),
     ("favorites", r"apps/customer/src/features/discovery/|backend/internal/modules/discovery/|packages/api-client/src/operations/favorites\.ts|backend/database/migrations/00087_|tests/journeys/favorites/"),
     ("commerce-admin-foundations", r"apps/customer/src/features/checkout/CouponPreview\.tsx$|apps/(merchant|operator|captain)/src/features/(?:(?:promotions|staff)/|fleet/(?!(?:Vehicle(?:Maintenance|Fuel)Panel|MaintenanceReminder|MaintenanceDueNotice)\.tsx$|maintenance-date\.ts$))|backend/internal/modules/(promotions/|identity/store_staff|fulfillment/vehicles)|backend/database/migrations/(?:001(08|09|10)|00122|00168)_|backend/database/tests/coupon_schedule_correction\.sql|tests/journeys/commerce-admin/"),
-    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|apps/customer/src/features/addresses/ServiceAddressChoices\.tsx|apps/captain/src/features/delivery/(DirectionsButton|transport-directions)|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/(0011[1234]|0013[4-8]|00154|00165|0019[012345])_|backend/database/tests/(?:captain_(?:offer_privacy|transport_availability)|parcel_quote_approval|parcel_quote_expiry|parcel_delivery_proof(?:_upgrade)?|parcel_service_eligibility|customer_service_history)\.sql|packages/api-client/src/(?:operations/logistics|parcel-quote-time)\.ts|tests/journeys/mobility/"),
+    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|apps/customer/src/features/addresses/ServiceAddressChoices\.tsx|apps/captain/src/features/delivery/(DirectionsButton|transport-directions)|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/(?:0011[1234]|0013[4-8]|00154|00165|0019[0-9]|0020[0-2])_|backend/database/migrations/\d+_(?:parcel|ride|mobility|logistics)_|backend/database/tests/(?:captain_(?:offer_privacy|transport_availability)|(?:parcel|ride)_[a-z_]+|operator_parcel_exception_resolution|customer_service_history)\.sql|packages/api-client/src/(?:operations/(?:logistics|mobility)|parcel-quote-time)\.ts|tests/journeys/mobility/"),
     ("stock-count", r"apps/merchant/src/features/inventory/(?:StockCount|StockReceiving)|backend/internal/modules/catalog/(?:stock_count|stock_receipt)\.go|tests/journeys/catalogue/(?:branch-count|branch-receiving|stock-count|stock-receiving)-browser\.cjs"),
     ("catalogue-public", r"apps/customer/src/features/stores/(?:StoreExperience|CustomerExperience)|backend/internal/modules/catalog/(?:gtin|images)\.go|tests/journeys/catalogue/(?:customer-pages|public-gtin)-browser\.cjs"),
     ("embedded-preview", r"apps/(?:merchant|customer|captain)/src/app/_layout\.tsx|apps/operator/src/main\.tsx|apps/(customer/src/features/stores/CustomerExperience|merchant/src/features/dashboard/MerchantExperience|captain/src/features/delivery/CaptainExperience|operator/src/features/appearance/OperatorExperience)\.tsx|packages/experience/src/appearance-preview\.ts|tests/journeys/application-appearance/embedded-browser\.cjs"),
@@ -44,10 +44,78 @@ SHARED = re.compile(
 )
 
 
-def select(paths):
-    if paths is None or any(SHARED.search(path) for path in paths):
+OPENAPI_DOMAIN_MAP = (
+    ("mobility-logistics", re.compile(r"^/(?:logistics|mobility|captain/(?:parcels|rides)|operator/(?:logistics|mobility|parcels|rides))(?:/|$)")),
+    ("support", re.compile(r"^/(?:support|operator/support)(?:/|$)")),
+    ("favorites", re.compile(r"^/(?:me/favorites|favorites)(?:/|$)")),
+    ("vehicle-fuel", re.compile(r"^/operator/fleet/.*fuel(?:/|$)")),
+    ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
+)
+OPENAPI_SCHEMA_MAP = (
+    ("mobility-logistics", re.compile(r"^(?:Parcel|CreateParcel|CancelParcel|ApproveParcel|ConfirmParcel|ResolveOperatorParcel|ReportCaptainParcel|TransitionCaptainParcel|UpdateOperatorParcel|CaptainParcel|Ride|RequestRide|CancelRide|CaptainRide|TransitionCaptainRide)")),
+    ("support", re.compile(r"^(?:Support|OperatorSupport)")),
+    ("favorites", re.compile(r"^Favorite")),
+)
+
+
+def select_openapi_journeys(diff_text):
+    """Narrow an OpenAPI diff to owning journeys when every changed hunk is provably domain-scoped."""
+    if not diff_text:
+        return None
+    matched = set()
+    current_section = None
+    in_hunk = False
+    seen_change = False
+    for line in diff_text.splitlines():
+        if line.startswith("@@"):
+            in_hunk = True
+            header = line.split("@@")[-1].strip()
+            path_match = re.search(r'"(/[^"]+)":\s*\{', header)
+            schema_match = re.search(r'"([A-Z][A-Za-z0-9]+)":\s*\{', header)
+            if path_match:
+                current_section = ("path", path_match.group(1))
+            elif schema_match:
+                current_section = ("schema", schema_match.group(1))
+            else:
+                current_section = None
+            continue
+        if not in_hunk or not (line.startswith("+") or line.startswith("-")):
+            continue
+        if line.startswith("+++") or line.startswith("---"):
+            continue
+        seen_change = True
+        if current_section is None:
+            return None
+        kind, name = current_section
+        table = OPENAPI_DOMAIN_MAP if kind == "path" else OPENAPI_SCHEMA_MAP
+        owners = [j for j, pat in table if pat.search(name)]
+        if not owners:
+            return None
+        matched.update(owners)
+    return tuple(name for name, _ in JOURNEYS if name in matched) if seen_change and matched else None
+
+
+def select(paths, openapi_diff=None):
+    if paths is None:
         return tuple(name for name, _ in JOURNEYS)
-    return tuple(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in paths))
+    non_openapi = [p for p in paths if p and p != "backend/contracts/http/openapi.json"]
+    has_openapi = "backend/contracts/http/openapi.json" in paths
+    if any(SHARED.search(path) for path in non_openapi):
+        return tuple(name for name, _ in JOURNEYS)
+    selected = set(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in non_openapi))
+    if has_openapi:
+        narrowed = select_openapi_journeys(openapi_diff)
+        if narrowed is None:
+            return tuple(name for name, _ in JOURNEYS)
+        selected.update(narrowed)
+    # Any unmatched migration must keep full coverage instead of silently selecting zero journeys.
+    if any(
+        re.match(r"^backend/database/migrations/[^/]+\.sql$", path)
+        and not any(re.match(owners, path) for _, owners in JOURNEYS)
+        for path in non_openapi
+    ):
+        return tuple(name for name, _ in JOURNEYS)
+    return tuple(name for name, _ in JOURNEYS if name in selected)
 
 
 def shard(journeys, max_shards=3):
@@ -71,12 +139,19 @@ def main(argv=None):
     if args.shards < 0:
         parser.error("shards must be non-negative")
     paths = None
+    openapi_diff = None
     if args.base:
         if not re.fullmatch(r"[0-9a-f]{40}", args.base):
             parser.error("base must be a full Git SHA")
         raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
         paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
-    selected = select(paths)
+        if "backend/contracts/http/openapi.json" in paths:
+            openapi_diff = subprocess.check_output(
+                ["git", "diff", "-U0", args.base + "...HEAD", "--", "backend/contracts/http/openapi.json"],
+                text=True,
+                errors="replace",
+            )
+    selected = select(paths, openapi_diff=openapi_diff)
     if args.shards:
         print(json.dumps(shard(selected, args.shards), separators=(",", ":")))
     else:

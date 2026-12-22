@@ -5,7 +5,7 @@ env_files = []
 cmd = "python3 -B ../infra/dev/build.py && go build -mod=readonly -o ./tmp/backend ./cmd/api"
 entrypoint = ["./tmp/backend"]
 include_ext = ["go", "sql", "json", "yaml", "mod", "sum"]
-exclude_dir = ["tmp", "database/tests", "database/benchmarks"]
+exclude_dir = ["tmp", "database/migrations", "database/tests", "database/benchmarks"]
 exclude_regex = ["_test.go$", "api.gen.go$", "queries/.*.go$"]
 exclude_unchanged = true
 delay = 750

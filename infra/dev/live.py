@@ -519,7 +519,8 @@ with (base_state / "lifecycle.lock").open("w") as lock:
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")
-        print(schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied"), flush=True)
+        schema_msg = schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        print(schema_msg, flush=True)
         api_ready = active("api") and ready(*services["api"])
         for name in names:
             if not active(name):
@@ -531,6 +532,11 @@ with (base_state / "lifecycle.lock").open("w") as lock:
             else:
                 st = "unavailable"
             print(name, st, service_url(name))
+            if name == "gateway" and st == "waiting-for-api":
+                if "matches recorded activation" in schema_msg:
+                    print("  hint: API not ready; inspect with ./dev live logs api")
+                else:
+                    print(f"  hint: {schema_msg}")
             if name in roles and (state / (name + ".txt")).exists():
                 print(f"  login: {state / (name + '.txt')}")
         run(*compose, "ps")

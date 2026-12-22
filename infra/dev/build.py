@@ -55,22 +55,33 @@ def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")
     return source
 
 
-def schema_status(base, manifest, applied):
-    """Report recorded compatibility without performing migrations or claiming DB health."""
+def check_schema_state(base=Path("."), manifest=Path("../infra/dev/migrations.sha256"), applied=None):
+    """Classify schema readiness without performing migrations or modifying history."""
     try:
         schema = check_schema(base, manifest)
-        if not applied.exists():
-            return "schema activation not recorded; qualify migrations before ./dev live up"
-        recorded = applied.read_bytes()
-        if recorded == schema:
-            return "schema manifest matches recorded activation"
-        if schema.startswith(recorded):
-            return "schema activation pending; qualify new migrations before ./dev live up"
-        return "applied migration history differs; restore original applied files"
     except SystemExit as error:
-        return "schema validation blocked: " + str(error)
+        return "invalid", "schema validation blocked: " + str(error)
     except (OSError, ValueError, UnicodeError):
-        return "schema manifest or activation record unreadable; inspect local inputs"
+        return "invalid", "schema manifest unreadable; inspect local inputs"
+    if applied is None:
+        return "ok", "schema manifest valid"
+    if not applied.exists():
+        return "unrecorded", "schema activation not recorded; qualify migrations before ./dev live up"
+    try:
+        recorded = applied.read_bytes()
+    except OSError:
+        return "invalid", "schema activation record unreadable; inspect local inputs"
+    if recorded == schema:
+        return "ok", "schema manifest matches recorded activation"
+    if schema.startswith(recorded):
+        return "pending", "schema activation pending; qualify new migrations before ./dev live up"
+    return "corrupted", "applied migration history differs; restore original applied files"
+
+
+def schema_status(base, manifest, applied):
+    """Report recorded compatibility without performing migrations or claiming DB health."""
+    _, message = check_schema_state(base, manifest, applied)
+    return message
 
 
 def publish_generated(src, dst):
@@ -205,8 +216,9 @@ def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if check_schema() != (state / "applied").read_bytes():
-            raise SystemExit("Schema changed. Run ./dev live up before activation.")
+        applied = state / "applied"
+        if check_schema() != applied.read_bytes():
+            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
         stage = Path(tmp)
         queries = query_sources(Path("."))
         spec = Path("contracts/http/openapi.json")
@@ -245,8 +257,9 @@ def generate():
             print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
             print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
             return
-        if check_schema() != (state / "applied").read_bytes():
-            raise SystemExit("Schema changed. Run ./dev live up before activation.")
+        applied = state / "applied"
+        if check_schema() != applied.read_bytes():
+            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
         if sqlc_inputs(Path("."), sqlc) != inputs:
             raise SystemExit("SQL generation inputs changed during pre-build; retry after the edit")
         expected = previous
@@ -282,4 +295,12 @@ def generate():
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--check-schema"]:
+        state = Path(os.environ["LIVE_STATE"]) if os.environ.get("LIVE_STATE") else None
+        status, message = check_schema_state(
+            Path("."), Path("../infra/dev/migrations.sha256"), state / "applied" if state else None
+        )
+        print(message, flush=True)
+        raise SystemExit(0 if status == "ok" else 2 if status in ("pending", "unrecorded") else 1)
     generate()

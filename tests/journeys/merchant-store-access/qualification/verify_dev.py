@@ -186,6 +186,23 @@ try:
    return server
   stage='backend'
   api_binary=P/'bthwani-api'
+  if primary_mode!='return-review-upgrade-only':
+   latest_src=0.0
+   for sub in ('cmd','internal','contracts'):
+    root_sub=P/sub
+    if root_sub.is_dir():
+     for f in root_sub.rglob('*'):
+      if f.is_file() and f.suffix in ('.go','.sql','.json','.yaml') and not f.name.endswith('_test.go'):
+       latest_src=max(latest_src,f.stat().st_mtime)
+   for extra in (P/'go.mod',P/'go.sum'):
+    if extra.is_file():
+     latest_src=max(latest_src,extra.stat().st_mtime)
+   if not api_binary.is_file() or api_binary.stat().st_mtime < latest_src:
+    go_bin=os.environ.get('BTHWANI_GO') or shutil.which('go')
+    if not go_bin:
+     raise RuntimeError('backend/bthwani-api is stale or missing and BTHWANI_GO is unset')
+    print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
+    sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
   proc=start_api(legacy_api)
   def reset_stores_and_api():

@@ -28,9 +28,47 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_parcel_expiry_selects_mobility_journey(self):
         for path in ("backend/database/migrations/00165_parcel_quote_expiry.sql",
+                     "backend/database/migrations/00196_parcel_quote_eligibility.sql",
+                     "backend/database/migrations/00197_ride_service_eligibility.sql",
+                     "backend/database/migrations/00198_parcel_delivery_exceptions.sql",
+                     "backend/database/migrations/00199_operator_parcel_exception_resolution.sql",
+                     "backend/database/migrations/00200_parcel_payload_attributes.sql",
+                     "backend/database/migrations/00201_parcel_access_and_pins.sql",
+                     "backend/database/migrations/00202_ride_access_and_pins.sql",
                      "backend/database/tests/parcel_quote_expiry.sql",
+                     "backend/database/tests/ride_service_eligibility.sql",
+                     "backend/database/tests/parcel_delivery_exceptions.sql",
+                     "backend/database/tests/operator_parcel_exception_resolution.sql",
+                     "backend/database/tests/parcel_payload_attributes.sql",
+                     "backend/database/tests/parcel_access_and_pins.sql",
+                     "backend/database/tests/ride_access_and_pins.sql",
                      "packages/api-client/src/parcel-quote-time.ts"):
             self.assertEqual(select([path]), ("mobility-logistics",))
+
+    def test_unmatched_migration_keeps_full_coverage(self):
+        self.assertEqual(
+            select(["backend/database/migrations/00999_new_unknown_domain.sql"]),
+            select(None),
+        )
+
+    def test_openapi_diff_narrows_to_known_domain_and_falls_back_on_shared(self):
+        parcel_diff = (
+            "diff --git a/backend/contracts/http/openapi.json b/backend/contracts/http/openapi.json\n"
+            "@@ -40551,0 +40552,5 @@ \"ParcelRequest\": {\n"
+            "+ \"pickupAccessNote\": { \"type\": \"string\" }\n"
+        )
+        self.assertEqual(
+            select(["backend/contracts/http/openapi.json"], openapi_diff=parcel_diff),
+            ("mobility-logistics",),
+        )
+        ambiguous_diff = (
+            "@@ -10,0 +11,1 @@ \"Session\": {\n"
+            "+ \"foo\": { \"type\": \"string\" }\n"
+        )
+        self.assertEqual(
+            select(["backend/contracts/http/openapi.json"], openapi_diff=ambiguous_diff),
+            select(None),
+        )
 
     def test_coupon_schedule_selects_its_journey(self):
         for path in ("backend/database/migrations/00168_coupon_schedule_correction.sql",
