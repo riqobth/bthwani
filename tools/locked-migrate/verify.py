@@ -10,6 +10,7 @@ import subprocess as sp
 import tempfile
 import time
 from replenishment_concurrency import verify as verify_replenishment_concurrency
+from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
 from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
@@ -2132,6 +2133,16 @@ try:
         check("Replenishment respects stock, purchase and unit evidence",replenishment.returncode==0)
 
         verify_replenishment_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+
+        result=finish(start(migrations,231))
+        if result[0]: print("Shipment unit migration diagnostic:",result[2][-2500:],flush=True)
+        check("v231 returns catalogue conflicts for outstanding shipments",result[0]==0 and version()=="231")
+        with (SOURCE.parent/"tests/shipment_unit_conflict.sql").open() as fixture:
+            shipment_unit=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if shipment_unit.returncode: print("Shipment unit fixture:",shipment_unit.stderr[-2500:],flush=True)
+        check("Shipment unit conflicts preserve stock, authorization and recovery",shipment_unit.returncode==0)
+        verify_shipment_unit_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -601,6 +601,38 @@ try:
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
        'categoryId':category['id'],'uncategorizedId':item1['id']},check)
+  def qualify_shipment_unit(owner,other,store,store_name,operator):
+   global stage
+   stage='shipment unit conflict'
+   city=sql(f"SELECT geography.create_city('{operator[0]}','YE','مدينة وحدة الشحنة')")
+   area=sql(f"SELECT geography.create_service_area('{operator[0]}',{city},'منطقة وحدة الشحنة')")
+   branch=str(uuidlib.uuid4())
+   sql(f"SELECT merchants.save_store_branch('{owner[0]}',{store},'{branch}',0,'فرع الوحدة','شارع',{area},true)")
+   item=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'صنف وحدة الشحنة','قطعة',100,'YER',10,true)"))
+   stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={item}")
+   status,shipment=call(url,f'/stores/{store}/items/{item}/stock/shipments','POST',
+    {'requestId':str(uuidlib.uuid4()),'action':'dispatch','stockId':stock,'branchId':branch,
+     'quantity':4,'reference':'شحنة الوحدة'},token(owner[1]))
+   check('Shipment dispatch succeeds for unit fixture',status==200)
+   path=f'/stores/{store}/items/{item}'
+   revision=sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")
+   body={'title':'صنف وحدة الشحنة','unit':'كيس','priceMinor':100,'currency':'YER',
+         'stockQty':6,'available':True,'revision':revision}
+   check('Outstanding shipment returns catalogue conflict',call(url,path,'PUT',body,token(owner[1]))[0]==409)
+   check('Customer cannot edit shipment stock',call(url,path,'PUT',body,token(other[1]))[0]==404)
+   check('Rejected unit change preserves stock and revision',sql(f"SELECT unit||','||available_qty FROM inventory.stock WHERE id='{stock}'")=='قطعة,6' and
+    sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")==revision)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shipment-unit-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,item,shipment['id']]),text=True,timeout=110,check=True)
+   else:
+    status,_=call(url,f'/stores/{store}/items/{item}/stock/shipments','POST',
+     {'requestId':str(uuidlib.uuid4()),'action':'loss','shipmentId':shipment['id'],
+      'quantity':4,'reference':'فقد موثق'},token(owner[1]))
+    check('Shipment resolves before unit edit',status==200)
+    status,_=call(url,path,'PUT',body,token(owner[1]))
+    check('Unit edit succeeds after resolution',status==200)
+   check('Merchant recovers unit edit after shipment resolution',sql(f"SELECT unit FROM inventory.stock WHERE id='{stock}'")=='كيس')
   def qualify_replenishment(owner,other,customer_account,store,store_name,item):
    global stage
    stage='replenishment advice'
@@ -817,6 +849,9 @@ try:
     from order_qualification import verify_order_qualification
     verify_order_qualification(url,role_origins['customer'],a,b,c,foreign,unmapped,
       f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT,credit_fixture)
+    return
+   if mode=='shipment-unit':
+    qualify_shipment_unit(a,b,f_store_id,'متجر سريع',c)
     return
    if mode=='replenishment':
     qualify_replenishment(a,d,b,f_store_id,'متجر سريع',f_item['id'])
