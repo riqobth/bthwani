@@ -35,6 +35,7 @@ JOURNEYS = (
     ("wallet-recovery", r"apps/operator/src/features/finance/WalletCreditPanel\.tsx|backend/internal/modules/finance/wallet_credit\.go"),
     ("merchant-agreement", r"apps/merchant/src/features/agreements/|tests/journeys/merchant-agreements/"),
     ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|tests/journeys/support/(password|session-list)"),
+    ("account-recovery", r"apps/operator/src/features/auth/|apps/(?:customer|merchant|captain)/src/app/_layout\.tsx|apps/merchant/src/features/auth/|packages/ui-expo/src/features/account-recovery/|packages/api-client/src/operations/account-recovery\.ts|infra/dev/(?:identity/|gateway/|compose\.yaml|live\.py)|backend/cmd/api/main\.go|tests/journeys/support/recovery-browser\.cjs"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(

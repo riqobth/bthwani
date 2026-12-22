@@ -26,6 +26,7 @@
     "@types/react": "19.3.3"
   },
   "exports": {
+    "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",

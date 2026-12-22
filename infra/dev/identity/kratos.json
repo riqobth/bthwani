@@ -16,6 +16,9 @@
     "methods": {
       "password": {
         "enabled": true
+      },
+      "code": {
+        "enabled": true
       }
     },
     "flows": {
@@ -28,8 +31,16 @@
         "required_aal": "highest_available"
       },
       "recovery": {
-        "enabled": false,
-        "ui_url": "http://127.0.0.1:60279/recovery"
+        "enabled": true,
+        "ui_url": "http://127.0.0.1:60279/recovery",
+        "use": "code",
+        "after": {
+          "hooks": [
+            {
+              "hook": "revoke_active_sessions"
+            }
+          ]
+        }
       },
       "verification": {
         "enabled": false,
@@ -70,7 +81,7 @@
   },
   "courier": {
     "smtp": {
-      "connection_uri": "smtp://127.0.0.1:1/"
+      "connection_uri": "smtp://mail-sink:1025/?disable_starttls=true"
     }
   }
 }

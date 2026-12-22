@@ -1,3 +1,4 @@
+import {RecoveryEntry} from '@bthwani/ui-expo/account-recovery';
 import { Button,SectionTitle,Field,Stack } from '@bthwani/ui-expo/components';
 
 type Props={
@@ -17,5 +18,6 @@ export function MerchantSignIn({identifier,password,setIdentifier,setPassword,is
     <Field autoComplete="current-password" label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry returnKeyType="done" onSubmitEditing={()=>{if(!busy&&identifier.trim()&&password)onSignIn(false)}} disabled={busy}/>
     <Button variant="primary" disabled={busy||!identifier.trim()||!password} onPress={()=>onSignIn(false)}>دخول</Button>
     <Button disabled={busy||!identifier.trim()||!password} onPress={()=>onSignIn(true)}>إنشاء حساب جديد</Button>
+    <RecoveryEntry/>
    </Stack>;
 }

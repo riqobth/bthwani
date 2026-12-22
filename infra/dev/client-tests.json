@@ -10,6 +10,8 @@
     "apps/captain/src/features/delivery/stop-location.test.cjs",
     "apps/captain/src/features/delivery/live-location.native.test.cjs",
     "packages/api-client/src/product-client.test.cjs",
+    "packages/api-client/src/account-recovery.test.cjs",
+    "packages/ui-expo/src/features/account-recovery/recovery-url.test.cjs",
     "packages/api-client/src/ride-rating.test.cjs",
     "packages/api-client/src/validation/finance-return-evidence.test.cjs",
     "packages/api-client/src/validation/operator-order-items.test.cjs",

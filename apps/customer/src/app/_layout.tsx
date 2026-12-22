@@ -1,3 +1,4 @@
+import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui-expo/account-recovery';
 import {isEmbeddedAppearancePreview} from '@bthwani/experience';
 import {useEffect} from 'react';
 import {registerPwa} from '@bthwani/ui-expo/pwa';
@@ -17,7 +18,7 @@ function AppRoutes() {
   const theme = useDesignTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
-      {Platform.OS==='web'&&isEmbeddedAppearancePreview()?<CustomerExperience/>:<Customer />}
+      {isAccountRecoveryPage()?<AccountRecovery/>:Platform.OS==='web'&&isEmbeddedAppearancePreview()?<CustomerExperience/>:<Customer />}
       {/* The workspace owns the visible screen across Store routes. Keep the
           router mounted without taking space from the workspace. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

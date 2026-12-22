@@ -6,6 +6,7 @@ import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
 import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
+import {RecoveryEntry} from '../account-recovery';
 import { PasswordPanel } from './PasswordPanel';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
@@ -57,6 +58,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
       autoComplete="current-password" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&email.trim()&&password)void act('login')}} value={password} onChangeText={setPassword} disabled={busy}/>
      <Button variant="primary" disabled={busy||!email.trim()||!password} onPress={()=>act('login')}>دخول</Button>
      <Button disabled={busy||!email.trim()||!password} onPress={()=>act('register')}>إنشاء حساب جديد</Button>
+     <RecoveryEntry/>
     </Stack>:
     <>
      {!logoutPending&&(!workspaceHeader||workspacePage||workspaceAccount)?<Stack gap="md">

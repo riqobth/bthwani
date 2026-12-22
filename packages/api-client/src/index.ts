@@ -26,6 +26,8 @@ export { normalizeGTIN } from "./operations/gtin";
 import { liveLocationOperations } from "./operations/live-location";
 import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
+import { accountRecoveryOperations } from "./operations/account-recovery";
+export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";
 import { identityOperations, identitySessionOperations } from "./operations/identity";
 export type { AccountSession, AccountSessionPage } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
@@ -49,6 +51,7 @@ export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./
 export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
 export { validOrderMessageBody, validOrderDocument } from "./operations/messages";
 export { ServiceError } from "./service-error";
+export {rememberRecoveryFlow,consumeRecoveryFlow} from "./recovery-binding";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
@@ -97,6 +100,7 @@ export function productClient(
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),
+    ...accountRecoveryOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };

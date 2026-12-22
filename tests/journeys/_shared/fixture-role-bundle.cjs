@@ -32,15 +32,20 @@ function assertFreshDist(worktree, role, distRoot) {
   );
 }
 
-async function serveFixtureRole(page, origin, role) {
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
   assert.ok(['customer', 'merchant', 'captain', 'operator'].includes(role));
+  const url = new URL(origin);
+  assert.equal(url.protocol, 'http:');
+  assert.ok(url.hostname === '127.0.0.1' || url.hostname === role + '.localhost');
+  assert.ok(url.port && url.origin === origin);
   const worktree = process.env.BTHWANI_WORKTREE;
   const root = path.resolve(worktree, 'apps', role, 'dist');
   assertFreshDist(worktree, role, root);
+  if (gateway) return;
   await page.route(origin + '/**', route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/' || (role === 'customer' && /^\/store\/[1-9][0-9]*$/.test(pathname))) {
+    if (pathname === '/' || pathname === '/recovery' || pathname === '/settings' ||
+        (role === 'customer' && /^\/store\/[1-9][0-9]*$/.test(pathname))) {
       return route.fulfill({ path: path.join(root, 'index.html') });
     }
     if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {

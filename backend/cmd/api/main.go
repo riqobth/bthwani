@@ -182,7 +182,11 @@ func main() {
 	mux.HandleFunc("GET /self-service/registration/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/registration", browserProxy)
 	mux.HandleFunc("GET /self-service/settings/browser", browserProxy)
+	mux.HandleFunc("GET /self-service/settings/flows", browserProxy)
 	mux.HandleFunc("POST /self-service/settings", browserProxy)
+	mux.HandleFunc("GET /self-service/recovery/browser", browserProxy)
+	mux.HandleFunc("GET /self-service/recovery/flows", browserProxy)
+	mux.HandleFunc("POST /self-service/recovery", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
 	if webRoot := os.Getenv("BTHWANI_API_WEB_ROOT"); webRoot != "" {

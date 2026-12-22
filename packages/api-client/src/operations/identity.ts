@@ -94,6 +94,19 @@ export function identityOperations(context: ClientContext) {
           throw new ServiceError(503);
         return saved;
       }),
+    logoutRecoveredIdentity:(identityId:string)=>bounded(async(signal)=>{
+      if(context.mode!=='browser'||!providerIdentityId.test(identityId))throw new ServiceError(400);
+      const session:Session={mode:'browser'};
+      const result=await api.GET('/me',{signal,headers:headers(session)});
+      // A previous logout may have completed despite a lost response.
+      if(result.response.status===401)return;
+      if(!result.response.ok&&result.response.status!==404)throw new ServiceError(result.response.status);
+      const scope=result.response.headers.get('X-Merchant-Context');
+      if(!scope||!await matchesBrowserIdentity(identityId,scope))throw new ServiceError(403);
+      contexts.set(session,scope);
+      // The server checks this scope again before revoking the current session.
+      await logout(session,signal);
+    }),
     revokeOtherSessions:(s:Session)=>bounded(async(signal)=>{
       requireSession(s);
       const scope=contexts.get(s);

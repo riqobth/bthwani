@@ -54,6 +54,13 @@ def write_if_changed(path, content):
 
 
 def config():
+    inbox_token = state / "mail-sink-token"
+    if not inbox_token.exists():
+        fd = os.open(inbox_token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(32) + "\n")
+    if inbox_token.stat().st_mode & 0o777 != 0o600:
+        inbox_token.chmod(0o600)
     path = state / "local.json"
     if not path.exists():
         with path.open("x") as f:
@@ -339,6 +346,9 @@ def ensure_shared(selected_roles, running):
                      cwd="tools/locked-migrate")
     build_if_changed("gateway", [root / "infra/dev/gateway/main.go"],
                      ["go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go"])
+    build_if_changed("mail-sink", [root / "infra/dev/identity/mail-sink.go"],
+                     ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "mail-sink",
+                      "infra/dev/identity/mail-sink.go"])
     if "db" not in running:
         try:
             run(*database_start_command(compose))
@@ -366,11 +376,31 @@ def ensure_shared(selected_roles, running):
             recorded.replace(applied)
     if check_schema(root / "backend", manifest) != schema:
         raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
+    identity_version = hashlib.sha256(
+        (state / "identity/kratos.json").read_bytes() +
+        (state / "identity/identity.schema.json").read_bytes() +
+        (root / "infra/dev/compose.yaml").read_bytes() +
+        (state / "mail-sink-token").read_bytes() +
+        (state / "mail-sink.hash").read_bytes()).digest()
+    identity_record = state / "identity.running"
+    identity_changed = not identity_record.exists() or identity_record.read_bytes() != identity_version
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
             "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
         run(*compose, "up", "-d", "--pull", "never", "identity")
         wait(60281, "/health/ready", 200)
+    else:
+        if identity_changed:
+            # The executable is bind-mounted. A rebuild replaces its inode, so
+            # an existing container must be recreated to see the new binary.
+            run(*compose, "up", "-d", "--pull", "never", "--no-deps",
+                "--force-recreate", "mail-sink")
+            run(*compose, "up", "-d", "--pull", "never", "--no-deps",
+                "--force-recreate", "identity")
+            wait(60281, "/health/ready", 200)
+        else:
+            run(*compose, "up", "-d", "--pull", "never", "mail-sink")
+    identity_record.write_bytes(identity_version)
     seed(keys)
     if "operator" in selected_roles:
         seed_operator()
@@ -430,7 +460,8 @@ def up(selected_roles):
                                     "--port", str(app_config["ui_port"]), "--max-workers", "2"],
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
-                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity},
+                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                    "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
                                    wait_ready=False)
             if did_launch:
                 launched_roles.append(role)

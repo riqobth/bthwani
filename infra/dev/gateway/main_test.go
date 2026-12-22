@@ -268,3 +268,90 @@ func TestBrowserLogoutUsesConfiguredPublicOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestRecoveryRoutesAndRoleRedirects(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/self-service/recovery/browser" {
+			w.Header().Set("Location", "http://127.0.0.1:60279/recovery?flow=fixture")
+			w.WriteHeader(http.StatusSeeOther)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer api.Close()
+	public := publicEndpoint("http://operator.localhost:60279")
+	h := buildHandler(public, endpoint(api.URL), endpoint(api.URL), "vite", "/workspace/bthwani", false)
+	for _, path := range []string{"/self-service/recovery/flows?id=fixture", "/self-service/recovery?flow=fixture", "/self-service/settings/flows?id=fixture"} {
+		r := httptest.NewRequest(http.MethodGet, public.String()+path, nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("%s not proxied: %d", path, w.Code)
+		}
+	}
+	r := httptest.NewRequest(http.MethodGet, public.String()+"/self-service/recovery/browser", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != public.String()+"/recovery?flow=fixture" {
+		t.Fatal("recovery redirect did not retain role origin")
+	}
+	for _, location := range []string{"https://evil.invalid/recovery", "http://127.0.0.1:60279/other", "http://attacker.invalid/settings"} {
+		response := &http.Response{Header: http.Header{"Location": []string{location}}}
+		browserRecoveryOrigin(response, public)
+		if response.Header.Get("Location") != location {
+			t.Fatal("unexpected redirect rewrite")
+		}
+	}
+}
+
+func TestRecoverySettingsRedirectIsRestricted(t *testing.T) {
+	const id = "12345678-1234-1234-1234-123456789abc"
+	public := publicEndpoint("http://operator.localhost:60279")
+	for _, tc := range []struct{ target, want string }{
+		{"http://127.0.0.1:60279/settings?flow=" + id, public.String() + "/settings?flow=" + id},
+		{"http://evil.invalid/settings?flow=" + id, "http://evil.invalid/settings?flow=" + id},
+		{"http://127.0.0.1:60279/settings?flow=bad", "http://127.0.0.1:60279/settings?flow=bad"},
+		{"http://127.0.0.1:60279/settings?flow=" + id + "&next=evil", "http://127.0.0.1:60279/settings?flow=" + id + "&next=evil"},
+	} {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_ = json.NewEncoder(w).Encode(map[string]string{"redirect_browser_to": tc.target})
+		}))
+		h := buildHandler(public, endpoint(api.URL), endpoint(api.URL), "vite", "/workspace/bthwani", false)
+		r := httptest.NewRequest(http.MethodPost, public.String()+"/self-service/recovery?flow=fixture", nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		api.Close()
+		var result map[string]string
+		if w.Code != http.StatusUnprocessableEntity || json.Unmarshal(w.Body.Bytes(), &result) != nil || result["redirect_browser_to"] != tc.want {
+			t.Fatalf("unexpected recovery redirect for %s", tc.target)
+		}
+	}
+}
+
+func TestQualificationRecoveryPages(t *testing.T) {
+	ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ui.Close()
+	public := publicEndpoint("http://operator.localhost:60279")
+	for _, mode := range []string{"metro", "vite"} {
+		h := buildHandler(public, endpoint(ui.URL), endpoint(ui.URL), mode, "/workspace/bthwani", true)
+		for _, tc := range []struct {
+			method, path string
+			status       int
+		}{
+			{"GET", "/", 200}, {"GET", "/recovery?flow=fixture", 200}, {"GET", "/settings?flow=fixture", 200},
+			{"POST", "/recovery", 404}, {"POST", "/settings", 404},
+			{"GET", "/recovery/", 404}, {"GET", "/settings/extra", 404}, {"GET", "/other", 404},
+		} {
+			r := httptest.NewRequest(tc.method, public.String()+tc.path, nil)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != tc.status {
+				t.Fatalf("%s %s %s: got %d want %d", mode, tc.method, tc.path, w.Code, tc.status)
+			}
+		}
+	}
+}

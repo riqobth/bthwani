@@ -81,6 +81,7 @@ export function OperatorAuth({ client, onAuthenticated }: OperatorAuthProps) {
               دخول
             </Button>
           </Form>
+          <Button type="link" onClick={()=>window.location.assign('/recovery')}>نسيت كلمة المرور</Button>
         </Space>
       </Card>
     </div>

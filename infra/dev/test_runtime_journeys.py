@@ -166,7 +166,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/internal/modules/fulfillment/live_location.go"]), ("live-location",))
         self.assertEqual(select(["apps/operator/src/features/support/SupportPanel.tsx"]), ("support",))
         self.assertEqual(select(["apps/customer/src/features/discovery/FavoriteStores.tsx"]), ("favorites",))
-        self.assertEqual(select(["backend/cmd/api/main.go"]), ("mission-history", "account-security"))
+        self.assertEqual(select(["backend/cmd/api/main.go"]), ("mission-history", "account-security", "account-recovery"))
         self.assertIn("mission-history", select(["apps/captain/src/features/delivery/MissionHistory.tsx"]))
         self.assertEqual(select(["apps/captain/src/features/delivery/mission-directions.ts"]), ("mission-history",))
         self.assertEqual(select(["apps/captain/src/features/delivery/mission-history-search.ts"]), ("mission-history",))
@@ -182,7 +182,14 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
+
+    def test_account_recovery_owners_select_recovery(self):
+        for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",
+                     "infra/dev/gateway/main.go", "packages/api-client/src/operations/account-recovery.ts",
+                     "packages/ui-expo/src/features/account-recovery/AccountRecovery.tsx",
+                     "tests/journeys/support/recovery-browser.cjs"):
+            self.assertIn("account-recovery", select([path]))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",

@@ -1,13 +1,14 @@
 import sys, select
 import concurrent.futures
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import functools, http.server, threading
 from postman_evidence import run_collection
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -46,7 +47,7 @@ db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
 ki='oryd/kratos@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643'
 pw=secrets.token_hex(24); rp=secrets.token_hex(24)
-owned=[]; network=False; proc=None; checks=0; stage='setup'
+owned=[]; network=False; proc=None; recovery_gateway=None; recovery_ui=[]; checks=0; stage='setup'
 def run(*args, input=None, timeout=60):
  r=sp.run(args,input=input,text=True,capture_output=True,timeout=timeout)
  if r.returncode:
@@ -154,16 +155,36 @@ try:
   kurl=f'http://127.0.0.1:{kp}'
   with socket.socket() as sock: sock.bind(('127.0.0.1',0)); bp=sock.getsockname()[1]
   browser_origin=f'http://127.0.0.1:{bp}'
+  role_origins={}
   cfg=json.loads((ROOT/'infra/dev/identity/kratos.json').read_text())
   cfg['dsn']=f'postgres://postgres:{pw}@db:5432/kratos?sslmode=disable'
   cfg['secrets']={'cookie':[secrets.token_hex(16)],'cipher':[secrets.token_hex(16)]}
   cfg['selfservice']['methods']['password']['config']={'haveibeenpwned_enabled':False}
+  if 'account-recovery' in focused_journeys:
+   stage='synthetic recovery delivery'
+   sink=tag+'-mail'
+   sink_binary=t/'mail-sink'
+   sink_token=secrets.token_hex(32)
+   sink_token_file=t/'mail-sink-token'
+   sink_token_file.write_text(sink_token)
+   sink_token_file.chmod(0o600)
+   sp.run([os.environ['BTHWANI_GO'],'build','-o',str(sink_binary),str(ROOT/'infra/dev/identity/mail-sink.go')],
+          env={**os.environ,'CGO_ENABLED':'0','GOOS':'linux'},check=True,timeout=90)
+   sink_binary.chmod(0o755)
+   launch(sink,'--network',net,'--network-alias','mail-sink','-p','127.0.0.1::8080',
+          '-e','MAIL_SINK_LISTEN=:8080','-v',str(sink_token_file)+':/run/mail-sink-token:ro',
+          '-v',str(sink_binary)+':/mail-sink:ro','--entrypoint','/mail-sink',pg)
+   sink_url='http://127.0.0.1:'+str(port(sink,8080))
+   cfg['courier']['smtp']['connection_uri']='smtp://mail-sink:1025/?disable_starttls=true'
   old=cfg['serve']['public']['base_url'].rstrip('/')
-  cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
+  # The role gateway must receive the real configured provider redirect so its
+  # settings-origin rewrite is exercised. Other focused fixtures use loopback.
+  if 'account-recovery' not in focused_journeys:
+   cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
   (t/'kratos.json').write_text(json.dumps(cfg)); (t/'identity.schema.json').write_bytes((ROOT/'infra/dev/identity/identity.schema.json').read_bytes())
   (t/'kratos.json').chmod(0o644); (t/'identity.schema.json').chmod(0o644)
   stage='kratos migrate'; docker('run','--rm','--network',net,'-v',td+':/probe:ro',ki,'migrate','sql','-e','--yes','--config','/probe/kratos.json')
-  stage='kratos serve'; launch(kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev','--config','/probe/kratos.json')
+  stage='kratos serve'; launch(kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev',*(['--watch-courier'] if 'account-recovery' in focused_journeys else []),'--config','/probe/kratos.json')
   wait(lambda: call(kurl,'/health/ready')[0]==200)
   check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
   def seed_base():
@@ -175,7 +196,7 @@ try:
    check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   seed_base()
   def start_api(binary):
-   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
+   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
    # The API writes its loopback URL in one short line. Never wait for a newline.
    if not select.select([server.stdout],[],[],15)[0]:
     stop_api(server)
@@ -204,7 +225,34 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
+  if 'account-recovery' in focused_journeys:
+   stage='account recovery role gateway'
+   class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+     if urllib.parse.urlsplit(self.path).path in ('/','/recovery','/settings'):
+      self.path='/index.html'
+     super().do_GET()
+    def log_message(self,format,*args): pass
+   with socket.socket() as sock: sock.bind(('127.0.0.1',0)); gp=sock.getsockname()[1]
+   routes=[]
+   for role in ('customer','merchant','captain','operator'):
+    ui=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(RecoveryUIHandler,directory=str(ROOT/'apps'/role/'dist')))
+    recovery_ui.append(ui)
+    threading.Thread(target=ui.serve_forever,daemon=True).start()
+    role_origins[role]=f'http://{role}.localhost:{gp}'
+    routes.append({'hosts':[f'{role}.localhost:{gp}'],'ui':f'http://127.0.0.1:{ui.server_port}','mode':'metro'})
+   gateway_binary=t/'recovery-gateway'
+   sp.run([os.environ['BTHWANI_GO'],'build','-o',str(gateway_binary),str(ROOT/'infra/dev/gateway/main.go')],check=True,timeout=90)
   proc=start_api(legacy_api)
+  if role_origins:
+   recovery_gateway=sp.Popen([str(gateway_binary)],stdout=sp.DEVNULL,stderr=sp.DEVNULL,
+    env={**os.environ,'DEV_LISTEN':f'127.0.0.1:{gp}','DEV_API':browser_origin,'DEV_REPO_ROOT':str(ROOT),'DEV_ROUTES':json.dumps(routes)})
+   def gateway_ready():
+    if recovery_gateway.poll() is not None: return False
+    with socket.socket() as probe:
+     probe.settimeout(1)
+     return probe.connect_ex(('127.0.0.1',gp))==0
+   wait(gateway_ready)
   def reset_stores_and_api():
    global proc,stage
    if proc:
@@ -501,6 +549,31 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='account-recovery':
+    stage='account recovery browser'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('account-recovery requires BTHWANI_BROWSER=1')
+    accounts=[register(i) for i in range(11,15)]
+    passwords=[secrets.token_urlsafe(30) for _ in accounts]
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/recovery-browser.cjs'],
+     input=json.dumps([role_origins,sink_url,sink_token,[[x[2],pw] for x,pw in zip(accounts,passwords)]]),
+     text=True,timeout=180,check=True)
+    for account,password in zip(accounts,passwords):
+     prior_status,_=call(kurl,'/sessions/whoami',headers=token(account[1]))
+     check('recovery revokes previous account session',prior_status==401)
+     st,flow=call(kurl,'/self-service/login/api');assert st==200
+     st,result=call(kurl,'/self-service/login?flow='+flow['id'],'POST',
+      {'method':'password','identifier':account[2],'password':password})
+     check('recovered password preserves provider identity',st==200 and result['session']['identity']['id']==account[0])
+     st,flow=call(kurl,'/self-service/login/api');assert st==200
+     st,_=call(kurl,'/self-service/login?flow='+flow['id'],'POST',
+      {'method':'password','identifier':account[2],'password':account[3]})
+     check('previous password rejected',st in (400,401))
+    check('other identity session remains valid',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+    sys.path.insert(0,str(JOURNEYS/'support'))
+    from recovery_contract import verify_recovery_contract
+    verify_recovery_contract(url,kurl,sink_url,sink_token,[register(15),register(16)],check,call,sql)
+    return
    if mode=='dispatch-safety':
     stage='dispatch safety browser and contract'
     if os.environ.get('BTHWANI_BROWSER')!='1':
@@ -3856,6 +3929,10 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
   verify_remaining()
 finally:
  try:
+  if recovery_gateway: stop_api(recovery_gateway)
+  for ui in recovery_ui:
+   ui.shutdown()
+   ui.server_close()
   if proc:stop_api(proc)
  finally:
    volumes=set()
