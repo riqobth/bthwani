@@ -1,0 +1,9 @@
+$kind: collection
+name: BTHWANI synthetic Captain payouts
+description: Isolated Captain payout authorization and durable receipt contracts.
+variables:
+  baseUrl: ""
+  tokenCaptain: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  requestId: ""

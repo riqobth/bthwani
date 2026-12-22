@@ -17,7 +17,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
  ],
  captain:[
   {value:'/',label:'المهمات'},{value:'/?page=rides',label:'الرحلات'},{value:'/?page=parcels',label:'الطرود'},
-  {value:'/?page=cod',label:'العهدة'},{value:'/?page=earnings',label:'الأرباح'},{value:'/?page=history',label:'السجل'},
+  {value:'/?page=cod',label:'العهدة'},{value:'/?page=earnings',label:'الأرباح'},{value:'/?page=payout',label:'سحب الأرباح'},{value:'/?page=history',label:'السجل'},
   {value:'/?page=vehicle',label:'المركبة'},{value:'/?page=account',label:'الحساب'},
  ],
  operator:[
@@ -27,7 +27,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
   {value:'/support',label:'دعم الطلبات'},{value:'/captains',label:'إدارة الكباتن'},{value:'/fleet',label:'الأسطول والمركبات'},
   {value:'/logistics',label:'الطرود واللوجستيات'},{value:'/mobility',label:'نقل الركاب'},
   {value:'/geography',label:'المدن ومناطق الخدمة'},{value:'/policies',label:'السياسات'},
-  {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/payouts',label:'سحب المستحقات'},{value:'/wallet-changes',label:'مراجعة تغيير المحافظ'},{value:'/merchant-wallet-changes',label:'مراجعة تغيير محافظ التجار'},{value:'/captain-wallet-changes',label:'مراجعة تغيير محافظ الكباتن'},{value:'/ledger',label:'دفتر الأستاذ'},{value:'/captain-pay',label:'أجور الكباتن'},
+  {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/payouts',label:'سحب المستحقات'},{value:'/captain-payouts',label:'سحب أرباح الكباتن'},{value:'/wallet-changes',label:'مراجعة تغيير المحافظ'},{value:'/merchant-wallet-changes',label:'مراجعة تغيير محافظ التجار'},{value:'/captain-wallet-changes',label:'مراجعة تغيير محافظ الكباتن'},{value:'/ledger',label:'دفتر الأستاذ'},{value:'/captain-pay',label:'أجور الكباتن'},
   {value:'/return-payment-evidence',label:'أدلة دفع المرتجعات'},{value:'/security',label:'أمان الحساب'},
  ],
 };

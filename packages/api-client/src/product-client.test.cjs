@@ -3843,3 +3843,31 @@ test('legacy Captain pay resolution preserves the exact reviewed intent',async()
   await assert.rejects(api.captainLegacyPay(session),rejected(503));
  }finally{global.fetch=originalFetch;}
 });
+
+test('Captain payouts bind the approved destination and reject changed evidence',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const input={requestId,provider:'synthetic-a',currency:'YER',amountMinor:1250,bindingVersion:0};
+ const pending={...input,captainId:12,personId:5,walletReference,status:'pending',reason:'',holdEntryId:31,settlementEntryId:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'Verified',reviewedAt:'2026-12-22T03:00:00Z'};
+ const confirmed={...approved,status:'confirmed',settlementEntryId:32};
+ try{
+  fixture([{provider:'synthetic-a',walletReference,bindingVersion:0}]);
+  assert.equal((await api.captainPayoutDestinations(s))[0].walletReference,walletReference);
+  const calls=fixture(pending);assert.deepEqual(await api.requestCaptainPayout(s,input),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/captain/payouts');
+  fixture({...pending,bindingVersion:1});await assert.rejects(api.requestCaptainPayout(s,input),rejected(503));
+  fixture({...pending,merchantId:12});await assert.rejects(api.captainPayout(s,requestId),rejected(503));
+  fixture([pending,{...pending,requestId:walletReference,captainId:13}]);
+  await assert.rejects(api.captainPayouts(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.captainPayoutQueue(s),[approved]);
+  fixture(approved);assert.deepEqual(await api.reviewCaptainPayout(s,requestId,{decision:'approve',reason:'Verified'}),approved);
+  fixture(confirmed);assert.deepEqual(await api.reconcileCaptainPayout(s,requestId),confirmed);
+  fixture({requestId,cancelled:true});assert.deepEqual(await api.cancelCaptainPayout(s,requestId),{requestId,cancelled:true});
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestCaptainPayout(s,{...input,amountMinor:0}),rejected(400));
+  await assert.rejects(api.reviewCaptainPayout(s,requestId,{decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});

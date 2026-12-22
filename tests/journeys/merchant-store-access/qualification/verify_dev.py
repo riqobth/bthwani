@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -162,7 +162,7 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ()
+ target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ('214',) if focused_journeys==['captain-payout'] and primary_mode is None else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='synthetic payment provider'
@@ -267,7 +267,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -1950,6 +1950,23 @@ try:
        call(url,f"/orders/{order_id}/cancel",'POST',{'revision':original['revision']},token(b[1]))[0]==200 and
        get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
+    return
+   if mode=='captain-payout':
+    stage='synthetic Captain payout qualification'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('captain-payout requires BTHWANI_BROWSER=1')
+    sys.path.insert(0,str(JOURNEYS/'contract'))
+    from captain_payouts import qualify_captain_payouts
+    def upgrade_captain_payout():
+     global stage
+     stage='upgrade real Merchant payouts to shared ledger'
+     check('Captain payout migration upgrades existing obligations',migrate().returncode==0 and version()==str(latest))
+    def restart_payout_provider():
+     docker('restart',tag+'-payments')
+     wait(lambda:call(provider_url,'/health')[0]==200)
+    qualify_captain_payouts(url,role_origins,a,b,c,f_store_id,f_zone,f_item,
+      call,get,sql,check,token,register,credit_fixture,seed_legacy_item,provider_url,provider_admin,
+      restart_payout_provider,upgrade_captain_payout if focused_journeys==['captain-payout'] and primary_mode is None else None)
     return
    if mode=='captain-earnings':
     stage='synthetic Captain earnings qualification'

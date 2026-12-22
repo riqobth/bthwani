@@ -29,6 +29,7 @@
     "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
+    "./payout": "./src/features/payout/index.ts",
     "./wallet-change": "./src/features/wallet-change/WalletChangePanel.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-board": "./src/features/delivery-board/index.ts",

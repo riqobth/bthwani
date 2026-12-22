@@ -25,6 +25,7 @@ const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPan
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const CaptainPayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.CaptainPayoutReviewPanel })));
 const CaptainPayPanel = lazy(() => import("../finance/CaptainPayPanel").then(module => ({ default: module.CaptainPayPanel })));
 const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.PayoutReviewPanel })));
 const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
@@ -71,7 +72,8 @@ export const sectionDescriptions: Record<string,string> = {
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
-  "captain-pay":"اعتمد سياسة أجر الكابتن التجريبية وراجع قيود الأرباح.",
+  "captain-payouts":"راجع طلبات سحب أرباح الكباتن وطابق نتائج التحويل.",
+ "captain-pay":"اعتمد سياسة أجر الكابتن التجريبية وراجع قيود الأرباح.",
  "payouts":"راجع طلبات سحب مستحقات التجار وطابق نتائج التحويل.",
   "wallet-changes":"راجع طلبات تغيير محافظ العملاء بعد التحقق من الملكية.",
   "merchant-wallet-changes":"راجع طلبات تغيير محافظ التجار بعد التحقق من الملكية.",
@@ -172,6 +174,7 @@ export function OperatorPanels({
               />
             ),
           },
+          {key:"captain-payouts",label:"سحب أرباح الكباتن",children:<CaptainPayoutReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"captain-pay",label:"أجور الكباتن",children:<CaptainPayPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {
             key: "payouts",

@@ -1826,6 +1826,48 @@ try:
               credited[0]==0 and rejected[0]!=0 and "Combined Captain coverage exceeds" in rejected[2] and
               sql("SELECT balance_minor FROM finance.captain_coverage_totals WHERE captain_id=93805 AND currency='EUR'")=="9007199254740981")
 
+        result=finish(start(migrations,215))
+        if result[0]: print("Captain payout migration diagnostic",result[2][-2000:],flush=True)
+        check("v215 installs shared synthetic Captain payouts",result[0]==0 and version()=="215")
+        with (SOURCE.parent/"tests/captain_synthetic_payouts.sql").open() as fixture:
+            payout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if payout.returncode: print("Captain payout fixture:",payout.stderr[-2000:],flush=True)
+        check("Captain payout preserves role scope, COD, capacity and ledger invariants",payout.returncode==0)
+        with (SOURCE.parent/"tests/captain_synthetic_payouts.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","payout_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Captain payout concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Captain payout concurrency fixture committed",setup.returncode==0)
+        order_id,revision=sql("SELECT id::text||':'||revision::text FROM commerce.orders WHERE request_id="
+            "'23940000-0000-4000-8000-000000000002'").split(":")
+        captain_subject="'19993902-0000-4000-8000-000000000001'"
+        operator_subject="'19993901-0000-4000-8000-000000000001'"
+        payout_request="'23910000-0000-4000-8000-000000000001'"
+        claim=f"SELECT fulfillment.act({captain_subject},{order_id},{revision},'claim',NULL);"
+        payout=f"SELECT finance.request_captain_synthetic_payout({captain_subject},{payout_request},'synthetic-a','YER',700,0);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+payout+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+claim)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%fulfillment.act%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Captain payout reservation fences concurrent COD assignment",one[0]==two[0]==0 and two[1].strip()=="-1")
+        sql(f"SELECT finance.review_captain_synthetic_payout({operator_subject},{payout_request},'rejected','verified')")
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+claim+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+payout.replace(payout_request,"'23910000-0000-4000-8000-000000000009'"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_payout%'")=="1")
+        one,two=finish(first),finish(second)
+        check("COD reservation fences concurrent Captain payout",one[0]==0 and two[0]!=0 and "insufficient payout balance" in two[2])
+        canceled="'23910000-0000-4000-8000-000000000010'"
+        first=cash_writer(f"BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.cancel_captain_synthetic_payout({captain_subject},{canceled}); SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+payout.replace(payout_request,canceled))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_payout%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Captain payout cancellation fences delayed submission",one[0]==0 and two[0]!=0 and "payout request canceled" in two[2])
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

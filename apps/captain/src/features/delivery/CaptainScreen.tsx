@@ -16,6 +16,7 @@ import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from '.
 import {MissionHistory} from './MissionHistory';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {CaptainEarningsPanel} from './CaptainEarningsPanel';
+import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui-expo/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
@@ -90,12 +91,13 @@ export default function Captain(){
  const pathPage=pathname.split('/').filter(Boolean)[0];
  const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
  const rawPage=queryPage??pathPage;
- const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'||rawPage==='earnings'?rawPage:'mission';
+ const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'||rawPage==='earnings'||rawPage==='payout'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
   setOpenReminder(false);
   router.setParams({page:next==='mission'?undefined:next});
  },[]);
  const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
+  if(page==='payout')return [{kind:'account' as const}];
   if(page==='account')return [{kind:'account' as const}];
   if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
   if(page==='parcels')return [{kind:'parcels' as const,parcels:await client.captainParcels(session)}];
@@ -115,7 +117,7 @@ export default function Captain(){
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
   workspacePage={page!=='account'} workspaceAccount={page==='account'}
   load={load}
-  render={(rows,send,busy,commit,reader)=>page==='account'?
+  render={(rows,send,busy,commit,reader)=>page==='payout'?(reader.scope?<PayoutPanel key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} workflow={captainPayoutWorkflow}/>:null):page==='account'?
    <CaptainWalletEntry key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
    page==='earnings'?rows.map(board=>board.kind==='earnings'?<CaptainEarningsPanel key={reader.scope??"earnings"} earnings={board.earnings} client={reader.client} session={reader.session}/>:null):

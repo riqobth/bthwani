@@ -240,3 +240,37 @@ SELECT finance.operator_captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_i
 
 -- name: GetOperatorLegacyCaptainPay :one
 SELECT finance.operator_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
+
+-- name: RequestCaptainSyntheticPayout :one
+SELECT finance.request_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(binding_version)::bigint)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayout :one
+SELECT finance.captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayouts :one
+SELECT finance.captain_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: CaptainSyntheticPayoutDestinations :one
+SELECT finance.captain_synthetic_payout_destinations(sqlc.arg(subject)::uuid)::jsonb AS destinations;
+
+-- name: CancelCaptainSyntheticPayout :one
+SELECT finance.cancel_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ListCaptainSyntheticPayouts :one
+SELECT finance.list_captain_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorCaptainSyntheticPayout :one
+SELECT finance.operator_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewCaptainSyntheticPayout :one
+SELECT finance.review_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayoutDispatch :one
+SELECT finance.captain_synthetic_payout_dispatch(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS dispatch;
+
+-- name: ApplyCaptainSyntheticPayoutResult :one
+SELECT finance.apply_captain_synthetic_payout_result(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid,sqlc.arg(owner_subject)::uuid,
+ sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(status)::text)::jsonb AS receipt;

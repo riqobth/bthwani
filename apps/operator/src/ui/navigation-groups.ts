@@ -15,6 +15,7 @@ export const navigationGroups=[
  {key:'finance',label:'المالية',items:[
   ['wallets','مطابقة شحن المحافظ','wallets'],['payouts','سحب المستحقات','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],
   ['captain-pay','أجور الكباتن','ledger'],
+  ['captain-payouts','سحب أرباح الكباتن','wallets'],
   ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],
  ]},
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},

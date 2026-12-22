@@ -232,5 +232,6 @@ export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:stri
 
 export type SyntheticMerchantPayoutReceipt=components['schemas']['SyntheticMerchantPayoutReceipt'];
 export type SyntheticMerchantPayoutInput=components['schemas']['SyntheticMerchantPayoutInput'];
+export type SyntheticCaptainPayoutInput=components['schemas']['SyntheticCaptainPayoutInput'];
 export type SyntheticPayoutReview=components['schemas']['SyntheticPayoutReview'];
 export type SyntheticMerchantPayoutDestination=components['schemas']['SyntheticMerchantPayoutDestination'];

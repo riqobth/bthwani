@@ -17,6 +17,7 @@ import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { captainPayoutOperations } from "./operations/captain-payouts";
 import { captainEarningsOperations } from "./operations/captain-earnings";
 export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings,CaptainLegacyPayCandidate,CaptainLegacyPayInput,CaptainLegacyPayResolution} from "./operations/captain-earnings";
 import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
@@ -101,6 +102,7 @@ export function productClient(
     ...favoriteOperations(context),
     ...financeOperations(context),
     ...captainEarningsOperations(context),
+    ...captainPayoutOperations(context),
     ...fleetOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
@@ -126,3 +128,5 @@ export {validStockShipmentInput} from './validation/stock';
 export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
 export {validRejectionInput} from './operations/inventory';
+
+export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";
