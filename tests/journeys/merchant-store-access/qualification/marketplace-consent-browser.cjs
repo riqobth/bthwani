@@ -64,6 +64,35 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
   await row.getByRole('button',{name:'اعتماد ونشر',exact:true}).click();
   await row.waitFor({state:'detached'});
   rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(rows.some(x=>x.id===secondId));
+  const availability=url+'/stores/'+id+'/availability';
+  const headers={Origin:url,'Content-Type':'application/json'};
+  const savedResponse=await merchant.request.get(availability,{headers});
+  assert.equal(savedResponse.status(),200,'read Merchant availability');
+  const saved=await savedResponse.json();
+  const weekday=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Aden',weekday:'short'}).format(new Date());
+  const day=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(weekday);
+  assert.ok(day>=0);
+  const hours=Array.from({length:7},()=>[]);
+  hours[(day+2)%7]=[{opensAt:'12:00',closesAt:'13:00'}];
+  const update=async(current,scheduleEnabled,weeklyHours)=>merchant.request.put(availability,{headers,data:{
+   acceptingOrders:current.acceptingOrders,pauseReason:current.pauseReason,
+   pickupEnabled:current.pickupEnabled,deliveryEnabled:current.deliveryEnabled,
+   revision:current.revision,scheduleEnabled,weeklyHours,
+  }});
+  const changed=await update(saved,true,hours);assert.equal(changed.status(),200,'save Merchant schedule');
+  const closed=await changed.json();
+  try{
+   const detail=await (await customer.request.get(url+'/public/stores/'+id)).json();
+   assert.ok(Date.parse(detail.nextOpeningAt)>Date.now());
+   await customer.goto(url+'/store/'+id);
+   await customer.getByText(/^الفتح المتوقع /).waitFor();
+   await customer.getByTestId('market-offer-'+itemId).getByRole('button',{name:/^إضافة /}).click();
+   await customer.getByText(/^الفتح المتوقع /).nth(1).waitFor();
+   assert.ok(await customer.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
+  }finally{
+   const restored=await update(closed,saved.scheduleEnabled,saved.weeklyHours);
+   assert.equal(restored.status(),200);
+  }
   console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -57,6 +57,21 @@ BEGIN
  ASSERT merchants.set_marketplace_consent(owner,store,3,true)=4;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
+ ASSERT merchants.set_store_availability(owner,store,2,true,'',true,true,true,
+  '[[{"opensAt":"22:00","closesAt":"02:00"}],[{"opensAt":"10:00","closesAt":"12:00"}],[],[],[],[],[]]'::jsonb,
+  '["2030-01-07"]'::jsonb)=3;
+ ASSERT merchants.next_store_opening(store,'2030-01-06 20:00+03')='2030-01-06 22:00+03'::timestamptz;
+ ASSERT merchants.next_store_opening(store,'2030-01-06 23:00+03') IS NULL;
+ ASSERT merchants.next_store_opening(store,'2030-01-07 00:30+03')='2030-01-13 22:00+03'::timestamptz;
+ ASSERT merchants.set_store_availability(owner,store,3,true,'',true,true,true,
+  '[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]'::jsonb,
+  '["2030-01-06"]'::jsonb)=4;
+ ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03')='2030-01-07 00:00+03'::timestamptz;
+ ASSERT merchants.set_store_availability(owner,store,4,false,'توقف',true,true)=5;
+ ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03') IS NULL;
+ ASSERT merchants.set_store_availability(owner,store,5,true,'',true,true,true,
+  '[[],[],[],[],[],[],[]]'::jsonb)=6;
+ ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03') IS NULL;
 END;
 $$;
 ROLLBACK;

@@ -5210,6 +5210,11 @@ export interface components {
             openNow: boolean;
             /** @enum {string} */
             timeZone: "Asia/Aden";
+            /**
+             * Format: date-time
+             * @description Next known scheduled opening for a currently closed Store. Omitted for manual pauses, open Stores and empty schedules.
+             */
+            nextOpeningAt?: string;
             weeklyHours: components["schemas"]["WeeklyHours"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
             storeDeliveryEnabled?: boolean;

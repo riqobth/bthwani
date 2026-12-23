@@ -3717,8 +3717,10 @@ try:
   st,cancelled_scheduled_order=call(url,f"/orders/{scheduled_order['id']}/cancel",'POST',{'revision':'1'},token(a[1])) if st==200 else (0,None)
   check('open weekly hours allow checkout and cancellation restores stock',scheduled_order['status']=='pending' and st==200 and cancelled_scheduled_order['status']=='cancelled' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule)
   aden_today=sql("SELECT (now() AT TIME ZONE 'Asia/Aden')::date::text")
+  next_midnight=(datetimelib.datetime.fromisoformat(aden_today+'T00:00:00+03:00')+
+   datetimelib.timedelta(days=1)).astimezone(datetimelib.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
   st,closed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','closedDates':[aden_today]},token(d[1]))
-  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours}))
+  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours,'nextOpeningAt':next_midnight}))
   exception_stock=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   blocked_exception=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   replay_during_exception=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))

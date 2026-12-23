@@ -40,7 +40,10 @@ SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup
 FROM merchants.published_stores ORDER BY id;
 
 -- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
+CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
+ coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ ELSE '' END::text AS next_opening_at
 FROM merchants.direct_stores WHERE id = $1;
 
 -- name: GetOwnerAvailability :one

@@ -1195,6 +1195,22 @@ test('store operating availability and published store eligibility enforce contr
  const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
  const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
  try{
+  const scheduled={...pubOpen,scheduleEnabled:true,openNow:false,
+   weeklyHours:[[{opensAt:'09:00',closesAt:'12:00'}],[],[],[],[],[],[]],
+   nextOpeningAt:'2030-01-06T06:00:00Z'};
+  let detail=scheduled;
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
+  assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  for(const invalid of [
+   {...scheduled,nextOpeningAt:'2030-02-30T06:00:00Z'},
+   {...scheduled,nextOpeningAt:'2030-01-06T06:00:00'},
+   {...scheduled,openNow:true},
+   {...scheduled,acceptingOrders:false},
+   {...scheduled,weeklyHours:week},
+  ]){
+   detail=invalid;
+   await assert.rejects(client('browser').shop(7),rejected(503));
+  }
   fixture([{...pubOpen,serviceAreas:[area]},pubPaused]);
   assert.deepEqual(await client('browser').marketplace(),[{...pubOpen,serviceAreas:[area]},pubPaused]);
   for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}],[{...pubOpen,serviceAreas:[{...area,countryCode:'ye'}]}],[{...pubOpen,serviceAreas:[area,area]}],[{...pubOpen,storeDeliveryEnabled:'yes'}],[{...pubOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]]){

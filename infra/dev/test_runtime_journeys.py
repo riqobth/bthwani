@@ -270,6 +270,14 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(select([change]), ("marketplace-consent",))
 
+    def test_store_next_opening_selects_customer_detail_journey(self):
+        for path in ("backend/database/migrations/00242_store_next_opening.sql",
+                     "backend/internal/modules/merchants/internal/queries/query.sql",
+                     "apps/customer/src/features/stores/NextOpening.tsx",
+                     "tests/journeys/stores/next-opening.test.cjs",
+                     "packages/api-client/src/validation/stores.ts"):
+            self.assertIn("marketplace-consent", select([path]))
+
     def test_support_discovery_and_account_owners_select_real_journeys(self):
         self.assertIn("live-location", select(["apps/customer/src/features/orders/LiveDeliveryLocation.tsx"]))
         self.assertEqual(select(["backend/internal/modules/fulfillment/live_location.go"]), ("live-location",))

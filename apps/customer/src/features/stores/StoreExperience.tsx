@@ -20,6 +20,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
+import { NextOpening } from './NextOpening';
 
 const bakeryIllustration=require('../../../assets/market-illustration.png');
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -196,6 +197,7 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر خارج ساعات العمل المحددة حاليًا</Body>
+   <NextOpening instant={store.nextOpeningAt}/>
   </Stack>:null}
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack {...(wide?{flex:1}:{})} gap="md">

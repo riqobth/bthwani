@@ -13,6 +13,7 @@ import { acceptsOrders,supportsDelivery } from "../discovery/store-search";
 import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
 import {BudgetPreview} from './BudgetPreview';
 import {cashConfirmationKey} from './cash-confirmation';
+import {NextOpening} from '../stores/NextOpening';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -176,7 +177,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
-   </Stack>:store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
+   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack gap="xs">
+    <Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>
+    <NextOpening instant={store.nextOpeningAt}/>
+   </Stack>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
     !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
     requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">{cashRequired?'تأكيد الطلب يحجز المنتجات. تدفع للكابتن عند الاستلام.':'تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.'}</Body>}

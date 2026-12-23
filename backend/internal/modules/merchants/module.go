@@ -35,7 +35,7 @@ func (a Merchants) OwnsStore(ctx context.Context, subject uuid.UUID, storeID int
 
 // IsPublishedStore reports publication without exposing storage rows or missing-row errors.
 func (a Merchants) IsPublishedStore(ctx context.Context, storeID int64) (bool, error) {
-	_, err := a.queries.GetPublishedStore(ctx, storeID)
+	_, err := a.queries.GetPublishedStore(ctx, queries.GetPublishedStoreParams{ID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

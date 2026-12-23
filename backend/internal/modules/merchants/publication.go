@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -162,7 +163,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	v, err := a.queries.GetPublishedStore(r.Context(), id)
+	v, err := a.queries.GetPublishedStore(r.Context(), merchantsqueries.GetPublishedStoreParams{ID: id, IncludeNextOpening: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -179,6 +180,15 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 	var pickups *[]httpapi.PickupLocation
+	var nextOpening *time.Time
+	if v.NextOpeningAt != "" {
+		instant, err := time.Parse(time.RFC3339, v.NextOpeningAt)
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		nextOpening = &instant
+	}
 	if params.IncludePickupLocations != nil && *params.IncludePickupLocations {
 		raw, err := a.queries.PublicPickupLocations(r.Context(), id)
 		var rows []httpapi.PickupLocation
@@ -190,6 +200,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
+		NextOpeningAt:           nextOpening,
 		PickupLocations:         pickups,
 		Id:                      v.ID,
 		Name:                    v.Name,

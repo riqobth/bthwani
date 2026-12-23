@@ -148,9 +148,17 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 }
 
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
+CASE WHEN $2::boolean THEN
+ coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ ELSE '' END::text AS next_opening_at
 FROM merchants.direct_stores WHERE id = $1
 `
+
+type GetPublishedStoreParams struct {
+	ID                 int64
+	IncludeNextOpening bool
+}
 
 type GetPublishedStoreRow struct {
 	ID                      int64
@@ -169,10 +177,11 @@ type GetPublishedStoreRow struct {
 	ServiceAreas            string
 	StoreDeliveryEnabled    bool
 	PlatformDeliveryEnabled bool
+	NextOpeningAt           string
 }
 
-func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublishedStoreRow, error) {
-	row := q.db.QueryRow(ctx, getPublishedStore, id)
+func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
+	row := q.db.QueryRow(ctx, getPublishedStore, arg.ID, arg.IncludeNextOpening)
 	var i GetPublishedStoreRow
 	err := row.Scan(
 		&i.ID,
@@ -191,6 +200,7 @@ func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublished
 		&i.ServiceAreas,
 		&i.StoreDeliveryEnabled,
 		&i.PlatformDeliveryEnabled,
+		&i.NextOpeningAt,
 	)
 	return i, err
 }

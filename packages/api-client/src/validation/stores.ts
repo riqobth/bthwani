@@ -145,16 +145,22 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasPickups=Object.hasOwn(value,'pickupLocations');
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+(hasStoreDel?2:0)||!storeId(value.id)||
+ const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+(hasStoreDel?2:0)||!storeId(value.id)||
   typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
+ if(hasNextOpening&&(!value.acceptingOrders||!value.scheduleEnabled||value.openNow||
+  typeof value.nextOpeningAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value.nextOpeningAt)||
+  !Number.isFinite(Date.parse(value.nextOpeningAt))||
+  new Date(value.nextOpeningAt).toISOString()!==value.nextOpeningAt.replace('Z','.000Z')))throw new ServiceError(503);
  if(hasStoreDel&&(typeof value.storeDeliveryEnabled!=='boolean'||typeof value.platformDeliveryEnabled!=='boolean'||
   (value.deliveryEnabled&&!value.storeDeliveryEnabled&&!value.platformDeliveryEnabled)))throw new ServiceError(503);
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
  const weeklyHours=parseWeeklyHours(value.weeklyHours);
  if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
+ if(hasNextOpening&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  const serviceAreas=hasAreas?parseActiveServiceAreas(value.serviceAreas):[];
  return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
   activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
@@ -163,6 +169,7 @@ export function parsePublished(value:unknown):PublishedStore{
   storeDeliveryEnabled:hasStoreDel?value.storeDeliveryEnabled as boolean:true,
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
+  ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
 export function parseStoreAvailability(value:unknown):StoreAvailability{
