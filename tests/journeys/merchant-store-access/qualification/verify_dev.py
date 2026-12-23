@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+BATCHABLE_JOURNEYS=('notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1170,6 +1170,16 @@ try:
     return
    st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if mode=='notification-scope':
+    st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))
+    assert st==200
+    second_id=second['id']
+    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+    assert call(url,f'/operator/store-submissions/{second_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','notification-scope'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'first':f_store_id,'second':second_id},'متجر سريع']),text=True,timeout=100,check=True)
+    check('Merchant notification scope changes discard prior Store results',True)
+    return
    if mode=='customer-order-qualification':
     stage='Customer order qualification'
     foreign=register(4); unmapped=register(5)

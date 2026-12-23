@@ -101,6 +101,46 @@ async function verify() {
    await page.unroute(isTransition);
    console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
   };
+  if(process.argv[2]==='notification-scope'){
+   const page=await open('merchant',merchantLogin);
+   const {first,second}=review;
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   let release,started;
+   const hold=new Promise(resolve=>{release=resolve});
+   const nextRead=new Promise(resolve=>{started=resolve});
+   await page.route(url=>/^\/stores\/[0-9]+\/order-message-(notifications|history)$/.test(url.pathname),async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.startsWith('/stores/'+second+'/')){
+     started();await hold;return route.fulfill({json:{items:[],more:false}});
+    }
+    if(!path.startsWith('/stores/'+first+'/'))return route.continue();
+    const history=path.endsWith('-history');
+    return route.fulfill({json:{items:history?
+     [{id:1,orderId:9001,sentAt:'2026-01-01T00:00:00Z',read:false}]:
+     [{orderId:9001,latestId:1,count:1}],more:false}});
+   });
+   await page.getByRole('button',{name:'الإشعارات',exact:true}).click();
+   const unread=page.getByTestId('order-message-notifications');
+   const history=page.getByTestId('order-notification-history');
+   await unread.getByRole('button',{name:/طلب رقم 9001/}).waitFor();
+   await page.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+   await history.getByRole('button',{name:/طلب رقم 9001/}).waitFor();
+   await page.getByTestId('merchant-header-menu').getByRole('button',{name:'إغلاق',exact:true}).click();
+   await page.getByRole('button',{name:'تغيير المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'متجر نطاق آخر',exact:true}).click();
+   await page.getByRole('button',{name:'تغيير المتجر',exact:true}).getByText('متجر نطاق آخر',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'الإشعارات',exact:true}).click();
+   await nextRead;
+   assert.equal(await page.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   await page.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+   assert.equal(await history.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   release();
+   await history.getByText('لا توجد إشعارات رسائل في السجل.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   await page.close();
+   console.log('PASS Merchant notification scope hides prior Store data during delayed reads');
+   return;
+  }
   if(['order-history','order-history-with-conversation'].includes(process.argv[2])){
    const buyer=await open('customer',customer,'orders');
    const [currentId,pastId,otherId,olderId]=review;
