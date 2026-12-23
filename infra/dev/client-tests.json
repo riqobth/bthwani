@@ -3,6 +3,7 @@
     "packages/experience/src/appearance-preview.test.cjs",
     "packages/experience/src/session.test.cjs",
     "packages/api-client/src/delivery-code.test.cjs",
+    "packages/api-client/src/measurement-price.test.cjs",
     "apps/captain/src/features/delivery/mission-priority.test.cjs",
     "apps/captain/src/features/delivery/mission-directions.test.cjs",
     "apps/captain/src/features/delivery/transport-directions.test.cjs",

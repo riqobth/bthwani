@@ -3,6 +3,7 @@ import type {Session,CataloguePromotionInput,CatalogueProposal,CatalogueProposal
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,nonnegativeMinor,record,storeId,validCurrencyCode} from '../validation/primitives';
 import {normalizeGTIN} from './gtin';
+import {measuredPriceMinor} from '../measurement-price';
 
 function revision(v:unknown):v is string{return typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v)}
 function validAttributes(v:unknown){
@@ -31,9 +32,9 @@ export function validSharedCatalogueOffer(v:SharedCatalogueOfferInput){
   !Number.isSafeInteger(m.baseAmount)||Number(m.baseAmount)<=0||
   !Number.isSafeInteger(m.availableBase)||Number(m.availableBase)<0||
   !Number.isSafeInteger(m.rateMinor)||Number(m.rateMinor)<0)return false;
- const size=BigInt(Number(m.baseAmount)),available=BigInt(Number(m.availableBase)),rate=BigInt(Number(m.rateMinor));
+ const size=BigInt(Number(m.baseAmount)),available=BigInt(Number(m.availableBase));
  const suffix=m.kind==='mass'?'غ':m.kind==='volume'?'مل':'مم';
- return v.unit===`عبوة ${size} ${suffix}`&&available===BigInt(v.stockQty)*size&&rate*size===BigInt(v.priceMinor)*1000n;
+ return v.unit===`عبوة ${size} ${suffix}`&&available===BigInt(v.stockQty)*size&&measuredPriceMinor(Number(m.rateMinor),Number(m.baseAmount))===v.priceMinor;
 }
 function importJob(value:unknown):CatalogueImportJob{
  if(!record(value)||!isNonNilUuid(value.requestId)||!Array.isArray(value.commands)||

@@ -2307,6 +2307,15 @@ try:
         if preview_fixture.returncode: print("Draft coupon fixture:",preview_fixture.stderr[-2500:],flush=True)
         check("Draft coupon preview preserves ownership, eligibility, exact amounts and no writes",preview_fixture.returncode==0)
 
+        result=finish(start(migrations,254))
+        if result[0]: print("Measured price migration diagnostic:",result[2][-2500:],flush=True)
+        check("v254 shares exact measured prices with fixed pack creation",result[0]==0 and version()=="254")
+        with (SOURCE.parent/"tests/exact_measured_prices.sql").open() as fixture:
+            measured=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if measured.returncode: print("Measured price fixture:",measured.stderr[-2500:],flush=True)
+        check("Measured prices reject fractional minor units, invalid inputs and overflow",measured.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
