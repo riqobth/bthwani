@@ -69,15 +69,28 @@ print(codes[0], end='')
           await page.getByText('تعذّر التحقق من الرمز. تحقّق منه أو ابدأ الاستعادة مجددًا.', { exact: true }).waitFor();
         }
         await field.fill(code);
-        const [verified] = await Promise.all([
+        await Promise.all([
           page.waitForResponse(response => response.request().method() === 'POST' &&
             new URL(response.url()).pathname === '/self-service/recovery' && response.status() === 422),
           page.getByText('التحقق من الرمز', { exact: true }).click(),
         ]);
-        const callback = new URL((await verified.json()).redirect_browser_to);
-        assert.equal(callback.origin, origin);
-        assert.equal(callback.pathname, '/settings');
+        await page.waitForURL(url => url.origin === origin && url.pathname === '/settings');
+        const callback = new URL(page.url());
+        assert.match(callback.searchParams.get('flow'), /^[0-9a-f-]{36}$/i);
+        phase = role + ' settings form';
         await page.getByText(email, { exact: true }).waitFor();
+        phase = role + ' rejected password';
+        await page.getByLabel('كلمة المرور الجديدة', { exact: true }).fill('x');
+        await page.getByLabel('تأكيد كلمة المرور', { exact: true }).fill('x');
+        const [rejected] = await Promise.all([
+          page.waitForResponse(response => response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/self-service/settings'),
+          page.getByText('حفظ كلمة المرور', { exact: true }).click(),
+        ]);
+        assert.equal(rejected.status(), 400);
+        await page.getByText('لم يقبل مزوّد الهوية كلمة المرور. اختر كلمة مرور أقوى وحاول مجددًا.', { exact: true }).waitFor();
+        await page.getByLabel('كلمة المرور الجديدة', { exact: true }).waitFor();
+        assert.equal(await page.evaluate(async () => (await fetch('/sessions/whoami')).status), 200);
         phase = role + ' password';
         await page.getByLabel('كلمة المرور الجديدة', { exact: true }).fill(password);
         await page.getByLabel('تأكيد كلمة المرور', { exact: true }).fill(password);

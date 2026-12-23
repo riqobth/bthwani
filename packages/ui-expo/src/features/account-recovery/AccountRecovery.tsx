@@ -93,7 +93,24 @@ export function AccountRecovery(){
   writing.current=true;setBusy(true);setMessage('');
   let uncertain=false;
   try{await client.recoveryPassword(settings,password)}
-  catch{uncertain=true}
+  catch(error){
+   if(error instanceof ServiceError&&error.status===400){
+    // A rejected form can carry a new CSRF token. Rebind only to the same
+    // verified identity before allowing the person to correct the password.
+    try{
+     const refreshed=await client.recoverySettings(settings.id,settings.identityId);
+     setSettings(refreshed);
+     setMessage('لم يقبل مزوّد الهوية كلمة المرور. اختر كلمة مرور أقوى وحاول مجددًا.');
+    }catch{
+     setSettings(undefined);
+     setMessage('انتهت جلسة الاستعادة أو تغيّر الحساب. ابدأ الاستعادة مجددًا.');
+    }finally{
+     setPassword('');setConfirm('');writing.current=false;setBusy(false);
+    }
+    return;
+   }
+   uncertain=true;
+  }
   const pending={identityId:settings.identityId,uncertain};
   setPendingLogout(pending);setSettings(undefined);setPassword('');setConfirm('');
   try{await finishLogout(pending)}

@@ -70,6 +70,14 @@ test('invalid or missing CSRF and uncertain writes never trigger a retry',async(
   assert.equal(calls,1);
  }finally{global.fetch=original}
 });
+test('refreshing a rejected settings form cannot switch the recovered identity',async()=>{
+ try{
+  global.fetch=async()=>Response.json(settings('33333333-3333-4333-8333-333333333333'));
+  await assert.rejects(browser().recoverySettings(id,identity),failure(503));
+  global.fetch=async()=>Response.json(settings());
+  assert.equal((await browser().recoverySettings(id,identity)).identityId,identity);
+ }finally{global.fetch=original}
+});
 test('recovery settings binding is one-time, expires and rejects another flow',()=>{
  const {rememberRecoveryFlow,consumeRecoveryFlow}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/recovery-binding.js'));
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};

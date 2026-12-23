@@ -88,11 +88,14 @@ export function accountRecoveryOperations(context:ClientContext){
    if(r.ok||r.status===400)throw new ServiceError(400);
    throw new ServiceError(r.status);
   }),
-  recoverySettings:(id:string)=>bounded(async signal=>{
+  recoverySettings:(id:string,expectedIdentityId?:string)=>bounded(async signal=>{
    browser();validId(id);
+   if(expectedIdentityId!==undefined&&!uuid.test(expectedIdentityId))throw new ServiceError(400);
    const r=await request('/self-service/settings/flows?id='+encodeURIComponent(id),signal);
    if(!r.ok)throw new ServiceError(r.status);
-   return settingsFlow(await r.json(),id);
+   const settings=settingsFlow(await r.json(),id);
+   if(expectedIdentityId!==undefined&&settings.identityId!==expectedIdentityId)throw new ServiceError(503);
+   return settings;
   }),
   recoveryPassword:(flow:RecoverySettings,password:string)=>bounded(async signal=>{
    browser();validId(flow.id);
