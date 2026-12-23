@@ -78,6 +78,33 @@ const assert=require('node:assert/strict');
   if(fixture){await serveFixtureRole(customer,origin('customer'),'customer');await coverage.start(customer,'customer',origin('customer'));}
   await customer.goto(origin('customer'));
   await customer.getByText(title,{exact:true}).waitFor();
+  const foreground=async page=>page.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+   document.dispatchEvent(new Event('visibilitychange'));
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+   document.dispatchEvent(new Event('visibilitychange'));
+   delete document.visibilityState;
+  });
+  const featuredRoute=url=>url.pathname==='/public/marketing/campaigns';
+  let releaseOld,startedOld,finishedOld,featuredReads=0;
+  const oldStarted=new Promise(resolve=>{startedOld=resolve});
+  const oldFinished=new Promise(resolve=>{finishedOld=resolve});
+  const holdOld=new Promise(resolve=>{releaseOld=resolve});
+  await customer.route(featuredRoute,async route=>{
+   if(featuredReads++!==0){await route.fulfill({status:503});return}
+   const response=await route.fetch();startedOld();
+   await holdOld;await route.fulfill({response});finishedOld();
+  });
+  await foreground(customer);
+  await oldStarted;
+  await foreground(customer);
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor({state:'detached',timeout:5000});
+  releaseOld();await oldFinished;
+  await customer.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await customer.getByTestId('marketing-campaign-'+campaign.id).count(),0,'late feed must stay hidden');
+  await customer.unroute(featuredRoute);
+  await foreground(customer);
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
   await customer.getByRole('button',{name:'جميع العروض المروّجة',exact:true}).click();
   await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
   const pageRoute=url=>url.pathname==='/public/marketing/campaigns/page';
@@ -123,6 +150,13 @@ const assert=require('node:assert/strict');
   await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).waitFor();
   await campaignCard.getByRole('button',{name:'زيارة المتجر'}).click();
   await customer.getByText(title,{exact:true}).waitFor();
+  const storeRoute=url=>url.pathname==='/public/stores/'+store.id+'/marketing/campaigns';
+  await customer.route(storeRoute,route=>route.fulfill({status:503}));
+  await foreground(customer);
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor({state:'detached',timeout:5000});
+  await customer.unroute(storeRoute);
+  await foreground(customer);
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
   await openOperatorSection(operator,'نتائج التسويق');
   await operator.getByText(/لا تثبت النتائج/).waitFor();
   const card=merchant.getByTestId('merchant-campaign-'+campaign.id);

@@ -1,20 +1,15 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {router} from 'expo-router';
+import {usePublicCampaignFeed} from './usePublicCampaignFeed';
 
 type Client=ReturnType<typeof productClient>;
 export function useFeaturedCampaigns(api:Client,refresh:number){
- const [rows,setRows]=useState<FeaturedMarketingCampaign[]>([]);
- useEffect(()=>{
-  void refresh;
-  let active=true;setRows([]);
-  void api.featuredCampaigns().then(v=>{if(active)setRows(v)},()=>{if(active)setRows([])});
-  return ()=>{active=false};
- },[api,refresh]);
- return rows;
+ const read=useCallback(()=>api.featuredCampaigns(),[api]);
+ return usePublicCampaignFeed(read,refresh);
 }
 
 function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number)=>void}){
@@ -123,11 +118,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
 }
 
 export function StoreMarketingCampaigns({api,storeId}:{api:Client;storeId:number}){
- const [read,setRead]=useState<{id:number;rows:FeaturedMarketingCampaign[]}>();
- useEffect(()=>{
-  let active=true;
-  void api.publicStoreCampaigns(storeId).then(rows=>{if(active)setRead({id:storeId,rows})},()=>{if(active)setRead({id:storeId,rows:[]})});
-  return ()=>{active=false};
- },[api,storeId]);
- return <MarketingCampaigns api={api} rows={read?.id===storeId?read.rows:[]} marketplace={false}/>;
+ const read=useCallback(()=>api.publicStoreCampaigns(storeId),[api,storeId]);
+ const rows=usePublicCampaignFeed(read);
+ return <MarketingCampaigns api={api} rows={rows} marketplace={false}/>;
 }
