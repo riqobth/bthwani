@@ -27,13 +27,13 @@ import { NextOpening } from './NextOpening';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
- api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({initialQuery,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
+ initialQuery?:string;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
- const [query,setQuery]=useState('');
+ const [query,setQuery]=useState(initialQuery??'');
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
  const [categoriesOpen,setCategoriesOpen]=useState(false);

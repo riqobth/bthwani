@@ -1,3 +1,4 @@
+import {MarketplaceBarcode} from './MarketplaceBarcode';
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
@@ -53,7 +54,7 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
 export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
- onQuery:(value:string)=>void;onOpen:(id:number)=>void;
+ onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
@@ -104,6 +105,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
     <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={onToggleFilters}>تصفية</Button>
    </Row>
   </Stack>
+  <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>
   {!browseOnly&&categories.length>0?<Stack gap="sm">
    <SectionTitle>الأقسام</SectionTitle>
    <Row gap="sm" flexWrap="wrap">

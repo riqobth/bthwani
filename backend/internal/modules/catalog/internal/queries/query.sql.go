@@ -439,6 +439,22 @@ func (q *Queries) ManageProductCategory(ctx context.Context, arg ManageProductCa
 	return result, err
 }
 
+const marketplaceBarcodeOffers = `-- name: MarketplaceBarcodeOffers :one
+SELECT catalog.marketplace_barcode_offers($1::text,$2::bigint)::jsonb AS catalogue
+`
+
+type MarketplaceBarcodeOffersParams struct {
+	Code    string
+	AfterID int64
+}
+
+func (q *Queries) MarketplaceBarcodeOffers(ctx context.Context, arg MarketplaceBarcodeOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplaceBarcodeOffers, arg.Code, arg.AfterID)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const operatorCatalogueProposalPage = `-- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page($1::uuid,NULL::bigint,$2::bigint,$3::boolean)::jsonb AS result
 `

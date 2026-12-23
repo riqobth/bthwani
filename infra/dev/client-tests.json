@@ -52,7 +52,8 @@
     "packages/ui-expo/src/date-time/format.test.cjs",
     "apps/customer/src/features/orders/order-guidance.test.cjs",
     "apps/customer/src/features/orders/order-page-search.test.cjs",
-    "apps/customer/src/features/support/support-page-search.test.cjs"
+    "apps/customer/src/features/support/support-page-search.test.cjs",
+    "packages/api-client/src/gtin.test.cjs"
   ],
   "theme": [
     "packages/brand/src/fonts.test.cjs",

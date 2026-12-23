@@ -20,7 +20,22 @@ async function run(){
   assert.equal(await page.getByTestId(/^market-offer-/).count(),1);
   await field.fill('00000000000024');
   await page.getByTestId('market-offer-'+itemId).waitFor({state:'hidden'});
-  console.log('Published barcode search passed with Arabic digits and unmatched code');
+  await page.goto(origin+'/');
+  const barcode=page.getByLabel('باركود المنتج',{exact:true});
+  await barcode.fill('٠٠٠٠٠٠٠٠٠٠٠٠١٧');
+  const search=page.getByRole('button',{name:'البحث عن عروض الباركود',exact:true});
+  await page.route('**/public/marketplace-items?**',route=>route.fulfill({status:503,body:'{}'}));
+  await search.click();
+  await page.getByText('تعذر البحث عن العروض.',{exact:true}).waitFor();
+  await page.unroute('**/public/marketplace-items?**');
+  await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  const open=page.getByRole('button',{name:'فتح المتجر',exact:true}).first();
+  await open.waitFor();
+  await open.click();
+  const storeSearch=page.getByLabel('البحث في منتجات المتجر',{exact:true});
+  await storeSearch.waitFor();
+  assert.equal(await storeSearch.inputValue(),'00000000000017');
+  console.log('Published barcode search and marketplace retry/navigation passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

@@ -4138,3 +4138,19 @@ test('draft coupon preview uses the private owner endpoint and rejects invalid s
   assert.deepEqual(await requests[0].json(),{coupon,subtotalMinor:1000,currency:'YER'});
  }finally{global.fetch=originalFetch}
 });
+
+test('marketplace barcode pages validate the code and ordered public offers',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  const api=client('browser'),requests=fixture([row,{...row,id:12,storeId:8}]);
+  assert.deepEqual((await api.marketplaceBarcode('00000000000017',10)).map(x=>x.storeId),[7,8]);
+  assert.equal(new URL(requests[0].url).searchParams.get('gtin'),'00000000000017');
+  assert.equal(new URL(requests[0].url).searchParams.get('afterId'),'10');
+  await assert.rejects(api.marketplaceBarcode('00000000000018'),rejected(400));
+  await assert.rejects(api.marketplaceBarcode('00000000000017',-1),rejected(400));
+  for(const rows of [[row],[{...row,id:12},{...row,id:12}],Array.from({length:25},(_,i)=>({...row,id:i+12}))]){
+   fixture(rows);await assert.rejects(api.marketplaceBarcode('00000000000017',11),rejected(503));
+  }
+  fixture([]);assert.deepEqual(await api.marketplaceBarcode('00000000000017'),[]);
+ }finally{global.fetch=originalFetch}
+});

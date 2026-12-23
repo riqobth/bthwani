@@ -28,7 +28,7 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 
 export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string}>();
  const shop=id??legacyShop;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
@@ -288,7 +288,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
- function openStore(id:number){setReviewFlow(undefined);openCanonicalStore(id)}
+ function openStore(id:number,gtin?:string){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin}})}else openCanonicalStore(id)}
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -401,7 +401,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    <StoreExperience initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart} locked={!draftReady||!canCheckout||missingCart} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;

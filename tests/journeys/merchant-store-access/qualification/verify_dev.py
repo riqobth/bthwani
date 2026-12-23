@@ -474,6 +474,14 @@ try:
     st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
     check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
     check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
+    market_path='/public/marketplace-items'
+    check('marketplace barcode rejects invalid checksum',call(url,market_path+'?gtin=00000000000018')[0]==400)
+    check('marketplace barcode rejects duplicate query',call(url,market_path+'?gtin=00000000000017&gtin=00000000000017')[0]==400)
+    check('marketplace barcode rejects negative cursor',call(url,market_path+'?gtin=00000000000017&afterId=-1')[0]==400)
+    st,market_rows=call(url,market_path+'?gtin=00000000000017')
+    check('marketplace barcode returns eligible published offer',st==200 and any(row['id']==item1['id'] and row['storeId']==pub_id for row in market_rows))
+    check('marketplace barcode cursor excludes prior offer',all(row['id']>item1['id'] for row in call(url,market_path+'?gtin=00000000000017&afterId='+str(item1['id']))[1]))
+
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
             input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
@@ -3722,6 +3730,10 @@ try:
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':
    stage='focused public barcode discovery'
+   with (P/'database/tests/marketplace_consent.sql').open() as fixture:
+    result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+   if result.returncode:print('Barcode SQL fixture:',result.stderr,flush=True)
+   check('barcode marketplace consent SQL fixture',result.returncode==0)
    qualify_public_gtin(d,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)

@@ -13,3 +13,13 @@ the checkpoint failure case and the corrected behavior was verified in Chrome.
 The first browser attempts needed a fresh build and a corrected fixture price.
 Native device acceptance remains unverified. The proposal covers the current
 Store cart and merchandise prices. Delivery fees and discounts are excluded.
+
+## Marketplace barcode discovery
+
+- [x] Implement consent-scoped public barcode projection and bounded contract.
+- [x] Add Customer search, pagination, retry and Store navigation.
+- [x] Validate client input and response ordering.
+- [x] Verify SQL consent withdrawal, HTTP validation and cursor behavior, and
+  Chrome retry and Store navigation. Focused qualification passed 106 checks.
+- [x] Run live and fast checks and the Customer Web build. Live took 27 seconds
+  and fast took 7 seconds. The mobile device journey remains unverified.

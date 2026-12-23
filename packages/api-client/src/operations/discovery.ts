@@ -11,6 +11,7 @@ UpdateCityInput,
 UpdateCustomerAddressInput,
 UpdateServiceAreaInput,
 } from "../contracts";
+import {canonicalGtin} from "../validation/gtin";
 import { ServiceError } from "../service-error";
 import { parseOffer } from "../validation/catalog";
 import {
@@ -62,6 +63,15 @@ export function discoveryOperations(context: ClientContext) {
       if(!v||v.orderId!==id||!storeId(v.storeId)||(v.score!==null&&(!Number.isInteger(v.score)||v.score<1||v.score>5))||
        (score!==undefined&&v.score!==score))throw new ServiceError(503);
       return v;
+    }),
+    marketplaceBarcode: (gtin:string,afterId=0) => bounded(async(signal)=>{
+      if(canonicalGtin(gtin)!==gtin||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
+      const r=await api.GET('/public/marketplace-items',{signal,params:{query:{gtin,afterId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some((offer,index)=>offer.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      return offers;
     }),
     marketplace: () =>
       bounded(async (signal) => {

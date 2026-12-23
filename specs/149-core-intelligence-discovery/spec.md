@@ -80,3 +80,11 @@ remove a line with zero, or discard the proposal. Applying changes only the
 local cart after checking that its reviewed terms and quantities still match.
 Checkout remains a separate confirmation and revalidates availability and price.
 Delivery fees and discounts remain outside this budget.
+
+## Marketplace barcode discovery
+
+Customers can search participating Stores by an exact validated GTIN, compare
+current sale units and prices, and open the corresponding Store with the
+barcode prefilled. Search reads only published, saleable offers from Stores
+with explicit marketplace consent. Direct-only Stores remain accessible by
+their existing links. No cart or order is changed.

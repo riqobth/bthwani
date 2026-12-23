@@ -144,3 +144,5 @@ export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, Inspec
 export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./operations/partial-inspected-wallet-refund";
 
 export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
+
+export {canonicalGtin} from "./validation/gtin";

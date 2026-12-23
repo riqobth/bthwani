@@ -161,3 +161,6 @@ SELECT catalog.suggest_product_categories(sqlc.arg(subject)::uuid,sqlc.arg(targe
 
 -- name: PublicCatalogueLookup :one
 SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS catalogue;
+
+-- name: MarketplaceBarcodeOffers :one
+SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
