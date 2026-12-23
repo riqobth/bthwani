@@ -32,9 +32,35 @@ parseStoreSubmission,
 parseStoreSubmissions,
 sameWeeklyHours,
 } from "../validation/stores";
+function parseMarketplaceConsent(value: unknown): components["schemas"]["MarketplaceConsent"] {
+  if (!value || typeof value !== "object") throw new ServiceError(502);
+  const row = value as Record<string, unknown>;
+  if ((row.allowed !== null && typeof row.allowed !== "boolean") ||
+      typeof row.revision !== "string" ||
+      !/^[1-9][0-9]*$/.test(row.revision)) throw new ServiceError(502);
+  return { allowed: row.allowed as boolean | null, revision: row.revision };
+}
 export function storesOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    marketplaceConsent: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/marketplace-consent", {
+          signal, headers: writeHeaders(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMarketplaceConsent(r.data);
+      }),
+    setMarketplaceConsent: (s: Session, id: number, body: { allowed: boolean; revision: string }) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !/^[1-9][0-9]*$/.test(body.revision)) throw new ServiceError(400);
+        const r = await api.PUT("/stores/{id}/marketplace-consent", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMarketplaceConsent(r.data);
+      }),
     profile: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);
@@ -316,7 +342,6 @@ export function storesOperations(context: ClientContext) {
         if (
           !storeId(id) ||
           (body.decision !== "publish" &&
-            body.decision !== "publish_direct" &&
             body.decision !== "return_to_draft") ||
           typeof body.revision !== "string" ||
           !/^[1-9][0-9]{0,18}$/.test(body.revision) ||

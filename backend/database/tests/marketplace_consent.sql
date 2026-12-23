@@ -1,0 +1,42 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts=on;
+INSERT INTO identity.people(id) VALUES (8991),(8992),(8993);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('89910000-0000-4000-8000-000000000001',8991),
+ ('89920000-0000-4000-8000-000000000001',8992),
+ ('89930000-0000-4000-8000-000000000001',8993);
+INSERT INTO operators.operators(id,person_id,state) VALUES (8991,8991,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (8992,8992,'active');
+SET LOCAL ROLE scope_runtime;
+DO $$
+DECLARE
+ op uuid:='89910000-0000-4000-8000-000000000001';
+ owner uuid:='89920000-0000-4000-8000-000000000001';
+ other uuid:='89930000-0000-4000-8000-000000000001';
+ city bigint; area bigint; store bigint;
+BEGIN
+ ASSERT NOT has_table_privilege('scope_runtime','merchants.store_drafts','SELECT,INSERT,UPDATE,DELETE');
+ city:=geography.create_city(op,'YE','مدينة الموافقة');
+ area:=geography.create_service_area(op,city,'منطقة الموافقة');
+ store:=merchants.create_draft(owner,'89920000-0000-4000-8000-000000000002','متجر الموافقة');
+ ASSERT merchants.set_marketplace_consent(other,store,1,true)=0;
+ ASSERT merchants.set_marketplace_consent(owner,store,1,true)=2;
+ ASSERT NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT merchants.save_draft(owner,store,1,'متجر الموافقة','عدن','شارع 1','بقالة','submitted')=2;
+ ASSERT merchants.review_submission(op,store,2,'publish','مراجعة')=3;
+ ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT merchants.save_pickup_branch(owner,store,'89920000-0000-4000-8000-000000000003',0,'فرع','شارع 2',area,true,true)->>'id' = '89920000-0000-4000-8000-000000000003';
+ ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
+ ASSERT merchants.set_marketplace_consent(owner,store,2,false)=3;
+ ASSERT merchants.set_marketplace_consent(owner,store,2,false)=3;
+ ASSERT merchants.set_marketplace_consent(owner,store,1,true)=-1;
+ ASSERT NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT EXISTS(SELECT FROM merchants.direct_stores WHERE id=store);
+ ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
+ ASSERT merchants.review_submission(op,store,3,'publish_direct','')=-1;
+ ASSERT merchants.set_marketplace_consent(owner,store,3,true)=4;
+ ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+END;
+$$;
+ROLLBACK;

@@ -50,7 +50,7 @@ export function StoreReviewQueue({
 
   async function submitDecision(
     store: StoreSubmission,
-    decision: 'publish' | 'publish_direct' | 'return_to_draft',
+    decision: 'publish' | 'return_to_draft',
     reviewNote: string,
   ): Promise<boolean> {
     setBusyId(store.id);
@@ -67,9 +67,7 @@ export function StoreReviewQueue({
         text:
           decision === 'publish'
             ? `تم اعتماد ونشر المتجر رقم ${store.id}.`
-            : decision === 'publish_direct'
-              ? `تم نشر المتجر رقم ${store.id} بالرابط فقط.`
-              : `تمت إعادة المتجر رقم ${store.id} إلى المسودة.`,
+            : `تمت إعادة المتجر رقم ${store.id} إلى المسودة.`,
       });
       return true;
     } catch (err) {
@@ -171,13 +169,6 @@ export function StoreReviewQueue({
             onClick={() => void submitDecision(record, 'publish', '')}
           >
             اعتماد ونشر
-          </Button>
-          <Button
-            size="small"
-            disabled={busyId !== null}
-            onClick={() => void submitDecision(record, 'publish_direct', '')}
-          >
-            نشر بالرابط فقط
           </Button>
           <Button size="small" disabled={busyId!==null} onClick={()=>setAppearanceTarget(record.id)}>
             مراجعة المظهر

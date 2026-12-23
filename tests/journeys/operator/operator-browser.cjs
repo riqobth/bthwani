@@ -639,9 +639,9 @@ async function verify() {
   await publishRow.waitFor({ state: 'detached' });
   if(directStoreName){
    const directRow=page.locator('tr',{hasText:directStoreName});
-   await directRow.getByRole('button',{name:'نشر بالرابط فقط',exact:true}).click();
+   await directRow.getByRole('button',{name:'اعتماد ونشر',exact:true}).click();
    await directRow.waitFor({state:'detached'});
-   await page.getByText(/تم نشر المتجر رقم [0-9]+ بالرابط فقط/).waitFor();
+   await page.getByText(/تم اعتماد ونشر المتجر رقم [0-9]+/).waitFor();
   }
 
 

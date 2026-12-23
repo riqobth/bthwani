@@ -38,12 +38,12 @@ def main() -> int:
         h.check("conflicting draft replay returns 409", h.call("/stores", "POST", {"requestId": req_id, "name": "اسم مختلف"}, merch.headers)[0] == 409)
         h.check("other merchant cannot read draft", h.call(f"/stores/{store_id}", headers=other.headers)[0] == 404)
 
-        h.stage = "submit and operator direct-only publish"
+        h.stage = "submit and publish without marketplace consent"
         draft_payload = {"name": "متجر مستقل", "city": "عدن", "address": "شارع المعلا", "activity": "بقالة", "stage": "submitted", "revision": "1"}
         st, submitted = h.call(f"/stores/{store_id}/draft", "PUT", draft_payload, merch.headers)
         h.check("draft submitted", st == 200 and isinstance(submitted, dict))
         decision_path = f"/operator/store-submissions/{store_id}/decision"
-        decision = {"decision": "publish_direct", "revision": "2", "note": ""}
+        decision = {"decision": "publish", "revision": "2", "note": ""}
         h.check("merchant cannot self-publish", h.call(decision_path, "POST", decision, merch.headers)[0] == 403)
         st, _ = h.call(decision_path, "POST", decision, op.headers)
         h.check("operator publishes direct-link store", st == 200)

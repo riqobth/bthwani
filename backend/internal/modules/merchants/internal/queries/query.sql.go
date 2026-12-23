@@ -78,6 +78,28 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	return i, err
 }
 
+const getMarketplaceConsent = `-- name: GetMarketplaceConsent :one
+SELECT marketplace_consent,consent_revision
+FROM merchants.owner_marketplace_consent WHERE provider_subject=$1 AND store_id=$2
+`
+
+type GetMarketplaceConsentParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type GetMarketplaceConsentRow struct {
+	MarketplaceConsent pgtype.Bool
+	ConsentRevision    int64
+}
+
+func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceConsentParams) (GetMarketplaceConsentRow, error) {
+	row := q.db.QueryRow(ctx, getMarketplaceConsent, arg.ProviderSubject, arg.StoreID)
+	var i GetMarketplaceConsentRow
+	err := row.Scan(&i.MarketplaceConsent, &i.ConsentRevision)
+	return i, err
+}
+
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
@@ -519,6 +541,30 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 	var branch []byte
 	err := row.Scan(&branch)
 	return branch, err
+}
+
+const setMarketplaceConsent = `-- name: SetMarketplaceConsent :one
+SELECT merchants.set_marketplace_consent($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean)::bigint AS revision
+`
+
+type SetMarketplaceConsentParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Allowed  bool
+}
+
+func (q *Queries) SetMarketplaceConsent(ctx context.Context, arg SetMarketplaceConsentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setMarketplaceConsent,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Allowed,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setStoreAvailability = `-- name: SetStoreAvailability :one

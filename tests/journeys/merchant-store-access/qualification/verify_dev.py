@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -908,7 +908,43 @@ try:
    check('focused store draft created',st==200)
    f_store_id=f_draft['id']
    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
-   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
+   if mode!='marketplace-consent':
+    consent=call(url,f'/stores/{f_store_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))
+    check('synthetic Merchant explicitly consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
+   if mode=='marketplace-consent':
+    stage='marketplace consent ownership and direct access'
+    with (P/'database/tests/marketplace_consent.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Marketplace SQL fixture:',result.stderr,flush=True)
+    check('marketplace SQL owner and direct pickup invariants',result.returncode==0)
+    endpoint=f'/stores/{f_store_id}/marketplace-consent'
+    initial=get(endpoint,a[1])
+    check('historical and new consent start unknown',initial[0]==200 and initial[1]['allowed'] is None)
+    check('unconsented store is direct only',get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    command={'allowed':True,'revision':initial[1]['revision']}
+    check('consent is scoped to owner',get(endpoint,b[1])[0]==404 and call(url,endpoint,'PUT',command,token(b[1]))[0]==404)
+    status,allowed=call(url,endpoint,'PUT',command,token(a[1]))
+    check('owner consent publishes discovery',status==200 and allowed['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    check('lost response replay is idempotent',call(url,endpoint,'PUT',command,token(a[1]))==(200,allowed))
+    revoke={'allowed':False,'revision':allowed['revision']}
+    status,revoked=call(url,endpoint,'PUT',revoke,token(a[1]))
+    check('withdrawal preserves direct store and removes discovery',status==200 and not revoked['allowed'] and get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('stale opposite intent rejected',call(url,endpoint,'PUT',command,token(a[1]))[0]==409)
+    check('separate direct-only publication is rejected',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish_direct','revision':'3','note':''},token(c[1]))[0]==400)
+    status,again=call(url,endpoint,'PUT',{'allowed':True,'revision':revoked['revision']},token(a[1]))
+    check('one consent restores market discovery',status==200 and again['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
+     assert st==200
+     second_id=second['id']
+     assert call(url,f'/stores/{second_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert get(f'/public/stores/{second_id}')[0]==404
+     sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id]),text=True,timeout=120,check=True)
+     check('Merchant visibility and Customer direct access browsers',True)
+    return
    if mode=='draft-restore':
     guest=register(4)
     sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
@@ -1023,7 +1059,10 @@ try:
      check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
       get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
      check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
-     sql(f'UPDATE merchants.store_drafts SET marketplace_eligible=false WHERE store_id={f_store_id}')
+     consent_path=f'/stores/{f_store_id}/marketplace-consent'
+     consent=get(consent_path,a[1])[1]
+     check('owner withdraws marketplace visibility',call(url,consent_path,'PUT',
+      {'allowed':False,'revision':consent['revision']},token(a[1]))[0]==200)
      check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
       get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
      sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
@@ -3336,6 +3375,8 @@ try:
   pub_win=next(r[1] for r in pub_results if r[0]==200)
   check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
+  consent=call(url,f'/stores/{pub_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(d[1]))
+  check('merchant consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
   expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
@@ -3913,15 +3954,15 @@ try:
    sid=direct_store['id']
    st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant submits one Store for direct-only admission',st==200)
-   decision={'decision':'publish_direct','revision':'2','note':''}
+   decision={'decision':'publish','revision':'2','note':''}
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
-   check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
+   check('publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    if 'support' not in sharded_journeys:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
-   check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
+   check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'return_to_draft','note':'إرجاع'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
    st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
    check('direct link reads the original Store catalogue',st==200 and any(x['id']==direct_offer['id'] for x in get(f'/public/stores/{sid}/items')[1]))
    direct_funds=get('/wallet',a[1])

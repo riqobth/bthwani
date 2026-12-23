@@ -40,7 +40,7 @@ async function run(){
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
   const sub=submissions.find(v=>v.id===store.id);
   assert.ok(sub,'submitted store');
-  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
+  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish',note:''});
   await coverage.checkpoint(m);await m.reload();
   await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();

@@ -1,0 +1,44 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {launchBrowser}=require('../../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../../_shared/fixture-role-bundle.cjs');
+const {openOperatorSection}=require('../../_shared/operator-navigation.cjs');
+const {openMerchantSettings}=require('../../_shared/merchant-navigation.cjs');
+const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
+(async()=>{
+ const [url,merchantLogin,id,name,operatorLogin,secondId]=JSON.parse(fs.readFileSync(0,'utf8'));
+ const browser=await launchBrowser(),coverage=new BrowserCoverage();
+ try{
+  const merchant=await browser.newPage({viewport:{width:1100,height:850}});
+  await serveFixtureRole(merchant,url,'merchant');await coverage.start(merchant,'merchant',url);
+  await merchant.goto(url);await merchant.getByLabel('البريد الإلكتروني',{exact:true}).fill(merchantLogin[0]);
+  await merchant.getByLabel('كلمة المرور',{exact:true}).fill(merchantLogin[1]);
+  await merchant.getByText('دخول',{exact:true}).click();
+  await openMerchantSettings(merchant,'بيانات المتجر',name);
+  const endpoint=url+'/stores/'+id+'/marketplace-consent';
+  const response=()=>merchant.waitForResponse(r=>r.url()===endpoint&&r.request().method()==='PUT');
+  const toggle=merchant.getByRole('switch',{name:'إظهار متجري في سوق بثواني',exact:true});
+  await toggle.waitFor();
+  let pending=response();await toggle.click();assert.equal((await pending).status(),200);
+  let rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(!rows.some(x=>x.id===id));
+  assert.equal((await merchant.request.get(url+'/public/stores/'+id)).status(),200);
+  const customer=await browser.newPage({viewport:{width:390,height:844}});
+  await serveFixtureRole(customer,url,'customer');await coverage.start(customer,'customer',url);
+  await customer.goto(`${url}/store/${id}`);
+  await customer.getByText(name,{exact:true}).first().waitFor();
+  await customer.getByText('المنتجات المتاحة',{exact:true}).waitFor();
+  pending=response();await toggle.click();assert.equal((await pending).status(),200);
+  rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(rows.some(x=>x.id===id));
+  const operator=await browser.newPage({viewport:{width:1200,height:850}});
+  await serveFixtureRole(operator,url,'operator');await coverage.start(operator,'operator',url);
+  await operator.goto(url);await operator.getByLabel('البريد الإلكتروني',{exact:true}).fill(operatorLogin[0]);
+  await operator.getByLabel('كلمة المرور',{exact:true}).fill(operatorLogin[1]);
+  await operator.getByText('دخول',{exact:true}).click();
+  await openOperatorSection(operator,'اعتماد المتاجر');
+  const row=operator.getByRole('row').filter({has:operator.getByText('متجر مراجعة السوق',{exact:true})});
+  await row.getByRole('button',{name:'اعتماد ونشر',exact:true}).click();
+  await row.waitFor({state:'detached'});
+  rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(rows.some(x=>x.id===secondId));
+  console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

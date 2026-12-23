@@ -84,3 +84,11 @@ SELECT merchants.change_appearance(sqlc.arg(subject)::uuid,sqlc.arg(target)::big
 
 -- name: PublicStoreAppearance :one
 SELECT merchants.public_appearance(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: GetMarketplaceConsent :one
+SELECT marketplace_consent,consent_revision
+FROM merchants.owner_marketplace_consent WHERE provider_subject=$1 AND store_id=$2;
+
+-- name: SetMarketplaceConsent :one
+SELECT merchants.set_marketplace_consent(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(allowed)::boolean)::bigint AS revision;
