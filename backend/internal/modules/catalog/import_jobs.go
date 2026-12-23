@@ -54,12 +54,12 @@ func (a Catalog) catalogueImport(w http.ResponseWriter, r *http.Request, store i
 				return
 			}
 		} else {
-			index, valid := httpapi.ParseStrictInt64(body["index"], 0, 100)
+			index, valid := httpapi.ParseStrictInt32(body["index"], 0, 100)
 			if !valid {
 				httpapi.WriteError(w, 400)
 				return
 			}
-			params.Expected = pgtype.Int4{Int32: int32(index), Valid: true}
+			params.Expected = pgtype.Int4{Int32: index, Valid: true}
 		}
 	}
 	data, err := a.queries.CatalogueImportJob(r.Context(), params)
