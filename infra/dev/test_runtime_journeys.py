@@ -260,6 +260,15 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(select([change]), ("store-appearance",))
 
+    def test_marketplace_visibility_selects_its_runtime_journey(self):
+        for change in ("apps/merchant/src/features/stores/MarketplaceConsentPanel.tsx",
+                       "backend/internal/modules/merchants/marketplace_consent.go",
+                       "backend/database/migrations/00240_marketplace_consent.sql",
+                       "backend/database/tests/marketplace_consent.sql",
+                       "tests/journeys/merchant-store-access/qualification/marketplace-consent-browser.cjs"):
+            with self.subTest(change=change):
+                self.assertEqual(select([change]), ("marketplace-consent",))
+
     def test_support_discovery_and_account_owners_select_real_journeys(self):
         self.assertIn("live-location", select(["apps/customer/src/features/orders/LiveDeliveryLocation.tsx"]))
         self.assertEqual(select(["backend/internal/modules/fulfillment/live_location.go"]), ("live-location",))
@@ -280,7 +289,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
 
     def test_account_recovery_owners_select_recovery(self):
