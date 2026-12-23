@@ -34,6 +34,8 @@ function parseBanner(value: unknown): MerchandisingBanner {
     !Number.isInteger(r.sortOrder) ||
     r.sortOrder < 0 ||
     r.sortOrder > 10000 ||
+    (r.startsAt!==undefined && r.startsAt!==null && (typeof r.startsAt!=="string" || !Number.isFinite(Date.parse(r.startsAt)))) ||
+    (r.endsAt!==undefined && r.endsAt!==null && (typeof r.endsAt!=="string" || !Number.isFinite(Date.parse(r.endsAt)))) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
   ) {
@@ -88,6 +90,19 @@ export function contentOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseBanner);
+      }),
+    scheduleOperatorBanner: (s: Session, id: number, body: {revision:number;startsAt:string|null;endsAt:string|null}) =>
+      bounded(async (signal): Promise<MerchandisingBanner> => {
+        const validTime=(value:string|null)=>value===null || (typeof value==="string" && Number.isFinite(Date.parse(value)));
+        if (!storeId(id) || !storeId(body.revision) || !validTime(body.startsAt) || !validTime(body.endsAt) ||
+            (body.startsAt!==null && body.endsAt!==null && Date.parse(body.startsAt)>=Date.parse(body.endsAt))) throw new ServiceError(400);
+        const r=await api.PATCH("/operator/content/banners/{id}/schedule", {
+          signal, headers:headers(s), params:{path:{id}}, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt=parseBanner(r.data);
+        if(receipt.id!==id) throw new ServiceError(503);
+        return receipt;
       }),
     createOperatorBanner: (s: Session, body: CreateMerchandisingBannerInput) =>
       bounded(async (signal): Promise<MerchandisingBanner> => {

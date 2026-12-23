@@ -86,6 +86,9 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   const editRouteKind = Form.useWatch('routeKind', editForm);
   const [rows, setRows] = useState<MerchandisingBanner[]>([]);
   const [filterStatus, setFilterStatus] = useState<'all' | BannerStatus>('all');
+  const [scheduling,setScheduling]=useState<MerchandisingBanner|null>(null);
+  const [windowStart,setWindowStart]=useState('');
+  const [windowEnd,setWindowEnd]=useState('');
   const [editing, setEditing] = useState<MerchandisingBanner | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -174,6 +177,41 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     } finally {
       setSaving(false);
     }
+  }
+
+  function openSchedule(banner:MerchandisingBanner){
+    const input=(value:string|null|undefined)=>value?new Date(value).toISOString().slice(0,19):'';
+    setWindowStart(input(banner.startsAt));
+    setWindowEnd(input(banner.endsAt));
+    setScheduling(banner);
+    setError('');setNotice('');
+  }
+
+  async function saveSchedule(){
+    if(!scheduling||saving)return;
+    const instant=(value:string,original:string|null|undefined)=>{
+      if(!value)return null;
+      if(original&&new Date(original).toISOString().slice(0,19)===value)return original;
+      return new Date(`${value}Z`).toISOString();
+    };
+    let startsAt:string|null,endsAt:string|null;
+    try{
+      startsAt=instant(windowStart,scheduling.startsAt);
+      endsAt=instant(windowEnd,scheduling.endsAt);
+      if(startsAt&&endsAt&&Date.parse(startsAt)>=Date.parse(endsAt))throw new Error('window');
+    }catch{setError('يجب أن تكون نهاية الفترة بعد بدايتها.');return;}
+    setSaving(true);setError('');setNotice('');
+    try{
+      const updated=await client.scheduleOperatorBanner(session,scheduling.id,{revision:scheduling.revision,startsAt,endsAt});
+      setRows(prev=>sortBanners(prev.map(row=>row.id===updated.id?updated:row)));
+      setScheduling(null);setNotice('تم حفظ فترة نشر اللافتة.');
+    }catch(e){
+      setScheduling(null);
+      if(e instanceof ServiceError&&e.status===401){onUnauthorized();return;}
+      if(e instanceof ServiceError&&e.status===403){onForbidden();return;}
+      setRows([]);await load();
+      setError(e instanceof ServiceError&&e.status===409?'تغيّرت اللافتة. راجع القائمة قبل المحاولة.':'تعذّر تأكيد الحفظ. راجع القائمة بعد تحديثها.');
+    }finally{setSaving(false);}
   }
 
   async function moveBanner(banner:MerchandisingBanner,direction:'up'|'down'){
@@ -334,6 +372,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Button size="small" disabled={saving} onClick={() => openEdit(record)}>
             تعديل
           </Button>
+          <Button size="small" disabled={saving} onClick={()=>openSchedule(record)}>جدولة النشر</Button>
           {record.status !== 'published' ? (
             <Button
               size="small"
@@ -460,6 +499,18 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
         />
       </Card>
+
+      <Modal open={scheduling!==null} title="فترة نشر اللافتة" okText="حفظ الفترة" cancelText="إلغاء"
+        confirmLoading={saving} onCancel={()=>setScheduling(null)} onOk={()=>void saveSchedule()}>
+        <Typography.Paragraph>الأوقات بالتوقيت العالمي UTC. اترك الحقل فارغاً لعدم تقييد الطرف المقابل.</Typography.Paragraph>
+        <Form.Item label="بداية النشر" htmlFor="banner-window-start">
+          <Input id="banner-window-start" type="datetime-local" step={1} value={windowStart} onChange={e=>setWindowStart(e.target.value)}/>
+        </Form.Item>
+        <Form.Item label="نهاية النشر" htmlFor="banner-window-end">
+          <Input id="banner-window-end" type="datetime-local" step={1} value={windowEnd} onChange={e=>setWindowEnd(e.target.value)}/>
+        </Form.Item>
+        {error?<Alert type="warning" showIcon title={error}/>:null}
+      </Modal>
 
       <Modal
         open={editing !== null}

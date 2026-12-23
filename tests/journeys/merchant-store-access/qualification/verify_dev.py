@@ -3048,6 +3048,10 @@ try:
      result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
     if result.returncode:print('Banner ordering fixture:',result.stderr,flush=True)
     check('banner ordering SQL preserves publication and rejects stale moves',result.returncode==0)
+    with (P/'database/tests/banner_scheduling.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner scheduling fixture:',result.stderr,flush=True)
+    check('banner scheduling SQL enforces publication boundaries and revisions',result.returncode==0)
     from concurrent.futures import ThreadPoolExecutor
     banner_path='/operator/content/banners'
     payload={'title':'لافتة تزامن أ','subtitle':'','ctaLabel':'','targetRoute':'browse','tone':'accent','status':'draft','sortOrder':10000}

@@ -7,6 +7,8 @@ package queries
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listPublishedBanners = `-- name: ListPublishedBanners :one
@@ -131,6 +133,30 @@ func (q *Queries) OperatorUpdateBanner(ctx context.Context, arg OperatorUpdateBa
 		arg.Tone,
 		arg.Status,
 		arg.SortOrder,
+	)
+	var banner []byte
+	err := row.Scan(&banner)
+	return banner, err
+}
+
+const scheduleOperatorBanner = `-- name: ScheduleOperatorBanner :one
+SELECT content.schedule_operator_banner($1::bigint,$2::bigint,
+ $3::timestamptz,$4::timestamptz)::jsonb AS banner
+`
+
+type ScheduleOperatorBannerParams struct {
+	Target   int64
+	Expected int64
+	Starts   pgtype.Timestamptz
+	Ends     pgtype.Timestamptz
+}
+
+func (q *Queries) ScheduleOperatorBanner(ctx context.Context, arg ScheduleOperatorBannerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, scheduleOperatorBanner,
+		arg.Target,
+		arg.Expected,
+		arg.Starts,
+		arg.Ends,
 	)
 	var banner []byte
 	err := row.Scan(&banner)
