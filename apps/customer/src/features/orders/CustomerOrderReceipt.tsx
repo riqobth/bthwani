@@ -4,6 +4,8 @@ import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition 
 import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
+import {ReorderButton} from './ReorderReview';
+import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
@@ -35,7 +37,7 @@ function ReceiptDownload({order}:{order:Order}){
  </Stack>;
 }
 
-export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean}){
+export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;book:CartDraftBook}){
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
@@ -62,6 +64,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false}:{rawID:un
     <>
      <CustomerOrderSummary order={entry} showPrices/>
      <ReceiptDownload order={entry}/>
+     {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
@@ -92,7 +95,7 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
    {report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}
   </Banner>
   {order.returnedItems?.map(row=><Body key={row.itemId}>
-   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?' · نتيجة الفحص: '+conditionLabel[row.condition]:' · بانتظار الفحص'}
+   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?` · نتيجة الفحص: ${conditionLabel[row.condition]}`:' · بانتظار الفحص'}
   </Body>)}
   <Body color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
  </Card>;

@@ -96,7 +96,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
-  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} fromBasket={fromBasket==='1'}/>;
+  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;
@@ -198,9 +198,9 @@ export default function Customer() {
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
                   setCursors={update=>setOrderPages(previous=>{
                     const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
-                    return {scope:reader.scope!,cursors:typeof update==='function'?update(cursors):update};
+                    return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
                   })}
-                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
+                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} book={draftBook} scope={reader.scope??''} />
               ) : null}
             </Stack>
           );

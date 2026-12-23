@@ -9,6 +9,8 @@ import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
+import {ReorderButton} from './ReorderReview';
+import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrder } from './CustomerOrder';
 import {searchOrderPage} from './order-page-search';
 
@@ -20,9 +22,9 @@ const filters = [
 export type OrderFilter = CustomerOrderFilter;
 type PageRead={key:string;result:CustomerOrderPage|'unavailable'};
 
-export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,commit}:{
+export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,commit,book,scope}:{
  client:Client;session:Session;filter:OrderFilter;onFilter:(next:OrderFilter)=>void;
- cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;
+ cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;book:CartDraftBook;scope:string;
 }){
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
@@ -95,6 +97,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {visibleIds.has(order.id)&&order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
+   <ReorderButton order={order} client={client} scope={scope} book={book} busy={busy}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
    </Card>
   </View>)}

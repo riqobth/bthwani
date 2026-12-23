@@ -108,6 +108,16 @@ async function verify() {
    const row=id=>history.getByText(`طلب رقم ${id}`,{exact:true});
    const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
    await row(pastId).waitFor();
+   const pastCard=history.getByTestId(`customer-history-order-${pastId}`);
+   const orderWrites=[];
+   buyer.on('request',r=>{if(r.method()!=='GET'&&new URL(r.url()).pathname==='/orders')orderWrites.push(r.url())});
+   await pastCard.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+   await buyer.getByText(`مراجعة إعادة الطلب ${pastId}`,{exact:true}).waitFor();
+   await buyer.getByText(/السابق ·/).first().waitFor();
+   await buyer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
+   assert.deepEqual(orderWrites,[],'review must not create an order');
+   console.log('PASS Customer reviews historical order without creating an order');
    if(olderId===undefined)await row(currentId).waitFor();
    else assert.equal(await row(currentId).count(),0);
    if(otherId!==null)assert.equal(await row(otherId).count(),0);
