@@ -96,6 +96,9 @@ Customers may compare the announced cost of a requested quantity against an
 optional budget in one selected currency. Offers with insufficient announced
 stock are identified. Delivery and discounts remain outside the comparison.
 The Store and checkout revalidate availability and price before commitment.
+Opening an offer carries the compared quantity to the Store. The Customer
+explicitly adds it to the existing cart, subject to current stock, cart limits
+and unchanged offer terms. Navigation alone never changes the cart.
 
 ## Merchant current order counts
 

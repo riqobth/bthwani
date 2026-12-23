@@ -18,7 +18,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
-import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
+import { draftQuantity,reviewCart,sameOffer,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
 import { StoreOverview } from './StoreOverview';
 import { NextOpening } from './NextOpening';
@@ -27,8 +27,8 @@ import { NextOpening } from './NextOpening';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({initialQuery,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
- initialQuery?:string;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({initialQuery,initialQuantity,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
+ initialQuery?:string;initialQuantity?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
@@ -219,6 +219,19 @@ export function StoreExperience({initialQuery,api,session,scope,store,offers,car
       <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setInspectedId(item.id)}}/>
+      {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
+       const line=cart[item.id];
+       const existing=line?draftQuantity(line):0;
+       const canAdd=existing!==null&&existing+initialQuantity<=Math.min(item.stockQty,10000)&&
+        (!line?review.lines.length<50:sameOffer(line,item)&&!review.errors[item.id]);
+       return <Stack gap="xs">
+        <Body color="muted">الكمية التي قارنتها · {initialQuantity}</Body>
+        <Button variant="secondary" disabled={busy||locked||!canAdd} onPress={()=>{
+         if(canAdd)onChange(item,initialQuantity);
+        }}>إضافة الكمية المقارنة إلى السلة</Button>
+        {!canAdd?<Body color="warning">راجع كمية السلة والمتاح قبل الإضافة.</Body>:null}
+       </Stack>;
+      })():null}
      </View>)}
     </View>
     {pageFailed?<Body role="alert" color="warning">تعذر تحديث المنتجات. أعد المحاولة.</Body>:null}

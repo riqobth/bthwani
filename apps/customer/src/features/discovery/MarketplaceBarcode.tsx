@@ -3,7 +3,7 @@ import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useState} from 'react';
 
 export function MarketplaceBarcode({api,stores,onOpen,busy}:{
- api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string)=>void;busy:boolean
+ api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;busy:boolean
 }){
  const [raw,setRaw]=useState('');
  const [search,setSearch]=useState<{code:string;after:number}>();
@@ -66,7 +66,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
      {BigInt(offer.priceMinor)*BigInt(requested)<=BigInt(budgetMinor)?'ضمن الميزانية':'تتجاوز الميزانية'}
     </Body>:null}
    </>:requested!==null?<Body color="warning">الكمية المطلوبة تتجاوز المتاح المعلن.</Body>:null}
-   <Button variant="secondary" disabled={busy} onPress={()=>onOpen(offer.storeId,search?.code)}>فتح المتجر</Button>
+   <Button variant="secondary" disabled={busy||requested===null} onPress={()=>onOpen(offer.storeId,search?.code,requested??undefined)}>فتح المتجر</Button>
   </Stack>)}
   {rows?.length===24?<Button variant="ghost" onPress={()=>setSearch({code:search!.code,after:rows[23]!.id})}>العروض التالية</Button>:null}
   {search&&search.after>0?<Button variant="ghost" onPress={()=>setSearch({code:search.code,after:0})}>العودة للصفحة الأولى</Button>:null}

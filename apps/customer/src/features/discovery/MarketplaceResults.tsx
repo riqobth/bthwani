@@ -54,7 +54,7 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
 export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
- onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string)=>void;
+ onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;

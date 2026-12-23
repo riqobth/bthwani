@@ -42,10 +42,17 @@ async function run(){
   await quantity.fill('11');
   await page.getByText('الكمية المطلوبة تتجاوز المتاح المعلن.',{exact:true}).waitFor();
   assert.equal(await page.getByText('ضمن الميزانية',{exact:true}).count(),0);
+  await quantity.fill('2');
   await open.click();
   const storeSearch=page.getByLabel('البحث في منتجات المتجر',{exact:true});
   await storeSearch.waitFor();
   assert.equal(await storeSearch.inputValue(),'00000000000017');
+  const add=page.getByRole('button',{name:'إضافة الكمية المقارنة إلى السلة',exact:true});
+  await add.waitFor();
+  await page.getByText('الكمية التي قارنتها · 2',{exact:true}).waitFor();
+  assert.equal(await page.getByTestId('store-cart-summary-bar').count(),0);
+  await add.click();
+  await page.getByTestId('store-cart-summary-bar').waitFor();
   console.log('Published barcode search and marketplace retry/navigation passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
