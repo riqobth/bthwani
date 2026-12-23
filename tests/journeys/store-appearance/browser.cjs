@@ -108,6 +108,7 @@ async function run(){
    await live.getByText('عرض ترتيب الأقسام',{exact:true}).waitFor();
    const liveOrder=()=>live.getByText(/^(حزم المتجر|العروض المروّجة)$/).allTextContents();
    assert.deepEqual(await liveOrder(),['حزم المتجر','العروض المروّجة']);
+   await coverage.finish(live);
    await live.close();
   }
   const published=await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public');

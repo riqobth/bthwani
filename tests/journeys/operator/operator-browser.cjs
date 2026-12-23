@@ -166,6 +166,7 @@ async function verify() {
    await rows.first().getByRole('button',{name:'عرض الدفتر',exact:true}).click();
    await page.getByLabel('البحث في طلبات التسوية المحمّلة').waitFor();
    assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'902');
+   await coverage.finish(page);
    await page.close();
    console.log('PASS Operator analytics failed refresh discards stale data and recovers');
    return;

@@ -192,6 +192,7 @@ async function verify() {
    release();
    await history.getByText('لا توجد إشعارات رسائل في السجل.',{exact:true}).waitFor();
    assert.equal(await page.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   await coverage.finish(page);
    await page.close();
    console.log('PASS Merchant notification scope hides prior Store data during delayed reads');
    return;

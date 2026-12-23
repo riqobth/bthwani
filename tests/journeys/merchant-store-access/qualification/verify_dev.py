@@ -3746,10 +3746,24 @@ try:
     check('disabling store delivery blocks new store orders with 409',
           call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after['revision']},token(a[1]))[0]==200 and
           call(url,'/orders','POST',{'requestId':'c3400000-0000-4000-8000-000000000022','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'store','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))[0]==409)
+  failed_journeys=[]
   for idx,journey in enumerate(focused_journeys):
    if idx>0: reset_stores_and_api()
-   run_focused_journey(journey)
-   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   try:
+    run_focused_journey(journey)
+   except Exception:
+    # Independent focused journeys already reset to the pristine DB template.
+    # Report all failures in one shard instead of hiding later failures behind
+    # the first assertion. A broken reset itself remains fatal.
+    if primary_mode is not None: raise
+    import traceback
+    failed_journeys.append(journey)
+    print('FOCUSED FAILURE',journey,'at',stage,flush=True)
+    traceback.print_exc()
+   else:
+    print('FOCUSED RESULT',journey,checks,'cumulative checks passed',flush=True)
+  if failed_journeys:
+   raise RuntimeError('Focused journeys failed: '+', '.join(failed_journeys))
   active_mode=None
   if primary_mode in ('pickup-upgrade-only','return-review-upgrade-only'):
    run_focused_journey(primary_mode.removesuffix('-only'))

@@ -58,7 +58,7 @@ export function ArrivalEscalations({client,session,active,onNavigate,onUnauthori
   }finally{running.current=false;setBusy(false)}
  }
  if(!active)return null;
- return <Card title="تصعيدات وصول الكابتن" extra={<Button onClick={refresh}>تحديث</Button>}>
+ return <Card title="تصعيدات وصول الكابتن" extra={<Button onClick={refresh}>تحديث تصعيدات الوصول</Button>}>
   <Space orientation="vertical" style={{width:'100%'}}>
    <Typography.Text type="secondary">طلبات تجاوزت مهلة الانتظار دون رد العميل.</Typography.Text>
    {error?<Alert type="warning" title={error}/>:null}
