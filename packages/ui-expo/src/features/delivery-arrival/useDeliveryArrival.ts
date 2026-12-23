@@ -3,13 +3,13 @@ import {AppState} from 'react-native';
 import {ServiceError,type DeliveryArrival,type DeliveryArrivalActor,type productClient,type Session} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;
-type Read={client:Client;session:Session;id:number;actor:DeliveryArrivalActor;value:DeliveryArrival|null;at:number;failed:boolean};
+type Read={client:Client;session:Session;id:number;actor:DeliveryArrivalActor;version:number;value:DeliveryArrival|null;at:number;failed:boolean};
 export function useDeliveryArrival(client:Client,session:Session,id:number,actor:DeliveryArrivalActor) {
  const [read,setRead]=useState<Read>();
  const [version,setVersion]=useState(0);
  const [now,setNow]=useState(()=>Date.now());
  const refresh=useCallback(()=>setVersion(v=>v+1),[]);
- const current=read?.client===client&&read.session===session&&read.id===id&&read.actor===actor?read:undefined;
+  const current=read?.client===client&&read.session===session&&read.id===id&&read.actor===actor&&read.version===version?read:undefined;
  // biome-ignore lint/correctness/useExhaustiveDependencies: A refresh explicitly restarts the scoped read.
  useEffect(()=>{
   void version;
@@ -19,15 +19,16 @@ export function useDeliveryArrival(client:Client,session:Session,id:number,actor
    const attempt=++generation;
    try {
     const value=await client.deliveryArrival(session,id,actor);
-    if(live&&active&&attempt===generation)setRead({client,session,id,actor,value,at:Date.now(),failed:false});
+    if(live&&active&&attempt===generation)setRead({client,session,id,actor,version,value,at:Date.now(),failed:false});
    }catch(error){
-    if(live&&active&&attempt===generation)setRead({client,session,id,actor,value:null,at:Date.now(),failed:!(error instanceof ServiceError&&error.status===404)});
+    if(live&&active&&attempt===generation)setRead({client,session,id,actor,version,value:null,at:Date.now(),failed:!(error instanceof ServiceError&&error.status===404)});
    }finally{
     if(live&&active&&attempt===generation)timer=setTimeout(()=>void poll(),12000);
    }
   }
   const sub=AppState.addEventListener('change',state=>{
    active=state==='active';generation++;
+   setRead(undefined);
    if(timer!==undefined)clearTimeout(timer);
    if(active)void poll();
   });

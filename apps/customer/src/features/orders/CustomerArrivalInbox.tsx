@@ -27,7 +27,8 @@ export function CustomerArrivalInbox({client,session,onOpen}:{client:Client;sess
    finally{if(live&&active&&attempt===generation)timer=setTimeout(()=>void poll(),15000)}
   }
   const sub=AppState.addEventListener('change',state=>{
-   active=state==='active';generation++;if(timer!==undefined)clearTimeout(timer);if(active)void poll();
+   active=state==='active';generation++;setRead(undefined);
+   if(timer!==undefined)clearTimeout(timer);if(active)void poll();
   });
   if(active)void poll();
   return ()=>{live=false;generation++;sub.remove();if(timer!==undefined)clearTimeout(timer)};

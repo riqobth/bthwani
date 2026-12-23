@@ -28,3 +28,6 @@ Alert modes are captured for the arrival and scheduled reminder using the
 address settings and local quiet hours. A deleted or changed saved address
 defaults to silent. Only the Customer can read the modes. Operations opens a
 real support conversation before recording the escalation outcome.
+
+When the application leaves the foreground, discard arrival views and
+recheck authorization before displaying them on return.

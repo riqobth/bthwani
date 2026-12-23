@@ -116,8 +116,30 @@ async function verify() {
   }
   if(process.argv[2]==='arrival-ack'){
    const page=await open('customer',customer);
+   const acknowledge=page.getByRole('button',{name:'أنا قادم',exact:true});
+   await acknowledge.waitFor();
+   let release,started;
+   const gate=new Promise(resolve=>{release=resolve});
+   const seen=new Promise(resolve=>{started=resolve});
+   await page.route(u=>u.pathname==='/delivery-arrivals/'+review.id&&u.searchParams.get('actor')==='customer',async route=>{
+    const response=await route.fetch();started();await gate;return route.fulfill({response});
+   });
+   try{
+    await page.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await acknowledge.waitFor({state:'hidden'});
+    await page.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await seen;
+    assert.equal(await acknowledge.count(),0,'Old arrival must remain hidden until authorization is rechecked');
+   }finally{release()}
+   await acknowledge.waitFor();
    const acknowledged=page.waitForResponse(r=>new URL(r.url()).pathname==='/delivery-arrivals/'+review.id+'/acknowledge'&&r.request().method()==='POST');
-   await page.getByRole('button',{name:'أنا قادم',exact:true}).click();
+   await acknowledge.click();
    assert.equal((await acknowledged).status(),200,'Customer acknowledges arrival');
    await coverage.finish(page);
    console.log('PASS Customer acknowledges arrival from the in-app notice');
