@@ -922,6 +922,9 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
       input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
      check('Operator Store shortcut isolates the exact selected identity',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--analytics-refresh'],
+      input=json.dumps([url,c[2:],None]),text=True,timeout=75,check=True)
+     check('Operator analytics failed refresh discards stale data and recovers',True)
     return
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
    check('focused store draft created',st==200)

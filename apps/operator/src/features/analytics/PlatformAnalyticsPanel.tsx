@@ -52,8 +52,8 @@ export function PlatformAnalyticsPanel({
   onForbidden,
 }: Props) {
   const [days, setDays] = useState<StorePerformanceDays>(7);
-  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; data: OperatorPlatformAnalytics } | null>(null);
-  const data = snapshot?.days === days ? snapshot.data : null;
+  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics } | null>(null);
+  const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
   const request = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,9 +64,10 @@ export function PlatformAnalyticsPanel({
     setError(null);
     try {
       const result = await client.operatorPlatformAnalytics(session, selectedDays);
-      if (read === request.current) setSnapshot({ days: selectedDays, data: result });
+      if (read === request.current) setSnapshot({ days: selectedDays, client, session, data: result });
     } catch (err) {
       if (read !== request.current) return;
+      setSnapshot(null);
       if (err instanceof ServiceError) {
         if (err.status === 401) {
           onUnauthorized();

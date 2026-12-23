@@ -46,6 +46,28 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--analytics-refresh'){
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'التحليلات');
+   await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   const refresh=page.getByRole('button',{name:'تحديث التحليلات',exact:true});
+   const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='7';
+   const success=page.waitForResponse(r=>summary(new URL(r.url()))&&r.status()===200);
+   await refresh.click();
+   const {from,until}=await (await success).json();
+   const period=[from,until].map(value=>new Date(value).toLocaleDateString('ar-YE')).join(' — ');
+   await page.getByText(period,{exact:true}).waitFor();
+   await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await refresh.click();
+   await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await page.getByText(period,{exact:true}).count(),0);
+   assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   await page.close();
+   console.log('PASS Operator analytics failed refresh discards stale data and recovers');
+   return;
+  }
   if(process.argv[2]==='--store-shortcut'){
    const page=await openOperatorApp(operatorCreds);
    const {storeIds:[selected,other],name,city}=nonOperatorCreds;
