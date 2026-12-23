@@ -2,7 +2,9 @@ import {AccountReconciliationPanel} from './AccountReconciliationPanel';
 import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
+import {settlementAttention} from './settlement-attention';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {formatProductDateTime} from '@bthwani/experience';
 import {CommissionSettings} from './CommissionSettings';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import { useCallback, useEffect, useState } from 'react';
@@ -47,10 +49,13 @@ export function LedgerOverviewPanel({
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [queueQuery,setQueueQuery]=useState('');
+  const [missingOnly,setMissingOnly]=useState(false);
+  const [queueReadAt,setQueueReadAt]=useState<Date|null>(null);
   useEffect(()=>{
-    if(active) setQueueQuery(orderId===undefined?'':String(orderId));
+    if(active){setQueueQuery(orderId===undefined?'':String(orderId));setMissingOnly(false)}
   },[active,orderId]);
-  const visibleUnsettled=unsettled.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
+  const {missing,visible}=settlementAttention(unsettled,missingOnly);
+  const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
   const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
@@ -106,6 +111,7 @@ export function LedgerOverviewPanel({
       setEntries(entryRows);
       setCommissions(commRows);
       setUnsettled(unsettledRows);
+      setQueueReadAt(new Date());
       setLedgerReady(true);
       return unsettledRows;
     } catch (err) {
@@ -248,6 +254,15 @@ export function LedgerOverviewPanel({
         </Button>
       </div>
       <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
+        {ledgerReady&&queueReadAt?<Typography.Text type="secondary">
+          آخر قراءة للقائمة · {formatProductDateTime(queueReadAt.toISOString())}
+        </Typography.Text>:null}
+        {ledgerReady&&(missing>0||missingOnly)?<Alert type="warning" showIcon
+          title={missing>0?`طلبات تحتاج مطابقة شروط العمولة · ${missing}`:"لا توجد طلبات تحتاج مطابقة شروط العمولة"}
+          description={missing>0?"التسوية متوقفة لهذه الطلبات حتى تتوفر شروط مثبتة. تظهر أولًا في القائمة.":"حدّث الدفتر للتحقق من القائمة الحالية."}
+          action={<Button size="small" onClick={()=>{setMissingOnly(v=>!v);setQueueQuery('')}}>
+            {missingOnly?'عرض جميع طلبات التسوية':'عرض الطلبات التي تحتاج مطابقة'}
+          </Button>}/> : null}
         <Input aria-label="البحث في طلبات التسوية المحمّلة" placeholder="رقم الطلب أو المتجر أو العملة" allowClear
           value={queueQuery} onChange={e=>setQueueQuery(e.target.value)}/>
         <Table<UnsettledOrder>
@@ -258,7 +273,7 @@ export function LedgerOverviewPanel({
           pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false}}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Typography.Text type="secondary">{queueQuery?'لا توجد طلبات مطابقة للبحث.':'لا توجد طلبات بانتظار التسوية حاليًا.'}</Typography.Text>,
+            emptyText: <Typography.Text type="secondary">{queueQuery||missingOnly?'لا توجد طلبات مطابقة للبحث.':'لا توجد طلبات بانتظار التسوية حاليًا.'}</Typography.Text>,
           }}
         />
       </Card>

@@ -140,3 +140,10 @@ The overview separates the number of active offers with empty stock from
 those with low stock using the Catalog owner's current attention signal.
 Each action opens the corresponding filtered catalogue. An unavailable read
 remains unknown and resolved signals disappear after refresh.
+
+## Operator settlement attention
+
+The ledger shows unsettled orders lacking captured commission terms first.
+Operators can filter to these blocked orders and refresh the queue. The
+interface identifies the last successful read and keeps settlement disabled
+when terms are absent. No historical terms are inferred.

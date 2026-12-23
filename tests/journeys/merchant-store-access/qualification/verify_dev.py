@@ -3487,6 +3487,11 @@ try:
           get(path,b[1])[1]['paymentStatus']=='unpaid' and get(path,b[1],opt)[1]['paymentStatus']=='cash_handed_over' and
           next(o for o in legacy_page if o['id']==cash_id)['paymentStatus']=='unpaid' and
           next(o for o in current_page if o['id']==cash_id)['paymentStatus']=='cash_handed_over')
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     before=sql("SELECT count(*) FROM finance.journal_entries")
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/operator-settlement-attention.cjs'],
+      input=json.dumps([url,c[2:],cash_id]),text=True,timeout=100,check=True)
+     check('Settlement attention remains read-only',sql("SELECT count(*) FROM finance.journal_entries")==before)
     # Captured synthetic terms permit allocation of the recorded handover.
     sql(f"INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES ({cash_id},400,'preview_configured')")
     cash_settle=f'/operator/orders/{cash_id}/settle'

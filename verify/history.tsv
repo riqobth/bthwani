@@ -187,3 +187,17 @@ ts	id	event	commit	hash	note	result
 2026-12-23T15:04:27Z	marketplace-basket-snapshot	run	76035113	eaa16a014378871f	exit 0, 0.6 s	holds
 2026-12-23T15:04:31Z	marketplace-basket-snapshot	mutate	76035113	eaa16a014378871f	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/marketplace-basket-snapshot.txt	killed 2 of 2
 2026-12-23T15:05:06Z	marketplace-basket-snapshot	sync	76035113	eaa16a014378871f	Reviewed source and target unit, currency, stock, safe totals and public Store name projection. Go tests and two seeded invariant defects verified.	holds
+2026-12-23T15:24:59Z	operator-settlement-attention	add	614ff705	8f2bea518c71c45b	Settlement attention prioritizes and filters orders without captured commission terms.	unchecked
+2026-12-23T15:24:59Z	operator-settlement-attention	run	614ff705	8f2bea518c71c45b	exit 1, 7.2 s	broken
+2026-12-23T15:25:22Z	operator-settlement-attention	run	614ff705	abdf1d18daff2b5f	exit 0, 6.9 s	holds
+2026-12-23T15:25:50Z	operator-settlement-attention	amend	614ff705	9af2134cc6791052	was {"property":"Settlement attention prioritizes and filters orders without captured commission terms.","covers":"apps/operator/src/features/finance/settlement-attention.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused apps/operator/src/features/finance/settlement-attention.test.cjs","level":"bounded"} evidence: Use the direct TypeScript test to support isolated mutation copies.	unchecked
+2026-12-23T15:25:54Z	operator-settlement-attention	run	614ff705	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:25:56Z	operator-settlement-attention	mutate	614ff705	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:25:56Z	operator-settlement-attention	sync	614ff705	9af2134cc6791052	Reviewed missing-term ordering and filtering; both seeded defects were caught.	holds
+2026-12-23T15:27:34Z	operator-settlement-attention	amend	d67fca10	9af2134cc6791052	was {"property":"Settlement attention prioritizes and filters orders without captured commission terms.","covers":"apps/operator/src/features/finance/settlement-attention.ts","command":"node --test apps/operator/src/features/finance/settlement-attention.test.cjs","level":"bounded"} evidence: Use the concise test reporter for clean recorded failure evidence.	unchecked
+2026-12-23T15:27:34Z	operator-settlement-attention	run	d67fca10	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:27:36Z	operator-settlement-attention	mutate	d67fca10	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:27:36Z	operator-settlement-attention	sync	d67fca10	9af2134cc6791052	Reviewed both seeded failures with the concise test reporter.	holds
+2026-12-23T15:27:52Z	operator-settlement-attention	run	09f595bc	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:27:53Z	operator-settlement-attention	mutate	09f595bc	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:27:53Z	operator-settlement-attention	sync	09f595bc	9af2134cc6791052	Reviewed both seeded defects and concise failure evidence.	holds

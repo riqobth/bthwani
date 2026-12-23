@@ -59,3 +59,9 @@ Reuse the existing owner-provided `stockAttention` field. Filter the loaded
 authorized catalogue by the selected signal, keeping editing and stock
 commands in the existing catalogue workspace. No stock threshold or write
 rule is added to the application.
+
+## Operator settlement attention
+
+Reuse the authorized Finance unsettled-order projection. Sort missing terms
+first with order ID as the tie breaker, and provide a reversible local filter.
+Keep all settlement writes and receipt recovery at the existing Finance owner.

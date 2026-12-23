@@ -25,6 +25,7 @@
     "packages/api-client/src/parcel-measurement.test.cjs",
     "packages/api-client/src/coordinate-input.test.cjs",
     "apps/operator/src/ui/navigation-search.test.cjs",
+    "apps/operator/src/features/finance/settlement-attention.test.cjs",
     "apps/operator/src/ui/navigation-groups.test.cjs",
     "apps/operator/src/features/captains/captain-update-recovery.test.cjs",
     "apps/operator/src/features/catalog/catalogue-import.test.cjs",

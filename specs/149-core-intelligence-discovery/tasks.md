@@ -80,3 +80,13 @@ The Go module tidy diff was clean.
 Merchant Web build and live checks passed. Chrome and the focused runtime
 passed 13 checks with distinct empty and low offers. Native device interaction
 remains unverified.
+
+## Operator settlement attention
+
+- [x] Prioritize and filter orders with missing captured terms.
+- [x] Show the last successful queue read and preserve blocked settlement.
+- [x] Verify refresh, filter recovery and unchanged ledger in Chrome.
+
+Live and fast checks and the Operator Web build passed. The focused settlement
+qualification passed 32 checks, including read-only attention and settlement
+recovery. 100x detected both seeded ordering and filtering defects.
