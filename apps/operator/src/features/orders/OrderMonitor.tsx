@@ -3,6 +3,7 @@ import {Alert,Button,Card,Descriptions,Drawer,Form,Input,Select,Space,Table,Tag,
 import {useLocation,useSearchParams} from 'react-router';
 import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilters,
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
+import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
 
@@ -162,6 +163,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
   {title:'الإجراء',render:(_:unknown,r:OperatorOrderMonitorRow)=><Button onClick={()=>setSelected(r)}>التفاصيل</Button>},
  ];
  return <Card title={mode==='dispatch'?'سجل التوصيل':'قائمة الطلبات'}>
+  {mode==='dispatch'?<ArrivalEscalations client={client} session={session} active={active} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>:null}
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    {mode==='orders'?<Space wrap role="group" aria-label="متابعة سريعة">
     {quickFilters.map(filter=><Button key={filter.label}

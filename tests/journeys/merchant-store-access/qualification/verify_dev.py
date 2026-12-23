@@ -3592,6 +3592,87 @@ try:
     picked=get(board,b[1],pin_header)[1]
     check('custody retains the authorized navigation pin',
           next(t for t in picked if t['orderId']==pinned_id)['deliveryDestination']['longitude']==44.2)
+    arrival=f'/delivery-arrivals/{pinned_id}'
+    check('arrival challenge requires the assigned Captain and custody',
+          call(url,arrival+'/challenge','POST',headers=token(a[1]))[0]==404 and
+          get(arrival+'?actor=customer',a[1])[0]==404)
+    st,challenge=call(url,arrival+'/challenge','POST',headers=token(b[1]))
+    check('assigned Captain receives a short-lived arrival challenge',st==200 and bool(challenge['challengeId']))
+    sql(f"""BEGIN;
+     UPDATE commerce.order_saved_addresses SET address_id={home_id} WHERE order_id={pinned_id};
+     UPDATE commerce.orders o SET delivery_address=a.address,delivery_service_area_id=a.service_area_id
+      FROM geography.customer_addresses a WHERE o.id={pinned_id} AND a.id={home_id};
+     UPDATE notifications.address_arrival_bells SET mode='vibrate',quiet_start=1320,quiet_end=420 WHERE address_id={home_id};
+     DO $$ BEGIN
+      IF notifications.delivery_arrival_mode({pinned_id},'2026-12-23 20:00:00+00')<>'silent'
+       OR notifications.delivery_arrival_mode({pinned_id},'2026-12-23 08:00:00+00')<>'vibrate'
+      THEN RAISE EXCEPTION 'arrival quiet hours mismatch'; END IF;
+     END $$;
+     ROLLBACK;""")
+    check('arrival preferences respect overnight quiet hours and restore fixture',True)
+    position={'challengeId':challenge['challengeId'],'latitude':15.3,'longitude':44.2}
+    check('arrival rejects incorrect challenge and distant positions',
+          call(url,arrival,'POST',{**position,'challengeId':str(uuidlib.uuid4())},token(b[1]))[0]==409 and
+          call(url,arrival,'POST',{**position,'latitude':16.3},token(b[1]))[0]==409)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     arrivals=list(pool.map(lambda _:call(url,arrival,'POST',position,token(b[1])),range(2)))
+    check('concurrent arrival records once and recovers the same event',
+          all(st==200 for st,_ in arrivals) and arrivals[0][1]['arrivedAt']==arrivals[1][1]['arrivedAt'] and
+          sql(f"SELECT count(*) FROM fulfillment.delivery_arrivals WHERE order_id={pinned_id}")=='1')
+    sql(f"UPDATE fulfillment.delivery_arrivals SET alert_mode='vibrate',reminder_mode='silent' WHERE order_id={pinned_id}")
+    check('address alert preferences are private to the Customer',
+          get(arrival+'?actor=customer',a[1])[1]['alertMode']=='vibrate' and
+          get(arrival+'?actor=captain',b[1])[1]['alertMode']=='silent' and
+          get(arrival+'?actor=operator',c[1])[1]['alertMode']=='silent')
+    customer_arrival=get(arrival+'?actor=customer',a[1])
+    check('arrival views are scoped and retain the Customer alert mode',
+          customer_arrival[0]==200 and customer_arrival[1]['alertMode']=='vibrate' and
+          customer_arrival[1]['reminderMode']=='silent' and
+          get(arrival+'?actor=customer',b[1])[0]==404 and get(arrival+'?actor=operator',a[1])[0]==403 and
+          get(arrival+'?actor=captain',b[1])[0]==200)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-views'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Customer and Captain arrival Web views',True)
+    contact={'requestId':str(uuidlib.uuid4()),'message':'هل يمكنك تأكيد نقطة التسليم؟'}
+    check('early escalation cannot contact or resolve',
+          call(url,arrival+'/contact','POST',contact,token(c[1]))[0]==409 and
+          call(url,arrival+'/resolve','POST',{'resolution':'تمت المتابعة'},token(c[1]))[0]==409)
+    sql(f"UPDATE fulfillment.delivery_arrivals SET arrived_at=clock_timestamp()-interval '6 minutes' WHERE order_id={pinned_id}")
+    queue=get('/operator/delivery-arrivals',c[1])
+    check('overdue arrivals enter the authorized Operations queue only',
+          queue[0]==200 and any(x['orderId']==pinned_id and x['escalationDue'] for x in queue[1]['items']) and
+          get('/operator/delivery-arrivals',a[1])[0]==403)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--arrival-escalation'],
+     input=json.dumps([url,c[2:],a[2:],pinned_id]),text=True,timeout=110,check=True)
+    check('Operations arrival escalation Web view',True)
+    check('contact requires Operations and resolution requires platform contact',
+          call(url,arrival+'/contact','POST',contact,token(a[1]))[0]==403 and
+          call(url,arrival+'/resolve','POST',{'resolution':'تمت المتابعة'},token(c[1]))[0]==409)
+    st,contacted=call(url,arrival+'/contact','POST',contact,token(c[1]))
+    check('platform support contact is durable and idempotent',
+          st==200 and contacted['contactCaseId'] is not None and
+          call(url,arrival+'/contact','POST',contact,token(c[1]))[1]['contactCaseId']==contacted['contactCaseId'] and
+          get(f"/me/support/cases/{contacted['contactCaseId']}",a[1])[0]==200)
+    resolved=call(url,arrival+'/resolve','POST',{'resolution':'تعذر الوصول للعميل'},token(c[1]))
+    check('recording outcome removes escalation without changing custody or payment',
+          resolved[0]==200 and resolved[1]['resolvedAt'] and
+          not any(x['orderId']==pinned_id for x in get('/operator/delivery-arrivals',c[1])[1]['items']) and
+          sql(f"SELECT stage FROM fulfillment.deliveries WHERE order_id={pinned_id}")=='picked_up')
+    sql(f"DELETE FROM fulfillment.delivery_arrivals WHERE order_id={pinned_id}")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-record'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Captain records arrival in the real Web application',True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-ack'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Customer acknowledges arrival in the real Web application',True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     acknowledgements=list(pool.map(lambda _:call(url,arrival+'/acknowledge','POST',headers=token(a[1])),range(2)))
+    check('Customer acknowledgement is authorized and idempotent',
+          all(st==200 for st,_ in acknowledgements) and
+          acknowledgements[0][1]['acknowledgedAt']==acknowledgements[1][1]['acknowledgedAt'] and
+          call(url,arrival+'/acknowledge','POST',headers=token(b[1]))[0]==404)
+    check('acknowledged arrival cannot be escalated',
+          call(url,arrival+'/contact','POST',{**contact,'requestId':str(uuidlib.uuid4())},token(c[1]))[0]==409)
     sql(f"UPDATE fulfillment.deliveries SET stage='delivered',handoff_code=NULL WHERE order_id={pinned_id}")
     check('delivered task no longer exposes the destination',
           all('deliveryDestination' not in t for t in get(board,b[1],pin_header)[1] if t['orderId']==pinned_id))

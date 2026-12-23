@@ -174,3 +174,22 @@ SELECT fulfillment.reoffer_automatic(
     sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
     sqlc.arg(expected)::bigint
 )::bigint AS revision;
+
+-- name: RecordDeliveryArrival :one
+SELECT fulfillment.record_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(challenge)::uuid,
+ sqlc.arg(latitude)::double precision,sqlc.arg(longitude)::double precision)::jsonb AS result;
+
+-- name: ReadDeliveryArrival :one
+SELECT fulfillment.read_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(actor)::text)::jsonb AS result;
+
+-- name: AcknowledgeDeliveryArrival :one
+SELECT fulfillment.acknowledge_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ResolveDeliveryArrival :one
+SELECT fulfillment.resolve_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(explanation)::text)::jsonb AS result;
+
+-- name: ListDeliveryArrivalEscalations :one
+SELECT fulfillment.arrival_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: BeginDeliveryArrival :one
+SELECT fulfillment.begin_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

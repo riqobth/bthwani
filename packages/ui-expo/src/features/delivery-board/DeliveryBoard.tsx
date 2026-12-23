@@ -22,6 +22,7 @@ type Props<T> = {
  beforeLogout?:()=>Promise<void>;
  showAccountSecurity?:boolean;
  workspaceHeader?:ReactNode;
+ workspaceNotices?:(client:Client,session:Session)=>ReactNode;
  workspaceSidebar?:ReactNode;
  compactRefresh?:boolean;
  workspaceFooter?:ReactNode;
@@ -32,7 +33,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
@@ -48,6 +49,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
    {message ? (
     <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>{message}</Banner>
    ) : null}
+   {client&&session&&!logoutPending?workspaceNotices?.(client,session):null}
    {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:workspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">

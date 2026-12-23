@@ -13,7 +13,7 @@ func TestProductRoutesReachRoleHandlers(t *testing.T) {
 		"/customer/orders/1/items/2/synthetic-refund",
 		"/merchant/orders/1/items/2/synthetic-refund",
 		"/operator/orders/1/items/2/synthetic-refund",
-		"/orders/1", "/stores/1", "/captain/earnings",
+		"/orders/1", "/delivery-arrivals/1/challenge", "/stores/1", "/captain/earnings",
 	} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

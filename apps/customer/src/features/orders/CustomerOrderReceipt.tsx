@@ -8,6 +8,7 @@ import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
+import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
 import {InspectedRefundReadback} from './InspectedRefundReadback';
@@ -63,6 +64,8 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
      <CustomerOrderSummary order={entry} showPrices/>
+     {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
+      <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
      {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?

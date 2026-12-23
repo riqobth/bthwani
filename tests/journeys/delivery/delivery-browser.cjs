@@ -102,6 +102,38 @@ async function verify() {
    await page.unroute(isTransition);
    console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
   };
+  if(process.argv[2]==='arrival-record'){
+   const page=await open('captain',captain);
+   await page.context().grantPermissions(['geolocation'],{origin:url});
+   await page.context().setGeolocation({latitude:15.3,longitude:44.2,accuracy:10});
+   const recorded=page.waitForResponse(r=>new URL(r.url()).pathname==='/delivery-arrivals/'+review.id&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'تسجيل الوصول',exact:true}).click();
+   assert.equal((await recorded).status(),200,'Captain records a qualified arrival using browser geolocation');
+   await page.getByText('تم تسجيل الوصول.',{exact:true}).waitFor();
+   await coverage.finish(page);
+   console.log('PASS Captain records arrival with explicit browser location permission');
+   return;
+  }
+  if(process.argv[2]==='arrival-ack'){
+   const page=await open('customer',customer);
+   const acknowledged=page.waitForResponse(r=>new URL(r.url()).pathname==='/delivery-arrivals/'+review.id+'/acknowledge'&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'أنا قادم',exact:true}).click();
+   assert.equal((await acknowledged).status(),200,'Customer acknowledges arrival');
+   await coverage.finish(page);
+   console.log('PASS Customer acknowledges arrival from the in-app notice');
+   return;
+  }
+  if(process.argv[2]==='arrival-views'){
+   const customerPage=await open('customer',customer);
+   await customerPage.getByText('وصل الكابتن إلى نقطة التسليم.',{exact:true}).waitFor({timeout:20000});
+   await customerPage.getByRole('button',{name:'أنا قادم',exact:true}).waitFor();
+   const captainPage=await open('captain',captain);
+   await captainPage.getByText('تم تسجيل الوصول.',{exact:true}).waitFor({timeout:20000});
+   await captainPage.getByText('بانتظار رد العميل',{exact:true}).waitFor();
+   await coverage.finish(customerPage);await coverage.finish(captainPage);
+   console.log('PASS Customer arrival notice and Captain wait status on real Web applications');
+   return;
+  }
   if(process.argv[2]==='notification-scope'){
    const page=await open('merchant',merchantLogin);
    const {first,second}=review;

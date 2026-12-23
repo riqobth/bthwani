@@ -58,7 +58,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack flex={1} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
-    {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
+    {active.length?active.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
      <Card padding="xl" gap="sm">
       <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
        <Feather name="navigation" size={26} color={theme.accent}/>
@@ -77,7 +77,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} claimBlocked={active.length>0}/>):
+     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} claimBlocked={active.length>0}/>):
       <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
        description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>

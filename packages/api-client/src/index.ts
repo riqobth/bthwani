@@ -31,6 +31,8 @@ import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
 export { normalizeGTIN } from "./operations/gtin";
+import { deliveryArrivalOperations } from "./operations/delivery-arrival";
+export type {DeliveryArrival,DeliveryArrivalActor} from "./operations/delivery-arrival";
 import { liveLocationOperations } from "./operations/live-location";
 import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
@@ -96,6 +98,7 @@ export function productClient(
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
+    ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),

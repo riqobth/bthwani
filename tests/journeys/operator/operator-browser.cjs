@@ -46,6 +46,17 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--arrival-escalation'){
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'متابعة التوصيل');
+   await page.getByText('تصعيدات وصول الكابتن',{exact:true}).waitFor({timeout:20000});
+   const action=page.getByRole('button',{name:new RegExp('^متابعة الطلب #'+customerPersonId+'$')});
+   await action.waitFor({timeout:20000});await action.click();
+   await page.getByPlaceholder('رسالة للعميل عبر الدعم').waitFor();
+   await coverage.finish(page);
+   console.log('PASS Operations sees the overdue arrival and platform contact action');
+   return;
+  }
   if(process.argv[2]==='--analytics-refresh'){
    const page=await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'التحليلات');

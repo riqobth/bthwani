@@ -23,6 +23,7 @@ import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
+import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -115,6 +116,7 @@ export default function Customer() {
 
   return (
     <DeliveryBoard<Account|null> showAccountSecurity
+      workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
       workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
       workspacePage={orders==='1'||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
