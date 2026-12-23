@@ -22,11 +22,11 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
- onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void
+ onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
 }){
  const t=useDesignTheme();
  const formatDate=useProductDateTime();
@@ -65,7 +65,7 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
    <Button variant="secondary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button></>:
     <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
   </Card>
-  <StorePerformance key={storeId} client={client} session={session} storeId={storeId}/>
+  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={onOpenStock}/>
   <Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>

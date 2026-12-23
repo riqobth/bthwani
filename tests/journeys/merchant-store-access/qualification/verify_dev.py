@@ -2183,8 +2183,14 @@ try:
     check('Summary counts all current orders across pages',status==200 and summary['storeId']==f_store_id and
       summary['pending']==before[1]['pending']+25 and summary['accepted']==before[1]['accepted'] and
       summary['ready']==before[1]['ready'] and get(f'/stores/{f_store_id}/orders/page?state=active',a[1])[1]['more'])
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+      VALUES(9199,gen_random_uuid(),2,{f_store_id},'completed','YER',250);
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT 9199,i.id,s.catalog_stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250
+      FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id WHERE i.id={f_item['id']};""")
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
-      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=90,check=True)
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,f_item['id']]),text=True,timeout=90,check=True)
+    sql("DELETE FROM commerce.order_items WHERE order_id=9199; DELETE FROM commerce.orders WHERE id=9199")
     check('Merchant overview recovers its current order summary',True)
     if os.environ.get('BTHWANI_POSTMAN'):
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-summary',

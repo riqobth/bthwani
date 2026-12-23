@@ -11,7 +11,7 @@ const periods:StorePerformanceDays[]=[7,30];
 
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null};
 
-export function StorePerformance({client,session,storeId}:{client:ReturnType<typeof productClient>;session:Session;storeId:number}){
+export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -103,6 +103,7 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
          <Body size="caption" color="muted">{item.orderCount} طلب · {item.unit}</Body>
+         <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>

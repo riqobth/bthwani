@@ -194,7 +194,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const section:WorkspaceSection=rawSection&&validWorkspaceSections.has(rawSection)?(rawSection as WorkspaceSection):'overview';
  const rawSectionRef=useRef(rawSection);
  rawSectionRef.current=rawSection;
+ const [catalogStockRequest,setCatalogStockRequest]=useState<{scope:string;storeId:number;itemId:number}|null>(null);
  const setSection=useCallback((next:WorkspaceSection)=>{
+  if(next!=='catalog')setCatalogStockRequest(null);
   if((next==='overview'&&rawSectionRef.current===undefined)||rawSectionRef.current===next)return;
   // Sections share one authenticated workspace. Update its search param without
   // replacing the route and losing the selected Store's current readback state.
@@ -225,7 +227,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  });
  const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
- function clearSelection(preserveSection=false){if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
+ function clearSelection(preserveSection=false){setCatalogStockRequest(null);if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);setWalletScope(undefined);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -516,6 +518,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
+         onOpenStock={itemId=>{
+          const scope=client.context(session);
+          if(!scope)return;
+          setCatalogStockRequest({scope,storeId:selected.id,itemId});setSection('catalog');
+         }}
          onSettings={next=>{setSettingsSection(next);setSection('store')}}
          busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
          onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onOrder={id=>{
@@ -532,7 +539,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           onReadBranches={readBranches} onSaveBranch={saveBranch}/>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
-         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} onCatalogueChanged={refreshSharedCatalogue} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} stockCounts={stockCounts} stockReceiving={stockReceiving} purchases={purchases} purchaseBatches={purchaseBatches} shipments={shipments} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} onCatalogueChanged={refreshSharedCatalogue} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} active={section==='catalog'&&!logoutPending}
+          stockRequest={catalogStockRequest?.scope===client.context(session)&&catalogStockRequest?.storeId===selected.id?catalogStockRequest.itemId:null}
+          onStockRequestHandled={()=>setCatalogStockRequest(null)} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} stockCounts={stockCounts} stockReceiving={stockReceiving} purchases={purchases} purchaseBatches={purchaseBatches} shipments={shipments} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
           <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
           <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
          </Stack>}

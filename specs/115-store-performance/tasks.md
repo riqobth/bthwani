@@ -7,3 +7,16 @@
 - [ ] Run focused verification and record evidence.
 
 Implementation is present in 972de20. Focused verification remains open until the Store performance SQL and rendered journey evidence is recorded for the applicable candidate.
+
+## Current stock from historical rankings
+
+The Merchant can open current authorized stock details from a ranked item.
+The catalogue locates the item by ID, preserves an open editor until dismissed,
+and explains when the historical item is no longer in the current catalogue.
+The action performs a read only.
+
+Live and fast checks and all Web builds passed. The focused Merchant orders
+qualification passed 38 checks, including Chrome navigation from the ranking to
+the actual stock read. Cleanup was verified. The first fixture used columns
+that belong to the shared catalogue projection; using the historical snapshot
+values corrected the fixture. Native interaction remains unverified.

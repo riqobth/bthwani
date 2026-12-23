@@ -3,7 +3,7 @@ import { formatMoney } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
 import { Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
-import { useMemo,useState } from 'react';
+import { useEffect,useMemo,useRef,useState } from 'react';
 import {View,useWindowDimensions} from 'react-native';
 import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
@@ -32,6 +32,9 @@ type Props = {
  detail: StockInspection|null;
  onCatalogueChanged: ()=>Promise<void>;
  onStock: (itemId:number)=>void;
+ stockRequest:number|null;
+ active:boolean;
+ onStockRequestHandled:()=>void;
  onCloseStock: ()=>void;
  stockHistory: ReadStockHistory;
  stockLocations: StockLocationActions;
@@ -44,7 +47,7 @@ type Props = {
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, purchaseBatches, shipments, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, stockRequest, active, onStockRequestHandled, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, purchaseBatches, shipments, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
  const theme=useDesignTheme();
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -64,10 +67,23 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const wideGrid=useWindowDimensions().width>=960;
  const activeItem=editingId??activeSharedSource;
  const listLocked=activeItem!==null;
+ const [stockRequestMissing,setStockRequestMissing]=useState(false);
+ const handledStockRequest=useRef<number|null>(null);
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
  const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
  const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered):ordered,query),[ordered,query,stockReview]);
  const visible=catalogPage(filtered,page,activeItem);
+ useEffect(()=>{
+  if(stockRequest===null){handledStockRequest.current=null;return}
+  if(!active||busy||listLocked||handledStockRequest.current===stockRequest)return;
+  handledStockRequest.current=stockRequest;
+  if(!items.some(item=>item.id===stockRequest)){
+   setStockRequestMissing(true);onStockRequestHandled();return;
+  }
+  setStockRequestMissing(false);setQuery('');setStockReview(false);setActionsId(null);
+  setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===stockRequest)/catalogPageSize)));
+  onStock(stockRequest);onStockRequestHandled();
+ },[active,stockRequest,busy,listLocked,items,ordered,onStock,onStockRequestHandled]);
  function search(value:string){
   if(listLocked)return;
   setQuery(value);setPage(0);setActionsId(null);onCloseStock();
@@ -87,6 +103,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  return (
   <Stack gap="md">
    <SectionTitle>عروض المتجر والمخزون</SectionTitle>
+   {active&&stockRequest!==null&&listLocked?<Body role="status" color="warning">أغلق محرر الصنف الحالي لعرض المخزون المطلوب.</Body>:null}
+   {active&&stockRequestMissing?<Body role="status" color="warning">الصنف السابق غير موجود في الكتالوج الحالي.</Body>:null}
    <Stack gap="sm">
     <Field label="البحث في الكتالوج" aria-label="البحث في الكتالوج" placeholder="ابحث بالاسم أو الوحدة أو العملة" value={query} onChangeText={search} disabled={listLocked}/>
     {query?<Button variant="ghost" disabled={listLocked} onPress={()=>search('')}>مسح البحث</Button>:null}

@@ -7,7 +7,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 async function run(){
  const fixture=process.argv[2]==='--fixture';
- const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,email,password,storeName,storeId,stockItemId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
@@ -71,6 +71,16 @@ async function run(){
   assert.equal((await refreshed.json()).days,30);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),404);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
+  if(stockItemId){
+   const index=performance30.topItems.findIndex(item=>item.itemId===stockItemId);
+   assert.ok(index>=0,'fixture item must appear in the performance ranking');
+   const stockRead=page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/items/${stockItemId}/stock`&&r.request().method()==='GET');
+   await page.getByTestId('performance-top-item-'+index)
+    .getByRole('button',{name:'عرض المخزون الحالي',exact:true}).click();
+   assert.equal((await stockRead).status(),200);
+   await page.getByText('تفاصيل المخزون',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'تحديث تفاصيل المخزون',exact:true}).waitFor();
+  }
   if(!fixture){
    await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
    await page.waitForURL(u=>u.searchParams.get('section')==='catalog');
