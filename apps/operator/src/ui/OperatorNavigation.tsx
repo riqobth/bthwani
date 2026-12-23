@@ -27,8 +27,8 @@ export function useOperatorPins(){
  return {pins,toggle};
 }
 
-export function OperatorNavigation({active,pins,submissions,openSupportCount,onNavigate}:{
- active:string;pins:string[];submissions:number;openSupportCount:number;onNavigate:(key:string)=>void;
+export function OperatorNavigation({active,pins,submissions,openSupportCount,openSupportMore,supportCountReady,onNavigate}:{
+ active:string;pins:string[];submissions:number;openSupportCount:number;openSupportMore:boolean;supportCountReady:boolean;onNavigate:(key:string)=>void;
 }){
  const [open,setOpen]=useState<string[]>(()=>['group:'+(operatorGroupFor(active)??'workspace')]);
  useEffect(()=>{
@@ -37,7 +37,13 @@ export function OperatorNavigation({active,pins,submissions,openSupportCount,onN
  },[active]);
  const all=navigationGroups.flatMap(g=>g.items);
  function label(key:string,text:string){
-  const count=key==='stores'?submissions:key==='support'?openSupportCount:0;
+  if(key==='support'&&(!supportCountReady||openSupportCount>0)){
+   const value=supportCountReady?(openSupportMore?openSupportCount+'+':openSupportCount):'—';
+   return <span style={{display:'inline-flex',alignItems:'center',gap:8}}>{text}
+    <span aria-hidden="true" title={supportCountReady?'حالات الدعم المفتوحة':'عدد حالات الدعم غير متاح'}><Badge count={value} size="small"/></span>
+   </span>;
+  }
+  const count=key==='stores'?submissions:0;
   return count>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{text}<span aria-hidden="true"><Badge count={count} overflowCount={99} size="small"/></span></span>:text;
  }
  function item([key,text,icon]:[string,string,string],pinned=false){

@@ -42,7 +42,7 @@ export function App() {
   const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const {client,session,authState,submissions,openSupportCount,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
   // biome-ignore lint/correctness/useExhaustiveDependencies: searchRevision retries the authorized read.
   useEffect(()=>{
@@ -112,7 +112,7 @@ export function App() {
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
-   openSupportCount={openSupportCount} onNavigate={navigate}/>;
+   openSupportCount={openSupportCount} openSupportMore={openSupportMore} supportCountReady={supportCountReady} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
@@ -152,7 +152,7 @@ export function App() {
         </div>
         <Space wrap>
          {pwaInstall}
-         <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
+         <Tooltip title={supportCountReady?'حالات الدعم المفتوحة':'عدد حالات الدعم غير متاح'}><Badge count={supportCountReady?(openSupportMore?openSupportCount+'+':openSupportCount):'—'} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
          <OperatorProfileMenu client={client} session={session} loggingOut={loggingOut}
           onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>

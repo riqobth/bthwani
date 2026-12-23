@@ -65,6 +65,24 @@ async function verify() {
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
    await openOperatorSection(page,'الرئيسية');
+   const supportRoute=url=>url.pathname==='/operator/support/cases'&&url.searchParams.get('state')==='open';
+   const cases=Array.from({length:50},(_,i)=>({id:50-i,orderId:50-i,latestMessageId:50-i,
+    subject:'حالة اختبار',state:'open',createdAt:'2026-01-01T00:00:00Z',resolution:null}));
+   await page.route(supportRoute,route=>route.fulfill({json:{items:cases,more:true}}));
+   const refreshOverview=page.getByRole('button',{name:'تحديث الرئيسية'});
+   const supportBadge=page.getByRole('button',{name:'حالات الدعم',exact:true}).locator('..');
+   await refreshOverview.click();
+   await supportBadge.getByText('50+',{exact:true}).waitFor();
+   await page.unroute(supportRoute);
+   await page.route(supportRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}));
+   const failedCount=page.waitForResponse(r=>supportRoute(new URL(r.url()))&&r.status()===503);
+   await refreshOverview.click();
+   await failedCount;
+   await supportBadge.getByText('—',{exact:true}).waitFor();
+   await page.unroute(supportRoute);
+   const recovered=page.waitForResponse(r=>supportRoute(new URL(r.url()))&&r.status()===200);
+   await refreshOverview.click();
+   await recovered;
    await page.route(url=>url.pathname==='/operator/orders/unsettled',route=>route.fulfill({json:[
     {orderId:901,storeId:1,currency:'YER',totalMinor:100,commissionBps:100},
     {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null}

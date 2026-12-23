@@ -18,6 +18,7 @@ export function useOperatorSession() {
   const [submissions, setSubmissions] = useState<StoreSubmission[]>([]);
   const [openSupportCount, setOpenSupportCount] = useState(0);
   const [openSupportMore, setOpenSupportMore] = useState(false);
+  const [supportCountReady,setSupportCountReady]=useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [queueReadState,setQueueReadState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export function useOperatorSession() {
     const current = () => readGeneration.current === generation && !logoutPending.current;
     setLoadingQueue(true);
     setQueueReadState('loading');
+    setSupportCountReady(false);
     setBannerError(null);
     try {
       await client.me(session.current);
@@ -52,8 +54,13 @@ export function useOperatorSession() {
         if (!current()) return;
         setOpenSupportCount(cases.items.length);
         setOpenSupportMore(Boolean(cases.more));
+        setSupportCountReady(true);
       } catch {
-        // Best-effort badge count; never fail an otherwise valid Operator session.
+        if(current()){
+          setOpenSupportCount(0);
+          setOpenSupportMore(false);
+          setSupportCountReady(false);
+        }
       }
     } catch (err) {
       if (!current()) return;
@@ -64,6 +71,7 @@ export function useOperatorSession() {
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
+          setSupportCountReady(false);
           setAuthState("unauthenticated");
           return;
         }
@@ -72,6 +80,7 @@ export function useOperatorSession() {
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
+          setSupportCountReady(false);
           setAuthState("forbidden");
           return;
         }
@@ -102,6 +111,7 @@ export function useOperatorSession() {
       setSubmissions([]);
       setOpenSupportCount(0);
       setOpenSupportMore(false);
+      setSupportCountReady(false);
       setAuthState("unauthenticated");
     } catch {
       setBannerError("تعذر إنهاء الجلسة حاليًا.");
@@ -119,6 +129,7 @@ export function useOperatorSession() {
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
+    setSupportCountReady(false);
     setAuthState("unauthenticated");
   },[]);
   const onForbidden=useCallback(()=>{
@@ -128,6 +139,7 @@ export function useOperatorSession() {
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
+    setSupportCountReady(false);
     setAuthState("forbidden");
   },[]);
   return {
@@ -137,6 +149,7 @@ export function useOperatorSession() {
     submissions,
     openSupportCount,
     openSupportMore,
+    supportCountReady,
     loadingQueue,
     queueReadState,
     bannerError,
