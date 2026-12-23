@@ -433,6 +433,10 @@ async function verify(){
    assert.equal(await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).count(),0);
    await page.getByRole('button',{name:'محاولة المتجر رقم '+storeId,exact:true}).click();
    await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.route(url+'/orders/checkout-attempt/'+firstReview.requestId+'/close',async route=>{
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
    await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);

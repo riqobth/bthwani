@@ -256,7 +256,14 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {confirmClose?<Stack gap="sm">
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
-    await client.closeCheckoutAttempt(session,retry.requestId);
+    try{await client.closeCheckoutAttempt(session,retry.requestId)}
+    catch(error){
+     if(error instanceof ServiceError&&error.status<500)throw error;
+     // A lost reply may have closed the attempt. Read the owner's active
+     // attempts before deciding whether to inspect the order receipt.
+     const attempts=await client.listCheckoutAttempts(session);
+     if(attempts.some(attempt=>attempt.requestId===retry.requestId))throw error;
+    }
     // Closure and order creation share the server's account lock. Read after
     // closure to include a checkout that committed while this action waited.
     let receipt:Awaited<ReturnType<Client['checkoutReceipt']>>;
