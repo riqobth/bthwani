@@ -21,3 +21,8 @@ The cart review is placed immediately below the summary on narrow screens.
 The summary toggles visibility while preserving the checkout form state.
 This also works on native platforms where the former DOM scrolling method
 was unavailable. Wide screens retain the side panel.
+
+The summary counts distinct cart lines, including lines needing correction.
+It displays a subtotal only when the complete cart review is valid, using
+the reviewed exact total. Invalid quantities, mixed currencies and overflow
+show the review warning.

@@ -179,9 +179,13 @@ async function verify(){
     assert.equal(await quantity.inputValue(),invalid);
     assert.equal(await page.getByTestId('cart-line-'+packId).getByText(/سعر الوحدة/).count(),0);
     assert.ok(await confirm.isDisabled());
+    const summary=page.getByTestId('store-cart-summary-bar');
+    await summary.getByText('تحتاج السلة إلى مراجعة',{exact:true}).waitFor();
+    assert.equal(await summary.getByText(/YER/).count(),0);
    }
    await quantity.fill('٣');
    await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
+  await page.getByTestId('store-cart-summary-bar').getByText('أصناف السلة: 1',{exact:true}).waitFor();
    await linePrice(packId,300,900).waitFor();
    stage='reload two independent Store baskets without reserving inventory';
    assert.ok(secondCart);

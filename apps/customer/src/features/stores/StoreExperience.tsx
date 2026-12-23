@@ -75,11 +75,6 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
  const wide=width>=1100;
  const [cartExpanded,setCartExpanded]=useState(true);
  const theme=useDesignTheme();
- const cartItemCount=review.items.reduce((sum,item)=>sum+item.quantity,0);
- const cartHasErrors=Object.keys(review.errors).length>0||review.mixed||review.tooMany;
- const cartCurrency=review.items[0]?.expected.currency;
- const cartSubtotal=review.items.reduce((sum,item)=>sum+item.expected.priceMinor*item.quantity,0);
- const mixedCurrencies=review.mixed;
  const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
@@ -160,8 +155,9 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
     {!wide&&review.lines.length>0?<Stack testID="store-cart-summary-bar" background="tint" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
      <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
       <Row alignItems="center" gap="xs" flexWrap="wrap">
-       <Badge tone="accent">{`${cartItemCount} صنف في السلة`}</Badge>
-       {cartHasErrors?<Badge tone="warning">تحتاج السلة إلى مراجعة</Badge>:!mixedCurrencies&&cartCurrency?<Body emphasis="strong" color="accent">{formatMoney(cartSubtotal,cartCurrency)}</Body>:null}
+       <Badge tone="accent">{`أصناف السلة: ${review.lines.length}`}</Badge>
+       {!review.valid?<Badge tone="warning">تحتاج السلة إلى مراجعة</Badge>:
+        review.total!==null&&review.currency?<Body emphasis="strong" color="accent">{formatMoney(review.total,review.currency)}</Body>:null}
       </Row>
       <Button compact variant="secondary" expanded={cartExpanded} onPress={()=>setCartExpanded(value=>!value)}>
        {cartExpanded?'إخفاء السلة':'مراجعة السلة'}
