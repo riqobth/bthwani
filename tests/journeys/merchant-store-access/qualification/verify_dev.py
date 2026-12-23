@@ -962,6 +962,9 @@ try:
      return call(url,endpoint,'PUT',{'allowed':allowed,'revision':current['revision']},token(a[1]))
     assert visibility(True)[0]==200
     offer_path=f'/public/stores/{f_store_id}/items'
+    public_offers=get(offer_path)
+    check('market-visible catalogue contains the original offer',
+     public_offers[0]==200 and any(v['id']==item['id'] for v in public_offers[1]))
     request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
      'items':[{'itemId':item['id'],'quantity':1}]}
     status,order=call(url,'/orders','POST',request,token(b[1]))
@@ -969,7 +972,8 @@ try:
     order_path=f"/orders/{order['id']}"
     check('withdrawal leaves direct offer and existing order intact',
      visibility(False)[0]==200 and get(f'/public/stores/{f_store_id}')[0]==200 and
-     get(offer_path)[0]==200 and get(order_path,b[1])==(200,order) and
+     get(offer_path)==(200,[{**v,'stockQty':v['stockQty']-1} if v['id']==item['id'] else v
+                            for v in public_offers[1]]) and get(order_path,b[1])==(200,order) and
      all(v['id']!=f_store_id for v in get('/public/stores')[1]))
     check('original order replay survives withdrawal',call(url,'/orders','POST',request,token(b[1]))==(200,order))
     check('existing order can be paid after withdrawal',

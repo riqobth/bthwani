@@ -14,7 +14,7 @@ DECLARE
  op uuid:='89910000-0000-4000-8000-000000000001';
  owner uuid:='89920000-0000-4000-8000-000000000001';
  other uuid:='89930000-0000-4000-8000-000000000001';
- city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint;
+ city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint; item bigint; variant bigint;
 BEGIN
  ASSERT NOT has_table_privilege('scope_runtime','merchants.store_drafts','SELECT,INSERT,UPDATE,DELETE');
  city:=geography.create_city(op,'YE','مدينة الموافقة');
@@ -25,6 +25,10 @@ BEGIN
  ASSERT NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
  ASSERT merchants.save_draft(owner,store,1,'متجر الموافقة','عدن','شارع 1','بقالة','submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','مراجعة')=3;
+ ASSERT merchants.set_store_availability(owner,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
+ variant:=(catalog.save_shared_product(op,0,0,'صنف المتجر','','قطعة','{}','00000000000017')->>'variantId')::bigint;
+ item:=(catalog.create_shared_catalogue_offer(owner,store,variant,'89920000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
+ ASSERT (catalog.public_gtin_catalogue(store,'00000000000017',true)->0->>'id')::bigint=item;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
  banner:=(content.operator_create_banner('متجر','','زيارة','store:'||store,'accent','published',1)->>'id')::bigint;
  general:=(content.operator_create_banner('تصفح','','تصفح','browse','accent','published',2)->>'id')::bigint;
@@ -46,6 +50,9 @@ BEGIN
  ASSERT (promotions.validate_store_coupon(store,'VISIBILITY10',1000,'YER')->>'valid')::boolean;
  ASSERT EXISTS(SELECT FROM merchants.direct_stores WHERE id=store);
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
+ ASSERT (catalog.public_catalogue_page(store,0)->0->>'id')::bigint=item;
+ ASSERT catalog.public_catalogue_page(store,0)->0=catalog.public_gtin_catalogue(store,'00000000000017',true)->0;
+ ASSERT (catalog.public_gtin_catalogue(store,'00000000000017',false)->0->>'priceMinor')::bigint=500;
  ASSERT merchants.review_submission(op,store,3,'publish_direct','')=-1;
  ASSERT merchants.set_marketplace_consent(owner,store,3,true)=4;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
