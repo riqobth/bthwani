@@ -78,6 +78,18 @@ const assert=require('node:assert/strict');
   if(fixture){await serveFixtureRole(customer,origin('customer'),'customer');await coverage.start(customer,'customer',origin('customer'));}
   await customer.goto(origin('customer'));
   await customer.getByText(title,{exact:true}).waitFor();
+  await customer.getByRole('button',{name:'جميع العروض المروّجة',exact:true}).click();
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
+  const pageRoute=url=>url.pathname==='/public/marketing/campaigns/page';
+  await customer.route(pageRoute,route=>route.fulfill({status:503}));
+  await customer.getByRole('button',{name:'تحديث قائمة العروض',exact:true}).click();
+  await customer.getByText('تعذّر تحديث العروض.',{exact:true}).waitFor();
+  assert.equal(await customer.getByTestId('marketing-campaign-'+campaign.id).count(),0);
+  await customer.unroute(pageRoute);
+  await customer.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
+  await customer.getByRole('button',{name:'العودة إلى السوق',exact:true}).click();
+  await customer.getByText(title,{exact:true}).waitFor();
   const campaignCard=customer.getByTestId('marketing-campaign-'+campaign.id);
   await campaignCard.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
   await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).waitFor();

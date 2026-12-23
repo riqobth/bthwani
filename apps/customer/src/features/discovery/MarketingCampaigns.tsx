@@ -76,21 +76,42 @@ export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;row
 }
 
 export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id:number)=>void;cursor?:number}){
- const [rows,setRows]=useState<FeaturedMarketingCampaign[]>([]);
+ const [rows,setRows]=useState<PublicCampaignDetail[]>([]);
  const [next,setNext]=useState<number|null>(null);
  const [state,setState]=useState<'loading'|'ready'|'failed'>('loading');
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
   void attempt;
-  let active=true;setState('loading');setRows([]);setNext(null);
-  void api.publicCampaignPage(cursor).then(page=>{
-   if(active){setRows(page.items);setNext(page.nextBefore);setState('ready')}
-  },()=>{if(active)setState('failed')});
-  return ()=>{active=false};
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  function clear(){
+   if(timer!==undefined)clearTimeout(timer);
+   setRows([]);setNext(null);setState('loading');
+  }
+  async function read(){
+   const current=++generation;
+   clear();
+   try{
+    const page=await api.publicCampaignPage(cursor);
+    if(!live||!active||current!==generation)return;
+    const now=Date.now();
+    const eligible=page.items.filter(item=>Date.parse(item.endsAt)>now);
+    setRows(eligible);setNext(page.nextBefore);setState('ready');
+    const expiry=Math.min(...eligible.map(item=>Date.parse(item.endsAt)));
+    timer=setTimeout(()=>void read(),Math.min(30000,Math.max(1,expiry-now)));
+   }catch{if(live&&active&&current===generation)setState('failed')}
+  }
+  const sub=AppState.addEventListener('change',state=>{
+   active=state==='active';generation++;clear();
+   if(active)void read();
+  });
+  if(active)void read();
+  return ()=>{live=false;generation++;sub.remove();if(timer!==undefined)clearTimeout(timer)};
  },[api,cursor,attempt]);
  return <Stack gap="md">
   <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى السوق</Button>
   <SectionTitle>جميع العروض المروّجة</SectionTitle>
+  <Button variant="secondary" disabled={state==='loading'} onPress={()=>setAttempt(n=>n+1)}>تحديث قائمة العروض</Button>
   {state==='loading'?<Body role="status">جارٍ تحميل العروض.</Body>:null}
   {state==='failed'?<Stack gap="xs"><Body role="alert" color="warning">تعذّر تحديث العروض.</Body>
    <Button onPress={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Stack>:null}
