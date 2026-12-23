@@ -43,6 +43,10 @@ const statusLabels: Record<keyof OperatorPlatformAnalytics["counts"], { label: s
   rejected: { label: "مرفوض", color: "error" },
 };
 const statusKeys = Object.keys(statusLabels) as (keyof OperatorPlatformAnalytics["counts"])[];
+const windowDate = new Intl.DateTimeFormat("ar-YE", {
+  timeZone: "Asia/Aden", year: "numeric", month: "short", day: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
 
 export function PlatformAnalyticsPanel({
   client,
@@ -161,9 +165,9 @@ export function PlatformAnalyticsPanel({
               ]}
             />
             {data ? (
-              <Typography.Text type="secondary">
-                {new Date(data.from).toLocaleDateString("ar-YE")} —{" "}
-                {new Date(data.until).toLocaleDateString("ar-YE")}
+              <Typography.Text type="secondary" data-testid="analytics-window">
+                من <time dateTime={data.from}>{windowDate.format(new Date(data.from))}</time>{" "}
+                إلى <time dateTime={data.until}>{windowDate.format(new Date(data.until))}</time> (النهاية غير مشمولة)
               </Typography.Text>
             ) : null}
           </Space>
@@ -241,7 +245,7 @@ export function PlatformAnalyticsPanel({
 
       <Card
         title="حركة الطلبات خلال الفترة"
-        extra={<Typography.Text type="secondary">نسبة الإكمال: {completionRate}</Typography.Text>}
+        extra={<Typography.Text type="secondary">نسبة المكتمل من الطلبات المنشأة: {completionRate}</Typography.Text>}
       >
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 3 }} />
@@ -270,7 +274,8 @@ export function PlatformAnalyticsPanel({
               ))}
             </Row>
             <Typography.Text type="secondary">
-              الأرقام تمثل الحالة الحالية للطلبات المنشأة خلال الفترة المحددة.
+              الأرقام تمثل الحالة الحالية للطلبات المنشأة خلال الفترة المحددة. النسبة هي الطلبات المكتملة
+              {" "}({data.counts.completed}) من جميع الطلبات المنشأة ({totalOrders})، بما فيها الطلبات الجارية والملغاة والمرفوضة.
             </Typography.Text>
           </Space>
         ) : null}

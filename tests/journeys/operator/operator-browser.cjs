@@ -55,12 +55,16 @@ async function verify() {
    const success=page.waitForResponse(r=>summary(new URL(r.url()))&&r.status()===200);
    await refresh.click();
    const {from,until}=await (await success).json();
-   const period=[from,until].map(value=>new Date(value).toLocaleDateString('ar-YE')).join(' — ');
-   await page.getByText(period,{exact:true}).waitFor();
+   const period=until;
+   const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
+   await windowAt(period).waitFor();
+   assert.equal(await page.getByTestId('analytics-window').locator('time').count(),2);
+   await page.getByText(/نسبة المكتمل من الطلبات المنشأة/).waitFor();
+   await page.getByText(/بما فيها الطلبات الجارية والملغاة والمرفوضة/).waitFor();
    await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
    await refresh.click();
    await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
-   assert.equal(await page.getByText(period,{exact:true}).count(),0);
+   assert.equal(await windowAt(period).count(),0);
    assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
@@ -137,24 +141,25 @@ async function verify() {
     if(section==='التحليلات'){
      await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
      const summary=days=>url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')===String(days);
+     const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
      const readPeriod=async response=>{
       const {from,until}=await response.json();
-      return [from,until].map(value=>new Date(value).toLocaleDateString('ar-YE')).join(' — ');
+      return until;
      };
      const actual7=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
      await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
      const sevenDays=await readPeriod(await actual7);
-     await page.getByText(sevenDays,{exact:true}).waitFor();
+     await windowAt(sevenDays).waitFor();
      await page.route(summary(30),route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
      await page.getByText('آخر 30 يومًا',{exact:true}).click();
      await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
-     assert.equal(await page.getByText(sevenDays,{exact:true}).count(),0,'Failed window must not display another window’s figures');
+     assert.equal(await windowAt(sevenDays).count(),0,'Failed window must not display another window’s figures');
      assert.equal(await page.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
      const recovery=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
      await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
      const thirtyDays=await readPeriod(await recovery);
      assert.notEqual(thirtyDays,sevenDays);
-     await page.getByText(thirtyDays,{exact:true}).waitFor();
+     await windowAt(thirtyDays).waitFor();
      await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
 
      let releaseOlder;
@@ -171,13 +176,13 @@ async function verify() {
       const latest=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
       await page.getByText('آخر 30 يومًا',{exact:true}).click();
       const latestPeriod=await readPeriod(await latest);
-      await page.getByText(latestPeriod,{exact:true}).waitFor();
+      await windowAt(latestPeriod).waitFor();
       const older=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
       releaseOlder();
       const stalePeriod=await readPeriod(await older);
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-      assert.equal(await page.getByText(stalePeriod,{exact:true}).count(),0,'A delayed response cannot replace the selected window');
-      await page.getByText(latestPeriod,{exact:true}).waitFor();
+      assert.equal(await windowAt(stalePeriod).count(),0,'A delayed response cannot replace the selected window');
+      await windowAt(latestPeriod).waitFor();
      } finally {
       releaseOlder();
      }
