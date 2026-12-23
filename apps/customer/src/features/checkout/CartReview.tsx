@@ -173,8 +173,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
    {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
    {api&&review.valid&&review.currency?<BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked}/>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
-   {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
-    store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
+   {!store.acceptingOrders?<Stack gap="xs">
+    <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
+    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
+   </Stack>:store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
     !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
     requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">{cashRequired?'تأكيد الطلب يحجز المنتجات. تدفع للكابتن عند الاستلام.':'تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.'}</Body>}

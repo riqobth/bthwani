@@ -868,6 +868,7 @@ async function verify(){
     assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
+    await page.getByText('استراحة الغداء',{exact:true}).nth(1).waitFor();
     assert.ok(await confirm.isDisabled());
     stage='reopen store before testing delivery-only eligibility';
     const reopened=await saveAvailability({acceptingOrders:true,pauseReason:''});
