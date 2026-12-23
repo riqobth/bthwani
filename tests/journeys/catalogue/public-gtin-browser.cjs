@@ -53,6 +53,14 @@ async function run(){
   assert.equal(await page.getByTestId('store-cart-summary-bar').count(),0);
   await add.click();
   await page.getByTestId('store-cart-summary-bar').waitFor();
+  // Repeated explicit additions preserve the existing quantity and stop at stock.
+  for(let n=0;n<4;n++)await add.click();
+  await page.waitForFunction(()=>{
+   const button=[...document.querySelectorAll('button,[role="button"]')]
+    .find(node=>node.textContent.trim()==='إضافة الكمية المقارنة إلى السلة');
+   return button?.getAttribute('aria-disabled')==='true'||button?.disabled===true;
+  });
+  assert.equal(await add.isDisabled(),true);
   console.log('Published barcode search and marketplace retry/navigation passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
