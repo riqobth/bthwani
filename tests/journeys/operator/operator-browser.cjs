@@ -64,6 +64,18 @@ async function verify() {
    assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   await openOperatorSection(page,'الرئيسية');
+   await page.route(url=>url.pathname==='/operator/orders/unsettled',route=>route.fulfill({json:[
+    {orderId:901,storeId:1,currency:'YER',totalMinor:100,commissionBps:100},
+    {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null}
+   ]}),{times:1});
+   await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
+   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 1',{exact:true}).waitFor();
+   const rows=page.getByRole('row').filter({has:page.getByRole('button',{name:'عرض الدفتر',exact:true})});
+   assert.match(await rows.first().innerText(),/902/);
+   await rows.first().getByRole('button',{name:'عرض الدفتر',exact:true}).click();
+   await page.getByLabel('البحث في طلبات التسوية المحمّلة').waitFor();
+   assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'902');
    await page.close();
    console.log('PASS Operator analytics failed refresh discards stale data and recovers');
    return;
