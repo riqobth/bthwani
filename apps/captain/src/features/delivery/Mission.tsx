@@ -12,7 +12,7 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;
-export function Mission({task,send,busy,seconds,session,simulation=false}:{simulation?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy,seconds,session,simulation=false,claimBlocked=false}:{simulation?:boolean;claimBlocked?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -90,7 +90,8 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
    {showLocation?<TaskLocation/>:null}
   </Stack>:null}
   {stage==='offered'?<Stack gap="sm">
-   <Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
+   {claimBlocked?<Body role="status" color="muted">أكمل المهمة الجارية أو اتركها قبل قبول عرض آخر.</Body>:null}
+   <Button variant="primary" disabled={busy||seconds<=0||claimBlocked} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
    {task.targeted?(declining===revision?<>
     <Body color="muted">عند الرفض، يمكن للمتجر إعادة طرح الطلب للتوزيع التلقائي أو اختيار كابتن آخر.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد رفض العرض</Button>

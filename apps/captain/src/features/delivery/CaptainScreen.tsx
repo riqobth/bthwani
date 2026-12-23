@@ -77,7 +77,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
+     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} claimBlocked={active.length>0}/>):
       <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
        description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>

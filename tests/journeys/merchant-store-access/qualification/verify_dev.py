@@ -3219,6 +3219,19 @@ try:
     check('cash order prepared and assigned with coverage',
       cash_step('accept',1)==cash_step('mark_ready',2)==cash_delivery(b,'request',3)==cash_delivery(c,'claim',4)==200 and
       get('/captain/cod-custody',c[1])[1]['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':250}])
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     st,other_order=call(url,'/orders','POST',{**payload,'requestId':'a1300000-0000-4000-8000-000000000005'},token(b[1]))
+     check('Competing Captain offer created',st==200)
+     other=other_order['id']
+     check('Competing offer requested',
+       call(url,f'/stores/{f_store_id}/orders/{other}/transition','POST',{'action':'accept','revision':'1'},token(a[1]))[0]==200 and
+       call(url,f'/stores/{f_store_id}/orders/{other}/transition','POST',{'action':'mark_ready','revision':'2'},token(a[1]))[0]==200 and
+       call(url,f'/orders/{other}/delivery','POST',{'action':'request','revision':'3'},token(b[1]))[0]==200)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-assignment-browser.cjs'],
+       input=json.dumps([url,c[2:],oid,other]),text=True,timeout=100,check=True)
+     check('Captain browser explains the competing claim block',True)
+     check('Competing offer withdrawn',
+       call(url,f'/orders/{other}/delivery','POST',{'action':'withdraw','revision':'4'},token(b[1]))[0]==200)
     check('cash pickup authorized',cash_step('authorize',5)==cash_delivery(c,'pickup',6)==200)
     proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
     check('Customer confirms delivery',cash_delivery(b,'receive',7,handoffCode=proof)==200)
