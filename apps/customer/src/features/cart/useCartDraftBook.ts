@@ -34,9 +34,14 @@ export function useCartDraftBook(){
    setMemoryOnly(false);
   }catch{replace({owner,stores:{}});setMemoryOnly(true)}
  },[replace]);
- const edit=useCallback((owner:string|undefined,storeId:number,update:(cart:Cart)=>Cart)=>{
+ const edit=useCallback((owner:string|undefined,storeId:number,update:(cart:Cart)=>Cart,preserveOnBlocked=false)=>{
   const next=updateDraft(current.current,owner,storeId,update);
   if(current.current.owner!==owner)return false;
+  if(preserveOnBlocked&&owner){
+   const result=saveCartCheckpoint(slot,next,partition);
+   if(result==='blocked'){setMemoryOnly(true);return false}
+   replace(next);setMemoryOnly(result!=='saved');return true;
+  }
   replace(next);
   if(!owner)return true;
   const result=saveCartCheckpoint(slot,next,partition);

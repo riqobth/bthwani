@@ -1,3 +1,4 @@
+import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
@@ -57,8 +58,8 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet';riskConfirmed?:boolean};
 
-export function CartReview({api,session,scope,review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
- api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+export function CartReview({api,session,scope,review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
@@ -174,7 +175,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
-   {api&&review.valid&&review.currency?<BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked}/>:null}
+   {api&&review.valid&&review.currency?<BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>

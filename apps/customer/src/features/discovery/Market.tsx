@@ -1,3 +1,4 @@
+import {applyBudgetPlan} from '../cart/budget-plan';
 import {StoreMetadata} from './StoreMetadata';
 import {PublicBannerBrowser} from './PublicBannerBrowser';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
@@ -414,6 +415,16 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     onReview={item=>{remember(item);updateCart(detail.store.id,prev=>reviewLine(prev,item))}}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
+    onApplyBudget={(quantities,budget)=>{
+     if(!draftReady||missingCart||busy||!review.valid)return false;
+     let applied=false;
+     const saved=edit(owner,detail.store.id,current=>{
+      const next=applyBudgetPlan(current,review.items,quantities,budget);
+      if(!next)return current;
+      applied=true;return next;
+     },true);
+     return applied&&saved;
+    }}
     onCheckout={choice=>{if(!loading&&!missingCart&&review.valid)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
  </Stack>;

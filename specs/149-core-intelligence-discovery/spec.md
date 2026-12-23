@@ -70,3 +70,13 @@ The editable budget suggestion passed `check:live` and the focused
 The journey checks failure, retry, overage, result clearing and responsive
 layout at 320, 390 and 1024 pixels. A 390-pixel screenshot was inspected.
 Native device acceptance remains open.
+
+## Editable merchandise budget proposal
+
+After a successful current-price comparison, the Customer can request a
+proposal using the current Store cart. Suggested quantities fit the merchandise
+budget and do not exceed the reviewed quantities. The Customer can edit them,
+remove a line with zero, or discard the proposal. Applying changes only the
+local cart after checking that its reviewed terms and quantities still match.
+Checkout remains a separate confirmation and revalidates availability and price.
+Delivery fees and discounts remain outside this budget.
