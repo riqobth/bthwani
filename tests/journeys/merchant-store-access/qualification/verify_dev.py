@@ -934,6 +934,9 @@ try:
     check('separate direct-only publication is rejected',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish_direct','revision':'3','note':''},token(c[1]))[0]==400)
     status,again=call(url,endpoint,'PUT',{'allowed':True,'revision':revoked['revision']},token(a[1]))
     check('one consent restores market discovery',status==200 and again['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    status,item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),
+     'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('one Store offer is created',status==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
      assert st==200
@@ -942,8 +945,50 @@ try:
      assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert get(f'/public/stores/{second_id}')[0]==404
      sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
-      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id]),text=True,timeout=120,check=True)
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id']]),text=True,timeout=120,check=True)
      check('Merchant visibility and Customer direct access browsers',True)
+    stage='shared Store purchase across visibility changes'
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+      SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
+    assert credit_fixture({'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200
+    endpoint=f'/stores/{f_store_id}/marketplace-consent'
+    def visibility(allowed):
+     current=get(endpoint,a[1])[1]
+     return call(url,endpoint,'PUT',{'allowed':allowed,'revision':current['revision']},token(a[1]))
+    assert visibility(True)[0]==200
+    offer_path=f'/public/stores/{f_store_id}/items'
+    request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
+     'items':[{'itemId':item['id'],'quantity':1}]}
+    status,order=call(url,'/orders','POST',request,token(b[1]))
+    check('market-visible Store accepts the canonical order',status==200)
+    order_path=f"/orders/{order['id']}"
+    check('withdrawal leaves direct offer and existing order intact',
+     visibility(False)[0]==200 and get(f'/public/stores/{f_store_id}')[0]==200 and
+     get(offer_path)[0]==200 and get(order_path,b[1])==(200,order) and
+     all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('original order replay survives withdrawal',call(url,'/orders','POST',request,token(b[1]))==(200,order))
+    check('existing order can be paid after withdrawal',
+     call(url,order_path+'/pay','POST',{'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200)
+    direct_request={**request,'requestId':str(uuidlib.uuid4())}
+    status,direct=call(url,'/orders','POST',direct_request,token(b[1]))
+    check('direct Store uses the same offer and price after withdrawal',status==200 and
+     direct['storeId']==order['storeId'] and direct['items']==order['items'])
+    check('both orders reserve the same stock and preserve financial obligations',
+     sql(f"SELECT count(DISTINCT stock_id) FROM inventory.movements WHERE order_id IN ({order['id']},{direct['id']}) AND kind='reserve'")=='1' and
+     sql(f"SELECT count(*) FROM inventory.movements WHERE order_id IN ({order['id']},{direct['id']}) AND kind='reserve'")=='2')
+    for action in ('accept','mark_ready','complete'):
+     revision=get(order_path,b[1])[1]['revision']
+     assert call(url,f"/stores/{f_store_id}/orders/{order['id']}/transition",'POST',
+      {'action':action,'revision':revision},token(a[1]))[0]==200
+    settlement_path=f"/operator/orders/{order['id']}/settle"
+    settled=call(url,settlement_path,'POST',None,token(c[1]))
+    check('original paid order settles once after marketplace withdrawal',
+     settled[0]==200 and call(url,settlement_path,'POST',None,token(c[1]))==settled and
+     get(order_path,b[1])[1]['status']=='completed')
     return
    if mode=='draft-restore':
     guest=register(4)
