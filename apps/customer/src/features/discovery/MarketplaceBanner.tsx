@@ -27,10 +27,15 @@ export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:Prev
        contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.5,borderRadius:12}}/>
    </Pressable>:null}
    <Row alignItems="center" justifyContent="space-between" gap="md" flexWrap="wrap">
-    <Stack flex={1} gap="xxs">
+    {banner.targetRoute!=='none'?<Pressable accessibilityRole="link" accessibilityLabel={`فتح وجهة اللافتة: ${banner.title}`} onPress={onOpen} style={{flex:1}}>
+     <Stack gap="xxs">
+      <ItemTitle color={fg}>{banner.title}</ItemTitle>
+      {banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
+     </Stack>
+    </Pressable>:<Stack flex={1} gap="xxs">
      <ItemTitle color={fg}>{banner.title}</ItemTitle>
      {banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
-    </Stack>
+    </Stack>}
     {banner.targetRoute!=='none'?<Button compact variant={banner.tone==='highlight'?'primary':'tonal'} onPress={onOpen}>
      {banner.ctaLabel||'عرض المزيد'}
     </Button>:null}

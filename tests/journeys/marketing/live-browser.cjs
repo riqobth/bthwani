@@ -218,7 +218,7 @@ const assert=require('node:assert/strict');
    await customer.getByRole('button',{name:'جميع اللافتات المصوّرة',exact:true}).click();
    await customer.getByText('جميع اللافتات المصوّرة',{exact:true}).waitFor();
    await customer.getByText(bannerTitle,{exact:true}).waitFor();
-   await customer.getByRole('button',{name:'زيارة المتجر',exact:true}).click();
+   await customer.getByRole('link',{name:'فتح وجهة اللافتة: '+bannerTitle,exact:true}).click();
    await customer.waitForURL('**/store/'+store.id+'?**');
    await customer.getByRole('button',{name:'العودة إلى اللافتات',exact:true}).click();
    await customer.getByText('جميع اللافتات المصوّرة',{exact:true}).waitFor();
