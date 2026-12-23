@@ -145,6 +145,28 @@ assert.equal(resolutionCalls,1);
 await buyer.getByText('تحديث إشعارات الدعم',{exact:true}).click();
 const notification=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+')).first();
 await notification.waitFor();
+let releaseAccess,accessStarted;
+const accessHeld=new Promise(resolve=>{accessStarted=resolve});
+const release=new Promise(resolve=>{releaseAccess=resolve});
+let staleAcknowledgments=0;
+const countStale=request=>{if(request.method()==='POST'&&/\/me\/support\/notifications\/\d+\/read$/.test(new URL(request.url()).pathname))staleAcknowledgments++};
+buyer.on('request',countStale);
+const caseAccess=u=>/^\/me\/support\/cases\/[0-9]+$/.test(u.pathname);
+await buyer.route(caseAccess,async route=>{
+ const response=await route.fetch();assert.equal(response.status(),200);accessStarted();
+ await release;await route.fulfill({response});
+},{times:1});
+await notification.click();await accessHeld;
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByLabel('البحث في المتاجر').waitFor();
+const accessFinished=buyer.waitForEvent('requestfinished',{predicate:r=>caseAccess(new URL(r.url()))});
+releaseAccess();await accessFinished;
+assert.equal(await buyer.getByTestId('customer-support').count(),0);
+assert.equal(staleAcknowledgments,0);
+buyer.off('request',countStale);
+await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+await notification.waitFor();
 let readCalls=0;
 await buyer.route('**/me/support/notifications/*/read',async route=>{
  readCalls++;
@@ -195,6 +217,7 @@ await caseSearch.fill(title);
 await buyer.getByRole('button',{name:new RegExp(title)}).waitFor();
 await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).click();
 assert.equal(await caseSearch.inputValue(),'');
+await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
 }finally{try{await coverage.finishAll()}finally{await browser.close()}}

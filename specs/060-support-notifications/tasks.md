@@ -30,3 +30,10 @@ Live/fast checks and Customer/Operator Web exports passed. The focused
 Chrome/API support qualification passed 47 checks, including lost responses
 and notification recovery. An in-place session switch during a delayed
 notification request and native behavior remain unverified.
+
+A subsequent Chrome regression holds a notification's case-access response,
+leaves Support, then releases the response. It verifies that the obsolete
+view does not reopen and no notification acknowledgment is sent. The focused
+support qualification passed 47 checks with cleanup verified. This covers
+view unmount; an in-place account switch and native device behavior remain
+unverified.
