@@ -3150,6 +3150,13 @@ try:
       original[0]==200 and reconcile('synthetic-a',references[0])==original and
       sql('SELECT count(*) FROM finance.postings')==postings)
     check('unavailable pending transfer remains unknown after restart',reconcile('synthetic-a',references[1])[0]==404)
+    check('pending transfer can be restored under its original reference',
+      seed_transfer(references[1],2,300,fee=6,status='pending')[0]==200)
+    fault={'provider':'synthetic-a','reference':references[1],'unavailable':True}
+    check('synthetic read fault is authorized and scheduled',
+      call(provider_url,'/admin/read-faults','POST',fault,{'Authorization':'Bearer '+provider_admin})[0]==200)
+    check('provider outage preserves the original reference without posting',
+      reconcile('synthetic-a',references[1])[0]==503 and sql('SELECT count(*) FROM finance.postings')==postings)
     check('pending transfer may be reseeded and reconciled without posting',
       seed_transfer(references[1],2,300,fee=6,status='pending')[0]==200 and
       reconcile('synthetic-a',references[1])[1]['status']=='pending' and sql('SELECT count(*) FROM finance.postings')==postings)

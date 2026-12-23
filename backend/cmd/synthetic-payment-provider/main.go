@@ -56,6 +56,7 @@ type simulator struct {
 	mu                      sync.Mutex
 	transfers               map[string]transfer
 	ownership               map[string]ownershipProof
+	readFaults              map[string]readFault
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -116,10 +117,29 @@ func (s *simulator) read(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	t, ok := s.transfers[provider+"/"+reference]
+	fault, faulty := s.readFaults[provider+"/"+reference]
+	if ok && faulty {
+		delete(s.readFaults, provider+"/"+reference)
+	}
 	s.mu.Unlock()
 	if !ok {
 		http.NotFound(w, r)
 		return
+	}
+	if faulty {
+		if fault.DelayMillis > 0 {
+			timer := time.NewTimer(time.Duration(fault.DelayMillis) * time.Millisecond)
+			defer timer.Stop()
+			select {
+			case <-r.Context().Done():
+				return
+			case <-timer.C:
+			}
+		}
+		if fault.Unavailable {
+			http.Error(w, "synthetic unavailable", http.StatusServiceUnavailable)
+			return
+		}
 	}
 	if provider == "synthetic-b" {
 		states := map[string]string{"pending": "waiting", "confirmed": "settled", "failed": "declined"}
@@ -135,6 +155,7 @@ func (s *simulator) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("POST /admin/transfers", s.seed)
+	mux.HandleFunc("POST /admin/read-faults", s.setReadFault)
 	mux.HandleFunc("GET /transfers/{provider}/{reference}", s.read)
 	mux.HandleFunc("GET /v2/transactions/{reference}", s.read)
 	mux.HandleFunc("POST /admin/ownership", s.seedOwnership)
