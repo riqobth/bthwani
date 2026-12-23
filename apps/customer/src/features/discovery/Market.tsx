@@ -22,11 +22,11 @@ import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 
-type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 
-export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
  const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;quantity?:string}>();
  const shop=id??legacyShop;
@@ -395,7 +395,10 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
   </Row>:null}
-  {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
+  {!canCheckout?<Stack gap="xs">
+   <Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>
+   <Button variant="secondary" disabled={busy} onPress={onRetryCheckoutRead}>إعادة قراءة محاولات الشراء</Button>
+  </Stack>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
     {shop===undefined?<Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>إعادة المحاولة</Button>:null}

@@ -28,13 +28,13 @@ type Props<T> = {
  workspacePage?:boolean;
  workspaceAccount?:boolean;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
- market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined)=>ReactNode;
+ market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined,retryRead:()=>void)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
 export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
-  act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load,beforeLogout);
+  act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
  if(!visible)return null;
  return <View style={{flex:1,flexDirection:workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
@@ -48,7 +48,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
    {message ? (
     <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>{message}</Banner>
    ) : null}
-   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined):null}
+   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:workspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body emphasis="strong">الدخول إلى حسابك</Body>

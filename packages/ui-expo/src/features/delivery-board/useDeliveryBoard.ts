@@ -130,6 +130,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   if(client&&session&&rows&&client.context(session))void act('delivery',()=>client.delivery(session,id,input),input.action==='receive');
  };
  function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
+ function retryRead(){showMessage('');setRefresh(n=>n+1)}
  return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
-  act,enroll,commit,send,refreshNow};
+  act,enroll,commit,send,refreshNow,retryRead};
 }

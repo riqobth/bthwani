@@ -122,7 +122,7 @@ export default function Customer() {
       title={orders==='1'?'طلباتي':'المتاجر'}
       subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -136,6 +136,7 @@ export default function Customer() {
           owner={draftOwner}
           canEditDraft={canEditDraft}
           canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
+          onRetryCheckoutRead={retryRead}
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />

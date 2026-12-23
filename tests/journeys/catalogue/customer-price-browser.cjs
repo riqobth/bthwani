@@ -305,9 +305,10 @@ async function verify(){
    await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    assert.equal(packWrites.length,0);
    await page.unroute(attemptsRead);
-   await navigate(url+'/store/'+storeId);
+   await page.getByRole('button',{name:'إعادة قراءة محاولات الشراء',exact:true}).click();
    await expectOffer(pack,300,'عبوة 250 غ',8);
    await confirm.click({trial:true});
+   assert.equal(await quantity.inputValue(),'٣');
    stage='verify rebuilt cart responsive controls and live theme';
    const {themes}=await import('../../../packages/design-tokens/src/index.ts');
    const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
