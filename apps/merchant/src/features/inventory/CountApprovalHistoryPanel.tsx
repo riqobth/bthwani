@@ -1,9 +1,11 @@
+import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import type {CountApprovalHistory} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useRef,useState} from 'react';
 import type {StockCountActions} from './StockCountPanel';
 
 export function CountApprovalHistoryPanel({itemId,stockId,read,busy}:{itemId:number;stockId:string;read:StockCountActions['history'];busy:boolean}){
+ const formatDate=useProductDateTime();
  const [entries,setEntries]=useState<CountApprovalHistory['entries']|null>(null);
  const [next,setNext]=useState<string|null>(null);
  const [failed,setFailed]=useState(false);
@@ -30,7 +32,7 @@ export function CountApprovalHistoryPanel({itemId,stockId,read,busy}:{itemId:num
     <Stack key={e.requestId} gap="sm">
      <Body>المتوقع {e.expectedQty} · الفعلي {e.physicalQty} · الفرق {e.differenceQty} {e.unit}</Body>
      <Body>السبب: {e.reason}{e.lotCode?' · الدفعة: '+e.lotCode:''}</Body>
-     <Body>اعتمد مالك المتجر ({e.approvedBy}) · {new Date(e.recordedAt).toLocaleString('ar')}</Body>
+     <Body>اعتمد مالك المتجر ({e.approvedBy}) · {formatDate(e.recordedAt)}</Body>
     </Stack>)}
    {next?<Button disabled={busy||loading} onPress={()=>load(next)}>عرض اعتمادات أقدم</Button>:null}
    <Button disabled={busy||loading} onPress={()=>load()}>تحديث سجل اعتمادات الجرد</Button>

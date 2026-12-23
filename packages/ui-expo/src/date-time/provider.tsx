@@ -1,5 +1,5 @@
 import {createContext,useCallback,useContext,type ReactNode} from 'react';
-import {formatProductDateTime} from './format';
+import {formatProductDateTime} from '@bthwani/experience';
 
 const ClockContext=createContext<boolean|undefined>(undefined);
 export function ProductTimeProvider({uses24HourClock,children}:{uses24HourClock:boolean|undefined;children:ReactNode}){

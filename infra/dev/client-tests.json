@@ -53,7 +53,7 @@
     "packages/ui-expo/src/features/delivery-board/board-polling.test.cjs",
     "packages/ui-expo/src/features/dev-session-state.test.cjs",
     "packages/ui-expo/src/features/foreground-alerts/alert-state.test.cjs",
-    "packages/ui-expo/src/date-time/format.test.cjs",
+    "packages/experience/src/product-date-time.test.cjs",
     "apps/customer/src/features/orders/order-guidance.test.cjs",
     "apps/customer/src/features/orders/order-page-search.test.cjs",
     "apps/customer/src/features/support/support-page-search.test.cjs",

@@ -1,3 +1,4 @@
+import {formatProductDateTime} from '@bthwani/experience';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Checkbox,Descriptions,Form,Input,Radio,Space,Tag,Typography} from 'antd';
 import {isNonNilUuid,ServiceError,type productClient,type Session} from '@bthwani/api-client';
@@ -220,7 +221,7 @@ function ReviewQueue({client,session,onUnauthorized,personId,scope,walletOwner:r
      {key:'expected',label:'نسخة الاعتماد السابقة',children:row.expectedVersion},
      ...(row.version===null?[]:[{key:'version',label:'النسخة المعتمدة',children:row.version}]),
      ...(row.reason?[{key:'reason',label:'سبب القرار',children:row.reason}]:[]),
-     ...(row.reviewedAt?[{key:'time',label:'وقت المراجعة',children:new Date(row.reviewedAt).toLocaleString('ar')}]:[]),
+     ...(row.reviewedAt?[{key:'time',label:'وقت المراجعة',children:formatProductDateTime(row.reviewedAt)}]:[]),
     ]}/>
     {row.status==='pending'&&row.personId!==personId&&selected!==row.requestId&&
      <Button disabled={loading||writing||checking||!!intent||!storageReady} onClick={()=>select(row)}>مراجعة الطلب</Button>}

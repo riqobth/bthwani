@@ -1,3 +1,4 @@
+import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {parseIntegerInput,ServiceError,validStockShipmentInput,type StockShipment,type StockShipmentEvent,type StockShipmentInput,type StockLocationBalances,type ShipmentExpiryReview,type ShipmentLotPage} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
@@ -17,6 +18,7 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
  storeId:number;itemId:number;stockId:string;unit:string;actions:ShipmentActions;
  locations:{read:(itemId:number)=>Promise<StockLocationBalances>};busy:boolean;
 }){
+ const formatDate=useProductDateTime();
  const [rows,setRows]=useState<StockShipment[]|null>(null),[places,setPlaces]=useState<StockLocationBalances>();
  const [branch,setBranch]=useState(''),[shipment,setShipment]=useState<string|null>(null);
  const [action,setAction]=useState<Action>('dispatch'),[quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
@@ -119,7 +121,7 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
      {expiryPage.next?<Button variant="ghost" onPress={()=>void expiry(row.id,expiryPage.next??undefined)}>دفعات إضافية</Button>:null}
     </>:null}
     {eventPage?.shipmentId===row.id?<>
-     {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} {e.lotId?'· '+e.lotId:e.untracked?'· غير متتبع':''} · {new Date(e.recordedAt).toLocaleString('ar')}</Body>)}
+     {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} {e.lotId?'· '+e.lotId:e.untracked?'· غير متتبع':''} · {formatDate(e.recordedAt)}</Body>)}
      {eventPage.more?<Button variant="ghost" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}
     </>:null}
     {remaining>0?(['receive','return','loss'] as const).map(a=>

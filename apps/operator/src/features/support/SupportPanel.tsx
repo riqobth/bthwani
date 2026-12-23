@@ -1,3 +1,4 @@
+import {formatProductDateTime} from '@bthwani/experience';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
@@ -117,7 +118,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
-   {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{new Date(m.createdAt).toLocaleString('ar')}</Typography.Text>}>{m.body}</Card>)}
+   {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{formatProductDateTime(m.createdAt)}</Typography.Text>}>{m.body}</Card>)}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}

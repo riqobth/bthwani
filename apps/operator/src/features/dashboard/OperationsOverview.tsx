@@ -1,3 +1,4 @@
+import {formatProductDateTime} from '@bthwani/experience';
 import {useEffect,useState} from 'react';
 import {Button,Card,Empty,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
@@ -112,7 +113,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
       onChange={e=>changeQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
     </div>
     {filter==='orders'&&orders!==null&&!reading?<Space orientation="vertical" style={{width:'100%'}}>
-     <Typography.Text type="secondary">مصدر الأرقام دفتر التسويات · آخر قراءة {ordersReadAt?.toLocaleString('ar-YE')}</Typography.Text>
+     <Typography.Text type="secondary">مصدر الأرقام دفتر التسويات · آخر قراءة {ordersReadAt?formatProductDateTime(ordersReadAt.toISOString()):'—'}</Typography.Text>
      {missingTerms?<Alert type="warning" title={`طلبات تحتاج مطابقة شروط العمولة: ${missingTerms}`}
       description="تظهر هذه الطلبات أولًا. افتح الدفتر لمراجعة الطلب قبل أي تسوية."/>:null}
     </Space>:null}

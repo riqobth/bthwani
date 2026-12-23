@@ -14,7 +14,7 @@ const coverage=new BrowserCoverage();
 const browser=await launchBrowser();
 try{
 const login=async(role)=>{
- const page=await browser.newPage({viewport:{width:390,height:844}});
+ const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/New_York'});
  const [email,password]=fixture?fixture[role==='customer'?1:2]:fs.readFileSync(root+'/'+role+'.txt','utf8').trim().split('\n');
  if(fixture){
   await serveFixtureRole(page,origin(role),role);
@@ -205,6 +205,13 @@ const id=caseLabel.match(/حالة #([0-9]+)/)[1];
 await op.getByLabel('رقم حالة الدعم',{exact:true}).fill(id);
 await op.getByText('فتح الحالة بالرقم',{exact:true}).click();
 await op.getByText(title+' · طلب '+order.id,{exact:true}).waitFor();
+const detailResponse=await op.context().request.get(origin('operator')+'/operator/support/cases/'+id);
+assert.equal(detailResponse.status(),200);
+const detail=await detailResponse.json();
+const expectedTime=await op.evaluate(value=>new Intl.DateTimeFormat('ar-YE',{
+ calendar:'gregory',timeZone:'Asia/Aden',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+}).format(new Date(value)),detail.items[0].createdAt);
+await op.getByText(expectedTime,{exact:true}).first().waitFor();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
 await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
