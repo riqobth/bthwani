@@ -35,3 +35,13 @@ SELECT content.move_operator_banner(sqlc.arg(target)::bigint,sqlc.arg(expected):
 -- name: ScheduleOperatorBanner :one
 SELECT content.schedule_operator_banner(sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
  sqlc.narg(starts)::timestamptz,sqlc.narg(ends)::timestamptz)::jsonb AS banner;
+
+-- name: OperatorBannerImage :one
+SELECT content.operator_banner_image(sqlc.arg(target)::bigint)::jsonb AS image;
+
+-- name: SetOperatorBannerImage :one
+SELECT content.set_operator_banner_image(sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.arg(image)::bytea,sqlc.arg(alt)::text,sqlc.arg(rights)::text,sqlc.arg(actor)::uuid)::jsonb AS banner;
+
+-- name: PublicBannerImage :one
+SELECT content.public_banner_image(sqlc.arg(target)::bigint,sqlc.arg(version)::text)::bytea AS image;

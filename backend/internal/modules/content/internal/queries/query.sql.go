@@ -48,6 +48,17 @@ func (q *Queries) MoveOperatorBanner(ctx context.Context, arg MoveOperatorBanner
 	return banners, err
 }
 
+const operatorBannerImage = `-- name: OperatorBannerImage :one
+SELECT content.operator_banner_image($1::bigint)::jsonb AS image
+`
+
+func (q *Queries) OperatorBannerImage(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorBannerImage, target)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
 const operatorCreateBanner = `-- name: OperatorCreateBanner :one
 SELECT content.operator_create_banner(
     $1::text,
@@ -139,6 +150,22 @@ func (q *Queries) OperatorUpdateBanner(ctx context.Context, arg OperatorUpdateBa
 	return banner, err
 }
 
+const publicBannerImage = `-- name: PublicBannerImage :one
+SELECT content.public_banner_image($1::bigint,$2::text)::bytea AS image
+`
+
+type PublicBannerImageParams struct {
+	Target  int64
+	Version string
+}
+
+func (q *Queries) PublicBannerImage(ctx context.Context, arg PublicBannerImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBannerImage, arg.Target, arg.Version)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
 const scheduleOperatorBanner = `-- name: ScheduleOperatorBanner :one
 SELECT content.schedule_operator_banner($1::bigint,$2::bigint,
  $3::timestamptz,$4::timestamptz)::jsonb AS banner
@@ -157,6 +184,34 @@ func (q *Queries) ScheduleOperatorBanner(ctx context.Context, arg ScheduleOperat
 		arg.Expected,
 		arg.Starts,
 		arg.Ends,
+	)
+	var banner []byte
+	err := row.Scan(&banner)
+	return banner, err
+}
+
+const setOperatorBannerImage = `-- name: SetOperatorBannerImage :one
+SELECT content.set_operator_banner_image($1::bigint,$2::bigint,
+ $3::bytea,$4::text,$5::text,$6::uuid)::jsonb AS banner
+`
+
+type SetOperatorBannerImageParams struct {
+	Target   int64
+	Expected int64
+	Image    []byte
+	Alt      string
+	Rights   string
+	Actor    pgtype.UUID
+}
+
+func (q *Queries) SetOperatorBannerImage(ctx context.Context, arg SetOperatorBannerImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setOperatorBannerImage,
+		arg.Target,
+		arg.Expected,
+		arg.Image,
+		arg.Alt,
+		arg.Rights,
+		arg.Actor,
 	)
 	var banner []byte
 	err := row.Scan(&banner)

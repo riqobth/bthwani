@@ -1,10 +1,30 @@
 import {Body,Button,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import type {PreviewBanner} from '@bthwani/experience';
+import {useEffect,useState} from 'react';
+import {Modal,Platform,Pressable,View} from 'react-native';
+import {Image} from 'expo-image';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
-export function MarketplaceBanner({banner,onOpen}:{banner:PreviewBanner;onOpen:()=>void}){
+export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:PreviewBanner;onOpen:()=>void;imageUri?:string;imageAlt?:string}){
+  const theme=useDesignTheme();
   const bg=banner.tone==='highlight'?'highlight':banner.tone==='success'?'successSurface':banner.tone==='info'?'infoSurface':'tint';
   const fg=banner.tone==='highlight'?'onHighlight':banner.tone==='success'?'success':banner.tone==='info'?'info':'accent';
+  const [openUri,setOpenUri]=useState<string>();
+  const enlarged=!!imageUri&&openUri===imageUri;
+  const [failedUri,setFailedUri]=useState<string>();
+  const failed=!!imageUri&&failedUri===imageUri;
+  useEffect(()=>{
+    if(!enlarged||Platform.OS!=='web')return;
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpenUri(undefined);};
+    window.addEventListener('keydown',close);
+    return()=>window.removeEventListener('keydown',close);
+  },[enlarged]);
   return <Stack background={bg} borderWidth={1} borderColor="border" radius="card" padding="lg" gap="xs">
+   {imageUri&&!failed?<Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة اللافتة: ${imageAlt||banner.title}`}
+     onPress={()=>setOpenUri(imageUri)}>
+     <Image source={{uri:imageUri}} accessibilityLabel={imageAlt||banner.title} onError={()=>setFailedUri(imageUri)}
+       contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.5,borderRadius:12}}/>
+   </Pressable>:null}
    <Row alignItems="center" justifyContent="space-between" gap="md" flexWrap="wrap">
     <Stack flex={1} gap="xxs">
      <ItemTitle color={fg}>{banner.title}</ItemTitle>
@@ -14,5 +34,12 @@ export function MarketplaceBanner({banner,onOpen}:{banner:PreviewBanner;onOpen:(
      {banner.ctaLabel||'عرض المزيد'}
     </Button>:null}
    </Row>
+   {imageUri&&!failed?<Modal visible={enlarged} transparent animationType="fade" onRequestClose={()=>setOpenUri(undefined)}>
+    <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
+     <Image source={{uri:imageUri}} accessibilityLabel={imageAlt||banner.title} contentFit="contain" cachePolicy="none"
+       style={{width:'100%',height:'65%'}}/>
+     <Button onPress={()=>setOpenUri(undefined)}>إغلاق الصورة</Button>
+    </View>
+   </Modal>:null}
   </Stack>;
 }

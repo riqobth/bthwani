@@ -1,16 +1,8 @@
 package catalog
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
-	"image"
-	"image/color"
-	"image/draw"
-	"image/jpeg"
-	_ "image/png"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -18,49 +10,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/riqobth/bthwani/backend/internal/mediaimage"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-const maxCatalogImage = 2 * 1024 * 1024
-
 var imageDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-func digestImage(data []byte) string {
-	if len(data) == 0 {
-		return ""
-	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
-}
-
-// Decode within bounded dimensions and re-encode to remove metadata and
-// embedded content. Transparent pixels are composited onto white.
-func sanitizeCatalogImage(data []byte) ([]byte, bool) {
-	if len(data) < 16 || len(data) > maxCatalogImage {
-		return nil, false
-	}
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || (format != "jpeg" && format != "png") || cfg.Width < 1 || cfg.Height < 1 ||
-		cfg.Width > 2048 || cfg.Height > 2048 || cfg.Width*cfg.Height > 4_000_000 {
-		return nil, false
-	}
-	src, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, false
-	}
-	dst := image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
-	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
-	draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Over)
-	var out bytes.Buffer
-	if jpeg.Encode(&out, dst, &jpeg.Options{Quality: 80}) != nil || out.Len() > maxCatalogImage {
-		return nil, false
-	}
-	return out.Bytes(), true
-}
 func imageResponse(w http.ResponseWriter, data []byte) {
 	w.Header().Set("Cache-Control", "no-store")
-	httpapi.WriteJSON(w, 200, httpapi.CatalogImage{Digest: digestImage(data), Base64: base64.StdEncoding.EncodeToString(data)})
+	httpapi.WriteJSON(w, 200, httpapi.CatalogImage{Digest: mediaimage.Digest(data), Base64: base64.StdEncoding.EncodeToString(data)})
 }
 func (a Catalog) ListPublicCatalogImages(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicCatalogImagesParams) {
 	if !httpapi.ValidSafeID(id) {
@@ -111,7 +70,7 @@ func (a Catalog) GetPublicCatalogImage(w http.ResponseWriter, r *http.Request, i
 		httpapi.WriteError(w, 503)
 		return
 	}
-	if len(data) == 0 || digestImage(data) != digest {
+	if len(data) == 0 || mediaimage.Digest(data) != digest {
 		httpapi.WriteError(w, 404)
 		return
 	}
@@ -158,7 +117,7 @@ func (a Catalog) SetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Re
 			httpapi.WriteError(w, 400)
 			return
 		}
-		data, ok = sanitizeCatalogImage(raw)
+		data, ok = mediaimage.Sanitize(raw)
 		if !ok {
 			httpapi.WriteError(w, 400)
 			return

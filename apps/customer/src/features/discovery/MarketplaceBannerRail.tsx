@@ -6,7 +6,7 @@ import {MarketplaceBanner} from './MarketplaceBanner';
 
 const webTouchStyle={touchAction:'pan-y'} as unknown as ViewStyle;
 
-export function MarketplaceBannerRail({banners,onOpen}:{banners:MerchandisingBanner[];onOpen:(banner:MerchandisingBanner)=>void}){
+export function MarketplaceBannerRail({banners,onOpen,imageUri}:{banners:MerchandisingBanner[];onOpen:(banner:MerchandisingBanner)=>void;imageUri?:(id:number,digest:string)=>string}){
  const [selected,setSelected]=useState<number>();
  const touch=useRef<{x:number;y:number}|undefined>(undefined);
  const index=Math.max(0,banners.findIndex(banner=>banner.id===selected));
@@ -28,7 +28,8 @@ export function MarketplaceBannerRail({banners,onOpen}:{banners:MerchandisingBan
     const dx=point.pageX-start.x,dy=point.pageY-start.y;
     if(Math.abs(dx)>=60&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);
    }} onTouchCancel={()=>{touch.current=undefined}}>
-   <MarketplaceBanner banner={banner} onOpen={()=>onOpen(banner)}/>
+   <MarketplaceBanner banner={banner} onOpen={()=>onOpen(banner)}
+    imageUri={banner.image&&imageUri?imageUri(banner.id,banner.image.digest):undefined} imageAlt={banner.image?.alt}/>
   </View>
   {banners.length>1?<Row alignItems="center" gap="sm">
    <Button compact variant="ghost" disabled={index===0} onPress={()=>move(-1)}>اللافتة السابقة</Button>

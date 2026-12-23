@@ -8,6 +8,7 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import {BannerImageEditor} from './BannerImageEditor';
 import type { ColumnsType } from 'antd/es/table';
 
 type Client = ReturnType<typeof productClient>;
@@ -86,6 +87,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   const editRouteKind = Form.useWatch('routeKind', editForm);
   const [rows, setRows] = useState<MerchandisingBanner[]>([]);
   const [filterStatus, setFilterStatus] = useState<'all' | BannerStatus>('all');
+  const [imageBanner,setImageBanner]=useState<MerchandisingBanner|null>(null);
   const [scheduling,setScheduling]=useState<MerchandisingBanner|null>(null);
   const [windowStart,setWindowStart]=useState('');
   const [windowEnd,setWindowEnd]=useState('');
@@ -372,6 +374,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Button size="small" disabled={saving} onClick={() => openEdit(record)}>
             تعديل
           </Button>
+          {record.status==='draft'?<Button size="small" disabled={saving} onClick={()=>setImageBanner(record)}>صورة اللافتة</Button>:null}
           <Button size="small" disabled={saving} onClick={()=>openSchedule(record)}>جدولة النشر</Button>
           {record.status !== 'published' ? (
             <Button
@@ -499,6 +502,11 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
         />
       </Card>
+
+      {imageBanner?<BannerImageEditor key={imageBanner.id} client={client} session={session} banner={imageBanner}
+        onClose={()=>setImageBanner(null)}
+        onSaved={updated=>{setRows(prev=>sortBanners(prev.map(row=>row.id===updated.id?updated:row)));setImageBanner(null);setNotice('تم حفظ صورة اللافتة.');}}
+        onUncertain={()=>{setImageBanner(null);setRows([]);void load().then(()=>setError('تعذّر تأكيد حفظ الصورة. راجع القائمة قبل المحاولة.'));}}/>:null}
 
       <Modal open={scheduling!==null} title="فترة نشر اللافتة" okText="حفظ الفترة" cancelText="إلغاء"
         confirmLoading={saving} onCancel={()=>setScheduling(null)} onOk={()=>void saveSchedule()}>

@@ -147,6 +147,15 @@ try:
         if scheduling.returncode: print("Banner scheduling fixture:",scheduling.stderr[-2500:],flush=True)
         check("Banner scheduling respects boundaries and revisions",scheduling.returncode==0)
 
+        result=finish(start(migrations,249))
+        if result[0]: print("Banner image migration diagnostic:",result[2][-2500:],flush=True)
+        check("v249 installs controlled banner images",result[0]==0 and version()=="249")
+        with (SOURCE.parent/"tests/banner_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if images.returncode: print("Banner image fixture:",images.stderr[-2500:],flush=True)
+        check("Banner images preserve publication and rights boundaries",images.returncode==0)
+
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_release.sql").open() as fixture:

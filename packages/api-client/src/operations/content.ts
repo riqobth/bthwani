@@ -6,8 +6,10 @@ import type {
   UpdateMerchandisingBannerInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
+import { validCatalogBase64 } from "./catalog-images";
 import { storeId } from "../validation/primitives";
 
+const digestPattern=/^[0-9a-f]{64}$/;
 const tones = new Set(["accent", "highlight", "success", "info"]);
 const statuses = new Set(["draft", "published", "archived"]);
 const targetPattern = /^(none|browse|parcels|rides|store:[1-9][0-9]*)$/;
@@ -34,6 +36,9 @@ function parseBanner(value: unknown): MerchandisingBanner {
     !Number.isInteger(r.sortOrder) ||
     r.sortOrder < 0 ||
     r.sortOrder > 10000 ||
+    (r.image!==undefined && r.image!==null && (typeof r.image!=="object" ||
+      !digestPattern.test((r.image as Record<string,unknown>).digest as string) ||
+      typeof (r.image as Record<string,unknown>).alt!=="string" || !(r.image as {alt:string}).alt.trim())) ||
     (r.startsAt!==undefined && r.startsAt!==null && (typeof r.startsAt!=="string" || !Number.isFinite(Date.parse(r.startsAt)))) ||
     (r.endsAt!==undefined && r.endsAt!==null && (typeof r.endsAt!=="string" || !Number.isFinite(Date.parse(r.endsAt)))) ||
     typeof r.createdAt !== "string" ||
@@ -60,8 +65,32 @@ function validBannerInput(
 }
 
 export function contentOperations(context: ClientContext) {
-  const { api, headers, bounded } = context;
+  const { api, apiUrl, headers, writeHeaders, bounded } = context;
   return {
+    publicBannerImageUri:(id:number,digest:string)=>{
+      if(!storeId(id)||!digestPattern.test(digest))throw new ServiceError(400);
+      return `${apiUrl}/content/banners/${id}/images/${digest}`;
+    },
+    operatorBannerImage:(session:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET("/operator/content/banners/{id}/image",{signal,headers:headers(session),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const image=r.data;
+      if(!image||typeof image.alt!=="string"||typeof image.rightsReference!=="string"||
+        (image.digest===""?image.base64!==""||image.alt!==""||image.rightsReference!=="":
+          !digestPattern.test(image.digest)||!validCatalogBase64(image.base64)||!image.alt||!image.rightsReference))throw new ServiceError(503);
+      return image;
+    }),
+    setOperatorBannerImage:(session:Session,id:number,body:{revision:number;alt:string;rightsReference:string;base64:string;rightsConfirmed:boolean})=>bounded(async signal=>{
+      if(!storeId(id)||!storeId(body.revision)||(body.base64!==""&&(!validCatalogBase64(body.base64)||
+        !body.alt.trim()||!body.rightsReference.trim()||!body.rightsConfirmed))||
+        (body.base64===""&&(body.alt!==""||body.rightsReference!=="")))throw new ServiceError(400);
+      const r=await api.PUT("/operator/content/banners/{id}/image",{signal,headers:writeHeaders(session),params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const banner=parseBanner(r.data);
+      if(banner.id!==id)throw new ServiceError(503);
+      return banner;
+    }),
     publishedBanners: () =>
       bounded(async (signal): Promise<MerchandisingBanner[]> => {
         const r = await api.GET("/content/banners", { signal });

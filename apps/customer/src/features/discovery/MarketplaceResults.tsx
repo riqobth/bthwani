@@ -71,7 +71,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  return <Stack gap="lg">
   {!browseOnly?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
   {!browseOnly?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} onOpen={banner=>{
+  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>{
    if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
    else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
    else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
