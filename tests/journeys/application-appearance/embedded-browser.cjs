@@ -46,6 +46,10 @@ const assert=require('node:assert/strict');
     await frame.getByText('السلة فارغة.',{exact:true}).waitFor();
     await frame.getByRole('button',{name:'متابعة التسوق',exact:true}).click();
     await frame.getByText('حليب',{exact:true}).waitFor();
+    await page.locator('iframe').evaluate(el=>{el.src='/?appearancePreview=1&previewStore=1'});
+    await frame.getByText('شارع تجريبي',{exact:true}).waitFor();
+    await frame.getByText('الاستلام من المتجر مفعّل',{exact:true}).waitFor();
+    await frame.getByText('التوصيل غير مفعّل في المتجر',{exact:true}).waitFor();
    }else if(role==='merchant'){
     const price=frame.getByLabel('سعر المنتج التجريبي',{exact:true});
     await price.fill('غير صالح');

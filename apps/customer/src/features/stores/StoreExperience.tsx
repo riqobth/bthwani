@@ -2,7 +2,6 @@ import {StoreBundles} from './StoreBundles';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
-import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {formatMoney,formatComparisonPrice,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
@@ -12,38 +11,16 @@ import { type CustomerAddress,type Offer,type PublishedStore,type Session,type p
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useEffect,useMemo,useRef,useState,type ReactNode } from 'react';
-import { Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
+import { Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
-import { StoreFulfillment } from "./StoreFulfillment";
+import { StoreOverview } from './StoreOverview';
 import { NextOpening } from './NextOpening';
 
-const bakeryIllustration=require('../../../assets/market-illustration.png');
-const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-
-function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
- const [expanded,setExpanded]=useState(false);
- return <Stack gap="xs">
-  <Button variant="ghost" expanded={expanded} onPress={()=>setExpanded(value=>!value)}>ساعات العمل الأسبوعية</Button>
-  {expanded?<Stack gap="sm" padding="sm">
-   <Body color="muted">بتوقيت عدن · تُعرض كل فترة ضمن يوم بدايتها.</Body>
-   {hours.every(day=>day.length===0)?<Body>لم تُحدَّد فترات عمل.</Body>:null}
-   {hours.map((day,index)=>day.length>0?<Stack key={weekdays[index]} gap="xs" padding="xs" borderTopWidth={1} borderColor="border">
-    <Body emphasis="strong">{weekdays[index]}</Body>
-    {[...day].sort((a,b)=>a.opensAt.localeCompare(b.opensAt,'en')).map(({opensAt,closesAt})=>{
-     const endsTomorrow=closesAt==='24:00'||closesAt<opensAt;
-     const closingTime=closesAt==='24:00'?'00:00':closesAt;
-     const period=opensAt==='00:00'&&closesAt==='24:00'?'طوال اليوم':`من ${opensAt} إلى ${closingTime}${endsTomorrow?' من اليوم التالي':''}`;
-     return <Body key={`${opensAt}-${closesAt}`}>{period}</Body>;
-    })}
-   </Stack>:null)}
-  </Stack>:null}
- </Stack>;
-}
 
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
@@ -169,23 +146,10 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
   setOrder(value);setRequestedPage(0);
  }
  return <Stack gap="lg">
-  <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
-   <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
-    <Stack flex={1} gap="sm">
-     {appearance?.id===store.id?<StoreHeader name={store.name} subtitle={store.activity+' · '+store.city}
-      appearance={appearance.value}/>:<Stack gap="xs"><SectionTitle>{store.name}</SectionTitle>
-       <Body color="muted">{store.activity} · {store.city}</Body>
-       {appearance===null?<Button variant="ghost" onPress={()=>setAppearanceRetry(n=>n+1)}>إعادة تحميل المظهر</Button>:null}
-      </Stack>}
-     <Body color="muted">{store.address}</Body>
-     <StoreFulfillment store={store}/>
-    </Stack>
-    {/مخبز|مخابز|فرن|أفران/.test(store.activity)?<Image source={bakeryIllustration} resizeMode="cover"
-     accessibilityLabel="صورة توضيحية للمخبوزات" style={{width:wide?260:'100%',height:110,borderRadius:14}}/>:null}
-   </Stack>
-   <Row flexWrap="wrap" gap="sm">{favoriteControl}{ratingControl}</Row>
-   {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
-  </Stack>
+  <StoreOverview store={store} appearance={appearance?.id===store.id?appearance.value:undefined}
+   onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
+   {favoriteControl}{ratingControl}
+  </StoreOverview>
   <StoreMarketingCampaigns api={api} storeId={store.id}/>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
