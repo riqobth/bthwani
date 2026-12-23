@@ -5,3 +5,10 @@
 - [x] Group navigation and add merchant and operator campaign journeys.
 - [x] Show featured campaigns in marketplace discovery and Store presentation.
 - [x] Verify permissions, scheduling, revision conflicts, results and browser journeys.
+
+- [x] Verify unconfirmed creation recovery with a lost successful response,
+  failed readback and explicit reload. Confirm only one create is sent.
+
+Chrome/API qualification passed 21 harness checks in 39.4 s, including the
+lost response and failed readback. Cleanup, live/fast checks and Merchant
+Web export passed. Native interaction remains unverified.

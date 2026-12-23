@@ -63,10 +63,26 @@ const assert=require('node:assert/strict');
   assert.deepEqual(previewWrites,[],'campaign preview must not publish');
   merchant.off('request',watchPreview);
 
-  const created=merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/marketing/campaigns'));
+  const createRoute=url=>/\/stores\/\d+\/marketing\/campaigns$/.test(url.pathname);
+  let campaign,createWrites=0,failedRead=false;
+  await merchant.route(createRoute,async route=>{
+   if(route.request().method()!=='POST'){
+    if(campaign&&!failedRead){failedRead=true;await route.fulfill({status:503});return}
+    await route.continue();return;
+   }
+   createWrites++;
+   const response=await route.fetch();assert.equal(response.status(),201);
+   campaign=await response.json();
+   await route.abort('failed');
+  });
   await merchant.getByRole('button',{name:'تأكيد إنشاء الحملة',exact:true}).click();
-  const response=await created;assert.equal(response.status(),201);
-  const campaign=await response.json();
+  await merchant.getByText('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.').waitFor();
+  assert.equal(await merchant.getByRole('button',{name:'تأكيد إنشاء الحملة',exact:true}).count(),0);
+  await merchant.getByRole('button',{name:'تحميل الحملات',exact:true}).click();
+  await merchant.getByText(/وجدنا حملة مرتبطة بهذا الكوبون/).waitFor();
+  assert.equal(createWrites,1);
+  assert.equal(await merchant.getByRole('button',{name:'تأكيد إنشاء الحملة',exact:true}).count(),0);
+  await merchant.unroute(createRoute);
   await merchant.getByText(title,{exact:true}).waitFor();
   const operator=await login('operator');
   await openOperatorSection(operator,'حملات المنصة');

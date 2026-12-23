@@ -32,33 +32,48 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const [selected,setSelected]=useState<number|null>(null),[title,setTitle]=useState('');
  const [start,setStart]=useState(''),[end,setEnd]=useState(''),[optIn,setOptIn]=useState(false),[review,setReview]=useState(false);
  const [change,setChange]=useState<{id:number;revision:number;enabled:boolean;platformOptIn:boolean;kind:'visibility'|'platform'}|null>(null);
- const generation=useRef(0),lock=useRef(false),live=useRef(active);
+ const generation=useRef(0),lock=useRef(false),live=useRef(active),pendingCreate=useRef<number|null>(null);
  live.current=active;
  const load=useCallback(async(message='')=>{
   const n=++generation.current;
   try{
    const [c,k]=await Promise.all([client.storeCampaigns(session,storeId),client.storeCoupons(session,storeId)]);
-   if(n===generation.current&&live.current){setRows(c);setCoupons(k);setError(message)}
+   if(n===generation.current&&live.current){
+    setRows(c);setCoupons(k);
+    const pending=pendingCreate.current;
+    if(pending&&c.some(item=>item.couponId===pending)){
+     setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);
+     setError('وجدنا حملة مرتبطة بهذا الكوبون. راجع بياناتها قبل أي تعديل. لم نرسل طلب إنشاء آخر.');
+    }else setError(message|| (pending?'تعذر تأكيد الإنشاء. راجع القائمة قبل المحاولة مجددًا.':''));
+    pendingCreate.current=null;
+    return c;
+   }
   }catch{if(n===generation.current&&live.current){setRows(null);setError('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.')}}
+  return null;
  },[client,session,storeId]);
  useEffect(()=>{if(active)void load();return ()=>{generation.current++}},[active,load]);
- async function mutate(action:()=>Promise<unknown>){
+ function resetForm(){setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false)}
+ async function mutate(action:()=>Promise<unknown>,createCouponId?:number){
   if(lock.current||disabled)return;
   lock.current=true;setBusy(true);setError('');
-  try{await action();setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);await load()}
-  catch{await load('تعذر تأكيد التغيير. راجع الحالة المعروضة قبل المحاولة مجددًا.');setReview(false)}
+  try{await action();resetForm();await load()}
+  catch{
+   setReview(false);
+   if(createCouponId)pendingCreate.current=createCouponId;
+   await load('تعذر تأكيد التغيير. راجع الحالة المعروضة قبل المحاولة مجددًا.');
+  }
   finally{setChange(null);lock.current=false;setBusy(false)}
  }
  const startAt=couponDateInstant(start),endsAt=couponDateInstant(end);
- const valid=!!selected&&!!title.trim()&&!!startAt&&!!endsAt&&endsAt>startAt;
+ const available=coupons.filter(c=>!rows?.some(r=>r.couponId===c.id));
+ const selectedCoupon=available.find(c=>c.id===selected);
+ const valid=!!selectedCoupon&&!!title.trim()&&!!startAt&&!!endsAt&&endsAt>startAt;
  function submit(){
   if(!selected||!startAt||!endsAt||!valid)return;
   void mutate(()=>client.createStoreCampaign(session,storeId,{
    couponId:selected,title:title.trim(),startsAt:startAt,endsAt,platformOptIn:optIn
-  }));
+  }),selected);
  }
- const available=coupons.filter(c=>!rows?.some(r=>r.couponId===c.id));
- const selectedCoupon=available.find(c=>c.id===selected);
  const [previewOpen,setPreviewOpen]=useState(false);
  return <Card gap="lg">
   <SectionTitle>حملات المتجر</SectionTitle>
