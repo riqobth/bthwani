@@ -23,9 +23,9 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,onReviewStock,onRefreshStock}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,onReviewStock,onRefreshStock}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
- summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;
+ summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
  onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
  stockReview:{empty:number;low:number}|null;onReviewStock:(filter:StockReviewFilter)=>void;onRefreshStock:()=>void;
@@ -64,7 +64,10 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
     <MetricTile label="قيد التجهيز والتسليم" value={activeCount} tone={activeCount>0?'accent':'neutral'}/>
    </Row>
    <Body size="caption" color="muted">جميع طلبات المتجر الحالية · {formatDate(summary.asOf)}</Body>
-   <Button variant="secondary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button></>:
+   <Row gap="sm" flexWrap="wrap">
+    {pendingCount>0?<Button variant="secondary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:null}
+    <Button variant="secondary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>
+   </Row></>:
     <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
   </Card>
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={onOpenStock}/>

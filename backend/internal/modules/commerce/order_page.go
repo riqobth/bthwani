@@ -43,7 +43,7 @@ func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id 
 	}
 	filter := string(params.State)
 	before, ok := parseOrderPage(r, params.Before)
-	if !ok || (!standardOrderPageFilter(filter) && filter != "follow_up") || !httpapi.ValidSafeID(id) {
+	if !ok || (!standardOrderPageFilter(filter) && filter != "follow_up" && filter != "pending") || !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
 	}

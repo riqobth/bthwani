@@ -2275,6 +2275,13 @@ try:
       INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
       SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250 FROM commerce.orders o
       CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9200 AND 9224 AND i.id={f_item['id']};""")
+    pending_path=f'/stores/{f_store_id}/orders/page?state=pending'
+    pending_status,pending_page=get(pending_path,a[1])
+    check('Pending order page filters before pagination and denies foreign access',pending_status==200 and
+      pending_page['more'] and all(row['status']=='pending' and row['storeId']==f_store_id for row in pending_page['items']) and
+      get(pending_path,b[1])[0]==404 and call(url,pending_path)[0]==401)
+    next_pending=get(pending_path+'&before='+str(pending_page['items'][-1]['id']),a[1])[1]
+    check('Pending order cursor is exclusive',all(row['id']<pending_page['items'][-1]['id'] for row in next_pending['items']))
     status,summary=get(summary_path,a[1])
     check('Summary counts all current orders across pages',status==200 and summary['storeId']==f_store_id and
       summary['pending']==before[1]['pending']+25 and summary['accepted']==before[1]['accepted'] and
@@ -2285,6 +2292,9 @@ try:
       SELECT 9199,i.id,s.catalog_stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250
       FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id WHERE i.id={f_item['id']};""")
     low_item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف مراجعة المخزون','قطعة',100,'YER',2,true)"))
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=110,check=True)
+    check('Merchant overview opens the owned pending order page',True)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
       input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,f_item['id'],low_item]),text=True,timeout=90,check=True)
     sql("DELETE FROM commerce.order_items WHERE order_id=9199; DELETE FROM commerce.orders WHERE id=9199")

@@ -15247,7 +15247,7 @@ export interface operations {
     ListStoreOrderPage: {
         parameters: {
             query: {
-                state: "all" | "active" | "past" | "follow_up";
+                state: "all" | "active" | "past" | "follow_up" | "pending";
                 before?: number;
             };
             header?: never;

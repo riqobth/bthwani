@@ -693,7 +693,6 @@ try:
                     capture_output=True,text=True,timeout=30)
         if push.returncode: print("Android dispatch fixture:",push.stderr[-2500:],flush=True)
         check("Android dispatch revalidates recipients and bounds abandoned leases",push.returncode==0)
-
         result=finish(start(migrations,97))
         if result[0]: print("Live location migration diagnostic",result[2][-2000:],flush=True)
         check("v97 preserves obligations and protects live locations",
@@ -747,6 +746,14 @@ try:
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity scopes counts to authorized Stores and the requested period",activity_fixture.returncode==0)
+        candidate=(SOURCE/"00260_pending_store_orders.sql").read_text()
+        fixture=(SOURCE.parent/"tests/store_order_activity.sql").read_text()
+        fixture=fixture.replace("BEGIN;", "", 1).replace("ROLLBACK;", "")
+        pending=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                       input="BEGIN;\n"+candidate+"\nSET LOCAL bthwani.test_pending_orders='on';\n"+fixture+"\nROLLBACK;\n",
+                       capture_output=True,text=True,timeout=30)
+        if pending.returncode: print("Pending order fixture:",pending.stderr[-2500:],flush=True)
+        check("Pending Store orders filter before pagination and respect ownership",pending.returncode==0)
         result=finish(start(migrations,104))
         if result[0]: print("Location stop migration diagnostic",result[2][-2000:],flush=True)
         check("v104 grants only scoped location stop execution",result[0]==0 and version()=="104"

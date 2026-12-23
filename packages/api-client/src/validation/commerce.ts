@@ -256,7 +256,7 @@ export function parseOrderPage(value:unknown,state:OrderPageFilter,before:number
  let previous=before;
  for(const order of items){
   const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
-  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active)||
+  if((previous!==undefined&&order.id>=previous)||(state==='pending'&&order.status!=='pending')||(state==='active'&&!active)||(state==='past'&&active)||
      (state==='follow_up'&&!(order.afterDeliveryReview?.acknowledgedAt===null||order.returnedItems?.some(row=>row.inspectedAt===null))))throw new ServiceError(503);
   previous=order.id;
  }

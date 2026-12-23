@@ -53,7 +53,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
- const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [priority,setPriority]=useState(true);
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);

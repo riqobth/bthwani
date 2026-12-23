@@ -4168,3 +4168,18 @@ test('Store order summary validates scope, freshness and exact counts',async()=>
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('Merchant pending page rejects orders that no longer await acceptance',async()=>{
+ const api=client('native');
+ const row={id:19,storeId:7,revision:'1',status:'pending',currency:'YER',totalMinor:450,
+  items:[{itemId:3,title:'Pack',unit:'piece',unitPriceMinor:450,quantity:1,lineTotalMinor:450}]};
+ try{
+  const calls=fixture({items:[row],more:false});
+  assert.deepEqual((await api.storeOrderPage(native,7,'pending')).items,[row]);
+  assert.equal(new URL(calls[0].url).searchParams.get('state'),'pending');
+  fixture({items:[{...row,status:'accepted'}],more:false});
+  await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
+  fixture({items:[{...row,storeId:8}],more:false});
+  await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

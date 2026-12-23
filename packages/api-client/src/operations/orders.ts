@@ -122,7 +122,7 @@ export function ordersOperations(context: ClientContext) {
       bounded(async (signal): Promise<OrderPage> => {
         if (
           !storeId(id) ||
-          !["all", "active", "past", "follow_up"].includes(state) ||
+          !["all", "active", "past", "follow_up", "pending"].includes(state) ||
           (before !== undefined && !storeId(before))
         )
           throw new ServiceError(400);

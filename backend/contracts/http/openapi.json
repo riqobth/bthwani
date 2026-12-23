@@ -12203,7 +12203,8 @@
                 "all",
                 "active",
                 "past",
-                "follow_up"
+                "follow_up",
+                "pending"
               ]
             }
           },

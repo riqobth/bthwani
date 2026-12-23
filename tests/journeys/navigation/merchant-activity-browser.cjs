@@ -40,6 +40,16 @@ async function run(){
   const summary=await (await summaryRead).json();
   if(storeId)assert.equal(summary.storeId,storeId);
   await current.getByText('بانتظار القبول',{exact:true}).waitFor();
+  if(summary.pending>0){
+   const pendingRead=page.waitForResponse(r=>/^\/stores\/\d+\/orders\/page$/.test(new URL(r.url()).pathname)&&new URL(r.url()).searchParams.get('state')==='pending');
+   await current.getByRole('button',{name:'عرض الطلبات بانتظار القبول',exact:true}).click();
+   const pendingResponse=await pendingRead;
+   assert.equal(pendingResponse.status(),200);
+   const pending=await pendingResponse.json();
+   assert.ok(pending.items.length>0&&pending.items.every(order=>order.status==='pending'&&order.storeId===summary.storeId));
+   await page.getByRole('button',{name:'بانتظار القبول',exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+  }
   const response=await first;
   assert.equal(response.status(),200);
   const performance=await response.json();

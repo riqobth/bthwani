@@ -89,13 +89,14 @@ async function verify() {
     await route.abort();
    });
    const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===transitionPath&&r.method()==='POST'});
-   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===pagePath&&r.status()===200);
+   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath+'/'+order.id&&r.status()===200);
    await accept.click();
    await lost;
    assert.equal(committed,200);
-   const recorded=(await (await readback).json()).items.find(row=>row.id===order.id);
-   assert.equal(recorded?.status,'accepted');
-   assert.equal(await accept.count(),0);
+   const recorded=await (await readback).json();
+   assert.equal(recorded.status,'accepted');
+   await card.waitFor({state:'detached'});
+   await page.getByRole('button',{name:'طلبات قيد التنفيذ',exact:true}).click();
    await card.getByRole('button',{name:'تجهيز الطلب',exact:true}).waitFor();
    assert.equal(writes,1);
    await page.unroute(isTransition);
@@ -507,8 +508,11 @@ async function verify() {
   }
   if(['merchant-order-recovery','merchant-rejection'].includes(process.argv[2])){
    const page=await open('merchant',merchantLogin);
-   await openMerchantOrders(page);
-   if(review.accept)await merchantOrderRecovery(page,review.accept);
+   if(review.accept){
+    await openMerchantSection(page,'نظرة عامة',storeName);
+    await page.getByTestId('merchant-current-orders').getByRole('button',{name:'عرض الطلبات بانتظار القبول',exact:true}).click();
+    await merchantOrderRecovery(page,review.accept);
+   }else await openMerchantOrders(page);
    const {reject:rejected,stockBefore:before}=review;
    const path=`/stores/${rejected.storeId}/orders/${rejected.id}/transition`;
    const card=page.getByText(new RegExp(`طلب #${rejected.id} —`)).locator('..');
@@ -575,7 +579,8 @@ async function verify() {
     await route.abort();
    },{times:1});
    await confirm.click();
-   await card.getByText(/مرفوض/).waitFor();
+   await page.getByText('تم التحقق من حالة الطلب بعد إعادة القراءة.',{exact:true}).waitFor();
+   await card.waitFor({state:'detached'});
    assert.equal(committed?.status,'rejected');
    await inventoryTab.click();
    const refreshCatalog=page.getByRole('button',{name:'تحديث المنتجات والمخزون',exact:true});

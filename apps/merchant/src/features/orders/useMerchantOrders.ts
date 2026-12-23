@@ -301,26 +301,16 @@ export function useMerchantOrders({
         orderId,
         input,
       );
+      const leavesFilter = orderLookup === null && (
+        (orderFilter === "pending" && saved.status !== "pending") ||
+        (orderFilter === "active" && ["completed", "cancelled", "rejected"].includes(saved.status))
+      );
       setOrders((rows) =>
         Array.isArray(rows)
-          ? rows.flatMap((r) =>
-              r.id !== saved.id
-                ? [r]
-                : orderLookup === null &&
-                    orderFilter === "active" &&
-                    ["completed", "cancelled", "rejected"].includes(
-                      saved.status,
-                    )
-                  ? []
-                  : [saved],
-            )
+          ? rows.flatMap((row) => row.id !== saved.id ? [row] : leavesFilter ? [] : [saved])
           : rows,
       );
-      if (
-        orderLookup === null &&
-        orderFilter === "active" &&
-        ["completed", "cancelled", "rejected"].includes(saved.status)
-      ) {
+      if (leavesFilter) {
         try {
           await readOrderPage(client, session, storeId);
         } catch {
@@ -336,7 +326,14 @@ export function useMerchantOrders({
         // A rejected or lost reply may leave an obsolete revision on screen.
         // Only read the current Store board; never repeat the write.
         const rows = await readOrderBoard(client, session, storeId);
-        if (
+        const current = (orderFilter === "pending" || orderFilter === "active") && orderLookup === null
+          ? await client.storeOrderByID(session, storeId, orderId)
+          : null;
+        if (current && current.revision !== input.revision &&
+          ((input.action === "accept" && current.status === "accepted") ||
+           (input.action === "reject" && current.status === "rejected"))) {
+          setNotice("تم التحقق من حالة الطلب بعد إعادة القراءة.");
+        } else if (
           input.action === "reoffer" &&
           rows.some(
             (row) => row.id === orderId && row.deliveryStatus === "offered",
