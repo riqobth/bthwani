@@ -7,6 +7,8 @@ StoreAvailability,
 StoreBranchInput,
 StoreDraft,
 StoreReviewDecision,
+StoreAreaPreviewInput,
+StoreAreaPreview,
 StoreSchedulePreviewInput,
 StoreSchedulePreview,
 } from "../contracts";
@@ -198,6 +200,18 @@ export function storesOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    previewStoreArea: (s:Session,id:number,body:StoreAreaPreviewInput):Promise<StoreAreaPreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||!storeId(body.serviceAreaId)||!isValidServiceAreaIds(body.serviceAreaIds))throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/area-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const v=r.data;
+        if(!v||typeof v.areaActive!=='boolean'||typeof v.savedCovered!=='boolean'||
+          typeof v.proposedCovered!=='boolean'||typeof v.proposalValid!=='boolean'||
+          typeof v.revision!=='string'||!/^[1-9][0-9]*$/.test(v.revision)||Object.keys(v).length!==5||
+          (!v.areaActive&&(v.savedCovered||v.proposedCovered)))throw new ServiceError(503);
+        return v;
       }),
     previewStoreSchedule: (s:Session,id:number,body:StoreSchedulePreviewInput):Promise<StoreSchedulePreview> =>
       bounded(async(signal)=>{

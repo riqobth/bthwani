@@ -30151,6 +30151,111 @@
         }
       }
     },
+    "/stores/{id}/area-preview": {
+      "post": {
+        "operationId": "PreviewStoreArea",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "serviceAreaId",
+                  "serviceAreaIds"
+                ],
+                "properties": {
+                  "serviceAreaId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "serviceAreaIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved and proposed coverage for a service area",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "areaActive",
+                    "savedCovered",
+                    "proposedCovered",
+                    "proposalValid",
+                    "revision"
+                  ],
+                  "properties": {
+                    "areaActive": {
+                      "type": "boolean"
+                    },
+                    "savedCovered": {
+                      "type": "boolean"
+                    },
+                    "proposedCovered": {
+                      "type": "boolean"
+                    },
+                    "proposalValid": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        }
+      }
+    },
     "/stores/{id}/schedule-preview": {
       "post": {
         "operationId": "PreviewStoreSchedule",

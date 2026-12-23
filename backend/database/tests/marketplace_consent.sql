@@ -83,6 +83,19 @@ BEGIN
  ASSERT merchants.set_store_availability(owner,store,6,true,'',true,true,true,
   '[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]'::jsonb,'[]'::jsonb)=7;
  ASSERT merchants.store_schedule_open(store,'2030-01-07 01:00+03')=(preview->>'proposedOpen')::boolean;
+ preview:=merchants.preview_store_area(owner,store,area,ARRAY[]::bigint[]);
+ ASSERT preview=jsonb_build_object('areaActive',true,'savedCovered',true,'proposedCovered',false,'proposalValid',true,'revision','7');
+ ASSERT merchants.preview_store_area(other,store,area,ARRAY[]::bigint[])='404'::jsonb;
+ ASSERT merchants.preview_store_area(owner,store,area,ARRAY[area,area])='400'::jsonb;
+ ASSERT (SELECT revision FROM merchants.owner_availability WHERE provider_subject=owner AND store_id=store)=7;
+ ASSERT geography.update_service_area(op,area,1,'منطقة الموافقة',false)=2;
+ preview:=merchants.preview_store_area(owner,store,area,ARRAY[area]);
+ ASSERT preview=jsonb_build_object('areaActive',false,'savedCovered',false,'proposedCovered',false,'proposalValid',false,'revision','7');
+ ASSERT geography.update_service_area(op,area,2,'منطقة الموافقة',true)=3;
+ preview:=merchants.preview_store_area(owner,store,area,ARRAY[]::bigint[]);
+ ASSERT merchants.set_store_availability(owner,store,7,true,'',true,true,next_service_area_ids=>ARRAY[]::bigint[])=8;
+ ASSERT jsonb_array_length((SELECT service_areas FROM merchants.owner_availability WHERE provider_subject=owner AND store_id=store))=0;
+ ASSERT NOT (merchants.preview_store_area(owner,store,area,ARRAY[]::bigint[])->>'savedCovered')::boolean;
 END;
 $$;
 ROLLBACK;

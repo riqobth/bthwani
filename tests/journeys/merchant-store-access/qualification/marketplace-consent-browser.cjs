@@ -6,7 +6,7 @@ const {openOperatorSection}=require('../../_shared/operator-navigation.cjs');
 const {openMerchantSettings}=require('../../_shared/merchant-navigation.cjs');
 const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
 (async()=>{
- const [url,merchantLogin,id,name,operatorLogin,secondId,customerLogin,itemId]=JSON.parse(fs.readFileSync(0,'utf8'));
+ const [url,merchantLogin,id,name,operatorLogin,secondId,customerLogin,itemId,areaId]=JSON.parse(fs.readFileSync(0,'utf8'));
  const browser=await launchBrowser(),coverage=new BrowserCoverage();
  try{
   const merchant=await browser.newPage({viewport:{width:1100,height:850}});
@@ -103,6 +103,17 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
   await merchant.getByText('الجدول المقترح مغلق في هذا الوقت.',{exact:true}).waitFor();
   const after=await (await merchant.request.get(availability,{headers})).json();
   assert.equal(after.scheduleEnabled,saved.scheduleEnabled);
+  await openMerchantSettings(merchant,'التوصيل والمناطق',name);
+  await merchant.getByRole('button',{name:'مدينة معاينة التغطية — منطقة معاينة التغطية',exact:true}).first().click();
+  const areaPanel=merchant.getByTestId('store-area-preview');
+  await areaPanel.getByRole('button',{name:'مدينة معاينة التغطية — منطقة معاينة التغطية',exact:true}).click();
+  const areaPending=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+id+'/area-preview'&&r.request().method()==='POST');
+  await areaPanel.getByRole('button',{name:'معاينة التغطية',exact:true}).click();
+  const areaResponse=await areaPending;assert.equal(areaResponse.status(),200);
+  const areaResult=await areaResponse.json();assert.equal(areaResult.proposedCovered,true);
+  assert.ok(areaResponse.request().postDataJSON().serviceAreaIds.includes(areaId));
+  await areaPanel.getByText('التغطية المقترحة متاحة',{exact:true}).waitFor();
+  assert.deepEqual((await (await merchant.request.get(availability,{headers})).json()).serviceAreas,after.serviceAreas);
   console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -143,3 +143,10 @@ ts	id	event	commit	hash	note	result
 2026-12-23T02:10:52Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.3 s	holds
 2026-12-23T02:11:07Z	store-schedule-preview	mutate	060e15fd	99fb1021e6316b37	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-schedule-preview.txt	killed 4 of 4
 2026-12-23T02:11:11Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.2 s	holds
+2026-12-23T02:20:59Z	store-schedule-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:20:59Z	store-area-preview	add	b9d55d0d	2366f1ca740b0a35	Area previews validate proposed IDs and reject contradictory coverage readback.	unchecked
+2026-12-23T02:21:06Z	store-schedule-preview	sync	b9d55d0d	2366f1ca740b0a35	Reviewed added area preview operation and reran unchanged schedule contract tests.	holds
+2026-12-23T02:21:06Z	store-schedule-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:21:07Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:21:09Z	store-area-preview	mutate	b9d55d0d	2366f1ca740b0a35	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-area-preview.txt	killed 4 of 4
+2026-12-23T02:21:24Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds

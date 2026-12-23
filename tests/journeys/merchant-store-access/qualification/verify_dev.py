@@ -937,6 +937,8 @@ try:
     status,item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),
      'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('one Store offer is created',status==200)
+    area_city=int(sql(f"SELECT geography.create_city('{c[0]}'::uuid,'YE','مدينة معاينة التغطية')"))
+    preview_area=int(sql(f"SELECT geography.create_service_area('{c[0]}'::uuid,{area_city},'منطقة معاينة التغطية')"))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sql(f"SELECT content.operator_create_banner('لافتة المتجر التجريبية','','زيارة','store:{f_store_id}','accent','published',1)")
      st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
@@ -946,7 +948,7 @@ try:
      assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert get(f'/public/stores/{second_id}')[0]==404
      sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
-      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id']]),text=True,timeout=120,check=True)
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area]),text=True,timeout=120,check=True)
      check('Merchant visibility and Customer direct access browsers',True)
     stage='shared Store purchase across visibility changes'
     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
@@ -974,6 +976,16 @@ try:
      call(url,preview_path,'POST',preview_body,token(b[1]))[0]==404 and
      call(url,preview_path,'POST',preview_body)[0]==401 and
      call(url,preview_path,'POST',{**preview_body,'weeklyHours':[]},token(a[1]))[0]==400)
+    area_path=f'/stores/{f_store_id}/area-preview'
+    area_body={'serviceAreaId':preview_area,'serviceAreaIds':[preview_area]}
+    area_result=call(url,area_path,'POST',area_body,token(a[1]))
+    check('area preview compares active coverage without writing',
+     area_result==(200,{'areaActive':True,'savedCovered':False,'proposedCovered':True,
+      'proposalValid':True,'revision':before_preview[1]['revision']}) and get(availability_path,a[1])==before_preview)
+    check('area preview rejects foreign and invalid requests',
+     call(url,area_path,'POST',area_body,token(b[1]))[0]==404 and
+     call(url,area_path,'POST',area_body)[0]==401 and
+     call(url,area_path,'POST',{**area_body,'serviceAreaIds':[preview_area,preview_area]},token(a[1]))[0]==400)
     offer_path=f'/public/stores/{f_store_id}/items'
     public_offers=get(offer_path)
     check('market-visible catalogue contains the original offer',

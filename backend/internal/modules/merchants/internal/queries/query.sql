@@ -99,3 +99,7 @@ SELECT merchants.set_marketplace_consent(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: PreviewStoreSchedule :one
 SELECT merchants.preview_store_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(enabled)::boolean,sqlc.arg(hours)::jsonb,sqlc.arg(closures)::jsonb,sqlc.arg(instant)::timestamptz)::jsonb AS result;
+
+-- name: PreviewStoreArea :one
+SELECT merchants.preview_store_area(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(area)::bigint,sqlc.arg(proposed)::bigint[])::jsonb AS result;

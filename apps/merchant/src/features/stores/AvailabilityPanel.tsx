@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod, type Session, type productClient } from '@bthwani/api-client';
 import {StoreSchedulePreview} from './StoreSchedulePreview';
+import {StoreAreaPreview} from './StoreAreaPreview';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -498,6 +499,8 @@ export function AvailabilityPanel({ client,session,storeId,section, availability
     >
      حفظ مناطق التوصيل
     </Button>
+    {client&&session&&activeServiceAreas?<StoreAreaPreview client={client} session={session} storeId={storeId}
+     revision={availability.revision} areas={activeServiceAreas} selected={sortedSelectedAreaIds}/>:null}
    </Stack>
    </Visible>
   </Card>
