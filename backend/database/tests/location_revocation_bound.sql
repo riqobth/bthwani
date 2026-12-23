@@ -72,6 +72,9 @@ BEGIN
     UPDATE fulfillment.captains SET active=false WHERE person_id=8995;
     ASSERT NOT EXISTS(SELECT FROM fulfillment.read_live_location(cust,bthwani_order));
     UPDATE fulfillment.captains SET active=true WHERE person_id=8995;
+    ASSERT NOT EXISTS(SELECT FROM fulfillment.read_live_location(cust,bthwani_order));
+    ASSERT fulfillment.start_live_location(platform_cap,bthwani_order,'89950000-0000-4000-8000-000000000040')=409;
+    ASSERT fulfillment.write_live_location(platform_cap,bthwani_order,'89950000-0000-4000-8000-000000000040',15,44)=404;
     UPDATE fulfillment.location_sessions SET started_at=clock_timestamp()-interval '13 hours'
       WHERE order_id=bthwani_order;
     ASSERT NOT EXISTS(SELECT FROM fulfillment.read_live_location(cust,bthwani_order));
