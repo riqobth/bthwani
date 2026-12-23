@@ -23,6 +23,15 @@ const assert=require('node:assert/strict');
    await page.goto(origin+'/__appearance_fixture');
    const frame=page.frameLocator('iframe');
    await frame.getByText(/تجربة ببيانات اصطناعية/).first().waitFor();
+   if(process.env.BTHWANI_DESIGN_CAPTURE_DIR){
+    const preview=page.frames().find(f=>f.name()==='appearance-preview');
+    await preview.evaluate(()=>document.fonts.ready);
+    await page.locator('iframe').screenshot({path:require('node:path').join(process.env.BTHWANI_DESIGN_CAPTURE_DIR,role+'.png')});
+    await page.emulateMedia({colorScheme:'dark'});
+    await preview.waitForTimeout(350);
+    await page.locator('iframe').screenshot({path:require('node:path').join(process.env.BTHWANI_DESIGN_CAPTURE_DIR,role+'-dark.png')});
+    await page.emulateMedia({colorScheme:'light'});
+   }
    assert.equal(await frame.getByLabel('البريد الإلكتروني').count(),0,role+' preview must not render login');
    console.log('PASS embedded fixture entered '+role);
    if(role==='customer'){

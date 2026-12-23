@@ -3,6 +3,7 @@ import {Badge,Menu} from 'antd';
 import {spacing,themes} from '@bthwani/design-tokens';
 import {OperatorIcon} from './OperatorIcon';
 import {navigationGroups,operatorGroupFor} from './navigation-groups';
+import {OperatorBrand} from './OperatorBrand';
 
 const sections=new Set<string>(navigationGroups.flatMap(g=>g.items.map(([key])=>key)));
 const storageKey='bthwani.operator.pinned-sections.v1';
@@ -52,8 +53,7 @@ export function OperatorNavigation({active,pins,submissions,openSupportCount,onN
  ];
  return <div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+themes.light.brand+')'}}>
   <div style={{padding:spacing.xl,color:themes.light.onBrand}}>
-   <div style={{display:'flex',alignItems:'center',gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
-   <div style={{fontSize:14}}>لوحة المشغل</div>
+   <OperatorBrand/>
   </div>
   <Menu mode="inline" theme="dark" selectedKeys={[pins.includes(active)?'pin:'+active:active]} openKeys={open} onOpenChange={keys=>setOpen(keys)}
    onClick={({key})=>onNavigate(key.startsWith('pin:')?key.slice(4):key)}

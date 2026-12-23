@@ -6,6 +6,7 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
 import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
@@ -82,10 +83,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
  return <View style={{zIndex:30,elevation:8,backgroundColor:t.surface,borderRadius:radii.control}}>
   {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="sm">
    <View style={{flex:1}}/>
-   <Stack flexDirection="row" alignItems="center" gap="xs">
-    <Feather name="shopping-bag" size={25} color={t.accent}/>
-    <Body emphasis="strong">بثواني للتجار</Body>
-   </Stack>
+   <BrandSignature appRole="merchant" compact/>
    <View style={{flex:1}}/>
    {iconButton('bell','الإشعارات','notifications')}
    {iconButton('user','الحساب','account')}

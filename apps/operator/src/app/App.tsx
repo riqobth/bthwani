@@ -159,7 +159,8 @@ export function App() {
        </Layout.Header>
        <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
-         <div className={active==="overview"?"operator-page-heading":undefined}>
+         <div className="operator-page-heading">
+          <span className="operator-page-context">مساحة المشغل</span>
           <Space align="center" wrap>
            <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
            {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>

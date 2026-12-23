@@ -1,8 +1,9 @@
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {MarketplaceBanner} from './MarketplaceBanner';
+import {DiscoveryHero} from './DiscoveryHero';
 import {useEffect,useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
-import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
@@ -11,8 +12,6 @@ import {Image,Platform,Pressable,View,useWindowDimensions} from 'react-native';
 import {type StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 
-const foodWide=require('../../../assets/market-food-wide.png');
-const foodMobile=require('../../../assets/market-food-mobile.png');
 const categoryImages={
  produce:require('../../../assets/category-produce.png'),
  bakery:require('../../../assets/category-bakery.png'),
@@ -70,19 +69,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?'منطقة الخدمة المختارة غير ظاهرة حاليًا':'';
  const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,filters.activity].filter(Boolean).join(' · ');
  return <Stack gap="lg">
-  {!browseOnly?<View style={{overflow:'hidden',borderRadius:20,backgroundColor:t.highlight,flexDirection:'row',minHeight:wide?250:160}}>
-   <View style={{width:wide?'45%':'58%',justifyContent:'center'}}>
-   <Stack padding={wide?'xl':'sm'} gap="sm">
-    {wide?<Title color="brand">اكتشف متاجرك القريبة</Title>:<SectionTitle color="brand">اكتشف متاجرك القريبة</SectionTitle>}
-    {wide?<Body color="onHighlight">مقاضي يومية، منتجات طازجة ومتاجر ومطاعم في مكان واحد.</Body>:null}
-    <View style={{alignSelf:'flex-start'}}>
-     <Button compact variant="primary" onPress={()=>router.replace({pathname:'/',params:{browse:'1'}})}>تسوق الآن</Button>
-    </View>
-   </Stack>
-   </View>
-   <Image source={wide?foodWide:foodMobile} resizeMode="cover" accessibilityLabel="صورة توضيحية للمقاضي الطازجة"
-    style={{width:wide?'55%':'42%',height:wide?250:165}}/>
-  </View>:null}
+  {!browseOnly?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
   {!browseOnly?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
   {!browseOnly&&banners.length>0?<Stack gap="sm" testID="customer-merchandising-banners">
    {banners.map(banner=>{

@@ -13,7 +13,7 @@ export const typography = {
   section: { fontSize: 22, lineHeight: 32, fontWeight: '700' },
   title: { fontSize: 28, lineHeight: 40, fontWeight: '700' },
   code: { fontSize: 18, lineHeight: 28, fontWeight: '700', letterSpacing: 4 },
-  wordmark: { fontSize: 16, lineHeight: 24, fontWeight: '700', letterSpacing: 2 },
+  wordmark: { fontSize: 16, lineHeight: 24, fontWeight: '700', letterSpacing: 0 },
 } as const;
 export const layout = {
   mobile: { maxContent: 800, touchTarget: 44, controlHeight: 52 },

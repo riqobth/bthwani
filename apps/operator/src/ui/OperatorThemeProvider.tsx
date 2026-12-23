@@ -52,6 +52,10 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   root.style.colorScheme=mode;
   root.style.setProperty('--operator-accent',t.accent);
   root.style.setProperty('--operator-brand',t.brand);
+  root.style.setProperty('--operator-brand-active',t.brandActive);
+  root.style.setProperty('--operator-brand-highlight',t.brandHighlight);
+  root.style.setProperty('--operator-on-brand',t.onBrand);
+  root.style.setProperty('--operator-surface',t.surface);
   root.style.setProperty('--operator-border',t.border);
   document.body.style.backgroundColor=t.canvas;
   document.body.style.color=t.text;

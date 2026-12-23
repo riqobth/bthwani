@@ -3,6 +3,7 @@ import {ScrollView,useWindowDimensions,View} from 'react-native';
 import {createExperience,updateExperience} from '@bthwani/experience';
 import {Body,Button,Card,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
+import {DiscoveryHero} from '../discovery/DiscoveryHero';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {defaultStoreAppearance} from '@bthwani/api-client';
 import {useDesignPreview} from '@bthwani/ui-expo/theme';
@@ -40,7 +41,7 @@ export function CustomerExperience(){
    <Body color="muted">تجربة ببيانات اصطناعية · لا يمكن إنشاء طلب فعلي</Body>
    {extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
-    <Title>{page==='favorites'?'المفضلة':page==='browse'?'المتاجر':'اكتشف متاجرك القريبة'}</Title>
+    {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
     {page==='market'&&preview?.banner?<MarketplaceBanner banner={preview.banner} onOpen={()=>{
      if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
      else if(preview.banner?.targetRoute==='browse')navigate('browse');

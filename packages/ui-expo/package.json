@@ -35,6 +35,7 @@
     "./delivery-board": "./src/features/delivery-board/index.ts",
     "./pwa": "./src/pwa/index.ts",
     "./components": "./src/components.tsx",
+    "./brand-signature": "./src/brand-signature.tsx",
     "./address-location": "./src/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/features/feedback/confirmation.ts",
     "./dev-session": "./src/features/dev-session.ts",

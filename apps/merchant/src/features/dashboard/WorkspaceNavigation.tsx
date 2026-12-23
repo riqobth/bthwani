@@ -4,6 +4,7 @@ import {Pressable,View} from 'react-native';
 import {spacing} from '@bthwani/design-tokens';
 import {Body,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
@@ -50,8 +51,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
  </Pressable>;
  if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
-   <Feather name="shopping-bag" size={30} color={t.brandHighlight}/>
-   <Stack gap="none"><Body color="onBrand" emphasis="strong">بثواني</Body><Body color="brandHighlight">للتجار</Body></Stack>
+   <BrandSignature appRole="merchant" inverse/>
   </Stack>
   <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
   {workspaceSections.map(item=>link(item,false,true))}
@@ -74,8 +74,7 @@ export function StoreChooserNavigation(){
  const t=useDesignTheme();
  return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
-   <Feather name="shopping-bag" size={30} color={t.brandHighlight}/>
-   <Stack gap="none"><Body color="onBrand" emphasis="strong">بثواني</Body><Body color="brandHighlight">للتجار</Body></Stack>
+   <BrandSignature appRole="merchant" inverse/>
   </Stack>
   <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
   <Stack padding="md" radius="control" background="brandActive" flexDirection="row" alignItems="center" gap="md">

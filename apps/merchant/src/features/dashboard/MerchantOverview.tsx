@@ -1,15 +1,14 @@
-import {Image,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type {DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
 import {Badge,Banner,Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
 const tones={pending:'warning',accepted:'accent',ready:'accent',completed:'success',cancelled:'neutral',rejected:'danger'} as const;
-const bakeryImage=require('../../../assets/bakery-dashboard.png');
 
 const intakeLabels:Record<IntakeAction,string>={
  details:'المتجر مسودة ولم يُنشر بعد.',
@@ -34,15 +33,7 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
  const pendingCount=rows.filter(o=>o.status==='pending').length;
  const activeCount=rows.filter(o=>o.status==='accepted'||o.status==='ready').length;
  return <Stack gap="lg">
-  <View style={{backgroundColor:t.surface,borderRadius:18,overflow:'hidden',flexDirection:wide?'row':'column'}}>
-   <Stack flex={1} padding="lg" gap="xs">
-    <Title>نظرة عامة</Title>
-    <Body emphasis="strong">مرحباً بك في بثواني للتجار</Body>
-    <Body color="muted">تابع طلبات متجرك من هنا.</Body>
-   </Stack>
-   {bakery?<Image source={bakeryImage} resizeMode="cover" accessibilityLabel="صورة توضيحية لمخبز"
-    style={{width:wide?'42%':'100%',height:wide?144:90}}/>:null}
-  </View>
+  <MerchantOverviewIntro wide={wide} bakery={bakery}/>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>
