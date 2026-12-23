@@ -31,8 +31,8 @@ func decodeAddressBell(body io.Reader) (httpapi.AddressArrivalBell, int64, bool)
 		return out, 0, false
 	}
 	if fields["quietStartMinute"] != nil {
-		start, okStart := httpapi.ParseStrictInt64(fields["quietStartMinute"], 0, 1439)
-		end, okEnd := httpapi.ParseStrictInt64(fields["quietEndMinute"], 0, 1439)
+		start, okStart := httpapi.ParseStrictInt32(fields["quietStartMinute"], 0, 1439)
+		end, okEnd := httpapi.ParseStrictInt32(fields["quietEndMinute"], 0, 1439)
 		if !okStart || !okEnd || start == end {
 			return out, 0, false
 		}
