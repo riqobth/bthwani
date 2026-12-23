@@ -3,3 +3,12 @@
 - [x] Share campaign eligibility and expose bounded public reads.
 - [x] Add Customer campaign browsing and refreshed details.
 - [x] Verify SQL, HTTP and browser journeys.
+
+Open campaign details recheck on foreground and at most every 30 seconds.
+The expiry boundary hides terms and revalidates immediately. Failed or withdrawn
+reads remove the terms and offer an explicit retry.
+
+Chrome/API qualification passed 21 checks in approximately 37 s. It covered
+withdrawn and already-expired responses, an expiry timer with a subsequent
+withdrawal, and recovery by retry. Live/fast checks and Customer, Merchant
+and Operator Web exports passed. Native lifecycle interaction remains unverified.

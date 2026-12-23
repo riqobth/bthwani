@@ -78,8 +78,38 @@ const assert=require('node:assert/strict');
   if(fixture){await serveFixtureRole(customer,origin('customer'),'customer');await coverage.start(customer,'customer',origin('customer'));}
   await customer.goto(origin('customer'));
   await customer.getByText(title,{exact:true}).waitFor();
-  await customer.getByTestId('marketing-campaign-'+campaign.id).getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
-  await customer.getByTestId('marketing-campaign-'+campaign.id).getByRole('button',{name:'زيارة المتجر'}).click();
+  const campaignCard=customer.getByTestId('marketing-campaign-'+campaign.id);
+  await campaignCard.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
+  await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).waitFor();
+  const detailRoute=url=>new RegExp('/public/stores/'+store.id+'/marketing/campaigns/'+campaign.id+'$').test(url.pathname);
+  await customer.route(detailRoute,route=>route.fulfill({status:404}));
+  await campaignCard.getByRole('button',{name:'تحديث تفاصيل العرض'}).click();
+  await campaignCard.getByText('العرض غير متاح أو تعذّر تحديثه.',{exact:true}).waitFor();
+  assert.equal(await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).count(),0);
+  await customer.unroute(detailRoute);
+  await customer.route(detailRoute,async route=>{
+   const response=await route.fetch(),detail=await response.json();
+   await route.fulfill({response,json:{...detail,startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()-1000).toISOString()}});
+  });
+  await campaignCard.getByRole('button',{name:'إعادة محاولة تحديث العرض'}).click();
+  await campaignCard.getByText('العرض غير متاح أو تعذّر تحديثه.',{exact:true}).waitFor();
+  assert.equal(await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).count(),0);
+  await customer.unroute(detailRoute);
+  let expiringReads=0;
+  await customer.route(detailRoute,async route=>{
+   if(expiringReads++>0){await route.fulfill({status:404});return}
+   const response=await route.fetch(),detail=await response.json();
+   await route.fulfill({response,json:{...detail,startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()+5000).toISOString()}});
+  });
+  await campaignCard.getByRole('button',{name:'إعادة محاولة تحديث العرض'}).click();
+  await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).waitFor();
+  await campaignCard.getByText('العرض غير متاح أو تعذّر تحديثه.',{exact:true}).waitFor({timeout:15000});
+  assert.equal(await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).count(),0);
+  assert.equal(expiringReads,2);
+  await customer.unroute(detailRoute);
+  await campaignCard.getByRole('button',{name:'إعادة محاولة تحديث العرض'}).click();
+  await campaignCard.getByText('رمز الكوبون '+code,{exact:true}).waitFor();
+  await campaignCard.getByRole('button',{name:'زيارة المتجر'}).click();
   await customer.getByText(title,{exact:true}).waitFor();
   await openOperatorSection(operator,'نتائج التسويق');
   await operator.getByText(/لا تثبت النتائج/).waitFor();

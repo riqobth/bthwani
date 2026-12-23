@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
+import {AppState} from 'react-native';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
-import {type FeaturedMarketingCampaign,type PublicCampaignDetail,type productClient} from '@bthwani/api-client';
+import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {router} from 'expo-router';
 
@@ -20,22 +21,45 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
  const [expanded,setExpanded]=useState(false);
  const [detail,setDetail]=useState<PublicCampaignDetail|null|undefined>();
  const [busy,setBusy]=useState(false);
- async function open(){
-  if(busy)return;
-  if(expanded){setExpanded(false);return}
-  setExpanded(true);setDetail(undefined);setBusy(true);
-  try{setDetail(await api.publicCampaignDetail(c.storeId,c.id,marketplace))}
-  catch{setDetail(null)}
-  finally{setBusy(false)}
- }
+ const [attempt,setAttempt]=useState(0);
+ useEffect(()=>{
+  void attempt;
+  if(!expanded)return;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function read(){
+   const current=++generation;
+   setDetail(undefined);setBusy(true);
+   try{
+    const result=await api.publicCampaignDetail(c.storeId,c.id,marketplace);
+    if(!live||!active||current!==generation)return;
+    const remaining=Date.parse(result.endsAt)-Date.now();
+    if(remaining<=0){setDetail(null);return}
+    setDetail(result);
+    // Recheck withdrawal while the details remain open, and never display an expired offer.
+    timer=setTimeout(()=>void read(),Math.min(30000,remaining));
+   }catch{if(live&&active&&current===generation)setDetail(null)}
+   finally{if(live&&active&&current===generation)setBusy(false)}
+  }
+  const sub=AppState.addEventListener('change',state=>{
+   active=state==='active';generation++;
+   if(timer!==undefined)clearTimeout(timer);
+   setDetail(undefined);setBusy(false);
+   if(active)void read();
+  });
+  if(active)void read();
+  return ()=>{live=false;generation++;sub.remove();if(timer!==undefined)clearTimeout(timer)};
+ },[api,c.storeId,c.id,marketplace,expanded,attempt]);
  return <Stack testID={`marketing-campaign-${c.id}`}>
   <StoreCampaignSurface title={c.title} storeName={c.storeName}>
-  <Button compact variant="tonal" expanded={expanded} onPress={()=>void open()}>{expanded?'إغلاق تفاصيل العرض':'تفاصيل العرض'}</Button>
+   <Button compact variant="tonal" expanded={expanded} onPress={()=>setExpanded(!expanded)}>{expanded?'إغلاق تفاصيل العرض':'تفاصيل العرض'}</Button>
   {expanded?(busy?<Body role="status">جارٍ تحديث العرض.</Body>:detail===null?
    <Stack gap="xs"><Body role="alert" color="warning">العرض غير متاح أو تعذّر تحديثه.</Body>
+    <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>إعادة محاولة تحديث العرض</Button>
     <Button compact variant="ghost" onPress={()=>{setExpanded(false)}}>إغلاق</Button></Stack>:
    detail?<Stack gap="xs">
     <StoreCampaignTerms coupon={detail}/>
+    <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
     {onOpen?<Button compact onPress={()=>onOpen(c.storeId)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
   </StoreCampaignSurface>
