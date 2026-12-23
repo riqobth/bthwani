@@ -124,3 +124,12 @@ The Merchant overview shows current pending, accepted and ready counts for
 the selected Store across all order pages. Counts exclude completed, cancelled
 and rejected orders. The overview identifies the read time, offers refresh
 and opens the active order queue. Missing or denied reads remain unknown.
+
+## Marketplace Store search relevance
+
+For a nonempty query, rank the exact Store number first, followed by exact
+normalized name, name prefix, name match and other matching public fields.
+Use Store ID to break ties. Explicit name and availability ordering remains
+available. Normalize Arabic and Persian digits for search without changing
+stored names or identifiers. Catalogue search also normalizes canonical Unicode
+composition so pasted decomposed Arabic names match their stored equivalents.

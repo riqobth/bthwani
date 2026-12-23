@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Search normalization affects discovery only. It never changes offer identities.
@@ -24,7 +25,7 @@ func offerSearchText(s string) string {
 		default:
 			return unicode.ToLower(r)
 		}
-	}, s)
+	}, norm.NFC.String(s))
 }
 
 // A barcode lookup is exact. Preserve leading zeroes and reject other text.

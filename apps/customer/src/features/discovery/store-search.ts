@@ -19,7 +19,7 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
  const terms = searchText(text).split(/\s+/).filter(Boolean);
  if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
- return stores.filter(store => {
+ const matches=stores.filter(store => {
   if (filters.activity && store.activity !== filters.activity) return false;
   const areas = supportsDelivery(store) ? store.serviceAreas : [];
   if (filters.acceptingNow && !acceptsOrders(store)) return false;
@@ -30,6 +30,18 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
   const fields = [store.name, store.city, store.activity, ...areas.flatMap(area => [area.cityName, area.serviceAreaName])].map(searchText);
   return terms.every(term => fields.some(field => field.includes(term)));
  });
+ if(!text)return matches;
+ const phrase=terms.join(' ');
+ function relevance(store:PublishedStore){
+  if(store.id===id)return 4;
+  const name=searchText(store.name).trim().replace(/\s+/g,' ');
+  if(name===phrase)return 3;
+  if(name.startsWith(phrase))return 2;
+  if(name.includes(phrase))return 1;
+  return 0;
+ }
+ return matches.map(store=>({store,score:relevance(store)}))
+  .sort((a,b)=>b.score-a.score||a.store.id-b.store.id).map(({store})=>store);
 }
 
 export type StoreOrder='original'|'name'|'available';

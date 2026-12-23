@@ -59,3 +59,14 @@ Postman run. Postman passed three requests and 12 assertions. The complete
 isolated migration qualification passed 569 checks. Two seeded Go defects
 were detected by the 100x verification check. Web build, live and fast checks
 passed. Native device interaction remains unverified.
+
+## Marketplace Store search relevance
+
+- [x] Rank exact Store numbers and normalized names before other matches.
+- [x] Normalize Arabic and Persian digits and canonical Arabic composition.
+- [x] Verify deterministic ordering, filters, explicit sorting and empty results.
+
+Live and fast checks and the Customer Web build passed. Chrome verified
+the Arabic Store ranking and no-result state in the focused 109-check
+qualification. Go tests cover decomposed Arabic search and stored titles.
+The Go module tidy diff was clean.

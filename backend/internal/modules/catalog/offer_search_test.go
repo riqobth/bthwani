@@ -25,6 +25,7 @@ func TestRankOffersArabicAndDeterministic(t *testing.T) {
 		ids   []int64
 	}{
 		{"ارز", []int64{1, 3, 2}},
+		{"ا\u0654رز", []int64{1, 3, 2}},
 		{"أَرْز أبيض", []int64{3}},
 		{"كيلو", []int64{2, 3}},
 		{"٣", []int64{3}},
@@ -44,6 +45,13 @@ func TestRankOffersArabicAndDeterministic(t *testing.T) {
 	}
 	if items[0].Id != 3 || items[1].Id != 2 {
 		t.Fatal("search mutated input")
+	}
+}
+
+func TestRankOffersCanonicalArabicTitles(t *testing.T) {
+	items := []httpapi.PublicCatalogItem{{Id: 1, Title: "ا\u0654رز", Unit: "كيلو"}}
+	if got := rankOffers(items, "أرز"); len(got) != 1 || got[0].Title != items[0].Title {
+		t.Fatalf("canonical search changed or missed the stored title: %+v", got)
 	}
 }
 

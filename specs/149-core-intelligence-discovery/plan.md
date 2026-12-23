@@ -47,3 +47,8 @@ snapshot. Quantity and amount validation remain in the catalogue HTTP owner.
 Local review and seeded invariant checks cover the matching boundary.
 CodeRabbit source transfer lacks explicit authorization. Fresh-context EGM
 review remains unavailable under the host delegation restriction.
+
+## Marketplace Store search relevance
+
+Rank the existing authorized public Store results locally before pagination.
+Reuse the shared Arabic search normalization and preserve explicit user sorting.

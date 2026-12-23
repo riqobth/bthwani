@@ -28,7 +28,23 @@ async function verify(){
   await page.getByRole('button',{name:'فتح متجر متجر المقارنة',exact:true}).click();
   await page.waitForURL('**/store/'+targetId);
   assert.equal(await page.getByTestId('store-cart-summary-bar').count(),0);
-  console.log('PASS customer marketplace basket comparison, retry and Store navigation');
+  // Search uses the same published Store records with synthetic display names.
+  await page.route(/\/public\/stores(?:\?|$)/,async route=>{
+   const response=await route.fetch(),stores=await response.json();
+   await route.fulfill({response,json:stores.map(store=>({...store,
+    name:store.id===storeId?'سوق عدن':store.id===targetId?'عَدَن':store.name
+   }))});
+  });
+  await page.goto(origin+'/?browse=1');
+  await page.getByLabel('البحث في المتاجر',{exact:true}).fill('عدن');
+  const cards=page.getByTestId(/^market-store-/);
+  await page.getByTestId('market-store-'+targetId).waitFor();
+  await page.getByTestId('market-store-'+storeId).waitFor();
+  await page.waitForFunction(id=>document.querySelector('[data-testid^="market-store-"]')?.getAttribute('data-testid')==='market-store-'+id,targetId);
+  assert.equal(await cards.first().getAttribute('data-testid'),'market-store-'+targetId);
+  await page.getByLabel('البحث في المتاجر',{exact:true}).fill('غير موجود هنا');
+  await cards.first().waitFor({state:'hidden'});
+  console.log('PASS customer basket comparison, retry, navigation and Arabic Store ranking');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error(e);process.exitCode=1});
