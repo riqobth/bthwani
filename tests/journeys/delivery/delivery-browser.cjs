@@ -115,7 +115,15 @@ async function verify() {
    await buyer.getByText(`مراجعة إعادة الطلب ${pastId}`,{exact:true}).waitFor();
    await buyer.getByText(/السابق ·/).first().waitFor();
    await buyer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).waitFor();
-   await buyer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
+   const confirmReview=buyer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+   assert.ok(await confirmReview.isEnabled(),'fixture must have eligible historical items');
+   await confirmReview.click();
+   await buyer.waitForURL(u=>u.pathname.startsWith('/store/')&&u.searchParams.get('cart')==='1');
+   await buyer.getByTestId(/^cart-line-/).first().waitFor();
+   await coverage.checkpoint(buyer);
+   await buyer.goto(url+'/?orders=1');
+   await row(pastId).waitFor();
+   console.log('PASS Customer confirms historical items into the current Store cart');
    assert.deepEqual(orderWrites,[],'review must not create an order');
    console.log('PASS Customer reviews historical order without creating an order');
    if(olderId===undefined)await row(currentId).waitFor();
