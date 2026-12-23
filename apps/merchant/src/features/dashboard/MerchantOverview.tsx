@@ -22,11 +22,12 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReviewCount,onReviewStock,onRefreshStock}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
  onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
+ stockReviewCount:number|null;onReviewStock:()=>void;onRefreshStock:()=>void;
 }){
  const t=useDesignTheme();
  const formatDate=useProductDateTime();
@@ -66,6 +67,15 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
     <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
   </Card>
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={onOpenStock}/>
+  <Card testID="merchant-stock-review" padding="lg" gap="sm">
+   <SectionTitle>مراجعة المخزون</SectionTitle>
+   {stockReviewCount===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:
+    <Body role="status" color={stockReviewCount>0?'warning':'muted'}>
+     {stockReviewCount>0?`${stockReviewCount} عروض تحتاج مراجعة المخزون حسب آخر قراءة.`:'لا توجد عروض تحتاج مراجعة المخزون حسب آخر قراءة.'}
+    </Body>}
+   {stockReviewCount!==null&&stockReviewCount>0?<Button variant="secondary" disabled={busy} onPress={onReviewStock}>عرض المخزون الذي يحتاج مراجعة</Button>:null}
+   <Button compact variant="ghost" disabled={busy} onPress={onRefreshStock}>تحديث إشارات المخزون</Button>
+  </Card>
   <Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>

@@ -2188,8 +2188,9 @@ try:
       INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
       SELECT 9199,i.id,s.catalog_stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250
       FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id WHERE i.id={f_item['id']};""")
+    low_item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف مراجعة المخزون','قطعة',100,'YER',2,true)"))
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
-      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,f_item['id']]),text=True,timeout=90,check=True)
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,f_item['id'],low_item]),text=True,timeout=90,check=True)
     sql("DELETE FROM commerce.order_items WHERE order_id=9199; DELETE FROM commerce.orders WHERE id=9199")
     check('Merchant overview recovers its current order summary',True)
     if os.environ.get('BTHWANI_POSTMAN'):

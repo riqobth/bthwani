@@ -32,7 +32,7 @@ type Props = {
  detail: StockInspection|null;
  onCatalogueChanged: ()=>Promise<void>;
  onStock: (itemId:number)=>void;
- stockRequest:number|null;
+ stockRequest:number|'low'|null;
  active:boolean;
  onStockRequestHandled:()=>void;
  onCloseStock: ()=>void;
@@ -68,7 +68,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const activeItem=editingId??activeSharedSource;
  const listLocked=activeItem!==null;
  const [stockRequestMissing,setStockRequestMissing]=useState(false);
- const handledStockRequest=useRef<number|null>(null);
+ const handledStockRequest=useRef<number|'low'|null>(null);
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
  const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
  const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered):ordered,query),[ordered,query,stockReview]);
@@ -77,13 +77,17 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
   if(stockRequest===null){handledStockRequest.current=null;return}
   if(!active||busy||listLocked||handledStockRequest.current===stockRequest)return;
   handledStockRequest.current=stockRequest;
+  if(stockRequest==='low'){
+   setStockRequestMissing(false);setQuery('');setStockReview(true);setPage(0);setActionsId(null);
+   onCloseStock();onStockRequestHandled();return;
+  }
   if(!items.some(item=>item.id===stockRequest)){
    setStockRequestMissing(true);onStockRequestHandled();return;
   }
   setStockRequestMissing(false);setQuery('');setStockReview(false);setActionsId(null);
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===stockRequest)/catalogPageSize)));
   onStock(stockRequest);onStockRequestHandled();
- },[active,stockRequest,busy,listLocked,items,ordered,onStock,onStockRequestHandled]);
+ },[active,stockRequest,busy,listLocked,items,ordered,onStock,onCloseStock,onStockRequestHandled]);
  function search(value:string){
   if(listLocked)return;
   setQuery(value);setPage(0);setActionsId(null);onCloseStock();

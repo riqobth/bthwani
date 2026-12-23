@@ -26,6 +26,7 @@ import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
+import {catalogNeedingStockReview} from '../catalog/catalog-list';
 import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/StockDetailPanel';
@@ -194,7 +195,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const section:WorkspaceSection=rawSection&&validWorkspaceSections.has(rawSection)?(rawSection as WorkspaceSection):'overview';
  const rawSectionRef=useRef(rawSection);
  rawSectionRef.current=rawSection;
- const [catalogStockRequest,setCatalogStockRequest]=useState<{scope:string;storeId:number;itemId:number}|null>(null);
+ const [catalogStockRequest,setCatalogStockRequest]=useState<{scope:string;storeId:number;itemId:number|'low'}|null>(null);
  const setSection=useCallback((next:WorkspaceSection)=>{
   if(next!=='catalog')setCatalogStockRequest(null);
   if((next==='overview'&&rawSectionRef.current===undefined)||rawSectionRef.current===next)return;
@@ -518,6 +519,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
+         stockReviewCount={items===null?null:catalogNeedingStockReview(items).length}
+         onRefreshStock={()=>void refreshOrderStock()}
+         onReviewStock={()=>{
+          const scope=client.context(session);
+          if(!scope)return;
+          setCatalogStockRequest({scope,storeId:selected.id,itemId:'low'});setSection('catalog');
+         }}
          onOpenStock={itemId=>{
           const scope=client.context(session);
           if(!scope)return;
