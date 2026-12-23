@@ -68,12 +68,19 @@ BEGIN
     ASSERT msg->>'id' IS NOT NULL;
     SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000033');
     ASSERT job.token='merchant_token_1234567890' AND job.attempts=1;
+    IF to_regprocedure('notifications.authorize_android(bigint,uuid,text)') IS NOT NULL THEN
+      ASSERT notifications.authorize_android(job.job_id,'89910000-0000-4000-8000-000000000033',job.token);
+      ASSERT NOT notifications.authorize_android(job.job_id,'89910000-0000-4000-8000-000000000034',job.token);
+    END IF;
     ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_1234567890')=200;
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
     PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000033',job.token,'retry');
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
     ASSERT notifications.remove_android(cust,'89920000-0000-4000-8000-000000000030')=200;
     ASSERT notifications.remove_android(merch,'89920000-0000-4000-8000-000000000030')=200;
+    IF to_regprocedure('notifications.authorize_android(bigint,uuid,text)') IS NOT NULL THEN
+      ASSERT NOT notifications.authorize_android(job.job_id,'89910000-0000-4000-8000-000000000033',job.token);
+    END IF;
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
     ASSERT notifications.register_android(platform_cap,'89950000-0000-4000-8000-000000000030','captain','captain_token_1234567890')=200;
     ASSERT finance.hold_order_payment(cust,bthwani_order,'89930000-0000-4000-8000-000000000011')>0;
@@ -91,6 +98,12 @@ BEGIN
     ASSERT msg->>'id' IS NOT NULL;
     SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000042');
     ASSERT job.token='merchant_token_rotated_1234';
+    IF to_regprocedure('notifications.authorize_android(bigint,uuid,text)') IS NOT NULL THEN
+      ASSERT notifications.authorize_android(job.job_id,'89910000-0000-4000-8000-000000000042',job.token);
+      ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_rotated_again')=200;
+      ASSERT NOT notifications.authorize_android(job.job_id,'89910000-0000-4000-8000-000000000042',job.token);
+      ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_rotated_1234')=200;
+    END IF;
     -- Wrong lease must not finish or delete the active device.
     PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000099',job.token,'invalid');
     -- Invalid outcome for a previous token must not delete the rotated token.
@@ -109,6 +122,38 @@ BEGIN
     ASSERT msg->>'id' IS NOT NULL;
     ASSERT notifications.register_android(cust,'89930000-0000-4000-8000-000000000047','customer','shared_device_token_123456')=200;
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000048'));
+END;
+$$;
+RESET ROLE;
+DO $$
+DECLARE
+    job record;
+    message_id bigint;
+    installation uuid := '89920000-0000-4000-8000-000000000050';
+    lease uuid := '89910000-0000-4000-8000-000000000051';
+BEGIN
+    -- The historical v96 fixture also runs before dispatch fencing exists.
+    IF to_regprocedure('notifications.authorize_android(bigint,uuid,text)') IS NULL THEN
+      RETURN;
+    END IF;
+    ASSERT notifications.register_android('89920000-0000-4000-8000-000000000001',
+      installation,'merchant','merchant_dispatch_token_12345')=200;
+    SELECT m.id INTO STRICT message_id FROM commerce.order_messages m
+      JOIN commerce.orders o ON o.id=m.order_id
+      WHERE o.customer_person_id=8993 AND m.sender_role='customer' ORDER BY m.id LIMIT 1;
+    INSERT INTO notifications.order_push_queue(installation_id,message_id) VALUES(installation,message_id);
+    SELECT * INTO STRICT job FROM notifications.claim_android(lease);
+    ASSERT notifications.authorize_android(job.job_id,lease,job.token);
+    UPDATE identity.store_access_grants SET revoked_at=clock_timestamp()
+      WHERE person_id=8992 AND revoked_at IS NULL;
+    ASSERT NOT notifications.authorize_android(job.job_id,lease,job.token);
+    UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=8992;
+    ASSERT notifications.authorize_android(job.job_id,lease,job.token);
+    UPDATE notifications.order_push_queue SET lease_until=clock_timestamp()-interval '1 second',attempts=5
+      WHERE id=job.job_id;
+    ASSERT NOT notifications.authorize_android(job.job_id,lease,job.token);
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000052'));
+    ASSERT NOT EXISTS(SELECT FROM notifications.order_push_queue WHERE id=job.job_id);
 END;
 $$;
 ROLLBACK;

@@ -11,6 +11,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const authorizeAndroid = `-- name: AuthorizeAndroid :one
+SELECT notifications.authorize_android($1::bigint,$2::uuid,$3::text)::boolean AS authorized
+`
+
+type AuthorizeAndroidParams struct {
+	Job   int64
+	Lease pgtype.UUID
+	Token string
+}
+
+func (q *Queries) AuthorizeAndroid(ctx context.Context, arg AuthorizeAndroidParams) (bool, error) {
+	row := q.db.QueryRow(ctx, authorizeAndroid, arg.Job, arg.Lease, arg.Token)
+	var authorized bool
+	err := row.Scan(&authorized)
+	return authorized, err
+}
+
 const claimAndroid = `-- name: ClaimAndroid :many
 SELECT q.job_id::bigint AS job_id,q.token::text AS token,q.attempts::integer AS attempts FROM notifications.claim_android($1::uuid) AS q(job_id,token,attempts)
 `

@@ -683,6 +683,17 @@ try:
         with (SOURCE.parent/"tests/android_push.sql").open() as fixture:
             push_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Android push scopes recipients, leases and removes registrations",push_fixture.returncode==0)
+        # Qualify dispatch fencing against the matching historical schema.
+        # The candidate functions and fixture are rolled back together.
+        candidate=(SOURCE/"00259_push_dispatch_authorization.sql").read_text()
+        fixture=(SOURCE.parent/"tests/android_push.sql").read_text()
+        fixture=fixture.replace("BEGIN;", "", 1).replace("ROLLBACK;", "")
+        push=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                    input="BEGIN;\n"+candidate+"\n"+fixture+"\nROLLBACK;\n",
+                    capture_output=True,text=True,timeout=30)
+        if push.returncode: print("Android dispatch fixture:",push.stderr[-2500:],flush=True)
+        check("Android dispatch revalidates recipients and bounds abandoned leases",push.returncode==0)
+
         result=finish(start(migrations,97))
         if result[0]: print("Live location migration diagnostic",result[2][-2000:],flush=True)
         check("v97 preserves obligations and protects live locations",
