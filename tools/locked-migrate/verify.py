@@ -129,6 +129,15 @@ try:
         check("domain ownership upgrade preserves function identity, ACLs and execution settings",sql(function_metadata)==before_functions)
         check("no obsolete schema or function body reference remains",sql("SELECT NOT EXISTS(SELECT FROM pg_namespace WHERE nspname='scope_probe') AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('identity','merchants','operators','catalog','commerce','finance','fulfillment') AND p.prosrc LIKE '%scope_probe.%')")=="t")
         check("runtime direct write restrictions preserved",all(sql("SELECT NOT has_table_privilege('scope_runtime','"+t+"','INSERT,UPDATE,DELETE')")=="t" for t in new_tables))
+        result=finish(start(migrations,247))
+        if result[0]: print("Banner ordering migration diagnostic:",result[2][-2500:],flush=True)
+        check("v247 installs atomic banner ordering",result[0]==0 and version()=="247")
+        with (SOURCE.parent/"tests/banner_ordering.sql").open() as fixture:
+            ordering=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                            stdin=fixture,capture_output=True,text=True,timeout=60)
+        if ordering.returncode: print("Banner ordering fixture:",ordering.stderr[-2500:],flush=True)
+        check("Banner ordering preserves content and rejects stale moves",ordering.returncode==0)
+
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_release.sql").open() as fixture:

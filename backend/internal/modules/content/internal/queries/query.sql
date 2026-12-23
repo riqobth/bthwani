@@ -27,3 +27,7 @@ SELECT content.operator_update_banner(
     sqlc.arg(status)::text,
     sqlc.arg(sort_order)::integer
 )::jsonb AS banner;
+
+-- name: MoveOperatorBanner :one
+SELECT content.move_operator_banner(sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.arg(neighbor)::bigint,sqlc.arg(neighbor_expected)::bigint,sqlc.arg(direction)::text)::jsonb AS banners;

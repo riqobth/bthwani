@@ -3043,6 +3043,23 @@ try:
     check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
       call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
    elif mode=='marketing-campaigns':
+    stage='focused banner ordering SQL'
+    with (P/'database/tests/banner_ordering.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner ordering fixture:',result.stderr,flush=True)
+    check('banner ordering SQL preserves publication and rejects stale moves',result.returncode==0)
+    from concurrent.futures import ThreadPoolExecutor
+    banner_path='/operator/content/banners'
+    payload={'title':'لافتة تزامن أ','subtitle':'','ctaLabel':'','targetRoute':'browse','tone':'accent','status':'draft','sortOrder':10000}
+    first_status,first=call(url,banner_path,'POST',payload,token(c[1]))
+    second_status,second=call(url,banner_path,'POST',{**payload,'title':'لافتة تزامن ب'},token(c[1]))
+    check('banner ordering fixtures created',first_status==201 and second_status==201)
+    move_path=banner_path+'/'+str(first['id'])+'/move'
+    move={'revision':first['revision'],'neighborId':second['id'],'neighborRevision':second['revision'],'direction':'up'}
+    check('banner ordering denies unauthenticated and Merchant callers',call(url,move_path,'POST',move)[0]==401 and call(url,move_path,'POST',move,token(a[1]))[0]==403)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda _:call(url,move_path,'POST',move,token(c[1]))[0],range(2)))
+    check('concurrent banner moves commit once',sorted(results)==[200,409])
     stage='focused merchant campaigns and operator content publication'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('marketing-campaigns requires BTHWANI_BROWSER=1')

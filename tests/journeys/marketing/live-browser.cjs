@@ -143,10 +143,25 @@ const assert=require('node:assert/strict');
    await dialog.getByLabel('وصف مختصر',{exact:true}).fill('وصف معدل');
    await dialog.getByRole('button',{name:'حفظ التعديلات',exact:true}).click();
    await banner.getByText('وصف معدل',{exact:true}).waitFor();
-   await banner.getByRole('button',{name:'تقديم اللافتة '+bannerTitle,exact:true}).click();
-   await banner.getByText('90',{exact:true}).waitFor();
-   await banner.getByRole('button',{name:'تأخير اللافتة '+bannerTitle,exact:true}).click();
-   await banner.getByText('100',{exact:true}).waitFor();
+   await dialog.waitFor({state:'hidden'});
+   const neighborTitle='لافتة مجاورة '+code;
+   const neighborResponse=await operator.request.post(bannerEndpoint,{headers:{Origin:origin('operator')},data:{
+    title:neighborTitle,subtitle:'',ctaLabel:'',targetRoute:'browse',tone:'highlight',status:'draft',sortOrder:100,
+   }});
+   assert.equal(neighborResponse.status(),201);
+   await operator.reload();
+   await openOperatorSection(operator,'لافتات الواجهة');
+   await operator.getByText(neighborTitle,{exact:true}).waitFor();
+   const move=async(label)=>{
+    const pending=operator.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/move'));
+    await banner.getByRole('button',{name:label+bannerTitle,exact:true}).click();
+    const response=await pending;assert.equal(response.status(),200);
+    return response.json();
+   };
+   const moved=await move('تقديم اللافتة ');
+   assert.ok(moved.findIndex(v=>v.title===bannerTitle)<moved.findIndex(v=>v.title===neighborTitle));
+   const restored=await move('تأخير اللافتة ');
+   assert.ok(restored.findIndex(v=>v.title===bannerTitle)>restored.findIndex(v=>v.title===neighborTitle));
    await banner.getByRole('button',{name:'نشر',exact:true}).click();
    await banner.getByText('منشورة',{exact:true}).waitFor();
    const published=(await publicBanners()).find(v=>v.title===bannerTitle);

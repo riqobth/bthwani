@@ -77,6 +77,18 @@ export function contentOperations(context: ClientContext) {
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseBanner);
       }),
+    moveOperatorBanner: (s: Session, id: number, body: {revision:number;neighborId:number;neighborRevision:number;direction:'up'|'down'}) =>
+      bounded(async (signal): Promise<MerchandisingBanner[]> => {
+        if (!storeId(id) || !storeId(body.revision) || !storeId(body.neighborId) ||
+            !storeId(body.neighborRevision) || id===body.neighborId ||
+            (body.direction!=='up' && body.direction!=='down')) throw new ServiceError(400);
+        const r=await api.POST("/operator/content/banners/{id}/move", {
+          signal, headers:headers(s), params:{path:{id}}, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseBanner);
+      }),
     createOperatorBanner: (s: Session, body: CreateMerchandisingBannerInput) =>
       bounded(async (signal): Promise<MerchandisingBanner> => {
         if (!validBannerInput(body)) throw new ServiceError(400);

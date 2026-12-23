@@ -20,6 +20,32 @@ func (q *Queries) ListPublishedBanners(ctx context.Context) ([]byte, error) {
 	return banners, err
 }
 
+const moveOperatorBanner = `-- name: MoveOperatorBanner :one
+SELECT content.move_operator_banner($1::bigint,$2::bigint,
+ $3::bigint,$4::bigint,$5::text)::jsonb AS banners
+`
+
+type MoveOperatorBannerParams struct {
+	Target           int64
+	Expected         int64
+	Neighbor         int64
+	NeighborExpected int64
+	Direction        string
+}
+
+func (q *Queries) MoveOperatorBanner(ctx context.Context, arg MoveOperatorBannerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, moveOperatorBanner,
+		arg.Target,
+		arg.Expected,
+		arg.Neighbor,
+		arg.NeighborExpected,
+		arg.Direction,
+	)
+	var banners []byte
+	err := row.Scan(&banners)
+	return banners, err
+}
+
 const operatorCreateBanner = `-- name: OperatorCreateBanner :one
 SELECT content.operator_create_banner(
     $1::text,

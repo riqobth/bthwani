@@ -176,6 +176,29 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     }
   }
 
+  async function moveBanner(banner:MerchandisingBanner,direction:'up'|'down'){
+    if(saving)return;
+    const index=rows.findIndex(row=>row.id===banner.id);
+    const neighbor=rows[index+(direction==='up'?-1:1)];
+    if(index<0||!neighbor)return;
+    setSaving(true);setError('');setNotice('');
+    try{
+      const updated=await client.moveOperatorBanner(session,banner.id,{
+        revision:banner.revision,neighborId:neighbor.id,neighborRevision:neighbor.revision,direction,
+      });
+      setRows(sortBanners(updated));
+      setNotice(`تم تغيير ترتيب اللافتة #${banner.id}.`);
+    }catch(error){
+      if(error instanceof ServiceError&&error.status===401){onUnauthorized();return;}
+      if(error instanceof ServiceError&&error.status===403){onForbidden();return;}
+      setRows([]);
+      await load();
+      setError(error instanceof ServiceError&&error.status===409
+        ?'تغيّر ترتيب اللافتات. أُعيد تحميل القائمة، راجعها قبل المحاولة.'
+        :'تعذر تأكيد الترتيب. راجع القائمة بعد إعادة تحميلها.');
+    }finally{setSaving(false);}
+  }
+
   async function applyUpdate(
     banner: MerchandisingBanner,
     patch: Partial<{
@@ -282,29 +305,17 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Typography.Text>{sortOrder}</Typography.Text>
           <Button
             size="small"
-            disabled={saving || sortOrder <= 0}
+            disabled={saving || filterStatus!=='all' || rows[0]?.id===record.id}
             aria-label={`تقديم اللافتة ${record.title}`}
-            onClick={() =>
-              void applyUpdate(
-                record,
-                { sortOrder: Math.max(0, sortOrder - 10) },
-                'تم تقديم ترتيب اللافتة #{id}.',
-              )
-            }
+            onClick={() => void moveBanner(record,'up')}
           >
             أعلى
           </Button>
           <Button
             size="small"
-            disabled={saving || sortOrder >= 10000}
+            disabled={saving || filterStatus!=='all' || rows.at(-1)?.id===record.id}
             aria-label={`تأخير اللافتة ${record.title}`}
-            onClick={() =>
-              void applyUpdate(
-                record,
-                { sortOrder: Math.min(10000, sortOrder + 10) },
-                'تم تأخير ترتيب اللافتة #{id}.',
-              )
-            }
+            onClick={() => void moveBanner(record,'down')}
           >
             أسفل
           </Button>
@@ -439,6 +450,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           </Space>
         }
       >
+        {filterStatus!=='all'?<Typography.Text type="secondary">اختر الكل لتغيير ترتيب اللافتات.</Typography.Text>:null}
         <Table
           rowKey="id"
           columns={columns}
