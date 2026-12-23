@@ -1,3 +1,4 @@
+import {discountLabel} from './coupon-display';
 import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
 import {CouponExperience} from './CouponExperience';
 import {CouponScheduleEditor} from './CouponScheduleEditor';
@@ -5,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
-  formatMoney,
   parseIntegerInput,
   type Session,
   type StoreCoupon,
@@ -35,14 +35,6 @@ type Props = {
   disabled?: boolean;
   active?: boolean;
 };
-
-function discountLabel(coupon: StoreCoupon) {
-  if (coupon.discountType === 'percent_bps') {
-    const pct = coupon.discountValue / 100;
-    return `${pct.toFixed(coupon.discountValue % 100 === 0 ? 0 : 2)}%`;
-  }
-  return formatMoney(coupon.discountValue, coupon.currency ?? 'YER');
-}
 
 export function CouponsPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();

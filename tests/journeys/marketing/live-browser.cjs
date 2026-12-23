@@ -73,18 +73,39 @@ const assert=require('node:assert/strict');
   await openOperatorSection(operator,'نتائج التسويق');
   await operator.getByText(/لا تثبت النتائج/).waitFor();
   const card=merchant.getByTestId('merchant-campaign-'+campaign.id);
-  const pause=card.getByRole('button',{name:'إيقاف العرض',exact:true});
+  const pause=card.getByRole('button',{name:'إيقاف ظهور الحملة',exact:true});
   const stateResponse=()=>merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+campaign.id+'/state'));
-  let pending=stateResponse();await pause.click();let state=await pending;
+  await card.getByText('تمويل الخصم من المتجر',{exact:true}).waitFor();
+  let writes=0;
+  const countWrite=r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+campaign.id+'/state'))writes++};
+  merchant.on('request',countWrite);
+  await pause.click();
+  await card.getByText('إيقاف الظهور لا يوقف صلاحية الكوبون عند الدفع.',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'إلغاء التغيير',exact:true}).click();
+  assert.equal(writes,0);
+  await pause.click();
+  let pending=stateResponse();await card.getByRole('button',{name:'تأكيد تغيير الظهور',exact:true}).click();let state=await pending;
   if(state.status()===409){
    await merchant.getByText(/تعذر تأكيد التغيير/).waitFor();
-   pending=stateResponse();await pause.click();state=await pending;
+   await pause.click();
+   pending=stateResponse();await card.getByRole('button',{name:'تأكيد تغيير الظهور',exact:true}).click();state=await pending;
   }
+  merchant.off('request',countWrite);
   assert.equal(state.status(),200);
   await card.getByText(/متوقفة/).waitFor();
   const publicRows=await (await customer.request.get(origin('customer')+'/public/marketing/campaigns')).json();
   assert.ok(!publicRows.some(c=>c.id===campaign.id));
-  console.log('PASS live merchant creation, operator featuring, customer discovery, results and pause');
+  const validate=await customer.request.post(origin('customer')+'/public/stores/'+store.id+'/coupons/validate',{
+   headers:{Origin:origin('customer')},data:{code,subtotalMinor:10000,currency:'YER'}
+  });
+  assert.equal(validate.status(),200);assert.equal((await validate.json()).valid,true);
+  await card.getByRole('button',{name:'استئناف ظهور الحملة',exact:true}).click();
+  pending=stateResponse();await card.getByRole('button',{name:'تأكيد تغيير الظهور',exact:true}).click();
+  assert.equal((await pending).status(),200);
+  await card.getByRole('button',{name:'إيقاف ظهور الحملة',exact:true}).waitFor();
+  const resumed=await (await customer.request.get(origin('customer')+'/public/marketing/campaigns')).json();
+  assert.ok(resumed.some(c=>c.id===campaign.id));
+  console.log('PASS live merchant creation, operator featuring, customer discovery, results, pause, valid coupon and resume');
   if(fixture){
    const bannerTitle='لافتة اختبار '+code;
    const bannerEndpoint=origin('operator')+'/operator/content/banners';
