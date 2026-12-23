@@ -3,12 +3,13 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {formatMoney,type MarketingDays,type MarketingResults,type Session,type StoreCoupon,type StoreMarketingCampaign,type productClient} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CouponsPanel} from './CouponsPanel';
 import {couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
-type Props={client:Client;session:Session;storeId:number;active:boolean;disabled:boolean};
+type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean};
 type Tab='coupons'|'campaigns'|'results';
 
 export function MarketingWorkspace(props:Props){
@@ -23,7 +24,7 @@ export function MarketingWorkspace(props:Props){
  </Stack>;
 }
 
-function Campaigns({client,session,storeId,active,disabled}:Props){
+function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const theme=useDesignTheme();
  const [rows,setRows]=useState<StoreMarketingCampaign[]|null>(null);
  const [coupons,setCoupons]=useState<StoreCoupon[]>([]);
@@ -57,13 +58,15 @@ function Campaigns({client,session,storeId,active,disabled}:Props){
   }));
  }
  const available=coupons.filter(c=>!rows?.some(r=>r.couponId===c.id));
+ const selectedCoupon=available.find(c=>c.id===selected);
+ const [previewOpen,setPreviewOpen]=useState(false);
  return <Card gap="lg">
   <SectionTitle>حملات المتجر</SectionTitle>
   <Body color="muted">تحدد الحملة وقت ظهور الكوبون في المتجر. إيقافها لا يغيّر صلاحية الكوبون عند الدفع.</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
   {rows===null?<Button variant="ghost" onPress={()=>void load()}>تحميل الحملات</Button>:<>
    <Button disabled={busy||disabled||!available.length} onPress={()=>{
-    setStart(couponDateAfter(0)??'');setEnd(couponDateAfter(7)??'');setForm(true);setReview(false);
+    setStart(couponDateAfter(0)??'');setEnd(couponDateAfter(7)??'');setForm(true);setReview(false);setPreviewOpen(false);
    }}>إنشاء حملة</Button>
    {!available.length?<Body size="caption" color="muted">أنشئ كوبونًا غير مرتبط بحملة أولًا.</Body>:null}
    {form?<Stack gap="md">
@@ -76,7 +79,18 @@ function Campaigns({client,session,storeId,active,disabled}:Props){
     <Button variant={optIn?'tonal':'ghost'} selected={optIn} disabled={busy} onPress={()=>{setOptIn(!optIn);setReview(false)}}>
      {optIn?'مسموح عرضه في المنصة':'السماح بعرض الحملة في المنصة'}
     </Button>
-    {review?<Banner tone="info">راجع العنوان والكوبون والموعد وإذن المنصة قبل الإنشاء.</Banner>:null}
+    {review&&selectedCoupon?<Stack gap="sm">
+     <Banner tone="info">معاينة بطاقة العميل عند ظهور الحملة. يعتمد الظهور على الموعد وحالة الكوبون وإذن المنصة.</Banner>
+     <StoreCampaignSurface title={title.trim()} storeName={storeName}>
+      <Button compact variant="tonal" expanded={previewOpen} onPress={()=>setPreviewOpen(v=>!v)}>
+       {previewOpen?'إغلاق تفاصيل العرض':'تفاصيل العرض'}
+      </Button>
+      {previewOpen?<StoreCampaignTerms coupon={selectedCoupon}/>:null}
+     </StoreCampaignSurface>
+     <Body color="muted">بداية العرض {startAt?couponScheduleLabel(startAt):'غير محددة'}</Body>
+     <Body color="muted">نهاية العرض {endsAt?couponScheduleLabel(endsAt):'غير محددة'}</Body>
+     <Body color="muted">{optIn?'مسموح عرضها في المنصة':'للمتجر فقط'}</Body>
+    </Stack>:null}
     {review?<Button disabled={!valid||busy||disabled} onPress={submit}>تأكيد إنشاء الحملة</Button>:
      <Button disabled={!valid||busy} onPress={()=>setReview(true)}>مراجعة الحملة</Button>}
     <Button variant="ghost" disabled={busy} onPress={()=>{setForm(false);setReview(false)}}>إلغاء</Button>

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {StoreCampaignSurface} from '@bthwani/ui-expo/store-sections';
-import {formatMoney,type FeaturedMarketingCampaign,type PublicCampaignDetail,type productClient} from '@bthwani/api-client';
+import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
+import {type FeaturedMarketingCampaign,type PublicCampaignDetail,type productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {router} from 'expo-router';
 
@@ -35,12 +35,7 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
    <Stack gap="xs"><Body role="alert" color="warning">العرض غير متاح أو تعذّر تحديثه.</Body>
     <Button compact variant="ghost" onPress={()=>{setExpanded(false)}}>إغلاق</Button></Stack>:
    detail?<Stack gap="xs">
-    <Body>رمز الكوبون {detail.code}</Body>
-    <Body>{detail.discountType==='percent_bps'?`خصم ${detail.discountValue/100}٪`:
-     `خصم ${formatMoney(detail.discountValue,detail.currency!)}`}</Body>
-    {detail.minSubtotalMinor>0?<Body color="muted">الحد الأدنى للسلة {detail.currency?
-     formatMoney(detail.minSubtotalMinor,detail.currency):`${detail.minSubtotalMinor} وحدة نقدية صغرى من عملة الطلب`}</Body>:null}
-    <Body color="muted">يتحقق الخصم النهائي عند مراجعة السلة وفق شروط الكوبون.</Body>
+    <StoreCampaignTerms coupon={detail}/>
     {onOpen?<Button compact onPress={()=>onOpen(c.storeId)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
   </StoreCampaignSurface>

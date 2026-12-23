@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react';
-import {storeSections,type StoreAppearance,type StoreSection} from '@bthwani/api-client';
+import {formatMoney,storeSections,type StoreAppearance,type StoreSection,type StoreCoupon} from '@bthwani/api-client';
 import {Body,Button,ItemTitle,SectionTitle,Stack} from './components';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from './theme/provider';
@@ -18,6 +18,16 @@ export function StoreCampaignSurface({title,storeName,children}:{title:string;st
    <Stack flex={1} gap="xs"><Body emphasis="strong">{title}</Body><Body color="muted">{storeName}</Body></Stack>
   </Stack>
   {children}
+ </Stack>;
+}
+export function StoreCampaignTerms({coupon}:{coupon:Pick<StoreCoupon,'code'|'discountType'|'discountValue'|'currency'|'minSubtotalMinor'>}){
+ return <Stack gap="xs">
+  <Body>رمز الكوبون {coupon.code}</Body>
+  <Body>{coupon.discountType==='percent_bps'?`خصم ${coupon.discountValue/100}٪`:
+   coupon.currency?`خصم ${formatMoney(coupon.discountValue,coupon.currency)}`:'قيمة الخصم غير متاحة'}</Body>
+  {coupon.minSubtotalMinor>0?<Body color="muted">الحد الأدنى للسلة {coupon.currency?
+   formatMoney(coupon.minSubtotalMinor,coupon.currency):`${coupon.minSubtotalMinor} وحدة نقدية صغرى من عملة الطلب`}</Body>:null}
+  <Body color="muted">يتحقق الخصم النهائي عند مراجعة السلة وفق شروط الكوبون.</Body>
  </Stack>;
 }
 export function StoreBundleSurface({name,children}:{name:string;children:ReactNode}){

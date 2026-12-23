@@ -53,6 +53,16 @@ const assert=require('node:assert/strict');
   await merchant.getByLabel('عنوان الحملة').fill(title);
   await merchant.getByRole('button',{name:'السماح بعرض الحملة في المنصة',exact:true}).click();
   await merchant.getByRole('button',{name:'مراجعة الحملة',exact:true}).click();
+  const previewWrites=[];
+  const watchPreview=r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/marketing/campaigns'))previewWrites.push(r.url())};
+  merchant.on('request',watchPreview);
+  await merchant.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
+  await merchant.getByText('رمز الكوبون '+code,{exact:true}).waitFor();
+  await merchant.getByText('خصم 10٪',{exact:true}).waitFor();
+  await merchant.getByRole('button',{name:'إغلاق تفاصيل العرض',exact:true}).click();
+  assert.deepEqual(previewWrites,[],'campaign preview must not publish');
+  merchant.off('request',watchPreview);
+
   const created=merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/marketing/campaigns'));
   await merchant.getByRole('button',{name:'تأكيد إنشاء الحملة',exact:true}).click();
   const response=await created;assert.equal(response.status(),201);
