@@ -1988,8 +1988,10 @@ try:
      check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
       not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
      if os.environ.get('BTHWANI_BROWSER')=='1':
+      switched_customer=register(4)
+      sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{switched_customer[0]}',4)")
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
-       input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
+       input=json.dumps([url,b[2:],c[2:],original[1]['id'],switched_customer[2:]]),text=True,timeout=160,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
        input=json.dumps([url,c[2:]]),text=True,timeout=90,check=True)
      return

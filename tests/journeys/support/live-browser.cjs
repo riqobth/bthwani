@@ -219,6 +219,39 @@ await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).cli
 assert.equal(await caseSearch.inputValue(),'');
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+if(fixture?.[4]){
+ await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+ await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+ await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
+ await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
+ await readHistory.waitFor();
+ let releaseSwitch,startedSwitch;
+ const switchStarted=new Promise(resolve=>{startedSwitch=resolve});
+ const switchHeld=new Promise(resolve=>{releaseSwitch=resolve});
+ let switchAcknowledgments=0;
+ const trackSwitch=request=>{if(request.method()==='POST'&&/\/me\/support\/notifications\/\d+\/read$/.test(new URL(request.url()).pathname))switchAcknowledgments++};
+ buyer.on('request',trackSwitch);
+ await buyer.route(caseAccess,async route=>{
+  const response=await route.fetch();assert.equal(response.status(),200);startedSwitch();
+  await switchHeld;await route.fulfill({response});
+ },{times:1});
+ await readHistory.click();await switchStarted;
+ await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+ await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+ await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+ await buyer.getByLabel('البريد الإلكتروني',{exact:true}).fill(fixture[4][0]);
+ await buyer.getByLabel('كلمة المرور',{exact:true}).fill(fixture[4][1]);
+ await buyer.getByText('دخول',{exact:true}).click();
+ await buyer.getByRole('button',{name:'حسابي',exact:true}).waitFor();
+ await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+ await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+ await buyer.getByText('لا توجد إشعارات دعم غير مقروءة.',{exact:true}).waitFor();
+ const finished=buyer.waitForEvent('requestfinished',{predicate:r=>caseAccess(new URL(r.url()))});
+ releaseSwitch();await finished;
+ assert.equal(await buyer.getByText(title,{exact:true}).count(),0);
+ assert.equal(switchAcknowledgments,0);
+ buyer.off('request',trackSwitch);
+}
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
 }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message.replace(/[^\n]*password[^\n]*/gi,'[redacted]'));process.exitCode=1});
