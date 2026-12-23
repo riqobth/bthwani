@@ -9,3 +9,4 @@ journey passed 38 checks, including read positions, role isolation, inbox
 paging, revocation and acknowledgement in both applications.
 
 Checked tasks refer to the historical verification recorded above. Recheck affected behavior when source or acceptance changes.
+- [x] Verify conversation visibility and draft recovery after returning to the application.

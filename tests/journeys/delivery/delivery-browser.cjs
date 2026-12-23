@@ -379,6 +379,49 @@ async function verify() {
     await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
     await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
     assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'');
+    await buyer.getByLabel('نص الرسالة',{exact:true}).fill('مسودة بعد العودة');
+    let resume,started;
+    const gate=new Promise(resolve=>{resume=resolve});
+    const seen=new Promise(resolve=>{started=resolve});
+    const messageRead=u=>u.pathname===messagePath;
+    const delayed=async route=>{
+     if(route.request().method()!=='GET')return route.fallback();
+     const response=await route.fetch();started();await gate;return route.fulfill({response});
+    };
+    await buyer.route(messageRead,delayed);
+    try{
+     await buyer.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await buyer.getByText('رد من التطبيق',{exact:true}).waitFor({state:'hidden'});
+     await buyer.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await seen;
+     assert.equal(await buyer.getByText('رد من التطبيق',{exact:true}).count(),0);
+     assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    }finally{resume()}
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'مسودة بعد العودة');
+    await buyer.unroute(messageRead,delayed);
+    const denyRead=route=>route.fulfill({status:404,json:{error:'not found'}});
+    await buyer.route(messageRead,denyRead);
+    const deniedResponse=buyer.waitForResponse(r=>new URL(r.url()).pathname===messagePath&&r.status()===404);
+    await buyer.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+     document.dispatchEvent(new Event('visibilitychange'));
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await deniedResponse;
+    await buyer.getByText('لم تعد المحادثة متاحة لهذا الحساب.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    await buyer.unroute(messageRead,denyRead);
+    await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'');
     await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
     await history.waitFor();
     await buyer.route(u=>u.pathname==='/me/order-message-history',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

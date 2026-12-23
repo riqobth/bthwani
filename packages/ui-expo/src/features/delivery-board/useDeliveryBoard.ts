@@ -51,7 +51,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    if(state!=='active'){
     generation.current++;
     setRows(null);setAccount(undefined);setPassword('');showMessage('');
-   }
+   }else setRefresh(value=>value+1);
    setVisible(state==='active');
   });
   return ()=>sub.remove();

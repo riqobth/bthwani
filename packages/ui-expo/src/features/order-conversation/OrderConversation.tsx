@@ -1,5 +1,6 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
+import {AppState} from 'react-native';
 import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
@@ -67,27 +68,34 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
  const key=String(before??'newest')+':'+version;
  const page=read?.key===key?read.page:undefined;
  useEffect(()=>{
-  if(!open||sending)return;
-  let live=true;
+  if(!open)return;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
   let timer:ReturnType<typeof setTimeout>|undefined;
   async function load(){
+   const attempt=++generation;
    const epoch=accessEpoch.current;
    try{
     const result=await client.orderMessages(session,orderId,storeId,before);
-    if(!live||epoch!==accessEpoch.current)return;
+    if(!live||!active||attempt!==generation||epoch!==accessEpoch.current)return;
     setRead({key,page:result});
    }catch(error){
-    if(!live||epoch!==accessEpoch.current)return;
+    if(!live||!active||attempt!==generation||epoch!==accessEpoch.current)return;
     setRead({key,page:'unavailable'});
     if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
      clearPrivateDraft();setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
      return;
     }
    }
-   if(live&&before===undefined)timer=setTimeout(()=>void load(),8000);
+   if(live&&active&&attempt===generation&&before===undefined)timer=setTimeout(()=>void load(),8000);
   }
-  void load();
-  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
+  const subscription=AppState.addEventListener('change',state=>{
+   active=state==='active';generation++;accessEpoch.current++;
+   if(timer!==undefined)clearTimeout(timer);
+   setRead(undefined);
+   if(active&&!sending)void load();
+  });
+  if(active&&!sending)void load();
+  return ()=>{live=false;generation++;subscription.remove();if(timer!==undefined)clearTimeout(timer)};
  },[open,sending,client,session,orderId,storeId,before,key,clearPrivateDraft]);
  async function send(){
   if(writing.current||recording||picking||!canSend&&!pending)return;
@@ -133,7 +141,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
   finally{setMarking(false)}
  }
  return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
-  <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
+  <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
   {open?<Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
    {notice?<Body role="status">{notice}</Body>:null}
    {page===undefined?<Body role="status">جارٍ قراءة المحادثة…</Body>:
