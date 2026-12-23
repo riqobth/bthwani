@@ -1194,6 +1194,16 @@ try:
     qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
     return
    if mode=='catalogue-public':
+    budget_path=f'/public/stores/{f_store_id}/basket-budget-preview'
+    budget_input={'currency':'YER','budgetMinor':400,'items':[{'itemId':f_item['id'],'quantity':2}]}
+    before=get(f'/public/stores/{f_store_id}/items')[1]
+    status,preview=call(url,budget_path,'POST',budget_input)
+    check('budget preview reads current requested public offer without stock writes',
+     status==200 and preview['subtotalMinor']==500 and preview['remainingMinor']==-100 and
+     get(f'/public/stores/{f_store_id}/items')[1]==before)
+    check('budget preview rejects missing offers and insufficient quantity',
+     call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':9007199254740991,'quantity':1}]})[0]==409 and
+     call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':f_item['id'],'quantity':11}]})[0]==409)
     qualify_public_gtin(a,f_store_id,f_item)
     qualify_catalogue_pages(a,b,f_store_id,f_item,c)
     return

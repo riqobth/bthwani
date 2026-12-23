@@ -30,6 +30,9 @@ never change stock, assignments or financial records automatically.
 Catalog reads current published offers and compares their merchandise subtotal
 with the Customer's optional budget using exact minor units. It rejects
 unavailable quantities, mixed currencies, duplicate lines and overflow.
+The preview reads only the requested offer identities through the same bounded
+public catalogue projection used by cart readback. Missing or no longer
+saleable offers fail the comparison.
 Customer verifies the quoted offer details against the reviewed cart before
 showing the difference. The preview excludes fees and discounts, creates no
 reservation and never changes the cart or authorizes payment.

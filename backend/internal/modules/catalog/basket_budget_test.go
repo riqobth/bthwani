@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -72,7 +73,8 @@ func TestBudgetPreviewRejectsInvalidRequestsAndUnpublishedStores(t *testing.T) {
 
 func TestBudgetPreviewReadsPublishedCatalogue(t *testing.T) {
 	raw := []byte(`[{"id":1,"storeId":7,"title":"أرز","unit":"كيلو","priceMinor":250,"currency":"YER","stockQty":4}]`)
-	a := Catalog{queries: catalogqueries.New(searchReadback{raw: raw}), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
+	db := &gtinReadback{searchReadback: searchReadback{raw: raw}}
+	a := Catalog{queries: catalogqueries.New(db), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
 	r := httptest.NewRequest(http.MethodPost, "/public/stores/7/basket-budget-preview", strings.NewReader(`{"currency":"YER","budgetMinor":600,"items":[{"itemId":1,"quantity":2}]}`))
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -80,5 +82,8 @@ func TestBudgetPreviewReadsPublishedCatalogue(t *testing.T) {
 	var result httpapi.BudgetPreview
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.SubtotalMinor != 500 || result.RemainingMinor != 100 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(db.statement, "catalog.public_catalogue_lookup") || !reflect.DeepEqual(db.args, []any{int64(7), []int64{1}}) {
+		t.Fatalf("preview must read only requested public offers: %s %v", db.statement, db.args)
 	}
 }
