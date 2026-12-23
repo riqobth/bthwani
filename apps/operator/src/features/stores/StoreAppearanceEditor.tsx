@@ -17,6 +17,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
+ const [needsReload,setNeedsReload]=useState(false);
  const [reload,setReload]=useState(0);
  const [restore,setRestore]=useState<string>();
  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly retries the appearance read.
@@ -24,13 +25,13 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
   let live=true;setData(undefined);setMessage('');
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
   void client.storeAppearance(session,id,true).then(
-   v=>{if(live){setData(v);setDraft(v.draft)}},
+   v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},
    error=>{if(live&&!handleAuthError(error,{onUnauthorized,onForbidden}))setMessage('تعذر تحميل المظهر أو لا تملك صلاحية الوصول.')},
   );
   return ()=>{live=false};
  },[client,session,id,reload,onUnauthorized,onForbidden]);
  async function change(command:StoreAppearanceChange['command']){
-  if(!data||busy)return;
+  if(!data||busy||needsReload)return;
   setBusy(true);setMessage('');
   try{
    const next=await client.changeStoreAppearance(session,id,{revision:data.revision,command,
@@ -41,6 +42,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
    setMessage('تمت العملية.');
   }catch(error){
    if(handleAuthError(error,{onUnauthorized,onForbidden}))return;
+   setNeedsReload(true);
    setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد العملية. أعد التحميل للتحقق.');
   }
   finally{setBusy(false)}
@@ -54,33 +56,33 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
    {data.state==='published'&&data.publishedRevision===null?<Alert type="info" showIcon title="المظهر العام لجميع المتاجر هو المنشور حالياً."/>:null}
    <Space orientation="vertical" size="small">
     <label htmlFor="store-appearance-template"><Typography.Text strong>القالب</Typography.Text></label>
-    <Select id="store-appearance-template" aria-label="القالب" value={draft.template} disabled={busy}
+    <Select id="store-appearance-template" aria-label="القالب" value={draft.template} disabled={busy||needsReload}
      style={{minWidth:180}} onChange={template=>setDraft({...draft,template})}
      options={[{value:'classic',label:'تقليدي'},{value:'featured',label:'بارز'}]}/>
    </Space>
    <Typography.Text strong>ترتيب الأقسام الاختيارية</Typography.Text>
    {storeSections(draft).map((section,index)=><Space key={section} wrap>
     <Typography.Text>{section==='campaigns'?'العروض المروّجة':'حزم المتجر'}</Typography.Text>
-    <Button disabled={busy||index===0} onClick={()=>setDraft(moveStoreSection(draft,section,-1))}>تقديم {section==='campaigns'?'العروض':'الحزم'}</Button>
-    <Button disabled={busy||index===1} onClick={()=>setDraft(moveStoreSection(draft,section,1))}>تأخير {section==='campaigns'?'العروض':'الحزم'}</Button>
+    <Button disabled={busy||needsReload||index===0} onClick={()=>setDraft(moveStoreSection(draft,section,-1))}>تقديم {section==='campaigns'?'العروض':'الحزم'}</Button>
+    <Button disabled={busy||needsReload||index===1} onClick={()=>setDraft(moveStoreSection(draft,section,1))}>تأخير {section==='campaigns'?'العروض':'الحزم'}</Button>
    </Space>)}
-   <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
+   <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy||needsReload}
     onChange={accent=>setDraft({...draft,accent})}/>
    {!valid?<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    {valid?<ApplicationPreview app="customer" value={{accent:defaultApplicationAccent}} store={draft} publishedStore={published} storeId={id} storeName={name}/>:null}
    <Space wrap align="center">
-    <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
-    <Button disabled={busy||data.state!=='submitted'||dirty} onClick={()=>void change('publish')}>نشر المظهر المراجع</Button>
-    <Button disabled={busy||data.state!=='submitted'} onClick={()=>void change('return')}>إعادة للمسودة</Button>
+    <Button disabled={busy||needsReload||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
+    <Button disabled={busy||needsReload||data.state!=='submitted'||dirty} onClick={()=>void change('publish')}>نشر المظهر المراجع</Button>
+    <Button disabled={busy||needsReload||data.state!=='submitted'} onClick={()=>void change('return')}>إعادة للمسودة</Button>
     {data.state==='submitted'&&dirty?<Typography.Text type="secondary">احفظ المسودة أولًا قبل النشر.</Typography.Text>:null}
    </Space>
    {data.history.length?<Space wrap align="end">
     <Space orientation="vertical" size="small">
      <label htmlFor="store-appearance-restore"><Typography.Text strong>الإصدار السابق</Typography.Text></label>
-     <Select id="store-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore}
+     <Select id="store-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={busy||needsReload}
       style={{minWidth:180}} options={data.history.map(v=>({value:v,label:'إصدار '+v}))}/>
     </Space>
-    <Button disabled={busy||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
+    <Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
    </Space>:null}
   </>:null}
   <Button disabled={busy} onClick={()=>{setRestore(undefined);setReload(n=>n+1)}}>إعادة التحميل</Button>

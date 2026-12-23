@@ -73,8 +73,18 @@ async function run(){
   assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),true);
   await o.getByRole('button',{name:'تقديم الحزم',exact:true}).click();
   assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),false);
+  let publishCalls=0;
+  await o.route(url=>url.pathname==='/operator/stores/'+store.id+'/appearance',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   publishCalls++;assert.equal((await route.fetch()).status(),200);return route.abort();
+  },{times:1});
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();
-  await o.getByText('تمت العملية.',{exact:true}).waitFor();
+  await o.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
+  assert.equal(await o.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),true);
+  await o.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+  await o.getByText('الحالة منشور',{exact:true}).waitFor();
+  assert.equal(publishCalls,1);
   const customer=await browser.newPage();
   if(fixture){await serveFixtureRole(customer,origins.customer,'customer');await coverage.start(customer,'customer',origins.customer);}
   await customer.goto(origins.customer+'/store/'+store.id);
