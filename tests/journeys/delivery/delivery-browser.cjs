@@ -560,6 +560,25 @@ async function verify() {
   }
   if(process.argv[2]==='branches'){
    const page=await open('merchant',merchantLogin);
+   await openMerchantSettings(page,'استقبال الطلبات',storeName);
+   await page.getByRole('button',{name:'إيقاف استقبال الطلبات مؤقتًا',exact:true}).click();
+   await page.getByText('تم إيقاف استقبال الطلبات مؤقتًا.',{exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   const intake=page.getByTestId('merchant-intake-status');
+   await intake.getByText('استقبال الطلبات متوقف.',{exact:true}).waitFor();
+   if(process.env.BTHWANI_INTAKE_SCREENSHOT){
+    await intake.screenshot({path:process.env.BTHWANI_INTAKE_SCREENSHOT});
+    await page.setViewportSize({width:1280,height:800});
+    await intake.screenshot({path:process.env.BTHWANI_INTAKE_SCREENSHOT.replace(/\.png$/,'-wide.png')});
+    await page.setViewportSize({width:390,height:844});
+   }
+   await intake.getByRole('button',{name:'إعداد استقبال الطلبات',exact:true}).click();
+   await page.getByRole('button',{name:'فتح استقبال الطلبات',exact:true}).click();
+   await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
+   await intake.getByRole('button',{name:'تحديث حالة الاستقبال',exact:true}).click();
+   await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
    await openMerchantSettings(page,'الفروع',storeName);
    const panel=page.getByTestId('store-branches');
    await panel.getByRole('button',{name:'عرض الفروع',exact:true}).click();

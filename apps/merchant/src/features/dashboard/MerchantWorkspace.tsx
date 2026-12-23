@@ -379,6 +379,20 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{await readOrderStock(client,session,selected.id)}
   finally{setBusy(false)}
  }
+ async function refreshIntake(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');
+  try{
+   const [savedProfile,savedAvailability]=await Promise.all([
+    client.profile(session,selected.id),client.storeAvailability(session,selected.id)
+   ]);
+   if(!edit)setProfile(savedProfile);
+   setAvailability(savedAvailability);
+  }catch{
+   setAvailability(null);
+   setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
+  }finally{setBusy(false)}
+ }
  async function saveProfile(input:DraftProfile){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
@@ -499,6 +513,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
+         profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
+         onSettings={next=>{setSettingsSection(next);setSection('store')}}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}

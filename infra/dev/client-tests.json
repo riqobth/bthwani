@@ -41,6 +41,7 @@
     "apps/customer/src/features/discovery/store-search.test.cjs",
     "apps/customer/src/features/discovery/offer-search.test.cjs",
     "apps/merchant/src/features/stores/store-search.test.cjs",
+    "apps/merchant/src/features/dashboard/store-intake-status.test.cjs",
     "apps/merchant/src/features/auth/browser-session.test.cjs",
     "packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs",
     "packages/ui-expo/src/features/delivery-board/board-polling.test.cjs",
