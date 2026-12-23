@@ -22,6 +22,7 @@
     "packages/api-client/src/integer-input.test.cjs",
     "packages/api-client/src/money-display.test.cjs",
     "packages/api-client/src/parcel-quote-time.test.cjs",
+    "packages/api-client/src/parcel-measurement.test.cjs",
     "apps/operator/src/ui/navigation-search.test.cjs",
     "apps/operator/src/ui/navigation-groups.test.cjs",
     "apps/operator/src/features/captains/captain-update-recovery.test.cjs",

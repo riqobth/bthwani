@@ -4,6 +4,7 @@ import {
   ServiceError,
   formatMoney,
   parcelQuoteExpired,
+  formatParcelWeight,
   parcelQuoteTimeLabel,
   parseHandoffProofInput,
   type ActiveServiceArea,
@@ -98,9 +99,6 @@ function parseWeightGramsInput(raw: string): number | null | 'invalid' {
   return grams;
 }
 
-function formatWeightGrams(grams: number): string {
-  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
-}
 
 function parseCoordinatePairInput(
   rawLat: string,
@@ -625,7 +623,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 <Row gap="xs" flexWrap="wrap">
                   {row.itemType ? <Badge tone="neutral">{itemTypeLabels[row.itemType]}</Badge> : null}
                   {row.sizeClass ? <Badge tone="neutral">{sizeClassLabels[row.sizeClass]}</Badge> : null}
-                  {row.weightGrams ? <Badge tone="neutral">{formatWeightGrams(row.weightGrams)}</Badge> : null}
+                  {row.weightGrams ? <Badge tone="neutral">{formatParcelWeight(row.weightGrams)}</Badge> : null}
                   {row.fragile ? <Badge tone="warning">قابل للكسر</Badge> : null}
                 </Row>
               ) : null}

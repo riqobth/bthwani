@@ -7,6 +7,7 @@ import {
   parseIntegerInput,
   parcelQuoteTimeInput,
   parcelQuoteTimeInstant,
+  formatParcelWeight,
   parcelQuoteTimeLabel,
   type ParcelExceptionReason,
   type ParcelItemType,
@@ -51,9 +52,6 @@ const sizeClassLabels: Record<ParcelSizeClass, string> = {
   oversized: "كبير جدًا",
 };
 
-function formatWeightGrams(grams: number): string {
-  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
-}
 
 const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: "المستلم غير متاح",
@@ -261,7 +259,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
             <Space size={4} wrap>
               {row.itemType ? <Tag>{itemTypeLabels[row.itemType]}</Tag> : null}
               {row.sizeClass ? <Tag>{sizeClassLabels[row.sizeClass]}</Tag> : null}
-              {row.weightGrams ? <Tag>{formatWeightGrams(row.weightGrams)}</Tag> : null}
+              {row.weightGrams ? <Tag>{formatParcelWeight(row.weightGrams)}</Tag> : null}
               {row.fragile ? <Tag color="warning">قابل للكسر</Tag> : null}
             </Space>
           ) : null}

@@ -4,6 +4,7 @@ import { parcelDestination } from '../delivery/transport-directions';
 import {
   formatMoney,
   parcelQuoteExpired,
+  formatParcelWeight,
   parcelQuoteTimeLabel,
   type CaptainParcel,
   type ParcelExceptionReason,
@@ -55,9 +56,6 @@ const sizeClassLabels: Record<ParcelSizeClass, string> = {
   oversized: 'كبير جدًا',
 };
 
-function formatWeightGrams(grams: number): string {
-  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
-}
 
 const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: 'المستلم غير متاح',
@@ -197,7 +195,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
           <Row gap="xs" flexWrap="wrap">
             {parcel.itemType ? <Badge tone="neutral">{itemTypeLabels[parcel.itemType]}</Badge> : null}
             {parcel.sizeClass ? <Badge tone="neutral">{sizeClassLabels[parcel.sizeClass]}</Badge> : null}
-            {parcel.weightGrams ? <Badge tone="neutral">{formatWeightGrams(parcel.weightGrams)}</Badge> : null}
+            {parcel.weightGrams ? <Badge tone="neutral">{formatParcelWeight(parcel.weightGrams)}</Badge> : null}
             {parcel.fragile ? <Badge tone="warning">قابل للكسر</Badge> : null}
           </Row>
         ) : null}

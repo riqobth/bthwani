@@ -303,7 +303,7 @@ async function verify(){
    ['اسم المستلم','مستلم إرجاع'],['وصف الطرد','طرد إرجاع اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   await buyer.getByRole('button',{name:'إلكترونيات',exact:true}).click();
   await buyer.getByRole('button',{name:'متوسط',exact:true}).click();
-  await buyer.getByLabel('الوزن بالكيلوجرام (اختياري)',{exact:true}).fill('٢٫٥'.replace('٫','.'));
+  await buyer.getByLabel('الوزن بالكيلوجرام (اختياري)',{exact:true}).fill('٢٫٥٠١'.replace('٫','.'));
   await buyer.getByRole('button',{name:'قابل للكسر',exact:true}).click();
   const retCreated=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
@@ -314,7 +314,7 @@ async function verify(){
   assert.ok(retParcel?.id);
   assert.equal(retParcel.itemType,'electronics');
   assert.equal(retParcel.sizeClass,'medium');
-  assert.equal(retParcel.weightGrams,2500);
+  assert.equal(retParcel.weightGrams,2501);
   assert.equal(retParcel.fragile,true);
   assert.equal(retParcel.pickupAccessNote,'البوابة الشمالية - الدور 2');
   assert.equal(retParcel.pickupLatitude,15.3547);
@@ -328,7 +328,7 @@ async function verify(){
   const retOpRow=op.getByRole('row').filter({has:op.getByText('طرد إرجاع اختبار',{exact:true})});
   await retOpRow.getByText('إلكترونيات',{exact:true}).waitFor();
   await retOpRow.getByText('متوسط',{exact:true}).waitFor();
-  await retOpRow.getByText('2.5 كجم',{exact:true}).waitFor();
+  await retOpRow.getByText('2.501 كجم',{exact:true}).waitFor();
   await retOpRow.getByText('قابل للكسر',{exact:true}).waitFor();
   await retOpRow.getByText('وصول الاستلام: البوابة الشمالية - الدور 2',{exact:true}).waitFor();
   await retOpRow.getByText('دبوس الاستلام: 15.35470, 44.20660',{exact:true}).waitFor();
@@ -343,7 +343,7 @@ async function verify(){
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   const retCustCard=buyer.getByText('طرد #'+retParcel.id,{exact:true}).locator('..').locator('..');
   await retCustCard.getByText('إلكترونيات',{exact:true}).waitFor();
-  await retCustCard.getByText('2.5 كجم',{exact:true}).waitFor();
+  await retCustCard.getByText('2.501 كجم',{exact:true}).waitFor();
   await retCustCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
   await retCustCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
   await retCustCard.getByText('تمت الموافقة على السعر، بانتظار الكابتن.',{exact:true}).waitFor();
@@ -352,7 +352,7 @@ async function verify(){
   await retCapPanel.getByText('طرد #'+retParcel.id,{exact:true}).waitFor({timeout:30000});
   await retCapPanel.getByText('إلكترونيات',{exact:true}).waitFor();
   await retCapPanel.getByText('متوسط',{exact:true}).waitFor();
-  await retCapPanel.getByText('2.5 كجم',{exact:true}).waitFor();
+  await retCapPanel.getByText('2.501 كجم',{exact:true}).waitFor();
   await retCapPanel.getByText('قابل للكسر',{exact:true}).waitFor();
   assert.equal(await retCapPanel.getByText('المستلم: مستلم إرجاع',{exact:true}).count(),0);
   assert.equal(await retCapPanel.getByText('الوصف: طرد إرجاع اختبار',{exact:true}).count(),0);
