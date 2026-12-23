@@ -130,8 +130,17 @@ await op.route('**/operator/support/cases/*/resolve',async route=>{
  assert.equal((await route.fetch()).status(),200);
  return route.abort();
 });
+const countRead=op.waitForResponse(r=>new URL(r.url()).pathname==='/operator/support/cases'&&
+ new URL(r.url()).searchParams.get('state')==='open'&&r.status()===200);
 await op.locator('.ant-popconfirm-buttons button').last().click();
 await op.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+const openCases=await (await countRead).json();
+const expectedBadge=openCases.more?openCases.items.length+'+':String(openCases.items.length);
+await op.waitForFunction(expected=>{
+ const button=document.querySelector('button[aria-label="حالات الدعم"]');
+ const badge=button?.parentElement?.querySelector('.ant-badge-count');
+ return expected==='0'?!badge:badge?.textContent.trim()===expected;
+},expectedBadge);
 assert.equal(resolutionCalls,1);
 await buyer.getByText('تحديث إشعارات الدعم',{exact:true}).click();
 const notification=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+')).first();

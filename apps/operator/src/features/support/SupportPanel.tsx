@@ -75,15 +75,19 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   if(!selected||writing.current||locked)return;
   const note=explanation.trim();if(!validOrderMessageBody(note))return;
   writing.current=true;setBusy(true);setResolutionLocked(true);setNotice('');
+  let refreshCounts=true;
   try{
    await client.resolveSupportCase(session,selected,note);
    setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
-   if(onSupportChanged)void onSupportChanged();
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
    setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
-   if(e instanceof ServiceError&&[401,403].includes(e.status))failure(e);
-  }finally{writing.current=false;setBusy(false)}
+   if(e instanceof ServiceError&&[401,403].includes(e.status)){refreshCounts=false;failure(e)}
+  }finally{
+   writing.current=false;setBusy(false);
+   // A lost response can still have resolved the case on the server.
+   if(refreshCounts&&onSupportChanged)void onSupportChanged();
+  }
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
