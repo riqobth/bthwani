@@ -12,6 +12,7 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
  const [error,setError]=useState('');
+ const [readError,setReadError]=useState('');
  const [busy,setBusy]=useState(false);
  const writing=useRef(false);
  useEffect(()=>{
@@ -22,21 +23,24 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  },[client,session,before,version,refresh,history]);
  async function open(id:number,caseId:number){
   if(writing.current)return;
-  writing.current=true;setBusy(true);setError('');
+  writing.current=true;setBusy(true);setReadError('');
   try{
-   await client.supportCase(session,caseId);
+   try{await client.supportCase(session,caseId)}
+   catch{setReadError('تعذّر فتح حالة الدعم. أعد المحاولة.');return}
    onOpen(caseId);
-   await client.readSupportNotification(session,id);
-   setVersion(v=>v+1);
-  }catch{setError('تعذّر تأكيد قراءة الإشعار. أعد المحاولة.')}
+   try{await client.readSupportNotification(session,id)}
+   catch{setReadError('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.')}
+   finally{setVersion(v=>v+1)}
+  }
   finally{writing.current=false;setBusy(false)}
  }
  return <Card padding="md" gap="sm">
   <Row gap="xs" flexWrap="wrap">
-   <Button compact variant="ghost" disabled={busy} onPress={()=>{setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
-   <Button compact variant={history?'tonal':'ghost'} disabled={busy} onPress={()=>{setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
+   <Button compact variant="ghost" disabled={busy} onPress={()=>{setReadError('');setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
+   <Button compact variant={history?'tonal':'ghost'} disabled={busy} onPress={()=>{setReadError('');setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
   </Row>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
+  {readError?<Banner tone="warning" role="alert">{readError}</Banner>:null}
   {!error&&page===undefined?<Stack gap="xs">
    <Skeleton height={38} radius="control"/>
   </Stack>:null}

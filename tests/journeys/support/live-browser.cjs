@@ -145,9 +145,17 @@ assert.equal(resolutionCalls,1);
 await buyer.getByText('تحديث إشعارات الدعم',{exact:true}).click();
 const notification=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+')).first();
 await notification.waitFor();
+let readCalls=0;
+await buyer.route('**/me/support/notifications/*/read',async route=>{
+ readCalls++;
+ assert.equal((await route.fetch()).status(),200);
+ return route.abort();
+},{times:1});
 await notification.click();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+await buyer.getByText('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.',{exact:true}).waitFor();
 await notification.waitFor({state:'detached'});
+assert.equal(readCalls,1);
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
 const readHistory=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+ · مقروء')).first();
 await readHistory.waitFor();
