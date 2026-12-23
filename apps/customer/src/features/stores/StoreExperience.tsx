@@ -19,7 +19,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
-import { supportsDelivery } from "../discovery/store-search";
+import { StoreFulfillment } from "./StoreFulfillment";
 import { NextOpening } from './NextOpening';
 
 const bakeryIllustration=require('../../../assets/market-illustration.png');
@@ -178,17 +178,12 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
        {appearance===null?<Button variant="ghost" onPress={()=>setAppearanceRetry(n=>n+1)}>إعادة تحميل المظهر</Button>:null}
       </Stack>}
      <Body color="muted">{store.address}</Body>
-     {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
-     <Row gap="xs" flexWrap="wrap">
-      {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
-      {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
-     </Row>
+     <StoreFulfillment store={store}/>
     </Stack>
     {/مخبز|مخابز|فرن|أفران/.test(store.activity)?<Image source={bakeryIllustration} resizeMode="cover"
      accessibilityLabel="صورة توضيحية للمخبوزات" style={{width:wide?260:'100%',height:110,borderRadius:14}}/>:null}
    </Stack>
    <Row flexWrap="wrap" gap="sm">{favoriteControl}{ratingControl}</Row>
-   {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
   <StoreMarketingCampaigns api={api} storeId={store.id}/>

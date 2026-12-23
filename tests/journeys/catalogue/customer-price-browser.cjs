@@ -879,7 +879,7 @@ async function verify(){
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     assert.equal(await storeHours.count(),0);
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
-    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByTestId('store-fulfillment').getByText('الاستلام من المتجر مفعّل',{exact:true}).waitFor();
     assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();

@@ -4617,6 +4617,12 @@ try:
        {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
      op_pub_store=second_store
     second_store_id=op_pub_store['id']
+    # Marketplace discovery requires the owner's separate consent.
+    second_consent=get(f'/stores/{second_store_id}/marketplace-consent',d[1])[1]
+    if not second_consent['allowed']:
+     st,second_consent=call(url,f'/stores/{second_store_id}/marketplace-consent','PUT',
+      {'allowed':True,'revision':second_consent['revision']},token(d[1]))
+     check('Second checkout Store explicitly joins marketplace discovery',st==200 and second_consent['allowed'])
     st,second_offer=seed_legacy_item(f'/stores/{second_store_id}/items',{
      'requestId':'e3234567-1111-4111-8111-111111111111','title':'Synthetic second cart item','unit':'piece',
      'priceMinor':37,'currency':'YER','stockQty':4,'available':True,

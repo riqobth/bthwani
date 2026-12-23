@@ -9,7 +9,8 @@ import { useEffect,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { reviewCart,shortageAtLocation } from '../cart/cart';
-import { acceptsOrders,supportsDelivery } from "../discovery/store-search";
+import { acceptsOrders } from "../discovery/store-search";
+import {storeFulfillment} from "../stores/store-fulfillment";
 import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
 import {BudgetPreview} from './BudgetPreview';
 import {cashConfirmationKey} from './cash-confirmation';
@@ -61,8 +62,9 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
- const storeDeliveryOk=store.deliveryEnabled&&store.storeDeliveryEnabled;
- const platformDeliveryOk=store.deliveryEnabled&&store.platformDeliveryEnabled;
+ const fulfillment=storeFulfillment(store);
+ const storeDeliveryOk=fulfillment.storeDelivery;
+ const platformDeliveryOk=fulfillment.platformDelivery;
  const [deliverySource,setDeliverySource]=useState<DeliverySource>();
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
@@ -74,7 +76,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
- const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
+ const supportsDeliveryChoice=!requiresPickup&&fulfillment.delivery;
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
  const selectedSourceAvailable=deliverySource==='store'?storeDeliveryOk:platformDeliveryOk;
  const effectiveSource=deliverySource===undefined?
@@ -182,7 +184,9 @@ export function CartReview({api,session,scope,review,offers,busy,locked,signedIn
     <NextOpening instant={store.nextOpeningAt}/>
    </Stack>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
-    !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
+    !effectiveMethod?<Body role="alert" color="warning">{fulfillment.deliveryReason==='disabled'
+     ?'لا يمكن تأكيد الطلب الآن. الاستلام والتوصيل متوقفان.'
+     :'لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.'}</Body>:
     requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">{cashRequired?'تأكيد الطلب يحجز المنتجات. تدفع للكابتن عند الاستلام.':'تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.'}</Body>}
    {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">

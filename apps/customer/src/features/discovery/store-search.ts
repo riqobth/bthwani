@@ -1,11 +1,12 @@
 import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 
 import {searchText} from '../../search-text';
+import {storeFulfillment} from '../stores/store-fulfillment';
 
 export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; activity?: string };
 
 export function supportsDelivery(store: PublishedStore) {
- return store.deliveryEnabled && store.serviceAreas.length > 0;
+ return storeFulfillment(store).delivery;
 }
 
 export function acceptsOrders(store: PublishedStore) {

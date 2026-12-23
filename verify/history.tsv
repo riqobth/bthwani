@@ -162,3 +162,14 @@ ts	id	event	commit	hash	note	result
 2026-12-23T02:31:29Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 3 of 4
 2026-12-23T02:31:48Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 4 of 4
 2026-12-23T02:31:49Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.4 s	holds
+2026-12-23T02:41:46Z	store-fulfillment	add	52c844af	b0dadbfdac6da2f1	Customer fulfillment choices require active coverage and preserve independent delivery sources.	unchecked
+2026-12-23T02:41:46Z	store-fulfillment	run	52c844af	b0dadbfdac6da2f1	exit 0, 0.6 s	holds
+2026-12-23T02:42:11Z	store-fulfillment	amend	52c844af	094969189ab06a05	was {"property":"Customer fulfillment choices require active coverage and preserve independent delivery sources.","covers":"apps/customer/src/features/discovery/store-search.ts","command":"node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/fulfillment.test.cjs","level":"sampled"} evidence: Moved the pure fulfillment projection to its Store owner so its isolated invariant runs without application dependencies.	unchecked
+2026-12-23T02:42:11Z	store-fulfillment	run	52c844af	094969189ab06a05	exit 0, 0.2 s	holds
+2026-12-23T02:42:13Z	store-fulfillment	mutate	52c844af	094969189ab06a05	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 3 of 4
+2026-12-23T02:42:31Z	store-fulfillment	mutate	52c844af	094969189ab06a05	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 4 of 4
+2026-12-23T02:42:32Z	store-fulfillment	run	52c844af	094969189ab06a05	exit 0, 0.2 s	holds
+2026-12-23T02:46:57Z	store-fulfillment	run	52c844af	17ec57c06825c88d	exit 0, 0.2 s	holds
+2026-12-23T02:46:57Z	store-fulfillment	sync	52c844af	17ec57c06825c88d	Removed trailing blank line; verified unchanged fulfillment behavior.	holds
+2026-12-23T02:46:59Z	store-fulfillment	mutate	52c844af	17ec57c06825c88d	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 4 of 4
+2026-12-23T02:46:59Z	store-fulfillment	run	52c844af	17ec57c06825c88d	exit 0, 0.2 s	holds

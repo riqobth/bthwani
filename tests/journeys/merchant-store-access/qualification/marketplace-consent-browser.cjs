@@ -64,7 +64,7 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
   await row.getByRole('button',{name:'اعتماد ونشر',exact:true}).click();
   await row.waitFor({state:'detached'});
   rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(rows.some(x=>x.id===secondId));
-  const availability=url+'/stores/'+id+'/availability';
+  const availability=url+'/stores/'+id+'/availability?includeServiceAreas=true&includeDeliverySources=true';
   const headers={Origin:url,'Content-Type':'application/json'};
   const savedResponse=await merchant.request.get(availability,{headers});
   assert.equal(savedResponse.status(),200,'read Merchant availability');
@@ -128,6 +128,28 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
   assert.equal((await branchResponse.json()).proposedListed,true);
   await merchant.getByText('الظهور المقترح متاح',{exact:true}).waitFor();
   assert.deepEqual(await (await merchant.request.get(url+'/stores/'+id+'/branches',{headers})).json(),[]);
+  const fulfillment=customer.getByTestId('store-fulfillment');
+  await customer.goto(url+'/store/'+id);
+  await fulfillment.getByText('الاستلام من المتجر مفعّل',{exact:true}).waitFor();
+  await fulfillment.getByText('لا توجد مناطق توصيل نشطة لهذا المتجر حاليًا',{exact:true}).waitFor();
+  const original=await (await merchant.request.get(availability,{headers})).json();
+  const methods=current=>({acceptingOrders:current.acceptingOrders,pauseReason:current.pauseReason,
+   pickupEnabled:current.pickupEnabled,deliveryEnabled:current.deliveryEnabled,revision:current.revision});
+  const configured=await merchant.request.put(availability,{headers,data:{...methods(original),
+   serviceAreaIds:[areaId],storeDeliveryEnabled:true,platformDeliveryEnabled:false}});
+  assert.equal(configured.status(),200);
+  const configuredValue=await configured.json();
+  try{
+   await customer.goto(url+'/store/'+id);
+   await fulfillment.getByText('التوصيل مفعّل للمناطق المحددة',{exact:true}).waitFor();
+   await fulfillment.getByText('جهة التوصيل كابتن المتجر',{exact:true}).waitFor();
+   await fulfillment.getByText(/مناطق التوصيل: مدينة معاينة التغطية/).waitFor();
+  }finally{
+   const restored=await merchant.request.put(availability,{headers,data:{...methods(configuredValue),
+    serviceAreaIds:original.serviceAreas.map(a=>a.serviceAreaId),
+    storeDeliveryEnabled:original.storeDeliveryEnabled,platformDeliveryEnabled:original.platformDeliveryEnabled}});
+   assert.equal(restored.status(),200);
+  }
   console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
