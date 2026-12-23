@@ -8,6 +8,13 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_schedule_preview_selects_merchant_journey(self):
+        for path in ("backend/database/migrations/00243_store_schedule_preview.sql",
+                     "backend/internal/modules/merchants/schedule_preview.go",
+                     "apps/merchant/src/features/stores/StoreSchedulePreview.tsx",
+                     "apps/merchant/src/features/stores/AvailabilityPanel.tsx"):
+            self.assertIn("marketplace-consent", select([path]))
+
     def test_branch_bundle_selects_merchant_journey(self):
         for path in ("backend/database/migrations/00232_branch_bundle_assembly.sql",
                      "backend/database/migrations/00233_branch_bundle_availability.sql",

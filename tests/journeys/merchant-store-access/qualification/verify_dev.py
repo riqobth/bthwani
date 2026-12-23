@@ -961,6 +961,19 @@ try:
      current=get(endpoint,a[1])[1]
      return call(url,endpoint,'PUT',{'allowed':allowed,'revision':current['revision']},token(a[1]))
     assert visibility(True)[0]==200
+    availability_path=f'/stores/{f_store_id}/availability'
+    before_preview=get(availability_path,a[1])
+    preview_path=f'/stores/{f_store_id}/schedule-preview'
+    preview_body={'scheduleEnabled':True,'weeklyHours':[[],[],[],[],[],[],[]],
+     'closedDates':[],'instant':'2030-01-06T18:00:00Z'}
+    preview_result=call(url,preview_path,'POST',preview_body,token(a[1]))
+    check('schedule preview compares the saved rule without writing',
+     preview_result==(200,{'savedOpen':True,'proposedOpen':False,'revision':before_preview[1]['revision']}) and
+     get(availability_path,a[1])==before_preview)
+    check('schedule preview denies other actors and invalid inputs',
+     call(url,preview_path,'POST',preview_body,token(b[1]))[0]==404 and
+     call(url,preview_path,'POST',preview_body)[0]==401 and
+     call(url,preview_path,'POST',{**preview_body,'weeklyHours':[]},token(a[1]))[0]==400)
     offer_path=f'/public/stores/{f_store_id}/items'
     public_offers=get(offer_path)
     check('market-visible catalogue contains the original offer',

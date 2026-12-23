@@ -96,6 +96,9 @@ export function StoreSettingsPanel({
         {availability ? (
           <AvailabilityPanel
             key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
             section={
               settingsSection === 'hours' || settingsSection === 'delivery'
                 ? settingsSection

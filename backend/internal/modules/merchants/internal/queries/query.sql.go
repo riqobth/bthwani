@@ -420,6 +420,34 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const previewStoreSchedule = `-- name: PreviewStoreSchedule :one
+SELECT merchants.preview_store_schedule($1::uuid,$2::bigint,
+ $3::boolean,$4::jsonb,$5::jsonb,$6::timestamptz)::jsonb AS result
+`
+
+type PreviewStoreScheduleParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Enabled  bool
+	Hours    []byte
+	Closures []byte
+	Instant  pgtype.Timestamptz
+}
+
+func (q *Queries) PreviewStoreSchedule(ctx context.Context, arg PreviewStoreScheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewStoreSchedule,
+		arg.Subject,
+		arg.Target,
+		arg.Enabled,
+		arg.Hours,
+		arg.Closures,
+		arg.Instant,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicPickupLocations = `-- name: PublicPickupLocations :one
 SELECT merchants.public_pickup_locations($1::bigint)::jsonb AS locations
 `

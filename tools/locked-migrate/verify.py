@@ -2222,6 +2222,8 @@ try:
         check("v241 scopes Store banners to marketplace visibility",result[0]==0 and version()=="241")
         result=finish(start(migrations,242))
         check("v242 installs Store next-opening projection",result[0]==0 and version()=="242")
+        result=finish(start(migrations,243))
+        check("v243 shares Store schedule evaluation with previews",result[0]==0 and version()=="243")
         with (SOURCE.parent/"tests/marketplace_consent.sql").open() as fixture:
             consent=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=60)

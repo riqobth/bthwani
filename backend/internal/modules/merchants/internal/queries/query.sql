@@ -95,3 +95,7 @@ FROM merchants.owner_marketplace_consent WHERE provider_subject=$1 AND store_id=
 -- name: SetMarketplaceConsent :one
 SELECT merchants.set_marketplace_consent(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(allowed)::boolean)::bigint AS revision;
+
+-- name: PreviewStoreSchedule :one
+SELECT merchants.preview_store_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(enabled)::boolean,sqlc.arg(hours)::jsonb,sqlc.arg(closures)::jsonb,sqlc.arg(instant)::timestamptz)::jsonb AS result;

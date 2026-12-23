@@ -93,6 +93,16 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
    const restored=await update(closed,saved.scheduleEnabled,saved.weeklyHours);
    assert.equal(restored.status(),200);
   }
+  // The schedule was restored through the API. Reload the editor's revision.
+  await merchant.reload();
+  await openMerchantSettings(merchant,'ساعات العمل',name);
+  await merchant.getByRole('button',{name:'تطبيق ساعات العمل',exact:true}).click();
+  const preview=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+id+'/schedule-preview'&&r.request().method()==='POST');
+  await merchant.getByRole('button',{name:'معاينة الجدول',exact:true}).click();
+  const previewResponse=await preview;assert.equal(previewResponse.status(),200);
+  await merchant.getByText('الجدول المقترح مغلق في هذا الوقت.',{exact:true}).waitFor();
+  const after=await (await merchant.request.get(availability,{headers})).json();
+  assert.equal(after.scheduleEnabled,saved.scheduleEnabled);
   console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

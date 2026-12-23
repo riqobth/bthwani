@@ -3400,6 +3400,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/schedule-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewStoreSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/bundle-availability/preview": {
         parameters: {
             query?: never;
@@ -26630,6 +26646,77 @@ export interface operations {
             };
             /** @description Conflicting state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PreviewStoreSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scheduleEnabled: boolean;
+                    weeklyHours: components["schemas"]["WeeklyHours"];
+                    closedDates: components["schemas"]["StoreScheduleClosureDates"];
+                    /** Format: date-time */
+                    instant: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved and proposed schedule at the selected instant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        savedOpen: boolean;
+                        proposedOpen: boolean;
+                        revision: string;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

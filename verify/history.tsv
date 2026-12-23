@@ -139,3 +139,7 @@ ts	id	event	commit	hash	note	result
 2026-12-23T01:50:13Z	store-next-opening	amend	cdf9aa6b	b5edb17b15659cd9	was {"property":"Store detail rejects impossible or malformed next opening projections","covers":"packages/api-client/src/validation/stores.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: The focused client runner requires ignored package installations in mutation copies. A direct TypeScript contract test exercises the same parser without build dependencies.	unchecked
 2026-12-23T01:50:13Z	store-next-opening	run	cdf9aa6b	b5edb17b15659cd9	exit 0, 0.3 s	holds
 2026-12-23T01:50:16Z	store-next-opening	mutate	cdf9aa6b	b5edb17b15659cd9	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/store-next-opening.txt	killed 3 of 3
+2026-12-23T02:10:51Z	store-schedule-preview	add	060e15fd	99fb1021e6316b37	Schedule previews validate draft inputs and reject malformed readback before display.	unchecked
+2026-12-23T02:10:52Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.3 s	holds
+2026-12-23T02:11:07Z	store-schedule-preview	mutate	060e15fd	99fb1021e6316b37	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-schedule-preview.txt	killed 4 of 4
+2026-12-23T02:11:11Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.2 s	holds

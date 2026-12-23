@@ -14,7 +14,7 @@ DECLARE
  op uuid:='89910000-0000-4000-8000-000000000001';
  owner uuid:='89920000-0000-4000-8000-000000000001';
  other uuid:='89930000-0000-4000-8000-000000000001';
- city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint; item bigint; variant bigint;
+ city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint; item bigint; variant bigint; preview jsonb;
 BEGIN
  ASSERT NOT has_table_privilege('scope_runtime','merchants.store_drafts','SELECT,INSERT,UPDATE,DELETE');
  city:=geography.create_city(op,'YE','مدينة الموافقة');
@@ -67,11 +67,22 @@ BEGIN
   '[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]'::jsonb,
   '["2030-01-06"]'::jsonb)=4;
  ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03')='2030-01-07 00:00+03'::timestamptz;
+ preview:=merchants.preview_store_schedule(owner,store,false,'[[],[],[],[],[],[],[]]','[]','2030-01-06 21:00+03');
+ ASSERT preview='{"savedOpen":false,"proposedOpen":true,"revision":"4"}'::jsonb;
+ ASSERT merchants.preview_store_schedule(other,store,false,'[[],[],[],[],[],[],[]]','[]','2030-01-06 21:00+03')='404'::jsonb;
+ ASSERT merchants.preview_store_schedule(owner,store,true,'[]','[]','2030-01-06 21:00+03')='400'::jsonb;
+ ASSERT (SELECT revision FROM merchants.owner_availability WHERE provider_subject=owner AND store_id=store)=4;
  ASSERT merchants.set_store_availability(owner,store,4,false,'توقف',true,true)=5;
  ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03') IS NULL;
  ASSERT merchants.set_store_availability(owner,store,5,true,'',true,true,true,
   '[[],[],[],[],[],[],[]]'::jsonb)=6;
  ASSERT merchants.next_store_opening(store,'2030-01-06 21:00+03') IS NULL;
+ preview:=merchants.preview_store_schedule(owner,store,true,
+  '[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]','[]','2030-01-07 01:00+03');
+ ASSERT preview='{"savedOpen":false,"proposedOpen":true,"revision":"6"}'::jsonb;
+ ASSERT merchants.set_store_availability(owner,store,6,true,'',true,true,true,
+  '[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]'::jsonb,'[]'::jsonb)=7;
+ ASSERT merchants.store_schedule_open(store,'2030-01-07 01:00+03')=(preview->>'proposedOpen')::boolean;
 END;
 $$;
 ROLLBACK;

@@ -7,7 +7,7 @@ import subprocess
 
 
 JOURNEYS = (
-    ("marketplace-consent", r"apps/merchant/src/features/stores/(?:MarketplaceConsentPanel|StoreSettingsPanel)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[012]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/next-opening\.test\.cjs)"),
+    ("marketplace-consent", r"apps/merchant/src/features/stores/(?:MarketplaceConsentPanel|StoreSettingsPanel|AvailabilityPanel|StoreSchedulePreview)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication|schedule_preview)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[0123]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/(?:next-opening|schedule-preview)\.test\.cjs)"),
     ("branch-bundle", r"apps/merchant/src/features/catalog/BundleAssemblyControl\.tsx|backend/database/(?:migrations/0023[23]_|tests/branch_bundle_(?:assembly|availability)\.sql)|backend/internal/modules/inventory/bundle_(?:assembly|availability)(?:_test)?\.go|tests/journeys/catalogue/branch-bundle-browser\.cjs"),
     ("shipment-unit", r"apps/merchant/src/features/catalog/OfferEditForm\.tsx|backend/database/(?:migrations/00231_|tests/shipment_unit_conflict\.sql)|tools/locked-migrate/shipment_unit_concurrency\.py|tests/journeys/catalogue/shipment-unit-browser\.cjs"),
     ("replenishment", r"apps/merchant/src/features/inventory/(?:ReplenishmentPanel\.tsx|replenishment\.ts|PurchaseOrdersPanel\.tsx|StockDetailPanel\.tsx|purchase-order-slot\.ts)|backend/internal/modules/inventory/(?:replenishment|purchase_orders)\.go|backend/database/(?:migrations/0022[789]_|tests/replenishment_advice\.sql)|packages/api-client/src/validation/replenishment\.ts|tests/journeys/(?:catalogue/replenishment(?:-browser)?\.cjs|catalogue/replenishment\.test\.cjs|contract/replenishment-evidence/)"),
@@ -53,7 +53,7 @@ SHARED = re.compile(
 
 
 OPENAPI_DOMAIN_MAP = (
-    ("marketplace-consent", re.compile(r"^/stores/[^/]+/marketplace-consent$")),
+    ("marketplace-consent", re.compile(r"^/stores/[^/]+/(?:marketplace-consent|schedule-preview)$")),
     ("replenishment", re.compile(r"^/stores/[^/]+/items/[^/]+/replenishment-evidence$")),
     ("customer-order-qualification", re.compile(r"^/me/order-qualification$")),
     ("mobility-logistics", re.compile(r"^/(?:logistics|mobility|captain/(?:parcels|rides)|operator/(?:logistics|mobility|parcels|rides))(?:/|$)")),

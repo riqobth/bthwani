@@ -7,6 +7,8 @@ StoreAvailability,
 StoreBranchInput,
 StoreDraft,
 StoreReviewDecision,
+StoreSchedulePreviewInput,
+StoreSchedulePreview,
 } from "../contracts";
 import type { components } from "../generated/api.generated";
 import { ServiceError } from "../service-error";
@@ -196,6 +198,21 @@ export function storesOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    previewStoreSchedule: (s:Session,id:number,body:StoreSchedulePreviewInput):Promise<StoreSchedulePreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)||
+          !isValidScheduleClosureDates(body.closedDates)||typeof body.instant!=='string'||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(body.instant)||
+          !Number.isFinite(Date.parse(body.instant))||new Date(body.instant).toISOString()!==body.instant.replace('Z','.000Z'))
+          throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/schedule-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const value=r.data;
+        if(!value||typeof value.savedOpen!=='boolean'||typeof value.proposedOpen!=='boolean'||
+          typeof value.revision!=='string'||!/^[1-9][0-9]*$/.test(value.revision)||Object.keys(value).length!==3)
+          throw new ServiceError(503);
+        return value;
       }),
     storeAvailability: (s: Session, id: number): Promise<StoreAvailability> =>
       bounded(async (signal) => {
