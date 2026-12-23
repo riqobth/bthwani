@@ -767,9 +767,6 @@ try:
         check("v106 installs Store performance without exposing orders or order items",
               result[0]==0 and version()=="106"
               and sql("SELECT has_function_privilege('scope_runtime','commerce.store_performance(uuid,bigint,integer)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.store_order_activity(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.order_items','SELECT')")=="t")
-        with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
-            performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_compat_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity compatibility preserves its authorized seven-day contract",activity_compat_fixture.returncode==0)
@@ -2371,6 +2368,9 @@ try:
         if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
         check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
 
+        with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
+            performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
         with (SOURCE.parent/"tests/operator_store_ranking.sql").open() as fixture:
             ranking=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)

@@ -95,7 +95,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
     </Stack>
     <Stack gap="sm">
      <SectionTitle>الأكثر طلبًا</SectionTitle>
-     <Body size="caption" color="muted">أفضل 5 أصناف حسب الكمية في الطلبات المكتملة المنشأة خلال الفترة، قبل أي مرتجعات.</Body>
+     <Body size="caption" color="muted">أفضل 5 أصناف حسب عدد الطلبات المكتملة التي شملتها خلال الفترة. تظهر الكمية بوحدة كل صنف، قبل أي مرتجعات.</Body>
      {data.topItems.length===0?<Body color="muted">لا توجد أصناف في الطلبات المكتملة خلال الفترة.</Body>:
       data.topItems.map((item,index)=>
        <Stack key={`${item.itemId}|${item.title}|${item.unit}`} testID={`performance-top-item-${index}`}

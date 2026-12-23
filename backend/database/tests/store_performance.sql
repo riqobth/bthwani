@@ -76,8 +76,8 @@ BEGIN
  ASSERT (perf->'counts')='{"pending":1,"accepted":1,"ready":1,"completed":3,"cancelled":1,"rejected":1}'::jsonb;
  ASSERT (perf->'completedSales')='[{"currency":"USD","orderCount":1,"totalMinor":500},{"currency":"YER","orderCount":2,"totalMinor":350}]'::jsonb;
  ASSERT (perf->'topItems')=jsonb_build_array(
-  jsonb_build_object('itemId',item_b,'title','ماء','unit','زجاجة','quantity',11,'orderCount',2),
-  jsonb_build_object('itemId',item_a,'title','خبز','unit','رغيف','quantity',3,'orderCount',2));
+  jsonb_build_object('itemId',item_a,'title','خبز','unit','رغيف','quantity',3,'orderCount',2),
+  jsonb_build_object('itemId',item_b,'title','ماء','unit','زجاجة','quantity',11,'orderCount',2));
 
  perf30:=commerce.store_performance(owner_id,target,30);
  ASSERT perf30->>'days'='30';
