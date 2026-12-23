@@ -264,6 +264,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         for change in ("apps/merchant/src/features/stores/MarketplaceConsentPanel.tsx",
                        "backend/internal/modules/merchants/marketplace_consent.go",
                        "backend/database/migrations/00240_marketplace_consent.sql",
+                       "backend/database/migrations/00241_marketplace_banner_visibility.sql",
                        "backend/database/tests/marketplace_consent.sql",
                        "tests/journeys/merchant-store-access/qualification/marketplace-consent-browser.cjs"):
             with self.subTest(change=change):

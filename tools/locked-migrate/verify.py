@@ -2218,6 +2218,8 @@ try:
 
         result=finish(start(migrations,240))
         check("v240 installs independent marketplace consent",result[0]==0 and version()=="240")
+        result=finish(start(migrations,241))
+        check("v241 scopes Store banners to marketplace visibility",result[0]==0 and version()=="241")
         with (SOURCE.parent/"tests/marketplace_consent.sql").open() as fixture:
             consent=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=60)

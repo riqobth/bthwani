@@ -938,6 +938,7 @@ try:
      'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('one Store offer is created',status==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
+     sql(f"SELECT content.operator_create_banner('لافتة المتجر التجريبية','','زيارة','store:{f_store_id}','accent','published',1)")
      st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
      assert st==200
      second_id=second['id']

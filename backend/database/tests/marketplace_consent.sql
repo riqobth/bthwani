@@ -14,7 +14,7 @@ DECLARE
  op uuid:='89910000-0000-4000-8000-000000000001';
  owner uuid:='89920000-0000-4000-8000-000000000001';
  other uuid:='89930000-0000-4000-8000-000000000001';
- city bigint; area bigint; store bigint;
+ city bigint; area bigint; store bigint; banner bigint; general bigint;
 BEGIN
  ASSERT NOT has_table_privilege('scope_runtime','merchants.store_drafts','SELECT,INSERT,UPDATE,DELETE');
  city:=geography.create_city(op,'YE','مدينة الموافقة');
@@ -26,17 +26,23 @@ BEGIN
  ASSERT merchants.save_draft(owner,store,1,'متجر الموافقة','عدن','شارع 1','بقالة','submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','مراجعة')=3;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ banner:=(content.operator_create_banner('متجر','','زيارة','store:'||store,'accent','published',1)->>'id')::bigint;
+ general:=(content.operator_create_banner('تصفح','','تصفح','browse','accent','published',2)->>'id')::bigint;
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
  ASSERT merchants.save_pickup_branch(owner,store,'89920000-0000-4000-8000-000000000003',0,'فرع','شارع 2',area,true,true)->>'id' = '89920000-0000-4000-8000-000000000003';
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
  ASSERT merchants.set_marketplace_consent(owner,store,2,false)=3;
  ASSERT merchants.set_marketplace_consent(owner,store,2,false)=3;
  ASSERT merchants.set_marketplace_consent(owner,store,1,true)=-1;
  ASSERT NOT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=general);
  ASSERT EXISTS(SELECT FROM merchants.direct_stores WHERE id=store);
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
  ASSERT merchants.review_submission(op,store,3,'publish_direct','')=-1;
  ASSERT merchants.set_marketplace_consent(owner,store,3,true)=4;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
 END;
 $$;
 ROLLBACK;
