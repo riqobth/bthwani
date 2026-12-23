@@ -99,9 +99,10 @@ type Props = {
   storeReviewTarget?: number;
   storeReviewNavigationKey: string;
   ledgerOrderId?: number;
+  ledgerStoreId?: number;
   captainTarget?: number;
   supportTarget?: number;
-  onNavigate: (key:string,targetId?:number)=>void;
+  onNavigate: (key:string,targetId?:number,storeId?:number)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -117,6 +118,7 @@ export function OperatorPanels({
   storeReviewTarget,
   storeReviewNavigationKey,
   ledgerOrderId,
+  ledgerStoreId,
   captainTarget,
   supportTarget,
   onNavigate,
@@ -268,6 +270,7 @@ export function OperatorPanels({
                 session={session}
                 active={activeKey==="ledger"}
                 orderId={ledgerOrderId}
+                storeId={ledgerStoreId}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />

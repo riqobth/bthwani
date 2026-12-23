@@ -144,13 +144,13 @@ async function run(){
     assert.equal(await page.evaluate(()=>window.location.hash),'#/policies');
     await page.getByText('العمولات والاتفاقيات',{exact:true}).waitFor();
     await page.getByText('تخصيص تطبيق التاجر',{exact:true}).waitFor();
-    await page.getByText('سجلات المالية',{exact:true}).waitFor();
+    await page.getByText('إعدادات المالية التجريبية',{exact:true}).waitFor();
     await page.route('**/operator/commissions',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
     await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
     await page.getByText('تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.',{exact:true}).waitFor();
     await page.getByText('التخصيص مسموح',{exact:true}).or(page.getByText('التخصيص موقوف',{exact:true})).waitFor();
     await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
-    await page.getByText('سجلات المالية',{exact:true}).waitFor();
+    await page.getByText('إعدادات المالية التجريبية',{exact:true}).waitFor();
     await page.getByRole('button',{name:'إدارة تخصيص التاجر',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/appearance/merchant');
     await page.getByLabel('التطبيق',{exact:true}).waitFor();

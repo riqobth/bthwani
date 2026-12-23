@@ -26,6 +26,7 @@ interface LedgerOverviewPanelProps {
   session: Session;
   active: boolean;
   orderId?: number;
+  storeId?: number;
   onUnauthorized: () => void;
   onForbidden: () => void;
 }
@@ -35,6 +36,7 @@ export function LedgerOverviewPanel({
   session,
   active,
   orderId,
+  storeId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
@@ -55,6 +57,11 @@ export function LedgerOverviewPanel({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [storeIdInput, setStoreIdInput] = useState('');
   const [bpsInput, setBpsInput] = useState('');
+  useEffect(()=>{
+    if(!active)return;
+    setStoreIdInput(storeId===undefined?'':String(storeId));
+    setBpsInput('');
+  },[active,storeId]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(

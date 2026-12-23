@@ -72,7 +72,7 @@ async function verify() {
    const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    const commissions=await (await financeRead).json();
-   await page.getByText('سجلات المالية',{exact:true}).waitFor();
+   await page.getByText('إعدادات المالية التجريبية',{exact:true}).waitFor();
    assert.equal(await page.getByText('بيانات تجريبية',{exact:true}).count(),0);
    assert.ok(commissions.length>0,'fixture must include a configured commission');
    const commission=commissions[0];
@@ -86,8 +86,15 @@ async function verify() {
    assert.equal(await page.getByText(/العمولة الحالية ·/).count(),0);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
-   await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
+   let commissionWrites=0;
+   const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission$/.test(new URL(request.url()).pathname))commissionWrites++};
+   page.on('request',watchCommission);
+   await page.getByRole('button',{name:'إدارة عمولة المتجر المحدد',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+   assert.equal(await page.getByLabel('رقم المتجر',{exact:true}).inputValue(),String(commission.storeId));
+   assert.equal(await page.getByLabel('نسبة العمولة (bps)',{exact:true}).inputValue(),'');
+   assert.equal(commissionWrites,0);
+   page.off('request',watchCommission);
    await openOperatorSection(page,'الرئيسية');
    const supportRoute=url=>url.pathname==='/operator/support/cases'&&url.searchParams.get('state')==='open';
    const cases=Array.from({length:50},(_,i)=>({id:50-i,orderId:50-i,latestMessageId:50-i,

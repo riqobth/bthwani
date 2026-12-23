@@ -13,7 +13,7 @@ type OperatorClient = ReturnType<typeof productClient>;
 type Props = {
   client: OperatorClient;
   session: Session;
-  onNavigate: (key: string) => void;
+  onNavigate: (key: string, targetId?: number, storeId?: number) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
@@ -64,7 +64,7 @@ function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbi
         {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل العمولات…</Typography.Text> :
           result.state === 'error' ? <ReadbackError /> :
           <>
-            <Tag color="processing">سجلات المالية</Tag>
+            <Tag color="processing">إعدادات المالية التجريبية</Tag>
             <Typography.Text type="secondary">
               {result.value.length} متجر لديه إعداد عمولة ظاهر. تُراجع تغييرات الشروط في المالية.
             </Typography.Text>
@@ -76,7 +76,9 @@ function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbi
               {selected ? <Typography.Text strong>{`العمولة الحالية · ${(selected.commissionBps / 100).toFixed(2)}%`}</Typography.Text> : null}
             </> : null}
           </>}
-        <Button onClick={() => onNavigate('ledger')}>فتح إدارة العمولات</Button>
+        <Button onClick={() => onNavigate('ledger', undefined, selected?.storeId)}>
+          {selected ? 'إدارة عمولة المتجر المحدد' : 'فتح إدارة العمولات'}
+        </Button>
       </Space>
     </Card>
   );
