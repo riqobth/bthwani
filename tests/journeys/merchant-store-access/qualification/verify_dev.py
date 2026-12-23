@@ -2730,6 +2730,13 @@ try:
      st,duplicate=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
        'address':'شارع محفوظ آخر','recipientName':'مستلم آخر','isDefault':False},token(customer))
      check('duplicate address labels remain distinguishable',st==201)
+     twins=[]
+     for lat in (15.2,15.3):
+      st,twin=call(url,'/me/addresses','POST',{'label':'عنوان متطابق','serviceAreaId':f_zone['id'],
+       'address':'شارع متطابق','recipientName':'مستلم متطابق','isDefault':False,
+       'latitude':lat,'longitude':44.2},token(customer))
+      check('same street with distinct saved pin created',st==201)
+      twins.append(twin)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
             input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:],'operator':c[2:]}),
             text=True,timeout=180,check=True)
@@ -2740,6 +2747,11 @@ try:
      check('browser parcel quote and cancellation agree across Customer and Operator',True)
      check('second synthetic service address removed',call(url,f"/me/addresses/{duplicate['id']}?revision={duplicate['revision']}",'DELETE',None,token(customer))[0]==204)
      check('synthetic service address removed',call(url,f"/me/addresses/{saved['id']}?revision={saved['revision']}",'DELETE',None,token(customer))[0]==204)
+     for twin in twins:
+      status,addresses=call(url,'/me/addresses','GET',None,token(customer))
+      current=next((row for row in addresses if row['id']==twin['id']),None) if status==200 else None
+      check('duplicate saved pin removed',current is not None and
+       call(url,f"/me/addresses/{current['id']}?revision={current['revision']}",'DELETE',None,token(customer))[0]==204)
     st,area=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'منطقة نقل مؤقتة'},token(operator))
     check('temporary service area created',st==200)
     temporary_ride={**ride,'dropoffAreaId':area['id']}

@@ -460,6 +460,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
+          latitude={pickupLat} longitude={pickupLng}
           disabled={busy || !!pending} onSelect={item => {
             changePickupLocation(item.serviceAreaId, item.address);
             const [lat,lng]=savedAddressPin(item);setPickupLat(lat);setPickupLng(lng);
@@ -484,6 +485,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
+          latitude={dropoffLat} longitude={dropoffLng}
           disabled={busy || !!pending} onSelect={item => {
             changeDropoffLocation(item.serviceAreaId, item.address); setRecipientName(item.recipientName);
             const [lat,lng]=savedAddressPin(item);setDropoffLat(lat);setDropoffLng(lng);

@@ -14,3 +14,11 @@ Mobility Chrome/API qualification passed 83 checks in approximately 157 s.
 Both endpoint selectors reused the saved pair, and changing the street or
 selecting an unpinned address cleared the affected pair. Native device
 interaction remains unverified.
+
+Identical saved street and recipient labels with different pins are
+distinguished by their coordinates. Selection reflects the current pair and
+the explicitly chosen address when identical entries remain ambiguous.
+Chrome/API qualification passed 87 checks in approximately 159 s.
+The initial cleanup used an outdated revision after default-address promotion;
+the fixture now rereads the revision before deletion. Live/fast checks and
+Customer Web export passed.

@@ -23,6 +23,13 @@ async function verify(){
  try {
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+  const firstPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.2, 44\.2$/});
+  const secondPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.3, 44\.2$/});
+  await firstPin.click();
+  await secondPin.click();
+  assert.equal(await firstPin.getAttribute('aria-pressed'),'false');
+  assert.equal(await secondPin.getAttribute('aria-pressed'),'true');
+  assert.equal(await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).inputValue(),'15.3');
   for (const [label,field] of [['استخدام عنوان محفوظ للاستلام','عنوان الاستلام'],['استخدام عنوان محفوظ للتسليم','عنوان التسليم']]) {
    await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)}).click();
    assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');

@@ -447,6 +447,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         </Row>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
+          latitude={pickupLat} longitude={pickupLng}
           disabled={busy || !!pending} onSelect={item => {
             changePickupLocation(item.serviceAreaId, item.address);
             const [lat,lng]=savedAddressPin(item);setPickupLat(lat);setPickupLng(lng);
@@ -471,6 +472,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
+          latitude={dropoffLat} longitude={dropoffLng}
           disabled={busy || !!pending} onSelect={item => {
             changeDropoffLocation(item.serviceAreaId, item.address);
             const [lat,lng]=savedAddressPin(item);setDropoffLat(lat);setDropoffLng(lng);

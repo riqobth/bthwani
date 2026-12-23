@@ -53,6 +53,13 @@ async function verify() {
     await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await login(driver,captainOrigin,captain,'captain');
+    const firstPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للانطلاق — عنوان متطابق.*15\.2, 44\.2$/});
+    const secondPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للانطلاق — عنوان متطابق.*15\.3, 44\.2$/});
+    await firstPin.click();
+    await secondPin.click();
+    assert.equal(await firstPin.getAttribute('aria-pressed'),'false');
+    assert.equal(await secondPin.getAttribute('aria-pressed'),'true');
+    assert.equal(await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).inputValue(),'15.3');
     for (const [label,field] of [['استخدام عنوان محفوظ للانطلاق','عنوان الانطلاق'],['استخدام عنوان محفوظ للوصول','عنوان الوصول']]) {
       const choice=buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)});
       assert.equal(await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ آخر$`)}).count(),1);
