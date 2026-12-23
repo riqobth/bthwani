@@ -10,7 +10,7 @@ import {matchesOperatorSearch} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
- const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
+ const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('open');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');

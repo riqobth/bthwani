@@ -60,6 +60,7 @@ await buyer.getByText('لم يتأكد الإرسال. أعد محاولة ال�
 await buyer.getByText('إعادة محاولة الإرسال',{exact:true}).click();
 await buyer.getByText('سُجّلت حالة الدعم.',{exact:true}).waitFor();
 await openOperatorSection(op,'دعم الطلبات');
+assert.equal(await op.getByRole('button',{name:'الحالات المفتوحة',exact:true}).getAttribute('aria-pressed'),'true');
 const caseRow=op.locator('.operator-case-row').filter({has:op.getByText(title,{exact:true})});
 await caseRow.getByText('طلب #'+order.id,{exact:true}).waitFor();
 await caseRow.getByRole('button',{name:'عرض التفاصيل',exact:true}).click();
