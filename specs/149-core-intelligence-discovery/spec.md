@@ -92,6 +92,11 @@ barcode prefilled. Search reads only published, saleable offers from Stores
 with explicit marketplace consent. Direct-only Stores remain accessible by
 their existing links. No cart or order is changed.
 
+Customers may compare the announced cost of a requested quantity against an
+optional budget in one selected currency. Offers with insufficient announced
+stock are identified. Delivery and discounts remain outside the comparison.
+The Store and checkout revalidate availability and price before commitment.
+
 ## Merchant current order counts
 
 The Merchant overview shows current pending, accepted and ready counts for

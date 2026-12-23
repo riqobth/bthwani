@@ -31,6 +31,17 @@ async function run(){
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
   const open=page.getByRole('button',{name:'فتح المتجر',exact:true}).first();
   await open.waitFor();
+  const quantity=page.getByLabel('الكمية للمقارنة',{exact:true});
+  await quantity.fill('٢');
+  await page.getByRole('button',{name:'YER',exact:true}).click();
+  const budget=page.getByLabel('ميزانية مقارنة الباركود',{exact:true});
+  await budget.fill('4');
+  await page.getByText('تتجاوز الميزانية',{exact:true}).waitFor();
+  await budget.fill('5');
+  await page.getByText('ضمن الميزانية',{exact:true}).waitFor();
+  await quantity.fill('11');
+  await page.getByText('الكمية المطلوبة تتجاوز المتاح المعلن.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('ضمن الميزانية',{exact:true}).count(),0);
   await open.click();
   const storeSearch=page.getByLabel('البحث في منتجات المتجر',{exact:true});
   await storeSearch.waitFor();
