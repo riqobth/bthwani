@@ -3100,8 +3100,15 @@ test('marketing validates store scope, consent and result periods',async()=>{
   fixture({from:'2026-12-20T00:00:00Z',until:'2026-12-27T00:00:00Z',days:7,rows:[]});
   assert.equal((await api.storeMarketingResults(browser,7,7)).days,7);
   await assert.rejects(api.storeMarketingResults(browser,7,30),rejected(503));
-  fixture([{id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10'}]);
+  const card={id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10',endsAt:'2026-12-27T00:00:00Z'};
+  fixture([card]);
   assert.equal((await api.featuredCampaigns())[0].code,'SAVE10');
+  for(const endsAt of [undefined,'invalid',null]){
+   fixture([{...card,endsAt}]);
+   await assert.rejects(api.featuredCampaigns(),rejected(503));
+  }
+  fixture([{...card,storeId:8}]);
+  await assert.rejects(api.publicStoreCampaigns(7),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 

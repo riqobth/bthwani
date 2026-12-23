@@ -407,6 +407,8 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "tests/journeys/marketing/live-browser.cjs"):
             self.assertIn("marketing-campaigns", select([path]))
         self.assertIn("marketing-campaigns", select(["apps/customer/src/features/discovery/usePublicCampaignFeed.ts"]))
+        self.assertIn("marketing-campaigns", select(["backend/database/migrations/00270_campaign_card_expiry.sql"]))
+        self.assertIn("marketing-campaigns", select(["backend/database/tests/campaign_card_expiry.sql"]))
 
     def test_financial_journeys_are_selected_by_their_actual_owners(self):
         for path, journey in (

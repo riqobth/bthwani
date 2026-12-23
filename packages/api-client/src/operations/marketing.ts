@@ -18,7 +18,8 @@ function operatorCampaign(v:unknown):OperatorMarketingCampaign {
 }
 function featured(v:unknown):FeaturedMarketingCampaign {
  if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||!v.storeName.length||
-  typeof v.title!=='string'||!v.title.length||typeof v.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(v.code))throw new ServiceError(503);
+  typeof v.title!=='string'||!v.title.length||typeof v.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(v.code)||
+  !validTime(v.endsAt)||Object.keys(v).length!==6)throw new ServiceError(503);
  return v as FeaturedMarketingCampaign;
 }
 function publicDetail(v:unknown):PublicCampaignDetail {

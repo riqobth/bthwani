@@ -3298,6 +3298,26 @@ try:
     from coupon_concurrency import verify
     verify(db,P,check)
    elif mode=='marketing-campaigns':
+    migration=(P/'database/migrations/00270_campaign_card_expiry.sql').read_text()
+    up,down=migration.split('-- +goose Down',1)
+    up=up.split('-- +goose Up',1)[1]
+    rollback_probe="""DO $$ BEGIN
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.featured_campaigns()'::regprocedure))=0;
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.public_store_campaigns(bigint)'::regprocedure))=0;
+     END $$;"""
+    forward_probe="""DO $$ BEGIN
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.featured_campaigns()'::regprocedure))>0;
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.public_store_campaigns(bigint)'::regprocedure))>0;
+     END $$;"""
+    result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+      input='BEGIN; SET LOCAL plpgsql.check_asserts=on;\n'+down+'\n'+rollback_probe+'\n'+up+'\n'+forward_probe+'\nROLLBACK;',
+      capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Campaign migration rollback diagnostic:',result.stderr,flush=True)
+    check('campaign card migration down and up preserve function definitions',result.returncode==0)
+    with (P/'database/tests/campaign_card_expiry.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Campaign SQL fixture:',result.stderr,flush=True)
+    check('campaign SQL preserves eligibility, effective expiry and permissions',result.returncode==0)
     stage='focused banner ordering SQL'
     with (P/'database/tests/banner_ordering.sql').open() as fixture:
      result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)

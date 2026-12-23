@@ -10,3 +10,7 @@ Marketplace and direct Store campaign cards refresh when the application
 returns to the foreground and at least every 30 seconds while active.
 Failed reads remove stale cards. Late responses cannot restore a previous
 Store's cards or an earlier application state.
+
+Cards carry the effective end of eligibility, the earlier of the campaign
+and coupon expiry. Remove a card at that boundary even while a new read
+is pending. Continue periodic checks for withdrawal and exhausted usage.

@@ -25,5 +25,17 @@ late responses from a previous lifecycle or Store cannot restore them.
 Chrome/API qualification passed 21 harness checks in 40.3 seconds, including
 foreground failure and recovery in both feeds and a delayed earlier response.
 Cleanup was verified. Live/fast and Customer Web export passed.
-Native lifecycle interaction remains unverified. The card projection has no expiry timestamp, so card refresh
-is bounded to 30 seconds. Expanded terms revalidate at their own expiry.
+Native lifecycle interaction remains unverified. At that checkpoint, card
+refresh was bounded to 30 seconds. Expanded terms revalidated at their expiry.
+
+The card projection now includes effective expiry. The shared feed removes
+expired cards before awaiting revalidation. Migration rollback and forward
+definitions, SQL eligibility, client validation and browser expiry are covered
+by the focused qualification.
+
+Chrome/API qualification passed 23 harness checks in 48.3 s. The isolated
+migration qualification passed 573 checks in 6 min 13.7 s, including forward
+migration, lock contention, interruption and retry. The focused SQL probe
+also exercised the down and up definitions in a rolled-back transaction.
+All three affected Web exports and live/fast checks passed. Native lifecycle
+interaction remains unverified.

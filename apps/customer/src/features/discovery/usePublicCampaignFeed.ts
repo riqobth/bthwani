@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 
 // A feed belongs to its reader. Never expose another Store's previous result.
-export function usePublicCampaignFeed<T>(read:()=>Promise<T[]>,refresh=0):T[]{
+export function usePublicCampaignFeed<T extends {endsAt:string}>(read:()=>Promise<T[]>,refresh=0):T[]{
  const [snapshot,setSnapshot]=useState<{read:typeof read;rows:T[]}>();
  useEffect(()=>{
   void refresh;
@@ -14,11 +14,21 @@ export function usePublicCampaignFeed<T>(read:()=>Promise<T[]>,refresh=0):T[]{
    cancelTimer();
    try{
     const rows=await read();
-    if(live&&active&&current===generation)setSnapshot({read,rows});
+    if(live&&active&&current===generation){
+     const now=Date.now();
+     const eligible=rows.filter(row=>Date.parse(row.endsAt)>now);
+     setSnapshot({read,rows:eligible});
+     const expiry=Math.min(...eligible.map(row=>Date.parse(row.endsAt)));
+     timer=setTimeout(()=>{
+      setSnapshot(previous=>previous?.read===read
+       ?{read,rows:previous.rows.filter(row=>Date.parse(row.endsAt)>Date.now())}:previous);
+      void reload();
+     },Math.min(30000,Math.max(1,expiry-now)));
+    }
    }catch{
     if(live&&active&&current===generation)setSnapshot(undefined);
    }finally{
-    if(live&&active&&current===generation)timer=setTimeout(()=>void reload(),30000);
+    if(live&&active&&current===generation&&timer===undefined)timer=setTimeout(()=>void reload(),30000);
    }
   }
   setSnapshot(undefined);

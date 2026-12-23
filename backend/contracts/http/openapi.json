@@ -55755,7 +55755,8 @@
           "storeId",
           "storeName",
           "title",
-          "code"
+          "code",
+          "endsAt"
         ],
         "properties": {
           "id": {
@@ -55779,6 +55780,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "code": {
             "type": "string",

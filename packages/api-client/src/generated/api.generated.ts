@@ -8099,6 +8099,8 @@ export interface components {
             storeId: number;
             storeName: string;
             title: string;
+            /** Format: date-time */
+            endsAt: string;
             code: string;
         };
         MarketingResultRow: {
