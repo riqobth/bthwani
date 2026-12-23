@@ -12,6 +12,7 @@ type Pending={requestId:string;body:string;audio?:OrderAudio;document?:OrderDocu
 // Keep uncertain commands across board refreshes without storing message text
 // on the device. A new authenticated session cannot access the old map.
 const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
+const draftsBySession=new WeakMap<Session,Map<string,string>>();
 const scopeIds=new WeakMap<object,number>();
 let nextScopeId=0;
 function scopeId(value:object){
@@ -33,7 +34,13 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
  const [open,setOpen]=useState(initialOpen);
  const pendingKey=[scopeId(client),storeId??'customer',orderId].join(':');
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
- const [draft,setDraft]=useState(()=>pending?.audio||pending?.document?'':pending?.body??'');
+ const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document?'':pending?.body??draftsBySession.get(session)?.get(pendingKey)??'');
+ const setDraft=useCallback((value:string)=>{
+  let drafts=draftsBySession.get(session);
+  if(!drafts){drafts=new Map();draftsBySession.set(session,drafts)}
+  if(value)drafts.set(pendingKey,value);else drafts.delete(pendingKey);
+  setDraftState(value);
+ },[session,pendingKey]);
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
  const [picking,setPicking]=useState(false);
@@ -47,7 +54,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
  const clearPrivateDraft=useCallback(()=>{
   accessEpoch.current++;
   setDraft('');setAudio(null);setDocument(null);remember(null);
- },[remember]);
+ },[remember,setDraft]);
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
  const writing=useRef(false);

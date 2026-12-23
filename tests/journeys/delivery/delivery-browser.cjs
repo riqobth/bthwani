@@ -239,6 +239,16 @@ async function verify() {
     const conversation=history.getByTestId(`customer-history-order-${currentId}`);
     await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
     await conversation.getByText('رد اختبار التاجر',{exact:true}).waitFor();
+    await conversation.getByLabel('نص الرسالة',{exact:true}).fill('مسودة خاصة بالطلب الجاري');
+    await filter('الطلبات السابقة',false).click();
+    const pastConversation=history.getByTestId(`customer-history-order-${pastId}`);
+    await pastConversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await pastConversation.getByTestId(`order-conversation-${pastId}`).waitFor();
+    assert.equal(await pastConversation.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    assert.equal(await pastConversation.getByText('مسودة خاصة بالطلب الجاري',{exact:true}).count(),0);
+    await filter('قيد التنفيذ',false).click();
+    await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    assert.equal(await conversation.getByLabel('نص الرسالة',{exact:true}).inputValue(),'مسودة خاصة بالطلب الجاري');
     await conversation.getByLabel('نص الرسالة',{exact:true}).fill('رسالة من التطبيق');
     const messagePath=`/orders/${currentId}/conversation/messages`;
     let attempts=0,originalCommand;
