@@ -619,12 +619,19 @@ async function main(){
    const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
   },{times:1});
   await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
-  await op.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
+  await categoryEditor.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
+  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).isDisabled(),true);
+  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).inputValue(),'حبوب');
   let retryCategoryRequest;
   await op.route('**/operator/catalogue/categories',async route=>{
    retryCategoryRequest=route.request().postDataJSON().requestId;await route.continue();
   },{times:1});
-  await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
+  try{
+   await categoryEditor.locator('button').filter({hasText:'إعادة الحفظ بالمرجع نفسه'}).click({timeout:8000});
+  }catch(e){
+   console.error('Category retry diagnostics',await op.getByRole('dialog').allTextContents(),await op.getByRole('dialog').getByRole('button').allTextContents(),await op.locator('[role=dialog]').evaluateAll(rows=>rows.map(x=>({title:x.getAttribute('aria-labelledby'),hidden:x.getAttribute('aria-hidden'),display:getComputedStyle(x).display}))));
+   throw e;
+  }
   try{await op.getByRole('row').filter({hasText:'حبوب'}).waitFor({timeout:8000})}
   catch(e){console.error('Category dialogs',await op.getByRole('dialog').allTextContents());throw e}
   assert.equal(retryCategoryRequest,categoryRequest);

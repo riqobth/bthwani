@@ -370,7 +370,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: qualified-postman
-          path: ${{ runner.temp }}/postman/bin/postman
+          path: ${{ runner.temp }}/postman.tgz
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -421,7 +421,16 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: qualified-postman
-          path: ${{ runner.temp }}/postman/bin
+          path: ${{ runner.temp }}/qualified-postman
+      - name: Verify and unpack complete Postman distribution
+        if: needs.scope.outputs.run_postman == 'true'
+        run: &unpack-postman |
+          archive="$RUNNER_TEMP/qualified-postman/postman.tgz"
+          test "$(openssl dgst -sha512 -binary "$archive" | base64 -w0)" = 'lLUpw5Z0DYYXWchjJtwdjUZJ9ALYCQkFg5NzzRZ8QmkUVMB8zNA39XRJTfFNIwp80XFNPoGDnC9+xtV0UHdo7w=='
+          mkdir -p "$RUNNER_TEMP/postman"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/postman" --strip-components=1
+          echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
+          test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
       - name: Exercise real disposable PostgreSQL, Kratos and core runtime
         env:
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
@@ -440,7 +449,6 @@ jobs:
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
           if [ "$RUN_POSTMAN" = true ]; then
-            chmod +x "$RUNNER_TEMP/postman/bin/postman"
             export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
             export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
           fi
@@ -508,7 +516,10 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: qualified-postman
-          path: ${{ runner.temp }}/postman/bin
+          path: ${{ runner.temp }}/qualified-postman
+      - name: Verify and unpack complete Postman distribution for shard
+        if: needs.scope.outputs.run_postman == 'true' || contains(matrix.shard.journeys, 'customer-order-qualification')
+        run: *unpack-postman
       - name: Exercise focused browser journey shard ${{ matrix.shard.index }}
         env:
           JOURNEY_CSV: ${{ matrix.shard.journeys }}
@@ -527,7 +538,6 @@ jobs:
           export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
           export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
           if [ "$RUN_POSTMAN" = true ] || [[ ",$JOURNEY_CSV," == *,customer-order-qualification,* ]]; then
-            chmod +x "$RUNNER_TEMP/postman/bin/postman"
             export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
             export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
           fi

@@ -57,10 +57,18 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
  }
  async function save(){
   if(lock.current||!editor)return;
-  let fields:Fields;
-  try{fields=await form.validateFields()}catch{return}
-  const body={...fieldsFrom(fields),active:editor==='new'?true:fields.active};
-  lock.current=true;setBusy(true);setError('');
+  lock.current=true;
+  let body:Fields;
+  // A lost creation response retains the already validated original intent.
+  // Do not revalidate or regenerate it from a disabled form during recovery.
+  if(editor==='new'&&pending.current){
+   body=pending.current;
+  }else{
+   let fields:Fields;
+   try{fields=await form.validateFields()}catch{lock.current=false;return}
+   body={...fieldsFrom(fields),active:editor==='new'?true:fields.active};
+  }
+  setBusy(true);setError('');
   try{
    if(editor==='new'){
     if(!pending.current){
@@ -131,7 +139,8 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
    footer={editor?<Space>
     <Button disabled={busy} onClick={()=>{setEditor(null);setUncertain(false);setError('')}}>إلغاء</Button>
     {editor!=='new'&&uncertain?<Button disabled={busy} onClick={()=>void recoverEdit()}>التحقق من التصنيف</Button>:null}
-    <Button type="primary" disabled={editor!=='new'&&uncertain} loading={busy} onClick={()=>void save()}>حفظ</Button>
+    <Button type="primary" disabled={editor!=='new'&&uncertain} loading={busy} onClick={()=>void save()}>
+     {editor==='new'&&uncertain&&pending.current?'إعادة الحفظ بالمرجع نفسه':'حفظ'}</Button>
    </Space>:<Space><Button disabled={busy} onClick={()=>void load()}>تحديث القائمة</Button>
     {pending.current?<Button disabled={busy} onClick={()=>edit('new')}>استعادة إنشاء غير مؤكد</Button>:
      <Button type="primary" disabled={busy} onClick={()=>edit('new')}>إضافة تصنيف</Button>}</Space>}>
