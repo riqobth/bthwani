@@ -79,6 +79,13 @@ async function verify() {
    await page.getByLabel('متجر العمولة').click();
    await page.getByText(`${commission.storeName} · #${commission.storeId}`,{exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
+   const commissionRoute=url=>url.pathname==='/operator/commissions';
+   await page.route(commissionRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
+   await page.getByText('تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.',{exact:true}).waitFor();
+   assert.equal(await page.getByText(/العمولة الحالية ·/).count(),0);
+   await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
+   await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
    await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    await openOperatorSection(page,'الرئيسية');
