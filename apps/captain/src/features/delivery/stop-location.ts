@@ -5,6 +5,12 @@ export function canRecoverLocation(personId:number|undefined,currentPersonId:num
   (personId===undefined?ids.includes(orderId):personId===currentPersonId);
 }
 
+// A board containing the same order does not establish the same account.
+// Stop collection when the session changes and require an explicit restart.
+export function canContinueLocation(savedToken:string|undefined,token:string|undefined,orderId:number,ids:number[]):boolean{
+ return !!savedToken&&savedToken===token&&ids.includes(orderId);
+}
+
 export async function startLocationCollection(operations:{
  persistStarting:()=>Promise<void>;
  startRemote:()=>Promise<void>;

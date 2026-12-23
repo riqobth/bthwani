@@ -113,3 +113,28 @@ test('unavailable secure storage stops native collection without discarding reco
  d.setFailRead(true);await assert.rejects(client.reconcileTracking([10],'a'));
  assert.equal(d.native(),false);assert.equal(d.storage.size,1);
 });
+test('a shared task ID cannot continue collection after an account switch',async()=>{
+ origins();const d=device(),client=d.load();
+ await client.startTracking(10,'a');
+ await client.reconcileTracking([10],'b');
+ assert.equal(d.native(),false);
+ assert.equal(d.sessions.size,0);
+ assert.equal(d.storage.size,0);
+ assert.ok(d.events.includes('clear:a'));
+ assert.ok(!d.events.includes('clear:b'));
+ await client.startTracking(10,'b');
+ assert.equal(d.native(),true);
+});
+test('a rotated or missing credential stops collection even with the same task',async()=>{
+ for(const token of ['a2',undefined]){
+  origins();const d=device(),client=d.load();
+  await client.startTracking(10,'a');
+  d.setOffline(true);
+  await client.reconcileTracking([10],token);
+  assert.equal(d.native(),false);
+  assert.ok([...d.storage.values()].some(v=>v.includes('"stopping"')));
+  d.setOffline(false);
+  await client.reconcileTracking([],'a2');
+  assert.equal(d.storage.size,0);
+ }
+});

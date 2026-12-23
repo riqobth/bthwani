@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
 import {nativeSessionFromToken,productClient,ServiceError} from '@bthwani/api-client';
-import {canRecoverLocation,startLocationCollection,stopLocationCollection} from './stop-location';
+import {canContinueLocation,canRecoverLocation,startLocationCollection,stopLocationCollection} from './stop-location';
 
 const task='bthwani-captain-live-location';
 const key='bthwani.captain.live-location.v1';
@@ -128,6 +128,12 @@ export function reconcileTracking(ids:number[],token?:string){return serial(asyn
  try{saved=await read();}catch{await quarantineSession();saved=null;}
  // Stop the device before any network recovery, even if authentication expired.
  if(saved&&saved.phase!=='active'){await stopNative();update(null);}
+ // A task ID can appear on another account's board after reassignment.
+ // Never keep collecting with the previous account's credential.
+ if(saved?.phase==='active'&&!canContinueLocation(saved.token,token,saved.orderId,ids)){
+  await stopInternal(saved.sessionId);
+  return;
+ }
  try{await recoverPending(ids,token);}catch{}
  if(!saved){await stopNative();update(null);return;}
  if(saved.phase==='stopping'&&token&&(saved.personId!==undefined||ids.includes(saved.orderId))){
