@@ -29,6 +29,7 @@ type OrderWorkspaceOptions = {
     session: Session,
     storeId: number,
   ) => Promise<void>;
+  onOrderChanged: () => void;
 };
 export function useMerchantOrders({
   client,
@@ -43,6 +44,7 @@ export function useMerchantOrders({
   clearStockDetail,
   explain,
   readOrderStock,
+  onOrderChanged,
 }: OrderWorkspaceOptions) {
   const [orders, setOrders] = useState<Order[] | null | "unavailable">(null);
   const [orderFilter, setOrderFilter] = useState<OrderPageFilter>("all");
@@ -360,6 +362,8 @@ export function useMerchantOrders({
           setError("لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.");
       }
     } finally {
+      // A lost response may still have changed the store-wide counts.
+      onOrderChanged();
       // A rejected order can release stock even when its response was lost.
       // Never retry the write or leave a previous quantity editable on read failure.
       if (input.action === "reject")

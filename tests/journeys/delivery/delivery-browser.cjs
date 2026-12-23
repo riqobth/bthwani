@@ -412,6 +412,14 @@ async function verify() {
    await row(active).waitFor();
    assert.equal(await row(newest).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   const activeCard=row(active).locator('..');
+   const summaryResponse=page.waitForResponse(r=>r.request().method()==='GET'&&
+    new URL(r.url()).pathname===`/stores/${storeId}/orders/summary`);
+   await activeCard.getByRole('button',{name:'قبول الطلب',exact:true}).click();
+   await activeCard.getByText(new RegExp(`طلب #${active} — مقبول`)).waitFor();
+   const summary=await (await summaryResponse).json();
+   assert.equal(summary.storeId,storeId);
+   assert.ok(summary.accepted>=1,'accepted order is reflected in the Store summary');
    console.log('PASS Merchant bounded order pages, active queue and unavailable read recovery');
    return;
   }

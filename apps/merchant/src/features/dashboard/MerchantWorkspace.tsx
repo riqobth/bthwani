@@ -214,9 +214,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   if(!isWeb)markLogout(value);
   setLocalLogout(value);
  }
+ const orderSummary=useStoreOrderSummary(client,session,selected?.id,!logoutPending);
  const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,setAvailability,
-  clearStockDetail:()=>setStockDetail(null),explain,readOrderStock
+  clearStockDetail:()=>setStockDetail(null),explain,readOrderStock,onOrderChanged:orderSummary.refresh
  });
  const {loadStock,stockHistory,stockLocations,stockCounts,stockReceiving,purchases,purchaseBatches,shipments,createSharedOffer,updateCatalogItem,refreshSharedCatalogue}=useMerchantCatalog({
   client,session,selected,busy,logoutPending,isWeb,nativeApi,nativeIdentity,setBusy,setError,setNotice,setItems,
@@ -478,7 +479,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
- const orderSummary=useStoreOrderSummary(client,session,selected?.id,orders,!logoutPending);
  const pendingOrderCount=orderSummary.summary?orderSummary.summary.pending+orderSummary.summary.accepted+orderSummary.summary.ready:0;
  return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
