@@ -3547,6 +3547,26 @@ try:
           call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}",alternate]),text=True,timeout=110,check=True)
     check('focused customer saved addresses browser journey',True)
+    home_id=int(sql("SELECT id FROM geography.customer_addresses WHERE person_id=1 AND label='المنزل الرئيسي'"))
+    bell_path=f'/me/addresses/{home_id}/arrival-bell'
+    check('address bell preferences survive address edits and remain private',
+          get(bell_path,a[1])==(200,{'mode':'vibrate','quietStartMinute':1320,'quietEndMinute':420,'revision':'1'})
+          and get(bell_path,b[1])[0]==404 and call(url,bell_path)[0]==401)
+    bell_body={'mode':'silent','quietStartMinute':None,'quietEndMinute':None,'revision':'1'}
+    check('stale and foreign bell updates are denied',
+          call(url,bell_path,'PUT',bell_body,token(b[1]))[0]==404 and
+          call(url,bell_path,'PUT',{**bell_body,'revision':'0'},token(a[1]))[0]==409)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     bell_results=list(pool.map(lambda mode:call(url,bell_path,'PUT',{**bell_body,'mode':mode},token(a[1])),['sound','silent']))
+    check('concurrent bell edits serialize without overwriting',
+          sorted(st for st,_ in bell_results)==[200,409] and get(bell_path,a[1])[1]['revision']=='2')
+    disposable=call(url,'/me/addresses','POST',{'label':'مؤقت','serviceAreaId':f_zone['id'],'address':'شارع مؤقت','recipientName':'اختبار','isDefault':False},token(a[1]))[1]
+    disposable_path=f"/me/addresses/{disposable['id']}/arrival-bell"
+    assert call(url,disposable_path,'PUT',{**bell_body,'revision':'0'},token(a[1]))[0]==200
+    check('deleting an address removes its bell preferences',
+          call(url,f"/me/addresses/{disposable['id']}?revision={disposable['revision']}",'DELETE',headers=token(a[1]))[0]==204 and
+          get(disposable_path,a[1])[0]==404 and
+          sql(f"SELECT count(*) FROM notifications.address_arrival_bells WHERE address_id={disposable['id']}")=='0')
     pinned_id=int(sql(f"SELECT id FROM commerce.orders WHERE customer_person_id=1 AND store_id={f_store_id} AND delivery_latitude=15.3 AND delivery_longitude=44.2 ORDER BY id DESC LIMIT 1"))
     # A disposable dispatch fixture isolates the board projection from payment
     # and dispatch setup. The browser above created the real order.

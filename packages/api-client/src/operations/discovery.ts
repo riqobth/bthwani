@@ -25,6 +25,7 @@ revisionPattern,
 validateCreateAddressInput,
 validateUpdateAddressInput,
 } from "../validation/geography";
+import { parseAddressBell } from "../validation/address-bell";
 import { storeId,trimmedText } from "../validation/primitives";
 import { parseActiveServiceArea,parsePublished } from "../validation/stores";
 export function discoveryOperations(context: ClientContext) {
@@ -44,6 +45,23 @@ export function discoveryOperations(context: ClientContext) {
     return offers;
   }
   return {
+    customerAddressBell:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/me/addresses/{id}/arrival-bell',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseAddressBell(r.data,503);
+    }),
+    updateCustomerAddressBell:(s:Session,id:number,body:import('../contracts').AddressArrivalBell)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const valid=parseAddressBell(body,400);
+      if(BigInt(valid.revision)>=9223372036854775807n)throw new ServiceError(400);
+      const r=await api.PUT('/me/addresses/{id}/arrival-bell',{signal,headers:writeHeaders(s),params:{path:{id}},body:valid});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseAddressBell(r.data,503);
+      if(saved.revision!==String(BigInt(valid.revision)+1n)||saved.mode!==valid.mode||
+       saved.quietStartMinute!==valid.quietStartMinute||saved.quietEndMinute!==valid.quietEndMinute)throw new ServiceError(503);
+      return saved;
+    }),
     storeRating: (id:number) => bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/public/stores/{id}/rating',{signal,params:{path:{id}}});

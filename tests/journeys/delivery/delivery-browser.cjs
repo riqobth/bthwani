@@ -829,6 +829,22 @@ async function verify() {
    assert.equal(homeAddress.longitude,44.1234567);
    const homeCard=panel.getByTestId('saved-address-'+homeAddress.id);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByRole('button',{name:'حفظ تفضيلات الجرس',exact:true}).waitFor();
+   await homeCard.getByRole('button',{name:'اهتزاز',exact:true}).click();
+   await homeCard.getByRole('button',{name:'تفعيل ساعات الهدوء',exact:true}).click();
+   await homeCard.getByLabel('بداية الهدوء').fill('٢٢:٠٠');
+   await homeCard.getByLabel('نهاية الهدوء').fill('٠٧:٠٠');
+   const bellWrite=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+homeAddress.id+'/arrival-bell'&&r.request().method()==='PUT');
+   await homeCard.getByRole('button',{name:'حفظ تفضيلات الجرس',exact:true}).click();
+   const bellResponse=await bellWrite;
+   assert.equal(bellResponse.status(),200);
+   assert.deepEqual(await bellResponse.json(),{mode:'vibrate',quietStartMinute:1320,quietEndMinute:420,revision:'1'});
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByLabel('بداية الهدوء').waitFor();
+   assert.equal(await homeCard.getByLabel('بداية الهدوء').inputValue(),'22:00');
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
 
    await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();
    await form.waitFor();

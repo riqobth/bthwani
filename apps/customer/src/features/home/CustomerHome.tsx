@@ -163,6 +163,9 @@ export default function Customer() {
               </Stack>:null}
               {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'?<AddressesPanel
+                key={reader.scope??'unlinked'}
+                client={reader.scope?reader.client:undefined}
+                session={reader.scope?reader.session:undefined}
                 addresses={addresses}
                 addressesReady={addressesReady}
                 serviceAreas={serviceAreas}

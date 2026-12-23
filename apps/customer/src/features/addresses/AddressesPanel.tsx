@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { parseCoordinatePairInput, validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
+import { AddressBellPanel } from './AddressBellPanel';
+import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type {Session} from '@bthwani/api-client';
 import { LocationPinPicker } from './LocationPinPicker';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props = {
+ client?:Client;
+ session?:Session;
  addresses: CustomerAddress[];
  addressesReady: boolean;
  serviceAreas: ActiveServiceArea[];
@@ -14,7 +19,7 @@ type Props = {
  commit: Commit;
 };
 
-export function AddressesPanel({ addresses, addressesReady, serviceAreas, serviceAreasReady, busy, commit }: Props) {
+export function AddressesPanel({ client,session,addresses, addressesReady, serviceAreas, serviceAreasReady, busy, commit }: Props) {
  const [editor, setEditor] = useState<{kind:'new'}|{kind:'edit'; id:number; revision:string}>();
  const editing = editor?.kind === 'edit' ? editor : undefined;
  const adding = editor?.kind === 'new';
@@ -220,6 +225,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
         </Button>
        </Row>
        {editing?.id === item.id ? form : null}
+       {client&&session&&!editor?<AddressBellPanel client={client} session={session} id={item.id}/>:null}
       </Card>
      ))}
     </Stack>

@@ -58,6 +58,22 @@ func (q *Queries) ClaimAndroid(ctx context.Context, lease pgtype.UUID) ([]ClaimA
 	return items, nil
 }
 
+const customerAddressBell = `-- name: CustomerAddressBell :one
+SELECT notifications.customer_address_bell($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type CustomerAddressBellParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) CustomerAddressBell(ctx context.Context, arg CustomerAddressBellParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerAddressBell, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const finishAndroid = `-- name: FinishAndroid :exec
 SELECT notifications.finish_android($1::bigint,$2::uuid,$3::text,$4::text)
 `
@@ -117,4 +133,32 @@ func (q *Queries) RemoveAndroid(ctx context.Context, arg RemoveAndroidParams) (i
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const setCustomerAddressBell = `-- name: SetCustomerAddressBell :one
+SELECT notifications.set_customer_address_bell($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::integer,$6::integer)::jsonb AS result
+`
+
+type SetCustomerAddressBellParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	Mode       string
+	QuietStart pgtype.Int4
+	QuietEnd   pgtype.Int4
+}
+
+func (q *Queries) SetCustomerAddressBell(ctx context.Context, arg SetCustomerAddressBellParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setCustomerAddressBell,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Mode,
+		arg.QuietStart,
+		arg.QuietEnd,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

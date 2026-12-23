@@ -5067,6 +5067,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/addresses/{id}/arrival-bell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerAddressBell"];
+        put: operations["UpdateCustomerAddressBell"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8896,6 +8912,14 @@ export interface components {
             stores: components["schemas"]["BasketComparisonStore"][];
             /** Format: int64 */
             nextAfter: number | null;
+        };
+        /** @description Quiet hours are minutes after midnight in Asia/Aden. Both null disables quiet hours. */
+        AddressArrivalBell: {
+            /** @enum {string} */
+            mode: "sound" | "vibrate" | "silent";
+            quietStartMinute: number | null;
+            quietEndMinute: number | null;
+            revision: string;
         };
     };
     responses: never;
@@ -35384,6 +35408,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetCustomerAddressBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current address arrival bell preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressArrivalBell"];
+                };
+            };
+        };
+    };
+    UpdateCustomerAddressBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressArrivalBell"];
+            };
+        };
+        responses: {
+            /** @description Current address arrival bell preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressArrivalBell"];
+                };
             };
         };
     };

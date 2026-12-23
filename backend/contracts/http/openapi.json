@@ -44029,6 +44029,74 @@
           }
         }
       }
+    },
+    "/me/addresses/{id}/arrival-bell": {
+      "get": {
+        "operationId": "GetCustomerAddressBell",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current address arrival bell preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressArrivalBell"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "UpdateCustomerAddressBell",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressArrivalBell"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current address arrival bell preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressArrivalBell"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -58930,6 +58998,43 @@
             "nullable": true
           }
         }
+      },
+      "AddressArrivalBell": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "quietStartMinute",
+          "quietEndMinute",
+          "revision"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sound",
+              "vibrate",
+              "silent"
+            ]
+          },
+          "quietStartMinute": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "quietEndMinute": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          }
+        },
+        "description": "Quiet hours are minutes after midnight in Asia/Aden. Both null disables quiet hours."
       }
     },
     "securitySchemes": {
