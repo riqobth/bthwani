@@ -44313,6 +44313,10 @@
           "weeklyHours"
         ],
         "properties": {
+          "indexable": {
+            "type": "boolean",
+            "description": "Whether the published Store is eligible for search indexing under its marketplace visibility choice. Present on direct detail reads."
+          },
           "id": {
             "type": "integer",
             "format": "int64",

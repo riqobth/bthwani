@@ -151,8 +151,9 @@ const getPublishedStore = `-- name: GetPublishedStore :one
 SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
 CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
- ELSE '' END::text AS next_opening_at
-FROM merchants.direct_stores WHERE id = $1
+ ELSE '' END::text AS next_opening_at,
+EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+FROM merchants.direct_stores direct WHERE direct.id = $1
 `
 
 type GetPublishedStoreParams struct {
@@ -178,6 +179,7 @@ type GetPublishedStoreRow struct {
 	StoreDeliveryEnabled    bool
 	PlatformDeliveryEnabled bool
 	NextOpeningAt           string
+	Indexable               bool
 }
 
 func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
@@ -201,6 +203,7 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.StoreDeliveryEnabled,
 		&i.PlatformDeliveryEnabled,
 		&i.NextOpeningAt,
+		&i.Indexable,
 	)
 	return i, err
 }

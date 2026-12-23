@@ -200,6 +200,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
+		Indexable:               &v.Indexable,
 		NextOpeningAt:           nextOpening,
 		PickupLocations:         pickups,
 		Id:                      v.ID,

@@ -30,6 +30,7 @@ BEGIN
  item:=(catalog.create_shared_catalogue_offer(owner,store,variant,'89920000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
  ASSERT (catalog.public_gtin_catalogue(store,'00000000000017',true)->0->>'id')::bigint=item;
  ASSERT EXISTS(SELECT FROM merchants.published_stores WHERE id=store);
+ ASSERT EXISTS(SELECT FROM merchants.direct_stores d WHERE d.id=store AND EXISTS(SELECT FROM merchants.published_stores m WHERE m.id=d.id));
  banner:=(content.operator_create_banner('متجر','','زيارة','store:'||store,'accent','published',1)->>'id')::bigint;
  general:=(content.operator_create_banner('تصفح','','تصفح','browse','accent','published',2)->>'id')::bigint;
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
@@ -56,6 +57,7 @@ BEGIN
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(promotions.public_store_campaigns(store)) c WHERE (c->>'id')::bigint=campaign);
  ASSERT (promotions.validate_store_coupon(store,'VISIBILITY10',1000,'YER')->>'valid')::boolean;
  ASSERT EXISTS(SELECT FROM merchants.direct_stores WHERE id=store);
+ ASSERT EXISTS(SELECT FROM merchants.direct_stores d WHERE d.id=store AND NOT EXISTS(SELECT FROM merchants.published_stores m WHERE m.id=d.id));
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
  ASSERT (catalog.public_catalogue_page(store,0)->0->>'id')::bigint=item;
  ASSERT catalog.public_catalogue_page(store,0)->0=catalog.public_gtin_catalogue(store,'00000000000017',true)->0;

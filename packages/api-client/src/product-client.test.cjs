@@ -1201,6 +1201,12 @@ test('store operating availability and published store eligibility enforce contr
   let detail=scheduled;
   global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  for(const indexable of [true,false]){
+   detail={...scheduled,indexable};
+   assert.equal((await client('browser').shop(7)).store.indexable,indexable);
+  }
+  detail={...scheduled,indexable:'true'};
+  await assert.rejects(client('browser').shop(7),rejected(503));
   for(const invalid of [
    {...scheduled,nextOpeningAt:'2030-02-30T06:00:00Z'},
    {...scheduled,nextOpeningAt:'2030-01-06T06:00:00'},

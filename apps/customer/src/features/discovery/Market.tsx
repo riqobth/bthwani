@@ -1,3 +1,4 @@
+import {StoreMetadata} from './StoreMetadata';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
 import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
@@ -354,6 +355,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
 
 
  return <Stack gap="lg">
+  {shop!==undefined?<StoreMetadata store={data&&typeof data==='object'&&!Array.isArray(data)?data.store:undefined}/>:null}
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">

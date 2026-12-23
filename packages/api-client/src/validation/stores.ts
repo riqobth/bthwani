@@ -146,8 +146,9 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
  const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+(hasStoreDel?2:0)||!storeId(value.id)||
-  typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
+ const hasIndexable=Object.hasOwn(value,'indexable');
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+(hasStoreDel?2:0)||!storeId(value.id)||
+  (hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
  if(hasNextOpening&&(!value.acceptingOrders||!value.scheduleEnabled||value.openNow||
@@ -169,6 +170,7 @@ export function parsePublished(value:unknown):PublishedStore{
   storeDeliveryEnabled:hasStoreDel?value.storeDeliveryEnabled as boolean:true,
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
+  ...(hasIndexable?{indexable:value.indexable as boolean}:{}),
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }

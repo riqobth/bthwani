@@ -5275,6 +5275,8 @@ export interface components {
             note: string;
         };
         PublishedStore: {
+            /** @description Whether the published Store is eligible for search indexing under its marketplace visibility choice. Present on direct detail reads. */
+            indexable?: boolean;
             /** Format: int64 */
             id: number;
             name: string;

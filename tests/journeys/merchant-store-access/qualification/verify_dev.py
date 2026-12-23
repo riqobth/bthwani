@@ -922,14 +922,17 @@ try:
     initial=get(endpoint,a[1])
     check('historical and new consent start unknown',initial[0]==200 and initial[1]['allowed'] is None)
     check('unconsented store is direct only',get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('direct only store is not indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
     command={'allowed':True,'revision':initial[1]['revision']}
     check('consent is scoped to owner',get(endpoint,b[1])[0]==404 and call(url,endpoint,'PUT',command,token(b[1]))[0]==404)
     status,allowed=call(url,endpoint,'PUT',command,token(a[1]))
     check('owner consent publishes discovery',status==200 and allowed['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    check('consented store is indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
     check('lost response replay is idempotent',call(url,endpoint,'PUT',command,token(a[1]))==(200,allowed))
     revoke={'allowed':False,'revision':allowed['revision']}
     status,revoked=call(url,endpoint,'PUT',revoke,token(a[1]))
     check('withdrawal preserves direct store and removes discovery',status==200 and not revoked['allowed'] and get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('withdrawn store is not indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
     check('stale opposite intent rejected',call(url,endpoint,'PUT',command,token(a[1]))[0]==409)
     check('separate direct-only publication is rejected',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish_direct','revision':'3','note':''},token(c[1]))[0]==400)
     status,again=call(url,endpoint,'PUT',{'allowed':True,'revision':revoked['revision']},token(a[1]))

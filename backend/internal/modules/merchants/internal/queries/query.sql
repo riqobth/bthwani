@@ -43,8 +43,9 @@ FROM merchants.published_stores ORDER BY id;
 SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
 CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
- ELSE '' END::text AS next_opening_at
-FROM merchants.direct_stores WHERE id = $1;
+ ELSE '' END::text AS next_opening_at,
+EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+FROM merchants.direct_stores direct WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
