@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Modal,ScrollView} from 'react-native';
+import {AppState,Modal,ScrollView} from 'react-native';
 import {router} from 'expo-router';
 import {formatMoney,type Offer,type Order,type productClient} from '@bthwani/api-client';
 import {orderPackLabel} from '@bthwani/experience';
@@ -34,21 +34,30 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  const [message,setMessage]=useState('');
  const [applied,setApplied]=useState(false);
  const generation=useRef(0);
+ const active=useRef(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const verified=useRef(false);
  const {sync}=book;
  useEffect(()=>{sync(scope,true)},[scope,sync]);
  const load=useCallback(async()=>{
+  if(!active.current)return;
   const n=++generation.current;
-  setLoading(true);setFailed(false);
+  verified.current=false;
+  setLoading(true);setFailed(false);setComplete(false);setOffers([]);
   try{
    const next=await client.catalogueLookup(snapshot.storeId,snapshot.items.map(line=>line.itemId));
    if(n!==generation.current)return;
-   setOffers(next);setComplete(true);
+   verified.current=true;setOffers(next);setComplete(true);
   }catch{if(n===generation.current)setFailed(true)}
   finally{if(n===generation.current)setLoading(false)}
  },[client,snapshot]);
  useEffect(()=>{
-  void load();
-  return ()=>{generation.current++};
+  const sub=AppState.addEventListener('change',state=>{
+   active.current=state==='active';generation.current++;verified.current=false;
+   setComplete(false);setOffers([]);setLoading(false);setFailed(false);
+   if(active.current)void load();
+  });
+  if(active.current)void load();
+  return ()=>{generation.current++;verified.current=false;sub.remove()};
  },[load]);
  const rows=reorderRows(snapshot,offers);
  const ready=book.drafts.owner===scope;
@@ -59,7 +68,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  const merged=complete&&ready?mergeReorder(cart,rows,selected,quantities):null;
  function toggle(id:number){setExcluded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});setMessage('')}
  function confirm(){
-  if(!merged||busy)return;
+  if(!merged||busy||!active.current||!verified.current)return;
   const expected=JSON.stringify(cart);
   let applied=false;
   const saved=book.edit(scope,snapshot.storeId,current=>{
@@ -78,6 +87,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   <ScrollView contentContainerStyle={{padding:20,gap:16}}><Stack gap="md">
    <SectionTitle>مراجعة إعادة الطلب {snapshot.id}</SectionTitle>
    <Body color="muted">نقارن الطلب السابق بمنتجات المتجر الحالية. تضيف المراجعة الأصناف المحددة إلى سلتك فقط بعد التأكيد.</Body>
+   <Button variant="secondary" disabled={busy||loading} onPress={()=>void load()}>تحديث توفر المنتجات</Button>
    {!complete?<>
     <Body role="status">{loading?'جارٍ قراءة المنتجات الحالية…':failed?'تعذر تحديث منتجات المتجر.':'بانتظار قراءة المنتجات الحالية.'}</Body>
     {!loading?<Button onPress={()=>void load()}>إعادة المحاولة</Button>:null}

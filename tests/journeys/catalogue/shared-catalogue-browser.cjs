@@ -221,7 +221,58 @@ async function main(){
   customer.off('request',recordLookup);
   assert.equal(lookupRequests.length,1);
   assert.equal(lookupRequests[0].searchParams.get('itemIds'),String(itemId));
+  const refreshReview=customer.getByRole('button',{name:'تحديث توفر المنتجات',exact:true});
+  const confirmReview=customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+  const lookupRoute=url=>url.pathname==='/public/stores/'+storeId+'/items'&&url.searchParams.has('itemIds');
+  await customer.route(lookupRoute,route=>route.fulfill({status:503,body:'unavailable'}));
+  await refreshReview.click();
+  await customer.getByText('تعذر تحديث منتجات المتجر.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isDisabled(),true);
+  await customer.unroute(lookupRoute);
+  const reducedPack=await reduced.json();
+  const updateStock=async(revision,stockQty)=>{
+   const response=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+    revision,title:currentPack.title,unit:currentPack.unit,priceMinor:currentPack.priceMinor,
+    currency:currentPack.currency,stockQty,available:currentPack.available}});
+   assert.equal(response.status(),200);
+   return response.json();
+  };
+  const emptyPack=await updateStock(reducedPack.revision,0);
+  await refreshReview.click();
+  await customer.getByText('الصنف غير متاح حاليًا.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isDisabled(),true);
+  const availablePack=await updateStock(emptyPack.revision,1);
+  await refreshReview.click();
   await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
+  let releaseDelayed,startedDelayed;
+  const started=new Promise(resolve=>{startedDelayed=resolve});
+  const release=new Promise(resolve=>{releaseDelayed=resolve});
+  let firstLookup=true;
+  const delayedHandler=async route=>{
+   if(!firstLookup){await route.continue();return}
+   firstLookup=false;startedDelayed();await release;
+   await route.fulfill({status:503,body:'old response'});
+  };
+  await customer.route(lookupRoute,delayedHandler);
+  await refreshReview.click();
+  await started;
+  await customer.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+   document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await confirmReview.waitFor({state:'hidden'});
+  const staleResponse=customer.waitForResponse(response=>lookupRoute(new URL(response.url()))&&response.status()===503);
+  releaseDelayed();
+  await staleResponse;
+  await customer.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+   document.dispatchEvent(new Event('visibilitychange'));
+   delete document.visibilityState;
+  });
+  await customer.unroute(lookupRoute,delayedHandler);
+  await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isEnabled(),true);
   const quantity=customer.getByLabel('كمية الإضافة · '+currentPack.title,{exact:true});
   assert.equal(await quantity.inputValue(),'1');
   await quantity.fill('2');
@@ -237,10 +288,9 @@ async function main(){
   await customer.getByText('لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.',{exact:true}).waitFor();
   assert.equal(await customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true}).isDisabled(),true);
   await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
-  const reducedPack=await reduced.json();
   const restored=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
-   revision:reducedPack.revision,title:reducedPack.title,unit:reducedPack.unit,priceMinor:reducedPack.priceMinor,
-   currency:reducedPack.currency,stockQty:currentPack.stockQty,available:reducedPack.available}});
+   revision:availablePack.revision,title:availablePack.title,unit:availablePack.unit,priceMinor:availablePack.priceMinor,
+   currency:availablePack.currency,stockQty:currentPack.stockQty,available:availablePack.available}});
   assert.equal(restored.status(),200);
   await customer.goto(url+'/?cart=1');
   const basketReads=[];

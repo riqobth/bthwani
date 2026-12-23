@@ -49,3 +49,17 @@ the available stock already in the cart and verified confirmation was disabled.
 The first browser run stopped on a stale Operator bundle. Rebuilding the Web
 targets resolved it. Owned test resources were removed. Native UI remains
 unverified.
+
+An open review now discards stale offers on background and refreshes on
+foreground or explicit request. Failed reads disable confirmation until a
+successful retry. Selection and entered quantities remain available for review.
+The browser qualification exercises failed refresh and real stock withdrawal
+and restoration while the review remains open.
+
+Chrome qualification passed 11 checks in approximately 74 seconds, including
+failed refresh, stock withdrawal and restoration, background dismissal and
+reopening after a delayed response. Live/fast checks and affected Web exports
+passed. The board normally unmounts on background, so reopening starts a new
+review. The review also fences in-flight reads during batched lifecycle events.
+Two runs stopped later in an unrelated Operator category retry; a subsequent
+complete run passed. Physical native behavior remains unverified.
