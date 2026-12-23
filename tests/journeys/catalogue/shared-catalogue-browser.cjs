@@ -235,6 +235,19 @@ async function main(){
    revision:reducedPack.revision,title:reducedPack.title,unit:reducedPack.unit,priceMinor:reducedPack.priceMinor,
    currency:reducedPack.currency,stockQty:currentPack.stockQty,available:reducedPack.available}});
   assert.equal(restored.status(),200);
+  await customer.goto(url+'/?cart=1');
+  const basketReads=[];
+  const recordBasket=request=>{
+   const address=new URL(request.url());
+   if(address.pathname==='/public/stores/'+storeId+'/items')basketReads.push(address);
+  };
+  customer.on('request',recordBasket);
+  await customer.getByRole('button',{name:'مراجعة سلال المتاجر',exact:true}).click();
+  await customer.getByTestId('basket-review-'+storeId).getByText(/مجموع أصناف المتجر/).waitFor();
+  customer.off('request',recordBasket);
+  assert.ok(basketReads.length>=1);
+  assert.ok(basketReads.every(address=>address.searchParams.get('itemIds')===String(itemId)),
+   'basket review must only request its own offer IDs');
   console.log('PASS typed pack snapshot is read by Customer, Merchant and Operator with legacy compatibility');
   await customer.goto(url+'/store/'+storeId);
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();

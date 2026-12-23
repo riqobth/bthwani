@@ -12,15 +12,16 @@ type Read=Awaited<ReturnType<Shop>>|'unavailable'|'not-found';
 
 function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;busy:boolean;onOpen:(id:number)=>void}){
  const [attempt,setAttempt]=useState(0);
- const [read,setRead]=useState<{shop:Shop;attempt:number;result:Read}>();
- const result=read?.shop===shop&&read.attempt===attempt?read.result:undefined;
+ const idsKey=Object.keys(cart).map(Number).sort((a,b)=>a-b).join(',');
+ const [read,setRead]=useState<{shop:Shop;attempt:number;idsKey:string;result:Read}>();
+ const result=read?.shop===shop&&read.attempt===attempt&&read.idsKey===idsKey?read.result:undefined;
  useEffect(()=>{
   if(busy)return;
   let active=true;
-  const report=(result:Read)=>{if(active)setRead({shop,attempt,result})};
-  void shop(id).then(report,error=>report(error instanceof ServiceError&&error.status===404?'not-found':'unavailable'));
+  const report=(result:Read)=>{if(active)setRead({shop,attempt,idsKey,result})};
+  void shop(id,true,idsKey.split(',').map(Number)).then(report,error=>report(error instanceof ServiceError&&error.status===404?'not-found':'unavailable'));
   return ()=>{active=false};
- },[id,shop,attempt,busy]);
+ },[id,shop,attempt,busy,idsKey]);
  const review=result&&typeof result==='object'?inspectBasket(result.store,result.offers,cart):undefined;
  return <Card testID={`basket-review-${id}`} gap="sm" padding="lg">
   <ItemTitle>{result&&typeof result==='object'?result.store.name:`المتجر رقم ${id}`}</ItemTitle>

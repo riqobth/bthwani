@@ -1201,6 +1201,16 @@ test('store operating availability and published store eligibility enforce contr
   let detail=scheduled;
   global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  const seen=[],offer={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  global.fetch=async request=>{
+   const url=new URL(request.url);seen.push(url);
+   return Response.json(url.pathname.endsWith('/items')?[offer]:detail);
+  };
+  assert.deepEqual((await client('browser').shop(7,true,[11,14])).offers,[offer]);
+  assert.equal(seen.find(url=>url.pathname.endsWith('/items')).searchParams.get('itemIds'),'11,14');
+  await assert.rejects(client('browser').shop(7,true,[14]),rejected(503));
+  await assert.rejects(client('browser').shop(7,true,[]),rejected(400));
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   for(const indexable of [true,false]){
    detail={...scheduled,indexable};
    assert.equal((await client('browser').shop(7)).store.indexable,indexable);

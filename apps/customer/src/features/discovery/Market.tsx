@@ -171,24 +171,41 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const offers=[...(detail?.offers??[]),...extras.filter(item=>!detail?.offers.some(row=>row.id===item.id))];
  const review=reviewCart(cart,offers);
  const allFlight=useRef<{api:Client;shop:string;refresh:number;promise:Promise<boolean>}|undefined>(undefined);
- const [allError,setAllError]=useState<{api:Client;shop:string;refresh:number}>();
  const requestAll=useCallback(()=>{
   if(!shop)return Promise.resolve(false);
   const current=allFlight.current;
   if(current?.api===api&&current.shop===shop&&current.refresh===refresh)return current.promise;
-  setAllError(undefined);
   const promise=api.shop(Number(shop)).then(result=>{
    setRead(value=>value?.api===api&&value.shop===shop&&value.refresh===refresh?
     {...value,data:{...result,complete:true}}:value);
    return true;
-  },()=>{
-   setAllError({api,shop,refresh});return false;
-  }).finally(()=>{if(allFlight.current?.promise===promise)allFlight.current=undefined});
+  },()=>false).finally(()=>{if(allFlight.current?.promise===promise)allFlight.current=undefined});
   allFlight.current={api,shop,refresh,promise};return promise;
  },[api,shop,refresh]);
- const missingCart=!!detail&&!detail.complete&&Object.values(cart).some(line=>!offers.some(item=>item.id===line.itemId));
- const failedAll=allError?.api===api&&allError.shop===shop&&allError.refresh===refresh;
- useEffect(()=>{if(missingCart&&!failedAll)void requestAll()},[missingCart,failedAll,requestAll]);
+ const lookupKey=detail&&!detail.complete?Object.values(cart)
+  .map(line=>line.itemId).filter(id=>!detail.offers.some(item=>item.id===id)).sort((a,b)=>a-b).join(','):'';
+ const [lookupAttempt,setLookupAttempt]=useState(0);
+ const [lookup,setLookup]=useState<{api:Client;shop:string;refresh:number;key:string;attempt:number;ok:boolean}>();
+ const lookupResult=lookup?.api===api&&lookup.shop===shop&&lookup.refresh===refresh&&lookup.key===lookupKey&&lookup.attempt===lookupAttempt?lookup:undefined;
+ const missingCart=!!lookupKey&&!lookupResult?.ok;
+ const failedLookup=!!lookupResult&&!lookupResult.ok;
+ useEffect(()=>{
+  if(!shop||!lookupKey)return;
+  let active=true;
+  setLookup(undefined);
+  const ids=lookupKey.split(',').map(Number);
+  const batches=Array.from({length:Math.ceil(ids.length/50)},(_,i)=>ids.slice(i*50,i*50+50));
+  void Promise.all(batches.map(batch=>api.catalogueLookup(Number(shop),batch))).then(groups=>{
+   if(!active)return;
+   const wanted=new Set(ids),rows=groups.flat();
+   setExtra(previous=>{
+    const old=previous?.api===api&&previous.shop===shop&&previous.refresh===refresh?previous.offers:[];
+    return {api,shop,refresh,offers:[...old.filter(item=>!wanted.has(item.id)),...rows]};
+   });
+   setLookup({api,shop,refresh,key:lookupKey,attempt:lookupAttempt,ok:true});
+  },()=>{if(active)setLookup({api,shop,refresh,key:lookupKey,attempt:lookupAttempt,ok:false})});
+  return ()=>{active=false};
+ },[api,shop,refresh,lookupKey,lookupAttempt]);
  function remember(item:Offer){
   if(!shop||item.storeId!==Number(shop))return;
   setRead(value=>{
@@ -382,7 +399,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
-    {missingCart&&failedAll?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>void requestAll()}>إعادة تحديث السلة</Button></Stack>:null}
+    {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
     <StoreExperience api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart} locked={!draftReady||!canCheckout||missingCart} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{

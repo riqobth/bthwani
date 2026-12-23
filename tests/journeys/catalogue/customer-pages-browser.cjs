@@ -49,10 +49,12 @@ async function run(){
   await last.getByText('في السلة',{exact:true}).waitFor();
   const restored=page.waitForResponse(r=>{
    const url=new URL(r.url());
-   return url.pathname===`/public/stores/${storeId}/items`&&!url.searchParams.has('afterId')&&!url.searchParams.has('q');
+   return url.pathname===`/public/stores/${storeId}/items`&&url.searchParams.get('itemIds')===String(lastId);
   });
   await coverage.checkpoint(page);await page.reload();
-  assert.equal((await restored).status(),200);
+  const lookup=await restored;
+  assert.equal(lookup.status(),200);
+  assert.equal((await lookup.json())[0].id,lastId);
   await page.getByRole('button',{name:'ترتيب المنتجات',exact:true}).click();
   await page.getByRole('button',{name:'الأقل سعرًا لكل عملة',exact:true}).click();
   await last.waitFor();

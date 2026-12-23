@@ -327,7 +327,14 @@ try:
    if result<0:return 409,None
    status,items=get(f'/stores/{sid}/items',session)
    return (200,next(item for item in items if item['id']==result)) if status==200 else (status,None)
-  def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
+  def store_projection(path,t=None):
+   status,value=get(path+'?includeServiceAreas=true',t)
+   # Store detail includes the detail-only indexing flag. Compare the shared
+   # public fields here and verify the flag independently at its owner.
+   if status==200 and path.startswith('/public/stores/') and isinstance(value,dict):
+    assert isinstance(value.get('indexable'),bool)
+    value={k:v for k,v in value.items() if k!='indexable'}
+   return status,value
   def alternate_address_area(city,store_id,operator,merchant):
    status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
    check('second service area available for address qualification',status==200)
@@ -3565,6 +3572,7 @@ try:
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
   expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
+  check('consented Store detail is indexable',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is True)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
   boundary_results=sql(f"""BEGIN;
     UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};

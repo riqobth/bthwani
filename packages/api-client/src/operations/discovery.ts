@@ -4,6 +4,7 @@ CreateCityInput,
 CreateCustomerAddressInput,
 CreateServiceAreaInput,
 CustomerAddress,
+Offer,
 ServiceArea,
 Session,
 UpdateCityInput,
@@ -27,6 +28,20 @@ import { storeId,trimmedText } from "../validation/primitives";
 import { parseActiveServiceArea,parsePublished } from "../validation/stores";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
+  function validLookup(id:number,ids:readonly number[]){
+    return storeId(id)&&ids.length>0&&ids.length<=50&&ids.every(value=>storeId(value))&&new Set(ids).size===ids.length;
+  }
+  async function readLookup(id:number,ids:readonly number[],signal:AbortSignal){
+    if(!validLookup(id,ids))throw new ServiceError(400);
+    const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
+      query:{includePickupStock:true,itemIds:ids.join(',')}}});
+    if(!r.response.ok)throw new ServiceError(r.response.status);
+    if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
+    const offers=r.data.map(parseOffer),wanted=new Set(ids);
+    if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
+      throw new ServiceError(503);
+    return offers;
+  }
   return {
     storeRating: (id:number) => bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
@@ -102,21 +117,10 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
       return offers;
     }),
-    catalogueLookup: (id:number,ids:readonly number[]) => bounded(async(signal)=>{
-      if(!storeId(id)||!ids.length||ids.length>50||ids.some(value=>!storeId(value))||new Set(ids).size!==ids.length)
-        throw new ServiceError(400);
-      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
-        query:{includePickupStock:true,itemIds:ids.join(',')}}});
-      if(!r.response.ok)throw new ServiceError(r.response.status);
-      if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
-      const offers=r.data.map(parseOffer),wanted=new Set(ids);
-      if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
-        throw new ServiceError(503);
-      return offers;
-    }),
-    shop: (id: number, paged=false) =>
+    catalogueLookup: (id:number,ids:readonly number[]) => bounded(signal=>readLookup(id,ids,signal)),
+    shop: (id: number, paged=false, ids?:readonly number[]) =>
       bounded(async (signal) => {
-        if (!storeId(id)) throw new ServiceError(400);
+        if (!storeId(id)||(ids!==undefined&&!validLookup(id,ids))) throw new ServiceError(400);
         const params = { path: { id } };
         const [profile, items] = await Promise.all([
           api.GET("/public/stores/{id}", {
@@ -130,21 +134,25 @@ export function discoveryOperations(context: ClientContext) {
               },
             },
           }),
-          api.GET("/public/stores/{id}/items", {
+          ids!==undefined?readLookup(id,ids,signal):api.GET("/public/stores/{id}/items", {
             signal,
             params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
           }),
         ]);
-        for (const r of [profile, items])
-          if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!profile.response.ok) throw new ServiceError(profile.response.status);
         const store = parsePublished(profile.data);
-        if (store.id !== id || !Array.isArray(items.data))
-          throw new ServiceError(503);
-        const offers = items.data.map(parseOffer);
+        if(store.id!==id)throw new ServiceError(503);
+        let offers:Offer[];
+        if(Array.isArray(items))offers=items;
+        else{
+          if(!items.response.ok)throw new ServiceError(items.response.status);
+          if(!Array.isArray(items.data))throw new ServiceError(503);
+          offers=items.data.map(parseOffer);
+        }
         if (
           offers.some((i) => i.storeId !== id) ||
           new Set(offers.map((i) => i.id)).size !== offers.length ||
-          (paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
+          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
         )
           throw new ServiceError(503);
         return { store, offers };
