@@ -23,3 +23,27 @@ Store cart and merchandise prices. Delivery fees and discounts are excluded.
   Chrome retry and Store navigation. Focused qualification passed 106 checks.
 - [x] Run live and fast checks and the Customer Web build. Live took 27 seconds
   and fast took 7 seconds. The mobile device journey remains unverified.
+
+## Merchant current order counts
+
+- [x] Read all current counts from the authorized Commerce projection.
+- [x] Replace page-based counts and link to the active order queue.
+- [x] Verify multi-page counts, denial, refresh and browser recovery.
+- [x] Verify the HTTP contract with three local Postman cases and 12 assertions.
+
+The focused Merchant qualification passed 60 checks with Chrome and Postman.
+It seeded 25 additional synthetic pending orders and verified the full count
+against the bounded active page. The Merchant Web build and live/fast checks
+passed. Native device acceptance remains unverified.
+
+## Marketplace barcode qualification
+
+The historical migration verifier also executes the marketplace consent
+fixture at v240. Barcode assertions require v257, so they now live in
+`backend/database/tests/marketplace_barcode_discovery.sql`, executed only
+against the current schema. The current-schema SQL and HTTP recheck passed.
+
+The marketplace barcode Postman collection passed two requests and eight
+assertions. Migration qualification now applies every product migration before
+allocating synthetic lock-probe versions. Full migration requalification is
+recorded separately when complete.

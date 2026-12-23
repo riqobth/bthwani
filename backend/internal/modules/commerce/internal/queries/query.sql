@@ -183,3 +183,17 @@ FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
 
 -- name: CustomerOrderQualification :one
 SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: StoreOrderSummary :one
+SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
+ 'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
+FROM merchants.owner_availability a
+CROSS JOIN LATERAL (
+ SELECT count(*) FILTER (WHERE status='pending') AS pending,
+        count(*) FILTER (WHERE status='accepted') AS accepted,
+        count(*) FILTER (WHERE status='ready') AS ready
+ FROM commerce.store_orders o
+ WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
+  AND o.status IN ('pending','accepted','ready')
+) counts
+WHERE a.provider_subject=sqlc.arg(provider_subject)::uuid AND a.store_id=sqlc.arg(store_id)::bigint;

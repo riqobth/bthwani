@@ -4154,3 +4154,17 @@ test('marketplace barcode pages validate the code and ordered public offers',asy
   fixture([]);assert.deepEqual(await api.marketplaceBarcode('00000000000017'),[]);
  }finally{global.fetch=originalFetch}
 });
+
+test('Store order summary validates scope, freshness and exact counts',async()=>{
+ try{
+  const api=client('browser'),s={mode:'browser'};
+  const summary={storeId:7,asOf:'2026-12-23T12:00:00Z',pending:25,accepted:2,ready:1};
+  const requests=fixture(summary);
+  assert.deepEqual(await api.storeOrderSummary(s,7),summary);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/summary');
+  for(const invalid of [{...summary,storeId:8},{...summary,pending:-1},{...summary,asOf:'bad'},
+   {...summary,ready:1.5},{...summary,pending:Number.MAX_SAFE_INTEGER}]){
+   fixture(invalid);await assert.rejects(api.storeOrderSummary(s,7),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});

@@ -88,3 +88,10 @@ current sale units and prices, and open the corresponding Store with the
 barcode prefilled. Search reads only published, saleable offers from Stores
 with explicit marketplace consent. Direct-only Stores remain accessible by
 their existing links. No cart or order is changed.
+
+## Merchant current order counts
+
+The Merchant overview shows current pending, accepted and ready counts for
+the selected Store across all order pages. Counts exclude completed, cancelled
+and rejected orders. The overview identifies the read time, offers refresh
+and opens the active order queue. Missing or denied reads remain unknown.

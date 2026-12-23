@@ -5035,6 +5035,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreOrderSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8805,6 +8821,18 @@ export interface components {
             /** Format: int64 */
             subtotalMinor: number;
             currency: string;
+        };
+        StoreOrderSummary: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: date-time */
+            asOf: string;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            accepted: number;
+            /** Format: int64 */
+            ready: number;
         };
     };
     responses: never;
@@ -35166,6 +35194,64 @@ export interface operations {
             };
             /** @description Invalid barcode or cursor */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreOrderSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Store order counts across all pages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderSummary"];
+                };
+            };
+            /** @description Invalid Store */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store not accessible */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3,6 +3,7 @@ import type {DraftProfile,Order,productClient,Session,StoreAvailability} from '@
 import {StorePerformance} from './StorePerformance';
 import {Badge,Banner,Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
@@ -21,17 +22,19 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
+ summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
  onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void
 }){
  const t=useDesignTheme();
+ const formatDate=useProductDateTime();
  const intake=storeIntakeStatus(profile,availability);
  const bakery=/مخبز|مخابز|أفران|فرن/.test(activity);
  const rows=Array.isArray(orders)?orders:[];
- const pendingCount=rows.filter(o=>o.status==='pending').length;
- const activeCount=rows.filter(o=>o.status==='accepted'||o.status==='ready').length;
+ const pendingCount=summary?.pending??0;
+ const activeCount=summary?summary.accepted+summary.ready:0;
  return <Stack gap="lg">
   <MerchantOverviewIntro wide={wide} bakery={bakery}/>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
@@ -49,11 +52,19 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
     </Stack>)}
    <Body size="caption" color="muted">حسب آخر قراءة للإعدادات. تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>
-  {Array.isArray(orders)?<Row gap="md" flexWrap="wrap">
-   <MetricTile label="بانتظار القبول" value={pendingCount} tone={pendingCount>0?'warning':'neutral'}/>
-   <MetricTile label="قيد التجهيز" value={activeCount} tone={activeCount>0?'accent':'neutral'}/>
-   <MetricTile label="إجمالي المعروض" value={rows.length} tone="neutral"/>
-  </Row>:null}
+  <Card testID="merchant-current-orders" padding="lg" gap="md">
+   <Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Stack flex={1}><SectionTitle>الطلبات الحالية</SectionTitle></Stack>
+    <Button compact variant="ghost" disabled={busy} onPress={onRefreshSummary}>تحديث أعداد الطلبات</Button>
+   </Row>
+   {summary?<><Row gap="md" flexWrap="wrap">
+    <MetricTile label="بانتظار القبول" value={pendingCount} tone={pendingCount>0?'warning':'neutral'}/>
+    <MetricTile label="قيد التجهيز والتسليم" value={activeCount} tone={activeCount>0?'accent':'neutral'}/>
+   </Row>
+   <Body size="caption" color="muted">جميع طلبات المتجر الحالية · {formatDate(summary.asOf)}</Body>
+   <Button variant="secondary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button></>:
+    <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+  </Card>
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId}/>
   <Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">

@@ -481,6 +481,10 @@ try:
     st,market_rows=call(url,market_path+'?gtin=00000000000017')
     check('marketplace barcode returns eligible published offer',st==200 and any(row['id']==item1['id'] and row['storeId']==pub_id for row in market_rows))
     check('marketplace barcode cursor excludes prior offer',all(row['id']>item1['id'] for row in call(url,market_path+'?gtin=00000000000017&afterId='+str(item1['id']))[1]))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/marketplace-barcode',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':item1['id']},check)
+
 
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
@@ -2143,6 +2147,28 @@ try:
     status,row=get(f"/orders/{order['id']}",b[1])
     check('Customer reads the same accepted order at the next revision',status==200 and row['status']=='accepted' and int(row['revision'])==int(order['revision'])+1)
     check('lost reply did not duplicate reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')
+    summary_path=f'/stores/{f_store_id}/orders/summary'
+    before=get(summary_path,a[1])
+    check('Store order summary is scoped and rejects other roles',before[0]==200 and
+      get(summary_path,b[1])[0]==404 and call(url,summary_path)[0]==401)
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+      SELECT n,gen_random_uuid(),2,{f_store_id},'pending','YER',250,'pickup' FROM generate_series(9200,9224) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9200 AND 9224 AND i.id={f_item['id']};""")
+    status,summary=get(summary_path,a[1])
+    check('Summary counts all current orders across pages',status==200 and summary['storeId']==f_store_id and
+      summary['pending']==before[1]['pending']+25 and summary['accepted']==before[1]['accepted'] and
+      summary['ready']==before[1]['ready'] and get(f'/stores/{f_store_id}/orders/page?state=active',a[1])[1]['more'])
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=90,check=True)
+    check('Merchant overview recovers its current order summary',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-summary',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],'storeId':f_store_id},check)
+
+    # These synthetic rows exercise pagination only and must not enter later journeys.
+    sql("DELETE FROM commerce.order_items WHERE order_id BETWEEN 9200 AND 9224; DELETE FROM commerce.orders WHERE id BETWEEN 9200 AND 9224")
     # Establish a separate tracked offer and expire its first held lot.
     item_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف دفعات','قطعة',0,'YER',0,true)"))
     stock_id=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={item_id}')
@@ -3730,7 +3756,7 @@ try:
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':
    stage='focused public barcode discovery'
-   with (P/'database/tests/marketplace_consent.sql').open() as fixture:
+   with (P/'database/tests/marketplace_barcode_discovery.sql').open() as fixture:
     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
    if result.returncode:print('Barcode SQL fixture:',result.stderr,flush=True)
    check('barcode marketplace consent SQL fixture',result.returncode==0)

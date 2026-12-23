@@ -21,3 +21,12 @@ validate checksums, and retain the search when opening a Store. Reuse the
 existing Store search and BTHWANI form controls. Fleetbase Storefront network
 membership separation is recorded in spec 278, and the Store GTIN behavior in
 spec 172. No upstream code is imported.
+
+## Merchant current order counts
+
+The previous overview and navigation counted the currently loaded order page,
+which can be filtered, searched or incomplete. Commerce now counts the scoped
+Store order projection across all pages, using the Merchant ownership view in
+the same read. The Merchant workspace shares this result between navigation
+and overview and refreshes after order changes and foreground recovery.
+No historical reporting period is used for current work.

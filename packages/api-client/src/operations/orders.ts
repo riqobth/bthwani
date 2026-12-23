@@ -103,6 +103,16 @@ export function ordersOperations(context: ClientContext) {
           throw new ServiceError(503);
         return rows;
       }),
+    storeOrderSummary:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/orders/summary',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||v.storeId!==id||Object.keys(v).length!==5||typeof v.asOf!=='string'||
+       !Number.isFinite(Date.parse(v.asOf))||![v.pending,v.accepted,v.ready].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       !Number.isSafeInteger(v.pending+v.accepted+v.ready))throw new ServiceError(503);
+      return v;
+    }),
     storeOrderPage: (
       s: Session,
       id: number,

@@ -817,6 +817,33 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 	return activity, err
 }
 
+const storeOrderSummary = `-- name: StoreOrderSummary :one
+SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
+ 'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
+FROM merchants.owner_availability a
+CROSS JOIN LATERAL (
+ SELECT count(*) FILTER (WHERE status='pending') AS pending,
+        count(*) FILTER (WHERE status='accepted') AS accepted,
+        count(*) FILTER (WHERE status='ready') AS ready
+ FROM commerce.store_orders o
+ WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
+  AND o.status IN ('pending','accepted','ready')
+) counts
+WHERE a.provider_subject=$1::uuid AND a.store_id=$2::bigint
+`
+
+type StoreOrderSummaryParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+func (q *Queries) StoreOrderSummary(ctx context.Context, arg StoreOrderSummaryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOrderSummary, arg.ProviderSubject, arg.StoreID)
+	var summary []byte
+	err := row.Scan(&summary)
+	return summary, err
+}
+
 const storePerformance = `-- name: StorePerformance :one
 SELECT commerce.store_performance($1::uuid,$2::bigint,$3::integer)::jsonb AS performance
 `

@@ -2334,6 +2334,19 @@ try:
         if lookup.returncode: print("Public catalogue lookup fixture:",lookup.stderr[-2500:],flush=True)
         check("Public catalogue lookup preserves publication, scope and pagination",lookup.returncode==0)
 
+        # Apply all remaining product migrations before choosing probe versions.
+        # Otherwise a new migration can collide with the synthetic lock probe.
+        result=finish(start(migrations))
+        if result[0]: print("Current migration diagnostic:",result[2][-2500:],flush=True)
+        expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
+        check("All current product migrations applied before lock probes",
+              result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/marketplace_barcode_discovery.sql").open() as fixture:
+            barcode=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if barcode.returncode: print("Marketplace barcode fixture:",barcode.stderr[-2500:],flush=True)
+        check("Current marketplace barcode projection respects consent and withdrawal",barcode.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

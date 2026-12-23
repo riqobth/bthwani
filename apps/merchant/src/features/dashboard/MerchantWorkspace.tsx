@@ -1,3 +1,4 @@
+import {useStoreOrderSummary} from './useStoreOrderSummary';
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {MerchantAccountModals} from './MerchantAccountModals';
 import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
@@ -477,7 +478,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
- const pendingOrderCount=Array.isArray(orders)?orders.filter(o=>o.status==='pending'||o.status==='accepted'||o.status==='ready').length:0;
+ const orderSummary=useStoreOrderSummary(client,session,selected?.id,orders,!logoutPending);
+ const pendingOrderCount=orderSummary.summary?orderSummary.summary.pending+orderSummary.summary.accepted+orderSummary.summary.ready:0;
  return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}
@@ -512,10 +514,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>{walletScope.view==='wallet'?'إغلاق تغيير المحفظة':'إغلاق السحب'}</Button>
         {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
-        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
          onSettings={next=>{setSettingsSection(next);setSection('store')}}
-         busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
+         busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
+         onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
         <SectionContent active={section==='store'}>
