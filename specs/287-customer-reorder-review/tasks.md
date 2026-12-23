@@ -12,3 +12,15 @@ Typed fixed-pack history now displays the captured total measurement in
 reorder review. Shared Catalogue Chrome qualification passed 11 checks,
 including the historical measurement in the actual review. Customer Web
 build and live/fast checks passed. Historical untyped items remain unchanged.
+
+Customers can now choose the quantity for each reviewed offer, including
+when current stock is below the historical quantity. The suggested amount
+is bounded by available stock. Confirmation checks the existing cart and
+rejects invalid or excessive quantities. Changed terms remain visible
+alongside a stock shortage.
+
+Live/fast checks and the Customer Web build passed. Shared Catalogue Chrome
+qualification passed 11 checks with a real stock reduction, invalid quantity
+rejection and confirmation into the cart. The first browser run left the
+synthetic stock reduced for a later bundle test. Restoring its fixture stock
+resolved the failure. Cleanup was verified.

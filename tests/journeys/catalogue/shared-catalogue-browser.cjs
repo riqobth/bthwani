@@ -201,13 +201,31 @@ async function main(){
   assert.deepEqual((await operatorItems.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
   const cancelled=await customer.request.post(url+'/orders/'+order.id+'/cancel',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},data:{revision:order.revision}});
   assert.equal(cancelled.status(),200);
+  const currentPack=(await request(m,'/stores/'+storeId+'/items')).find(item=>item.id===itemId);
+  const reduced=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+   revision:currentPack.revision,title:currentPack.title,unit:currentPack.unit,priceMinor:currentPack.priceMinor,
+   currency:currentPack.currency,stockQty:1,available:currentPack.available}});
+  assert.equal(reduced.status(),200);
   await customer.goto(url+'/?orders=1');
   await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
   const historical=customer.getByTestId('customer-history-order-'+order.id);
   await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
   await customer.getByText('مراجعة إعادة الطلب '+order.id,{exact:true}).waitFor();
   await customer.getByText('إجمالي القياس 500 غ',{exact:true}).waitFor();
-  await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
+  await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
+  const quantity=customer.getByLabel('كمية الإضافة · '+currentPack.title,{exact:true});
+  assert.equal(await quantity.inputValue(),'1');
+  await quantity.fill('2');
+  const confirmReorder=customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+  assert.equal(await confirmReorder.isDisabled(),true);
+  await quantity.fill('1');
+  await confirmReorder.click();
+  await customer.getByTestId(/^cart-line-/).first().waitFor();
+  const reducedPack=await reduced.json();
+  const restored=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+   revision:reducedPack.revision,title:reducedPack.title,unit:reducedPack.unit,priceMinor:reducedPack.priceMinor,
+   currency:reducedPack.currency,stockQty:currentPack.stockQty,available:reducedPack.available}});
+  assert.equal(restored.status(),200);
   console.log('PASS typed pack snapshot is read by Customer, Merchant and Operator with legacy compatibility');
   await customer.goto(url+'/store/'+storeId);
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();

@@ -17,6 +17,12 @@ test('reorder compares historical terms and merges only reviewed current offers'
  const merged=mergeReorder(cart,rows,new Set([1]));
  assert.equal(merged[1].raw,'5');assert.equal(merged[1].expected.priceMinor,300);assert.equal(cart[1].raw,'3');
  assert.equal(mergeReorder(cart,rows,new Set([2])),null);
+ assert.equal(mergeReorder(cart,rows,new Set([2]),new Map([[2,'1']]))[2].raw,'1');
+ for(const raw of ['', '0', '-1', '1.5', '2', '10001']){
+  assert.equal(mergeReorder(cart,rows,new Set([2]),new Map([[2,raw]])),null);
+ }
+ const limited=editLine({}, {...pack,id:2,title:'Milk',unit:'لتر'},'1');
+ assert.equal(mergeReorder(limited,rows,new Set([2]),new Map([[2,'1']])),null);
  assert.equal(mergeReorder(cart,rows,new Set([99])),null);
  assert.equal(mergeReorder(editLine({}, {...pack,priceMinor:299},'3'),rows,new Set([1])),null);
  assert.equal(mergeReorder(editLine({},pack,'7'),rows,new Set([1])),null);

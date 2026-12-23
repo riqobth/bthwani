@@ -3,7 +3,7 @@ import {Modal,ScrollView} from 'react-native';
 import {router} from 'expo-router';
 import {formatMoney,type Offer,type Order,type productClient} from '@bthwani/api-client';
 import {orderPackLabel} from '@bthwani/experience';
-import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import {mergeReorder,reorderRows} from '../cart/reorder';
 import {draftQuantity} from '../cart/cart';
@@ -27,6 +27,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  const [loading,setLoading]=useState(false);
  const [failed,setFailed]=useState(false);
  const [excluded,setExcluded]=useState<Set<number>>(()=>new Set());
+ const [entered,setEntered]=useState<Map<number,string>>(()=>new Map());
  const [message,setMessage]=useState('');
  const [applied,setApplied]=useState(false);
  const generation=useRef(0);
@@ -56,10 +57,12 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   return ()=>{generation.current++};
  },[load]);
  const rows=reorderRows(snapshot,offers);
- const selected=new Set(complete?rows.filter(r=>(r.state==='available'||r.state==='changed')&&!excluded.has(r.line.itemId)).map(r=>r.line.itemId):[]);
+ const selected=new Set(complete?rows.filter(r=>r.offer&&r.state!=='unavailable'&&!excluded.has(r.line.itemId)).map(r=>r.line.itemId):[]);
+ const quantities=new Map(rows.filter(r=>r.offer).map(r=>[r.line.itemId,
+  entered.get(r.line.itemId)??String(Math.min(r.line.quantity,r.offer!.stockQty,10000))]));
  const ready=book.drafts.owner===scope;
  const cart=ready?book.drafts.stores[snapshot.storeId]??{}:{};
- const merged=complete&&ready?mergeReorder(cart,rows,selected):null;
+ const merged=complete&&ready?mergeReorder(cart,rows,selected,quantities):null;
  function toggle(id:number){setExcluded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});setMessage('')}
  function confirm(){
   if(!merged||busy)return;
@@ -67,7 +70,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   let applied=false;
   const saved=book.edit(scope,snapshot.storeId,current=>{
    if(JSON.stringify(current)!==expected)return current;
-   const next=mergeReorder(current,rows,selected);
+   const next=mergeReorder(current,rows,selected,quantities);
    if(!next)return current;
    applied=true;return next;
   });
@@ -90,11 +93,16 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     {row.line.packMeasurement?<Body color="muted">{orderPackLabel(row.line.packMeasurement,row.line.quantity)}</Body>:null}
     {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)} · المتاح {row.offer.stockQty}</Body>:null}
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
-    {row.state==='changed'?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:
-     row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:
-     row.state==='quantity'?<Body color="warning">الكمية السابقة تتجاوز المتاح. أضف كمية أقل من المتجر.</Body>:null}
-    {row.state==='available'||row.state==='changed'?<Button compact variant="secondary" selected={selected.has(row.line.itemId)}
-     onPress={()=>toggle(row.line.itemId)}>{selected.has(row.line.itemId)?'إزالة من الإضافة':'اختيار للإضافة'}</Button>:null}
+    {row.state==='changed'||row.termsChanged?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
+    {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:
+     row.state==='quantity'?<Body color="warning">الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.</Body>:null}
+    {row.offer&&row.state!=='unavailable'?<>
+     <Field label={'كمية الإضافة · '+row.line.title} aria-label={'كمية الإضافة · '+row.line.title}
+      keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy}
+      onChangeText={value=>{setEntered(old=>new Map(old).set(row.line.itemId,value));setMessage('')}}/>
+     <Button compact variant="secondary" selected={selected.has(row.line.itemId)}
+      onPress={()=>toggle(row.line.itemId)}>{selected.has(row.line.itemId)?'إزالة من الإضافة':'اختيار للإضافة'}</Button>
+    </>:null}
    </Stack>)}
    {complete&&ready&&!merged&&selected.size>0?<Body color="warning" role="alert">تعارض مع السلة الحالية أو تجاوز للكمية أو العملة. راجع السلة أو ألغِ اختيار بعض الأصناف.</Body>:null}
    {merged?<Stack gap="xs"><Body>عدد أصناف السلة بعد الإضافة {Object.keys(merged).length}</Body>
