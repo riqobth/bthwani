@@ -10,7 +10,19 @@ import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
 type Command={requestId:string;subject:string;body:string};
 const pending=new WeakMap<Session,Map<string,Command>>();
-export function CustomerSupport({client,session,orderId}:{client:Client;session:Session;orderId?:number}){
+const scopeIds=new WeakMap<object,number>();
+let nextScopeId=0;
+function scopeId(value:object){
+ let id=scopeIds.get(value);
+ if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
+ return id;
+}
+type Props={client:Client;session:Session;orderId?:number};
+export function CustomerSupport(props:Props){
+ const {client,session,orderId}=props;
+ return <ScopedCustomerSupport key={`${scopeId(client)}:${scopeId(session)}:${orderId??'none'}`} {...props}/>;
+}
+function ScopedCustomerSupport({client,session,orderId}:Props){
  const formatDate=useProductDateTime();
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');

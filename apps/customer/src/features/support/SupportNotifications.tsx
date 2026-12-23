@@ -15,6 +15,8 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  const [readError,setReadError]=useState('');
  const [busy,setBusy]=useState(false);
  const writing=useRef(false);
+ const active=useRef(true);
+ useEffect(()=>{active.current=true;return ()=>{active.current=false}},[]);
  useEffect(()=>{
   void version;void refresh;
   let live=true;setError('');setPage(undefined);
@@ -26,13 +28,14 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
   writing.current=true;setBusy(true);setReadError('');
   try{
    try{await client.supportCase(session,caseId)}
-   catch{setReadError('تعذّر فتح حالة الدعم. أعد المحاولة.');return}
+   catch{if(active.current)setReadError('تعذّر فتح حالة الدعم. أعد المحاولة.');return}
+   if(!active.current)return;
    onOpen(caseId);
    try{await client.readSupportNotification(session,id)}
-   catch{setReadError('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.')}
-   finally{setVersion(v=>v+1)}
+   catch{if(active.current)setReadError('تعذّر تأكيد قراءة الإشعار. حدّث الإشعارات للتحقق.')}
+   finally{if(active.current)setVersion(v=>v+1)}
   }
-  finally{writing.current=false;setBusy(false)}
+  finally{writing.current=false;if(active.current)setBusy(false)}
  }
  return <Card padding="md" gap="sm">
   <Row gap="xs" flexWrap="wrap">

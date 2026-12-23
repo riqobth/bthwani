@@ -22,3 +22,11 @@ Graphify scoped extraction produced 72 nodes and 151 edges. The notification han
 The locked migration verifier passed 183 checks including v88 privileges and
 preservation. The API journey passed 36 checks including exclusive pagination.
 Customer web export and repository fast checks passed.
+
+Customer support now resets its private view when the client, session or
+order scope changes. A notification access check completing after unmount
+cannot open a case or acknowledge the notification in the obsolete view.
+Live/fast checks and Customer/Operator Web exports passed. The focused
+Chrome/API support qualification passed 47 checks, including lost responses
+and notification recovery. An in-place session switch during a delayed
+notification request and native behavior remain unverified.
