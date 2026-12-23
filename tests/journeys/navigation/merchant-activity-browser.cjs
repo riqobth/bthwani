@@ -49,6 +49,7 @@ async function run(){
   assert.equal(performance.storeId,requestedId);
   assert.equal(performance.days,7);
   assert.equal(Date.parse(performance.until)-Date.parse(performance.from),604800000);
+  await page.getByText(/النهاية غير مشمولة، بتوقيت عدن/).waitFor();
   assert.ok(Array.isArray(performance.completedSales)&&Array.isArray(performance.topItems));
   const total=Object.values(performance.counts).reduce((a,b)=>a+b,0);
   await page.getByText(`إجمالي الطلبات ${total}`,{exact:true}).waitFor();
@@ -61,6 +62,7 @@ async function run(){
   assert.equal(performance30.storeId,requestedId);
   assert.equal(performance30.days,30);
   assert.equal(Date.parse(performance30.until)-Date.parse(performance30.from),2592000000);
+  await page.getByText(/النهاية غير مشمولة، بتوقيت عدن/).waitFor();
   const total30=Object.values(performance30.counts).reduce((a,b)=>a+b,0);
   await page.getByText(`إجمالي الطلبات ${total30}`,{exact:true}).waitFor();
   assert.equal(await period30.getAttribute('aria-pressed'),'true');

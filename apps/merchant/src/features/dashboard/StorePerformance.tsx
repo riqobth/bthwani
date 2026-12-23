@@ -38,7 +38,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
   <Stack flexDirection={narrow?'column':'row'} alignItems={narrow?'stretch':'center'} gap="md">
    <Stack flex={1} gap="xs">
     <SectionTitle>أداء المتجر</SectionTitle>
-    <Body size="caption" color="muted">{data?`من ${formatDate(data.from)} إلى ${formatDate(data.until)}`:`آخر ${days} يومًا حسب تاريخ إنشاء الطلب.`}</Body>
+    <Body size="caption" color="muted">{data?`من ${formatDate(data.from)} إلى ${formatDate(data.until)} (النهاية غير مشمولة، بتوقيت عدن)`:`آخر ${days} يومًا حسب تاريخ إنشاء الطلب.`}</Body>
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="sm" alignItems="center">
     {periods.map(period=>
