@@ -119,6 +119,15 @@ export function promotionsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseCoupon(r.data);
       }),
+    previewStoreCoupon: (s: Session, id: number, coupon: CreateStoreCouponInput, subtotalMinor: number, currency: string) =>
+      bounded(async (signal): Promise<CouponValidationResult> => {
+        if (!storeId(id) || !Number.isSafeInteger(subtotalMinor) || subtotalMinor < 1 || !/^[A-Z]{3}$/.test(currency)) throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/coupons/preview", {
+          signal, headers: context.writeHeaders(s), params: { path: { id } }, body: { coupon, subtotalMinor, currency },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseValidation(r.data);
+      }),
     validateStoreCoupon: (id: number, body: ValidateStoreCouponInput) =>
       bounded(async (signal): Promise<CouponValidationResult> => {
         if (!storeId(id)) throw new ServiceError(400);

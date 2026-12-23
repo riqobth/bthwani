@@ -183,6 +183,52 @@ func (q *Queries) OperatorListCoupons(ctx context.Context) ([]byte, error) {
 	return coupons, err
 }
 
+const previewStoreCoupon = `-- name: PreviewStoreCoupon :one
+SELECT promotions.preview_store_coupon($1::uuid,$2::bigint,
+ $3::text,$4::text,$5::text,$6::bigint,
+ $7::text,$8::bigint,$9::integer,$10::boolean,
+ $11::timestamptz,$12::timestamptz,$13::bigint,$14::text)::jsonb AS result
+`
+
+type PreviewStoreCouponParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	Code          string
+	Title         string
+	Kind          string
+	Value         int64
+	Currency      pgtype.Text
+	Minimum       int64
+	Maximum       pgtype.Int4
+	Active        bool
+	Starts        pgtype.Timestamptz
+	Expires       pgtype.Timestamptz
+	Subtotal      int64
+	OrderCurrency string
+}
+
+func (q *Queries) PreviewStoreCoupon(ctx context.Context, arg PreviewStoreCouponParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewStoreCoupon,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Code,
+		arg.Title,
+		arg.Kind,
+		arg.Value,
+		arg.Currency,
+		arg.Minimum,
+		arg.Maximum,
+		arg.Active,
+		arg.Starts,
+		arg.Expires,
+		arg.Subtotal,
+		arg.OrderCurrency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicCampaignDetail = `-- name: PublicCampaignDetail :one
 SELECT promotions.public_campaign_detail($1::bigint,$2::bigint,
  $3::boolean)::jsonb AS result

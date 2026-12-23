@@ -305,3 +305,67 @@ func (a Promotions) SetStoreCouponSchedule(w http.ResponseWriter, r *http.Reques
 	}
 	httpapi.WriteJSON(w, 200, coupon)
 }
+
+// PreviewStoreCoupon evaluates a new draft without creating or redeeming a coupon.
+func (a Promotions) PreviewStoreCoupon(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.PreviewStoreCouponInput
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	c := body.Coupon
+	if body.SubtotalMinor < 1 || body.SubtotalMinor > 9007199254740991 || len(body.Currency) != 3 ||
+		!c.DiscountType.Valid() || c.DiscountValue < 1 || c.DiscountValue > 9007199254740991 ||
+		c.MinSubtotalMinor < 0 || c.MinSubtotalMinor > 9007199254740991 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var currency pgtype.Text
+	if c.Currency != nil {
+		currency = pgtype.Text{String: *c.Currency, Valid: true}
+	}
+	var maximum pgtype.Int4
+	if c.MaxRedemptions != nil {
+		maximum = pgtype.Int4{Int32: *c.MaxRedemptions, Valid: true}
+	}
+	var starts, expires pgtype.Timestamptz
+	if c.StartsAt != nil {
+		starts = pgtype.Timestamptz{Time: *c.StartsAt, Valid: true}
+	}
+	if c.ExpiresAt != nil {
+		expires = pgtype.Timestamptz{Time: *c.ExpiresAt, Valid: true}
+	}
+	raw, err := a.queries.PreviewStoreCoupon(r.Context(), queries.PreviewStoreCouponParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, Code: c.Code, Title: c.Title,
+		Kind: string(c.DiscountType), Value: c.DiscountValue, Currency: currency, Minimum: c.MinSubtotalMinor,
+		Maximum: maximum, Active: c.Active, Starts: starts, Expires: expires, Subtotal: body.SubtotalMinor, OrderCurrency: body.Currency,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	switch string(raw) {
+	case "", "null":
+		httpapi.WriteError(w, 404)
+		return
+	case "400":
+		httpapi.WriteError(w, 400)
+		return
+	case "409":
+		httpapi.WriteError(w, 409)
+		return
+	}
+	var result httpapi.CouponValidationResult
+	if json.Unmarshal(raw, &result) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, result)
+}

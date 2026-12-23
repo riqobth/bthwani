@@ -1,5 +1,6 @@
 import {discountLabel} from './coupon-display';
 import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
+import {DraftCouponExperience} from './DraftCouponExperience';
 import {CouponExperience} from './CouponExperience';
 import {CouponScheduleEditor} from './CouponScheduleEditor';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
   parseIntegerInput,
+  type CreateStoreCouponInput,
   type Session,
   type StoreCoupon,
   type productClient,
@@ -38,6 +40,7 @@ type Props = {
 
 export function CouponsPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
+  const [draftPreview,setDraftPreview]=useState<CreateStoreCouponInput|null>(null);
   const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
   const [scheduleCoupon,setScheduleCoupon]=useState<StoreCoupon|null>(null);
   const [rows, setRows] = useState<StoreCoupon[] | null>(null);
@@ -99,7 +102,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     setStartDay('');setEndDay('');setScheduleOpen(false);
   }
 
-  async function handleCreate() {
+  async function handleCreate(preview=false) {
     if (saving || disabled) return;
     setError('');
     setNotice('');
@@ -148,18 +151,14 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     const generation = readGeneration.current;
     setSaving(true);
     try {
-      const created = await client.createStoreCoupon(session, storeId, {
-        code: normCode,
-        title: normTitle,
-        discountType,
+      const input:CreateStoreCouponInput={
+        code: normCode, title: normTitle, discountType,
         discountValue: discountType === 'percent_bps' ? parsedValue * 100 : parsedValue,
         currency: discountType === 'fixed_minor' ? normCurrency : null,
-        minSubtotalMinor: parsedMin,
-        maxRedemptions: parsedMax,
-        active: true,
-        startsAt,
-        expiresAt,
-      });
+        minSubtotalMinor: parsedMin, maxRedemptions: parsedMax, active: true, startsAt, expiresAt,
+      };
+      if(preview){setDraftPreview(input);return}
+      const created = await client.createStoreCoupon(session, storeId, input);
       if (!activeRef.current || generation !== readGeneration.current) return;
       setRows(prev => [created, ...(prev ?? [])]);
       resetForm();
@@ -221,6 +220,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
 
   return (
     <Stack gap="lg" testID="merchant-coupons-panel">
+      {draftPreview?<DraftCouponExperience client={client} session={session} storeId={storeId} coupon={draftPreview} onClose={()=>setDraftPreview(null)}/>:null}
       {previewCoupon?<CouponExperience client={client} storeId={storeId} coupon={previewCoupon} onClose={()=>setPreviewCoupon(null)}/>:null}
       <Stack gap="xs">
         <Title>العروض والكوبونات</Title>
@@ -287,6 +287,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
             <Button compact variant="secondary" disabled={saving||disabled||!!startDay&&!couponDateInstant(startDay)} onPress={()=>setEndDay(couponDateAfter(7,startDay||undefined)??'')}>التوقف بعد أسبوع</Button>
           </Row>
         </Stack>:null}
+        <Button variant="secondary" disabled={saving || disabled} onPress={() => void handleCreate(true)}>معاينة أثر الكوبون</Button>
         <Button variant="primary" disabled={saving || disabled} onPress={() => void handleCreate()}>
           إنشاء الكوبون
         </Button>

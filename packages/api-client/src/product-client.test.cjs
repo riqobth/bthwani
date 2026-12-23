@@ -4098,3 +4098,19 @@ test('Store sections accept only the supported permutation and move within bound
   assert.equal(validStoreAppearance({...legacy,sections}),false);
  assert.equal(validStoreAppearance({...legacy,extra:true}),false);
 });
+
+test('draft coupon preview uses the private owner endpoint and rejects invalid synthetic inputs',async()=>{
+ const api=client('browser'),session={mode:'browser'};
+ const coupon={code:'DRAFT',title:'خصم',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true};
+ try{
+  const requests=fixture({valid:true,discountMinor:100,finalSubtotalMinor:900,fundingSource:'merchant'});
+  await assert.rejects(api.previewStoreCoupon(session,5,coupon,0,'YER'),rejected(400));
+  await assert.rejects(api.previewStoreCoupon(session,5,coupon,1000,'yer'),rejected(400));
+  assert.equal(requests.length,0);
+  const result=await api.previewStoreCoupon(session,5,coupon,1000,'YER');
+  assert.equal(result.discountMinor,100);
+  assert.equal(requests.length,1);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/5/coupons/preview');
+  assert.deepEqual(await requests[0].json(),{coupon,subtotalMinor:1000,currency:'YER'});
+ }finally{global.fetch=originalFetch}
+});
