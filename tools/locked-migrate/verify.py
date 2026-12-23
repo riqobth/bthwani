@@ -2289,6 +2289,15 @@ try:
         if legacy_fence.returncode: print("Legacy assignment fence:",legacy_fence.stderr[-2500:],flush=True)
         check("Legacy custody survives and blocks new conflicting claims",legacy_fence.returncode==0)
 
+        result=finish(start(migrations,252))
+        if result[0]: print("Store section migration diagnostic:",result[2][-2500:],flush=True)
+        check("v252 extends Store appearance without rewriting publications",result[0]==0 and version()=="252")
+        with (SOURCE.parent/"tests/store_section_order.sql").open() as fixture:
+            section_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                 stdin=fixture,capture_output=True,text=True,timeout=30)
+        if section_fixture.returncode: print("Store section fixture:",section_fixture.stderr[-2500:],flush=True)
+        check("Store section ordering validates, scopes, publishes and restores",section_fixture.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

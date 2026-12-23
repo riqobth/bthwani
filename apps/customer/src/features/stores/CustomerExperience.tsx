@@ -4,6 +4,7 @@ import {createExperience,updateExperience} from '@bthwani/experience';
 import {Body,Button,Card,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
 import {DiscoveryHero} from '../discovery/DiscoveryHero';
+import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
 import {StoreOverview} from './StoreOverview';
 import {defaultStoreAppearance} from '@bthwani/api-client';
 import {useDesignPreview} from '@bthwani/ui-expo/theme';
@@ -60,6 +61,7 @@ export function CustomerExperience(){
    </Card>:null}
    {store?<>
     <StoreOverview store={previewStore} appearance={preview?.store??defaultStoreAppearance}/>
+    <StoreSections appearance={preview?.store} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>quantity(offers[0]!,(state.quantities[offers[0]!.id]??0)+1)}/>}}/>
     {offers.map(o=><OfferCard key={o.id} item={o} line={cart[o.id]} issue={review.errors[o.id]} busy={false} locked={false} limitReached={false}
      onChange={delta=>quantity(o,(state.quantities[o.id]??0)+delta)}
      onEdit={raw=>{if(/^\d+$/.test(raw))quantity(o,Number(raw))}}

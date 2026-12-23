@@ -1,3 +1,4 @@
+import {StoreSections} from '@bthwani/ui-expo/store-sections';
 import {StoreBundles} from './StoreBundles';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
@@ -150,7 +151,6 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {favoriteControl}{ratingControl}
   </StoreOverview>
-  <StoreMarketingCampaigns api={api} storeId={store.id}/>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -169,7 +169,10 @@ export function StoreExperience({api,session,scope,store,offers,cartOffers,compl
       <Button compact variant="primary" onPress={scrollToCart}>مراجعة السلة</Button>
      </Row>
     </Stack>:null}
-    <StoreBundles api={api} storeId={store.id} disabled={busy||locked} onAdd={onAddBundle}/>
+    <StoreSections appearance={appearance?.id===store.id?appearance.value:undefined} content={{
+     campaigns:<StoreMarketingCampaigns api={api} storeId={store.id}/>,
+     bundles:<StoreBundles api={api} storeId={store.id} disabled={busy||locked} onAdd={onAddBundle}/>
+    }}/>
     <Row alignItems="center" gap="sm">
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
      <Body color="muted">{results.count} منتج</Body>

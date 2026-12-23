@@ -1,8 +1,7 @@
 import {useEffect,useState} from 'react';
-import Feather from '@expo/vector-icons/Feather';
+import {StoreCampaignSurface} from '@bthwani/ui-expo/store-sections';
 import {formatMoney,type FeaturedMarketingCampaign,type PublicCampaignDetail,type productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {router} from 'expo-router';
 
 type Client=ReturnType<typeof productClient>;
@@ -18,7 +17,6 @@ export function useFeaturedCampaigns(api:Client,refresh:number){
 }
 
 function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number)=>void}){
- const theme=useDesignTheme();
  const [expanded,setExpanded]=useState(false);
  const [detail,setDetail]=useState<PublicCampaignDetail|null|undefined>();
  const [busy,setBusy]=useState(false);
@@ -30,13 +28,8 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
   catch{setDetail(null)}
   finally{setBusy(false)}
  }
- return <Stack testID={`marketing-campaign-${c.id}`} background="tint" radius="card" padding="md" gap="sm">
-  <Stack flexDirection="row" alignItems="center" gap="sm">
-   <Feather name="tag" size={22} color={theme.accent}/>
-   <Stack flex={1} gap="xs">
-    <Body emphasis="strong">{c.title}</Body><Body color="muted">{c.storeName}</Body>
-   </Stack>
-  </Stack>
+ return <Stack testID={`marketing-campaign-${c.id}`}>
+  <StoreCampaignSurface title={c.title} storeName={c.storeName}>
   <Button compact variant="tonal" expanded={expanded} onPress={()=>void open()}>{expanded?'إغلاق تفاصيل العرض':'تفاصيل العرض'}</Button>
   {expanded?(busy?<Body role="status">جارٍ تحديث العرض.</Body>:detail===null?
    <Stack gap="xs"><Body role="alert" color="warning">العرض غير متاح أو تعذّر تحديثه.</Body>
@@ -50,6 +43,7 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
     <Body color="muted">يتحقق الخصم النهائي عند مراجعة السلة وفق شروط الكوبون.</Body>
     {onOpen?<Button compact onPress={()=>onOpen(c.storeId)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
+  </StoreCampaignSurface>
  </Stack>;
 }
 

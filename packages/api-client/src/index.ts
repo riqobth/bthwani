@@ -141,3 +141,5 @@ export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts
 export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, InspectedWalletRefundInput, InspectedWalletRefundReadback, InspectedWalletRefund } from "./operations/inspected-wallet-refund";
 
 export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./operations/partial-inspected-wallet-refund";
+
+export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';

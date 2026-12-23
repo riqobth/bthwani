@@ -21,3 +21,6 @@ The Operator Appearance Editor enforces session and authorization boundaries (40
 Canonical accent presets live in `@bthwani/design-tokens` (`appearanceAccentPresets`) and are shared by Operator and Merchant editors. Merchant Store appearance shows unsaved-draft submission guidance, and Merchant personal appearance surfaces HEX validation errors and disables inputs while saving.
 
 Embedded application previews mount only a synthetic experience, never the authenticated workspace or its session and mutation handlers. In a real browser the Customer, Merchant, Captain, and Operator previews must permit their local simulated interactions with no login controls, no API writes, and no changes to genuine data. Normal non-embedded routes continue to mount the live workspace and preserve session restoration, account security and domain operations.
+
+## Optional Store sections
+Merchants and Operators may order the Store's campaign and bundle sections in the appearance draft. The overview, availability warnings, catalog and cart retain their responsibilities. Older appearances use campaigns before bundles. Only the two supported sections may occur, once each. Publication and restoration retain the existing authorization and revision rules and never change campaign, bundle, inventory or order records.

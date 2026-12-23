@@ -1109,9 +1109,38 @@ try:
     check('appearance submission recorded',call(url,path,'POST',{'revision':'1','command':'submit'},token(a[1]))[0]==200)
     published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
     check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
+    section_store=None
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     section_store=f_store_id
+     sid=section_store
+     st,item=seed_legacy_item(f'/stores/{sid}/items',{'requestId':str(uuidlib.uuid4()),'title':'منتج ترتيب الأقسام',
+      'unit':'قطعة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+     check('Section ordering fixture has a scoped product',st==200)
+     st,coupon=call(url,f'/stores/{sid}/coupons','POST',{'code':'SECTION'+str(sid),'title':'خصم الأقسام',
+      'discountType':'percent_bps','discountValue':1000,'minSubtotalMinor':0,'active':True},token(a[1]))
+     check('Section ordering fixture has a coupon',st==201)
+     now=datetimelib.datetime.now(datetimelib.timezone.utc)
+     st,campaign=call(url,f'/stores/{sid}/marketing/campaigns','POST',{'couponId':coupon['id'],'title':'عرض ترتيب الأقسام',
+      'startsAt':(now-datetimelib.timedelta(hours=1)).isoformat(),'endsAt':(now+datetimelib.timedelta(days=1)).isoformat(),
+      'platformOptIn':False},token(a[1]))
+     check('Section ordering fixture has a campaign',st==201)
+     st,bundle=call(url,f'/stores/{sid}/bundle-recipes','POST',{'requestId':str(uuidlib.uuid4()),
+      'name':'حزمة ترتيب الأقسام','components':[{'itemId':item['id'],'quantity':1}]},token(a[1]))
+     check('Section ordering fixture has a bundle',st==200)
+     st,_=call(url,f"/stores/{sid}/bundle-recipes/{bundle['id']}/publication",'POST',
+      {'requestId':str(uuidlib.uuid4()),'expectedRevision':0,'published':True},token(a[1]))
+     check('Section ordering fixture publishes its bundle',st==200)
+     value={'template':'classic','accent':'#176344','sections':['bundles','campaigns']}
+     st,current=get(f'/stores/{sid}/appearance',a[1])
+     st,saved=call(url,f'/stores/{sid}/appearance','POST',{'revision':current['revision'],'command':'save','value':value},token(a[1]))
+     check('Section ordering fixture saves its draft',st==200)
+     st,submitted=call(url,f'/stores/{sid}/appearance','POST',{'revision':saved['revision'],'command':'submit'},token(a[1]))
+     check('Section ordering fixture submits its draft',st==200)
+     st,_=call(url,f'/operator/stores/{sid}/appearance','POST',{'revision':submitted['revision'],'command':'publish'},token(c[1]))
+     check('Section ordering fixture publishes its order',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
-            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
+            input=json.dumps([url,a[2:],c[2:],section_store]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)

@@ -6555,6 +6555,7 @@ export interface components {
             /** @enum {string} */
             template: "classic" | "featured";
             accent: string;
+            sections?: ("campaigns" | "bundles")[];
         };
         StoreAppearanceState: {
             revision: string;

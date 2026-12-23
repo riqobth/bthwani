@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {formatMoney,type PublicBundle,type productClient} from '@bthwani/api-client';
+import {StoreBundleSurface} from '@bthwani/ui-expo/store-sections';
 import {Banner,Body,Button,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 
 export function StoreBundles({api,storeId,disabled,onAdd}:{api:ReturnType<typeof productClient>;storeId:number;disabled:boolean;onAdd:(bundle:PublicBundle)=>boolean}){
@@ -30,13 +31,12 @@ export function StoreBundles({api,storeId,disabled,onAdd}:{api:ReturnType<typeof
    const currency=bundle.components[0]?.offer.currency;
    if(!currency)return null;
    const total=Number(bundle.components.reduce((sum,c)=>sum+BigInt(c.quantity)*BigInt(c.offer.priceMinor),0n));
-   return <Stack key={bundle.id} gap="xs" padding="sm" radius="card" background="surface">
-    <ItemTitle>{bundle.name}</ItemTitle>
+   return <StoreBundleSurface key={bundle.id} name={bundle.name}>
     {bundle.components.map(c=><Body key={c.offer.id}>{c.offer.title} · {c.offer.unit} × {c.quantity} · {formatMoney(c.offer.priceMinor,c.offer.currency)}</Body>)}
     <Body emphasis="strong">إجمالي الحزمة · {formatMoney(total,currency)}</Body>
     <Body color="muted">التوفر تقديري من المخزون المركزي ويُراجع عند الطلب.</Body>
     <Button disabled={disabled} onPress={()=>setMessage(onAdd(bundle)?'أُضيفت مكونات الحزمة للسلة.':'تعذّرت الإضافة. راجع كميات السلة وأسعارها.')}>إضافة حزمة {bundle.name}</Button>
-   </Stack>;
+   </StoreBundleSurface>;
   })}
   {more?<Button variant="secondary" disabled={busy} onPress={()=>void next()}>تحميل حزم إضافية</Button>:null}
   {message?<Banner tone="info" role="status">{message}</Banner>:null}

@@ -44,6 +44,19 @@ async function run(){
   await coverage.checkpoint(m);await m.reload();
   await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'تقديم الحزم',exact:true}).click();
+  await m.getByRole('button',{name:'تجربة واجهة المتجر',exact:true}).click();
+  const dialog=m.getByRole('button',{name:'إغلاق التجربة',exact:true});
+  await dialog.waitFor();
+  const order=()=>m.getByTestId('catalog-experience').getByText(/^(حزم المتجر|العروض المروّجة)$/).allTextContents();
+  assert.deepEqual(await order(),['حزم المتجر','العروض المروّجة']);
+  const sample=m.getByTestId('catalog-experience');
+  await sample.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
+  await sample.getByText('خصم تجريبي على السلة',{exact:true}).waitFor();
+  await sample.getByRole('button',{name:'إضافة حزمة حزمة تجريبية',exact:true}).click();
+  await m.getByRole('button',{name:'مقارنة بالمنشور',exact:true}).click();
+  assert.deepEqual(await order(),['العروض المروّجة','حزم المتجر']);
+  await dialog.click();
   await m.getByRole('button',{name:'بارز',exact:true}).click();
   await m.getByRole('button',{name:'أزرق',exact:true}).click();
   assert.equal(await m.getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
@@ -56,14 +69,28 @@ async function run(){
   await openOperatorSection(o,'اعتماد المتاجر');
   await o.getByLabel('البحث في قائمة مراجعة المتاجر').fill(String(store.id));
   await o.getByRole('button',{name:'مراجعة مظهر المتجر #'+store.id,exact:true}).click();
+  await o.getByRole('button',{name:'تأخير الحزم',exact:true}).click();
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),true);
+  await o.getByRole('button',{name:'تقديم الحزم',exact:true}).click();
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),false);
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();
   await o.getByText('تمت العملية.',{exact:true}).waitFor();
   const customer=await browser.newPage();
   if(fixture){await serveFixtureRole(customer,origins.customer,'customer');await coverage.start(customer,'customer',origins.customer);}
   await customer.goto(origins.customer+'/store/'+store.id);
   await customer.getByText(name,{exact:true}).first().waitFor();
+  if(fixture&&input[3]){
+   const live=await browser.newPage();
+   await serveFixtureRole(live,origins.customer,'customer');await coverage.start(live,'customer',origins.customer);
+   await live.goto(origins.customer+'/store/'+input[3]);
+   await live.getByText('حزمة ترتيب الأقسام',{exact:true}).waitFor();
+   await live.getByText('عرض ترتيب الأقسام',{exact:true}).waitFor();
+   const liveOrder=()=>live.getByText(/^(حزم المتجر|العروض المروّجة)$/).allTextContents();
+   assert.deepEqual(await liveOrder(),['حزم المتجر','العروض المروّجة']);
+   await live.close();
+  }
   const published=await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public');
-  assert.deepEqual(published,{template:'featured',accent:'#2455E6'});
+  assert.deepEqual(published,{template:'featured',accent:'#2455E6',sections:['bundles','campaigns']});
   await customer.waitForFunction(title=>Array.from(document.querySelectorAll('*')).some(el=>{
    if(el.children.length||el.textContent!==title)return false;
    for(let node=el.parentElement;node;node=node.parentElement){

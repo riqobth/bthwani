@@ -1,7 +1,7 @@
 import {ApplicationPreview} from '../appearance/ApplicationPreview';
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Select,Space,Typography} from 'antd';
-import {defaultStoreAppearance,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
+import {defaultStoreAppearance,storeSections,moveStoreSection,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
 import {defaultApplicationAccent} from '@bthwani/design-tokens';
 import {AccentField} from '../appearance/AccentField';
 
@@ -12,6 +12,7 @@ function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallback
  return false;
 }
 export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}&AuthCallbacks){
+ const [published,setPublished]=useState<StoreAppearance>();
  const [data,setData]=useState<StoreAppearanceState>();
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
@@ -21,6 +22,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly retries the appearance read.
  useEffect(()=>{
   let live=true;setData(undefined);setMessage('');
+  void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
   void client.storeAppearance(session,id,true).then(
    v=>{if(live){setData(v);setDraft(v.draft)}},
    error=>{if(live&&!handleAuthError(error,{onUnauthorized,onForbidden}))setMessage('تعذر تحميل المظهر أو لا تملك صلاحية الوصول.')},
@@ -34,6 +36,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
    const next=await client.changeStoreAppearance(session,id,{revision:data.revision,command,
     ...(command==='save'?{value:draft}:{}),...(command==='restore'&&restore?{restoreRevision:restore}:{})},true);
    setData(next);setDraft(next.draft);
+   if(command==='publish'||command==='restore')setPublished(next.draft);
    if(command==='restore')setRestore(undefined);
    setMessage('تمت العملية.');
   }catch(error){
@@ -55,10 +58,16 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
      style={{minWidth:180}} onChange={template=>setDraft({...draft,template})}
      options={[{value:'classic',label:'تقليدي'},{value:'featured',label:'بارز'}]}/>
    </Space>
+   <Typography.Text strong>ترتيب الأقسام الاختيارية</Typography.Text>
+   {storeSections(draft).map((section,index)=><Space key={section} wrap>
+    <Typography.Text>{section==='campaigns'?'العروض المروّجة':'حزم المتجر'}</Typography.Text>
+    <Button disabled={busy||index===0} onClick={()=>setDraft(moveStoreSection(draft,section,-1))}>تقديم {section==='campaigns'?'العروض':'الحزم'}</Button>
+    <Button disabled={busy||index===1} onClick={()=>setDraft(moveStoreSection(draft,section,1))}>تأخير {section==='campaigns'?'العروض':'الحزم'}</Button>
+   </Space>)}
    <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})}/>
    {!valid?<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
-   {valid?<ApplicationPreview app="customer" value={{accent:defaultApplicationAccent}} store={draft} storeId={id} storeName={name}/>:null}
+   {valid?<ApplicationPreview app="customer" value={{accent:defaultApplicationAccent}} store={draft} publishedStore={published} storeId={id} storeName={name}/>:null}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     <Button disabled={busy||data.state!=='submitted'||dirty} onClick={()=>void change('publish')}>نشر المظهر المراجع</Button>

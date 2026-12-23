@@ -49850,6 +49850,19 @@
           "accent": {
             "type": "string",
             "pattern": "^#[0-9A-F]{6}$"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "campaigns",
+                "bundles"
+              ]
+            }
           }
         }
       },

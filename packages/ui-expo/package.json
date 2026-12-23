@@ -45,7 +45,8 @@
     "./push-devices": "./src/features/push-devices/index.ts",
     "./coupon-preview": "./src/coupon-preview.tsx",
     "./offer-card": "./src/offer-card.tsx",
-    "./store-header": "./src/store-header.tsx"
+    "./store-header": "./src/store-header.tsx",
+    "./store-sections": "./src/store-sections.tsx"
   },
   "peerDependencies": {
     "@expo/ui": "58.2.0",
