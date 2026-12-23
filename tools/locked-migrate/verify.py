@@ -129,42 +129,6 @@ try:
         check("domain ownership upgrade preserves function identity, ACLs and execution settings",sql(function_metadata)==before_functions)
         check("no obsolete schema or function body reference remains",sql("SELECT NOT EXISTS(SELECT FROM pg_namespace WHERE nspname='scope_probe') AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('identity','merchants','operators','catalog','commerce','finance','fulfillment') AND p.prosrc LIKE '%scope_probe.%')")=="t")
         check("runtime direct write restrictions preserved",all(sql("SELECT NOT has_table_privilege('scope_runtime','"+t+"','INSERT,UPDATE,DELETE')")=="t" for t in new_tables))
-        result=finish(start(migrations,247))
-        if result[0]: print("Banner ordering migration diagnostic:",result[2][-2500:],flush=True)
-        check("v247 installs atomic banner ordering",result[0]==0 and version()=="247")
-        with (SOURCE.parent/"tests/banner_ordering.sql").open() as fixture:
-            ordering=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
-                            stdin=fixture,capture_output=True,text=True,timeout=60)
-        if ordering.returncode: print("Banner ordering fixture:",ordering.stderr[-2500:],flush=True)
-        check("Banner ordering preserves content and rejects stale moves",ordering.returncode==0)
-
-        result=finish(start(migrations,248))
-        if result[0]: print("Banner scheduling migration diagnostic:",result[2][-2500:],flush=True)
-        check("v248 installs banner publication windows",result[0]==0 and version()=="248")
-        with (SOURCE.parent/"tests/banner_scheduling.sql").open() as fixture:
-            scheduling=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
-                               stdin=fixture,capture_output=True,text=True,timeout=60)
-        if scheduling.returncode: print("Banner scheduling fixture:",scheduling.stderr[-2500:],flush=True)
-        check("Banner scheduling respects boundaries and revisions",scheduling.returncode==0)
-
-        result=finish(start(migrations,249))
-        if result[0]: print("Banner image migration diagnostic:",result[2][-2500:],flush=True)
-        check("v249 installs controlled banner images",result[0]==0 and version()=="249")
-        with (SOURCE.parent/"tests/banner_images.sql").open() as fixture:
-            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
-                          stdin=fixture,capture_output=True,text=True,timeout=60)
-        if images.returncode: print("Banner image fixture:",images.stderr[-2500:],flush=True)
-        check("Banner images preserve publication and rights boundaries",images.returncode==0)
-
-        result=finish(start(migrations,250))
-        if result[0]: print("Banner offers migration diagnostic:",result[2][-2500:],flush=True)
-        check("v250 installs illustrated banner pages",result[0]==0 and version()=="250")
-        with (SOURCE.parent/"tests/banner_offers.sql").open() as fixture:
-            offers=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
-                          stdin=fixture,capture_output=True,text=True,timeout=60)
-        if offers.returncode: print("Banner offers fixture:",offers.stderr[-2500:],flush=True)
-        check("Banner pages preserve eligibility and cursor",offers.returncode==0)
-
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_release.sql").open() as fixture:
@@ -2271,6 +2235,59 @@ try:
                            stdin=fixture,capture_output=True,text=True,timeout=60)
         if consent.returncode: print("Marketplace consent fixture:",consent.stderr[-2500:],flush=True)
         check("Marketplace consent preserves direct access and owner boundaries",consent.returncode==0)
+
+        result=finish(start(migrations,247))
+        if result[0]: print("Banner ordering migration diagnostic:",result[2][-2500:],flush=True)
+        check("v247 installs atomic banner ordering",result[0]==0 and version()=="247")
+        with (SOURCE.parent/"tests/banner_ordering.sql").open() as fixture:
+            ordering=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                            stdin=fixture,capture_output=True,text=True,timeout=60)
+        if ordering.returncode: print("Banner ordering fixture:",ordering.stderr[-2500:],flush=True)
+        check("Banner ordering preserves content and rejects stale moves",ordering.returncode==0)
+
+        result=finish(start(migrations,248))
+        if result[0]: print("Banner scheduling migration diagnostic:",result[2][-2500:],flush=True)
+        check("v248 installs banner publication windows",result[0]==0 and version()=="248")
+        with (SOURCE.parent/"tests/banner_scheduling.sql").open() as fixture:
+            scheduling=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                               stdin=fixture,capture_output=True,text=True,timeout=60)
+        if scheduling.returncode: print("Banner scheduling fixture:",scheduling.stderr[-2500:],flush=True)
+        check("Banner scheduling respects boundaries and revisions",scheduling.returncode==0)
+
+        result=finish(start(migrations,249))
+        if result[0]: print("Banner image migration diagnostic:",result[2][-2500:],flush=True)
+        check("v249 installs controlled banner images",result[0]==0 and version()=="249")
+        with (SOURCE.parent/"tests/banner_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if images.returncode: print("Banner image fixture:",images.stderr[-2500:],flush=True)
+        check("Banner images preserve publication and rights boundaries",images.returncode==0)
+
+        result=finish(start(migrations,250))
+        if result[0]: print("Banner offers migration diagnostic:",result[2][-2500:],flush=True)
+        check("v250 installs illustrated banner pages",result[0]==0 and version()=="250")
+        with (SOURCE.parent/"tests/banner_offers.sql").open() as fixture:
+            offers=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if offers.returncode: print("Banner offers fixture:",offers.stderr[-2500:],flush=True)
+        check("Banner pages preserve eligibility and cursor",offers.returncode==0)
+
+        # Legacy overlapping custody must survive the index rollout.
+        with (SOURCE.parent/"tests/captain_assignment_setup.sql").open() as fixture:
+            legacy_assignment=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                    stdin=fixture,capture_output=True,text=True,timeout=60)
+        if legacy_assignment.returncode: print("Legacy assignment fixture:",legacy_assignment.stderr[-2500:],flush=True)
+        check("Legacy assignment fixture prepared",legacy_assignment.returncode==0)
+        sql("UPDATE fulfillment.deliveries SET stage='assigned',captain_id=98414,offer_expires_at=NULL WHERE order_id IN (9841101,9841102)")
+        result=finish(start(migrations,251))
+        if result[0]: print("Captain assignment migration diagnostic:",result[2][-2500:],flush=True)
+        check("v251 installs exclusive active Captain assignments",result[0]==0 and version()=="251" and
+              sql("SELECT indisunique FROM pg_index WHERE indexrelid='fulfillment.captain_one_active_delivery_idx'::regclass")=="t")
+        with (SOURCE.parent/"tests/captain_assignment_legacy.sql").open() as fixture:
+            legacy_fence=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                stdin=fixture,capture_output=True,text=True,timeout=60)
+        if legacy_fence.returncode: print("Legacy assignment fence:",legacy_fence.stderr[-2500:],flush=True)
+        check("Legacy custody survives and blocks new conflicting claims",legacy_fence.returncode==0)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

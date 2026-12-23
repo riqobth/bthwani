@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -3042,6 +3042,10 @@ try:
     check('stale location is unavailable',get(path,b[1])[0]==404)
     check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
       call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
+   elif mode=='captain-assignment':
+    stage='focused Captain assignment concurrency'
+    from captain_assignment import verify
+    verify(db,P,check)
    elif mode=='coupon-concurrency':
     stage='focused coupon concurrency'
     from coupon_concurrency import verify
@@ -3153,6 +3157,8 @@ try:
     check('Captain admitted and available',
       call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200 and
       call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    sql(f"""INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (3) ON CONFLICT DO NOTHING;
+      SELECT finance.approve_captain_pay_policy('{c[0]}',gen_random_uuid(),'YER',1000);""")
     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
       VALUES ('a1300000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','cash','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
       INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a1300000-0000-4000-8000-000000000001',1,gen_random_uuid());
@@ -3225,7 +3231,8 @@ try:
        call(url,f'/captain/deliveries/{oid}/cod-collect','POST',{'requestId':'a1300000-0000-4000-8000-000000000003'},token(c[1]))[0]==200)
     summary=get('/captain/cod-custody',c[1])[1]
     check('retained collection and coverage are private and durable',
-      summary['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':0}] and
+      summary['coverage']==[{'currency':'YER','availableMinor':1500,'reservedMinor':0}] and
+      sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={oid}")=='1' and
       summary['records'][0]['collectionMode']=='retain' and get('/captain/cod-custody',b[1])[0]==404)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--platform-cash'],
