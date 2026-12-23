@@ -96,6 +96,24 @@ BEGIN
  ASSERT merchants.set_store_availability(owner,store,7,true,'',true,true,next_service_area_ids=>ARRAY[]::bigint[])=8;
  ASSERT jsonb_array_length((SELECT service_areas FROM merchants.owner_availability WHERE provider_subject=owner AND store_id=store))=0;
  ASSERT NOT (merchants.preview_store_area(owner,store,area,ARRAY[]::bigint[])->>'savedCovered')::boolean;
+ preview:=merchants.preview_branch_pickup(owner,store,'89920000-0000-4000-8000-000000000003',area,true,false);
+ ASSERT preview=jsonb_build_object('storePublished',true,'pickupEnabled',true,'areaActive',true,
+  'savedListed',true,'proposedListed',false,'revision','1');
+ ASSERT merchants.preview_branch_pickup(other,store,'89920000-0000-4000-8000-000000000003',area,true,true)='404'::jsonb;
+ ASSERT merchants.preview_branch_pickup(owner,store,'00000000-0000-0000-0000-000000000000',area,true,true)='400'::jsonb;
+ preview:=merchants.preview_branch_pickup(owner,store,'89920000-0000-4000-8000-000000000005',area,true,true);
+ ASSERT (preview->>'proposedListed')::boolean AND NOT (preview->>'savedListed')::boolean AND preview->>'revision'='0';
+ ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
+ ASSERT merchants.set_store_availability(owner,store,8,true,'',false,true)=9;
+ preview:=merchants.preview_branch_pickup(owner,store,'89920000-0000-4000-8000-000000000003',area,true,true);
+ ASSERT NOT (preview->>'pickupEnabled')::boolean AND NOT (preview->>'savedListed')::boolean
+  AND NOT (preview->>'proposedListed')::boolean;
+ ASSERT merchants.set_store_availability(owner,store,9,true,'',true,true)=10;
+ ASSERT geography.update_service_area(op,area,3,'منطقة الموافقة',false)=4;
+ preview:=merchants.preview_branch_pickup(owner,store,'89920000-0000-4000-8000-000000000003',area,true,true);
+ ASSERT NOT (preview->>'areaActive')::boolean AND NOT (preview->>'savedListed')::boolean
+  AND NOT (preview->>'proposedListed')::boolean;
+ ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=0;
 END;
 $$;
 ROLLBACK;

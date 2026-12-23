@@ -420,6 +420,34 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const previewBranchPickup = `-- name: PreviewBranchPickup :one
+SELECT merchants.preview_branch_pickup($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::boolean,$6::boolean)::jsonb AS result
+`
+
+type PreviewBranchPickupParams struct {
+	Subject       pgtype.UUID
+	Target        int64
+	Branch        pgtype.UUID
+	Area          int64
+	Enabled       bool
+	PublicAddress bool
+}
+
+func (q *Queries) PreviewBranchPickup(ctx context.Context, arg PreviewBranchPickupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewBranchPickup,
+		arg.Subject,
+		arg.Target,
+		arg.Branch,
+		arg.Area,
+		arg.Enabled,
+		arg.PublicAddress,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const previewStoreArea = `-- name: PreviewStoreArea :one
 SELECT merchants.preview_store_area($1::uuid,$2::bigint,
  $3::bigint,$4::bigint[])::jsonb AS result

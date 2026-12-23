@@ -121,6 +121,9 @@ export function StoreSettingsPanel({
         {availability ? (
           <BranchesPanel
             key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
             busy={busy}
             areas={activeServiceAreas}
             onRead={onReadBranches}

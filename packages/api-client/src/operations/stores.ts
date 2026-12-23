@@ -7,6 +7,8 @@ StoreAvailability,
 StoreBranchInput,
 StoreDraft,
 StoreReviewDecision,
+BranchPickupPreviewInput,
+BranchPickupPreview,
 StoreAreaPreviewInput,
 StoreAreaPreview,
 StoreSchedulePreviewInput,
@@ -200,6 +202,20 @@ export function storesOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    previewBranchPickup: (s:Session,id:number,body:BranchPickupPreviewInput):Promise<BranchPickupPreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||!isNonNilUuid(body.branchId)||!storeId(body.serviceAreaId)||
+          typeof body.enabled!=='boolean'||typeof body.pickupPublic!=='boolean')throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/branch-pickup-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const v=r.data;
+        if(!v||typeof v.storePublished!=='boolean'||typeof v.pickupEnabled!=='boolean'||
+          typeof v.areaActive!=='boolean'||typeof v.savedListed!=='boolean'||typeof v.proposedListed!=='boolean'||
+          typeof v.revision!=='string'||!/^(0|[1-9][0-9]*)$/.test(v.revision)||Object.keys(v).length!==6||
+          (v.proposedListed&&(!v.storePublished||!v.pickupEnabled||!v.areaActive||!body.enabled||!body.pickupPublic)))
+          throw new ServiceError(503);
+        return v;
       }),
     previewStoreArea: (s:Session,id:number,body:StoreAreaPreviewInput):Promise<StoreAreaPreview> =>
       bounded(async(signal)=>{

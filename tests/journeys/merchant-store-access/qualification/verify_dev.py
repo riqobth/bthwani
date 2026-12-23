@@ -986,6 +986,18 @@ try:
      call(url,area_path,'POST',area_body,token(b[1]))[0]==404 and
      call(url,area_path,'POST',area_body)[0]==401 and
      call(url,area_path,'POST',{**area_body,'serviceAreaIds':[preview_area,preview_area]},token(a[1]))[0]==400)
+    branch_path=f'/stores/{f_store_id}/branch-pickup-preview'
+    branch_body={'branchId':'a2400000-0000-4000-8000-000000000099','serviceAreaId':preview_area,
+     'enabled':True,'pickupPublic':True}
+    branch_result=call(url,branch_path,'POST',branch_body,token(a[1]))
+    check('branch pickup preview is read-only and reflects public eligibility',
+     branch_result==(200,{'storePublished':True,'pickupEnabled':True,'areaActive':True,
+      'savedListed':False,'proposedListed':True,'revision':'0'}) and
+     get(f'/stores/{f_store_id}/branches',a[1])==(200,[]))
+    check('branch pickup preview denies foreign and invalid input',
+     call(url,branch_path,'POST',branch_body,token(b[1]))[0]==404 and
+     call(url,branch_path,'POST',branch_body)[0]==401 and
+     call(url,branch_path,'POST',{**branch_body,'branchId':'invalid'},token(a[1]))[0]==400)
     offer_path=f'/public/stores/{f_store_id}/items'
     public_offers=get(offer_path)
     check('market-visible catalogue contains the original offer',

@@ -150,3 +150,15 @@ ts	id	event	commit	hash	note	result
 2026-12-23T02:21:07Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
 2026-12-23T02:21:09Z	store-area-preview	mutate	b9d55d0d	2366f1ca740b0a35	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-area-preview.txt	killed 4 of 4
 2026-12-23T02:21:24Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:31:08Z	store-schedule-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:09Z	store-schedule-preview	sync	5dbeaba9	d62ad48fde8196d5	Reviewed independent branch pickup operation and reran schedule contract checks.	holds
+2026-12-23T02:31:09Z	store-schedule-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:09Z	store-area-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:10Z	store-area-preview	sync	5dbeaba9	d62ad48fde8196d5	Reviewed independent branch pickup operation and reran area contract checks.	holds
+2026-12-23T02:31:10Z	store-area-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:10Z	branch-pickup-preview	add	5dbeaba9	d62ad48fde8196d5	Branch pickup preview rejects invalid drafts and contradictory listing responses.	unchecked
+2026-12-23T02:31:11Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:26Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:29Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 3 of 4
+2026-12-23T02:31:48Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 4 of 4
+2026-12-23T02:31:49Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.4 s	holds

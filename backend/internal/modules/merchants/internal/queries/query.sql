@@ -103,3 +103,7 @@ SELECT merchants.preview_store_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target)
 -- name: PreviewStoreArea :one
 SELECT merchants.preview_store_area(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(area)::bigint,sqlc.arg(proposed)::bigint[])::jsonb AS result;
+
+-- name: PreviewBranchPickup :one
+SELECT merchants.preview_branch_pickup(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(branch)::uuid,sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.arg(public_address)::boolean)::jsonb AS result;
