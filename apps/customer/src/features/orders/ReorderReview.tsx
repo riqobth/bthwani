@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
 import {router} from 'expo-router';
 import {formatMoney,type Offer,type Order,type productClient} from '@bthwani/api-client';
+import {orderPackLabel} from '@bthwani/experience';
 import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import {mergeReorder,reorderRows} from '../cart/reorder';
@@ -86,6 +87,7 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
    </>:rows.map(row=><Stack key={row.line.itemId} gap="xs" padding="sm" radius="card" borderWidth={1} borderColor="border">
     <Body emphasis="strong">{row.line.title} × {row.line.quantity}</Body>
     <Body color="muted">السابق · {row.line.unit} · {formatMoney(row.line.unitPriceMinor,snapshot.currency)}</Body>
+    {row.line.packMeasurement?<Body color="muted">{orderPackLabel(row.line.packMeasurement,row.line.quantity)}</Body>:null}
     {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)} · المتاح {row.offer.stockQty}</Body>:null}
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
     {row.state==='changed'?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:

@@ -201,6 +201,13 @@ async function main(){
   assert.deepEqual((await operatorItems.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
   const cancelled=await customer.request.post(url+'/orders/'+order.id+'/cancel',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},data:{revision:order.revision}});
   assert.equal(cancelled.status(),200);
+  await customer.goto(url+'/?orders=1');
+  await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
+  const historical=customer.getByTestId('customer-history-order-'+order.id);
+  await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('مراجعة إعادة الطلب '+order.id,{exact:true}).waitFor();
+  await customer.getByText('إجمالي القياس 500 غ',{exact:true}).waitFor();
+  await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
   console.log('PASS typed pack snapshot is read by Customer, Merchant and Operator with legacy compatibility');
   await customer.goto(url+'/store/'+storeId);
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();
