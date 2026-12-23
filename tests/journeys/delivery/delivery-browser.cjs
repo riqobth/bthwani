@@ -297,7 +297,8 @@ async function verify() {
     await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
     const readPath=`/orders/${currentId}/conversation/read`;
     let readAttempts=0,readCommand;
-    await buyer.route(u=>u.pathname===readPath,async route=>{
+    const readRoute=u=>u.pathname===readPath;
+    const readHandler=async route=>{
      const command=route.request().postDataJSON();
      if(++readAttempts===1){
       readCommand=command;
@@ -306,12 +307,23 @@ async function verify() {
      }
      assert.deepEqual(command,readCommand);
      return route.continue();
-    });
+    };
+    await buyer.route(readRoute,readHandler);
     await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
     await buyer.getByText('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
     await buyer.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
     assert.equal(readAttempts,2);
+    await buyer.unroute(readRoute,readHandler);
+    await buyer.getByLabel('نص الرسالة',{exact:true}).fill('مسودة قبل إلغاء الوصول');
+    await buyer.route(u=>u.pathname===readPath,route=>route.fulfill({status:404,json:{error:'not found'}}),{times:1});
+    await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+    await buyer.getByText('لم تعد المحادثة متاحة لهذا الحساب.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    assert.equal(await buyer.getByText('رد من التطبيق',{exact:true}).count(),0);
+    await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'');
     await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
     await history.waitFor();
     await buyer.route(u=>u.pathname==='/me/order-message-history',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

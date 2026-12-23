@@ -24,3 +24,10 @@ conversation and reopening the original draft, lost-send recovery, and
 authorization checks. Cleanup was verified. The first browser assertion
 expected a reopened conversation without pressing its open button. The
 corrected interaction passed. Native behavior remains unverified.
+
+A denied read acknowledgment now clears private conversation drafts and
+hides the previously loaded messages until an authorized read succeeds.
+An earlier in-flight read cannot restore the cleared view. The focused
+Chrome/API qualification passed 43 checks, including denial and recovery,
+after correcting the test route used during reload. Live/fast checks and
+Customer/Merchant Web exports passed. Native behavior remains unverified.

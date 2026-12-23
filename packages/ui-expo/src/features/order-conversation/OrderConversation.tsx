@@ -71,12 +71,13 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
   let live=true;
   let timer:ReturnType<typeof setTimeout>|undefined;
   async function load(){
+   const epoch=accessEpoch.current;
    try{
     const result=await client.orderMessages(session,orderId,storeId,before);
-    if(!live)return;
+    if(!live||epoch!==accessEpoch.current)return;
     setRead({key,page:result});
    }catch(error){
-    if(!live)return;
+    if(!live||epoch!==accessEpoch.current)return;
     setRead({key,page:'unavailable'});
     if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
      clearPrivateDraft();setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
@@ -123,7 +124,12 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,initial
   try{
    await client.markMessagesRead(session,orderId,storeId,throughId);
    setNotice('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.');
-  }catch{setNotice('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.');}
+  }catch(error){
+   if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
+    clearPrivateDraft();setRead({key,page:'unavailable'});
+    setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
+   }else setNotice('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.');
+  }
   finally{setMarking(false)}
  }
  return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
