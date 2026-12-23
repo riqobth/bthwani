@@ -4783,16 +4783,14 @@ try:
     check('Merchant fixed pack stored as exact unit, count and price',len(public_packs)==1 and public_packs[0]['unit']=='عبوة 250 غ' and public_packs[0]['stockQty']==8 and public_packs[0]['priceMinor']==300)
    second_cart=None
    if pack_id is not None:
-    if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and os.environ.get('BTHWANI_BROWSER')!='1':
-     st,second_store=create(d[1],{'name':'متجر سلة ثان','requestId':'e5234567-1111-4111-8111-111111111111'})
-     check('Second checkout Store draft created',st==200)
-     sid=second_store['id']
-     check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-       {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
-     check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
-       {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
-     op_pub_store=second_store
-    second_store_id=op_pub_store['id']
+    st,second_store=create(d[1],{'name':'متجر سلة ثان','requestId':'e5234567-1111-4111-8111-111111111111'})
+    check('Second checkout Store draft created',st==200)
+    sid=second_store['id']
+    check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
+      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+    check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+      {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+    second_store_id=second_store['id']
     # Marketplace discovery requires the owner's separate consent.
     second_consent=get(f'/stores/{second_store_id}/marketplace-consent',d[1])[1]
     if not second_consent['allowed']:

@@ -468,7 +468,7 @@ export function AvailabilityPanel({ client,session,storeId,section, availability
     ) : !activeServiceAreas.length ? (
      <Body color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
     ) : (
-     <Row gap="sm" flexWrap="wrap">
+     <Row gap="sm" flexWrap="wrap" testID="service-area-choices">
       {activeServiceAreas.map(area => {
        const selected = selectedAreaIds.includes(area.serviceAreaId);
        return (
