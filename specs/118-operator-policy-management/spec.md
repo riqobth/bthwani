@@ -20,3 +20,8 @@ The policy workspace navigation and partial read failure/retry passed
 `BTHWANI_BROWSER_CHANNEL=chrome` at 320, 430 and 1200 pixels.
 The Operator Web build and `check:fast` passed. Vite reports a large
 application chunk, which remains a performance improvement opportunity.
+
+The Merchant application editor compares published and draft personalization
+for a synthetic account with and without a saved color. The comparison is
+local and does not publish or change personal preferences. The appearance
+owner enforces the published policy when a Merchant changes a preference.

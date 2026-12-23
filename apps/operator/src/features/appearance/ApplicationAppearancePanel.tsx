@@ -7,6 +7,7 @@ import {BannerPreviewEditor} from './BannerPreviewEditor';
 import type {PreviewBanner} from '@bthwani/experience';
 import './appearance.css';
 import {AccentField} from './AccentField';
+import {PersonalizationComparison} from './PersonalizationComparison';
 
 const apps:{value:AppearanceApp;label:string}[]=[
  {value:'customer',label:'تطبيق العميل'},{value:'merchant',label:'تطبيق التاجر'},
@@ -83,6 +84,7 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
     </div>
    </Space>
    {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
+   {app==='merchant'?<PersonalizationComparison data={data} draft={draft}/>:null}
    {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
