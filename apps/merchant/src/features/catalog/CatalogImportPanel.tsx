@@ -5,7 +5,7 @@ import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-exp
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {changesExistingOffer,suggestOfferMatches,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
+import {changesExistingOffer,suggestOfferMatches,matchOfferBarcodes,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
 import {readOfferFile} from './read-offer-file';
 import {webImportPreferenceStorage} from './import-preferences-storage';
 import type {GTINAccess} from './GTINLookup';
@@ -112,15 +112,14 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  async function autoMatch(){
   if(!beginWork())return;
   try{
-   const found:Record<number,SharedCatalogueVariant>={};
-   for(let i=0;i<rows.length;i++){
-    if(!alive.current)break;
-    const row=rows[i]!;if(row.error||!row.gtin||matches[i])continue;
-    const page=await access.client.storeSharedCatalogue(access.session,access.storeId,row.gtin);
-    const exact=page.find(v=>v.gtin===row.gtin);if(exact)found[i]=exact;
+   const result=await matchOfferBarcodes(rows,matches,
+    code=>access.client.storeSharedCatalogue(access.session,access.storeId,code),
+    ()=>!alive.current||!authorized.current);
+   if(alive.current&&authorized.current){
+    setMatches(old=>({...old,...result.matches}));
+    setSelected(old=>({...old,...Object.fromEntries(Object.entries(result.matches).map(([k,v])=>[k,!existing.has(v.variantId)]))}));
+    setMessage(result.failed?'تعذرت مطابقة بعض الباركودات. أعد المحاولة أو ابحث يدويًا.':'اكتملت مطابقة الباركود. راجع الصفوف قبل الاعتماد.');
    }
-   if(alive.current){setMatches(old=>({...old,...found}));setSelected(old=>({...old,...Object.fromEntries(Object.entries(found).map(([k,v])=>[k,!existing.has(v.variantId)]))}));
-    setMessage('اكتملت مطابقة الباركود. راجع الصفوف قبل الاعتماد.');}
   }catch{if(alive.current)setMessage('تعذرت المطابقة. أعد المحاولة.')}finally{endWork()}
  }
  async function suggestNames(){

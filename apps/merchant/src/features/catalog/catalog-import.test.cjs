@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {changesExistingOffer,suggestOfferMatches,workbookOfferTable,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
+const {changesExistingOffer,suggestOfferMatches,matchOfferBarcodes,workbookOfferTable,parseOfferCSV,mapOfferRows,offerImportStore,executeOfferImport}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-import.js'));
 const csv='title,unit,priceMinor,currency,stockQty,available,gtin\r\n"خبز، ""طازج""",حبة,0,YER,٢,true,00000000000017\r\n';
 const scope='a'.repeat(64);
 const input=n=>({requestId:'00000000-0000-4000-8000-00000000000'+n,variantId:n,unit:'حبة',priceMinor:20,currency:'YER',stockQty:2,available:true});
@@ -112,4 +112,24 @@ test('name suggestions are bounded, deduplicated and never select matches',async
  assert.deepEqual(result.suggestions[1],result.suggestions[0]);
  assert.equal(result.suggestions[2],undefined);
  assert.deepEqual((await suggestOfferMatches(rows,{},async()=>{throw Error('unexpected')},()=>true)).suggestions,{});
+});
+
+test('barcode matching bounds reads, preserves partial results and stops on leaving',async()=>{
+ const t=parseOfferCSV('title,unit,priceMinor,currency,stockQty,available,gtin\n'+
+  Array.from({length:8},(_,i)=>'Item '+i+',each,10,YER,1,true,').join('\n'));
+ const rows=mapOfferRows(t,t.mapping).map((row,i)=>({...row,gtin:'code'+i}));
+ let active=0,peak=0;
+ const result=await matchOfferBarcodes(rows,{},async code=>{
+  active++;peak=Math.max(peak,active);
+  await new Promise(resolve=>setTimeout(resolve,5));active--;
+  if(code==='code2')throw Error('offline');
+  return [{variantId:1,gtin:'wrong'},{variantId:2,gtin:code}];
+ },()=>false);
+ assert.equal(peak,4);assert.equal(result.failed,1);
+ assert.equal(result.matches[2],undefined);assert.equal(result.matches[4].gtin,'code4');
+ let stopped=false,calls=0;
+ const cancelled=await matchOfferBarcodes(rows,{},async code=>{
+  calls++;stopped=true;return [{variantId:2,gtin:code}];
+ },()=>stopped);
+ assert.equal(calls,1);assert.deepEqual(cancelled.matches,{});
 });

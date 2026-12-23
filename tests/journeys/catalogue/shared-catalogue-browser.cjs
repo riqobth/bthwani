@@ -544,8 +544,24 @@ async function main(){
   await m.getByRole('button',{name:'اقتراح التصنيفات',exact:true}).click();
   await m.getByText('تصنيفات مقترحة · حبوب',{exact:true}).waitFor();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/category-suggestions.png'});
+  let barcodeCalls=[],inFlight=0,peak=0,failBarcode=true;
+  const barcodeRoute=u=>u.pathname==='/stores/'+storeId+'/shared-catalogue'&&/^000000000000(31|48)$/.test(u.searchParams.get('q')??'');
+  await m.route(barcodeRoute,async route=>{
+   const code=new URL(route.request().url()).searchParams.get('q');
+   barcodeCalls.push(code);inFlight++;peak=Math.max(peak,inFlight);
+   try{
+    await new Promise(resolve=>setTimeout(resolve,50));
+    if(code==='00000000000031'&&failBarcode){failBarcode=false;return await route.fulfill({status:503,json:{error:'unavailable'}})}
+    return await route.continue();
+   }finally{inFlight--}
+  });
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  await m.getByText('تعذرت مطابقة بعض الباركودات. أعد المحاولة أو ابحث يدويًا.').waitFor();
+  assert.equal(peak,2);
   await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).waitFor();
+  assert.deepEqual(barcodeCalls.sort(),['00000000000031','00000000000031','00000000000048']);
+  await m.unroute(barcodeRoute);
   await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).click();
   let lost;
   await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{

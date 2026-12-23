@@ -188,3 +188,27 @@ export async function executeOfferImport(
  }
  return p.next===p.count?'complete':'stopped';
 }
+
+export async function matchOfferBarcodes(
+ rows:ImportRow[],existing:Record<number,SharedCatalogueVariant>,
+ lookup:(gtin:string)=>Promise<SharedCatalogueVariant[]>,stopped:()=>boolean,
+):Promise<{matches:Record<number,SharedCatalogueVariant>;failed:number}>{
+ const matches:Record<number,SharedCatalogueVariant>={};
+ const pending=rows.map((row,index)=>!row.error&&row.gtin&&!existing[index]?index:-1).filter(index=>index>=0);
+ let cursor=0,failed=0;
+ async function worker(){
+  while(!stopped()){
+   const index=pending[cursor++];
+   if(index===undefined)return;
+   const code=rows[index]!.gtin;
+   try{
+    const page=await lookup(code);
+    if(stopped())return;
+    const exact=page.find(variant=>variant.gtin===code);
+    if(exact)matches[index]=exact;
+   }catch{failed++}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(4,pending.length)},worker));
+ return {matches,failed};
+}
