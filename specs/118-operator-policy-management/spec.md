@@ -25,3 +25,5 @@ The Merchant application editor compares published and draft personalization
 for a synthetic account with and without a saved color. The comparison is
 local and does not publish or change personal preferences. The appearance
 owner enforces the published policy when a Merchant changes a preference.
+The disposable HTTP qualification verifies draft isolation, publication,
+denied personal changes, stale revisions and restoration of the saved color.

@@ -929,6 +929,34 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--analytics-refresh'],
       input=json.dumps([url,c[2:],None]),text=True,timeout=75,check=True)
      check('Operator analytics failed refresh discards stale data and recovers',True)
+    stage='Merchant personalization policy enforcement'
+    policy_path='/operator/appearance/apps/merchant'; personal_path='/merchant/appearance'
+    status,policy=get(policy_path,c[1])
+    check('published Merchant personalization starts enabled',status==200 and policy['published']['personalAllowed'])
+    status,personal=get(personal_path,a[1])
+    check('Merchant reads own personalization',status==200 and personal['allowed'])
+    status,personal=call(url,personal_path,'POST',{'revision':personal['revision'],'accent':'#176344'},token(a[1]))
+    check('Merchant saves personal color',status==200 and personal['effectiveAccent']=='#176344')
+    status,draft=call(url,policy_path,'POST',{'revision':policy['revision'],'command':'save',
+     'value':{**policy['draft'],'accent':'#2455E6','personalAllowed':False}},token(c[1]))
+    check('disabled draft does not change Merchant preference',status==200 and get(personal_path,a[1])[1]['effectiveAccent']=='#176344')
+    status,published=call(url,policy_path,'POST',{'revision':draft['revision'],'command':'publish'},token(c[1]))
+    status_read,blocked=get(personal_path,a[1])
+    check('published policy preserves preference and applies platform color',status==200 and status_read==200 and
+     not blocked['allowed'] and blocked['accent']=='#176344' and blocked['effectiveAccent']=='#2455E6')
+    check('disabled personalization and unauthorized policy writes are denied',
+     call(url,personal_path,'POST',{'revision':blocked['revision'],'accent':None},token(a[1]))[0]==403 and
+     call(url,policy_path,'POST',{'revision':published['revision'],'command':'publish'},token(a[1]))[0]==403)
+    check('stale policy revision conflicts',call(url,policy_path,'POST',
+     {'revision':draft['revision'],'command':'publish'},token(c[1]))[0]==409)
+    status,restored=call(url,policy_path,'POST',{'revision':published['revision'],'command':'restore',
+     'restoreRevision':policy['publishedRevision'] or '0'},token(c[1])) if policy['publishedRevision'] else (None,None)
+    if status is None:
+     status,restored=call(url,policy_path,'POST',{'revision':published['revision'],'command':'save',
+      'value':policy['published']},token(c[1]))
+     assert status==200
+     status,restored=call(url,policy_path,'POST',{'revision':restored['revision'],'command':'publish'},token(c[1]))
+    check('restoring policy restores the saved personal color',status==200 and get(personal_path,a[1])[1]['effectiveAccent']=='#176344')
     return
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
    check('focused store draft created',st==200)
