@@ -22,3 +22,7 @@ Chrome/API qualification passed 87 checks in approximately 159 s.
 The initial cleanup used an outdated revision after default-address promotion;
 the fixture now rereads the revision before deletion. Live/fast checks and
 Customer Web export passed.
+
+Changing a saved pin at the same street clears only that endpoint's old access
+note. The ride and parcel browser journeys verify the other note is retained.
+Live/fast and Web export passed, and 87 Chrome/API checks passed.

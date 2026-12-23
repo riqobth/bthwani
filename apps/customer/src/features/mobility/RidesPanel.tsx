@@ -449,8 +449,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
           latitude={pickupLat} longitude={pickupLng}
           disabled={busy || !!pending} onSelect={item => {
+            const [lat,lng]=savedAddressPin(item);
+            if(pickupLat!==lat||pickupLng!==lng)setPickupAccessNote('');
             changePickupLocation(item.serviceAreaId, item.address);
-            const [lat,lng]=savedAddressPin(item);setPickupLat(lat);setPickupLng(lng);
+            setPickupLat(lat);setPickupLng(lng);
           }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
@@ -474,8 +476,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
           latitude={dropoffLat} longitude={dropoffLng}
           disabled={busy || !!pending} onSelect={item => {
+            const [lat,lng]=savedAddressPin(item);
+            if(dropoffLat!==lat||dropoffLng!==lng)setDropoffAccessNote('');
             changeDropoffLocation(item.serviceAreaId, item.address);
-            const [lat,lng]=savedAddressPin(item);setDropoffLat(lat);setDropoffLng(lng);
+            setDropoffLat(lat);setDropoffLng(lng);
           }} />
         {areas.length > 0 ? (
           <Stack gap="xs">

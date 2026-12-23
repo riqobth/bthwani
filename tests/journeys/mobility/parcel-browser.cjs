@@ -26,7 +26,12 @@ async function verify(){
   const firstPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.2, 44\.2$/});
   const secondPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.3, 44\.2$/});
   await firstPin.click();
+  await buyer.getByLabel('تفاصيل الوصول للاستلام (اختياري)',{exact:true}).fill('بوابة أولى');
+  await buyer.getByLabel('تفاصيل الوصول للتسليم (اختياري)',{exact:true}).fill('بوابة التسليم');
   await secondPin.click();
+  assert.equal(await buyer.getByLabel('تفاصيل الوصول للاستلام (اختياري)',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('تفاصيل الوصول للتسليم (اختياري)',{exact:true}).inputValue(),'بوابة التسليم');
+  await buyer.getByLabel('تفاصيل الوصول للتسليم (اختياري)',{exact:true}).fill('');
   assert.equal(await firstPin.getAttribute('aria-pressed'),'false');
   assert.equal(await secondPin.getAttribute('aria-pressed'),'true');
   assert.equal(await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).inputValue(),'15.3');
