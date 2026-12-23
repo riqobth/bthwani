@@ -22,23 +22,33 @@ export function parseOrderLineItem(value:unknown):OrderLineItem{
   ...(measurement!==undefined?{packMeasurement:measurement as NonNullable<OrderLineItem['packMeasurement']>}: {})
  };
 }
+function deliveryPin(value:Record<string,unknown>,base:number,status:number):{latitude?:number;longitude?:number}{
+ const hasLat=Object.hasOwn(value,'latitude'),hasLon=Object.hasOwn(value,'longitude');
+ if(!hasLat&&!hasLon&&Object.keys(value).length===base)return {};
+ if(!hasLat||!hasLon||Object.keys(value).length!==base+2||
+  typeof value.latitude!=='number'||!Number.isFinite(value.latitude)||Math.abs(value.latitude)>90||
+  typeof value.longitude!=='number'||!Number.isFinite(value.longitude)||Math.abs(value.longitude)>180)throw new ServiceError(status);
+ return {latitude:value.latitude,longitude:value.longitude};
+}
 export function parseOrderDeliveryDestination(value:unknown):OrderDeliveryDestination{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||!storeId(value.serviceAreaId))throw new ServiceError(503);
+ if(!record(value)||Array.isArray(value)||!storeId(value.serviceAreaId))throw new ServiceError(503);
  return {
   serviceAreaId:value.serviceAreaId,
   cityName:trimmedText(value.cityName,100,503),
   serviceAreaName:trimmedText(value.serviceAreaName,100,503),
   address:trimmedText(value.address,240,503),
   recipientName:trimmedText(value.recipientName,100,503),
+  ...deliveryPin(value,5,503),
  };
 }
 
 function parseDeliveryDestinationInput(value:unknown,status:number):DeliveryDestinationInput{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||!storeId(value.serviceAreaId))throw new ServiceError(status);
+ if(!record(value)||Array.isArray(value)||!storeId(value.serviceAreaId))throw new ServiceError(status);
  return {
   serviceAreaId:value.serviceAreaId,
   address:trimmedText(value.address,240,status),
   recipientName:trimmedText(value.recipientName,100,status),
+  ...deliveryPin(value,3,status),
  };
 }
 
@@ -239,7 +249,9 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
  if(body.deliveryDestination&&order.deliveryDestination&&(
   order.deliveryDestination.serviceAreaId!==body.deliveryDestination.serviceAreaId||
   order.deliveryDestination.address!==body.deliveryDestination.address||
-  order.deliveryDestination.recipientName!==body.deliveryDestination.recipientName
+  order.deliveryDestination.recipientName!==body.deliveryDestination.recipientName||
+  order.deliveryDestination.latitude!==body.deliveryDestination.latitude||
+  order.deliveryDestination.longitude!==body.deliveryDestination.longitude
  ))throw new ServiceError(503);
  if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
   const item=body.items.find(i=>i.itemId===line.itemId);

@@ -68,6 +68,7 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			method: row.HandoverMethod, source: row.DeliverySource, serviceAreaID: row.DeliveryServiceAreaID,
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
+			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
 		if err := attachPickup(&order, row.PickupLocation); err != nil {
 			return nil, err

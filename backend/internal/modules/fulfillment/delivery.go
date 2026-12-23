@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -90,11 +91,28 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 		httpapi.WriteError(w, 503)
 		return
 	}
+	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
+	pins := r.Header.Values("X-BTHWANI-Delivery-Pin")
+	includePin := len(pins) == 1 && pins[0] == "v1"
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
-		tasks = append(tasks, buildCaptainTask(row, includeSource, includePickup))
+		task := buildCaptainTask(row, includeSource, includePickup)
+		if includePin && task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
+			var pin struct {
+				Latitude  *float64 `json:"latitude"`
+				Longitude *float64 `json:"longitude"`
+			}
+			if json.Unmarshal(row.DeliveryPin, &pin) != nil || pin.Latitude == nil || pin.Longitude == nil ||
+				*pin.Latitude < -90 || *pin.Latitude > 90 || *pin.Longitude < -180 || *pin.Longitude > 180 {
+				httpapi.WriteError(w, 503)
+				return
+			}
+			task.DeliveryDestination.Latitude = pin.Latitude
+			task.DeliveryDestination.Longitude = pin.Longitude
+		}
+		tasks = append(tasks, task)
 	}
 	prioritizeCaptainTasks(tasks)
 	httpapi.WriteJSON(w, 200, tasks)

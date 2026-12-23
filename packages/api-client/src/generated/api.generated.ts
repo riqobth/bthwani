@@ -5556,6 +5556,10 @@ export interface components {
             serviceAreaId: number;
             address: string;
             recipientName: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
         };
         OrderDeliveryDestination: {
             /** Format: int64 */
@@ -5564,6 +5568,10 @@ export interface components {
             serviceAreaName: string;
             address: string;
             recipientName: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
         };
         PickupSelection: {
             /** Format: uuid */

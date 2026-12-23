@@ -71,6 +71,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [street,setStreet]=useState<{areaId:number;value:string}>();
+ const [selectedPin,setSelectedPin]=useState<{scope?:string;areaId:number;address:string;latitude:number;longitude:number}>();
  const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
  const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const [couponState,setCouponState]=useState<{scope:string;coupon:AppliedCouponPreview}|null>(null);
@@ -124,8 +125,9 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
   !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
  const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
+ const pin=selectedPin&&selectedPin.scope===scope&&selectedPin.areaId===effectiveAreaId&&selectedPin.address===trimmedAddress?selectedPin:undefined;
  const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
-  {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
+  {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
  const baseCheckout:CheckoutChoice={...baseChoice,...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
   ...(cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
@@ -214,7 +216,8 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
         const selected=eligible&&effectiveAreaId===item.serviceAreaId&&trimmedAddress===item.address&&trimmedRecipient===item.recipientName;
         return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
          disabled={busy||!eligible}
-         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address})}}>
+         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address});setSelectedPin(item.latitude!=null&&item.longitude!=null?
+          {scope,areaId:item.serviceAreaId,address:item.address,latitude:item.latitude,longitude:item.longitude}:undefined)}}>
          {eligible?`${item.label} (${item.serviceAreaName})`:`${item.label} — خارج نطاق المتجر`}
         </Button>;
        })}
@@ -234,10 +237,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
       })}
      </Row>
      <Field aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
-     <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+     <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{setSelectedPin(undefined);if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
       expectedCity={store.serviceAreas.find(area=>area.serviceAreaId===effectiveAreaId)?.cityName}
-      onApply={value=>setStreet({areaId:effectiveAreaId,value})}/>:null}
+      onApply={value=>{setSelectedPin(undefined);setStreet({areaId:effectiveAreaId,value})}}/>:null}
     </Stack>:null}
    </Stack>:null}
    {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">

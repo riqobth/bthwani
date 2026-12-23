@@ -13,6 +13,13 @@ func packMeasurementRequested(r *http.Request) bool {
 	values := r.Header.Values("X-BTHWANI-Pack-Measurement")
 	return len(values) == 1 && values[0] == "v1"
 }
+func deliveryPinRequested(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	values := r.Header.Values("X-BTHWANI-Delivery-Pin")
+	return len(values) == 1 && values[0] == "v1"
+}
 func withoutPackLines(lines []httpapi.OrderLineItem) []httpapi.OrderLineItem {
 	if lines == nil {
 		return nil
@@ -29,6 +36,39 @@ func withoutPackOrder(order httpapi.Order) httpapi.Order {
 }
 func writePackOrderJSON(w http.ResponseWriter, value any, requests ...*http.Request) {
 	w.Header().Add("Vary", "X-BTHWANI-Pack-Measurement")
+	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
+	pinRequested := len(requests) > 0 && deliveryPinRequested(requests[0])
+	if !pinRequested {
+		withoutPin := func(o httpapi.Order) httpapi.Order {
+			if o.DeliveryDestination != nil {
+				d := *o.DeliveryDestination
+				d.Latitude = nil
+				d.Longitude = nil
+				o.DeliveryDestination = &d
+			}
+			return o
+		}
+		switch v := value.(type) {
+		case httpapi.Order:
+			value = withoutPin(v)
+		case []httpapi.Order:
+			rows := make([]httpapi.Order, len(v))
+			for i := range v {
+				rows[i] = withoutPin(v[i])
+			}
+			value = rows
+		case httpapi.OrderPage:
+			rows := make([]httpapi.Order, len(v.Items))
+			for i := range v.Items {
+				rows[i] = withoutPin(v.Items[i])
+			}
+			v.Items = rows
+			value = v
+		case httpapi.CheckoutReceipt:
+			v.Order = withoutPin(v.Order)
+			value = v
+		}
+	}
 	if len(requests) == 0 || !packMeasurementRequested(requests[0]) {
 		switch v := value.(type) {
 		case httpapi.Order:

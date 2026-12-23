@@ -837,6 +837,8 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    await form.getByLabel('اسم المستلم المحفوظ').fill('سارة علي');
    await form.getByLabel('عنوان التوصيل المحفوظ').fill('خورمكسر مبنى 9');
+   await form.getByLabel('خط عرض العنوان').fill('١٥٫٣');
+   await form.getByLabel('خط طول العنوان').fill('٤٤٫٢');
    await form.getByRole('button',{name:'تعيين كعنوان افتراضي',exact:true}).click();
    const create2=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
    await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
@@ -998,6 +1000,21 @@ async function verify() {
    assert.equal(order.deliveryDestination.serviceAreaId,addr2.serviceAreaId);
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
    assert.equal(order.deliveryDestination.recipientName,'سارة علي');
+   assert.equal(order.deliveryDestination.latitude,15.3);
+   assert.equal(order.deliveryDestination.longitude,44.2);
+   const submitted=orderResp.request().postDataJSON();
+   const fetchOrder=async(path,body,pin=true)=>buyer.evaluate(async({path,body,pin})=>{
+    const headers={'Content-Type':'application/json',...(pin?{'X-BTHWANI-Delivery-Pin':'v1'}:{})};
+    const response=await fetch(path,{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});
+    return {status:response.status,data:response.ok?await response.json():null};
+   },{path,body,pin});
+   const conflicting=await fetchOrder('/orders',{
+    ...submitted,deliveryDestination:{...submitted.deliveryDestination,longitude:44.3}
+   });
+   assert.equal(conflicting.status,409,'a changed pin must not replay the original checkout');
+   const legacy=await fetchOrder('/orders/'+order.id,undefined,false);
+   assert.equal(legacy.status,200);
+   assert.equal(legacy.data.deliveryDestination.latitude,undefined,'legacy readers omit the pin');
 
    const direct=buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true});
    await direct.click();
@@ -1014,6 +1031,9 @@ async function verify() {
    const delRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+addr2.id&&r.request().method()==='DELETE');
    await addrCard.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
    assert.equal((await delRes).status(),204);
+   const durable=await fetchOrder('/orders/'+order.id);
+   assert.equal(durable.status,200);
+   assert.equal(durable.data.deliveryDestination.longitude,44.2);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
    await buyer.getByRole('button',{name:'طلباتي',exact:true}).click();
    const orderCard=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');

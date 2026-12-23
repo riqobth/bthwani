@@ -92,6 +92,50 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 	}
 }
 
+// A legacy client cannot safely resume a pinned checkout after dropping its
+// coordinates. Keep the original command intact and require the newer client.
+func hasDeliveryPin(value any) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if d, ok := v["deliveryDestination"].(map[string]any); ok {
+			if _, present := d["latitude"]; present {
+				return true
+			}
+			if _, present := d["longitude"]; present {
+				return true
+			}
+		}
+		for _, child := range v {
+			if hasDeliveryPin(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if hasDeliveryPin(child) {
+				return true
+			}
+		}
+	}
+	return false
+}
+func allowPinnedCheckout(w http.ResponseWriter, r *http.Request, raw []byte) bool {
+	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
+	if deliveryPinRequested(r) {
+		return true
+	}
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		httpapi.WriteError(w, 503)
+		return false
+	}
+	if hasDeliveryPin(value) {
+		httpapi.WriteError(w, 409)
+		return false
+	}
+	return true
+}
+
 func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, params httpapi.GetCheckoutAttemptParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -107,6 +151,9 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 	}
 	if bytes.Equal(raw, []byte("null")) {
 		httpapi.WriteError(w, 404)
+		return
+	}
+	if !allowPinnedCheckout(w, r, raw) {
 		return
 	}
 	input, _, _, ok := decodeCreateOrder(bytes.NewReader(raw))
@@ -126,6 +173,9 @@ func (a Commerce) ListCheckoutAttempts(w http.ResponseWriter, r *http.Request) {
 	var reviews []json.RawMessage
 	if err != nil || json.Unmarshal(raw, &reviews) != nil || reviews == nil || len(reviews) > 20 {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if !allowPinnedCheckout(w, r, raw) {
 		return
 	}
 	result := make([]httpapi.CreateOrderInput, 0, len(reviews))
@@ -162,6 +212,9 @@ func (a Commerce) GetCheckoutJourney(w http.ResponseWriter, r *http.Request, par
 		httpapi.WriteError(w, 404)
 		return
 	}
+	if !allowPinnedCheckout(w, r, raw) {
+		return
+	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
 
@@ -192,6 +245,9 @@ func (a Commerce) ListCheckoutJourneys(w http.ResponseWriter, r *http.Request, p
 	var journeys []json.RawMessage
 	if err != nil || json.Unmarshal(raw, &journeys) != nil || journeys == nil || len(journeys) > limit {
 		httpapi.WriteError(w, 503)
+		return
+	}
+	if !allowPinnedCheckout(w, r, raw) {
 		return
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))

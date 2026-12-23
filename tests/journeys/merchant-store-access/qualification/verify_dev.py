@@ -3547,6 +3547,35 @@ try:
           call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}",alternate]),text=True,timeout=110,check=True)
     check('focused customer saved addresses browser journey',True)
+    pinned_id=int(sql(f"SELECT id FROM commerce.orders WHERE customer_person_id=1 AND store_id={f_store_id} AND delivery_latitude=15.3 AND delivery_longitude=44.2 ORDER BY id DESC LIMIT 1"))
+    # A disposable dispatch fixture isolates the board projection from payment
+    # and dispatch setup. The browser above created the real order.
+    sql(f"INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (2,true,now()+interval '1 hour'); UPDATE commerce.orders SET status='ready' WHERE id={pinned_id}; INSERT INTO fulfillment.deliveries(order_id,stage,offer_expires_at) VALUES ({pinned_id},'offered',now()+interval '5 minutes')")
+    board='/orders/deliveries'
+    pin_header={'X-BTHWANI-Delivery-Pin':'v1'}
+    offered=get(board,b[1],pin_header)[1]
+    check('unclaimed Captain offer omits exact destination and pin',
+          any(t['orderId']==pinned_id and 'deliveryDestination' not in t for t in offered))
+    sql(f"UPDATE fulfillment.deliveries SET stage='assigned',captain_id=2,offer_expires_at=NULL WHERE order_id={pinned_id}")
+    current=get(board,b[1],pin_header)[1]
+    legacy=get(board,b[1])[1]
+    check('assigned Captain receives the opted-in pin only',
+          next(t for t in current if t['orderId']==pinned_id)['deliveryDestination']['latitude']==15.3 and
+          'latitude' not in next(t for t in legacy if t['orderId']==pinned_id)['deliveryDestination'] and
+          not any(t['orderId']==pinned_id for t in get(board,a[1],pin_header)[1]))
+    store_rows=get(f'/stores/{f_store_id}/orders',a[1],pin_header)[1]
+    check('Store order readers do not receive precise coordinates',
+          'latitude' not in next(o for o in store_rows if o['id']==pinned_id)['deliveryDestination'])
+    sql(f"UPDATE fulfillment.deliveries SET stage='picked_up',handoff_code='abcdef12' WHERE order_id={pinned_id}")
+    picked=get(board,b[1],pin_header)[1]
+    check('custody retains the authorized navigation pin',
+          next(t for t in picked if t['orderId']==pinned_id)['deliveryDestination']['longitude']==44.2)
+    sql(f"UPDATE fulfillment.deliveries SET stage='delivered',handoff_code=NULL WHERE order_id={pinned_id}")
+    check('delivered task no longer exposes the destination',
+          all('deliveryDestination' not in t for t in get(board,b[1],pin_header)[1] if t['orderId']==pinned_id))
+    sql(f"UPDATE fulfillment.deliveries SET stage='offered',captain_id=NULL,offer_expires_at=now()+interval '5 minutes' WHERE order_id={pinned_id}")
+    check('reoffering removes the previous private destination',
+          all('deliveryDestination' not in t for t in get(board,b[1],pin_header)[1] if t['orderId']==pinned_id))
    else:
     stage='focused store delivery sources journey'
     avail_legacy=get(f'/stores/{f_store_id}/availability',a[1])

@@ -98,7 +98,8 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
-       targeted
+       targeted, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
 `
@@ -120,6 +121,7 @@ type CaptainTasksRow struct {
 	PickupCity              string
 	PickupAddress           string
 	Targeted                pgtype.Bool
+	DeliveryPin             []byte
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -148,6 +150,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 			&i.PickupCity,
 			&i.PickupAddress,
 			&i.Targeted,
+			&i.DeliveryPin,
 		); err != nil {
 			return nil, err
 		}

@@ -36,3 +36,49 @@ func TestPackMeasurementRepresentation(t *testing.T) {
 		}
 	}
 }
+
+func TestDeliveryPinRepresentation(t *testing.T) {
+	lat, lon := 15.3, 44.2
+	order := httpapi.Order{DeliveryDestination: &httpapi.OrderDeliveryDestination{Latitude: &lat, Longitude: &lon}}
+	for _, values := range [][]string{nil, {"v1"}, {"unknown"}, {"v1", "v1"}} {
+		r := httptest.NewRequest("GET", "/orders/1", nil)
+		for _, v := range values {
+			r.Header.Add("X-BTHWANI-Delivery-Pin", v)
+		}
+		w := httptest.NewRecorder()
+		writePackOrderJSON(w, order, r)
+		var got httpapi.Order
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		want := len(values) == 1 && values[0] == "v1"
+		if (got.DeliveryDestination.Latitude != nil) != want || (got.DeliveryDestination.Longitude != nil) != want {
+			t.Fatalf("unexpected pin for %v", values)
+		}
+		if order.DeliveryDestination.Latitude == nil {
+			t.Fatal("source mutated")
+		}
+	}
+}
+
+func TestPinnedCheckoutRequiresCapableReader(t *testing.T) {
+	for _, tc := range []struct {
+		body, header string
+		status       int
+	}{
+		{`{"deliveryDestination":{"address":"a"}}`, "", 200},
+		{`{"deliveryDestination":{"latitude":0,"longitude":0}}`, "", 409},
+		{`[{"review":{"deliveryDestination":{"latitude":0,"longitude":0}}}]`, "v1", 200},
+		{`invalid`, "", 503},
+	} {
+		r := httptest.NewRequest("GET", "/orders/checkout-attempt", nil)
+		if tc.header != "" {
+			r.Header.Set("X-BTHWANI-Delivery-Pin", tc.header)
+		}
+		w := httptest.NewRecorder()
+		allowed := allowPinnedCheckout(w, r, []byte(tc.body))
+		if tc.status == 200 && !allowed || tc.status != 200 && (allowed || w.Code != tc.status) {
+			t.Fatalf("unexpected result for %s", tc.body)
+		}
+	}
+}

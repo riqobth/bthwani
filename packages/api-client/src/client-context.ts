@@ -57,7 +57,7 @@ export function createClientContext(
     return headers(s);
   }
   function customerOrderHeaders(s: Session) {
-    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1" };
+    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1", "X-BTHWANI-Delivery-Pin":"v1" };
   }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,

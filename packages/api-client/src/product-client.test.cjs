@@ -1372,6 +1372,14 @@ test('checkout and orders enforce handover method and delivery destination snaps
 
   result=deliveryOrder;
   assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);
+  const pinned={...deliveryBody,deliveryDestination:{...destInput,latitude:15.3,longitude:44.2}};
+  const pinnedOrder={...deliveryOrder,deliveryDestination:{...destSnapshot,latitude:15.3,longitude:44.2}};
+  result=pinnedOrder;
+  assert.deepEqual(await api.checkout(browser,pinned),pinnedOrder);
+  await assert.rejects(api.checkout(browser,{...pinned,deliveryDestination:{...destInput,latitude:15.3}}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...pinned,deliveryDestination:{...destInput,latitude:91,longitude:44.2}}),rejected(400));
+  result={...pinnedOrder,deliveryDestination:{...pinnedOrder.deliveryDestination,longitude:44.3}};
+  await assert.rejects(api.checkout(browser,pinned),rejected(503));
 
   result={...deliveryOrder,deliverySource:'store'};
   const legacyBody={...deliveryBody};delete legacyBody.deliverySource;
