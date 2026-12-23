@@ -26,3 +26,5 @@ An active Operator filters the support inbox by current case state and pages thr
 
 - SC-001 API tests verify state, cursor and authorization.
 - SC-002 Authenticated Operator can switch filters in the browser.
+- The queue opens on open cases by default. Other states remain available through
+  the explicit filters.

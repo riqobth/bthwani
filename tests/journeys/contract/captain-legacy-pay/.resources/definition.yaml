@@ -1,0 +1,12 @@
+$kind: collection
+name: BTHWANI legacy Captain pay resolution
+description: Isolated legacy assignment resolution authorization and replay contracts.
+variables:
+  baseUrl: ""
+  tokenCaptain: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  requestId: ""
+  orderId: ""
+  assignmentRevision: ""
+  policyVersion: ""

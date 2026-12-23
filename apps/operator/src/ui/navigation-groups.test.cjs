@@ -9,7 +9,7 @@ test('each workspace belongs to exactly one expected domain',()=>{
  const expected={
   workspace:['overview'],stores:['stores','merchants','content-reviews'],products:['catalog'],orders:['order-monitor'],
   marketing:['marketing-overview','marketing-campaigns','promotions','content-banners','marketing-results'],
-  operations:['dispatch-monitor','captains','fleet','logistics','mobility'],finance:['wallets','ledger','return-payment-evidence'],
+  operations:['dispatch-monitor','captains','fleet','logistics','mobility'],finance:['wallets','payouts','wallet-changes','merchant-wallet-changes','captain-wallet-changes','ledger','captain-pay','captain-payouts','return-payment-evidence'],
   support:['support'],reports:['analytics'],platform:['geography','policies','appearance'],
  };
  assert.ok(JSON.stringify(Object.fromEntries(navigationGroups.map(g=>[g.key,g.items.map(([key])=>key)])))===JSON.stringify(expected),'Unexpected workspace grouping');
@@ -24,7 +24,7 @@ test('workspace icons refer to the intended domain',()=>{
  const expected={overview:'overview',stores:'stores',merchants:'merchants','content-reviews':'stores',
   catalog:'catalog','order-monitor':'catalog','marketing-overview':'marketing','marketing-campaigns':'marketing',
   promotions:'catalog','content-banners':'stores','marketing-results':'analytics','dispatch-monitor':'geography',
-  captains:'captains',fleet:'captains',logistics:'catalog',mobility:'captains',wallets:'wallets',ledger:'ledger',
+  captains:'captains',fleet:'captains',logistics:'catalog',mobility:'captains',wallets:'wallets',payouts:'wallets','wallet-changes':'wallets','merchant-wallet-changes':'wallets','captain-wallet-changes':'wallets',ledger:'ledger','captain-pay':'ledger','captain-payouts':'wallets',
   'return-payment-evidence':'ledger',support:'support',analytics:'analytics',geography:'geography',
   policies:'security',appearance:'stores'};
  assert.ok(JSON.stringify(icons)===JSON.stringify(expected),'Unexpected workspace icons');

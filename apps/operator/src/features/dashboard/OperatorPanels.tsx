@@ -25,6 +25,10 @@ const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPan
 const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
 const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
 const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const CaptainPayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.CaptainPayoutReviewPanel })));
+const CaptainPayPanel = lazy(() => import("../finance/CaptainPayPanel").then(module => ({ default: module.CaptainPayPanel })));
+const PayoutReviewPanel = lazy(() => import("../finance/PayoutReviewPanel").then(module => ({ default: module.PayoutReviewPanel })));
+const WalletChangeReviewPanel = lazy(() => import("../finance/WalletChangeReviewPanel").then(module => ({ default: module.WalletChangeReviewPanel })));
 const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
 const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
 const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
@@ -51,7 +55,6 @@ class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
-const BROWSER_SESSION: Session = { mode: "browser" };
 export const sectionDescriptions: Record<string,string> = {
  "order-monitor":"ابحث في طلبات المتاجر وتابع حالتها وبياناتها التشغيلية.",
  "dispatch-monitor":"تابع مراحل التوصيل والكباتن المسندة إليهم الطلبات.",
@@ -69,6 +72,12 @@ export const sectionDescriptions: Record<string,string> = {
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
+  "captain-payouts":"راجع طلبات سحب أرباح الكباتن وطابق نتائج التحويل.",
+ "captain-pay":"اعتمد سياسة أجر الكابتن التجريبية وراجع قيود الأرباح.",
+ "payouts":"راجع طلبات سحب مستحقات التجار وطابق نتائج التحويل.",
+  "wallet-changes":"راجع طلبات تغيير محافظ العملاء بعد التحقق من الملكية.",
+  "merchant-wallet-changes":"راجع طلبات تغيير محافظ التجار بعد التحقق من الملكية.",
+  "captain-wallet-changes":"راجع طلبات تغيير محافظ الكباتن بعد التحقق من الملكية.",
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
@@ -81,6 +90,7 @@ export const sectionDescriptions: Record<string,string> = {
 };
 type Props = {
   client: ReturnType<typeof productClient>;
+  session: Session;
   submissions: StoreSubmission[];
   loadingQueue: boolean;
   queueFailed: boolean;
@@ -89,15 +99,17 @@ type Props = {
   storeReviewTarget?: number;
   storeReviewNavigationKey: string;
   ledgerOrderId?: number;
+  ledgerStoreId?: number;
   captainTarget?: number;
   supportTarget?: number;
-  onNavigate: (key:string,targetId?:number)=>void;
+  onNavigate: (key:string,targetId?:number,storeId?:number)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
 export function OperatorPanels({
   client,
+  session,
   submissions,
   loadingQueue,
   queueFailed,
@@ -106,6 +118,7 @@ export function OperatorPanels({
   storeReviewTarget,
   storeReviewNavigationKey,
   ledgerOrderId,
+  ledgerStoreId,
   captainTarget,
   supportTarget,
   onNavigate,
@@ -118,20 +131,20 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
-          {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
-          {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
-          {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
+          {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={session}/>},
+          {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {
             key: "stores",
             label: "اعتماد المتاجر",
@@ -139,7 +152,7 @@ export function OperatorPanels({
               <StoreReviewQueue
                 key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 submissions={submissions}
                 loading={loadingQueue}
                 failed={queueFailed}
@@ -153,15 +166,37 @@ export function OperatorPanels({
           },
           {
             key: "wallets",
-            label: "شحن المحافظ",
+            label: "مطابقة شحن المحافظ",
             children: (
               <WalletCreditPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {key:"captain-payouts",label:"سحب أرباح الكباتن",children:<CaptainPayoutReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"captain-pay",label:"أجور الكباتن",children:<CaptainPayPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {
+            key: "payouts",
+            label: "سحب المستحقات",
+            children: <PayoutReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
+            key: "wallet-changes",
+            label: "مراجعة تغيير المحافظ",
+            children: <WalletChangeReviewPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
+            key: "merchant-wallet-changes",
+            label: "مراجعة تغيير محافظ التجار",
+            children: <WalletChangeReviewPanel walletOwner="merchant" client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
+            key: "captain-wallet-changes",
+            label: "مراجعة تغيير محافظ الكباتن",
+            children: <WalletChangeReviewPanel walletOwner="captain" client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "merchants",
@@ -169,7 +204,7 @@ export function OperatorPanels({
             children: (
               <MerchantAdmissionPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -181,7 +216,7 @@ export function OperatorPanels({
             children: (
               <CaptainAdmissionPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 personId={captainTarget}
                 onClearTarget={()=>onNavigate('captains')}
                 onUnauthorized={onUnauthorized}
@@ -195,7 +230,7 @@ export function OperatorPanels({
             children: (
               <FleetPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -207,7 +242,7 @@ export function OperatorPanels({
             children: (
               <LogisticsPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -220,7 +255,7 @@ export function OperatorPanels({
               <MobilityPanel
                 active={activeKey === "mobility"}
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -232,9 +267,10 @@ export function OperatorPanels({
             children: (
               <LedgerOverviewPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 active={activeKey==="ledger"}
                 orderId={ledgerOrderId}
+                storeId={ledgerStoreId}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -246,7 +282,7 @@ export function OperatorPanels({
             children: (
               <ReturnPaymentEvidencePanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -258,7 +294,7 @@ export function OperatorPanels({
             children: (
               <ServiceAreaPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -270,7 +306,7 @@ export function OperatorPanels({
             children: (
               <PoliciesPanel
                 client={client}
-                session={BROWSER_SESSION}
+                session={session}
                 onNavigate={onNavigate}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}

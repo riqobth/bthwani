@@ -17,7 +17,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
  ],
  captain:[
   {value:'/',label:'المهمات'},{value:'/?page=rides',label:'الرحلات'},{value:'/?page=parcels',label:'الطرود'},
-  {value:'/?page=cod',label:'العهدة'},{value:'/?page=history',label:'السجل'},
+  {value:'/?page=cod',label:'العهدة'},{value:'/?page=earnings',label:'الأرباح'},{value:'/?page=payout',label:'سحب الأرباح'},{value:'/?page=history',label:'السجل'},
   {value:'/?page=vehicle',label:'المركبة'},{value:'/?page=account',label:'الحساب'},
  ],
  operator:[
@@ -27,7 +27,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
   {value:'/support',label:'دعم الطلبات'},{value:'/captains',label:'إدارة الكباتن'},{value:'/fleet',label:'الأسطول والمركبات'},
   {value:'/logistics',label:'الطرود واللوجستيات'},{value:'/mobility',label:'نقل الركاب'},
   {value:'/geography',label:'المدن ومناطق الخدمة'},{value:'/policies',label:'السياسات'},
-  {value:'/wallets',label:'شحن المحافظ'},{value:'/ledger',label:'دفتر الأستاذ'},
+  {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/payouts',label:'سحب المستحقات'},{value:'/captain-payouts',label:'سحب أرباح الكباتن'},{value:'/wallet-changes',label:'مراجعة تغيير المحافظ'},{value:'/merchant-wallet-changes',label:'مراجعة تغيير محافظ التجار'},{value:'/captain-wallet-changes',label:'مراجعة تغيير محافظ الكباتن'},{value:'/ledger',label:'دفتر الأستاذ'},{value:'/captain-pay',label:'أجور الكباتن'},
   {value:'/return-payment-evidence',label:'أدلة دفع المرتجعات'},{value:'/security',label:'أمان الحساب'},
  ],
 };
@@ -42,7 +42,7 @@ function appOrigin(app:AppearanceApp):string|null{
  if(!u.hostname.endsWith('.localhost'))return app==='operator'?u.origin:null;
  u.hostname=app+'.localhost';return u.origin;
 }
-export function ApplicationPreview({app,value,banner,store,storeId,storeName,published}:{app:AppearanceApp;value:AppearancePreview;banner?:PreviewBanner;store?:StoreAppearance;storeId?:number;storeName?:string;published?:AppearancePreview}){
+export function ApplicationPreview({app,value,banner,store,storeId,storeName,published,publishedStore}:{app:AppearanceApp;value:AppearancePreview;banner?:PreviewBanner;store?:StoreAppearance;storeId?:number;storeName?:string;published?:AppearancePreview;publishedStore?:StoreAppearance}){
  const [screen,setScreen]=useState(screens[app][0]!.value);
  const [size,setSize]=useState<Size>('desktop');
  const [scheme,setScheme]=useState<'light'|'dark'>('light');
@@ -53,7 +53,7 @@ export function ApplicationPreview({app,value,banner,store,storeId,storeName,pub
  const frame=useRef<HTMLIFrameElement>(null);
  const origin=appOrigin(app);
  const {accent,font}=baseline&&published?published:value;
- const payload=useMemo(()=>parseAppearancePreview({accent,font,scheme,...(banner&&!baseline?{banner}:{}),...(store&&!baseline?{store,storeName}:{})})??parseAppearancePreview({accent,font,scheme}),[accent,font,scheme,banner,store,storeName,baseline]);
+ const payload=useMemo(()=>parseAppearancePreview({accent,font,scheme,...(banner&&!baseline?{banner}:{}),...(store?{store:baseline&&publishedStore?publishedStore:store,storeName}:{})})??parseAppearancePreview({accent,font,scheme}),[accent,font,scheme,banner,store,storeName,baseline,publishedStore]);
  const latest=useRef(payload);latest.current=payload;
  const send=useCallback(()=>{if(origin&&latest.current)frame.current?.contentWindow?.postMessage({type:previewMessage,value:latest.current},origin)},[origin]);
  useEffect(()=>{
@@ -79,7 +79,7 @@ export function ApplicationPreview({app,value,banner,store,storeId,storeName,pub
     options={[{label:'فاتح',value:'light'},{label:'داكن',value:'dark'}]}/>
    <Segmented aria-label="حجم العرض" value={size} onChange={v=>setSize(v as Size)}
     options={[{label:'كمبيوتر',value:'desktop'},{label:'تابلت',value:'tablet'},{label:'جوال',value:'mobile'}]}/>
-  {published?<Segmented aria-label="المقارنة" value={baseline?'published':'draft'} onChange={v=>{setBaseline(v==='published');setReady(false);setReset(n=>n+1)}} options={[{label:'المسودة',value:'draft'},{label:'المنشور',value:'published'}]}/>:null}
+  {(published||publishedStore)?<Segmented aria-label="المقارنة" value={baseline?'published':'draft'} onChange={v=>{setBaseline(v==='published');setReady(false);setReset(n=>n+1)}} options={[{label:'المسودة',value:'draft'},{label:'المنشور',value:'published'}]}/>:null}
    <Button onClick={()=>{setReady(false);setReset(n=>n+1)}}>إعادة التجربة</Button>
    <Button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void container.current?.requestFullscreen()}}>توسيع المعاينة</Button>
   </Space>

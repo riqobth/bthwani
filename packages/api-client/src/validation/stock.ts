@@ -1,6 +1,6 @@
 import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt,StockReceiptInput,StockReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
-import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
+import { record,storeId,isNonNilUuid,trimmedText,validDraftText } from './primitives';
 
 const qty=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=2147483647;
 const positive=(v:unknown):v is number=>qty(v)&&v>0;
@@ -46,15 +46,23 @@ export function validStockMovementCursor(value:unknown):value is string{
 }
 
 export function validStockCountInput(value:unknown):value is StockCountInput{
- return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
-  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+ return record(value)&&Object.keys(value).every(k=>['requestId','stockId','expectedMovement','physicalQty','branchId','reason'].includes(k))&&
+  (value.branchId===undefined||isNonNilUuid(value.branchId))&&(value.reason===undefined||validCountReason(value.reason))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
   validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
 }
+export function validCountReason(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&Array.from(v).length<=240&&v.trim()===v&&validDraftText(v);
+}
+export function validCountEvidence(v:Record<string,unknown>,held:number):boolean{
+ if(v.reason===undefined&&v.differenceQty===undefined&&v.approvedBy===undefined)return true;
+ return validCountReason(v.reason)&&typeof v.approvedBy==='string'&&/^[1-9][0-9]{0,18}$/.test(v.approvedBy)&&
+  v.differenceQty===String(Number(v.physicalQty)-Number(v.availableBefore)-held);
+}
 export function parseStockCountReceipt(value:unknown):StockCountReceipt{
- if(!record(value)||!(Object.keys(value).length===10&&value.branchId===undefined||
-  Object.keys(value).length===11&&isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+ if(!record(value)||Object.keys(value).some(k=>!['requestId','stockId','storeId','itemId','expectedMovement','unit','physicalQty','heldQty','availableBefore','availableAfter','branchId','reason','differenceQty','approvedBy'].includes(k))||
+  !(value.branchId===undefined||isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
   !storeId(value.storeId)||!storeId(value.itemId)||!validStockMovementCursor(value.expectedMovement)||
-  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||
+  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||!validCountEvidence(value,value.heldQty)||
   value.heldQty+value.availableAfter!==value.physicalQty)fail();
  unit(value.unit);
  return value as unknown as StockCountReceipt;
@@ -152,8 +160,15 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
 }
 
 export function validPurchaseOrderInput(value:unknown):value is import('../contracts').PurchaseOrderInput{
- return record(value)&&(Object.keys(value).length===3&&value.supplierId===undefined||
-  Object.keys(value).length===4&&isNonNilUuid(value.supplierId))&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
+ if(!record(value)||!isNonNilUuid(value.requestId)||!positive(value.quantity)||!reference(value.supplier))return false;
+ const keys=Object.keys(value);
+ if(!keys.every(k=>['requestId','supplier','quantity','supplierId','reviewedStockId','reviewedUnitEpoch'].includes(k)))return false;
+ if(value.supplierId!==undefined&&!isNonNilUuid(value.supplierId))return false;
+ const reviewed=value.reviewedStockId!==undefined||value.reviewedUnitEpoch!==undefined;
+ if(reviewed&&(!isNonNilUuid(value.supplierId)||!isNonNilUuid(value.reviewedStockId)||
+  typeof value.reviewedUnitEpoch!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.reviewedUnitEpoch)||
+  BigInt(value.reviewedUnitEpoch)>9223372036854775807n))return false;
+ return keys.length===(reviewed?6:value.supplierId!==undefined?4:3);
 }
 export function parsePurchaseOrder(value:unknown):import('../contracts').PurchaseOrder{
  if(!record(value)||!(Object.keys(value).length===8&&value.supplierId===undefined||Object.keys(value).length===9&&isNonNilUuid(value.supplierId))||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||
@@ -174,8 +189,12 @@ export function parsePurchaseOrders(value:unknown):import('../contracts').Purcha
 
 export function validStockShipmentInput(v:unknown):v is import('../contracts').StockShipmentInput{
  if(!record(v)||!isNonNilUuid(v.requestId)||!positive(v.quantity)||!reference(v.reference))return false;
- return v.action==='dispatch'?Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined:
-  (v.action==='receive'||v.action==='return'||v.action==='loss')&&Object.keys(v).length===5&&isNonNilUuid(v.shipmentId)&&v.stockId===undefined&&v.branchId===undefined;
+ if(v.action==='dispatch')return Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined&&v.lotId===undefined&&v.untracked===undefined;
+ if(v.action!=='receive'&&v.action!=='return'&&v.action!=='loss'||!isNonNilUuid(v.shipmentId))return false;
+ const keys=Object.keys(v);
+ return keys.every(k=>['requestId','action','quantity','reference','shipmentId','lotId','untracked'].includes(k))&&
+  (keys.length===5&&v.lotId===undefined&&v.untracked===undefined||
+   keys.length===6&&(isNonNilUuid(v.lotId)&&v.untracked===undefined||v.untracked===true&&v.lotId===undefined));
 }
 export function parseStockShipment(v:unknown):import('../contracts').StockShipment{
  if(!record(v)||Object.keys(v).length!==11||!isNonNilUuid(v.id)||!isNonNilUuid(v.stockId)||!isNonNilUuid(v.branchId)||
@@ -191,7 +210,8 @@ export function parseStockShipments(v:unknown):import('../contracts').StockShipm
 export function parseStockShipmentEvents(v:unknown):import('../contracts').StockShipmentEvent[]{
  if(!Array.isArray(v)||v.length>100)fail();
  for(const row of v){
-  if(!record(row)||Object.keys(row).length!==5||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
+  if(!record(row)||!(Object.keys(row).length===5&&row.lotId===undefined&&row.untracked===undefined||
+    Object.keys(row).length===6&&row.action!=='dispatch'&&(isNonNilUuid(row.lotId)&&row.untracked===undefined||row.untracked===true&&row.lotId===undefined))||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
    !reference(row.reference)||(row.action!=='dispatch'&&row.action!=='receive'&&row.action!=='return'&&row.action!=='loss')||
    typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))fail();
  }

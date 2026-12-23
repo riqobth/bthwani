@@ -30,6 +30,9 @@ never change stock, assignments or financial records automatically.
 Catalog reads current published offers and compares their merchandise subtotal
 with the Customer's optional budget using exact minor units. It rejects
 unavailable quantities, mixed currencies, duplicate lines and overflow.
+The preview reads only the requested offer identities through the same bounded
+public catalogue projection used by cart readback. Missing or no longer
+saleable offers fail the comparison.
 Customer verifies the quoted offer details against the reviewed cart before
 showing the difference. The preview excludes fees and discounts, creates no
 reservation and never changes the cart or authorizes payment.
@@ -70,3 +73,80 @@ The editable budget suggestion passed `check:live` and the focused
 The journey checks failure, retry, overage, result clearing and responsive
 layout at 320, 390 and 1024 pixels. A 390-pixel screenshot was inspected.
 Native device acceptance remains open.
+
+## Editable merchandise budget proposal
+
+After a successful current-price comparison, the Customer can request a
+proposal using the current Store cart. Suggested quantities fit the merchandise
+budget and do not exceed the reviewed quantities. The Customer can edit them,
+remove a line with zero, or discard the proposal. Applying changes only the
+local cart after checking that its reviewed terms and quantities still match.
+Checkout remains a separate confirmation and revalidates availability and price.
+Delivery fees and discounts remain outside this budget.
+
+## Marketplace barcode discovery
+
+Customers can search participating Stores by an exact validated GTIN, compare
+current sale units and prices, and open the corresponding Store with the
+barcode prefilled. Search reads only published, saleable offers from Stores
+with explicit marketplace consent. Direct-only Stores remain accessible by
+their existing links. No cart or order is changed.
+
+Customers may compare the announced cost of a requested quantity against an
+optional budget in one selected currency. Offers with insufficient announced
+stock are identified. Delivery and discounts remain outside the comparison.
+The Store and checkout revalidate availability and price before commitment.
+Opening an offer carries the compared quantity to the Store. The Customer
+explicitly adds it to the existing cart, subject to current stock, cart limits
+and unchanged offer terms. Navigation alone never changes the cart.
+
+For each returned page, mark the lowest available price only when at least
+two Stores share the same sale unit and currency. Ties are shown together.
+The comparison excludes delivery and discounts and makes no claim about
+offers on other pages.
+
+## Compare a complete Store basket
+
+An optional read-only comparison may match a reviewed Store basket against
+other marketplace-consenting Stores. Require a unique exact GTIN for each
+source and target offer, identical sale-unit labels and currency, and enough
+announced stock for every quantity. Exclude measured packs until their exact
+measurement can be compared. Never disclose barcode assignments or suggest
+partial substitutions. Source and target must both consent at the time of the
+read. Bound each page and disclose that delivery and discounts are excluded.
+Comparison identifies each participating Store by name and opens its public
+Store page on request. Comparison never changes a cart, reserves stock or
+authorizes payment.
+
+## Merchant current order counts
+
+The Merchant overview shows current pending, accepted and ready counts for
+the selected Store across all order pages. Counts exclude completed, cancelled
+and rejected orders. The overview identifies the read time, offers refresh
+and opens the active order queue. Missing or denied reads remain unknown.
+
+## Marketplace Store search relevance
+
+For a nonempty query, rank the exact Store number first, followed by exact
+normalized name, name prefix, name match and other matching public fields.
+Use Store ID to break ties. Explicit name and availability ordering remains
+available. Normalize Arabic and Persian digits for search without changing
+stored names or identifiers. Catalogue search also normalizes canonical Unicode
+composition so pasted decomposed Arabic names match their stored equivalents.
+
+## Merchant stock attention
+
+Show when the application received the full authorized catalogue read used
+for the counts. Clear the timestamp and counts when a refresh fails.
+
+The overview separates the number of active offers with empty stock from
+those with low stock using the Catalog owner's current attention signal.
+Each action opens the corresponding filtered catalogue. An unavailable read
+remains unknown and resolved signals disappear after refresh.
+
+## Operator settlement attention
+
+The ledger shows unsettled orders lacking captured commission terms first.
+Operators can filter to these blocked orders and refresh the queue. The
+interface identifies the last successful read and keeps settlement disabled
+when terms are absent. No historical terms are inferred.

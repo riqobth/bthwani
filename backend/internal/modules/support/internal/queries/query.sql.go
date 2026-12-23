@@ -34,6 +34,30 @@ func (q *Queries) AddNote(ctx context.Context, arg AddNoteParams) ([]byte, error
 	return result, err
 }
 
+const contactDeliveryArrival = `-- name: ContactDeliveryArrival :one
+SELECT support.contact_delivery_arrival($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type ContactDeliveryArrivalParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	RequestID pgtype.UUID
+	Message   string
+}
+
+func (q *Queries) ContactDeliveryArrival(ctx context.Context, arg ContactDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, contactDeliveryArrival,
+		arg.Subject,
+		arg.Target,
+		arg.RequestID,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createCase = `-- name: CreateCase :one
 SELECT support.create_case($1::uuid,$2::bigint,$3::uuid,
  $4::text,$5::text)::jsonb AS result

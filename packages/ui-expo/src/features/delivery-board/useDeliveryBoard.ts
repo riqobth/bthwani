@@ -51,7 +51,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    if(state!=='active'){
     generation.current++;
     setRows(null);setAccount(undefined);setPassword('');showMessage('');
-   }
+   }else setRefresh(value=>value+1);
    setVisible(state==='active');
   });
   return ()=>sub.remove();
@@ -106,6 +106,8 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    else if(kind==='logout')showMessage('لم يتأكد تسجيل الخروج. أعد المحاولة.');
    else if(kind==='order'&&e instanceof ServiceError&&[400,404,409].includes(e.status)){
     setRows(null);showMessage(conflict);
+   }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&e.status===422){
+    setRows(null);showMessage('لم تعتمد المالية أجر هذه المهمة بعد. حدّث القائمة لاحقًا أو تواصل مع الدعم.');
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&[404,409].includes(e.status)){
     setRows(null);showMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
    }else if(e instanceof ServiceError&&e.status===409){
@@ -128,6 +130,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   if(client&&session&&rows&&client.context(session))void act('delivery',()=>client.delivery(session,id,input),input.action==='receive');
  };
  function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
+ function retryRead(){showMessage('');setRefresh(n=>n+1)}
  return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
-  act,enroll,commit,send,refreshNow};
+  act,enroll,commit,send,refreshNow,retryRead};
 }

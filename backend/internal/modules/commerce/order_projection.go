@@ -11,13 +11,14 @@ import (
 )
 
 type orderHandover struct {
-	method          pgtype.Text
-	source          pgtype.Text
-	serviceAreaID   pgtype.Int8
-	cityName        pgtype.Text
-	serviceAreaName pgtype.Text
-	address         pgtype.Text
-	recipientName   pgtype.Text
+	method              pgtype.Text
+	source              pgtype.Text
+	serviceAreaID       pgtype.Int8
+	cityName            pgtype.Text
+	serviceAreaName     pgtype.Text
+	address             pgtype.Text
+	recipientName       pgtype.Text
+	latitude, longitude pgtype.Float8
 }
 
 func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor, revision int64, lines []httpapi.OrderLineItem, handover orderHandover) httpapi.Order {
@@ -53,6 +54,10 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 				ServiceAreaName: handover.serviceAreaName.String,
 				Address:         handover.address.String,
 				RecipientName:   handover.recipientName.String,
+			}
+			if handover.latitude.Valid && handover.longitude.Valid {
+				order.DeliveryDestination.Latitude = &handover.latitude.Float64
+				order.DeliveryDestination.Longitude = &handover.longitude.Float64
 			}
 		}
 	}

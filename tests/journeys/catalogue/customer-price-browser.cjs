@@ -122,6 +122,11 @@ async function verify(){
   const budget=page.getByLabel('ميزانية الأصناف',{exact:true});
   const compare=page.getByRole('button',{name:'مقارنة الأسعار الحالية',exact:true});
   assert.ok(await compare.isDisabled());
+  await budget.fill('١٫٠٠');
+  await page.getByRole('button',{name:'إخفاء السلة',exact:true}).click();
+  assert.equal(await budget.isVisible(),false);
+  await page.getByRole('button',{name:'مراجعة السلة',exact:true}).click();
+  assert.equal(await budget.inputValue(),'١٫٠٠');
   await page.getByRole('button',{name:'استخدام إجمالي السلة كميزانية',exact:true}).click();
   assert.equal(await budget.inputValue(),'1.50');
   await budget.fill('١٫٠٠');
@@ -174,9 +179,13 @@ async function verify(){
     assert.equal(await quantity.inputValue(),invalid);
     assert.equal(await page.getByTestId('cart-line-'+packId).getByText(/سعر الوحدة/).count(),0);
     assert.ok(await confirm.isDisabled());
+    const summary=page.getByTestId('store-cart-summary-bar');
+    await summary.getByText('تحتاج السلة إلى مراجعة',{exact:true}).waitFor();
+    assert.equal(await summary.getByText(/YER/).count(),0);
    }
    await quantity.fill('٣');
    await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
+  await page.getByTestId('store-cart-summary-bar').getByText('أصناف السلة: 1',{exact:true}).waitFor();
    await linePrice(packId,300,900).waitFor();
    stage='reload two independent Store baskets without reserving inventory';
    assert.ok(secondCart);
@@ -292,6 +301,23 @@ async function verify(){
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
    await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    assert.equal(packWrites.length,0);
+   stage='edit the cart while checkout attempts are unavailable';
+   const attemptsRead=u=>u.pathname==='/orders/checkout-attempts';
+   await page.route(attemptsRead,route=>route.fulfill({status:503,json:{code:'unavailable'}}));
+   await navigate(url+'/store/'+storeId);
+   await page.getByText('تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.',{exact:true}).waitFor();
+   await expectOffer(pack,300,'عبوة 250 غ',8);
+   assert.ok(await confirm.isDisabled());
+   await quantity.fill('٤');
+   await page.getByText('الإجمالي 12.00 YER',{exact:true}).waitFor();
+   await quantity.fill('٣');
+   await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
+   assert.equal(packWrites.length,0);
+   await page.unroute(attemptsRead);
+   await page.getByRole('button',{name:'إعادة قراءة محاولات الشراء',exact:true}).click();
+   await expectOffer(pack,300,'عبوة 250 غ',8);
+   await confirm.click({trial:true});
+   assert.equal(await quantity.inputValue(),'٣');
    stage='verify rebuilt cart responsive controls and live theme';
    const {themes}=await import('../../../packages/design-tokens/src/index.ts');
    const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
@@ -428,6 +454,15 @@ async function verify(){
    await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
    await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).waitFor();
    await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).count(),0);
+   await page.getByRole('button',{name:'محاولة المتجر رقم '+storeId,exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.route(url+'/orders/checkout-attempt/'+firstReview.requestId+'/close',async route=>{
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
    await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
@@ -511,6 +546,133 @@ async function verify(){
    assert.equal(recoveryErrors,0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    console.log('PASS historical review restores its own recorded and closed Stores without another order');
+   stage='continue a pending sibling from a resumed multi-Store review';
+   const resumedGroupId=randomUUID();
+   const resumedFirst={...firstReview,requestId:randomUUID()};
+   // The saved review differs from the current editable two-item cart.
+   const resumedSecond={...pendingReview,requestId:randomUUID(),
+    items:pendingReview.items.map(item=>({...item,quantity:1}))};
+   const resumedGroupURL=url+'/orders/checkout-journey?journeyId='+resumedGroupId;
+   for(const data of [resumedFirst,resumedSecond]){
+    const prepared=await page.request.put(resumedGroupURL,{headers:browserWrites,data});
+    assert.equal(prepared.status(),200);
+   }
+   const firstCommitted=await page.request.post(url+'/orders',{headers:browserWrites,data:resumedFirst});
+   assert.equal(firstCommitted.status(),200);
+   const resumedOrder=await firstCommitted.json();
+   // The first Store was committed before restart. Acknowledge its saved
+   // attempt so later independent browser scenarios do not open its recovery.
+   const firstClosed=await page.request.post(url+'/orders/checkout-attempt/'+resumedFirst.requestId+'/close',{headers:browserWrites});
+   assert.equal(firstClosed.status(),200);
+   const stockAtResume=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   const secondStock=stockAtResume.find(item=>item.id===secondItemId).stockQty;
+   await navigate(url+'/?cart=1');
+   await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+   await page.getByTestId('basket-review-order-'+resumedOrder.id).waitFor();
+   const pendingSibling=page.getByTestId('checkout-journey-'+resumedSecond.requestId);
+   await pendingSibling.getByRole('button',{name:'عرض المحاولة المحفوظة',exact:true}).click();
+   await page.getByText('المتجر رقم '+secondStoreId+'. سنستعلم عن النتيجة قبل إعادة الحجز.',{exact:true}).waitFor();
+   const writesBeforeSibling=packWrites.length;
+   const receiptReads=[];
+   const collectReceipt=r=>{if(r.url()===url+'/orders/requests/'+resumedSecond.requestId)receiptReads.push(r)};
+   page.on('request',collectReceipt);
+   const siblingResponse=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+   const siblingResult=await siblingResponse;
+   assert.equal(siblingResult.status(),200);
+   const siblingOrder=await siblingResult.json();
+   assert.equal(siblingResult.request().postDataJSON().requestId,resumedSecond.requestId);
+   assert.equal(siblingOrder.storeId,secondStoreId);
+   await page.getByTestId('basket-review-order-'+siblingOrder.id).waitFor();
+   await page.getByTestId('basket-review-order-'+resumedOrder.id).waitFor();
+   page.off('request',collectReceipt);
+   assert.equal(receiptReads.length,1);
+   assert.equal(packWrites.length,writesBeforeSibling+1);
+   const stockAfterSibling=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   assert.equal(stockAfterSibling.find(item=>item.id===secondItemId).stockQty,secondStock-1);
+   const resumedRead=await (await page.request.get(resumedGroupURL)).json();
+   assert.deepEqual(resumedRead.stores.find(item=>item.requestId===resumedSecond.requestId),{
+    requestId:resumedSecond.requestId,storeId:secondStoreId,state:'recorded',orderId:siblingOrder.id
+   });
+   for(const recorded of [resumedOrder,siblingOrder]){
+    const cancelled=await page.request.post(url+'/orders/'+recorded.id+'/cancel',{
+     headers:browserWrites,data:{revision:recorded.revision}
+    });
+    assert.equal(cancelled.status(),200);
+    assert.equal((await cancelled.json()).status,'cancelled');
+   }
+   const restoredSibling=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   assert.equal(restoredSibling.find(item=>item.id===secondItemId).stockQty,secondStock);
+   console.log('PASS resumed sibling reconciles and records exactly one order in the original review');
+   stage='reject changed terms for a pending sibling without disturbing the recorded Store';
+   const changedGroupId=randomUUID();
+   const changedFirst={...firstReview,requestId:randomUUID()};
+   const changedSibling={...pendingReview,requestId:randomUUID()};
+   const changedGroupURL=url+'/orders/checkout-journey?journeyId='+changedGroupId;
+   for(const data of [changedFirst,changedSibling]){
+    const saved=await page.request.put(changedGroupURL,{headers:browserWrites,data});
+    assert.equal(saved.status(),200);
+   }
+   const changedFirstResponse=await page.request.post(url+'/orders',{headers:browserWrites,data:changedFirst});
+   assert.equal(changedFirstResponse.status(),200);
+   const changedFirstOrder=await changedFirstResponse.json();
+   const closeFirst=await page.request.post(url+'/orders/checkout-attempt/'+changedFirst.requestId+'/close',{headers:browserWrites});
+   assert.equal(closeFirst.status(),200);
+   const secondItemsURL=url+'/stores/'+secondStoreId+'/items';
+   const secondMerchant=await browser.newContext();
+   const secondOwnerItems=await secondMerchant.request.get(secondItemsURL,{headers});
+   assert.equal(secondOwnerItems.status(),200);
+   const beforeChange=(await secondOwnerItems.json()).find(item=>item.id===secondItemId);
+   const {title:secondTitle,unit:secondUnit,priceMinor:secondPrice,currency:secondCurrency,
+    stockQty:secondQty,available:secondAvailable,revision:secondRevision}=beforeChange;
+   const changeSecond=await secondMerchant.request.put(secondItemsURL+'/'+secondItemId,{headers,data:{
+    title:secondTitle,unit:secondUnit,priceMinor:secondPrice+1,currency:secondCurrency,
+    stockQty:secondQty,available:secondAvailable,revision:secondRevision
+   }});
+   assert.equal(changeSecond.status(),200);
+   const changedItem=await changeSecond.json();
+   try{
+    await navigate(url+'/?cart=1');
+    await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+    await page.getByTestId('basket-review-order-'+changedFirstOrder.id).waitFor();
+    const changedPending=page.getByTestId('checkout-journey-'+changedSibling.requestId);
+    await changedPending.getByRole('button',{name:'عرض المحاولة المحفوظة',exact:true}).click();
+    const writesBeforeChanged=packWrites.length;
+    const rejected=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+    await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+    const rejectedResponse=await rejected;
+    assert.equal(rejectedResponse.status(),409);
+    assert.equal(rejectedResponse.request().postDataJSON().requestId,changedSibling.requestId);
+    await page.getByText('لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.',{exact:true}).waitFor();
+    assert.equal(packWrites.length,writesBeforeChanged+1);
+    assert.equal((await page.request.get(url+'/orders/requests/'+changedSibling.requestId)).status(),404);
+    const afterRejection=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+    assert.equal(afterRejection.find(item=>item.id===secondItemId).stockQty,secondQty);
+    await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+    await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
+    await page.getByText('تم إنهاء المحاولة. راجع طلباتك.',{exact:true}).waitFor();
+    await customerTab('السلة');
+    await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+    await page.getByTestId('basket-review-order-'+changedFirstOrder.id).waitFor();
+    await page.getByTestId('checkout-journey-'+changedSibling.requestId).getByText(/أُنهيت المحاولة دون طلب/).waitFor();
+    assert.equal(packWrites.length,writesBeforeChanged+1);
+    const changedRead=await (await page.request.get(changedGroupURL)).json();
+    assert.deepEqual(changedRead.stores.find(item=>item.requestId===changedSibling.requestId),{
+     requestId:changedSibling.requestId,storeId:secondStoreId,state:'closed',orderId:null
+    });
+   }finally{
+    const restore=await secondMerchant.request.put(secondItemsURL+'/'+secondItemId,{headers,data:{
+     title:secondTitle,unit:secondUnit,priceMinor:secondPrice,currency:secondCurrency,
+     stockQty:secondQty,available:secondAvailable,revision:changedItem.revision
+    }});
+    assert.equal(restore.status(),200);
+    const cancelled=await page.request.post(url+'/orders/'+changedFirstOrder.id+'/cancel',{
+     headers:browserWrites,data:{revision:changedFirstOrder.revision}
+    });
+    assert.equal(cancelled.status(),200);
+    await secondMerchant.close();
+   }
+   console.log('PASS changed sibling terms require a new review while the recorded Store order remains intact');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();
@@ -637,8 +799,23 @@ async function verify(){
    await storeHours.press('Enter');
    assert.equal(await storeHours.getAttribute('aria-expanded'),'true');
    await page.getByText('لم تُحدَّد فترات عمل.',{exact:true}).waitFor();
+   assert.equal(await page.getByText(/^الفتح المتوقع /).count(),0);
+   const weekday=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Aden',weekday:'short'}).format(new Date());
+   const dayIndex=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(weekday);
+   assert.ok(dayIndex>=0);
+   const nextHours=Array.from({length:7},()=>[]);
+   nextHours[(dayIndex+2)%7]=[{opensAt:'12:00',closesAt:'13:00'}];
+   const nextSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:nextHours});
+   assert.equal(nextSchedule.status,200);
+   latestAvail=await nextSchedule.json();
+   const nextDetail=await (await page.request.get(url+'/public/stores/'+storeId)).json();
+   assert.equal(typeof nextDetail.nextOpeningAt,'string');
+   assert.ok(Date.parse(nextDetail.nextOpeningAt)>Date.now());
+   await page.getByRole('button',{name:'تحديث المتجر والعروض',exact:true}).click();
+   await page.getByText(/^الفتح المتوقع /).first().waitFor();
    await add(free).click();
    assert.ok(await confirm.isDisabled());
+   await page.getByText(/^الفتح المتوقع /).last().waitFor();
    stage='verify saved open hours permit checkout and schedule off preserves the hours';
    const allDayHours=Array.from({length:7},()=>[{opensAt:'00:00',closesAt:'24:00'}]);
    const openSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:allDayHours});
@@ -737,10 +914,11 @@ async function verify(){
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     assert.equal(await storeHours.count(),0);
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
-    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByTestId('store-fulfillment').getByText('الاستلام من المتجر مفعّل',{exact:true}).waitFor();
     assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
+    await page.getByText('استراحة الغداء',{exact:true}).nth(1).waitFor();
     assert.ok(await confirm.isDisabled());
     stage='reopen store before testing delivery-only eligibility';
     const reopened=await saveAvailability({acceptingOrders:true,pauseReason:''});

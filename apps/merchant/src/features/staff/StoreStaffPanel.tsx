@@ -59,7 +59,10 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
     if (!activeRef.current) return;
     const generation = ++readGeneration.current;
     setLoading(true);
+    setRows(null);
+    setConfirmRevoke(null);
     setError('');
+    setNotice('');
     try {
       const data = await client.storeStaff(session, storeId);
       if (generation !== readGeneration.current || !activeRef.current) return;
@@ -74,12 +77,19 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
   }, [client, session, storeId]);
 
   useEffect(() => {
+    activeRef.current = active;
     if (active) void load();
-    return () => { readGeneration.current++; };
+    else {
+      setRows(null);
+      setConfirmRevoke(null);
+      setNotice('');
+      setError('');
+    }
+    return () => { activeRef.current = false; readGeneration.current++; };
   }, [active, load]);
 
   async function handleGrant() {
-    if (saving || disabled) return;
+    if (saving || disabled || !activeRef.current || !rows || loading) return;
     setError('');
     setNotice('');
     const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
@@ -90,17 +100,17 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
     setSaving(true);
     try {
       const saved = await client.grantStoreStaff(session, storeId, { personId, role });
-      setRows(prev => {
-        const rest = (prev ?? []).filter(r => r.personId !== saved.personId);
-        return [saved, ...rest];
-      });
-      setPersonInput('');
-      setNotice(`تم حفظ صلاحية «${roleLabels[saved.role]}» للموظف #${saved.personId}.`);
+      if (activeRef.current) {
+        setPersonInput('');
+        await load();
+        if (activeRef.current) setNotice(`تم حفظ صلاحية «${roleLabels[saved.role]}» للموظف #${saved.personId}.`);
+      }
     } catch (e) {
+      if (!activeRef.current) return;
       if (e instanceof ServiceError && e.status === 400) {
         setError('تعذّر منح الصلاحية. تأكد من صحة رقم الشخص وأنه ليس حساب المالك نفسه.');
       } else {
-        setError('تعذّر حفظ صلاحية الموظف.');
+        await load('تعذّر تأكيد حفظ الصلاحية. راجع القائمة قبل المحاولة.');
       }
     } finally {
       setSaving(false);
@@ -108,7 +118,7 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
   }
 
   async function handleRevoke(grant: StoreStaffGrant) {
-    if (saving || disabled) return;
+    if (saving || disabled || !activeRef.current || !rows || loading) return;
     setSaving(true);
     setError('');
     setNotice('');
@@ -116,15 +126,16 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
       const updated = await client.revokeStoreStaff(session, storeId, grant.personId, {
         revision: grant.revision,
       });
-      setRows(prev => (prev ?? []).map(r => (r.personId === updated.personId ? updated : r)));
-      setConfirmRevoke(null);
-      setNotice(`تم سحب صلاحية الموظف #${updated.personId}.`);
+      if (activeRef.current) {
+        await load();
+        if (activeRef.current) setNotice(`تم سحب صلاحية الموظف #${updated.personId}.`);
+      }
     } catch (e) {
+      if (!activeRef.current) return;
       if (e instanceof ServiceError && e.status === 409) {
-        setConfirmRevoke(null);
         await load('تغيّرت بيانات الموظف. تم تحديث القائمة.');
       } else {
-        setError('تعذّر سحب الصلاحية.');
+        await load('تعذّر تأكيد سحب الصلاحية. راجع القائمة قبل المحاولة.');
       }
     } finally {
       setSaving(false);
@@ -141,11 +152,11 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
         <Body color="muted">تفويض صلاحيات تشغيلية محددة للموظفين، منفصلة تمامًا عن ملكية المتجر.</Body>
       </Stack>
 
-      <Row gap="md" flexWrap="wrap">
+      {rows ? <Row gap="md" flexWrap="wrap">
         <MetricTile label="المسجلون" value={totalCount} tone="neutral" />
         <MetricTile label="نشطون" value={activeCount} tone={activeCount > 0 ? 'success' : 'neutral'} />
         <MetricTile label="موقوفون" value={totalCount - activeCount} tone={totalCount - activeCount > 0 ? 'warning' : 'neutral'} />
-      </Row>
+      </Row> : null}
 
       <Card padding="lg" gap="md">
         <SectionTitle>تفويض موظف جديد أو تحديث دوره</SectionTitle>
@@ -174,7 +185,7 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
             </Button>
           ))}
         </Row>
-        <Button variant="primary" disabled={saving || disabled || !personInput.trim()} onPress={() => void handleGrant()}>
+        <Button variant="primary" disabled={saving || disabled || loading || !rows || !personInput.trim()} onPress={() => void handleGrant()}>
           حفظ صلاحية الموظف
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
@@ -193,7 +204,9 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false, ac
             <Body role="status" color="muted">جارٍ تحميل الموظفين…</Body>
             <SkeletonCard lines={2} />
           </Stack>
-        ) : !rows || rows.length === 0 ? (
+        ) : !rows ? (
+          <Body role="status" color="muted">قائمة الموظفين غير متاحة. أعد تحميلها للتحقق من صلاحيتك.</Body>
+        ) : rows.length === 0 ? (
           <EmptyState
             icon={<Feather name="user-check" size={24} color={theme.accent} />}
             role="status"

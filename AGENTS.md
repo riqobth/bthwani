@@ -22,7 +22,7 @@ The active product repository is `/home/bthwani-dev/bthwani`. Make repository ch
 - For material reference-led work, you must turn the selected approach into an implemented, verified capability. Record the reference revision and paths, reuse/adaptation decision, gaps and acceptance evidence at the owning issue. Reuse valid comparisons. Do not close on a report, isolated test or small edit while required behavior remains unverified. Follow [reference-led execution](docs/DEVELOPMENT.md#work-and-acceptance).
 - Develop in actual sources with live preview and affected verification. Use `pnpm run check:live` for local edits over verified HEAD and `pnpm run check:fast` for accumulated branch changes. Prefer Web for shared UI iteration; use native targets for native behavior or required acceptance under [agent-verifiable development](docs/DEVELOPMENT.md#agent-verifiable-development-and-acceptance). Follow [live development](docs/DEVELOPMENT.md#continuous-live-development), broaden for dependencies and reuse valid evidence. Avoid repeating mobile tests, full harnesses or CI after focused edits without affected behavior or acceptance requiring them.
 - Test applicable permissions, concurrency, retries, unknown outcomes, recovery and durable readback. Require all applicable mandatory acceptance criteria for the changed scope and consumers. Keep implemented, tested, integrated, accepted and production-ready distinct. Never weaken checks or invent evidence.
-- Correct root causes at their owners. **Do not extend a responsibility over a proven structural defect.** Inspect ownership, contracts, data and consumers. Compare BTHWANI, Fleetbase and qualified alternatives as applicable. Rebuild the affected responsibility when structure prevents correctness. Preserve valid behavior and data, verify consumers and recovery, then remove superseded paths. Complete and verify the affected journey. Follow [structural correction](docs/DEVELOPMENT.md#defects-evidence-and-continuous-improvement) and [ownership](docs/ARCHITECTURE.md#foundation). Continue independent authorized work and parallelize where safe, coordinating conflicting writers and shared resources.
+- Correct root causes at their owners. **Do not build on proven structural defects or accumulate patches, duplicate rules, contradictions or unnecessary layers.** Choose the simplest correct, complete solution suited to BTHWANI. Inspect ownership, contracts, data and consumers; compare BTHWANI, Fleetbase and qualified alternatives. When structure prevents correctness, rebuild the affected responsibility before adding dependent behavior. Preserve valid behavior and data, verify consumers and recovery, then remove superseded paths. Complete and verify the affected journey. Follow [structural correction](docs/DEVELOPMENT.md#defects-evidence-and-continuous-improvement) and [ownership](docs/ARCHITECTURE.md#foundation). Continue independent authorized work and parallelize where safe, coordinating conflicting writers and shared resources.
 - Keep the product clean throughout development. Remove verified superseded code, tests, assets and guidance with their replacements. Keep unfinished behavior explicitly scoped; follow [continuous product cleanliness](docs/DEVELOPMENT.md#defects-evidence-and-continuous-improvement).
 - Use subagents for independent work or genuinely independent high-risk review when authorized and supported by the host. The owner authorizes this scoped use under [delegation and coordination](docs/DEVELOPMENT.md#delegation-and-coordination). The main agent owns integration and acceptance. Respect host restrictions and avoid overlapping writers or duplicate checks.
 
@@ -32,14 +32,20 @@ When the user enters `BTHWANI LIVE`, resume continuous authorized development
 using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
 Treat the phrase as a request to resume in this repository. Honor any additional
 scope or stop instructions from the user. It grants no extra permissions.
-Target a complete usable capability or journey. Continue through its
-implementation, verification and local checkpoints while authorized work is
-ready. Do not end the turn for a small edit alone. A partial handoff must name
-unmet acceptance, the actual blocker or session limit, and the next action.
-Select ready outcomes by value, dependencies and risk. Correct relevant prior
-defects, reuse valid evidence and move directly to the next ready outcome after
-acceptance. Record material acceptance and timing evidence under
-[continuous outcome delivery](docs/DEVELOPMENT.md#continuous-outcome-delivery).
+Choose the highest-value ready user capability or journey by dependencies and
+risk. Identify the remaining behavior and acceptance in the owning issue.
+Complete the affected domain, contracts and application journeys with their
+required verification. Group related changes around the usable outcome and
+preserve cross-cutting invariants. Count accepted outcomes and completed
+journeys as progress. Commit and test counts are supporting evidence.
+After each local checkpoint, reassess and continue the next ready outcome
+within the authorized scope. Use safe parallel work where dependencies,
+resources and host permissions allow it. A small edit, passing test or commit
+does not end the live session. Stop for a user stop, no remaining authorized
+actionable work, a blocker with no independent ready work, or a session limit.
+A partial handoff names unmet acceptance, the blocker or limit, and the next
+action. Follow [continuous outcome delivery](docs/DEVELOPMENT.md#continuous-outcome-delivery)
+for scope, verification and timing evidence.
 
 Read the owning issue and actual Git state before resuming. Update the issue at material outcomes, blockers, scope changes and handoff under [work and acceptance](docs/DEVELOPMENT.md#work-and-acceptance). Reconcile audit findings under [product audit verification](docs/DEVELOPMENT.md#product-audit-verification). Avoid duplicate trackers and close only on applicable integrated acceptance.
 

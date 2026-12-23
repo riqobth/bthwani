@@ -19,6 +19,7 @@ import (
 )
 
 var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+var flowIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func endpoint(s string) *url.URL {
 	u, e := url.Parse(s)
@@ -49,6 +50,10 @@ func publicEndpoint(s string) *url.URL {
 		panic("loopback or .localhost origin required")
 	}
 	return u
+}
+
+func qualificationPage(path string) bool {
+	return path == "/" || path == "/recovery" || path == "/settings"
 }
 
 // Only the gateway knows which configured public origin owns this browser session.
@@ -87,6 +92,62 @@ func browserLogoutOrigin(r *http.Response, public *url.URL) error {
 	return nil
 }
 
+// Kratos uses the configured development origin for browser UI redirects.
+// Keep recovery and settings on the role origin that initiated the flow.
+func browserRecoveryOrigin(r *http.Response, public *url.URL) {
+	location := r.Header.Get("Location")
+	u, err := url.Parse(location)
+	if err != nil || u.Scheme != "http" || u.Host != "127.0.0.1:60279" ||
+		u.User != nil || (u.Path != "/recovery" && u.Path != "/settings") {
+		return
+	}
+	u.Scheme, u.Host = public.Scheme, public.Host
+	r.Header.Set("Location", u.String())
+}
+
+// Recovery establishes a settings flow through a JSON browser redirect.
+// Only rewrite the provider's configured settings URL with a single flow ID.
+func browserRecoverySettingsOrigin(r *http.Response, public *url.URL) error {
+	if r.Request == nil || r.Request.Method != http.MethodPost ||
+		r.Request.URL.Path != "/self-service/recovery" || r.StatusCode != http.StatusUnprocessableEntity {
+		return nil
+	}
+	const maxFlowBytes = 1 << 20
+	defer r.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxFlowBytes+1))
+	if err != nil || len(raw) > maxFlowBytes {
+		return errors.New("unreadable recovery response")
+	}
+	var body map[string]json.RawMessage
+	if json.Unmarshal(raw, &body) != nil || body == nil {
+		return errors.New("invalid recovery response")
+	}
+	var target string
+	if json.Unmarshal(body["redirect_browser_to"], &target) == nil {
+		u, err := url.Parse(target)
+		if err == nil && u.Scheme == "http" && u.Host == "127.0.0.1:60279" &&
+			u.User == nil && u.Path == "/settings" && u.RawPath == "" && u.Fragment == "" {
+			q, err := url.ParseQuery(u.RawQuery)
+			if err == nil && len(q) == 1 && len(q["flow"]) == 1 && flowIDPattern.MatchString(q.Get("flow")) {
+				u.Scheme, u.Host = public.Scheme, public.Host
+				body["redirect_browser_to"], err = json.Marshal(u.String())
+				if err != nil {
+					return err
+				}
+			}
+		}
+	}
+	raw, err = json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.ContentLength = int64(len(raw))
+	r.Header.Set("Content-Length", strconv.Itoa(len(raw)))
+	r.Header.Del("ETag")
+	return nil
+}
+
 func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualification bool) http.Handler {
 	unavailable := func(w http.ResponseWriter, r *http.Request, e error) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -94,10 +155,15 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	}
 	ap := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(api)
-		if r.In.Method == http.MethodGet && r.In.URL.Path == "/self-service/logout/browser" {
+		if (r.In.Method == http.MethodGet && r.In.URL.Path == "/self-service/logout/browser") ||
+			(r.In.Method == http.MethodPost && r.In.URL.Path == "/self-service/recovery") {
 			r.Out.Header.Del("Accept-Encoding")
 		}
 	}, ModifyResponse: func(r *http.Response) error {
+		browserRecoveryOrigin(r, public)
+		if err := browserRecoverySettingsOrigin(r, public); err != nil {
+			return err
+		}
 		return browserLogoutOrigin(r, public)
 	}, ErrorHandler: unavailable}
 	up := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
@@ -120,11 +186,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/orders", ap)
 	mux.Handle("/orders/", ap)
 	mux.Handle("/delivery-locations/", ap)
+	mux.Handle("/delivery-arrivals/", ap)
 	mux.Handle("/content/", ap)
 	mux.Handle("/logistics/", ap)
 	mux.Handle("/mobility/", ap)
 	mux.Handle("/wallet", ap)
 	mux.Handle("/captain/", ap)
+	mux.Handle("/customer/", ap)
 	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
 	mux.Handle("/me", ap)
@@ -138,6 +206,10 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/self-service/registration", ap)
 	mux.Handle("/self-service/settings/browser", ap)
 	mux.Handle("/self-service/settings", ap)
+	mux.Handle("/self-service/settings/flows", ap)
+	mux.Handle("/self-service/recovery/browser", ap)
+	mux.Handle("/self-service/recovery/flows", ap)
+	mux.Handle("/self-service/recovery", ap)
 	mux.Handle("/self-service/logout/browser", ap)
 	mux.Handle("/self-service/logout", ap)
 	renderUI := func(w http.ResponseWriter, r *http.Request, allowPost bool) {
@@ -180,7 +252,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 			render(w, r)
 		})
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet || (!qualification && (strings.Contains(r.URL.Path, "..") || strings.HasPrefix(r.URL.Path, "/@fs/"))) || (qualification && r.URL.Path != "/") {
+			if r.Method != http.MethodGet || (!qualification && (strings.Contains(r.URL.Path, "..") || strings.HasPrefix(r.URL.Path, "/@fs/"))) || (qualification && !qualificationPage(r.URL.Path)) {
 				http.NotFound(w, r)
 				return
 			}
@@ -194,7 +266,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 		}
 		if qualification {
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet || r.URL.Path != "/" {
+				if r.Method != http.MethodGet || !qualificationPage(r.URL.Path) {
 					http.NotFound(w, r)
 					return
 				}

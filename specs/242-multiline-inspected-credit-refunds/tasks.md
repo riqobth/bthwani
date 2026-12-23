@@ -1,0 +1,12 @@
+# Tasks
+
+- [x] T1 Define allocation, reference decision, alternatives and risks.
+- [x] T2 Verify failing multi-line SQL acceptance and implement Finance.
+- [x] T3 Integrate role selection, confirmation and per-line readback.
+- [x] T4 Verify migration, concurrent posting, HTTP and browser recovery.
+- [x] T5 Record evidence and remaining scope in #23 and #52.
+
+The SQL fixture covers both refund orders, zero Merchant share, invalid
+other-line prices, insufficient funds and request conflicts. The focused
+browser journey records two inspected lines and reads both as Customer and
+Merchant. The locked migration suite also exercises concurrent lines.

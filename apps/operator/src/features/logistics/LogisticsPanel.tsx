@@ -7,9 +7,14 @@ import {
   parseIntegerInput,
   parcelQuoteTimeInput,
   parcelQuoteTimeInstant,
+  formatParcelWeight,
   parcelQuoteTimeLabel,
+  type ParcelExceptionReason,
+  type ParcelItemType,
   type ParcelRequest,
+  type ParcelSizeClass,
   type ParcelStatus,
+  type ResolveOperatorParcelExceptionInput,
   type Session,
   type UpdateOperatorParcelInput,
   type productClient,
@@ -21,13 +26,44 @@ const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
   quoted: { label: "تم التسعير", color: "processing" },
   accepted: { label: "مقبول", color: "processing" },
   in_transit: { label: "في الطريق", color: "processing" },
+  exception: { label: "تعذّر التسليم", color: "error" },
   delivered: { label: "تم التسليم", color: "success" },
+  returned: { label: "مرتجع", color: "default" },
   cancelled: { label: "ملغي", color: "default" },
 };
 
 const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"] }[] = [
   { label: "تم التسعير", value: "quoted" },
   { label: "ملغي", value: "cancelled" },
+];
+
+const itemTypeLabels: Record<ParcelItemType, string> = {
+  documents: "مستندات",
+  food: "أطعمة",
+  electronics: "إلكترونيات",
+  clothing: "ملابس",
+  other: "أخرى",
+};
+
+const sizeClassLabels: Record<ParcelSizeClass, string> = {
+  small: "صغير",
+  medium: "متوسط",
+  large: "كبير",
+  oversized: "كبير جدًا",
+};
+
+
+const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
+  recipient_unavailable: "المستلم غير متاح",
+  invalid_address: "العنوان غير واضح أو غير صحيح",
+  recipient_refused: "رفض المستلم الاستلام",
+  damaged: "تلف الطرد",
+  other: "سبب آخر",
+};
+
+const resolveStatusOptions: { label: string; value: ResolveOperatorParcelExceptionInput["status"] }[] = [
+  { label: "تم الإرجاع للمرسل", value: "returned" },
+  { label: "إلغاء الطلب", value: "cancelled" },
 ];
 
 type Props = {
@@ -49,6 +85,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [noteInput, setNoteInput] = useState("");
   const [expiryInput, setExpiryInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resolving, setResolving] = useState<ParcelRequest | null>(null);
+  const [resolveStatus, setResolveStatus] = useState<ResolveOperatorParcelExceptionInput["status"]>("returned");
+  const [resolveNote, setResolveNote] = useState("");
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolvingBusy, setResolvingBusy] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
@@ -121,12 +162,57 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
         setEditing(null);
-        await load("تغيّرت بيانات الطرد. تم تحديث القائمة.");
+        await load(
+          nextStatus === "quoted"
+            ? "تغيّرت بيانات الطرد أو لم تعد إحدى منطقتي الخدمة متاحة للتسعير. تم تحديث القائمة."
+            : "تغيّرت بيانات الطرد. تم تحديث القائمة.",
+        );
       } else {
         setError("تعذر تحديث حالة الطرد.");
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  function openResolve(row: ParcelRequest) {
+    setResolveError(null);
+    setResolving(row);
+    setResolveStatus("returned");
+    setResolveNote(row.operatorNote ?? "");
+  }
+
+  async function saveResolution() {
+    if (!resolving) return;
+    setResolvingBusy(true);
+    setResolveError(null);
+    try {
+      const updated = await client.resolveOperatorParcelException(session, resolving.id, {
+        revision: resolving.revision,
+        status: resolveStatus,
+        ...(resolveNote.trim() ? { operatorNote: resolveNote.trim() } : {}),
+      });
+      setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setResolving(null);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return;
+        }
+        if (err.status === 409) {
+          setResolving(null);
+          await load("تغيّرت بيانات الطرد أو لم يعد في حالة تعذّر التسليم. تم تحديث القائمة.");
+          return;
+        }
+      }
+      setResolveError("تعذر إغلاق حالة التعذّر.");
+    } finally {
+      setResolvingBusy(false);
     }
   }
 
@@ -137,7 +223,9 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       quoted: 0,
       accepted: 0,
       in_transit: 0,
+      exception: 0,
       delivered: 0,
+      returned: 0,
       cancelled: 0,
     };
     for (const row of rows) out[row.status] += 1;
@@ -164,9 +252,17 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       title: "الوصف والمستلم",
       key: "desc",
       render: (_, row) => (
-        <Space orientation="vertical" size={0}>
+        <Space orientation="vertical" size={2}>
           <Typography.Text strong>{row.parcelDescription}</Typography.Text>
           <Typography.Text type="secondary">{row.recipientName}</Typography.Text>
+          {row.itemType || row.sizeClass || row.weightGrams || row.fragile ? (
+            <Space size={4} wrap>
+              {row.itemType ? <Tag>{itemTypeLabels[row.itemType]}</Tag> : null}
+              {row.sizeClass ? <Tag>{sizeClassLabels[row.sizeClass]}</Tag> : null}
+              {row.weightGrams ? <Tag>{formatParcelWeight(row.weightGrams)}</Tag> : null}
+              {row.fragile ? <Tag color="warning">قابل للكسر</Tag> : null}
+            </Space>
+          ) : null}
         </Space>
       ),
     },
@@ -176,7 +272,19 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       render: (_, row) => (
         <Space orientation="vertical" size={0}>
           <Typography.Text>{`من: ${row.pickupAddress}`}</Typography.Text>
+          {row.pickupAccessNote ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`وصول الاستلام: ${row.pickupAccessNote}`}</Typography.Text>
+          ) : null}
+          {row.pickupLatitude != null && row.pickupLongitude != null ? (
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس الاستلام: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Typography.Text>
+          ) : null}
           <Typography.Text type="secondary">{`إلى: ${row.dropoffAddress}`}</Typography.Text>
+          {row.dropoffAccessNote ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`وصول التسليم: ${row.dropoffAccessNote}`}</Typography.Text>
+          ) : null}
+          {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
+          ) : null}
         </Space>
       ),
     },
@@ -201,16 +309,31 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     {
       title: "الحالة",
       key: "status",
-      render: (_, row) => <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>,
+      render: (_, row) => (
+        <Space orientation="vertical" size={2}>
+          <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>
+          {(row.exceptionCount ?? 0) > 0 && row.exceptionReason ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {`${exceptionReasonLabels[row.exceptionReason]} (${row.exceptionCount})`}
+              {row.exceptionNote ? ` — ${row.exceptionNote}` : ""}
+            </Typography.Text>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: "الإجراء",
       key: "action",
-      render: (_, row) => (
-        <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
-          تسعير / تحديث
-        </Button>
-      ),
+      render: (_, row) =>
+        row.status === "exception" ? (
+          <Button size="small" danger onClick={() => openResolve(row)}>
+            إغلاق التعذّر
+          </Button>
+        ) : (
+          <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
+            تسعير / تحديث
+          </Button>
+        ),
     },
   ];
 
@@ -234,7 +357,9 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
             { value: "quoted", label: `مسعّر (${counts.quoted})` },
             { value: "accepted", label: `مقبول (${counts.accepted})` },
             { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
+            { value: "exception", label: `تعذّر (${counts.exception})` },
             { value: "delivered", label: `مسلّم (${counts.delivered})` },
+            { value: "returned", label: `مرتجع (${counts.returned})` },
             { value: "cancelled", label: `ملغي (${counts.cancelled})` },
           ]}
         />
@@ -267,6 +392,29 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
               onChange={e=>setExpiryInput(e.target.value)} />
           </label>
           <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
+        </Space>
+      </Modal>
+      <Modal
+        open={!!resolving}
+        title={resolving ? `إغلاق تعذّر الطرد #${resolving.id}` : "إغلاق تعذّر الطرد"}
+        okText="تأكيد الإغلاق"
+        cancelText="إلغاء"
+        okButtonProps={{ loading: resolvingBusy }}
+        onCancel={() => setResolving(null)}
+        onOk={() => void saveResolution()}
+      >
+        <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+          {resolveError ? <Alert type="warning" showIcon title={resolveError} /> : null}
+          {resolving?.exceptionReason ? (
+            <Alert
+              type="error"
+              showIcon
+              title={`سبب التعذّر: ${exceptionReasonLabels[resolving.exceptionReason]} (محاولة ${resolving.exceptionCount})`}
+              description={resolving.exceptionNote || undefined}
+            />
+          ) : null}
+          <Select style={{ width: "100%" }} value={resolveStatus} onChange={setResolveStatus} options={resolveStatusOptions} />
+          <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية اختيارية للعميل" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
         </Space>
       </Modal>
     </Card>

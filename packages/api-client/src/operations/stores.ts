@@ -7,6 +7,12 @@ StoreAvailability,
 StoreBranchInput,
 StoreDraft,
 StoreReviewDecision,
+BranchPickupPreviewInput,
+BranchPickupPreview,
+StoreAreaPreviewInput,
+StoreAreaPreview,
+StoreSchedulePreviewInput,
+StoreSchedulePreview,
 } from "../contracts";
 import type { components } from "../generated/api.generated";
 import { ServiceError } from "../service-error";
@@ -32,9 +38,35 @@ parseStoreSubmission,
 parseStoreSubmissions,
 sameWeeklyHours,
 } from "../validation/stores";
+function parseMarketplaceConsent(value: unknown): components["schemas"]["MarketplaceConsent"] {
+  if (!value || typeof value !== "object") throw new ServiceError(502);
+  const row = value as Record<string, unknown>;
+  if ((row.allowed !== null && typeof row.allowed !== "boolean") ||
+      typeof row.revision !== "string" ||
+      !/^[1-9][0-9]*$/.test(row.revision)) throw new ServiceError(502);
+  return { allowed: row.allowed as boolean | null, revision: row.revision };
+}
 export function storesOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    marketplaceConsent: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/marketplace-consent", {
+          signal, headers: writeHeaders(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMarketplaceConsent(r.data);
+      }),
+    setMarketplaceConsent: (s: Session, id: number, body: { allowed: boolean; revision: string }) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !/^[1-9][0-9]*$/.test(body.revision)) throw new ServiceError(400);
+        const r = await api.PUT("/stores/{id}/marketplace-consent", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMarketplaceConsent(r.data);
+      }),
     profile: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);
@@ -170,6 +202,47 @@ export function storesOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    previewBranchPickup: (s:Session,id:number,body:BranchPickupPreviewInput):Promise<BranchPickupPreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||!isNonNilUuid(body.branchId)||!storeId(body.serviceAreaId)||
+          typeof body.enabled!=='boolean'||typeof body.pickupPublic!=='boolean')throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/branch-pickup-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const v=r.data;
+        if(!v||typeof v.storePublished!=='boolean'||typeof v.pickupEnabled!=='boolean'||
+          typeof v.areaActive!=='boolean'||typeof v.savedListed!=='boolean'||typeof v.proposedListed!=='boolean'||
+          typeof v.revision!=='string'||!/^(0|[1-9][0-9]*)$/.test(v.revision)||Object.keys(v).length!==6||
+          (v.proposedListed&&(!v.storePublished||!v.pickupEnabled||!v.areaActive||!body.enabled||!body.pickupPublic)))
+          throw new ServiceError(503);
+        return v;
+      }),
+    previewStoreArea: (s:Session,id:number,body:StoreAreaPreviewInput):Promise<StoreAreaPreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||!storeId(body.serviceAreaId)||!isValidServiceAreaIds(body.serviceAreaIds))throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/area-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const v=r.data;
+        if(!v||typeof v.areaActive!=='boolean'||typeof v.savedCovered!=='boolean'||
+          typeof v.proposedCovered!=='boolean'||typeof v.proposalValid!=='boolean'||
+          typeof v.revision!=='string'||!/^[1-9][0-9]*$/.test(v.revision)||Object.keys(v).length!==5||
+          (!v.areaActive&&(v.savedCovered||v.proposedCovered)))throw new ServiceError(503);
+        return v;
+      }),
+    previewStoreSchedule: (s:Session,id:number,body:StoreSchedulePreviewInput):Promise<StoreSchedulePreview> =>
+      bounded(async(signal)=>{
+        if(!storeId(id)||typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)||
+          !isValidScheduleClosureDates(body.closedDates)||typeof body.instant!=='string'||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(body.instant)||
+          !Number.isFinite(Date.parse(body.instant))||new Date(body.instant).toISOString()!==body.instant.replace('Z','.000Z'))
+          throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/schedule-preview',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        const value=r.data;
+        if(!value||typeof value.savedOpen!=='boolean'||typeof value.proposedOpen!=='boolean'||
+          typeof value.revision!=='string'||!/^[1-9][0-9]*$/.test(value.revision)||Object.keys(value).length!==3)
+          throw new ServiceError(503);
+        return value;
       }),
     storeAvailability: (s: Session, id: number): Promise<StoreAvailability> =>
       bounded(async (signal) => {
@@ -316,7 +389,6 @@ export function storesOperations(context: ClientContext) {
         if (
           !storeId(id) ||
           (body.decision !== "publish" &&
-            body.decision !== "publish_direct" &&
             body.decision !== "return_to_draft") ||
           typeof body.revision !== "string" ||
           !/^[1-9][0-9]{0,18}$/.test(body.revision) ||

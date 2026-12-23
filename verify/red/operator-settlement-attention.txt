@@ -1,0 +1,17 @@
+# made by 100x verify mutate
+# command: node --test --test-reporter=dot apps/operator/src/features/finance/settlement-attention.test.cjs
+# defect: apps/operator/src/features/finance/settlement-attention.ts:7 edit: Missing terms must appear first
+# exit: 1
+# digest: df6560ac1664191c
+FAIL  operator-settlement-attention. a planted defect made the check fail at apps/operator/src/features/finance/settlement-attention.ts:7: edit: Missing terms must appear first (exit 1)
+X
+
+Failed tests:
+
+✖ settlement attention prioritizes missing terms, filters and preserves source records (1.021714ms)
+  Error: Missing terms must precede other orders
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/finance/settlement-attention.test.cjs:10:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)

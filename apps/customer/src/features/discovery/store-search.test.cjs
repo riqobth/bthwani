@@ -80,3 +80,17 @@ test('marketplace pages are stable, bounded and prioritize currently orderable s
  assert.deepEqual(browsePublishedStores([], 'name',3),{count:0,pages:1,page:0,items:[]});
  assert.deepEqual(stores,copy);
 });
+
+test('search ranks exact store numbers and names before prefixes and other matches',()=>{
+ const stores=[
+  {id:90,name:'سوق عدن ٢',city:'عدن',activity:'بقالة'},
+  {id:80,name:'عدن الكبير',city:'صنعاء',activity:'بقالة'},
+  {id:70,name:'عَدَن',city:'صنعاء',activity:'مخبز'},
+  {id:60,name:'سوق آخر',city:'عدن',activity:'بقالة'},
+  {id:2,name:'فرع ٢',city:'صنعاء',activity:'مخبز'}
+ ];
+ assert.deepEqual(searchPublishedStores(stores,'عدن').map(s=>s.id),[70,80,90,60]);
+ assert.deepEqual(searchPublishedStores(stores,'٢').map(s=>s.id),[2,90]);
+ assert.deepEqual(searchPublishedStores(stores,'فرع 2').map(s=>s.id),[2]);
+ assert.deepEqual(stores.map(s=>s.id),[90,80,70,60,2]);
+});

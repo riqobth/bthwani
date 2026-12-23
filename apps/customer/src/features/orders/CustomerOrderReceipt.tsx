@@ -4,10 +4,14 @@ import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition 
 import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
+import {ReorderButton} from './ReorderReview';
+import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
+import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
+import {InspectedRefundReadback} from './InspectedRefundReadback';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -34,7 +38,7 @@ function ReceiptDownload({order}:{order:Order}){
  </Stack>;
 }
 
-export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean}){
+export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;book:CartDraftBook}){
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
@@ -60,13 +64,17 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false}:{rawID:un
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
      <CustomerOrderSummary order={entry} showPrices/>
+     {entry.status==='ready'&&entry.deliveryStatus==='picked_up'?
+      <CustomerArrivalNotice client={reader.client} session={reader.session} id={entry.id}/>:null}
      <ReceiptDownload order={entry}/>
+     {reader.scope?<ReorderButton order={entry} client={reader.client} scope={reader.scope} book={book} busy={busy}/>:null}
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
      {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
+     {entry.status==='completed'?<InspectedRefundReadback key={entry.id} client={reader.client} session={reader.session} order={entry}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
     </>}
   </Card>}/>;
@@ -90,7 +98,7 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
    {report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}
   </Banner>
   {order.returnedItems?.map(row=><Body key={row.itemId}>
-   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?' · نتيجة الفحص: '+conditionLabel[row.condition]:' · بانتظار الفحص'}
+   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?` · نتيجة الفحص: ${conditionLabel[row.condition]}`:' · بانتظار الفحص'}
   </Body>)}
   <Body color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
  </Card>;

@@ -1,13 +1,51 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
-async function serveFixtureRole(page, origin, role) {
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+function newestMtime(dir) {
+  let latest = 0;
+  if (!fs.existsSync(dir)) return latest;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'coverage') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      latest = Math.max(latest, newestMtime(full));
+    } else if (/\.(?:ts|tsx|js|jsx|mjs|cjs|css|json)$/.test(entry.name)) {
+      latest = Math.max(latest, fs.statSync(full).mtimeMs);
+    }
+  }
+  return latest;
+}
+
+function assertFreshDist(worktree, role, distRoot) {
+  const indexHtml = path.join(distRoot, 'index.html');
+  assert.ok(fs.existsSync(indexHtml), `Missing built web bundle for ${role}: ${indexHtml}. Run: pnpm exec nx run ${role}:build:web`);
+  const distTime = fs.statSync(indexHtml).mtimeMs;
+  const latestSrc = Math.max(
+    newestMtime(path.join(worktree, 'apps', role, 'src')),
+    newestMtime(path.join(worktree, 'packages', 'api-client', 'src')),
+    newestMtime(path.join(worktree, 'packages', 'ui-expo', 'src')),
+  );
+  assert.ok(
+    distTime >= latestSrc,
+    `Stale built web bundle for ${role}: rebuild before browser verification with: pnpm exec nx run ${role}:build:web`,
+  );
+}
+
+async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
   assert.ok(['customer', 'merchant', 'captain', 'operator'].includes(role));
-  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', role, 'dist');
+  const url = new URL(origin);
+  assert.equal(url.protocol, 'http:');
+  assert.ok(url.hostname === '127.0.0.1' || url.hostname === role + '.localhost');
+  assert.ok(url.port && url.origin === origin);
+  const worktree = process.env.BTHWANI_WORKTREE;
+  const root = path.resolve(worktree, 'apps', role, 'dist');
+  assertFreshDist(worktree, role, root);
+  if (gateway) return;
   await page.route(origin + '/**', route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/' || (role === 'customer' && /^\/store\/[1-9][0-9]*$/.test(pathname))) {
+    if (pathname === '/' || pathname === '/recovery' || pathname === '/settings' ||
+        (role === 'customer' && /^\/store\/[1-9][0-9]*$/.test(pathname))) {
       return route.fulfill({ path: path.join(root, 'index.html') });
     }
     if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {

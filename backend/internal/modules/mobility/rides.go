@@ -3,6 +3,7 @@ package mobility
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 
@@ -57,6 +58,35 @@ func (a Mobility) ListCustomerRides(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, rows)
 }
 
+func optionalRideAccessNote(raw *string) (pgtype.Text, bool) {
+	if raw == nil {
+		return pgtype.Text{}, true
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return pgtype.Text{}, true
+	}
+	if len([]rune(trimmed)) > 160 || !httpapi.ValidTextField(trimmed, 160) {
+		return pgtype.Text{}, false
+	}
+	return pgtype.Text{String: trimmed, Valid: true}, true
+}
+
+func optionalRideCoordPair(latRaw, lngRaw *float64) (pgtype.Float8, pgtype.Float8, bool) {
+	if latRaw == nil && lngRaw == nil {
+		return pgtype.Float8{}, pgtype.Float8{}, true
+	}
+	if latRaw == nil || lngRaw == nil {
+		return pgtype.Float8{}, pgtype.Float8{}, false
+	}
+	lat, lng := *latRaw, *lngRaw
+	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
+		lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return pgtype.Float8{}, pgtype.Float8{}, false
+	}
+	return pgtype.Float8{Float64: lat, Valid: true}, pgtype.Float8{Float64: lng, Valid: true}, true
+}
+
 func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -80,14 +110,40 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		}
 		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
 	}
+	pickupNote, ok := optionalRideAccessNote(body.PickupAccessNote)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	dropoffNote, ok := optionalRideAccessNote(body.DropoffAccessNote)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	pickupLat, pickupLng, ok := optionalRideCoordPair(body.PickupLatitude, body.PickupLongitude)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	dropoffLat, dropoffLng, ok := optionalRideCoordPair(body.DropoffLatitude, body.DropoffLongitude)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	raw, err := a.queries.RequestRide(r.Context(), queries.RequestRideParams{
-		Subject:        pgtype.UUID{Bytes: subject, Valid: true},
-		PickupAreaID:   body.PickupAreaId,
-		PickupAddress:  strings.TrimSpace(body.PickupAddress),
-		DropoffAreaID:  body.DropoffAreaId,
-		DropoffAddress: strings.TrimSpace(body.DropoffAddress),
-		VehicleClass:   string(body.VehicleClass),
-		RequestID:      requestID,
+		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
+		PickupAreaID:      body.PickupAreaId,
+		PickupAddress:     strings.TrimSpace(body.PickupAddress),
+		DropoffAreaID:     body.DropoffAreaId,
+		DropoffAddress:    strings.TrimSpace(body.DropoffAddress),
+		VehicleClass:      string(body.VehicleClass),
+		RequestID:         requestID,
+		PickupAccessNote:  pickupNote,
+		PickupLatitude:    pickupLat,
+		PickupLongitude:   pickupLng,
+		DropoffAccessNote: dropoffNote,
+		DropoffLatitude:   dropoffLat,
+		DropoffLongitude:  dropoffLng,
 	})
 	if err != nil {
 		if ridePgCode(err) == "22023" {

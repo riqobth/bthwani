@@ -15,7 +15,6 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 const operatorBrand=themes.light.brand;
-const browserSession={mode:'browser'} as const;
 
 import {navigationGroups,personalSections} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
@@ -36,6 +35,7 @@ export function App() {
   const storeRouteId=firstSegment==='stores'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
   const storeReviewTarget=storeRouteId!==null?storeRouteId:undefined;
   const ledgerOrderId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('orderId')??'',1,Number.MAX_SAFE_INTEGER):null;
+  const ledgerStoreId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('storeId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const captainTarget=firstSegment==='captains'?parseIntegerInput(new URLSearchParams(location.search).get('personId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const {pins,toggle}=useOperatorPins();
   const [campaignMatches,setCampaignMatches]=useState<OperatorMarketingCampaign[]>([]);
@@ -43,7 +43,7 @@ export function App() {
   const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const {client,authState,submissions,openSupportCount,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
   // biome-ignore lint/correctness/useExhaustiveDependencies: searchRevision retries the authorized read.
   useEffect(()=>{
@@ -51,7 +51,7 @@ export function App() {
    setCampaignMatches([]);
    if(authState!=='ready'||!searching){setCampaignRead('idle');return}
    setCampaignRead('loading');
-   void client.operatorCampaigns({mode:'browser'}).then(rows=>{
+   void client.operatorCampaigns(session).then(rows=>{
     if(live){setCampaignMatches(rows);setCampaignRead('ready')}
    },err=>{
     if(!live)return;
@@ -60,7 +60,7 @@ export function App() {
     setCampaignRead('error');
    });
    return ()=>{live=false};
-  },[authState,client,searching,searchRevision,onUnauthorized]);
+  },[authState,client,session,searching,searchRevision,onUnauthorized]);
   if (authState === 'checking') {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -108,12 +108,12 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,targetId?:number)=>{
-   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+  const navigate=(key:string,targetId?:number,storeId?:number)=>{
+   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&storeId!==undefined?`/ledger?storeId=${storeId}`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
-   openSupportCount={openSupportCount} onNavigate={navigate}/>;
+   openSupportCount={openSupportCount} openSupportMore={openSupportMore} supportCountReady={supportCountReady} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
@@ -153,14 +153,15 @@ export function App() {
         </div>
         <Space wrap>
          {pwaInstall}
-         <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
-         <OperatorProfileMenu client={client} session={browserSession} loggingOut={loggingOut}
+         <Tooltip title={supportCountReady?'حالات الدعم المفتوحة':'عدد حالات الدعم غير متاح'}><Badge count={supportCountReady?(openSupportMore?openSupportCount+'+':openSupportCount):'—'} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
+         <OperatorProfileMenu client={client} session={session} loggingOut={loggingOut}
           onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>
        </Layout.Header>
        <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
-         <div className={active==="overview"?"operator-page-heading":undefined}>
+         <div className="operator-page-heading">
+          <span className="operator-page-context">مساحة المشغل</span>
           <Space align="center" wrap>
            <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
            {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
@@ -171,8 +172,8 @@ export function App() {
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
-         <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
-          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+         <OperatorPanels client={client} session={session} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
+          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

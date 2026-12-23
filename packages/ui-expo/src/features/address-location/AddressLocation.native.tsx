@@ -1,11 +1,11 @@
 import * as Location from 'expo-location';
 import {useEffect,useRef,useState} from 'react';
 import {Body,Button,Stack} from '../../components';
-import {streetSuggestion} from './format';
+import {locationCityMismatch,streetSuggestion} from './format';
 
-export function AddressLocation({disabled,onApply}:{disabled:boolean;onApply:(address:string)=>void}){
+export function AddressLocation({disabled,expectedCity,onApply}:{disabled:boolean;expectedCity?:string;onApply:(address:string)=>void}){
  const [busy,setBusy]=useState(false);
- const [suggestion,setSuggestion]=useState<string|null>(null);
+ const [suggestion,setSuggestion]=useState<{address:string;city:string|null}|null>(null);
  const [message,setMessage]=useState('');
  const active=useRef(true);
  const running=useRef(false);
@@ -21,8 +21,9 @@ export function AddressLocation({disabled,onApply}:{disabled:boolean;onApply:(ad
    if(!active.current)return;
    const rows=await Location.reverseGeocodeAsync(point.coords);
    if(!active.current)return;
-   const address=rows.map(streetSuggestion).find(Boolean)??null;
-   if(address)setSuggestion(address);
+   const row=rows.find(row=>streetSuggestion(row)!==null);
+   const address=row&&streetSuggestion(row);
+   if(address)setSuggestion({address,city:row?.city??null});
    else setMessage('لم يتوفر عنوان شارع واضح. أدخله يدويًا.');
   }catch{if(active.current)setMessage('تعذّر تحديد العنوان. يمكنك إدخاله يدويًا.');}
   finally{running.current=false;if(active.current)setBusy(false);}
@@ -32,8 +33,13 @@ export function AddressLocation({disabled,onApply}:{disabled:boolean;onApply:(ad
   <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>اقتراح عنوان من موقعي</Button>
   {message?<Body role="status">{message}</Body>:null}
   {suggestion?<Stack gap="xs">
-   <Body>العنوان المقترح · {suggestion}</Body>
-   <Button disabled={disabled||busy} onPress={()=>{onApply(suggestion);setSuggestion(null)}}>استخدام العنوان المقترح</Button>
+   <Body>العنوان المقترح · {suggestion.address}</Body>
+   {locationCityMismatch(expectedCity,suggestion.city)?<Body role="alert" color="warning">
+    قد يكون موقع الجهاز في {suggestion.city} خارج المدينة المختارة {expectedCity}. تحقّق من عنوان المستلم أو أدخله يدويًا.
+   </Body>:null}
+   <Button disabled={disabled||busy} onPress={()=>{onApply(suggestion.address);setSuggestion(null)}}>
+    {locationCityMismatch(expectedCity,suggestion.city)?'تأكيد استخدام العنوان في المنطقة المختارة':'استخدام العنوان المقترح'}
+   </Button>
    <Button variant="ghost" onPress={()=>setSuggestion(null)}>تجاهل الاقتراح</Button>
   </Stack>:null}
  </Stack>;

@@ -3,6 +3,7 @@ import {Alert,Button,Card,Descriptions,Drawer,Form,Input,Select,Space,Table,Tag,
 import {useLocation,useSearchParams} from 'react-router';
 import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilters,
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
+import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
 
@@ -85,7 +86,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
   listNeedsRefresh.current=true;
   setDetailRefreshing(true);setDetailError('');
   try{
-   const result=await client.operatorOrderMonitor({mode:'browser'},{orderId:selectedId});
+   const result=await client.operatorOrderMonitor(session,{orderId:selectedId});
    if(request!==detailRequest.current)return;
    const row=result.items.find(item=>item.id===selectedId);
    if(!row){setDetailError('لم يعد الطلب متاحًا. المعروض من القراءة السابقة. حدّث القائمة للتحقق.');return}
@@ -112,7 +113,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
   setSelected(null);setPage(null);setError('');
   if(!filters){setLoading(false);setError('مرشحات البحث غير صالحة.');return}
   setLoading(true);
-  void client.operatorOrderMonitor({mode:'browser'},{...filters,...(before===undefined?{}:{before})}).then(data=>{
+  void client.operatorOrderMonitor(session,{...filters,...(before===undefined?{}:{before})}).then(data=>{
    if(current){
     setPage(data);
     if(params.get('open')==='1'&&filters.orderId!==undefined&&openedLocation.current!==location.key){
@@ -127,7 +128,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    setError('تعذر تحميل متابعة الطلبات.');
   }).finally(()=>{if(current)setLoading(false)});
   return ()=>{current=false};
- },[active,client,filters,before,revision,onUnauthorized,onForbidden,params,location.key]);
+ },[active,client,session,filters,before,revision,onUnauthorized,onForbidden,params,location.key]);
  function submit(values:Fields){
   const next=new URLSearchParams();
   for(const key of ['orderId','storeId'] as const){
@@ -162,6 +163,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
   {title:'الإجراء',render:(_:unknown,r:OperatorOrderMonitorRow)=><Button onClick={()=>setSelected(r)}>التفاصيل</Button>},
  ];
  return <Card title={mode==='dispatch'?'سجل التوصيل':'قائمة الطلبات'}>
+  {mode==='dispatch'?<ArrivalEscalations client={client} session={session} active={active} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>:null}
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    {mode==='orders'?<Space wrap role="group" aria-label="متابعة سريعة">
     {quickFilters.map(filter=><Button key={filter.label}

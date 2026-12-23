@@ -1,5 +1,9 @@
+import {PurchaseReceiptHistoryPanel} from './PurchaseReceiptHistoryPanel';
+import {ReplenishmentPanel} from './ReplenishmentPanel';
+import type {ReplenishmentEvidence} from '@bthwani/api-client';
+import type {LotCountActions} from './LotCountPanel';
 import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type StockLotBalance,type StockLotAdjustmentInput,
- type PurchaseOrderProgress,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
+ type PurchaseOrderProgress,type PurchaseReceiptHistoryEntry,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -11,18 +15,21 @@ function today(){
  return ['year','month','day'].map(t=>parts.find(p=>p.type===t)?.value).join('-');
 }
 export type PurchaseActions={
+ evidence:(itemId:number)=>Promise<ReplenishmentEvidence>;
+ lotCounts:LotCountActions;
  read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
  lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
  searchLots:(code:string,before?:string)=>Promise<PurchaseLot[]>;
  lotBalances:(itemId:number,before?:string)=>Promise<StockLotBalance[]>;
  lotRecovery:(itemId:number,root:string)=>StockLotAdjustmentInput|'unavailable'|null;
  adjustLot:(itemId:number,root:string,input:StockLotAdjustmentInput)=>Promise<void>;
+ receipts:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseReceiptHistoryEntry[]>;
  rejections:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseDeliveryRejection[]>;
  suppliers:(after?:string)=>Promise<Supplier[]>;
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;
  submit:(command:PurchaseCommand)=>Promise<void>;
 };
-export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locations,busy}:{storeId:number;itemId:number;stockId:string;unit:string;actions:PurchaseActions;locations:StockLocationActions;busy:boolean}){
+export function PurchaseOrdersPanel({storeId,itemId,stockId,stockVersion,unit,actions,locations,busy}:{storeId:number;itemId:number;stockId:string;stockVersion?:string;unit:string;actions:PurchaseActions;locations:StockLocationActions;busy:boolean}){
  const [rows,setRows]=useState<PurchaseOrderProgress[]|null>(null),[suppliers,setSuppliers]=useState<Supplier[]|null>(null);
  const [supplierName,setSupplierName]=useState(''),[supplierId,setSupplierId]=useState<string|null>(null);
  const [statusTarget,setStatusTarget]=useState<Supplier|null>(null),[supplierReview,setSupplierReview]=useState(false);
@@ -43,6 +50,8 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
  const [cancelTarget,setCancelTarget]=useState<PurchaseOrderProgress|null>(null);
  const [message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
+ const [adviceVersion,setAdviceVersion]=useState(0);
+ const [adviceBasis,setAdviceBasis]=useState<{reviewedStockId:string;reviewedUnitEpoch:string}|null>(null);
  const recovery=actions.recovery(itemId,stockId);
  const order=rows?.find(p=>p.id===selected);
  const supplier=suppliers?.find(s=>s.id===supplierId&&s.active);
@@ -67,7 +76,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   lock.current=true;setRunning(true);setReview(false);setSupplierReview(false);setMessage('');
   try{
    await actions.submit(command);
-   setQuantity('');setReference('');setSelected(null);setStatusTarget(null);setCancelTarget(null);
+   setQuantity('');setAdviceBasis(null);setReference('');setSelected(null);setStatusTarget(null);setCancelTarget(null);
    if(command.kind==='supplier'||command.kind==='supplier-status'){
     setSupplierName('');setSupplierId(null);await loadSuppliers();setMessage('تم تحديث الموردين.');
    }else{
@@ -76,9 +85,12 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
     setMessage(command.kind==='reject'?'سُجّل رفض التسليم دون إضافة المخزون.':command.kind==='create'?'سُجّل أمر الشراء.':command.kind==='cancel'?'أُلغي المتبقي من أمر الشراء.':'سُجّل استلام أمر الشراء.');await load();
    }
   }catch(error){
+   if(error instanceof ServiceError&&error.status===409&&command.kind==='create'&&command.input.reviewedUnitEpoch!==undefined){
+    setQuantity('');setAdviceBasis(null);setReview(false);
+   }
    setMessage(error instanceof ServiceError&&[400,409].includes(error.status)?
     'لم يُقبل الطلب. حدّث البيانات وراجعها.':'تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.');
-  }finally{lock.current=false;setRunning(false)}
+  }finally{setAdviceVersion(v=>v+1);lock.current=false;setRunning(false)}
  }
  function submit(){
   if(recovery&&recovery!=='unavailable'){void run(recovery);return}
@@ -94,7 +106,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   if(selected&&rejecting)void run({...base,kind:'reject',orderId:selected,input:{requestId,stockId,quantity:units,reference,reason}});
   else if(selected)void run({...base,kind:'receive',orderId:selected,input:{requestId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{})},
    ...(lotEnabled?{lot:{lotCode,...(expiry?{expiresOn:expiry}:{})}}:{})});
-  else if(supplier)void run({...base,kind:'create',input:{requestId,supplier:supplier.name,supplierId:supplier.id,quantity:units}});
+  else if(supplier)void run({...base,kind:'create',input:{requestId,supplier:supplier.name,supplierId:supplier.id,quantity:units,...(adviceBasis??{})}});
  }
  async function loadLots(before?:string){
   try{const page=await actions.lots(itemId,before);setLots(p=>before&&p?[...p,...page]:page)}
@@ -107,10 +119,13 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   catch{setLocation(null);setBranch(undefined);setMessage('تعذر تحميل مواقع الاستلام. يمكنك الاستلام إلى الرصيد المركزي.')}
   finally{setLocationLoading(false)}
  }
- function choose(id:string|null){setRejecting(false);setReason('');setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('');setLotEnabled(false);setLotCode('');setExpiry('');setBranch(undefined);setLocation(null)}
+ function choose(id:string|null){setAdviceBasis(null);setRejecting(false);setReason('');setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('');setLotEnabled(false);setLotCode('');setExpiry('');setBranch(undefined);setLocation(null)}
  return <Card gap="sm" padding="md" testID="purchase-orders">
   <Body emphasis="strong">أوامر شراء الصنف</Body>
   <Body>اختر المورد وسجّل الكميات التي تصل إلى الرصيد المركزي على دفعات.</Body>
+  <ReplenishmentPanel key={`${String(stockVersion)}:${adviceVersion}`} storeId={storeId} itemId={itemId} stockId={stockId}
+   read={actions.evidence} disabled={blocked} canUse={!selected&&!cancelTarget&&!review&&!quantity&&!supplierReview}
+   onUse={(v,e)=>{if(!blocked&&!selected&&!cancelTarget&&!review&&!quantity&&!supplierReview&&e.stockId===stockId){setAdviceBasis({reviewedStockId:e.stockId,reviewedUnitEpoch:e.unitEpoch});setQuantity(v);setReview(false)}}}/>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {recovery==='unavailable'?<Banner tone="warning" role="alert">تعذر قراءة الطلب المعلق.</Banner>:
    recovery?<Button disabled={busy||running} onPress={submit}>إعادة التحقق من أمر الشراء المعلق</Button>:null}
@@ -140,6 +155,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
     <Button variant="ghost" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id);setRejecting(true)}}>تسجيل رفض تسليم</Button>
     <Button variant="ghost" disabled={blocked||!supportsMerchantRequestId()} onPress={()=>{choose(null);setCancelTarget(p);setReview(false)}}>إلغاء المتبقي</Button>
    </>:null}
+   <PurchaseReceiptHistoryPanel key={p.id+':'+p.received} orderId={p.id} read={(orderId,before)=>actions.receipts(itemId,orderId,before)} busy={busy||running}/>
    <Button variant="ghost" disabled={busy||running} onPress={()=>void loadRejections(p.id)}>سجل رفض التسليم</Button>
    {rejections?.orderId===p.id?<>
     {rejections.rows.map(r=><Body key={r.requestId}>{r.reference} · {r.quantity} · {r.reason}</Body>)}

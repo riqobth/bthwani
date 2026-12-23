@@ -73,3 +73,16 @@ SELECT promotions.operator_campaign_results(sqlc.arg(subject)::uuid,sqlc.arg(day
 
 -- name: PublicStoreCampaigns :one
 SELECT promotions.public_store_campaigns(sqlc.arg(store_id)::bigint)::jsonb AS result;
+
+-- name: PublicCampaignPage :one
+SELECT promotions.public_campaign_page(sqlc.arg(before_id)::bigint)::jsonb AS result;
+
+-- name: PublicCampaignDetail :one
+SELECT promotions.public_campaign_detail(sqlc.arg(store_id)::bigint,sqlc.arg(campaign_id)::bigint,
+ sqlc.arg(market)::boolean)::jsonb AS result;
+
+-- name: PreviewStoreCoupon :one
+SELECT promotions.preview_store_coupon(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(code)::text,sqlc.arg(title)::text,sqlc.arg(kind)::text,sqlc.arg(value)::bigint,
+ sqlc.narg(currency)::text,sqlc.arg(minimum)::bigint,sqlc.narg(maximum)::integer,sqlc.arg(active)::boolean,
+ sqlc.narg(starts)::timestamptz,sqlc.narg(expires)::timestamptz,sqlc.arg(subtotal)::bigint,sqlc.arg(order_currency)::text)::jsonb AS result;

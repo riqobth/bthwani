@@ -1,11 +1,12 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
 
-export type CaptainPage='mission'|'rides'|'parcels'|'cod'|'history'|'vehicle'|'account';
-const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['cod','العهدة','briefcase'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
+export type CaptainPage='mission'|'rides'|'parcels'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
+const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
 export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
@@ -19,14 +20,13 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   </Pressable>;
  if(wide)return <Stack flex={1} background="brand" padding="lg" gap="lg" >
   <Stack flexDirection="row" alignItems="center" gap="sm">
-   <Feather name="navigation" size={28} color={t.brandHighlight}/>
-   <Stack gap="none"><Body color="onBrand" emphasis="wordmark">بثواني</Body><Body color="onBrandMuted">للكابتن</Body></Stack>
+   <BrandSignature appRole="captain" inverse/>
   </Stack>
   {links.map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
  return <Stack background="surface" padding="md" radius="card" gap="sm">
   <Stack flexDirection="row" alignItems="center" gap="sm">
-   <Feather name="navigation" size={26} color={t.action}/><Body color="accent" emphasis="wordmark">بثواني للكابتن</Body>
+   <BrandSignature appRole="captain" compact/><Body size="caption" color="muted">للكابتن</Body>
    <View style={{flex:1}}/>
 
   </Stack>
@@ -34,8 +34,9 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
  </Stack>;
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
- return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة'}</Title>
-  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
+ const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
+ const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
+ return <WorkspaceHeading context="مساحة الكابتن" title={title} description={description}/>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){

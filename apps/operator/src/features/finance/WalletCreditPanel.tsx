@@ -1,222 +1,189 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Form, Input, Space, Typography } from 'antd';
-import {
-  formatMoney,ServiceError,
-  parseIntegerInput,
-  type LedgerEntrySummary,
-  type Session,
-  type productClient,
-} from '@bthwani/api-client';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Button, Card, Descriptions, Form, Input, Select, Space, Tag, Typography } from 'antd';
+import { formatMoney, ServiceError, type Session, type productClient } from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
-
-interface WalletCreditPanelProps {
+type Provider = 'synthetic-a' | 'synthetic-b';
+type Intent = { provider: Provider; reference: string };
+type Receipt = Awaited<ReturnType<OperatorClient['reconcileSyntheticTopup']>>;
+type Props = {
   client: OperatorClient;
   session: Session;
   onUnauthorized: () => void;
   onForbidden: () => void;
-}
+};
 
-type CreditMarker = { requestId: string; digest: string };
-const uuidV4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-function readMarker(key:string):CreditMarker|null {
+const providers: { value: Provider; label: string }[] = [
+  { value: 'synthetic-a', label: 'المزود التجريبي A' },
+  { value: 'synthetic-b', label: 'المزود التجريبي B' },
+];
+const statusLabels: Record<Receipt['status'], string> = {
+  pending: 'قيد الانتظار', failed: 'فشل التحويل', confirmed: 'تحويل مؤكد',
+};
+
+function readIntent(key: string): Intent | null {
   const raw = sessionStorage.getItem(key);
   if (!raw) return null;
   const value: unknown = JSON.parse(raw);
-  if (!value || typeof value !== 'object' || !('requestId' in value) || !('digest' in value) ||
-      typeof value.requestId !== 'string' || !uuidV4.test(value.requestId) ||
-      typeof value.digest !== 'string' || !/^[0-9a-f]{64}$/.test(value.digest)) throw new Error('invalid credit marker');
-  return {requestId:value.requestId,digest:value.digest};
-}
-async function intentDigest(personId:number,amountMinor:number,code:string){
-  const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([personId,amountMinor,code])));
-  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  if (!value || typeof value !== 'object' || !('provider' in value) || !('reference' in value) ||
+      (value.provider !== 'synthetic-a' && value.provider !== 'synthetic-b') ||
+      typeof value.reference !== 'string' || !validReference(value.reference)) throw new Error('Invalid saved reference');
+  return { provider: value.provider, reference: value.reference };
 }
 
-export function WalletCreditPanel({
-  client,
-  session,
-  onUnauthorized,
-  onForbidden,
-}: WalletCreditPanelProps) {
-  const [personInput, setPersonInput] = useState('');
-  const [amountInput, setAmountInput] = useState('');
-  const [currency, setCurrency] = useState('YER');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<LedgerEntrySummary | null>(null);
-  const scopedSession = useMemo<Session>(()=>session.mode==='browser'?{mode:'browser'}:session,[session]);
-  const [storageKey,setStorageKey]=useState<string>();
-  const [pending,setPending]=useState(false);
-  const [recover,setRecover]=useState(0);
-  const inFlight=useRef(false);
+function validReference(reference: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(reference) &&
+    reference !== '00000000-0000-0000-0000-000000000000';
+}
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an explicit retry must recheck the account and retained marker.
-  useEffect(()=>{
-    let current=true;
-    setStorageKey(undefined);setPending(false);
-    async function load(){
-      try {
-        await client.me(scopedSession);
-        if(!current)return;
-        const scope=client.context(scopedSession);
-        if(!scope||!crypto.subtle||typeof crypto.randomUUID!=='function')throw new Error('credit scope unavailable');
-        const key='bthwani:operator-credit:v1:'+scope;
-        setPending(readMarker(key)!==null);
-        setStorageKey(key);
-        setError(null);
-      }catch(err){
-        if(!current)return;
-        if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}
-        if(err instanceof ServiceError&&err.status===403){onForbidden();return}
-        setError('تعذّر التحقق من الحساب أو استعادة محاولة الشحن. لم يُرسل أي شحن.');
-      }
-    }
-    void load();
-    return ()=>{current=false};
-  },[client,scopedSession,recover,onUnauthorized,onForbidden]);
+export function WalletCreditPanel(props: Props) {
+  const { client, session, onUnauthorized, onForbidden } = props;
+  const [verified, setVerified] = useState<{ client: OperatorClient; session: Session; scope: string }>();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly retries account verification.
+  useEffect(() => {
+    let active = true;
+    setError(undefined);
+    void client.me(session).then(() => {
+      if (!active) return;
+      const scope = client.context(session);
+      if (!scope) throw new Error('Account scope unavailable');
+      setVerified({ client, session, scope });
+    }).catch((err: unknown) => {
+      if (!active) return;
+      setVerified(undefined);
+      if (err instanceof ServiceError && err.status === 401) onUnauthorized();
+      else if (err instanceof ServiceError && err.status === 403) onForbidden();
+      else setError('تعذّر التحقق من الحساب. أعد المحاولة.');
+    });
+    return () => { active = false; };
+  }, [client, session, attempt, onUnauthorized, onForbidden]);
 
-
-  function clearMarker(key:string){
-    try { sessionStorage.removeItem(key);setPending(false); }
-    catch { setError('تعذّر إزالة المحاولة المحفوظة. لا تبدأ شحنًا آخر قبل التحقق.'); }
+  if (!verified || verified.client !== client || verified.session !== session) {
+    return error ? <Alert type="warning" showIcon title={error} action={<Button onClick={() => setAttempt(n => n + 1)}>إعادة التحقق</Button>} />
+      : <Alert type="info" showIcon title="جارٍ التحقق من الحساب…" />;
   }
+  return <ReconciliationForm key={verified.scope} {...props} scope={verified.scope} />;
+}
 
-  async function handleSubmit() {
-    if (!storageKey || busy || inFlight.current) return;
-    const normalizedCurrency = currency.trim().toUpperCase();
-    const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
-    const amountMinor = parseIntegerInput(amountInput, 1, Number.MAX_SAFE_INTEGER);
-    if (
-      personId === null ||
-      amountMinor === null ||
-      !/^[A-Z]{3}$/.test(normalizedCurrency)
-    ) {
-      setError('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.');
+function ReconciliationForm({ client, session, scope, onUnauthorized, onForbidden }: Props & { scope: string }) {
+  const storageKey = `bthwani:operator-topup-reconciliation:v1:${scope}`;
+  const [provider, setProvider] = useState<Provider>('synthetic-a');
+  const [reference, setReference] = useState('');
+  const [unresolved, setUnresolved] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [receipt, setReceipt] = useState<Receipt>();
+  const active = useRef(false);
+  const inFlight = useRef(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restoreAttempt explicitly retries storage access.
+  useEffect(() => {
+    active.current = true;
+    try {
+      const previous = readIntent(storageKey);
+      if (previous) {
+        setProvider(previous.provider);
+        setReference(previous.reference);
+        setUnresolved(true);
+      }
+      setReady(true);
+      setError(undefined);
+    } catch {
+      setReady(false);
+      setError('تعذّر استعادة المرجع المحفوظ. تحقق من تخزين المتصفح ثم أعد المحاولة.');
+    }
+    return () => { active.current = false; };
+  }, [storageKey, restoreAttempt]);
+
+  async function reconcile() {
+    if (!ready || inFlight.current) return;
+    if (!validReference(reference)) {
+      setError('أدخل مرجع التحويل الأصلي بصيغة صحيحة.');
       return;
     }
-
-    inFlight.current=true;
-    setBusy(true); setError(null); setReceipt(null);
-    let submitted=false;
+    inFlight.current = true;
+    setBusy(true);
+    setError(undefined);
+    setReceipt(undefined);
+    const intent = { provider, reference };
+    const wasUnresolved = unresolved;
+    let submitted = false;
     try {
-      const digest = await intentDigest(personId,amountMinor,normalizedCurrency);
-      const previous = readMarker(storageKey);
-      if(previous && previous.digest!==digest){
-        setError('هناك شحن غير مؤكّد. أدخل نفس رقم الشخص والمبلغ والعملة قبل بدء شحن آخر.');
-        return;
+      // Recheck the account before sending a command after a browser session change.
+      await client.me(session);
+      if (!active.current) return;
+      if (client.context(session) !== scope) throw new ServiceError(401);
+      sessionStorage.setItem(storageKey, JSON.stringify(intent));
+      setUnresolved(true);
+      submitted = true;
+      const result = await client.reconcileSyntheticTopup(session, intent);
+      if (!active.current) return;
+      setReceipt(result);
+      try {
+        sessionStorage.removeItem(storageKey);
+        setUnresolved(false);
+      } catch {
+        setError('ظهرت نتيجة المطابقة، وتعذّر إزالة المرجع المحفوظ. أعد المطابقة للتحقق بعد تحديث التخزين.');
       }
-      const intent=previous??{requestId:crypto.randomUUID(),digest};
-      if(!previous)sessionStorage.setItem(storageKey,JSON.stringify(intent));
-      setPending(true);
-      submitted=true;
-      const saved = await client.creditCustomerWallet(scopedSession, {
-        requestId:intent.requestId,personId,amountMinor,currency:normalizedCurrency,
-      });
-      setReceipt(saved);
-      clearMarker(storageKey);
     } catch (err) {
-      if(!submitted){
-        setError('تعذّر حفظ محاولة الشحن في هذه الجلسة. لم يُرسل أي شحن.');
-        return;
+      if (!active.current) return;
+      if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
+      if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
+      if (submitted && !wasUnresolved && err instanceof ServiceError && (err.status === 400 || err.status === 404)) {
+        try {
+          sessionStorage.removeItem(storageKey);
+          setUnresolved(false);
+        } catch { /* Retain the reference until storage is available. */ }
+        setError(err.status === 404 ? 'لم يُعثر على التحويل بهذا المرجع. تحقق من المزود والمرجع.' : 'بيانات المرجع غير صالحة.');
+      } else {
+        setError(submitted
+          ? 'لم تتضح نتيجة المطابقة. أعد المحاولة بالمرجع نفسه للتحقق من النتيجة.'
+          : 'تعذّر التحقق من الحساب أو حفظ المرجع. لم تُرسل محاولة جديدة.');
       }
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
-        if (err.status === 404) {
-          setError('الشخص غير موجود.');
-          clearMarker(storageKey);
-          return;
-        }
-        if (err.status === 409) {
-          setError('تعارض مع طلب سابق بنفس المعرّف.');
-          return;
-        }
-        if (err.status === 400) {
-          setError('بيانات الشحن غير صالحة.');
-          clearMarker(storageKey);
-          return;
-        }
-      }
-      setError('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.');
     } finally {
-      inFlight.current=false;setBusy(false);
+      inFlight.current = false;
+      if (active.current) setBusy(false);
     }
   }
 
-  return (
-    <div className="operator-wallet-layout">
-      <Card title="بيانات شحن محفظة العميل">
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          {error ? <Alert type="error" showIcon title={error} /> : null}
-          {pending?<Alert type="warning" showIcon title="محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث."/>:null}
-          {!storageKey&&error?<Button onClick={()=>setRecover(n=>n+1)}>إعادة التحقق من الحساب</Button>:null}
-          <Typography.Text type="secondary">تحقق من رقم الشخص والمبلغ والعملة قبل تسجيل الشحن.</Typography.Text>
-          <Form layout="vertical" onFinish={() => void handleSubmit()}>
-            <Form.Item label="رقم الشخص" htmlFor="wallet-person-id" required>
-              <Input
-                id="wallet-person-id"
-                inputMode="numeric"
-                dir="ltr"
-                value={personInput}
-                onChange={(event) => setPersonInput(event.target.value)}
-                disabled={busy}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item label="المبلغ بالوحدة الصغرى" htmlFor="wallet-amount-minor" required>
-              <Input
-                id="wallet-amount-minor"
-                inputMode="numeric"
-                dir="ltr"
-                value={amountInput}
-                onChange={(event) => setAmountInput(event.target.value)}
-                disabled={busy}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item label="العملة" htmlFor="wallet-currency" required>
-              <Input
-                id="wallet-currency"
-                dir="ltr"
-                maxLength={3}
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                disabled={busy}
-              />
-            </Form.Item>
-            {parseIntegerInput(amountInput,1,Number.MAX_SAFE_INTEGER)!==null?<Typography.Text>المبلغ المعروض: {formatMoney(parseIntegerInput(amountInput,1,Number.MAX_SAFE_INTEGER)!,currency.trim().toUpperCase())}</Typography.Text>:null}
-            <Button type="primary" htmlType="submit" loading={busy} disabled={!storageKey}>
-              شحن المحفظة
-            </Button>
-          </Form>
-        </Space>
-      </Card>
-      <Card title="قبل الشحن" className="operator-wallet-help">
-       <Typography.Paragraph>أدخل المبلغ بالوحدة الصغرى للعملة المحددة. عند عدم تأكيد العملية، أعد المحاولة بالبيانات الأصلية.</Typography.Paragraph>
-      </Card>
-      {receipt ? (
-        <Card size="small">
-          <Alert
-            type="success"
-            showIcon
-            title={`تم شحن المحفظة بنجاح (قيد رقم ${receipt.entryId}).`}
-            style={{ marginBottom: 12 }}
-          />
-          <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label="رقم القيد">{receipt.entryId}</Descriptions.Item>
-            <Descriptions.Item label="رقم الشخص">{receipt.referenceId}</Descriptions.Item>
-            <Descriptions.Item label="المبلغ">{formatMoney(receipt.amountMinor,receipt.currency)}</Descriptions.Item>
-            <Descriptions.Item label="العملة">{receipt.currency}</Descriptions.Item>
-          </Descriptions>
-        </Card>
-      ) : null}
-    </div>
-  );
+  return <div className="operator-wallet-layout">
+    <Card title="مطابقة شحن المحفظة التجريبي">
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {error && <Alert type="warning" showIcon title={error} />}
+        {unresolved && <Alert type="info" showIcon title="تحقق من نتيجة المحاولة بالمرجع نفسه قبل متابعة مرجع آخر." />}
+        {!ready && error && <Button onClick={() => setRestoreAttempt(n => n + 1)}>إعادة الاستعادة</Button>}
+        <Form layout="vertical" onFinish={() => void reconcile()}>
+          <Form.Item label="المزود" htmlFor="topup-provider" required>
+            <Select id="topup-provider" value={provider} options={providers} disabled={busy || unresolved || !ready}
+              onChange={value => { setProvider(value); setReceipt(undefined); setError(undefined); }} />
+          </Form.Item>
+          <Form.Item label="مرجع التحويل الأصلي" htmlFor="topup-reference" required>
+            <Input id="topup-reference" dir="ltr" value={reference} maxLength={36} placeholder="123e4567-e89b-12d3-a456-426614174000" disabled={busy || unresolved || !ready}
+              onChange={e => { setReference(e.target.value); setReceipt(undefined); setError(undefined); }} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={busy} disabled={!ready}>مطابقة التحويل</Button>
+        </Form>
+        {receipt && <section aria-label="نتيجة المطابقة" aria-live="polite">
+          <Typography.Title level={5}>نتيجة المطابقة</Typography.Title>
+          <Tag color={receipt.status === 'confirmed' && receipt.entryId !== null ? 'success' : 'warning'}>{statusLabels[receipt.status]}</Tag>
+          <Descriptions column={1} size="small" items={[
+            { key: 'provider', label: 'المزود', children: providers.find(p => p.value === receipt.provider)?.label },
+            { key: 'reference', label: 'المرجع', children: <span dir="ltr">{receipt.reference}</span> },
+            { key: 'person', label: 'رقم الشخص', children: receipt.personId },
+            { key: 'gross', label: 'مبلغ الشحن الكامل', children: formatMoney(receipt.grossMinor, receipt.currency) },
+            { key: 'fee', label: 'رسوم المزود على المنصة', children: formatMoney(receipt.feeMinor, receipt.currency) },
+            { key: 'net', label: 'صافي التحويل', children: formatMoney(receipt.netMinor, receipt.currency) },
+            { key: 'entry', label: 'رقم القيد', children: receipt.entryId ?? 'لا يوجد قيد مؤكد' },
+          ]} />
+        </section>}
+      </Space>
+    </Card>
+    <Card title="عن المطابقة">
+      <Typography.Paragraph>استخدم مرجع التحويل لدى المزود للتحقق من نتيجته. يضاف الرصيد عند تأكيد التحويل فقط وتُسجل رسوم المزود على المنصة بشكل مستقل.</Typography.Paragraph>
+      <Typography.Paragraph>هذه المطابقة تخص المزودين التجريبيين فقط.</Typography.Paragraph>
+    </Card>
+  </div>;
 }

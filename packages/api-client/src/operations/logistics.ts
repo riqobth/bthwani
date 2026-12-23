@@ -5,7 +5,10 @@ import type {
   CaptainParcelOffer,
   CancelParcelInput,
   CreateParcelRequestInput,
+  ParcelExceptionReason,
   ParcelRequest,
+  ReportCaptainParcelExceptionInput,
+  ResolveOperatorParcelExceptionInput,
   Session,
   TransitionCaptainParcelInput,
   UpdateOperatorParcelInput,
@@ -18,10 +21,50 @@ const statuses = new Set([
   "quoted",
   "accepted",
   "in_transit",
+  "exception",
   "delivered",
+  "returned",
   "cancelled",
 ]);
-const captainActions = new Set(["accept", "pickup"]);
+const exceptionReasons = new Set<string>([
+  "recipient_unavailable",
+  "invalid_address",
+  "recipient_refused",
+  "damaged",
+  "other",
+]);
+const itemTypes = new Set(["documents", "food", "electronics", "clothing", "other"]);
+const sizeClasses = new Set(["small", "medium", "large", "oversized"]);
+const captainActions = new Set(["accept", "pickup", "retry_delivery", "mark_returned"]);
+function validPayloadAttributes(r: Record<string, unknown>): boolean {
+  return (
+    (r.itemType === undefined || r.itemType === null || (typeof r.itemType === "string" && itemTypes.has(r.itemType))) &&
+    (r.sizeClass === undefined || r.sizeClass === null || (typeof r.sizeClass === "string" && sizeClasses.has(r.sizeClass))) &&
+    (r.weightGrams === undefined || r.weightGrams === null || (typeof r.weightGrams === "number" && Number.isInteger(r.weightGrams) && r.weightGrams >= 1 && r.weightGrams <= 500000)) &&
+    (r.fragile === undefined || typeof r.fragile === "boolean")
+  );
+}
+function validAccessNote(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "string" && value.length <= 160);
+}
+function validCoordPair(lat: unknown, lng: unknown): boolean {
+  const latEmpty = lat === undefined || lat === null;
+  const lngEmpty = lng === undefined || lng === null;
+  if (latEmpty && lngEmpty) return true;
+  if (latEmpty !== lngEmpty) return false;
+  return (
+    typeof lat === "number" && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
+  );
+}
+function validAccessAndPins(r: Record<string, unknown>): boolean {
+  return (
+    validAccessNote(r.pickupAccessNote) &&
+    validAccessNote(r.dropoffAccessNote) &&
+    validCoordPair(r.pickupLatitude, r.pickupLongitude) &&
+    validCoordPair(r.dropoffLatitude, r.dropoffLongitude)
+  );
+}
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
 }
@@ -41,11 +84,12 @@ function parseCaptainParcel(value: unknown): CaptainParcel {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseParcel(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","itemType","sizeClass","weightGrams","fragile","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    !validPayloadAttributes(r) ||
     !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || !validQuoteExpiry(r.quoteExpiresAt) || r.quoteMinor === null || r.quoteMinor === undefined ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainParcelOffer;
@@ -71,8 +115,14 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.parcelDescription !== "string" ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validPayloadAttributes(r) ||
+    !validAccessAndPins(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
     !validQuoteExpiry(r.quoteExpiresAt) ||
+    (r.exceptionReason !== undefined && r.exceptionReason !== null && (typeof r.exceptionReason !== "string" || !exceptionReasons.has(r.exceptionReason))) ||
+    (r.exceptionNote !== undefined && typeof r.exceptionNote !== "string") ||
+    (r.exceptionCount !== undefined && (typeof r.exceptionCount !== "number" || !Number.isInteger(r.exceptionCount) || r.exceptionCount < 0)) ||
+    !validQuoteExpiry(r.exceptionAt) ||
     (r.status === "quoted" && (r.quoteMinor === null || r.quoteMinor === undefined)) ||
     typeof r.operatorNote !== "string" ||
     typeof r.createdAt !== "string" ||
@@ -91,7 +141,7 @@ export function logisticsOperations(context: ClientContext) {
         validateHistoryQuery(query);
         const r = await api.GET("/logistics/parcels/history", { signal, headers: headers(s), params: { query } });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseServiceHistory(r.data, parseParcel, ["delivered","cancelled"], query);
+        return parseServiceHistory(r.data, parseParcel, ["delivered","returned","cancelled"], query);
       }),
     customerParcels: (s: Session) =>
       bounded(async (signal): Promise<ParcelRequest[]> => {
@@ -115,6 +165,8 @@ export function logisticsOperations(context: ClientContext) {
     createParcelRequest: (s: Session, body: CreateParcelRequestInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
+          !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
+          !validAccessAndPins(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
@@ -213,6 +265,42 @@ export function logisticsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const receipt = parseParcel(r.data);
         if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
+      }),
+    reportCaptainParcelException: (s: Session, id: number, body: ReportCaptainParcelExceptionInput) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(body.revision) || !exceptionReasons.has(body.reason as ParcelExceptionReason)) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/captain/parcels/{id}/exception", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.status !== "exception" || receipt.revision !== body.revision + 1) {
+          throw new ServiceError(503);
+        }
+        return receipt;
+      }),
+    resolveOperatorParcelException: (s: Session, id: number, body: ResolveOperatorParcelExceptionInput) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(body.revision) || (body.status !== "returned" && body.status !== "cancelled")) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/operator/parcels/{id}/exception/resolve", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.status !== body.status || receipt.revision !== body.revision + 1) {
+          throw new ServiceError(503);
+        }
         return receipt;
       }),
   };

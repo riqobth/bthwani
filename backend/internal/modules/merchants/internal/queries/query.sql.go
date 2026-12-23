@@ -78,6 +78,28 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	return i, err
 }
 
+const getMarketplaceConsent = `-- name: GetMarketplaceConsent :one
+SELECT marketplace_consent,consent_revision
+FROM merchants.owner_marketplace_consent WHERE provider_subject=$1 AND store_id=$2
+`
+
+type GetMarketplaceConsentParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type GetMarketplaceConsentRow struct {
+	MarketplaceConsent pgtype.Bool
+	ConsentRevision    int64
+}
+
+func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceConsentParams) (GetMarketplaceConsentRow, error) {
+	row := q.db.QueryRow(ctx, getMarketplaceConsent, arg.ProviderSubject, arg.StoreID)
+	var i GetMarketplaceConsentRow
+	err := row.Scan(&i.MarketplaceConsent, &i.ConsentRevision)
+	return i, err
+}
+
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
@@ -126,9 +148,18 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 }
 
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
-FROM merchants.direct_stores WHERE id = $1
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
+CASE WHEN $2::boolean THEN
+ coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ ELSE '' END::text AS next_opening_at,
+EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+FROM merchants.direct_stores direct WHERE direct.id = $1
 `
+
+type GetPublishedStoreParams struct {
+	ID                 int64
+	IncludeNextOpening bool
+}
 
 type GetPublishedStoreRow struct {
 	ID                      int64
@@ -147,10 +178,12 @@ type GetPublishedStoreRow struct {
 	ServiceAreas            string
 	StoreDeliveryEnabled    bool
 	PlatformDeliveryEnabled bool
+	NextOpeningAt           string
+	Indexable               bool
 }
 
-func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublishedStoreRow, error) {
-	row := q.db.QueryRow(ctx, getPublishedStore, id)
+func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
+	row := q.db.QueryRow(ctx, getPublishedStore, arg.ID, arg.IncludeNextOpening)
 	var i GetPublishedStoreRow
 	err := row.Scan(
 		&i.ID,
@@ -169,6 +202,8 @@ func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublished
 		&i.ServiceAreas,
 		&i.StoreDeliveryEnabled,
 		&i.PlatformDeliveryEnabled,
+		&i.NextOpeningAt,
+		&i.Indexable,
 	)
 	return i, err
 }
@@ -388,6 +423,86 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const previewBranchPickup = `-- name: PreviewBranchPickup :one
+SELECT merchants.preview_branch_pickup($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::boolean,$6::boolean)::jsonb AS result
+`
+
+type PreviewBranchPickupParams struct {
+	Subject       pgtype.UUID
+	Target        int64
+	Branch        pgtype.UUID
+	Area          int64
+	Enabled       bool
+	PublicAddress bool
+}
+
+func (q *Queries) PreviewBranchPickup(ctx context.Context, arg PreviewBranchPickupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewBranchPickup,
+		arg.Subject,
+		arg.Target,
+		arg.Branch,
+		arg.Area,
+		arg.Enabled,
+		arg.PublicAddress,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const previewStoreArea = `-- name: PreviewStoreArea :one
+SELECT merchants.preview_store_area($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint[])::jsonb AS result
+`
+
+type PreviewStoreAreaParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Area     int64
+	Proposed []int64
+}
+
+func (q *Queries) PreviewStoreArea(ctx context.Context, arg PreviewStoreAreaParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewStoreArea,
+		arg.Subject,
+		arg.Target,
+		arg.Area,
+		arg.Proposed,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const previewStoreSchedule = `-- name: PreviewStoreSchedule :one
+SELECT merchants.preview_store_schedule($1::uuid,$2::bigint,
+ $3::boolean,$4::jsonb,$5::jsonb,$6::timestamptz)::jsonb AS result
+`
+
+type PreviewStoreScheduleParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Enabled  bool
+	Hours    []byte
+	Closures []byte
+	Instant  pgtype.Timestamptz
+}
+
+func (q *Queries) PreviewStoreSchedule(ctx context.Context, arg PreviewStoreScheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewStoreSchedule,
+		arg.Subject,
+		arg.Target,
+		arg.Enabled,
+		arg.Hours,
+		arg.Closures,
+		arg.Instant,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicPickupLocations = `-- name: PublicPickupLocations :one
 SELECT merchants.public_pickup_locations($1::bigint)::jsonb AS locations
 `
@@ -519,6 +634,30 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 	var branch []byte
 	err := row.Scan(&branch)
 	return branch, err
+}
+
+const setMarketplaceConsent = `-- name: SetMarketplaceConsent :one
+SELECT merchants.set_marketplace_consent($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean)::bigint AS revision
+`
+
+type SetMarketplaceConsentParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Allowed  bool
+}
+
+func (q *Queries) SetMarketplaceConsent(ctx context.Context, arg SetMarketplaceConsentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setMarketplaceConsent,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Allowed,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setStoreAvailability = `-- name: SetStoreAvailability :one

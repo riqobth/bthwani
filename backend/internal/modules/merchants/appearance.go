@@ -32,17 +32,11 @@ func decodeAppearance(r *http.Request) (httpapi.StoreAppearanceChange, int64, pg
 		return out, 0, restore, false
 	}
 	if v, exists := fields["value"]; exists {
-		obj, valid := v.(map[string]any)
-		if !valid || len(obj) != 2 {
+		value, valid := httpapi.DecodeStoreAppearance(v)
+		if !valid {
 			return out, 0, restore, false
 		}
-		template, tok := obj["template"].(string)
-		color, col := obj["accent"].(string)
-		t := httpapi.StoreAppearanceTemplate(template)
-		if !tok || !col || !t.Valid() || !appearanceColor.MatchString(color) {
-			return out, 0, restore, false
-		}
-		out.Value = &httpapi.StoreAppearance{Template: t, Accent: color}
+		out.Value = &value
 	}
 	if v, exists := fields["restoreRevision"]; exists {
 		s, valid := v.(string)

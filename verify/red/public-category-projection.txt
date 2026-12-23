@@ -1,0 +1,32 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test tests/journeys/catalogue/public-category-projection.test.cjs
+# defect: packages/api-client/src/validation/catalog.ts:13 condition: hasCategory becomes true
+# exit: 1
+# digest: a03b00417236751b
+FAIL  public-category-projection. a planted defect made the check fail at packages/api-client/src/validation/catalog.ts:13: condition: hasCategory becomes true (exit 1)
+(node:2235114) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2235114) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/catalog.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+✖ public category metadata is validated before it reaches Customer views (96.583241ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 184.583385
+
+✖ failing tests:
+
+test at tests/journeys/catalogue/public-category-projection.test.cjs:13:1
+✖ public category metadata is validated before it reaches Customer views (96.583241ms)
+  Error: request failed
+      at parseOffer (<project>/packages/api-client/src/validation/catalog.ts:16:10)
+      at TestContext.<anonymous> (<project>/tests/journeys/catalogue/public-category-projection.test.cjs:18:19)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    status: 503
+  }

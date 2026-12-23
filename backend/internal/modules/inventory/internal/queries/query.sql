@@ -18,15 +18,11 @@ SELECT inventory.transfer_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_s
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(branch)::uuid,
  sqlc.arg(flow)::text,sqlc.arg(units)::integer,sqlc.arg(expected)::bigint)::jsonb AS receipt;
 
--- name: CountCentralStock :one
-SELECT inventory.count_central_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+-- name: ApproveStockCount :one
+SELECT inventory.approve_stock_count(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
- sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
-
--- name: CountBranchStock :one
-SELECT inventory.count_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
- sqlc.arg(branch)::uuid,sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
+ sqlc.narg(branch)::uuid,sqlc.narg(lot)::uuid,sqlc.arg(lot_count)::boolean,
+ sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer,sqlc.narg(reason)::text)::jsonb AS result;
 
 -- name: ReceiveStock :one
 SELECT inventory.receive_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -129,12 +125,12 @@ SELECT inventory.owner_order_stock_review(sqlc.arg(subject)::uuid, sqlc.arg(targ
  sqlc.arg(target_order)::bigint, sqlc.narg(after_id)::uuid)::jsonb AS review;
 
 -- name: OwnerBundleAvailability :one
-SELECT inventory.owner_bundle_availability(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
+SELECT inventory.owner_bundle_availability_at_location(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[],sqlc.narg(branch)::uuid)::jsonb AS result;
 
 -- name: AssembleBundle :one
-SELECT inventory.assemble_bundle(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
- sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer)::jsonb AS result;
+SELECT inventory.assemble_bundle_at_location(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer,sqlc.narg(output_code)::text,sqlc.narg(branch)::uuid)::jsonb AS result;
 
 -- name: OwnerBundleAssembly :one
 SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -143,3 +139,35 @@ SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_s
 -- name: OwnerShipmentExpiryReview :one
 SELECT inventory.owner_shipment_expiry_review(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: RecordStockShipmentLot :one
+SELECT inventory.record_stock_shipment_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.narg(shipment_key)::uuid,
+ sqlc.narg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(action)::text,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text,sqlc.narg(lot)::uuid,sqlc.arg(untracked)::boolean)::jsonb AS result;
+
+-- name: OwnerShipmentLotPage :one
+SELECT inventory.owner_shipment_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: OwnerLotCountPage :one
+SELECT inventory.owner_lot_count_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(stock)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: ReplenishmentEvidence :one
+SELECT inventory.replenishment_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint)::jsonb AS result;
+
+-- name: CreateReviewedPurchase :one
+SELECT inventory.create_reviewed_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,
+ sqlc.arg(supplier_name)::text,sqlc.arg(units)::integer,sqlc.arg(expected_stock)::uuid,
+ sqlc.arg(expected_epoch)::bigint)::jsonb AS result;
+
+-- name: OwnerCountApprovalHistory :one
+SELECT inventory.owner_count_approval_history(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(stock)::uuid,sqlc.narg(before_basis)::bigint)::jsonb AS result;
+
+-- name: PurchaseReceiptPage :one
+SELECT inventory.purchase_receipt_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS receipts;

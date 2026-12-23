@@ -29,6 +29,7 @@ type OrderWorkspaceOptions = {
     session: Session,
     storeId: number,
   ) => Promise<void>;
+  onOrderChanged: () => void;
 };
 export function useMerchantOrders({
   client,
@@ -43,6 +44,7 @@ export function useMerchantOrders({
   clearStockDetail,
   explain,
   readOrderStock,
+  onOrderChanged,
 }: OrderWorkspaceOptions) {
   const [orders, setOrders] = useState<Order[] | null | "unavailable">(null);
   const [orderFilter, setOrderFilter] = useState<OrderPageFilter>("all");
@@ -143,17 +145,19 @@ export function useMerchantOrders({
   }
   // A resolved item can leave the filtered page. Only an exact owned
   // order read can establish the outcome of a command whose reply was lost.
-  async function recoverReviewOrder(
+  async function recoverOrder(
     api: ReturnType<typeof merchantClient>,
     s: Session,
     storeId: number,
     orderId: number,
+    refreshBoard = false,
   ) {
+    const refresh = refreshBoard ? readOrderBoard : readOrderPage;
     if (orderLookup === orderId)
-      return (await readOrderPage(api, s, storeId))[0];
+      return (await refresh(api, s, storeId))[0];
     const [order] = await Promise.allSettled([
       api.storeOrderByID(s, storeId, orderId),
-      readOrderPage(api, s, storeId),
+      refresh(api, s, storeId),
     ]);
     if (order.status === "rejected") throw order.reason;
     return order.value ?? undefined;
@@ -196,7 +200,7 @@ export function useMerchantOrders({
     } catch {
       setOrders("unavailable");
       try {
-        const current = await recoverReviewOrder(
+        const current = await recoverOrder(
           client,
           session,
           storeId,
@@ -257,7 +261,7 @@ export function useMerchantOrders({
     } catch {
       setOrders("unavailable");
       try {
-        const current = await recoverReviewOrder(
+        const current = await recoverOrder(
           client,
           session,
           storeId,
@@ -299,50 +303,51 @@ export function useMerchantOrders({
         orderId,
         input,
       );
+      const leavesFilter = orderLookup === null && (
+        (orderFilter === "pending" && saved.status !== "pending") ||
+        (orderFilter === "active" && ["completed", "cancelled", "rejected"].includes(saved.status))
+      );
       setOrders((rows) =>
         Array.isArray(rows)
-          ? rows.flatMap((r) =>
-              r.id !== saved.id
-                ? [r]
-                : orderLookup === null &&
-                    orderFilter === "active" &&
-                    ["completed", "cancelled", "rejected"].includes(
-                      saved.status,
-                    )
-                  ? []
-                  : [saved],
-            )
+          ? rows.flatMap((row) => row.id !== saved.id ? [row] : leavesFilter ? [] : [saved])
           : rows,
       );
-      if (
-        orderLookup === null &&
-        orderFilter === "active" &&
-        ["completed", "cancelled", "rejected"].includes(saved.status)
-      ) {
+      if (leavesFilter) {
         try {
           await readOrderPage(client, session, storeId);
         } catch {
           setOrders("unavailable");
         }
       }
-      setNotice("تم تحديث حالة الطلب.");
+      setNotice(input.action === "replace_expired_lots"
+        ? "تم استبدال الدفعات المحجوزة المنتهية."
+        : "تم تحديث حالة الطلب.");
     } catch (e) {
       setOrders("unavailable");
       try {
         // A rejected or lost reply may leave an obsolete revision on screen.
         // Only read the current Store board; never repeat the write.
-        const rows = await readOrderBoard(client, session, storeId);
-        if (
+        const canConfirm = input.action === "accept" || input.action === "reject" || input.action === "reoffer";
+        if (!canConfirm) await readOrderBoard(client, session, storeId);
+        const current = canConfirm
+          ? await recoverOrder(client, session, storeId, orderId, true)
+          : undefined;
+        if (current && current.revision !== input.revision &&
+          ((input.action === "accept" && current.status === "accepted") ||
+           (input.action === "reject" && current.status === "rejected"))) {
+          setNotice("تم التحقق من حالة الطلب بعد إعادة القراءة.");
+        } else if (
           input.action === "reoffer" &&
-          rows.some(
-            (row) => row.id === orderId && row.deliveryStatus === "offered",
-          )
+          current?.deliveryStatus === "offered" &&
+          current.revision !== input.revision
         ) {
           setNotice("المهمة معروضة مجددًا. بانتظار قبول كابتن.");
         } else {
           setError(
             e instanceof ServiceError && e.status === 409
-              ? "تغيّرت حالة الطلب. راجع الحالة المحدّثة."
+              ? input.action === "replace_expired_lots"
+                ? "تعذّر الاستبدال. راجع حالة الطلب وتوفر دفعات صالحة في الموقع نفسه."
+                : "تغيّرت حالة الطلب أو تعذّر تسليم دفعاته. راجع الطلب والدفعات المحجوزة."
               : "لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.",
           );
         }
@@ -356,6 +361,8 @@ export function useMerchantOrders({
           setError("لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.");
       }
     } finally {
+      // A lost response may still have changed the store-wide counts.
+      onOrderChanged();
       // A rejected order can release stock even when its response was lost.
       // Never retry the write or leave a previous quantity editable on read failure.
       if (input.action === "reject")

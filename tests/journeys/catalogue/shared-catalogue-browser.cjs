@@ -1,6 +1,7 @@
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 // Run against the isolated qualification gateway and synthetic accounts.
 const {readFileSync}=require('node:fs');
+const path=require('node:path');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
@@ -10,11 +11,20 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 async function main(){
  const [url,merchant,operator,storeId,storeName,legacyId,buyer]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
- async function login(role,creds){
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+ async function login(role,creds,blockImportStorage=false,context=null){
+  const sessionContext=context??await browser.newContext({viewport:{width:1280,height:900}});
+  const page=await sessionContext.newPage();
+  if(blockImportStorage)await page.addInitScript(()=>{
+   const get=Storage.prototype.getItem;
+   Storage.prototype.getItem=function(key){
+    if(key.startsWith('bthwani.merchant.offer-import.v1.'))throw Error('storage unavailable');
+    return get.call(this,key);
+   };
+  });
   await serveFixtureRole(page,url,role);
   await coverage.start(page,role,url);
   await page.goto(url);
+  if(context)return page;
   await page.getByLabel('البريد الإلكتروني').fill(creds[0]);
   await page.getByLabel('كلمة المرور').fill(creds[1]);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
@@ -46,7 +56,7 @@ async function main(){
   await op.getByText('باركود مستخدم',{exact:true}).waitFor({state:'hidden'});
   await op.getByRole('button',{name:'إلغاء',exact:true}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/operator.png'});
-  const m=await login('merchant',merchant);
+  let m=await login('merchant',merchant);
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByLabel('اسم المنتج أو الباركود').fill('00000000000017');
@@ -70,13 +80,19 @@ async function main(){
   await m.getByLabel('سعر المقدار المرجعي').fill('200');
   await m.getByText('عبوة 500 مم',{exact:true}).waitFor();
   await m.getByText('عدد العبوات: 6',{exact:true}).waitFor();
-  await m.getByRole('button',{name:'إغلاق حساب العبوات',exact:true}).click();
+  await m.getByRole('button',{name:'وزن ثابت',exact:true}).click();
+  await m.getByLabel('مقدار العبوة').fill('250');
+  await m.getByLabel('إجمالي المقدار المتاح').fill('1750');
+  await m.getByLabel('سعر المقدار المرجعي').fill('500');
+  await m.getByRole('button',{name:'اعتماد بيانات العبوة',exact:true}).click();
+  assert.equal(await m.getByLabel('وحدة البيع').inputValue(),'عبوة 250 غ');
+  assert.equal(await m.getByLabel('وحدة البيع').isDisabled(),true);
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
-  await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('125');
-  await m.getByLabel('المخزون الأولي').fill('7');
   let requestId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   requestId=route.request().postDataJSON().requestId;
+   const body=route.request().postDataJSON();
+   assert.deepEqual(body.measurement,{kind:'mass',baseAmount:250,availableBase:1750,rateMinor:500});
+   requestId=body.requestId;
    const response=await route.fetch();assert.equal(response.status(),200);
    await route.abort('failed');
   },{times:1});
@@ -87,7 +103,9 @@ async function main(){
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   let retryId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
-   retryId=route.request().postDataJSON().requestId;await route.continue();
+   const body=route.request().postDataJSON();
+   assert.deepEqual(body.measurement,{kind:'mass',baseAmount:250,availableBase:1750,rateMinor:500});
+   retryId=body.requestId;await route.continue();
   },{times:1});
   const retry=m.waitForResponse(r=>r.url().endsWith('/shared-catalogue-offers')&&r.request().method()==='POST');
   await m.getByRole('button',{name:/إعادة تأكيد إضافة المتغير/}).click();
@@ -156,6 +174,7 @@ async function main(){
   await m.getByText('المسودة منشورة',{exact:true}).waitFor();
   assert.deepEqual(publicationRetry,publicationRequest);
   const customer=await browser.newPage({viewport:{width:1280,height:900}});
+  await customer.clock.install();
   await serveFixtureRole(customer,url,'customer');
   await coverage.start(customer,'customer',url);
   await customer.goto(url+'/store/'+storeId);
@@ -164,14 +183,223 @@ async function main(){
   await customer.getByLabel('كلمة المرور').fill(buyer[1]);
   await customer.getByRole('button',{name:'دخول',exact:true}).click();
   await customer.getByText('تسجيل الخروج',{exact:true}).waitFor();
+  const offer=before.find(x=>x.id===itemId);
+  const orderResponse=await customer.request.post(url+'/orders',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},
+   data:{requestId:require('node:crypto').randomUUID(),storeId,items:[{itemId,quantity:2,
+    expected:{title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency}}]}});
+  assert.equal(orderResponse.status(),200);
+  const order=await orderResponse.json();
+  assert.deepEqual(order.items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const legacyOrder=await request(customer,'/orders/'+order.id);
+  assert.equal(legacyOrder.items[0].packMeasurement,undefined);
+  await customer.goto(url+'/?order='+order.id);
+  await customer.getByTestId('customer-order-receipt').getByText(/إجمالي القياس 500 غ/).waitFor();
+  const merchantOrder=await m.request.get(url+'/stores/'+storeId+'/orders/'+order.id,{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'}});
+  assert.equal(merchantOrder.status(),200);
+  assert.deepEqual((await merchantOrder.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const operatorItems=await op.request.get(url+'/operator/orders/'+order.id+'/items',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'}});
+  assert.equal(operatorItems.status(),200);
+  assert.deepEqual((await operatorItems.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const cancelled=await customer.request.post(url+'/orders/'+order.id+'/cancel',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},data:{revision:order.revision}});
+  assert.equal(cancelled.status(),200);
+  const currentPack=(await request(m,'/stores/'+storeId+'/items')).find(item=>item.id===itemId);
+  const reduced=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+   revision:currentPack.revision,title:currentPack.title,unit:currentPack.unit,priceMinor:currentPack.priceMinor,
+   currency:currentPack.currency,stockQty:1,available:currentPack.available}});
+  assert.equal(reduced.status(),200);
+  await customer.goto(url+'/?orders=1');
+  await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
+  const historical=customer.getByTestId('customer-history-order-'+order.id);
+  const lookupRequests=[];
+  const recordLookup=request=>{
+   const address=new URL(request.url());
+   if(address.pathname==='/public/stores/'+storeId+'/items')lookupRequests.push(address);
+  };
+  customer.on('request',recordLookup);
+  await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('مراجعة إعادة الطلب '+order.id,{exact:true}).waitFor();
+  await customer.getByText('إجمالي القياس 500 غ',{exact:true}).waitFor();
+  customer.off('request',recordLookup);
+  assert.equal(lookupRequests.length,1);
+  assert.equal(lookupRequests[0].searchParams.get('itemIds'),String(itemId));
+  const refreshReview=customer.getByRole('button',{name:'تحديث توفر المنتجات',exact:true});
+  const confirmReview=customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+  const lookupRoute=url=>url.pathname==='/public/stores/'+storeId+'/items'&&url.searchParams.has('itemIds');
+  await customer.route(lookupRoute,route=>route.fulfill({status:503,body:'unavailable'}));
+  await refreshReview.click();
+  await customer.getByText('تعذر تحديث منتجات المتجر.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isDisabled(),true);
+  await customer.unroute(lookupRoute);
+  const reducedPack=await reduced.json();
+  const updateStock=async(revision,stockQty)=>{
+   const response=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+    revision,title:currentPack.title,unit:currentPack.unit,priceMinor:currentPack.priceMinor,
+    currency:currentPack.currency,stockQty,available:currentPack.available}});
+   assert.equal(response.status(),200);
+   return response.json();
+  };
+  const emptyPack=await updateStock(reducedPack.revision,0);
+  await refreshReview.click();
+  await customer.getByText('الصنف غير متاح حاليًا.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isDisabled(),true);
+  const availablePack=await updateStock(emptyPack.revision,1);
+  await refreshReview.click();
+  await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
+  let releaseDelayed,startedDelayed;
+  const started=new Promise(resolve=>{startedDelayed=resolve});
+  const release=new Promise(resolve=>{releaseDelayed=resolve});
+  let firstLookup=true;
+  const delayedHandler=async route=>{
+   if(!firstLookup){await route.continue();return}
+   firstLookup=false;startedDelayed();await release;
+   await route.fulfill({status:503,body:'old response'});
+  };
+  await customer.route(lookupRoute,delayedHandler);
+  await refreshReview.click();
+  await started;
+  await customer.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+   document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await confirmReview.waitFor({state:'hidden'});
+  const staleResponse=customer.waitForResponse(response=>lookupRoute(new URL(response.url()))&&response.status()===503);
+  releaseDelayed();
+  await staleResponse;
+  await customer.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+   document.dispatchEvent(new Event('visibilitychange'));
+   delete document.visibilityState;
+  });
+  await customer.unroute(lookupRoute,delayedHandler);
+  await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
+  assert.equal(await confirmReview.isEnabled(),true);
+  const quantity=customer.getByLabel('كمية الإضافة · '+currentPack.title,{exact:true});
+  assert.equal(await quantity.inputValue(),'1');
+  await quantity.fill('2');
+  const confirmReorder=customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+  assert.equal(await confirmReorder.isDisabled(),true);
+  await quantity.fill('1');
+  await confirmReorder.click();
+  await customer.getByTestId(/^cart-line-/).first().waitFor();
+  await customer.goto(url+'/?orders=1');
+  await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
+  await customer.getByTestId('customer-history-order-'+order.id)
+   .getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.',{exact:true}).waitFor();
+  assert.equal(await customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true}).isDisabled(),true);
+  await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
+  const restored=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
+   revision:availablePack.revision,title:availablePack.title,unit:availablePack.unit,priceMinor:availablePack.priceMinor,
+   currency:availablePack.currency,stockQty:currentPack.stockQty,available:availablePack.available}});
+  assert.equal(restored.status(),200);
+  await customer.goto(url+'/?cart=1');
+  const basketReads=[];
+  const recordBasket=request=>{
+   const address=new URL(request.url());
+   if(address.pathname==='/public/stores/'+storeId+'/items')basketReads.push(address);
+  };
+  customer.on('request',recordBasket);
+  await customer.getByRole('button',{name:'مراجعة سلال المتاجر',exact:true}).click();
+  await customer.getByTestId('basket-review-'+storeId).getByText(/مجموع أصناف المتجر/).waitFor();
+  customer.off('request',recordBasket);
+  assert.ok(basketReads.length>=1);
+  assert.ok(basketReads.every(address=>address.searchParams.get('itemIds')===String(itemId)),
+   'basket review must only request its own offer IDs');
+  console.log('PASS typed pack snapshot is read by Customer, Merchant and Operator with legacy compatibility');
   await customer.goto(url+'/store/'+storeId);
+  const packCard=customer.getByTestId('market-offer-'+itemId);
+  await packCard.getByLabel('إضافة '+currentPack.title,{exact:true}).click();
+  const cartLine=customer.getByTestId('cart-line-'+itemId);
+  await cartLine.getByText(currentPack.title+' × 2 '+currentPack.unit,{exact:true}).waitFor();
+  const orderWrites=[];
+  const recordOrder=request=>{if(new URL(request.url()).pathname==='/orders'&&request.method()!=='GET')orderWrites.push(request.url())};
+  customer.on('request',recordOrder);
+  await customer.getByRole('button',{name:'مقارنة السلة بميزانيتي',exact:true}).click();
+  await customer.getByLabel('ميزانية الأصناف',{exact:true}).fill('1.25');
+  await customer.getByRole('button',{name:'مقارنة الأسعار الحالية',exact:true}).click();
+  await customer.getByText(/تتجاوز السلة الميزانية بمقدار/).waitFor();
+  await customer.getByRole('button',{name:'اقتراح سلة ضمن الميزانية',exact:true}).click();
+  const proposed=customer.getByLabel('الكمية المقترحة · '+currentPack.title+' · '+itemId,{exact:true});
+  assert.equal(await proposed.inputValue(),'1');
+  await proposed.fill('2');
+  const apply=customer.getByRole('button',{name:'تطبيق السلة المقترحة',exact:true});
+  assert.equal(await apply.isDisabled(),true);
+  await proposed.fill('١');
+  await customer.evaluate(()=>{
+   const set=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
+   globalThis.restoreCartStorage=()=>{Storage.prototype.setItem=set;Storage.prototype.removeItem=remove};
+   Storage.prototype.setItem=function(key,value){if(key==='bthwani.customer.cart.v1')throw Error('blocked');return set.call(this,key,value)};
+   Storage.prototype.removeItem=function(key){if(key==='bthwani.customer.cart.v1')throw Error('blocked');return remove.call(this,key)};
+  });
+  await apply.click();
+  await customer.getByText('تغيرت السلة أو تعذر حفظها. راجع السلة الحالية.',{exact:true}).waitFor();
+  await cartLine.getByText(currentPack.title+' × 2 '+currentPack.unit,{exact:true}).waitFor();
+  await customer.evaluate(()=>globalThis.restoreCartStorage());
+  await apply.click();
+  await cartLine.getByText(currentPack.title+' × 1 '+currentPack.unit,{exact:true}).waitFor();
+  assert.deepEqual(orderWrites,[]);
+  customer.off('request',recordOrder);
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();
   await customer.getByText('أُضيفت مكونات الحزمة للسلة.',{exact:true}).waitFor();
   await coverage.checkpoint(customer);
   await m.getByRole('button',{name:'سحب نشر الحزمة',exact:true}).click();
   await m.getByText('المسودة غير منشورة',{exact:true}).waitFor();
-  await customer.reload();
-  await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).waitFor({state:'hidden'});
+  const bundleButton=customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true});
+  // Withdrawal must reach an already open Store without a manual reload.
+  await customer.clock.fastForward(31000);
+  await bundleButton.waitFor({state:'hidden',timeout:10000});
+  const visibility=async state=>{
+   await customer.evaluate(state=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:state});
+    document.dispatchEvent(new Event('visibilitychange'));
+   },state);
+  }
+  const publicBundles=await request(customer,'/public/stores/'+storeId+'/bundle-recipes');
+  assert.deepEqual(publicBundles,[]);
+  const failedRoute=route=>route.fulfill({status:503});
+  await customer.route('**/public/stores/'+storeId+'/bundle-recipes*',failedRoute);
+  await visibility('hidden');
+  const failedRefresh=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===503,{timeout:10000});
+  await visibility('visible');
+  await failedRefresh;
+  await customer.getByText('تعذّر تحميل الحزم.',{exact:true}).waitFor();
+  await customer.unroute('**/public/stores/'+storeId+'/bundle-recipes*',failedRoute);
+  await customer.getByRole('button',{name:'إعادة تحميل الحزم',exact:true}).click();
+  await customer.getByText('تعذّر تحميل الحزم.',{exact:true}).waitFor({state:'hidden'});
+  const recipes=await request(m,'/stores/'+storeId+'/bundle-recipes');
+  const recipe=recipes.find(row=>row.name==='حزمة الحليب');
+  assert.ok(recipe);
+  const publicationPath='/stores/'+storeId+'/bundle-recipes/'+recipe.id+'/publication';
+  const state=await request(m,publicationPath);
+  const setPublished=async (revision,published)=>{
+   const response=await m.request.post(url+publicationPath,{headers:{Origin:url},data:{
+    requestId:require('node:crypto').randomUUID(),expectedRevision:revision,published}});
+   assert.equal(response.status(),200);
+  };
+  await setPublished(state.revision,true);
+  await visibility('hidden');await visibility('visible');
+  await bundleButton.waitFor();
+  // A response captured before withdrawal must not restore a backgrounded view.
+  let releaseRead,readCaptured;
+  const captured=new Promise(resolve=>{readCaptured=resolve});
+  const heldBundleRead=new Promise(resolve=>{releaseRead=resolve});
+  await customer.route('**/public/stores/'+storeId+'/bundle-recipes*',async route=>{
+   const response=await route.fetch();
+   readCaptured();await heldBundleRead;await route.fulfill({response});
+  },{times:1});
+  await visibility('hidden');await visibility('visible');
+  await captured;
+  await visibility('hidden');
+  await bundleButton.waitFor({state:'hidden'});
+  await setPublished(state.revision+1,false);
+  const fresh=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===200);
+  await visibility('visible');assert.deepEqual(await (await fresh).json(),[]);
+  const late=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===200);
+  releaseRead();assert.equal((await (await late).json())[0].id,recipe.id);
+  await customer.clock.runFor(100);
+  assert.equal(await bundleButton.count(),0);
+
   await coverage.finish(customer);
   await customer.close();
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
@@ -217,11 +445,31 @@ async function main(){
   assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const importer=op.getByRole('dialog');
-  await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,');
+  await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,\n\n');
   await importer.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
   await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await importer.getByText('أُضيف',{exact:true}).waitFor();
   await importer.getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  // Verify partial-failure pinpointing and retry skipping already-added rows.
+  await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
+  const recoveryImporter=op.getByRole('dialog');
+  await recoveryImporter.locator('textarea').fill('title,brand,label,gtin\nشاي أول,علامة أ,عبوة,\nشاي ثاني,علامة ب,عبوة,');
+  await recoveryImporter.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
+  let createCalls=0;
+  await op.route('**/operator/catalogue/products',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   createCalls+=1;
+   if(createCalls===2)return route.fulfill({status:503,json:{error:'unavailable'}});
+   return route.continue();
+  });
+  await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
+  await recoveryImporter.getByText('توقف هنا',{exact:true}).waitFor();
+  await recoveryImporter.getByText('توقفت العملية عند الصف 3. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.',{exact:true}).waitFor();
+  await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
+  await recoveryImporter.getByText('اكتملت المراجعة. راجع الصفوف التي تحتاج مطابقة يدوية.',{exact:true}).waitFor();
+  assert.equal(await recoveryImporter.getByText('أُضيف',{exact:true}).count(),2);
+  await op.unroute('**/operator/catalogue/products');
+  await recoveryImporter.getByRole('button',{name:'إغلاق',exact:true}).last().click();
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
   await m.getByLabel('اسم المنتج المقترح').fill('خبز خاص بالمتجر');
@@ -346,6 +594,169 @@ async function main(){
   const assembledItems=await request(m,'/stores/'+storeId+'/items');
   assert.equal(assembledItems.find(x=>x.id===legacyId).stockQty,5);
   assert.equal(assembledItems.find(x=>x.id===itemId).stockQty,5);
+  // Import two new offers and lose the second response after the server commits.
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  for(const [name,code] of [['أرز الاستيراد','00000000000031'],['سكر الاستيراد','00000000000048']]){
+   await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+   await op.getByLabel('اسم المنتج',{exact:true}).fill(name);
+   await op.getByLabel('اسم المتغير',{exact:true}).fill('كيس');
+   await op.getByLabel('الباركود',{exact:true}).fill(code);
+   await op.getByRole('button',{name:'حفظ',exact:true}).click();
+   await op.getByRole('row').filter({hasText:name}).waitFor();
+   await op.getByRole('dialog').waitFor({state:'hidden'});
+  }
+  await op.getByRole('button',{name:'إدارة تصنيفات المنتجات',exact:true}).click();
+  await op.getByRole('button',{name:'إضافة تصنيف',exact:true}).click();
+  const categoryEditor=op.getByRole('dialog').filter({has:op.getByLabel('الاسم العربي',{exact:true})});
+  await categoryEditor.getByLabel('الاسم العربي',{exact:true}).fill('حبوب');
+  await categoryEditor.getByRole('button',{name:'إضافة اسم بديل',exact:true}).click();
+  await categoryEditor.getByLabel('اسم بديل',{exact:true}).fill('أرز');
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/category-editor.png'});
+  let categoryRequest;
+  await op.route('**/operator/catalogue/categories',async route=>{
+   if(route.request().method()!=='POST'){await route.continue();return}
+   categoryRequest=route.request().postDataJSON().requestId;
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
+  await categoryEditor.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
+  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).isDisabled(),true);
+  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).inputValue(),'حبوب');
+  let retryCategoryRequest;
+  await op.route('**/operator/catalogue/categories',async route=>{
+   retryCategoryRequest=route.request().postDataJSON().requestId;await route.continue();
+  },{times:1});
+  try{
+   await categoryEditor.locator('button').filter({hasText:'إعادة الحفظ بالمرجع نفسه'}).click({timeout:8000});
+  }catch(e){
+   console.error('Category retry diagnostics',await op.getByRole('dialog').allTextContents(),await op.getByRole('dialog').getByRole('button').allTextContents(),await op.locator('[role=dialog]').evaluateAll(rows=>rows.map(x=>({title:x.getAttribute('aria-labelledby'),hidden:x.getAttribute('aria-hidden'),display:getComputedStyle(x).display}))));
+   throw e;
+  }
+  try{await op.getByRole('row').filter({hasText:'حبوب'}).waitFor({timeout:8000})}
+  catch(e){console.error('Category dialogs',await op.getByRole('dialog').allTextContents());throw e}
+  assert.equal(retryCategoryRequest,categoryRequest);
+  await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  await op.getByRole('row').filter({hasText:'أرز الاستيراد'}).getByRole('button',{name:'تصنيف المنتج',exact:true}).click();
+  const assign=op.getByRole('dialog').filter({has:op.getByLabel('تصنيف المنتج',{exact:true})});
+  await assign.getByLabel('تصنيف المنتج',{exact:true}).click();
+  await op.getByText('حبوب',{exact:true}).last().click();
+  await op.route('**/operator/catalogue/products/*/category',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await assign.getByRole('button',{name:'حفظ التصنيف',exact:true}).click();
+  await assign.getByRole('button',{name:'التحقق من حالة المنتج',exact:true}).click();
+  await op.getByText('تم تأكيد تصنيف المنتج.',{exact:true}).waitFor();
+  const chooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await chooser).setFiles({name:'offers.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available,gtin\n'+
+   'أرز,كيس,100,YER,4,true,00000000000031\nسكر,كيس,200,YER,5,true,00000000000048\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح التصنيفات',exact:true}).click();
+  await m.getByText('تصنيفات مقترحة · حبوب',{exact:true}).waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/category-suggestions.png'});
+  let barcodeCalls=[],inFlight=0,peak=0,failBarcode=true;
+  const barcodeRoute=u=>u.pathname==='/stores/'+storeId+'/shared-catalogue'&&/^000000000000(31|48)$/.test(u.searchParams.get('q')??'');
+  await m.route(barcodeRoute,async route=>{
+   const code=new URL(route.request().url()).searchParams.get('q');
+   barcodeCalls.push(code);inFlight++;peak=Math.max(peak,inFlight);
+   try{
+    await new Promise(resolve=>setTimeout(resolve,50));
+    if(code==='00000000000031'&&failBarcode){failBarcode=false;return await route.fulfill({status:503,json:{error:'unavailable'}})}
+    return await route.continue();
+   }finally{inFlight--}
+  });
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  await m.getByText('تعذرت مطابقة بعض الباركودات. أعد المحاولة أو ابحث يدويًا.').waitFor();
+  assert.equal(peak,2);
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).waitFor();
+  assert.deepEqual(barcodeCalls.sort(),['00000000000031','00000000000031','00000000000048']);
+  await m.unroute(barcodeRoute);
+  await m.getByRole('button',{name:/اعتماد إنشاء 2 عرضًا/}).click();
+  let lost;
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   lost=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);
+   await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.').waitFor();
+  // A new browser context has no access to the previous tab's storage.
+  await coverage.finish(m);await m.close();
+  m=await login('merchant',merchant,true);
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByText('تم تأكيد 1 من 2 عرضًا.').waitFor();
+  let resumed;
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   resumed=route.request().postDataJSON();await route.continue();
+  },{times:1});
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('اكتملت معالجة العروض المعتمدة.').waitFor();
+  assert.equal(resumed.requestId,lost.requestId);
+  assert.equal(lost.index,0);assert.equal(resumed.index,1);
+  const imported=await request(m,'/stores/'+storeId+'/items');
+  assert.equal(imported.filter(x=>x.title==='أرز الاستيراد · كيس'&&x.priceMinor===100&&x.stockQty===4).length,1);
+  assert.equal(imported.filter(x=>x.title==='سكر الاستيراد · كيس'&&x.priceMinor===200&&x.stockQty===5).length,1);
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // Restore browser storage for a new import after proving server recovery.
+  await coverage.finish(m);await m.close();
+  m=await login('merchant',merchant);
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  // Existing offers require explicit opt-in and show the reviewed values.
+  const updateChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await updateChooser).setFiles(path.join(__dirname,'fixtures/offers.xlsx'));
+  await m.getByRole('button',{name:'Offers',exact:true}).click();
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
+  const selectUpdates=m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true});
+  await selectUpdates.nth(1).waitFor();
+  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await selectUpdates.nth(0).click();
+  await m.getByRole('button',{name:/اعتماد 1 عرضًا بالأسعار والكميات المعروضة/}).click();
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('اكتملت معالجة العروض المعتمدة.').waitFor();
+  const updated=await request(m,'/stores/'+storeId+'/items');
+  assert.equal(updated.find(x=>x.title==='أرز الاستيراد · كيس').priceMinor,150);
+  assert.equal(updated.find(x=>x.title==='أرز الاستيراد · كيس').stockQty,6);
+  assert.equal(updated.find(x=>x.title==='سكر الاستيراد · كيس').priceMinor,200);
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // Name suggestions require a separate selection and update approval.
+  const nameChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await nameChooser).setFiles({name:'names.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available\nأرز الاستيراد,كيس,300,YER,6,true\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح مطابقات بالأسماء',exact:true}).click();
+  await m.getByText('اقتراحات الكتالوج · اختر المطابقة بعد المراجعة').waitFor();
+  assert.equal(await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).count(),0);
+  await m.getByRole('button',{name:/أرز الاستيراد.*00000000000031/}).click();
+  await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).waitFor();
+  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await m.getByRole('button',{name:'تعديل مطابقة الأعمدة',exact:true}).click();
+  // A custom heading mapping survives a new tab in the same browser profile.
+  const mappedCSV=Buffer.from('title,unit,customPrice,currency,stockQty,available\nخبز,حبة,10,YER,2,true\n');
+  const pickMapping=async page=>{
+   const chooser=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+   await (await chooser).setFiles({name:'mapping.csv',mimeType:'text/csv',buffer:mappedCSV});
+  }
+  await pickMapping(m);
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · غير محدد/}).click();
+  await m.getByRole('button',{name:'customPrice',exact:true}).click();
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  const firstTab=m;
+  m=await login('merchant',merchant,false,firstTab.context());
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await pickMapping(m);
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · customPrice/}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isEnabled(),true);
+  await m.getByRole('button',{name:'استعادة المطابقة التلقائية',exact:true}).click();
+  await m.getByRole('button',{name:/السعر بالوحدة الصغرى · غير محدد/}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isDisabled(),true);
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

@@ -15,3 +15,21 @@ In Chrome, view two orders belonging to the same synthetic Customer (one pending
 Qualify the read-only order receipt in the existing Customer history Chrome journey: open a pending order, reload its link while the orders directory is blocked, reject an invalid link, interrupt and recover the single-order read, and switch accounts on that same link. Assert no command controls or foreign/private snapshot. Unit-test exact IDs, response shape and status handling in the existing API client suite.
 
 In the saved-address checkout journey, open the confirmed receipt from the completion view and verify its recorded destination before returning to the order list.
+
+For a resumed two-Store review, continue the pending sibling through the
+original request. Verify one receipt read and one order submission, both
+outcomes in the review, and restoration of the sibling's stock on cancellation.
+
+### Bounded basket readback
+
+Store basket review reads the Store profile and only the offers in the cart.
+Reopening a Store resolves cart items outside the first catalogue page using
+the same bounded lookup. Missing offers remain unavailable and failed reads
+can be retried. Explicit browsing, sorting and category requests retain their
+existing catalogue behavior.
+
+Live/fast checks and all four Web builds passed. Shared Catalogue Chrome
+passed 11 checks and verified scoped basket readback. Catalogue Pages Chrome
+passed 104 checks, including reloading a cart item beyond the first page.
+The fixture comparison was updated to account for the detail-only indexing
+flag and separately verify it. Both isolated runs verified cleanup.

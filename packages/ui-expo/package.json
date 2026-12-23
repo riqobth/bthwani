@@ -26,12 +26,17 @@
     "@types/react": "19.3.3"
   },
   "exports": {
+    "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
+    "./payout": "./src/features/payout/index.ts",
+    "./wallet-change": "./src/features/wallet-change/WalletChangePanel.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
+    "./delivery-arrival": "./src/features/delivery-arrival/index.ts",
     "./delivery-board": "./src/features/delivery-board/index.ts",
     "./pwa": "./src/pwa/index.ts",
     "./components": "./src/components.tsx",
+    "./brand-signature": "./src/brand-signature.tsx",
     "./address-location": "./src/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/features/feedback/confirmation.ts",
     "./dev-session": "./src/features/dev-session.ts",
@@ -41,7 +46,8 @@
     "./push-devices": "./src/features/push-devices/index.ts",
     "./coupon-preview": "./src/coupon-preview.tsx",
     "./offer-card": "./src/offer-card.tsx",
-    "./store-header": "./src/store-header.tsx"
+    "./store-header": "./src/store-header.tsx",
+    "./store-sections": "./src/store-sections.tsx"
   },
   "peerDependencies": {
     "@expo/ui": "58.2.0",

@@ -22,6 +22,19 @@ export function useServiceHistory<T extends Row>(
   const accessGeneration = useRef(0);
   const busy = useRef(false);
 
+  const denyAccess = useCallback(() => {
+    generation.current++;
+    accessGeneration.current++;
+    busy.current=false;
+    setLoadingMore(false);
+    setMore(false);
+    setPageError(false);
+    setDenied(true);
+    setSearch({text:'',attempt:0});
+    setLookup(null);
+    setRows(null);
+  },[setRows]);
+
   const firstPage = useCallback((page: Page<T>) => {
     generation.current++;
     busy.current=false;
@@ -103,6 +116,6 @@ export function useServiceHistory<T extends Row>(
   const visible=query.trim()
     ? [...(rows??[]).filter(row=>!terminal(row)), ...(lookup??[])]
     : rows??[];
-  return { firstPage,refreshRows,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,denied,loadMore,
+  return { firstPage,refreshRows,denyAccess,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,denied,loadMore,
     lookupFailed,retryLookup:()=>setSearch(old=>({...old,attempt:old.attempt+1})),lookupPending:!!query.trim() && parseIntegerInput(query,1,Number.MAX_SAFE_INTEGER)!==null && lookup===null && !lookupFailed };
 }

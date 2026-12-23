@@ -19,3 +19,15 @@
 - `@bthwani/api-client` unit tests cover `7`/`30` days, invalid `days`, `401`/`403`, and malformed payload rejection.
 - `pnpm run check:fast` and `pnpm --filter @bthwani/operator run build:web` pass.
 - Focused Playwright check verifies `#/analytics` renders real data, switches `7`/`30` days, shows live support badges, and produces no console or page errors.
+
+### Window and completion rate presentation
+
+Show both timestamps in Asia/Aden time, including seconds, and identify the
+exclusive end. The completion percentage divides currently completed orders
+by all orders created in the window, including open, cancelled and rejected
+orders. With no orders, show an unavailable percentage. This is a status
+snapshot of a creation cohort and can change on refresh.
+
+The platform counts describe the snapshot at `until`, regardless of the
+selected creation window. Display its timestamp separately. Pending settlement,
+Store review and open support counts link to their named operational sections.

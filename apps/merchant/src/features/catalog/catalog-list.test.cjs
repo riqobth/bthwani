@@ -48,3 +48,14 @@ test('stock review includes only active offers with low or empty stock',()=>{
  assert.deepEqual(catalogNeedingStockReview(items).map(i=>i.id),[1,2]);
  assert.equal(items.length,4);
 });
+
+test('stock review separates owner-provided empty and low signals without changing offers',()=>{
+ const {stockReviewCounts,catalogNeedingStockReview}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/merchant/src/features/catalog/catalog-list.js'));
+ const rows=[{id:1,stockAttention:'low'},{id:2,stockAttention:'empty'},{id:3},{id:4,stockAttention:'low'}];
+ assert.deepEqual(stockReviewCounts(rows),{empty:1,low:2});
+ assert.deepEqual(catalogNeedingStockReview(rows,'empty').map(x=>x.id),[2]);
+ assert.deepEqual(catalogNeedingStockReview(rows,'low').map(x=>x.id),[1,4]);
+ assert.deepEqual(catalogNeedingStockReview(rows,'all').map(x=>x.id),[1,2,4]);
+ assert.deepEqual(stockReviewCounts([]),{empty:0,low:0});
+});

@@ -7,7 +7,8 @@ export function missionDestination(task:CaptainTask):string|undefined {
   return [address,city].filter(Boolean).join('، ');
  }
  if(task.stage==='picked_up'&&task.deliveryDestination){
-  const {address,serviceAreaName,cityName}=task.deliveryDestination;
+  const {address,serviceAreaName,cityName,latitude,longitude}=task.deliveryDestination;
+  if(latitude!=null && longitude!=null)return `${latitude},${longitude}`;
   return [address,serviceAreaName,cityName].filter(Boolean).join('، ');
  }
  return undefined;

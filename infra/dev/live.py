@@ -14,7 +14,7 @@ import time
 import tempfile
 import urllib.error
 import urllib.request
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import check_schema, install_fingerprint, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
@@ -36,7 +36,7 @@ apps = {
                  "aliases": [], "mode": "vite", "ready_path": "/"},
 }
 roles = tuple(apps)
-services = {"api": (60282, "/stores", 401),
+services = {"payments": (60283, "/health", 200), "api": (60282, "/stores", 401),
             **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
             "gateway": (gateway_port, "/stores", 401)}
 env = os.environ
@@ -54,6 +54,32 @@ def write_if_changed(path, content):
 
 
 def config():
+    inbox_token = state / "mail-sink-token"
+    if not inbox_token.exists():
+        fd = os.open(inbox_token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(32) + "\n")
+    if inbox_token.stat().st_mode & 0o777 != 0o600:
+        inbox_token.chmod(0o600)
+    payment_tokens = state / "synthetic-payment-tokens.json"
+    if not payment_tokens.exists():
+        fd = os.open(payment_tokens, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"read": secrets.token_hex(32), "admin": secrets.token_hex(32), "payout": secrets.token_hex(32)}, f)
+    payment_tokens.chmod(0o600)
+    tokens = json.loads(payment_tokens.read_text())
+    if "payout" not in tokens:
+        tokens["payout"] = secrets.token_hex(32)
+        fd, tmp = tempfile.mkstemp(prefix=".payment-tokens-", dir=state)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(tokens, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, payment_tokens)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
     path = state / "local.json"
     if not path.exists():
         with path.open("x") as f:
@@ -253,13 +279,89 @@ def delivery_demo():
         "-U", "postgres", "-d", "stores", input=sql, text=True)
 
 
+def wallet_demo(admin_token):
+    # The demo explicitly provisions a synthetic Finance reviewer.
+    seed_operator()
+    reviewer_subject = register(*(state / "operator.txt").read_text().splitlines())
+    path = state / "wallet-customer.txt"
+    if not path.exists():
+        with path.open("x") as f:
+            f.write(f"wallet-customer-{state.name}@example.invalid\n{secrets.token_hex(16)}\n")
+    subject = register(*path.read_text().splitlines())
+    sql = f"""BEGIN;
+    DO $$ BEGIN
+      IF EXISTS (SELECT FROM identity.people WHERE id=7201)
+         AND NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject='{subject}' AND person_id=7201)
+      THEN RAISE EXCEPTION 'Conflicting wallet demo person'; END IF;
+    END $$;
+    INSERT INTO identity.people VALUES (7201) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.identity_links VALUES ('{subject}',7201) ON CONFLICT DO NOTHING;
+    INSERT INTO finance.synthetic_customer_wallet_bindings VALUES
+      ('synthetic-a','72010000-0000-4000-8000-000000000001',7201),
+      ('synthetic-b','72010000-0000-4000-8000-000000000002',7201) ON CONFLICT DO NOTHING;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject='{subject}' AND person_id=7201)
+      OR NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_bindings WHERE provider='synthetic-a'
+        AND wallet_ref='72010000-0000-4000-8000-000000000001' AND person_id=7201)
+      OR NOT EXISTS (SELECT FROM finance.synthetic_customer_wallet_bindings WHERE provider='synthetic-b'
+        AND wallet_ref='72010000-0000-4000-8000-000000000002' AND person_id=7201)
+      THEN RAISE EXCEPTION 'Conflicting wallet demo owner'; END IF;
+    END $$;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM identity.identity_links l JOIN operators.operators o ON o.person_id=l.person_id
+        WHERE l.provider_subject='{reviewer_subject}' AND o.person_id=5 AND o.state='active')
+      THEN RAISE EXCEPTION 'Conflicting wallet demo reviewer'; END IF;
+    END $$;
+    INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (5) ON CONFLICT DO NOTHING;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM finance.synthetic_wallet_reviewers WHERE person_id=5 AND enabled)
+      THEN RAISE EXCEPTION 'Wallet demo reviewer is disabled'; END IF;
+    END $$;
+    COMMIT;"""
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    for number, provider, status in ((1, "synthetic-a", "confirmed"), (2, "synthetic-b", "pending")):
+        transfer = {"provider": provider, "reference": f"72010000-0000-4000-8000-{number:012d}",
+                    "walletReference": f"72010000-0000-4000-8000-{number:012d}",
+                    "status": status, "currency": "YER", "grossMinor": 250, "feeMinor": 5, "netMinor": 245}
+        request = urllib.request.Request("http://127.0.0.1:60283/admin/transfers",
+            json.dumps(transfer).encode(), {"Content-Type": "application/json", "Authorization": "Bearer " + admin_token})
+        with http.open(request, timeout=5) as response:
+            if response.status != 200:
+                raise RuntimeError("Synthetic wallet demo seed failed")
+    # Only the two documented synthetic candidate wallets receive demo proof.
+    # Re-running the demo after a request seeds the provider's original proof.
+    proof_query = """SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'requestId',r.request_id,'provider',r.provider,'walletReference',r.wallet_ref,
+      'ownerSubject',r.subject,'expiresAt',r.created_at+interval '10 minutes')), '[]'::jsonb)
+      FROM finance.synthetic_wallet_change_requests r
+      WHERE r.person_id=7201 AND
+        ((r.provider='synthetic-a' AND r.wallet_ref='72010000-0000-4000-8000-000000000003')
+         OR (r.provider='synthetic-b' AND r.wallet_ref='72010000-0000-4000-8000-000000000004'))
+        AND NOT EXISTS (SELECT FROM finance.synthetic_wallet_change_decisions d
+          WHERE d.request_id=r.request_id)"""
+    raw = sp.check_output([*compose, "exec", "-T", "db", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                           "-U", "postgres", "-d", "stores", "-c", proof_query], text=True)
+    for proof in json.loads(raw):
+        proof["proofId"] = str(uuid5(NAMESPACE_URL, "bthwani:synthetic-wallet-proof:" + proof["requestId"]))
+        proof["status"] = "verified"
+        request = urllib.request.Request("http://127.0.0.1:60283/admin/ownership",
+            json.dumps(proof).encode(), {"Content-Type": "application/json", "Authorization": "Bearer " + admin_token})
+        with http.open(request, timeout=5) as response:
+            if response.status != 200:
+                raise RuntimeError("Synthetic ownership proof seed failed")
+    print("Synthetic candidate wallets: 72010000-0000-4000-8000-000000000003 (A), 72010000-0000-4000-8000-000000000004 (B)")
+    print("Synthetic wallet Customer login:", path)
+    print("Synthetic transfer references: 72010000-0000-4000-8000-000000000001 (A), 72010000-0000-4000-8000-000000000002 (B)")
+
+
 def check_profile_ports():
     # Profiles isolate state, not ports. Fail before migrations if another
     # environment owns any of the shared loopback listeners.
     running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                   text=True).splitlines())
     ports = {60280: "db" in running, 60281: "identity" in running,
-             60282: active("api"), gateway_port: active("gateway")}
+             60282: active("api"), 60283: active("payments"), gateway_port: active("gateway")}
     ports.update({app["ui_port"]: active(role) for role, app in apps.items()})
     for port, owned in ports.items():
         if not owned:
@@ -339,6 +441,15 @@ def ensure_shared(selected_roles, running):
                      cwd="tools/locked-migrate")
     build_if_changed("gateway", [root / "infra/dev/gateway/main.go"],
                      ["go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go"])
+    build_if_changed("mail-sink", [root / "infra/dev/identity/mail-sink.go"],
+                     ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "mail-sink",
+                      "infra/dev/identity/mail-sink.go"])
+    build_if_changed("synthetic-payment-provider",
+                     [root / "backend/go.mod", root / "backend/go.sum",
+                      *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
+                        if not p.name.endswith("_test.go"))],
+                     ["go", "build", "-mod=readonly", "-o", state / "synthetic-payment-provider",
+                      "./cmd/synthetic-payment-provider"], cwd=root / "backend")
     if "db" not in running:
         try:
             run(*database_start_command(compose))
@@ -366,27 +477,64 @@ def ensure_shared(selected_roles, running):
             recorded.replace(applied)
     if check_schema(root / "backend", manifest) != schema:
         raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
+    identity_version = hashlib.sha256(
+        (state / "identity/kratos.json").read_bytes() +
+        (state / "identity/identity.schema.json").read_bytes() +
+        (root / "infra/dev/compose.yaml").read_bytes() +
+        (state / "mail-sink-token").read_bytes() +
+        (state / "mail-sink.hash").read_bytes()).digest()
+    identity_record = state / "identity.running"
+    identity_changed = not identity_record.exists() or identity_record.read_bytes() != identity_version
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
             "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
         run(*compose, "up", "-d", "--pull", "never", "identity")
         wait(60281, "/health/ready", 200)
+    else:
+        if identity_changed:
+            # The executable is bind-mounted. A rebuild replaces its inode, so
+            # an existing container must be recreated to see the new binary.
+            run(*compose, "up", "-d", "--pull", "never", "--no-deps",
+                "--force-recreate", "mail-sink")
+            run(*compose, "up", "-d", "--pull", "never", "--no-deps",
+                "--force-recreate", "identity")
+            wait(60281, "/health/ready", 200)
+        else:
+            run(*compose, "up", "-d", "--pull", "never", "mail-sink")
+    identity_record.write_bytes(identity_version)
     seed(keys)
     if "operator" in selected_roles:
         seed_operator()
     if args.delivery_demo:
         delivery_demo()
+    payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
+    payment_version = hashlib.sha256((state / "synthetic-payment-provider").read_bytes() +
+                                     (state / "synthetic-payment-tokens.json").read_bytes()).digest()
+    payment_record = state / "payments.running"
+    if active("payments") and (not payment_record.exists() or payment_record.read_bytes() != payment_version):
+        run("systemctl", "--user", "stop", unit("payments"))
+    start("payments", root, [state / "synthetic-payment-provider"],
+          {"SYNTHETIC_LISTEN": "127.0.0.1:60283", "SYNTHETIC_READ_TOKEN": payment_tokens["read"],
+           "SYNTHETIC_ADMIN_TOKEN": payment_tokens["admin"], "SYNTHETIC_PAYOUT_TOKEN": payment_tokens["payout"],
+           "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
+    payment_record.write_bytes(payment_version)
+    if args.wallet_demo:
+        wallet_demo(payment_tokens["admin"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
-    if active("api") and (not api_config.exists() or api_config.read_text() != browser_origins):
+    api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() + payment_tokens["payout"].encode()).digest()
+    if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
-           "BTHWANI_API_BROWSER_ORIGINS": browser_origins})
-    api_config.write_text(browser_origins)
+           "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
+           "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL": "http://127.0.0.1:60283",
+           "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": payment_tokens["read"],
+           "BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN": payment_tokens["payout"]})
+    api_config.write_bytes(api_version)
     routes_json = json.dumps(gateway_routes(), separators=(",", ":"))
     gateway_version = hashlib.sha256((state / "gateway").read_bytes() + routes_json.encode()).digest()
     running_version = state / "gateway.running"
@@ -430,7 +578,8 @@ def up(selected_roles):
                                     "--port", str(app_config["ui_port"]), "--max-workers", "2"],
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
-                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity},
+                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                    "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
                                    wait_ready=False)
             if did_launch:
                 launched_roles.append(role)
@@ -452,6 +601,8 @@ def up(selected_roles):
 def service_url(name):
     if name in apps:
         return f"http://{apps[name]['host']} (ui 127.0.0.1:{apps[name]['ui_port']})"
+    if name == "payments":
+        return "http://127.0.0.1:60283"
     if name == "gateway":
         return f"http://127.0.0.1:{gateway_port}"
     return api
@@ -461,8 +612,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
+parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
+if args.wallet_demo and args.action != "up":
+    parser.error("--wallet-demo requires up")
 if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.action == "up":
@@ -519,10 +673,24 @@ with (base_state / "lifecycle.lock").open("w") as lock:
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")
-        print(schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied"), flush=True)
+        schema_msg = schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        print(schema_msg, flush=True)
+        api_ready = active("api") and ready(*services["api"])
         for name in names:
-            st = "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable"
+            if not active(name):
+                st = "stopped"
+            elif ready(*services[name]):
+                st = "ready"
+            elif name == "gateway" and not api_ready:
+                st = "waiting-for-api"
+            else:
+                st = "unavailable"
             print(name, st, service_url(name))
+            if name == "gateway" and st == "waiting-for-api":
+                if "matches recorded activation" in schema_msg:
+                    print("  hint: API not ready; inspect with ./dev live logs api")
+                else:
+                    print(f"  hint: {schema_msg}")
             if name in roles and (state / (name + ".txt")).exists():
                 print(f"  login: {state / (name + '.txt')}")
         run(*compose, "ps")

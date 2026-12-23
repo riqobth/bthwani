@@ -3,6 +3,7 @@ import { Banner,Body,Button,Card,Field,Stack } from '@bthwani/ui-expo/components
 import { useRef,useState } from 'react';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import { StockTransferStorageError } from './stock-transfer-slot';
+import {CountApprovalHistoryPanel} from './CountApprovalHistoryPanel';
 import {StockCountPanel,type StockCountActions} from './StockCountPanel';
 import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
 
@@ -78,6 +79,7 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
      branchId:selected.id,branchName:selected.name,unit:current.unit,availableQty:selected.availableQty,heldQty:selected.heldQty}}
     actions={counts} busy={blocked||!!confirming||!!pending}
     onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
+   {selected?.countBasis?<CountApprovalHistoryPanel key={'approval-'+selected.countBasis.stockId} itemId={itemId} stockId={selected.countBasis.stockId} read={counts.history} busy={blocked}/>:null}
    {selected?<StockReceivingPanel key={'receive-'+selected.id} detail={{itemId,stockId,branchId:selected.id,
     branchName:selected.name,enabled:selected.enabled,unit:current.unit,availableQty:selected.availableQty}}
     actions={receiving} busy={blocked||!!confirming||!!pending}

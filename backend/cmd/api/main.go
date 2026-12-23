@@ -110,7 +110,12 @@ func main() {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
-	a := newAPI(db, config.identity.String(), &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})
+	localClient := &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	a := newAPI(db, config.identity.String(), localClient)
+	if config.paymentProvider != nil {
+		a.Finance.ConfigureSyntheticPaymentProvider(config.paymentProvider.String(), config.paymentToken, localClient)
+		a.Finance.ConfigureSyntheticPayoutToken(config.payoutToken)
+	}
 	productRoutes := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 400) }})
 	l, err := net.Listen("tcp4", config.listen)
 	if err != nil {
@@ -128,19 +133,18 @@ func main() {
 			return minimizeSessionResponse(r)
 		}}
 	mux := http.NewServeMux()
-	mux.Handle("/appearance/", productRoutes)
-	mux.Handle("/stores", productRoutes)
-	mux.Handle("/stores/", productRoutes)
-	mux.Handle("/orders", productRoutes)
-	mux.Handle("/orders/", productRoutes)
-	mux.Handle("/delivery-locations/", productRoutes)
-	mux.Handle("/content/", productRoutes)
-	mux.Handle("/logistics/", productRoutes)
-	mux.Handle("/mobility/", productRoutes)
-	mux.Handle("/wallet", productRoutes)
-	mux.Handle("/captain/", productRoutes)
-	mux.Handle("/merchant/", productRoutes)
-	mux.Handle("/operator/", productRoutes)
+	registerProductRoutes(mux, productRoutes)
+	scopedIdentityMutation := func(w http.ResponseWriter, r *http.Request) {
+		if len(r.Header.Values("X-Session-Token")) == 0 &&
+			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
+			httpapi.WriteError(w, 403)
+			return
+		}
+		productRoutes.ServeHTTP(w, r)
+	}
+	mux.HandleFunc("POST /me/sessions/revoke-others", scopedIdentityMutation)
+	mux.HandleFunc("DELETE /me/sessions/{id}", scopedIdentityMutation)
+	mux.HandleFunc("POST /me/logout", scopedIdentityMutation)
 	mux.Handle("/me", productRoutes)
 	mux.Handle("/me/", productRoutes)
 	mux.Handle("/public/", productRoutes)
@@ -171,7 +175,11 @@ func main() {
 	mux.HandleFunc("GET /self-service/registration/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/registration", browserProxy)
 	mux.HandleFunc("GET /self-service/settings/browser", browserProxy)
+	mux.HandleFunc("GET /self-service/settings/flows", browserProxy)
 	mux.HandleFunc("POST /self-service/settings", browserProxy)
+	mux.HandleFunc("GET /self-service/recovery/browser", browserProxy)
+	mux.HandleFunc("GET /self-service/recovery/flows", browserProxy)
+	mux.HandleFunc("POST /self-service/recovery", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
 	if webRoot := os.Getenv("BTHWANI_API_WEB_ROOT"); webRoot != "" {
@@ -210,7 +218,7 @@ func main() {
 			httpapi.WriteError(w, 403)
 			return
 		}
-		if (r.Method == http.MethodPut || (r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/delivery-locations/")) || (r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/delivery-locations/") || r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
+		if (r.Method == http.MethodPut || (r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/delivery-locations/")) || (r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/delivery-locations/") || strings.HasPrefix(r.URL.Path, "/delivery-arrivals/") || r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
 			if len(r.Header.Values("Origin")) != 1 ||
 				!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins) {
 				httpapi.WriteError(w, 403)

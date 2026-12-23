@@ -3,10 +3,9 @@ import {Alert,Button,Card,Space,Typography} from 'antd';
 import {ServiceError,type productClient,type OperatorOrderMonitorRow,type Session} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;
-const session:Session={mode:'browser'};
 // This list is a bounded view of recorded expired offers, not a count of all
 // delayed orders. Expiration alone does not establish the cause of a delay.
-export function OrderAttention({client,onNavigate,active,refresh,onUnauthorized}:{client:Client;onNavigate:(key:string,id?:number)=>void;
+export function OrderAttention({client,session,onNavigate,active,refresh,onUnauthorized}:{client:Client;session:Session;onNavigate:(key:string,id?:number)=>void;
  active:boolean;refresh:number;onUnauthorized:()=>void}){
  const [rows,setRows]=useState<OperatorOrderMonitorRow[]|null>(null);
  const [more,setMore]=useState(false);
@@ -20,7 +19,7 @@ export function OrderAttention({client,onNavigate,active,refresh,onUnauthorized}
    if(current){setRows(page.items);setMore(page.more)}
   },err=>{if(!current)return;if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}setFailed(true)});
   return ()=>{current=false};
- },[client,attempt,refresh,active,onUnauthorized]);
+ },[client,session,attempt,refresh,active,onUnauthorized]);
  return <Card title="عروض توصيل منتهية" extra={<Button aria-label="تحديث عروض التوصيل" onClick={()=>setAttempt(n=>n+1)}>تحديث</Button>}>
   {failed?<Alert type="warning" title="تعذر تحميل عروض التوصيل" action={<Button onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button>}/>:
    rows===null?<Typography.Text role="status">جارٍ التحميل…</Typography.Text>:

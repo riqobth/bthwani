@@ -1,6 +1,11 @@
--- name: CreditCustomerWallet :one
-SELECT finance.credit_customer_wallet(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
- sqlc.arg(request_key)::uuid, sqlc.arg(credit_amount)::bigint, sqlc.arg(curr)::text)::bigint AS entry_id;
+-- name: ReconcileSyntheticTopup :one
+SELECT finance.reconcile_synthetic_topup(sqlc.arg(operator_subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid,sqlc.arg(wallet_ref)::uuid,sqlc.arg(outcome)::text,
+ sqlc.arg(currency)::text,sqlc.arg(gross)::bigint,sqlc.arg(fee)::bigint,sqlc.arg(net)::bigint)::jsonb AS receipt;
+
+-- name: CustomerSyntheticTopup :one
+SELECT finance.customer_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
 
 -- name: HoldOrderPayment :one
 SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
@@ -101,3 +106,205 @@ SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(
 
 -- name: OperatorEntryReconciliation :one
 SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_entry)::bigint)::jsonb AS result;
+
+-- name: OperatorSyntheticTopup :one
+SELECT finance.operator_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
+ sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
+
+-- name: RequestSyntheticWalletChange :one
+SELECT finance.request_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid)::jsonb AS receipt;
+
+-- name: CustomerSyntheticWalletChange :one
+SELECT finance.customer_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: AuthorizeSyntheticWalletReviewer :one
+SELECT finance.authorize_synthetic_wallet_reviewer(sqlc.arg(subject)::uuid)::boolean AS authorized;
+
+-- name: ListSyntheticWalletChanges :one
+SELECT finance.list_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorSyntheticWalletChange :one
+SELECT finance.operator_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewSyntheticWalletChange :one
+SELECT finance.review_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text,sqlc.narg(proof_id)::uuid,sqlc.narg(proof_subject)::uuid,
+ sqlc.narg(proof_provider)::text,sqlc.narg(proof_wallet)::uuid,sqlc.narg(proof_expires)::timestamptz)::jsonb AS receipt;
+
+-- name: CustomerSyntheticWalletChanges :one
+SELECT finance.customer_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: RequestMerchantSyntheticWalletChange :one
+SELECT finance.request_merchant_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid)::jsonb AS receipt;
+
+-- name: MerchantSyntheticWalletChange :one
+SELECT finance.merchant_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: MerchantSyntheticWalletChanges :one
+SELECT finance.merchant_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ListMerchantSyntheticWalletChanges :one
+SELECT finance.list_merchant_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorMerchantSyntheticWalletChange :one
+SELECT finance.operator_merchant_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewMerchantSyntheticWalletChange :one
+SELECT finance.review_merchant_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text,sqlc.narg(proof_id)::uuid,sqlc.narg(proof_subject)::uuid,
+ sqlc.narg(proof_provider)::text,sqlc.narg(proof_wallet)::uuid,sqlc.narg(proof_expires)::timestamptz)::jsonb AS receipt;
+
+-- name: RequestCaptainSyntheticWalletChange :one
+SELECT finance.request_captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid)::jsonb AS receipt;
+
+-- name: CaptainSyntheticWalletChange :one
+SELECT finance.captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: CaptainSyntheticWalletChanges :one
+SELECT finance.captain_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ListCaptainSyntheticWalletChanges :one
+SELECT finance.list_captain_synthetic_wallet_changes(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorCaptainSyntheticWalletChange :one
+SELECT finance.operator_captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewCaptainSyntheticWalletChange :one
+SELECT finance.review_captain_synthetic_wallet_change(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text,sqlc.narg(proof_id)::uuid,sqlc.narg(proof_subject)::uuid,
+ sqlc.narg(proof_provider)::text,sqlc.narg(proof_wallet)::uuid,sqlc.narg(proof_expires)::timestamptz)::jsonb AS receipt;
+
+-- name: RequestMerchantSyntheticPayout :one
+SELECT finance.request_merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(binding_version)::bigint)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayout :one
+SELECT finance.merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayouts :one
+SELECT finance.merchant_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorSyntheticPayout :one
+SELECT finance.operator_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ListSyntheticPayouts :one
+SELECT finance.list_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ReviewSyntheticPayout :one
+SELECT finance.review_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: SyntheticPayoutDispatch :one
+SELECT finance.synthetic_payout_dispatch(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS dispatch;
+
+-- name: ApplySyntheticPayoutResult :one
+SELECT finance.apply_synthetic_payout_result(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid,sqlc.arg(owner_subject)::uuid,
+ sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(status)::text)::jsonb AS receipt;
+
+-- name: MerchantSyntheticPayoutDestinations :one
+SELECT finance.merchant_synthetic_payout_destinations(sqlc.arg(subject)::uuid)::jsonb AS destinations;
+
+-- name: CancelMerchantSyntheticPayout :one
+SELECT finance.cancel_merchant_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: GetCaptainEarnings :one
+SELECT finance.list_captain_earnings(sqlc.arg(subject)::uuid)::jsonb AS receipt;
+
+-- name: ListOperatorCaptainEarnings :one
+SELECT finance.list_operator_captain_earnings(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ListCaptainPayPolicies :one
+SELECT finance.list_operator_captain_pay_policies(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ApproveCaptainPayPolicy :one
+SELECT finance.approve_captain_pay_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(currency)::text,sqlc.arg(amount)::bigint)::jsonb AS receipt;
+
+-- name: ListLegacyCaptainPay :one
+SELECT finance.list_operator_legacy_captain_pay(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: ResolveLegacyCaptainPay :one
+SELECT finance.resolve_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(order_id)::bigint,sqlc.arg(assignment_revision)::bigint,sqlc.arg(policy_version)::bigint,
+ sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: GetCaptainEarning :one
+SELECT finance.captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
+
+-- name: GetOperatorCaptainEarning :one
+SELECT finance.operator_captain_earning(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
+
+-- name: GetOperatorLegacyCaptainPay :one
+SELECT finance.operator_legacy_captain_pay(sqlc.arg(subject)::uuid,sqlc.arg(order_id)::bigint)::jsonb AS receipt;
+
+-- name: RequestCaptainSyntheticPayout :one
+SELECT finance.request_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(binding_version)::bigint)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayout :one
+SELECT finance.captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayouts :one
+SELECT finance.captain_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: CaptainSyntheticPayoutDestinations :one
+SELECT finance.captain_synthetic_payout_destinations(sqlc.arg(subject)::uuid)::jsonb AS destinations;
+
+-- name: CancelCaptainSyntheticPayout :one
+SELECT finance.cancel_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ListCaptainSyntheticPayouts :one
+SELECT finance.list_captain_synthetic_payouts(sqlc.arg(subject)::uuid)::jsonb AS receipts;
+
+-- name: OperatorCaptainSyntheticPayout :one
+SELECT finance.operator_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
+
+-- name: ReviewCaptainSyntheticPayout :one
+SELECT finance.review_captain_synthetic_payout(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(decision)::text,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CaptainSyntheticPayoutDispatch :one
+SELECT finance.captain_synthetic_payout_dispatch(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS dispatch;
+
+-- name: ApplyCaptainSyntheticPayoutResult :one
+SELECT finance.apply_captain_synthetic_payout_result(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(provider)::text,sqlc.arg(wallet_ref)::uuid,sqlc.arg(owner_subject)::uuid,
+ sqlc.arg(currency)::text,sqlc.arg(amount)::bigint,sqlc.arg(status)::text)::jsonb AS receipt;
+
+-- name: ReadInspectedWalletRefund :one
+SELECT finance.read_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: RefundInspectedWalletOrder :one
+SELECT finance.refund_inspected_wallet_order(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::text,
+ sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CustomerInspectedWalletRefund :one
+SELECT finance.customer_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: MerchantInspectedWalletRefund :one
+SELECT finance.merchant_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: ReadPartialInspectedWalletRefund :one
+SELECT finance.read_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: RefundPartialInspectedWalletOrder :one
+SELECT finance.refund_partial_inspected_wallet_order(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected_version)::text,
+ sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: CustomerPartialInspectedWalletRefund :one
+SELECT finance.customer_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: MerchantPartialInspectedWalletRefund :one
+SELECT finance.merchant_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint)::jsonb AS receipt;

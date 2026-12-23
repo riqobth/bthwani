@@ -89,18 +89,114 @@ async function verify() {
     await route.abort();
    });
    const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===transitionPath&&r.method()==='POST'});
-   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===pagePath&&r.status()===200);
+   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath+'/'+order.id&&r.status()===200);
    await accept.click();
    await lost;
    assert.equal(committed,200);
-   const recorded=(await (await readback).json()).items.find(row=>row.id===order.id);
-   assert.equal(recorded?.status,'accepted');
-   assert.equal(await accept.count(),0);
+   const recorded=await (await readback).json();
+   assert.equal(recorded.status,'accepted');
+   await card.waitFor({state:'detached'});
+   await page.getByRole('button',{name:'طلبات قيد التنفيذ',exact:true}).click();
    await card.getByRole('button',{name:'تجهيز الطلب',exact:true}).waitFor();
    assert.equal(writes,1);
    await page.unroute(isTransition);
    console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
   };
+  if(process.argv[2]==='arrival-record'){
+   const page=await open('captain',captain);
+   await page.context().grantPermissions(['geolocation'],{origin:url});
+   await page.context().setGeolocation({latitude:15.3,longitude:44.2,accuracy:10});
+   const recorded=page.waitForResponse(r=>new URL(r.url()).pathname==='/delivery-arrivals/'+review.id&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'تسجيل الوصول',exact:true}).click();
+   assert.equal((await recorded).status(),200,'Captain records a qualified arrival using browser geolocation');
+   await page.getByText('تم تسجيل الوصول.',{exact:true}).waitFor();
+   await coverage.finish(page);
+   console.log('PASS Captain records arrival with explicit browser location permission');
+   return;
+  }
+  if(process.argv[2]==='arrival-ack'){
+   const page=await open('customer',customer);
+   const acknowledge=page.getByRole('button',{name:'أنا قادم',exact:true});
+   await acknowledge.waitFor();
+   let release,started;
+   const gate=new Promise(resolve=>{release=resolve});
+   const seen=new Promise(resolve=>{started=resolve});
+   await page.route(u=>u.pathname==='/delivery-arrivals/'+review.id&&u.searchParams.get('actor')==='customer',async route=>{
+    const response=await route.fetch();started();await gate;return route.fulfill({response});
+   });
+   try{
+    await page.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await acknowledge.waitFor({state:'hidden'});
+    await page.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await seen;
+    assert.equal(await acknowledge.count(),0,'Old arrival must remain hidden until authorization is rechecked');
+   }finally{release()}
+   await acknowledge.waitFor();
+   const acknowledged=page.waitForResponse(r=>new URL(r.url()).pathname==='/delivery-arrivals/'+review.id+'/acknowledge'&&r.request().method()==='POST');
+   await acknowledge.click();
+   assert.equal((await acknowledged).status(),200,'Customer acknowledges arrival');
+   await coverage.finish(page);
+   console.log('PASS Customer acknowledges arrival from the in-app notice');
+   return;
+  }
+  if(process.argv[2]==='arrival-views'){
+   const customerPage=await open('customer',customer);
+   await customerPage.getByText('وصل الكابتن إلى نقطة التسليم.',{exact:true}).waitFor({timeout:20000});
+   await customerPage.getByRole('button',{name:'أنا قادم',exact:true}).waitFor();
+   const captainPage=await open('captain',captain);
+   await captainPage.getByText('تم تسجيل الوصول.',{exact:true}).waitFor({timeout:20000});
+   await captainPage.getByText('بانتظار رد العميل',{exact:true}).waitFor();
+   await coverage.finish(customerPage);await coverage.finish(captainPage);
+   console.log('PASS Customer arrival notice and Captain wait status on real Web applications');
+   return;
+  }
+  if(process.argv[2]==='notification-scope'){
+   const page=await open('merchant',merchantLogin);
+   const {first,second}=review;
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   let release,started;
+   const hold=new Promise(resolve=>{release=resolve});
+   const nextRead=new Promise(resolve=>{started=resolve});
+   await page.route(url=>/^\/stores\/[0-9]+\/order-message-(notifications|history)$/.test(url.pathname),async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.startsWith('/stores/'+second+'/')){
+     started();await hold;return route.fulfill({json:{items:[],more:false}});
+    }
+    if(!path.startsWith('/stores/'+first+'/'))return route.continue();
+    const history=path.endsWith('-history');
+    return route.fulfill({json:{items:history?
+     [{id:1,orderId:9001,sentAt:'2026-01-01T00:00:00Z',read:false}]:
+     [{orderId:9001,latestId:1,count:1}],more:false}});
+   });
+   await page.getByRole('button',{name:'الإشعارات',exact:true}).click();
+   const unread=page.getByTestId('order-message-notifications');
+   const history=page.getByTestId('order-notification-history');
+   await unread.getByRole('button',{name:/طلب رقم 9001/}).waitFor();
+   await page.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+   await history.getByRole('button',{name:/طلب رقم 9001/}).waitFor();
+   await page.getByTestId('merchant-header-menu').getByRole('button',{name:'إغلاق',exact:true}).click();
+   await page.getByRole('button',{name:'تغيير المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'متجر نطاق آخر',exact:true}).click();
+   await page.getByRole('button',{name:'تغيير المتجر',exact:true}).getByText('متجر نطاق آخر',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'الإشعارات',exact:true}).click();
+   await nextRead;
+   assert.equal(await page.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   await page.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+   assert.equal(await history.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   release();
+   await history.getByText('لا توجد إشعارات رسائل في السجل.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:/طلب رقم 9001/}).count(),0);
+   await coverage.finish(page);
+   await page.close();
+   console.log('PASS Merchant notification scope hides prior Store data during delayed reads');
+   return;
+  }
   if(['order-history','order-history-with-conversation'].includes(process.argv[2])){
    const buyer=await open('customer',customer,'orders');
    const [currentId,pastId,otherId,olderId]=review;
@@ -108,6 +204,24 @@ async function verify() {
    const row=id=>history.getByText(`طلب رقم ${id}`,{exact:true});
    const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
    await row(pastId).waitFor();
+   const pastCard=history.getByTestId(`customer-history-order-${pastId}`);
+   const orderWrites=[];
+   buyer.on('request',r=>{if(r.method()!=='GET'&&new URL(r.url()).pathname==='/orders')orderWrites.push(r.url())});
+   await pastCard.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+   await buyer.getByText(`مراجعة إعادة الطلب ${pastId}`,{exact:true}).waitFor();
+   await buyer.getByText(/السابق ·/).first().waitFor();
+   await buyer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).waitFor();
+   const confirmReview=buyer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
+   assert.ok(await confirmReview.isEnabled(),'fixture must have eligible historical items');
+   await confirmReview.click();
+   await buyer.waitForURL(u=>u.pathname.startsWith('/store/')&&u.searchParams.get('cart')==='1');
+   await buyer.getByTestId(/^cart-line-/).first().waitFor();
+   await coverage.checkpoint(buyer);
+   await buyer.goto(url+'/?orders=1');
+   await row(pastId).waitFor();
+   console.log('PASS Customer confirms historical items into the current Store cart');
+   assert.deepEqual(orderWrites,[],'review must not create an order');
+   console.log('PASS Customer reviews historical order without creating an order');
    if(olderId===undefined)await row(currentId).waitFor();
    else assert.equal(await row(currentId).count(),0);
    if(otherId!==null)assert.equal(await row(otherId).count(),0);
@@ -181,6 +295,16 @@ async function verify() {
     const conversation=history.getByTestId(`customer-history-order-${currentId}`);
     await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
     await conversation.getByText('رد اختبار التاجر',{exact:true}).waitFor();
+    await conversation.getByLabel('نص الرسالة',{exact:true}).fill('مسودة خاصة بالطلب الجاري');
+    await filter('الطلبات السابقة',false).click();
+    const pastConversation=history.getByTestId(`customer-history-order-${pastId}`);
+    await pastConversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await pastConversation.getByTestId(`order-conversation-${pastId}`).waitFor();
+    assert.equal(await pastConversation.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    assert.equal(await pastConversation.getByText('مسودة خاصة بالطلب الجاري',{exact:true}).count(),0);
+    await filter('قيد التنفيذ',false).click();
+    await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    assert.equal(await conversation.getByLabel('نص الرسالة',{exact:true}).inputValue(),'مسودة خاصة بالطلب الجاري');
     await conversation.getByLabel('نص الرسالة',{exact:true}).fill('رسالة من التطبيق');
     const messagePath=`/orders/${currentId}/conversation/messages`;
     let attempts=0,originalCommand;
@@ -229,7 +353,8 @@ async function verify() {
     await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
     const readPath=`/orders/${currentId}/conversation/read`;
     let readAttempts=0,readCommand;
-    await buyer.route(u=>u.pathname===readPath,async route=>{
+    const readRoute=u=>u.pathname===readPath;
+    const readHandler=async route=>{
      const command=route.request().postDataJSON();
      if(++readAttempts===1){
       readCommand=command;
@@ -238,12 +363,66 @@ async function verify() {
      }
      assert.deepEqual(command,readCommand);
      return route.continue();
-    });
+    };
+    await buyer.route(readRoute,readHandler);
     await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
     await buyer.getByText('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
     await buyer.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
     assert.equal(readAttempts,2);
+    await buyer.unroute(readRoute,readHandler);
+    await buyer.getByLabel('نص الرسالة',{exact:true}).fill('مسودة قبل إلغاء الوصول');
+    await buyer.route(u=>u.pathname===readPath,route=>route.fulfill({status:404,json:{error:'not found'}}),{times:1});
+    await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+    await buyer.getByText('لم تعد المحادثة متاحة لهذا الحساب.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    assert.equal(await buyer.getByText('رد من التطبيق',{exact:true}).count(),0);
+    await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'');
+    await buyer.getByLabel('نص الرسالة',{exact:true}).fill('مسودة بعد العودة');
+    let resume,started;
+    const gate=new Promise(resolve=>{resume=resolve});
+    const seen=new Promise(resolve=>{started=resolve});
+    const messageRead=u=>u.pathname===messagePath;
+    const delayed=async route=>{
+     if(route.request().method()!=='GET')return route.fallback();
+     const response=await route.fetch();started();await gate;return route.fulfill({response});
+    };
+    await buyer.route(messageRead,delayed);
+    try{
+     await buyer.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await buyer.getByText('رد من التطبيق',{exact:true}).waitFor({state:'hidden'});
+     await buyer.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await seen;
+     assert.equal(await buyer.getByText('رد من التطبيق',{exact:true}).count(),0);
+     assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    }finally{resume()}
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'مسودة بعد العودة');
+    await buyer.unroute(messageRead,delayed);
+    const denyRead=route=>route.fulfill({status:404,json:{error:'not found'}});
+    await buyer.route(messageRead,denyRead);
+    const deniedResponse=buyer.waitForResponse(r=>new URL(r.url()).pathname===messagePath&&r.status()===404);
+    await buyer.evaluate(()=>{
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+     document.dispatchEvent(new Event('visibilitychange'));
+     Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await deniedResponse;
+    await buyer.getByText('لم تعد المحادثة متاحة لهذا الحساب.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).count(),0);
+    await buyer.unroute(messageRead,denyRead);
+    await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('نص الرسالة',{exact:true}).inputValue(),'');
     await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
     await history.waitFor();
     await buyer.route(u=>u.pathname==='/me/order-message-history',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
@@ -354,13 +533,84 @@ async function verify() {
    await row(active).waitFor();
    assert.equal(await row(newest).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   const activeCard=row(active).locator('..');
+   const summaryResponse=page.waitForResponse(r=>r.request().method()==='GET'&&
+    new URL(r.url()).pathname===`/stores/${storeId}/orders/summary`);
+   await activeCard.getByRole('button',{name:'قبول الطلب',exact:true}).click();
+   await activeCard.getByText(new RegExp(`طلب #${active} — مقبول`)).waitFor();
+   const summary=await (await summaryResponse).json();
+   assert.equal(summary.storeId,storeId);
+   assert.ok(summary.accepted>=1,'accepted order is reflected in the Store summary');
    console.log('PASS Merchant bounded order pages, active queue and unavailable read recovery');
+   return;
+  }
+  if(process.argv[2]==='tracked-bundle-assembly'){
+   const page=await open('merchant',merchantLogin);
+   const openAssembly=async()=>{
+    await openMerchantSection(page,'المنتجات والمخزون',storeName);
+    await page.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+   };
+   await openAssembly();
+   await page.getByRole('button',{name:'عرض المسودات المحفوظة',exact:true}).click();
+   await page.getByRole('button',{name:'تجميع الحزمة حزمة الدفعات',exact:true}).click();
+   await page.getByLabel('البحث عن عرض الناتج').fill(String(review.output));
+   await page.getByRole('button',{name:new RegExp('ناتج التجميع.*'+review.output)}).click();
+   await page.getByLabel('عدد الحزم للتجميع').fill('2');
+   await page.getByLabel('رمز دفعة الناتج (اختياري للمكونات المتتبعة)').fill('OUT');
+   await page.getByRole('button',{name:'مراجعة التجميع',exact:true}).click();
+   const path=`/stores/${review.store}/bundle-assemblies`;
+   let original;
+   await page.route(u=>u.pathname===path,async route=>{
+    original=route.request().postDataJSON();assert.equal(original.outputLotCode,'OUT');
+    assert.equal((await route.fetch()).status(),200);await route.abort();
+   },{times:1});
+   await page.getByRole('button',{name:'تأكيد تسجيل التجميع',exact:true}).click();
+   await page.getByText('لم تتأكد النتيجة. أعد تأكيد محاولة التجميع نفسها.').waitFor();
+   await coverage.checkpoint(page);await page.reload();await openAssembly();
+   let retry;
+   await page.route(u=>u.pathname===path,async route=>{retry=route.request().postDataJSON();await route.continue()},{times:1});
+   const response=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'إعادة تأكيد التجميع',exact:true}).click();
+   const receipt=await (await response).json();
+   assert.deepEqual(retry,original);assert.equal(receipt.lotTrace.output.code,'OUT');
+   await page.getByText(/تم تأكيد التجميع.*الدفعة OUT/).waitFor();
+   await page.getByText(/دفعة المكوّن A · 2 · الصلاحية/).waitFor();
+   await page.getByText(/دفعة المكوّن B · 2 · الصلاحية/).waitFor();
+   console.log('PASS Merchant tracked bundle assembly and lost response recovery');
+   return;
+  }
+  if(process.argv[2]==='expired-held-lot-replacement'){
+   const page=await open('merchant',merchantLogin);
+   await openMerchantOrders(page);
+   const order=review.order;
+   const card=page.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+   const path=`/stores/${order.storeId}/orders/${order.id}/transition`;
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByRole('button',{name:'استبدال الدفعات المنتهية',exact:true}).click();
+   await card.getByText('سيُستبدل المحجوز المنتهي بدفعات صالحة مسجلة في الموقع نفسه إن توفرت.',{exact:true}).waitFor();
+   let writes=0;
+   await page.route(u=>u.pathname===path,async route=>{
+    assert.equal(++writes,1);
+    assert.deepEqual(route.request().postDataJSON(),{action:'replace_expired_lots',revision:order.revision});
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   });
+   const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===path&&r.method()==='POST'});
+   await card.getByRole('button',{name:'تأكيد استبدال الدفعات',exact:true}).click();
+   await lost;
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByText('لم نجد دفعات مسجلة محجوزة تجاوزت صلاحيتها.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   console.log('PASS Merchant confirms expired lot replacement and reads back after a lost reply');
    return;
   }
   if(['merchant-order-recovery','merchant-rejection'].includes(process.argv[2])){
    const page=await open('merchant',merchantLogin);
-   await openMerchantOrders(page);
-   if(review.accept)await merchantOrderRecovery(page,review.accept);
+   if(review.accept){
+    await openMerchantSection(page,'نظرة عامة',storeName);
+    await page.getByTestId('merchant-current-orders').getByRole('button',{name:'عرض الطلبات بانتظار القبول',exact:true}).click();
+    await merchantOrderRecovery(page,review.accept);
+   }else await openMerchantOrders(page);
    const {reject:rejected,stockBefore:before}=review;
    const path=`/stores/${rejected.storeId}/orders/${rejected.id}/transition`;
    const card=page.getByText(new RegExp(`طلب #${rejected.id} —`)).locator('..');
@@ -427,7 +677,13 @@ async function verify() {
     await route.abort();
    },{times:1});
    await confirm.click();
-   await card.getByText(/مرفوض/).waitFor();
+   await page.getByText('تم التحقق من حالة الطلب بعد إعادة القراءة.',{exact:true}).waitFor();
+   if(review.accept){
+    await card.waitFor({state:'detached'});
+   }else{
+    await page.getByText(new RegExp(`طلب #${rejected.id} — مرفوض`)).waitFor();
+    assert.equal(await reject.count(),0,'a confirmed rejection cannot be replayed from the all-orders view');
+   }
    assert.equal(committed?.status,'rejected');
    await inventoryTab.click();
    const refreshCatalog=page.getByRole('button',{name:'تحديث المنتجات والمخزون',exact:true});
@@ -455,8 +711,11 @@ async function verify() {
    const branch=await branchResponse.json();
    assert.equal(branch.pickupPublic,true);
    assert.equal(branch.revision,'2');
-   const buyer=await open('customer',customer);
-   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   const buyer=await open('customer',customer,'account');
+   // Explicitly published branch pickup works on the direct Store route,
+   // including Stores that have not consented to marketplace discovery.
+   await coverage.checkpoint(buyer);
+   await buyer.goto(url+'/store/'+review.storeId);
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
    const locations=buyer.getByTestId('checkout-pickup-branches');
    const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
@@ -500,6 +759,27 @@ async function verify() {
   }
   if(process.argv[2]==='branches'){
    const page=await open('merchant',merchantLogin);
+   await openMerchantSettings(page,'استقبال الطلبات',storeName);
+   await page.getByLabel('سبب الإيقاف المؤقت (اختياري)',{exact:true}).fill('إيقاف تجريبي للمراجعة');
+   await page.getByRole('button',{name:'إيقاف استقبال الطلبات مؤقتًا',exact:true}).click();
+   await page.getByText('تم إيقاف استقبال الطلبات مؤقتًا.',{exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   const intake=page.getByTestId('merchant-intake-status');
+   await intake.getByText('استقبال الطلبات متوقف.',{exact:true}).waitFor();
+   await intake.getByText('إيقاف تجريبي للمراجعة',{exact:true}).waitFor();
+   if(process.env.BTHWANI_INTAKE_SCREENSHOT){
+    await intake.screenshot({path:process.env.BTHWANI_INTAKE_SCREENSHOT});
+    await page.setViewportSize({width:1280,height:800});
+    await intake.screenshot({path:process.env.BTHWANI_INTAKE_SCREENSHOT.replace(/\.png$/,'-wide.png')});
+    await page.setViewportSize({width:390,height:844});
+   }
+   await intake.getByRole('button',{name:'إعداد استقبال الطلبات',exact:true}).click();
+   await page.getByRole('button',{name:'فتح استقبال الطلبات',exact:true}).click();
+   await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
+   await intake.getByRole('button',{name:'تحديث حالة الاستقبال',exact:true}).click();
+   await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
    await openMerchantSettings(page,'الفروع',storeName);
    const panel=page.getByTestId('store-branches');
    await panel.getByRole('button',{name:'عرض الفروع',exact:true}).click();
@@ -644,12 +924,33 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    await form.getByLabel('اسم المستلم المحفوظ').fill('علي صالح');
    await form.getByLabel('عنوان التوصيل المحفوظ').fill('شارع مدرم مبنى 1');
+   await form.getByLabel('خط عرض العنوان').fill('١٥٫١٢٣٤٥٦٧');
+   await form.getByLabel('خط طول العنوان').fill('٤٤٫١٢٣٤٥٦٧');
    const create1=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
    await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
    const created1=await create1;
    assert.equal(created1.status(),201);
-   const homeCard=panel.getByTestId('saved-address-'+(await created1.json()).id);
+   const homeAddress=await created1.json();
+   assert.equal(homeAddress.latitude,15.1234567);
+   assert.equal(homeAddress.longitude,44.1234567);
+   const homeCard=panel.getByTestId('saved-address-'+homeAddress.id);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByRole('button',{name:'حفظ تفضيلات الجرس',exact:true}).waitFor();
+   await homeCard.getByRole('button',{name:'اهتزاز',exact:true}).click();
+   await homeCard.getByRole('button',{name:'تفعيل ساعات الهدوء',exact:true}).click();
+   await homeCard.getByLabel('بداية الهدوء').fill('٢٢:٠٠');
+   await homeCard.getByLabel('نهاية الهدوء').fill('٠٧:٠٠');
+   const bellWrite=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+homeAddress.id+'/arrival-bell'&&r.request().method()==='PUT');
+   await homeCard.getByRole('button',{name:'حفظ تفضيلات الجرس',exact:true}).click();
+   const bellResponse=await bellWrite;
+   assert.equal(bellResponse.status(),200);
+   assert.deepEqual(await bellResponse.json(),{mode:'vibrate',quietStartMinute:1320,quietEndMinute:420,revision:'1'});
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
+   await homeCard.getByLabel('بداية الهدوء').waitFor();
+   assert.equal(await homeCard.getByLabel('بداية الهدوء').inputValue(),'22:00');
+   await homeCard.getByRole('button',{name:'تفضيلات جرس الوصول',exact:true}).click();
 
    await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();
    await form.waitFor();
@@ -658,6 +959,8 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    await form.getByLabel('اسم المستلم المحفوظ').fill('سارة علي');
    await form.getByLabel('عنوان التوصيل المحفوظ').fill('خورمكسر مبنى 9');
+   await form.getByLabel('خط عرض العنوان').fill('١٥٫٣');
+   await form.getByLabel('خط طول العنوان').fill('٤٤٫٢');
    await form.getByRole('button',{name:'تعيين كعنوان افتراضي',exact:true}).click();
    const create2=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
    await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
@@ -814,11 +1117,31 @@ async function verify() {
    const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
    await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
    const orderResp=await orderRes;
-   assert.equal(orderResp.status(),200);
+   assert.equal(orderResp.status(),200,'saved address checkout status');
    const order=await orderResp.json();
    assert.equal(order.deliveryDestination.serviceAreaId,addr2.serviceAreaId);
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
    assert.equal(order.deliveryDestination.recipientName,'سارة علي');
+   assert.equal(order.deliveryDestination.latitude,15.3);
+   assert.equal(order.deliveryDestination.longitude,44.2);
+   const submitted=orderResp.request().postDataJSON();
+   assert.equal(submitted.savedAddressId,addr2.id,'checkout binds the explicitly selected address');
+   const fetchOrder=async(path,body,pin=true)=>buyer.evaluate(async({path,body,pin})=>{
+    const headers={'Content-Type':'application/json',...(pin?{'X-BTHWANI-Delivery-Pin':'v1'}:{})};
+    const response=await fetch(path,{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});
+    return {status:response.status,data:response.ok?await response.json():null};
+   },{path,body,pin});
+   const conflicting=await fetchOrder('/orders',{
+    ...submitted,deliveryDestination:{...submitted.deliveryDestination,longitude:44.3}
+   });
+   assert.equal(conflicting.status,409,'a changed pin must not replay the original checkout');
+   assert.equal((await fetchOrder('/orders',{...submitted,savedAddressId:undefined})).status,409,
+    'a retry cannot remove the saved address selection');
+   const missing=await fetchOrder('/orders',{...submitted,requestId:crypto.randomUUID(),savedAddressId:9007199254740991});
+   assert.equal(missing.status,409,'an unknown saved address cannot be bound');
+   const legacy=await fetchOrder('/orders/'+order.id,undefined,false);
+   assert.equal(legacy.status,200);
+   assert.equal(legacy.data.deliveryDestination.latitude,undefined,'legacy readers omit the pin');
 
    const direct=buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true});
    await direct.click();
@@ -835,6 +1158,9 @@ async function verify() {
    const delRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+addr2.id&&r.request().method()==='DELETE');
    await addrCard.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
    assert.equal((await delRes).status(),204);
+   const durable=await fetchOrder('/orders/'+order.id);
+   assert.equal(durable.status,200);
+   assert.equal(durable.data.deliveryDestination.longitude,44.2);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
    await buyer.getByRole('button',{name:'طلباتي',exact:true}).click();
    const orderCard=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
@@ -924,7 +1250,9 @@ async function verify() {
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText('نقطة التسليم',{exact:true}).count(),0);
    assert.equal(await courier.getByText('نقطة الاستلام',{exact:true}).count(),0);
+   const claimResponse=courier.waitForResponse(r=>new URL(r.url()).pathname===`/orders/${order.id}/delivery`&&r.request().method()==='POST');
    await courier.getByText('قبول المهمة',{exact:true}).click();
+   assert.equal((await claimResponse).status(),200,'platform claim must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await courier.getByText('نقطة الاستلام',{exact:true}).waitFor();
    await courier.getByText('أكّد موقع الاستلام مع المتجر.',{exact:true}).waitFor();
@@ -962,7 +1290,9 @@ async function verify() {
    courier=await open('captain',standbyCaptain);
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText('نقطة التسليم',{exact:true}).count(),0);
+   const replacementClaim=courier.waitForResponse(r=>new URL(r.url()).pathname===`/orders/${order.id}/delivery`&&r.request().method()==='POST');
    await courier.getByText('قبول المهمة',{exact:true}).click();
+   assert.equal((await replacementClaim).status(),200,'replacement Captain must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
    await firstCaptain.getByText('لا توجد عروض الآن',{exact:true}).waitFor();

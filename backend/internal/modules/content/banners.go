@@ -3,9 +3,11 @@ package content
 import (
 	"encoding/json"
 	"errors"
+	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/riqobth/bthwani/backend/internal/modules/content/internal/queries"
@@ -167,4 +169,103 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	httpapi.WriteJSON(w, 200, updated)
+}
+
+func (a Content) MoveOperatorBanner(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.MoveOperatorBannerInput
+	if !decodeBannerBody(w, r, &body) {
+		return
+	}
+	if !body.Direction.Valid() || !httpapi.ValidSafeID(body.Revision) ||
+		!httpapi.ValidSafeID(body.NeighborId) || !httpapi.ValidSafeID(body.NeighborRevision) || body.NeighborId == id {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.MoveOperatorBanner(r.Context(), queries.MoveOperatorBannerParams{
+		Target: id, Expected: body.Revision, Neighbor: body.NeighborId,
+		NeighborExpected: body.NeighborRevision, Direction: string(body.Direction),
+	})
+	if err != nil {
+		switch bannerPgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var rows []httpapi.MerchandisingBanner
+	if json.Unmarshal(raw, &rows) != nil || rows == nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+// ScheduleOperatorBanner changes only the publication window.
+func (a Content) ScheduleOperatorBanner(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var fields map[string]json.RawMessage
+	if !decodeBannerBody(w, r, &fields) {
+		return
+	}
+	var body httpapi.ScheduleOperatorBannerInput
+	raw, err := json.Marshal(fields)
+	if err != nil || len(fields) != 3 || fields["revision"] == nil || fields["startsAt"] == nil || fields["endsAt"] == nil ||
+		json.Unmarshal(raw, &body) != nil || !httpapi.ValidSafeID(body.Revision) ||
+		(body.StartsAt != nil && (body.StartsAt.Year() < 1 || body.StartsAt.Year() > 9999)) ||
+		(body.EndsAt != nil && (body.EndsAt.Year() < 1 || body.EndsAt.Year() > 9999)) ||
+		(body.StartsAt != nil && body.EndsAt != nil && !body.StartsAt.Before(*body.EndsAt)) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	timestamp := func(t *time.Time) pgtype.Timestamptz {
+		if t == nil {
+			return pgtype.Timestamptz{}
+		}
+		return pgtype.Timestamptz{Time: t.UTC(), Valid: true}
+	}
+	result, err := a.queries.ScheduleOperatorBanner(r.Context(), queries.ScheduleOperatorBannerParams{
+		Target: id, Expected: body.Revision, Starts: timestamp(body.StartsAt), Ends: timestamp(body.EndsAt),
+	})
+	if err != nil {
+		switch bannerPgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(result) == 0 || string(result) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var banner httpapi.MerchandisingBanner
+	if json.Unmarshal(result, &banner) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, banner)
 }

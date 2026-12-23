@@ -5,35 +5,50 @@ import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './prim
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 export function parseOrderLineItem(value:unknown):OrderLineItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6+Number(Object.hasOwn(value,'packMeasurement'))||
   !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
+ const measurement=value.packMeasurement;
+ if(measurement!==undefined&&(!record(measurement)||Object.keys(measurement).length!==2||
+  typeof measurement.kind!=='string'||!['mass','volume','length'].includes(measurement.kind)||
+  !Number.isSafeInteger(measurement.baseAmount)||Number(measurement.baseAmount)<1))throw new ServiceError(503);
  return {
   itemId:value.itemId,
   title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),
   unitPriceMinor:value.unitPriceMinor,
   quantity:value.quantity,
-  lineTotalMinor:value.lineTotalMinor
+  lineTotalMinor:value.lineTotalMinor,
+  ...(measurement!==undefined?{packMeasurement:measurement as NonNullable<OrderLineItem['packMeasurement']>}: {})
  };
 }
+function deliveryPin(value:Record<string,unknown>,base:number,status:number):{latitude?:number;longitude?:number}{
+ const hasLat=Object.hasOwn(value,'latitude'),hasLon=Object.hasOwn(value,'longitude');
+ if(!hasLat&&!hasLon&&Object.keys(value).length===base)return {};
+ if(!hasLat||!hasLon||Object.keys(value).length!==base+2||
+  typeof value.latitude!=='number'||!Number.isFinite(value.latitude)||Math.abs(value.latitude)>90||
+  typeof value.longitude!=='number'||!Number.isFinite(value.longitude)||Math.abs(value.longitude)>180)throw new ServiceError(status);
+ return {latitude:value.latitude,longitude:value.longitude};
+}
 export function parseOrderDeliveryDestination(value:unknown):OrderDeliveryDestination{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||!storeId(value.serviceAreaId))throw new ServiceError(503);
+ if(!record(value)||Array.isArray(value)||!storeId(value.serviceAreaId))throw new ServiceError(503);
  return {
   serviceAreaId:value.serviceAreaId,
   cityName:trimmedText(value.cityName,100,503),
   serviceAreaName:trimmedText(value.serviceAreaName,100,503),
   address:trimmedText(value.address,240,503),
   recipientName:trimmedText(value.recipientName,100,503),
+  ...deliveryPin(value,5,503),
  };
 }
 
 function parseDeliveryDestinationInput(value:unknown,status:number):DeliveryDestinationInput{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||!storeId(value.serviceAreaId))throw new ServiceError(status);
+ if(!record(value)||Array.isArray(value)||!storeId(value.serviceAreaId))throw new ServiceError(status);
  return {
   serviceAreaId:value.serviceAreaId,
   address:trimmedText(value.address,240,status),
   recipientName:trimmedText(value.recipientName,100,status),
+  ...deliveryPin(value,3,status),
  };
 }
 
@@ -170,10 +185,14 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
  const hasHandover=value.handoverMethod!==undefined;
  const hasDest=value.deliveryDestination!==undefined;
+ const savedAddressId=value.savedAddressId;
+ if(savedAddressId!==undefined&&(!storeId(savedAddressId)||!hasDest))throw new ServiceError(status);
  const pickupSelection=value.pickupSelection===undefined?undefined:parsePickupSelection(value.pickupSelection,status);
  const hasSource=value.deliverySource!==undefined;
  const deliverySource=value.deliverySource;
  const paymentMode=value.paymentMode;
+ const riskConfirmed=value.riskConfirmed;
+ if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash')))throw new ServiceError(status);
  if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash')throw new ServiceError(status);
  if(paymentMode==='cash'&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
  const hasCoupon=value.couponCode!==undefined;
@@ -181,7 +200,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if(pickupSelection&&handoverMethod!=='pickup')throw new ServiceError(status);
@@ -205,9 +224,11 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
   ...(hasSource?{deliverySource:deliverySource as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
+  ...(savedAddressId===undefined?{}:{savedAddressId:savedAddressId as number}),
   ...(pickupSelection===undefined?{}:{pickupSelection}),
   ...(couponCode===undefined?{}:{couponCode}),
   ...(paymentMode===undefined?{}:{paymentMode}),
+  ...(riskConfirmed===undefined?{}:{riskConfirmed}),
  };
 }
 
@@ -231,7 +252,9 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
  if(body.deliveryDestination&&order.deliveryDestination&&(
   order.deliveryDestination.serviceAreaId!==body.deliveryDestination.serviceAreaId||
   order.deliveryDestination.address!==body.deliveryDestination.address||
-  order.deliveryDestination.recipientName!==body.deliveryDestination.recipientName
+  order.deliveryDestination.recipientName!==body.deliveryDestination.recipientName||
+  order.deliveryDestination.latitude!==body.deliveryDestination.latitude||
+  order.deliveryDestination.longitude!==body.deliveryDestination.longitude
  ))throw new ServiceError(503);
  if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
   const item=body.items.find(i=>i.itemId===line.itemId);
@@ -248,7 +271,7 @@ export function parseOrderPage(value:unknown,state:OrderPageFilter,before:number
  let previous=before;
  for(const order of items){
   const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
-  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active)||
+  if((previous!==undefined&&order.id>=previous)||(state==='pending'&&order.status!=='pending')||(state==='active'&&!active)||(state==='past'&&active)||
      (state==='follow_up'&&!(order.afterDeliveryReview?.acknowledgedAt===null||order.returnedItems?.some(row=>row.inspectedAt===null))))throw new ServiceError(503);
   previous=order.id;
  }

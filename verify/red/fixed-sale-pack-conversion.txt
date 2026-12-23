@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test tests/journeys/catalogue/fixed-sale-packs.test.cjs
+# defect: apps/merchant/src/features/catalog/fixed-pack.ts:15 edit: Change fixed pack arithmetic or identity
+# exit: 1
+# digest: fa24d9176d65d71d
+FAIL  fixed-sale-pack-conversion. a planted defect made the check fail at apps/merchant/src/features/catalog/fixed-pack.ts:15: edit: Change fixed pack arithmetic or identity (exit 1)
+(node:562137) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:562137) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/apps/merchant/src/features/catalog/fixed-pack.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/apps/merchant/package.json.
+(node:562137) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/integer-input.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+✖ fixed packs preserve exact base quantities and minor prices (72.865554ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 165.97888
+
+✖ failing tests:
+
+test at tests/journeys/catalogue/fixed-sale-packs.test.cjs:15:1
+✖ fixed packs preserve exact base quantities and minor prices (72.865554ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  100 !== 1000
+  
+      at TestContext.<anonymous> (<project>/tests/journeys/catalogue/fixed-sale-packs.test.cjs:32:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 100,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -6,12 +6,13 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
 import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
+export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
+ onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
@@ -66,6 +67,8 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onManage()}}>إدارة متاجري</Button>
    </>:menu==='account'?<>
     <Body emphasis="strong">الحساب</Body>
+    {onPayout?<Button compact variant="ghost" onPress={()=>{setMenu(null);onPayout()}}>طلب سحب المستحقات</Button>:null}
+    {onWallet?<Button compact variant="ghost" onPress={()=>{setMenu(null);onWallet()}}>تغيير محفظة التاجر</Button>:null}
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{scheme==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
@@ -80,10 +83,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
  return <View style={{zIndex:30,elevation:8,backgroundColor:t.surface,borderRadius:radii.control}}>
   {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="sm">
    <View style={{flex:1}}/>
-   <Stack flexDirection="row" alignItems="center" gap="xs">
-    <Feather name="shopping-bag" size={25} color={t.accent}/>
-    <Body emphasis="strong">بثواني للتجار</Body>
-   </Stack>
+   <BrandSignature appRole="merchant" compact/>
    <View style={{flex:1}}/>
    {iconButton('bell','الإشعارات','notifications')}
    {iconButton('user','الحساب','account')}

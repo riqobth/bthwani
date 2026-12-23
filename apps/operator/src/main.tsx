@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
 import { App } from './app/App';
+import {OperatorAccountRecovery,isOperatorRecoveryPage} from './features/auth/AccountRecovery';
 import { OperatorThemeProvider } from './ui/OperatorThemeProvider';
 
 
@@ -15,7 +16,7 @@ createRoot(container).render(
   <StrictMode>
     <OperatorThemeProvider>
       <HashRouter>
-        {isEmbeddedAppearancePreview()?<OperatorExperience/>:<App />}
+        {isOperatorRecoveryPage()?<OperatorAccountRecovery/>:isEmbeddedAppearancePreview()?<OperatorExperience/>:<App />}
       </HashRouter>
     </OperatorThemeProvider>
   </StrictMode>,

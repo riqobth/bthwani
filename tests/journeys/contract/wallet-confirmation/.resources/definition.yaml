@@ -1,0 +1,8 @@
+$kind: collection
+name: BTHWANI synthetic wallet confirmation
+description: Isolated Customer receipt and Operator reconciliation contracts.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  tokenForeign: ""

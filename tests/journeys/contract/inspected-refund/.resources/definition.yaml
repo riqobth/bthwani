@@ -1,0 +1,12 @@
+$kind: collection
+name: BTHWANI inspected credit refunds
+description: Isolated synthetic inspected refund contracts.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  tokenMerchant: ""
+  orderId: ""
+  itemId: ""
+  requestId: ""
+  version: ""

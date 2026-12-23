@@ -11,3 +11,7 @@ read position, and revoked Store access removes the corresponding inbox.
 The inbox is bounded and ordered by the latest unread message ID. Paging
 never changes read positions or order state. A failed read is distinct from
 an empty inbox. No push, email, contact data or financial action is involved.
+
+An open conversation clears its displayed messages when the application
+leaves the foreground. Returning requires a fresh authorized read. A draft
+may remain in the current session and is cleared when access is denied.

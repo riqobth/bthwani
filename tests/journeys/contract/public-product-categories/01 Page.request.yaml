@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores/{{storeId}}/items?includePickupStock=true&afterId=0"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("bounded page", () => pm.expect(pm.response.json().length).to.be.at.most(24));
+      pm.test("category projection shape", () => pm.response.json().filter(x=>x.category).forEach(x=>{
+        pm.expect(x.category.id).to.be.a("number");
+        pm.expect(x.category.nameAr).to.be.a("string");
+        pm.expect(x.category.aliases).to.be.an("array");
+      }));
+    language: text/javascript
+order: 1001

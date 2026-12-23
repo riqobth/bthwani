@@ -198,34 +198,52 @@ for all approval and integration gates.
 
 ### Continuous outcome delivery
 
-Use the following loop for material work under `BTHWANI LIVE`.
+Use this loop for material work under `BTHWANI LIVE`.
 
-1. Recover the actual Git, issue and acceptance state. Select the highest-value
-   ready capability or journey using dependencies and risk. Reuse valid evidence.
-2. Trace the prior implementation through its domain owner, contracts, data and
-   affected applications. Correct proven root causes before dependent work.
-   Compare Fleetbase and qualified alternatives under reference-driven adoption.
-3. Deliver the complete approved outcome across those owners. Apply required
-   tools and safe parallel work when they add distinct value. Coordinate writers
-   and integrate their results. Small edits and checkpoints are allowed throughout.
-4. Use the fastest sufficient checks during iteration. Broaden to affected
-   consumers, failure and recovery paths and mandatory acceptance targets before
-   acceptance. Record evidence on the exact candidate in the owning issue.
-5. Accept only when all applicable criteria pass. Record remaining scope and
-   blockers explicitly. Reassess and continue the next ready outcome without
-   repeating valid research or checks. Keep the issue open if broader scope remains.
+1. Recover actual Git, issue and acceptance state. Select the highest-value
+   ready capability or journey using dependencies, risk and evidence. In the
+   owning issue, state what the user can do today, the remaining behavior,
+   affected owners and consumers, dependencies and observable acceptance.
+   Reuse existing specifications and valid evidence.
+2. Trace the outcome through domain owners, contracts, data and affected
+   applications. Correct proven root causes before dependent work. Compare
+   Fleetbase and qualified alternatives under reference-driven adoption.
+   Apply the relevant toolchain responsibilities throughout. Group related
+   changes into a usable outcome when that reduces rework.
+   Keep financial, custody, permission and recovery invariants in scope.
+   Split a large journey at independently useful boundaries when needed.
+3. Coordinate shared contracts and conflicting writers before parallel work.
+   Run independent discovery, edits and checks concurrently where authorized
+   and resources permit. Serialize conflicting schema, generation and Git
+   operations. When delegation is unavailable, continue useful independent
+   local work without claiming independent review.
+4. During edits, use the fastest sufficient checks for the changed behavior.
+   Expand to affected contracts and consumers as they change. At outcome
+   acceptance, verify the real journey and applicable failure, recovery,
+   permission and concurrency cases on the exact candidate. Reuse evidence
+   only while its source, inputs, environment and scope remain valid.
+   Mandatory integration and release checks still apply to their candidates.
+5. Record accepted behavior, evidence, limitations and remaining acceptance in
+   the owning issue. A passing component test or checked task alone does not
+   establish journey acceptance. Keep broader issues open when scope remains.
+   Make coherent local checkpoints as needed, then reassess and continue the
+   next ready outcome. A checkpoint, passing test or individual fix is no
+   reason to end the session. Work on independent ready outcomes while another
+   waits for CI, a dependency or an owner decision.
+6. Stop only under the live execution conditions. Record the specific blocker
+   or session limit and next action for any partial handoff. A push, pull
+   request, merge or production activation retains its separate authorization
+   requirements.
 
-For material outcomes, record start and acceptance timestamps when known in
-the existing issue, together with the accepted scope and evidence revision.
-Track elapsed time, verification time, material rework and blocked time when
-observable. Separate waiting from active work where the evidence supports it.
-Record unknown measurements as unknown. Git timestamps and comment intervals
-alone do not establish active work duration. Count accepted capabilities and
-completed journeys by their verified scope, and track reopened defects and
-remaining acceptance. Use these observations to remove measured bottlenecks
-without weakening checks. Reuse existing records and tooling, with no separate
-tracker or mandatory timing ceremony for routine edits. Speed targets are goals
-to measure, and acceptance does not guarantee absence of all defects.
+Measure progress by accepted capabilities and completed journeys, including
+remaining acceptance and reopened defects. Record start and acceptance times
+when known in the existing issue. Track verification duration, material rework
+and blocked time where observable. Separate active work from waiting only when
+evidence supports it. Git timestamps and comment intervals alone do not
+establish active work duration. Mark unknown measurements as unknown. Use
+observed bottlenecks to improve delivery and compare outcomes with similar
+value and risk. No fixed batch size, feature quota, new tracker or routine
+timing ceremony is required.
 
 ## Defects, evidence and continuous improvement
 
@@ -250,10 +268,18 @@ current BTHWANI implementation with Fleetbase and qualified alternatives under
 [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption). Record
 the decision and evidence in the owning issue. Reuse valid comparisons.
 
-If structure prevents a correct solution, rebuild the affected responsibility
-at its canonical owner before adding dependent behavior. Migrate valid data
-and behavior, verify consumer compatibility and recovery, then remove
-superseded paths and unnecessary layers. Preserve independent domain rules.
+Choose the simplest complete solution that satisfies the approved behavior,
+security and data invariants. Do not chase individual symptoms with successive
+patches when a common structural cause is proven. Do not introduce duplicate
+rules, competing write paths, unnecessary abstractions or contradictory behavior.
+When structure prevents a correct solution, rebuild the affected responsibility
+at its canonical owner before adding dependent behavior. Plan the transition
+of valid data and behavior, verify affected consumers and recovery, then remove
+the superseded implementation and unnecessary layers as part of the replacement.
+Do not leave obsolete paths active. A necessary compatibility path must have
+an owner, a demonstrated need and a removal condition. Preserve independent
+domain rules and valid data. Never use forced deletion to discard others' work
+or protected data; destructive operations require applicable authorization.
 Verify the integrated journey across affected applications and record the
 result at the owning issue. Keep acceptance open for unresolved gaps.
 Do not perform destructive data operations or discard others' work without
@@ -264,6 +290,9 @@ recurrence where feasible. Temporary containment requires a recorded cause,
 risk, owner, next action and removal condition at the existing work item.
 Containment does not establish final acceptance. Reassess repeated defects and
 avoid broad rewrites without evidence that the affected structure requires one.
+Prefer a verified, coherent replacement over repeated local fixes when the
+root cause warrants it. Reuse valid evidence and measure time to acceptance
+and rework when observable. Continue independent ready work while blocked.
 
 Use fast feedback before expensive verification, select affected checks by actual dependencies, broaden for integration risk. Test checks themselves when changed or shown deficient with positive and negative cases; no required check may silently skip applicable scope. Report pass/fail/not run/blocked/not applicable separately, with reason and evidence at exact revision, inputs, resolved dependencies, artifact and environment. Reuse evidence only if these and affected scope match; old, canceled or skipped CI is not proof. Coverage, test count or a green check alone is not acceptance. For material improvements, compare the affected behavior with the prior state and relevant qualified references against the intended outcome. Use proportionate evidence of the gain and check for regressions. Measure time to accepted outcome, edit-to-visible latency, build/test duration, resource use and defects when they guide choices. Improve measured bottlenecks, not activity volume. Regularly remove proven redundant steps, tools and dependencies after consumer and recovery checks.
 
@@ -308,7 +337,7 @@ and negative cases so faster feedback cannot silently omit required checks.
 
 ### Dependency-aware update loop
 
-On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification.
+On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification. Run fresh SQL bindings with `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py`. The generator stages the migrations and adapts sqlc’s handling of the function rename in migration 224. The canonical migration remains unchanged.
 
 | Changed input | Required local behavior when applicable |
 | --- | --- |

@@ -226,13 +226,7 @@ func (a *Appearance) ChangeStoreDefaults(w http.ResponseWriter, r *http.Request)
 	switch p.Command {
 	case "save":
 		v, yes := fields["value"].(map[string]any)
-		if !yes || len(v) != 2 {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		t, tok := v["template"].(string)
-		c, cok := v["accent"].(string)
-		if !tok || !cok || !httpapi.StoreAppearanceTemplate(t).Valid() || !color.MatchString(c) {
+		if _, valid := httpapi.DecodeStoreAppearance(v); !yes || !valid {
 			httpapi.WriteError(w, 400)
 			return
 		}

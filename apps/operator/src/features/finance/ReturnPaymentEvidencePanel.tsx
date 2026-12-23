@@ -1,5 +1,6 @@
+import {InspectedWalletRefundPanel} from './InspectedWalletRefundPanel';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Card,Popconfirm,Space,Table,Tag,Typography} from 'antd';
+import {Alert,Button,Card,Modal,Popconfirm,Space,Table,Tag,Typography} from 'antd';
 import {formatMoney,ServiceError,type ReturnPaymentEvidence,type ReturnPaymentEvidencePage,type Session,type productClient} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;
@@ -25,11 +26,12 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
  const [error,setError]=useState('');
  const [feedback,setFeedback]=useState('');
  const [attesting,setAttesting]=useState(false);
+ const [refundRow,setRefundRow]=useState<ReturnPaymentEvidence>();
  const writing=useRef(false);
  const sequence=useRef(0);
  const load=useCallback(async(cursor?:Cursor)=>{
   const request=++sequence.current;
-  setLastCursor(cursor);setLoading(true);setError('');setFeedback('');setPage(undefined);
+  setRefundRow(undefined);setLastCursor(cursor);setLoading(true);setError('');setFeedback('');setPage(undefined);
   try{
    const result=await client.operatorReturnPaymentEvidence(session,cursor,true);
    if(sequence.current===request){setPage(result);return result;}
@@ -82,7 +84,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
    {feedback?<Typography.Text role="status">{feedback}</Typography.Text>:null}
    {error?<Alert type="error" showIcon title={error}/>:null}
    {loading?<Typography.Text role="status">جارٍ قراءة أدلة الدفع…</Typography.Text>:null}
-   {page?<Table<ReturnPaymentEvidence> rowKey={row=>row.orderId+':'+row.itemId} dataSource={page.items}
+   {page?<Table<ReturnPaymentEvidence> rowKey={row=>`${row.orderId}:${row.itemId}`} dataSource={page.items}
     pagination={false} size="small" scroll={{x:'max-content'}} locale={{emptyText:'لا توجد مرتجعات مفحوصة في هذه الصفحة.'}}
     columns={[
      {title:'الطلب والمتجر',render:(_,row)=>`طلب ${row.orderId} · متجر ${row.storeId}`},
@@ -102,11 +104,20 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
        </Popconfirm>
       </Space>;
      }},
+     {title:'الاسترداد',render:(_,row)=>row.paymentState==='settled'&&row.attestation?.state==='recorded'?
+      <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
      {title:'مراجع القيود',render:(_,row)=>{
       const refs=[row.holdEntryId===null?null:`حجز #${row.holdEntryId}`,row.releaseEntryId===null?null:`فك حجز #${row.releaseEntryId}`,row.settlementEntryId===null?null:`تسوية #${row.settlementEntryId}`].filter(Boolean);
       return refs.length?refs.join(' · '):'لا يوجد مرجع';
      }},
     ]}/>:null}
+   {refundRow?<Modal open footer={null} title="مراجعة الاسترداد" closable={false} keyboard={false} mask={{closable:false}}>
+    <InspectedWalletRefundPanel key={`${refundRow.orderId}:${refundRow.itemId}`} client={client} session={session}
+    orderId={refundRow.orderId} itemId={refundRow.itemId} title={refundRow.title} onUnauthorized={onUnauthorized}
+    partial={refundRow.returnedQuantity<refundRow.soldQuantity||refundRow.lineTotalMinor<refundRow.orderTotalMinor} soldQuantity={refundRow.soldQuantity}
+    returnedQuantity={refundRow.returnedQuantity}
+    onForbidden={onForbidden} onClose={()=>setRefundRow(undefined)}/>
+   </Modal>:null}
   </Space>
  </Card>;
 }

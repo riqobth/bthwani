@@ -25,6 +25,7 @@ func TestRankOffersArabicAndDeterministic(t *testing.T) {
 		ids   []int64
 	}{
 		{"ارز", []int64{1, 3, 2}},
+		{"ا\u0654رز", []int64{1, 3, 2}},
 		{"أَرْز أبيض", []int64{3}},
 		{"كيلو", []int64{2, 3}},
 		{"٣", []int64{3}},
@@ -44,6 +45,31 @@ func TestRankOffersArabicAndDeterministic(t *testing.T) {
 	}
 	if items[0].Id != 3 || items[1].Id != 2 {
 		t.Fatal("search mutated input")
+	}
+}
+
+func TestRankOffersCanonicalArabicTitles(t *testing.T) {
+	items := []httpapi.PublicCatalogItem{{Id: 1, Title: "ا\u0654رز", Unit: "كيلو"}}
+	if got := rankOffers(items, "أرز"); len(got) != 1 || got[0].Title != items[0].Title {
+		t.Fatalf("canonical search changed or missed the stored title: %+v", got)
+	}
+}
+
+func TestRankOffersManagedCategory(t *testing.T) {
+	items := []httpapi.PublicCatalogItem{
+		{Id: 1, Title: "منتج", Unit: "قطعة", Category: &httpapi.PublicProductCategory{
+			Id: 7, NameAr: "ألبان", NameEn: "Dairy", Aliases: []string{"حليب"},
+		}},
+		{Id: 2, Title: "خبز", Unit: "قطعة"},
+	}
+	for _, query := range []string{"البان", "DAIRY", "حليب", "منتج حليب"} {
+		got := rankOffers(items, query)
+		if len(got) != 1 || got[0].Id != 1 {
+			t.Errorf("%q: got %v", query, got)
+		}
+	}
+	if got := rankOffers(items, "خبز حليب"); len(got) != 0 {
+		t.Fatalf("unrelated category matched: %v", got)
 	}
 }
 
@@ -74,36 +100,10 @@ type gtinReadback struct {
 
 func (r *gtinReadback) QueryRow(ctx context.Context, statement string, args ...any) pgx.Row {
 	r.statement, r.args = statement, args
-	return r.searchReadback
-}
-
-type itemNumberReadback struct {
-	pgx.Rows
-	read bool
-}
-
-func (r *itemNumberReadback) Next() bool {
-	if r.read {
-		return false
+	if strings.Contains(statement, "public_central_catalogue") {
+		return searchReadback{raw: []byte(`[{"id":12345678901231,"storeId":42,"title":"منتج","unit":"قطعة","priceMinor":100,"currency":"YER","stockQty":2}]`)}
 	}
-	r.read = true
-	return true
-}
-func (r *itemNumberReadback) Close()     {}
-func (r *itemNumberReadback) Err() error { return nil }
-func (r *itemNumberReadback) Scan(dest ...any) error {
-	*(dest[0].(*int64)) = 12345678901231
-	*(dest[1].(*int64)) = 42
-	*(dest[2].(*string)) = "منتج"
-	*(dest[3].(*string)) = "قطعة"
-	*(dest[4].(*int64)) = 100
-	*(dest[5].(*string)) = "YER"
-	*(dest[6].(*int32)) = 2
-	return nil
-}
-
-func (r *gtinReadback) Query(context.Context, string, ...any) (pgx.Rows, error) {
-	return &itemNumberReadback{}, nil
+	return r.searchReadback
 }
 
 func TestPublicGTINFallsBackToExistingItemNumber(t *testing.T) {

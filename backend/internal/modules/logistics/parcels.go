@@ -3,6 +3,7 @@ package logistics
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 
@@ -86,6 +87,35 @@ func (a Logistics) GetParcelSubmission(w http.ResponseWriter, r *http.Request, r
 	httpapi.WriteJSON(w, 200, receipt)
 }
 
+func optionalAccessNote(raw *string) (pgtype.Text, bool) {
+	if raw == nil {
+		return pgtype.Text{}, true
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return pgtype.Text{}, true
+	}
+	if len([]rune(trimmed)) > 160 || !httpapi.ValidTextField(trimmed, 160) {
+		return pgtype.Text{}, false
+	}
+	return pgtype.Text{String: trimmed, Valid: true}, true
+}
+
+func optionalCoordPair(latRaw, lngRaw *float64) (pgtype.Float8, pgtype.Float8, bool) {
+	if latRaw == nil && lngRaw == nil {
+		return pgtype.Float8{}, pgtype.Float8{}, true
+	}
+	if latRaw == nil || lngRaw == nil {
+		return pgtype.Float8{}, pgtype.Float8{}, false
+	}
+	lat, lng := *latRaw, *lngRaw
+	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
+		lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return pgtype.Float8{}, pgtype.Float8{}, false
+	}
+	return pgtype.Float8{Float64: lat, Valid: true}, pgtype.Float8{Float64: lng, Valid: true}, true
+}
+
 func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -109,6 +139,51 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
 	}
+	var itemType pgtype.Text
+	if body.ItemType != nil {
+		if !body.ItemType.Valid() {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		itemType = pgtype.Text{String: string(*body.ItemType), Valid: true}
+	}
+	var sizeClass pgtype.Text
+	if body.SizeClass != nil {
+		if !body.SizeClass.Valid() {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		sizeClass = pgtype.Text{String: string(*body.SizeClass), Valid: true}
+	}
+	var weightGrams pgtype.Int4
+	if body.WeightGrams != nil {
+		if *body.WeightGrams < 1 || *body.WeightGrams > 500000 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		weightGrams = pgtype.Int4{Int32: int32(*body.WeightGrams), Valid: true}
+	}
+	fragile := body.Fragile != nil && *body.Fragile
+	pickupNote, ok := optionalAccessNote(body.PickupAccessNote)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	dropoffNote, ok := optionalAccessNote(body.DropoffAccessNote)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	pickupLat, pickupLng, ok := optionalCoordPair(body.PickupLatitude, body.PickupLongitude)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	dropoffLat, dropoffLng, ok := optionalCoordPair(body.DropoffLatitude, body.DropoffLongitude)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	raw, err := a.queries.CreateParcelRequest(r.Context(), queries.CreateParcelRequestParams{
 		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
 		PickupAreaID:      body.PickupAreaId,
@@ -118,6 +193,16 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		RecipientName:     strings.TrimSpace(body.RecipientName),
 		ParcelDescription: strings.TrimSpace(body.ParcelDescription),
 		RequestID:         requestID,
+		ItemType:          itemType,
+		SizeClass:         sizeClass,
+		WeightGrams:       weightGrams,
+		Fragile:           fragile,
+		PickupAccessNote:  pickupNote,
+		PickupLatitude:    pickupLat,
+		PickupLongitude:   pickupLng,
+		DropoffAccessNote: dropoffNote,
+		DropoffLatitude:   dropoffLat,
+		DropoffLongitude:  dropoffLng,
 	})
 	if err != nil {
 		switch parcelPgCode(err) {

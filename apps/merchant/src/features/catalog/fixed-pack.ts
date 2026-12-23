@@ -1,4 +1,4 @@
-import { normalizeDecimalDigits, parseIntegerInput } from '@bthwani/api-client';
+import { normalizeDecimalDigits, parseIntegerInput, measuredPriceMinor } from '@bthwani/api-client';
 
 export type PackKind='mass'|'volume'|'length';
 export type MeasureUnit='base'|'standard';
@@ -31,8 +31,8 @@ export function fixedPack(kind:PackKind,size:string,available:string,rate:string
  if(stockBase%sizeBase!==0n)return {ok:false,reason:'stock_remainder'};
  const priceNumerator=BigInt(rateValue)*sizeBase;
  if(priceNumerator%1000n!==0n)return {ok:false,reason:'price_remainder'};
- const count=stockBase/sizeBase,price=priceNumerator/1000n;
- if(count>2147483647n||price>BigInt(Number.MAX_SAFE_INTEGER))return {ok:false,reason:'range'};
+ const count=stockBase/sizeBase,price=measuredPriceMinor(rateValue,sizeValue);
+ if(count>2147483647n||price===null)return {ok:false,reason:'range'};
  const base=kind==='mass'?'غ':kind==='volume'?'مل':'مم';
- return {ok:true,pack:{unit:'عبوة '+sizeValue+' '+base,stockQty:Number(count),priceMinor:Number(price)}};
+ return {ok:true,pack:{unit:'عبوة '+sizeValue+' '+base,stockQty:Number(count),priceMinor:price}};
 }

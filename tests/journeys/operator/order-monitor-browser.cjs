@@ -231,9 +231,12 @@ async function verify(){
   await dispatch.locator('button[aria-label="تحديث"][aria-busy="false"]').waitFor();
   await page.unroute(route);
   await page.route(route,r=>r.fulfill({status:503}));
-  const unavailable=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor'&&r.status()===503);
-  await refresh.click();
-  await unavailable;
+  assert.equal(await dispatch.getByRole('button',{name:'تحديث تصعيدات الوصول',exact:true}).count(),1);
+  assert.equal(await refresh.count(),1,'dispatch refresh must have its own accessible name');
+  await Promise.all([
+   page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor'&&r.status()===503),
+   refresh.click(),
+  ]);
   await dispatch.getByText('تعذر تحميل متابعة الطلبات.',{exact:true}).waitFor();
   await page.unroute(route);
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();

@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/catalogue/count-evidence.test.cjs
+# defect: packages/api-client/src/validation/stock.ts:49 word: 'requestId' becomes 'string'
+# exit: 1
+# digest: 27a100c3d65340d0
+FAIL  count-discrepancy-evidence. a planted defect made the check fail at packages/api-client/src/validation/stock.ts:49: word: 'requestId' becomes 'string' (exit 1)
+TAP version 13
+# (node:303743) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:303743) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/stock.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+# Subtest: count commands preserve validated evidence and historical replay
+not ok 1 - count commands preserve validated evidence and historical replay
+  ---
+  duration_ms: 89.169944
+  type: 'test'
+  location: '<project>/tests/journeys/catalogue/count-evidence.test.cjs:17:1'
+  failureType: 'testCodeFailure'
+  error: 'Unexpected count evidence'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    equal (<project>/tests/journeys/catalogue/count-evidence.test.cjs:2:60)
+    TestContext.<anonymous> (<project>/tests/journeys/catalogue/count-evidence.test.cjs:21:3)
+    async Test.run (node:internal/test_runner/test:1439:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+  ...
+# Subtest: receipts bind signed difference to the approved count
+ok 2 - receipts bind signed difference to the approved count
+  ---
+  duration_ms: 0.583436
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 169.028772

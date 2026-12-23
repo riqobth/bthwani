@@ -20,9 +20,11 @@ export function CatalogueImport({client,session,onChanged}:Props){
   if(lock.current||!rows.length)return;
   lock.current=true;setBusy(true);setMessage('');
   let changed=false;
+  let stoppedIndex:number|null=null;
   try{
    for(const [index,row] of rows.entries()){
     if(status[index]==='أُضيف')continue;
+    stoppedIndex=index;
     const matches=await client.reviewOperatorSharedCatalogue(session,{...row,excluded:0});
     if(matches.length){
      const product=matches[0]!.variant;
@@ -34,7 +36,13 @@ export function CatalogueImport({client,session,onChanged}:Props){
     changed=true;setStatus(old=>({...old,[index]:'أُضيف'}));
    }
    setMessage('اكتملت المراجعة. راجع الصفوف التي تحتاج مطابقة يدوية.');
-  }catch{setMessage('توقفت العملية. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.')}
+  }catch{
+   if(stoppedIndex!==null){
+    const failed=stoppedIndex;
+    setStatus(old=>({...old,[failed]:'توقف هنا'}));
+    setMessage('توقفت العملية عند الصف '+(failed+2)+'. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.');
+   }else setMessage('توقفت العملية. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.');
+  }
   finally{try{if(changed)await onChanged()}finally{lock.current=false;setBusy(false)}}
  }
  function close(){if(busy)return;setOpen(false);setText('');setRows([]);setStatus({});setMessage('')}

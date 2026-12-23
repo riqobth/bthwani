@@ -15,9 +15,11 @@ function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Pro
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
- const [read,setRead]=useState<{key:string;page:OrderMessageNotifications|'unavailable'}>();
- const key=String(before??'newest')+':'+version;
- const page=read?.key===key?read.page:undefined;
+ const [read,setRead]=useState<{key:string;client:Client;session:Session;storeId?:number;page:OrderMessageNotifications|'unavailable'}>();
+ const key=`${String(before??'newest')}:${version}`;
+ const page=read?.key===key&&read.client===client&&read.session===session&&read.storeId===storeId?read.page:undefined;
+ // biome-ignore lint/correctness/useExhaustiveDependencies: Pagination belongs to the authorized scope.
+ useEffect(()=>{setBefore(undefined);setBack([])},[client,session,storeId]);
  useEffect(()=>{
   let live=true;
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -25,10 +27,10 @@ function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Pro
    try{
     const result=await client.messageNotifications(session,storeId,before);
     if(!live)return;
-    setRead({key,page:result});
+    setRead({key,client,session,storeId,page:result});
    }catch{
     if(!live)return;
-    setRead({key,page:'unavailable'});
+    setRead({key,client,session,storeId,page:'unavailable'});
    }
    if(live&&before===undefined)timer=setTimeout(()=>void load(),12000);
   }
@@ -64,15 +66,17 @@ function NotificationHistory({client,session,storeId,onOpen,busy=false,formatDat
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
- const [read,setRead]=useState<{key:string;page:OrderMessageHistory|'unavailable'}>();
- const key=String(before??'newest')+':'+version;
- const page=read?.key===key?read.page:undefined;
+ const [read,setRead]=useState<{key:string;client:Client;session:Session;storeId?:number;page:OrderMessageHistory|'unavailable'}>();
+ const key=`${String(before??'newest')}:${version}`;
+ const page=read?.key===key&&read.client===client&&read.session===session&&read.storeId===storeId?read.page:undefined;
+ // biome-ignore lint/correctness/useExhaustiveDependencies: Pagination belongs to the authorized scope.
+ useEffect(()=>{setBefore(undefined);setBack([])},[client,session,storeId]);
  useEffect(()=>{
   if(!open)return;
   let live=true;
   void client.messageHistory(session,storeId,before).then(
-   result=>{if(live)setRead({key,page:result})},
-   ()=>{if(live)setRead({key,page:'unavailable'})}
+   result=>{if(live)setRead({key,client,session,storeId,page:result})},
+   ()=>{if(live)setRead({key,client,session,storeId,page:'unavailable'})}
   );
   return ()=>{live=false};
  },[open,client,session,storeId,before,key]);

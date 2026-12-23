@@ -1,3 +1,4 @@
+import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui-expo/account-recovery';
 import {MerchantExperience} from '../features/dashboard/MerchantExperience';
 import {isEmbeddedAppearancePreview} from '@bthwani/experience';
 import {useEffect} from 'react';
@@ -16,7 +17,7 @@ function AppRoutes(){
  const theme=useDesignTheme();
  const preview=Platform.OS==='web'&&isEmbeddedAppearancePreview();
  return <SafeAreaView style={{flex:1,backgroundColor:theme.canvas}}>
-  {preview?<MerchantExperience/>:<Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />}
+  {isAccountRecoveryPage()?<AccountRecovery/>:preview?<MerchantExperience/>:<Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />}
  </SafeAreaView>;
 }
 

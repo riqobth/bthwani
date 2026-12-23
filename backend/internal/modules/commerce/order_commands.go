@@ -11,6 +11,7 @@ import (
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"net/http"
+	"reflect"
 )
 
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
@@ -37,7 +38,9 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	}
 	if input.DeliveryDestination != nil && (order.DeliveryDestination.ServiceAreaId != input.DeliveryDestination.ServiceAreaId ||
 		order.DeliveryDestination.Address != input.DeliveryDestination.Address ||
-		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName) {
+		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName ||
+		!reflect.DeepEqual(order.DeliveryDestination.Latitude, input.DeliveryDestination.Latitude) ||
+		!reflect.DeepEqual(order.DeliveryDestination.Longitude, input.DeliveryDestination.Longitude)) {
 		return false
 	}
 	if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
@@ -105,6 +108,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	var handoverMethod, deliveryAddress, recipientName, deliverySource pgtype.Text
 	var serviceAreaID pgtype.Int8
+	var latitude, longitude pgtype.Float8
 	if input.HandoverMethod != nil {
 		handoverMethod = pgtype.Text{String: string(*input.HandoverMethod), Valid: true}
 	}
@@ -117,6 +121,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		serviceAreaID = pgtype.Int8{Int64: input.DeliveryDestination.ServiceAreaId, Valid: true}
 		deliveryAddress = pgtype.Text{String: input.DeliveryDestination.Address, Valid: true}
 		recipientName = pgtype.Text{String: input.DeliveryDestination.RecipientName, Valid: true}
+		if input.DeliveryDestination.Latitude != nil && input.DeliveryDestination.Longitude != nil {
+			latitude = pgtype.Float8{Float64: *input.DeliveryDestination.Latitude, Valid: true}
+			longitude = pgtype.Float8{Float64: *input.DeliveryDestination.Longitude, Valid: true}
+		}
 	}
 	var branch pgtype.UUID
 	var pickupRevision pgtype.Int8
@@ -133,6 +141,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.PaymentMode != nil {
 		tender = string(*input.PaymentMode)
 	}
+	var savedAddressID pgtype.Int8
+	if input.SavedAddressId != nil {
+		savedAddressID = pgtype.Int8{Int64: *input.SavedAddressId, Valid: true}
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -145,8 +157,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		RecipientName:   recipientName,
 		DeliverySource:  deliverySource,
 		PickupBranch:    branch, PickupRevision: pickupRevision,
-		CouponCode: couponCode,
-		Tender:     tender,
+		CouponCode:    couponCode,
+		Tender:        tender,
+		RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed,
+		Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
 	})
 	var pgErr *pgconn.PgError
 	switch {
@@ -182,7 +196,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order)
+		writeCustomerOrderJSON(w, order, r)
 	}
 }
 
@@ -223,7 +237,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order)
+		writeCustomerOrderJSON(w, order, r)
 	}
 }
 
@@ -266,6 +280,6 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, order)
+		writePackOrderJSON(w, order, r)
 	}
 }

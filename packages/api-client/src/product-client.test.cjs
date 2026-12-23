@@ -16,6 +16,51 @@ function fixture(body,status=200){
 }
 function client(mode){return merchantClient('http://127.0.0.1:1','http://127.0.0.1:1',mode)}
 function rejected(status){return e=>e instanceof ServiceError&&e.status===status}
+test('revoke other sessions requires and sends the verified account scope',async()=>{
+ const api=client('browser'),session={mode:'browser'},scope='a'.repeat(64);
+ const calls=[];
+ global.fetch=async request=>{
+  calls.push(request);
+  if(new URL(request.url).pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+  assert.equal(new URL(request.url).pathname,'/me/sessions/revoke-others');
+  assert.equal(request.method,'POST');
+  assert.equal(request.headers.get('X-Merchant-Context'),scope);
+  return new Response(null,{status:204});
+ };
+ try{
+  await assert.rejects(api.revokeOtherSessions(session),rejected(403));
+  assert.equal(calls.length,0);
+  await api.list(session);
+  await api.revokeOtherSessions(session);
+  assert.equal(calls.length,2);
+ }finally{global.fetch=originalFetch;}
+});
+test('bound sessions send their identity scope on reads after a browser account change',async()=>{
+ const api=client('browser');
+ const session={mode:'browser'};
+ const scopeA='a'.repeat(64),scopeB='b'.repeat(64);
+ let scope=scopeA;
+ const calls=[];
+ global.fetch=async request=>{
+  calls.push(request);
+  const expected=request.headers.get('X-Merchant-Context');
+  if(expected&&expected!==scope)return Response.json({code:'forbidden'},{status:403});
+  const data=new URL(request.url).pathname==='/stores'?[valid]:valid;
+  return Response.json(data,{headers:{'X-Merchant-Context':scope}});
+ };
+ try{
+  await api.list(session);
+  assert.deepEqual(await api.detail(session,7),valid);
+  assert.equal(calls[1].headers.get('X-Merchant-Context'),scopeA);
+  scope=scopeB;
+  await assert.rejects(api.detail(session,7),rejected(403));
+  await assert.rejects(api.list(session),rejected(403));
+  const fresh={mode:'browser'};
+  assert.deepEqual(await api.list(fresh),[valid]);
+  assert.deepEqual(await api.detail(fresh,7),valid);
+  assert.equal(calls.at(-1).headers.get('X-Merchant-Context'),scopeB);
+ }finally{global.fetch=originalFetch}
+});
 test('list enforces runtime contract in both session modes',async t=>{
  try{
   for(const s of [native,browser]){
@@ -103,40 +148,34 @@ test('session transport rejects wrong mode and invalid credentials before networ
   assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
-test('browser logout proves provider revocation, including a lost committed response',async()=>{
+test('browser logout is bound, never replayed and reads back uncertain results',async()=>{
+ const scope='a'.repeat(64);
  try{
-  for(const lost of [false,true]){
+  for(const outcome of ['success','lost','switched','unknown']){
+   const api=client('browser'), session={mode:'browser'};
+   global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':scope}});
+   await api.list(session);
    const seen=[];
-   global.fetch=async (input,init)=>{
-    const url=new URL(typeof input==='string'?input:input.url);
-    seen.push(url.pathname);
-    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'http://127.0.0.1:1/self-service/logout?token=test'}),{status:200});
-    if(url.pathname==='/self-service/logout'){
-     if(lost)throw new TypeError('lost response');
-     return new Response(null,{status:204});
+   global.fetch=async request=>{
+    const path=new URL(request.url).pathname;
+    seen.push(path);
+    assert.equal(request.headers.get('X-Merchant-Context'),scope);
+    if(path==='/me/logout'){
+     if(outcome==='lost')throw new TypeError('lost response');
+     return new Response(null,{status:outcome==='success'?204:503});
     }
-    assert.equal(url.pathname,'/sessions/whoami');
-    assert.equal(init.cache,'no-store');
-    return new Response(null,{status:401});
+    assert.equal(path,'/me');
+    return new Response(null,{status:outcome==='lost'?401:outcome==='switched'?403:503});
    };
-   await client('browser').logout(browser);
-   assert.deepEqual(seen,['/self-service/logout/browser','/self-service/logout','/sessions/whoami']);
+   if(outcome==='success'||outcome==='lost')await api.logout(session);
+   else await assert.rejects(api.logout(session),rejected(outcome==='switched'?403:503));
+   assert.deepEqual(seen,outcome==='success'?['/me/logout']:['/me/logout','/me']);
   }
-  for(const status of [200,503]){
-   const seen=[];
-   global.fetch=async input=>{
-    const url=new URL(typeof input==='string'?input:input.url);
-    seen.push(url.pathname);
-    if(url.pathname==='/self-service/logout/browser')return new Response(JSON.stringify({logout_url:'https://foreign.invalid/self-service/logout?token=test'}),{status:200});
-    assert.equal(url.pathname,'/sessions/whoami');
-    return new Response(null,{status});
-   };
-   await assert.rejects(client('browser').logout(browser),rejected(503));
-   assert.deepEqual(seen,['/self-service/logout/browser','/sessions/whoami']);
-  }
+  const calls=fixture({});
+  await assert.rejects(client('browser').logout({mode:'browser'}),rejected(403));
+  assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch}
 });
-
 test('authorized API requests disallow automatic redirects',async()=>{
  try{
   for(const s of [native,browser]){
@@ -331,6 +370,10 @@ test('store orders and merchant wallets validate contract and actions',async()=>
   const accepted={...order,status:'accepted',revision:'2'};
   fixture(accepted);
   assert.deepEqual(await client('browser').transitionStoreOrder(browser,7,5,{action:'accept',revision:'1'}),accepted);
+  const replaced={...accepted,revision:'3'};
+  const replacementRequests=fixture(replaced);
+  assert.deepEqual(await client('browser').transitionStoreOrder(browser,7,5,{action:'replace_expired_lots',revision:'2'}),replaced);
+  assert.deepEqual(await replacementRequests[0].clone().json(),{action:'replace_expired_lots',revision:'2'});
   await assert.rejects(client('browser').transitionStoreOrder(browser,7,5,{action:'invalid',revision:'1'}),rejected(400));
   const wallets=[{accountId:1,currency:'YER',balanceMinor:428}];
   fixture(wallets);
@@ -610,8 +653,8 @@ test('operator store submission queue, review decisions, and wallet credits enfo
  const submission={id:12,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'submitted',revision:'2',reviewNote:''};
  const published={...submission,stage:'published',revision:'3'};
  const returned={...submission,stage:'draft',revision:'3',reviewNote:'يرجى توضيح العنوان'};
- const creditInput={requestId:'e1111111-1111-4111-8111-111111111111',personId:5,amountMinor:250,currency:'YER'};
- const creditEntry={entryId:42,referenceType:'topup',referenceId:5,currency:'YER',amountMinor:250};
+ const topupInput={provider:'synthetic-a',reference:'e1111111-1111-4111-8111-111111111111'};
+ const topupReceipt={...topupInput,personId:5,currency:'YER',grossMinor:250,feeMinor:10,netMinor:240,status:'confirmed',entryId:42};
  try{
   const listReqs=fixture([submission]);
   assert.deepEqual(await client('browser').storeSubmissions(browser),[submission]);
@@ -627,10 +670,9 @@ test('operator store submission queue, review decisions, and wallet credits enfo
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:''}),rejected(400));
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:'   '}),rejected(400));
   await assert.rejects(client('browser').decideStoreSubmission(browser,0,{decision:'publish',revision:'2',note:''}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,requestId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,personId:0}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,amountMinor:0}),rejected(400));
-  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,currency:'yer'}),rejected(400));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,{...topupInput,reference:'00000000-0000-0000-0000-000000000000'}),rejected(400));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,{...topupInput,provider:'other'}),rejected(400));
+  await assert.rejects(client('browser').customerSyntheticTopup(browser,'synthetic-a','bad'),rejected(400));
   assert.equal(badRequests.length,0);
 
   fixture(published);
@@ -642,16 +684,22 @@ test('operator store submission queue, review decisions, and wallet credits enfo
   fixture({code:'conflict'},409);
   await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'publish',revision:'2',note:''}),rejected(409));
 
-  const creditReqs=fixture(creditEntry);
-  assert.deepEqual(await client('browser').creditCustomerWallet(browser,creditInput),creditEntry);
-  assert.equal(creditReqs[0].method,'POST');
-  assert.deepEqual(await creditReqs[0].json(),creditInput);
-  for(const badEntry of [{...creditEntry,referenceType:'order_hold'},{...creditEntry,referenceId:6},{...creditEntry,amountMinor:251},{...creditEntry,currency:'USD'}]){
-   fixture(badEntry);
-   await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(503));
+  const topupReqs=fixture(topupReceipt);
+  assert.deepEqual(await client('browser').reconcileSyntheticTopup(browser,topupInput),topupReceipt);
+  assert.equal(topupReqs[0].method,'POST');
+  assert.deepEqual(await topupReqs[0].json(),topupInput);
+  fixture(topupReceipt);
+  assert.deepEqual(await client('browser').customerSyntheticTopup(browser,topupInput.provider,topupInput.reference),topupReceipt);
+  for(const status of ['pending','failed']){
+   const receipt={...topupReceipt,status,entryId:null}; fixture(receipt);
+   assert.deepEqual(await client('browser').reconcileSyntheticTopup(browser,topupInput),receipt);
+  }
+  for(const bad of [{...topupReceipt,provider:'synthetic-b'},{...topupReceipt,netMinor:241},{...topupReceipt,entryId:null},{...topupReceipt,status:'pending'},{...topupReceipt,extra:1}]){
+   fixture(bad);
+   await assert.rejects(client('browser').reconcileSyntheticTopup(browser,topupInput),rejected(503));
   }
   fixture({code:'conflict'},409);
-  await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(409));
+  await assert.rejects(client('browser').reconcileSyntheticTopup(browser,topupInput),rejected(409));
  }finally{global.fetch=originalFetch}
 });
 
@@ -1147,6 +1195,38 @@ test('store operating availability and published store eligibility enforce contr
  const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
  const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
  try{
+  const scheduled={...pubOpen,scheduleEnabled:true,openNow:false,
+   weeklyHours:[[{opensAt:'09:00',closesAt:'12:00'}],[],[],[],[],[],[]],
+   nextOpeningAt:'2030-01-06T06:00:00Z'};
+  let detail=scheduled;
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
+  assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  const seen=[],offer={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  global.fetch=async request=>{
+   const url=new URL(request.url);seen.push(url);
+   return Response.json(url.pathname.endsWith('/items')?[offer]:detail);
+  };
+  assert.deepEqual((await client('browser').shop(7,true,[11,14])).offers,[offer]);
+  assert.equal(seen.find(url=>url.pathname.endsWith('/items')).searchParams.get('itemIds'),'11,14');
+  await assert.rejects(client('browser').shop(7,true,[14]),rejected(503));
+  await assert.rejects(client('browser').shop(7,true,[]),rejected(400));
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
+  for(const indexable of [true,false]){
+   detail={...scheduled,indexable};
+   assert.equal((await client('browser').shop(7)).store.indexable,indexable);
+  }
+  detail={...scheduled,indexable:'true'};
+  await assert.rejects(client('browser').shop(7),rejected(503));
+  for(const invalid of [
+   {...scheduled,nextOpeningAt:'2030-02-30T06:00:00Z'},
+   {...scheduled,nextOpeningAt:'2030-01-06T06:00:00'},
+   {...scheduled,openNow:true},
+   {...scheduled,acceptingOrders:false},
+   {...scheduled,weeklyHours:week},
+  ]){
+   detail=invalid;
+   await assert.rejects(client('browser').shop(7),rejected(503));
+  }
   fixture([{...pubOpen,serviceAreas:[area]},pubPaused]);
   assert.deepEqual(await client('browser').marketplace(),[{...pubOpen,serviceAreas:[area]},pubPaused]);
   for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}],[{...pubOpen,serviceAreas:[{...area,countryCode:'ye'}]}],[{...pubOpen,serviceAreas:[area,area]}],[{...pubOpen,storeDeliveryEnabled:'yes'}],[{...pubOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]]){
@@ -1284,9 +1364,22 @@ test('checkout and orders enforce handover method and delivery destination snaps
   assert.deepEqual(await api.saveCheckoutAttempt(browser,cashBody),cashBody);
   await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,deliverySource:'store'}),rejected(400));
   await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,paymentMode:'other'}),rejected(400));
+  const confirmedCash={...cashBody,riskConfirmed:true};
+  result=confirmedCash;
+  assert.deepEqual(await api.saveCheckoutAttempt(browser,confirmedCash),confirmedCash);
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,riskConfirmed:'yes'}),rejected(400));
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...deliveryBody,riskConfirmed:true}),rejected(400));
 
   result=deliveryOrder;
   assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);
+  const pinned={...deliveryBody,deliveryDestination:{...destInput,latitude:15.3,longitude:44.2}};
+  const pinnedOrder={...deliveryOrder,deliveryDestination:{...destSnapshot,latitude:15.3,longitude:44.2}};
+  result=pinnedOrder;
+  assert.deepEqual(await api.checkout(browser,pinned),pinnedOrder);
+  await assert.rejects(api.checkout(browser,{...pinned,deliveryDestination:{...destInput,latitude:15.3}}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...pinned,deliveryDestination:{...destInput,latitude:91,longitude:44.2}}),rejected(400));
+  result={...pinnedOrder,deliveryDestination:{...pinnedOrder.deliveryDestination,longitude:44.3}};
+  await assert.rejects(api.checkout(browser,pinned),rejected(503));
 
   result={...deliveryOrder,deliverySource:'store'};
   const legacyBody={...deliveryBody};delete legacyBody.deliverySource;
@@ -1814,60 +1907,35 @@ test('discovery contracts isolate private and public review and favorite results
  }finally{global.fetch=originalFetch;}
 });
 
-test('account session list fails closed on other identities, malformed dates and invalid pagination',async t=>{
- const api=client('browser');
- const id='10000000-0000-4000-8000-000000000001';
- const identity={id:'10000000-0000-4000-8000-000000000002'};
- const me={id,identity};
- const nextId='10000000-0000-4000-8000-000000000003';
- const session={id:nextId,identity,authenticated_at:'2026-01-01T00:00:00Z',expires_at:'2026-01-02T00:00:00Z'};
- function responses(...entries){
-  const calls=[];
-  global.fetch=async(input,init)=>{
-   calls.push([String(input),init]);
-   const [body,status=200]=entries.shift();
-   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
-  };
-  return calls;
- }
+test('account sessions require a bound account and validate scoped responses',async()=>{
+ const api=client('browser'), session={mode:'browser'},scope='a'.repeat(64);
+ const id='10000000-0000-4000-8000-000000000003';
+ const item={id,authenticatedAt:'2026-01-01T00:00:00Z',expiresAt:'2026-01-02T00:00:00Z'};
  try{
-  for(const cursor of ['0','001','201','x']){
-   const calls=responses();
-   await assert.rejects(api.accountSessions(browser,cursor),rejected(400));
-   assert.equal(calls.length,0);
-  }
-  for(const [name,entries] of [
-   ['session lookup closed',[[{},401]]],
-   ['invalid current record',[[null]]],
-   ['malformed current session ID',[[{...me,id:'not-an-id'}]]],
-   ['unverified identity',[[{...me,identity:{id:'not-an-id'}}]]],
-   ['list outage',[[me],[{},503]]],
-   ['non-list readback',[[me],[{}]]],
-   ['another identity on the same page',[[me],[[{...session,identity:{id:nextId}}]]]],
-   ['missing row identity',[[me],[[{...session,identity:null}]]]],
-   ['malformed listed session ID',[[me],[[{...session,id:'not-an-id'}]]]],
-   ['invalid issued date',[[me],[[{...session,authenticated_at:'invalid'}]]]],
-   ['invalid expiration date',[[me],[[{...session,expires_at:null}]]]]
-  ]){
-   await t.test(name,async()=>{
-    const calls=responses(...entries);
-    const status=entries[0][1]===401?401:503;
-    await assert.rejects(api.accountSessions(browser),rejected(status));
-    assert.equal(calls.length,entries.length);
-   });
-  }
-  responses([me],[Array.from({length:5},(_,i)=>({...session,id:'10000000-0000-4000-8000-'+String(i+10).padStart(12,'0')}))]);
-  await assert.rejects(api.accountSessions(browser,'200'),rejected(503));
-  const calls=responses([me],[[{...session,id},session]]);
-  assert.deepEqual(await api.accountSessions(browser,'2'),{items:[{id:nextId,authenticatedAt:session.authenticated_at,expiresAt:session.expires_at}]});
-  assert.equal(new URL(calls[1][0]).searchParams.get('page'),'2');
-  assert.equal(calls[1][1].credentials,'same-origin');
-  const blocked=responses();
-  await assert.rejects(api.revokeAccountSession(browser,'wrong-id'),rejected(400));
+  const blocked=fixture({});
+  await assert.rejects(api.accountSessions(session),rejected(403));
+  await assert.rejects(api.revokeAccountSession(session,id),rejected(403));
+  for(const cursor of ['0','001','201','x'])await assert.rejects(api.accountSessions(session,cursor),rejected(400));
+  await assert.rejects(api.revokeAccountSession(session,'wrong-id'),rejected(400));
   assert.equal(blocked.length,0);
-  responses([{},403]);
-  await assert.rejects(api.revokeAccountSession(browser,nextId),rejected(403));
- }finally{global.fetch=originalFetch;}
+  global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':scope}});
+  await api.list(session);
+  let calls=[];
+  global.fetch=async request=>{
+   calls.push(request);
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   return Response.json({items:[item],next:'3'});
+  };
+  assert.deepEqual(await api.accountSessions(session,'2'),{items:[item],next:'3'});
+  assert.equal(new URL(calls[0].url).searchParams.get('page'),'2');
+  for(const body of [null,{}, {items:[{...item,id:'bad'}]}, {items:[{...item,expiresAt:null}]},
+    {items:[item,item]}, {items:[],next:'201'}]){
+   global.fetch=async()=>Response.json(body);
+   await assert.rejects(api.accountSessions(session),rejected(503));
+  }
+  global.fetch=async()=>Response.json({}, {status:403});
+  await assert.rejects(api.revokeAccountSession(session,id),rejected(403));
+ }finally{global.fetch=originalFetch}
 });
 
 test('password changes do not proceed without a valid flow and browser CSRF data',async t=>{
@@ -1896,6 +1964,33 @@ test('password changes do not proceed without a valid flow and browser CSRF data
   await assert.rejects(api.changePassword(browser,''),rejected(400));
   assert.equal(calls,0);
  }finally{global.fetch=originalFetch;}
+});
+test('browser password changes require the settings flow to match the verified account',async()=>{
+ const {createHash,webcrypto}=require('node:crypto');
+ const originalCrypto=globalThis.crypto;
+ if(!originalCrypto)globalThis.crypto=webcrypto;
+ const subject='10000000-0000-4000-8000-000000000001';
+ const other='10000000-0000-4000-8000-000000000002';
+ const scope=createHash('sha256').update('merchant-draft:'+subject).digest('hex');
+ const api=client('browser'),session={mode:'browser'};
+ let flowSubject=other;
+ const submissions=[];
+ global.fetch=async(input,init)=>{
+  if(input instanceof Request)return Response.json([],{headers:{'X-Merchant-Context':scope}});
+  if(String(input).includes('/settings/browser'))return Response.json({id:subject,identity:{id:flowSubject},ui:{nodes:[{attributes:{name:'csrf_token',value:'csrf'}}]}});
+  submissions.push([input,init]);
+  return Response.json({state:'success'});
+ };
+ try{
+  await api.list(session);
+  await assert.rejects(api.changePassword(session,'synthetic-pass'),rejected(403));
+  assert.equal(submissions.length,0);
+  flowSubject=subject;
+  await api.changePassword(session,'synthetic-pass');
+  assert.equal(submissions.length,1);
+  await assert.rejects(api.changePassword({mode:'browser'},'synthetic-pass'),rejected(403));
+  assert.equal(submissions.length,1);
+ }finally{global.fetch=originalFetch;if(!originalCrypto)delete globalThis.crypto;}
 });
 
 test('private order documents validate scope, format and immutable send',async()=>{
@@ -2730,6 +2825,21 @@ test('catalog search validates scope and preserves server ranking',async()=>{
  }finally{global.fetch=originalFetch}
 });
 
+test('public catalogue validates optional managed category metadata',async()=>{
+ try{
+  const api=client('browser');
+  const row={id:11,storeId:7,title:'منتج',unit:'قطعة',priceMinor:250,currency:'YER',stockQty:3};
+  const category={id:9,nameAr:'ألبان',nameEn:'Dairy',aliases:['حليب']};
+  fixture([{...row,category}]);
+  assert.deepEqual((await api.searchStoreOffers(7,'حليب'))[0].category,category);
+  for(const invalid of [null,{...category,id:0},{...category,aliases:['a']},
+   {...category,aliases:Array(9).fill('حليب')},{...category,extra:true},{...category,nameAr:''}]){
+   fixture([{...row,category:invalid}]);
+   await assert.rejects(api.searchStoreOffers(7,'حليب'),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('catalogue pages enforce cursor, size and Store scope',async()=>{
  try{
   const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
@@ -2744,6 +2854,20 @@ test('catalogue pages enforce cursor, size and Store scope',async()=>{
    fixture(rows);await assert.rejects(api.cataloguePage(7,11),rejected(503));
   }
   fixture([]);assert.deepEqual(await api.cataloguePage(7,12),[]);
+ }finally{global.fetch=originalFetch}
+});
+
+test('catalogue lookup accepts only requested, ordered offers from the Store',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  const api=client('browser'),requests=fixture([row]);
+  assert.deepEqual((await api.catalogueLookup(7,[11,14])).map(x=>x.id),[11]);
+  assert.equal(new URL(requests[0].url).searchParams.get('itemIds'),'11,14');
+  for(const ids of [[],[0],[11,11],Array.from({length:51},(_,i)=>i+1)])
+   await assert.rejects(api.catalogueLookup(7,ids),rejected(400));
+  for(const rows of [[{...row,storeId:8}],[{...row,id:12}],[row,row]]){
+   fixture(rows);await assert.rejects(api.catalogueLookup(7,[11,14]),rejected(503));
+  }
  }finally{global.fetch=originalFetch}
 });
 
@@ -2976,8 +3100,15 @@ test('marketing validates store scope, consent and result periods',async()=>{
   fixture({from:'2026-12-20T00:00:00Z',until:'2026-12-27T00:00:00Z',days:7,rows:[]});
   assert.equal((await api.storeMarketingResults(browser,7,7)).days,7);
   await assert.rejects(api.storeMarketingResults(browser,7,30),rejected(503));
-  fixture([{id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10'}]);
+  const card={id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10',endsAt:'2026-12-27T00:00:00Z'};
+  fixture([card]);
   assert.equal((await api.featuredCampaigns())[0].code,'SAVE10');
+  for(const endsAt of [undefined,'invalid',null]){
+   fixture([{...card,endsAt}]);
+   await assert.rejects(api.featuredCampaigns(),rejected(503));
+  }
+  fixture([{...card,storeId:8}]);
+  await assert.rejects(api.publicStoreCampaigns(7),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 
@@ -3101,6 +3232,44 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   fixture(variant);assert.deepEqual(await api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),variant);
   fixture({...variant,variantId:10});await assert.rejects(api.updateOperatorSharedVariant(browser,9,{...input,revision:'1'}),rejected(503));
   fixture(receipt);assert.deepEqual(await api.createStoreSharedCatalogueOffer(browser,7,offer),receipt);
+  const measured={...offer,unit:'عبوة 250 غ',priceMinor:300,stockQty:8,
+   measurement:{kind:'mass',baseAmount:250,availableBase:2000,rateMinor:1200}};
+  fixture(receipt);assert.deepEqual(await api.createStoreSharedCatalogueOffer(browser,7,measured),receipt);
+  for(const bad of [
+   {...measured,unit:'عبوة 250 مل'}, {...measured,stockQty:7}, {...measured,priceMinor:301},
+   {...measured,measurement:null}, {...measured,measurement:{...measured.measurement,kind:'weight'}},
+   {...measured,measurement:{...measured.measurement,baseAmount:0}},
+   {...measured,measurement:{...measured.measurement,availableBase:-1}},
+   {...measured,measurement:{...measured.measurement,rateMinor:Number.MAX_SAFE_INTEGER+1}}
+  ]){
+   const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,bad),rejected(400));assert.equal(calls.length,0);
+  }
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[{title:'Milk',input:measured}]}),rejected(400));
+  const importJob={requestId:rid,commands:[{title:'Milk',input:offer}],next:0,rejection:null,closed:false};
+  fixture([importJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),importJob);
+  fixture([]);assert.equal(await api.getStoreCatalogueImport(browser,7),null);
+  fixture(importJob);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),importJob);
+  fixture({...importJob,next:1});assert.equal((await api.stepStoreCatalogueImport(browser,7,rid,0)).next,1);
+  fixture({...importJob,closed:true});assert.equal((await api.stepStoreCatalogueImport(browser,7,rid,0,true)).closed,true);
+  for(const bad of [null,{}, {...importJob,next:2},{...importJob,rejection:409,next:1},
+   {...importJob,commands:[]},{...importJob,commands:[...importJob.commands,...importJob.commands]},
+   {...importJob,commands:[{title:'Milk',input:{...offer,variantId:0}}]}]){
+   fixture([bad]);await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture({...importJob,requestId:'00000000-0000-4000-8000-000000000099'});
+  await assert.rejects(api.stepStoreCatalogueImport(browser,7,rid,0),rejected(503));
+  fixture({...importJob,commands:[{title:'Changed',input:offer}]});
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),rejected(503));
+  const update={itemId:12,title:'Milk · litre',revision:'2'};
+  const updating={...importJob,commands:[{title:'Milk',input:offer,update}]};
+  fixture(updating);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:updating.commands}),updating);
+  for(const invalid of [{...update,itemId:0},{...update,revision:'0'},{...update,title:''}]){
+   fixture([{...updating,commands:[{title:'Milk',input:offer,update:invalid}]}]);
+   await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture(updating);await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:importJob.commands}),rejected(503));
+
+
   for(const [key,value] of [['storeId',8],['requestId','other'],['variantId',10],['itemId',0]]){fixture({...receipt,[key]:value});await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,offer),rejected(503));}
   for(const [key,value] of [['requestId','bad'],['variantId',0],['unit',0],['unit',''],['unit',' trim'],['unit','x'.repeat(41)],['priceMinor',1.5],['priceMinor',-1],['currency','YER\n'],['stockQty',1.5],['stockQty',-1],['stockQty',2147483648],['available',1]]){
    const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,{...offer,[key]:value}),rejected(400));assert.equal(calls.length,0);
@@ -3512,6 +3681,16 @@ test('bundle assembly validates durable physical receipts and rejects changed co
   assert.deepEqual(await api.assembleStoreBundle(browser,7,input),receipt);
   assert.deepEqual(await calls[0].json(),input);
   fixture(receipt);assert.deepEqual(await api.bundleAssembly(browser,7,requestId),receipt);
+  const outputLot={lotId:'55555555-5555-4555-8555-555555555555',code:'OUT',expiresOn:'2026-12-25'};
+  const inputLot={lotId:'66666666-6666-4666-8666-666666666666',stockId:movements[0].stockId,code:'A',expiresOn:'2026-12-25',quantity:4};
+  const tracked={...receipt,lotTrace:{output:outputLot,inputs:[inputLot]}};
+  fixture(tracked);assert.deepEqual(await api.assembleStoreBundle(browser,7,{...input,outputLotCode:'OUT'}),tracked);
+  fixture(tracked);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(503));
+  for(const trace of [{output:{...outputLot,expiresOn:'2026-12-26'},inputs:[inputLot]},
+   {output:outputLot,inputs:[{...inputLot,quantity:3}]},{output:outputLot,inputs:[inputLot,inputLot]},
+   {output:outputLot,inputs:[{...inputLot,stockId:movements[1].stockId}]}]){
+   fixture({...receipt,lotTrace:trace});await assert.rejects(api.bundleAssembly(browser,7,requestId),rejected(503));
+  }
   for(const bad of [{...input,bundles:0},{...input,bundles:10001},{...input,outputItemId:0},{...input,recipeId:'bad'}]){
    calls=fixture({});await assert.rejects(api.assembleStoreBundle(browser,7,bad),rejected(400));assert.equal(calls.length,0);
   }
@@ -3598,5 +3777,424 @@ test('Parcel handoff codes are limited to assigned transit and confirmation bind
    {...delivered,handoffCode:proof}]){
    fixture(invalid); await assert.rejects(api.confirmCustomerParcelDelivery(browser,7,5,proof),rejected(503));
   }
+ }finally{global.fetch=originalFetch}
+});
+
+test('ride fare commands validate consent and quote receipts', async () => {
+ const api=client('browser');
+ const session={mode:'browser'};
+ const original=global.fetch;
+ const base={id:7,customerPersonId:2,captainPersonId:null,pickupAreaId:1,pickupAddress:'أ',
+  dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'requested',
+  fareMinor:1500,fareCurrency:'YER',fareApproved:false,revision:2,
+  createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const reply=body=>{global.fetch=async()=>new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}})};
+ try {
+  reply(base);
+  assert.deepEqual(await api.quoteOperatorRide(session,7,1,1500,'YER'),base);
+  reply({...base,fareApproved:true,revision:3});
+  assert.equal((await api.approveCustomerRideFare(session,7,2)).fareApproved,true);
+  reply({...base,id:8,fareApproved:true,revision:3});
+  await assert.rejects(api.approveCustomerRideFare(session,7,2),rejected(503));
+  reply({...base,fareMinor:1600});
+  await assert.rejects(api.quoteOperatorRide(session,7,1,1500,'YER'),rejected(503));
+  let sent=false;
+  global.fetch=async()=>{sent=true;throw Error('unexpected request')};
+  await assert.rejects(api.quoteOperatorRide(session,7,1,-1,'YER'),rejected(400));
+  await assert.rejects(api.approveCustomerRideFare(session,7,0),rejected(400));
+  assert.equal(sent,false);
+ } finally {global.fetch=original}
+});
+
+test('wallet ownership changes validate scope, intent and review receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const id='e1111111-1111-4111-8111-111111111111';
+ const wallet='e2222222-2222-4222-8222-222222222222';
+ const body={requestId:id,provider:'synthetic-a',walletReference:wallet};
+ const pending={...body,personId:5,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  let calls=fixture(pending);
+  assert.deepEqual(await api.requestWalletChange(s,body),pending);
+  assert.equal(calls[0].method,'POST');assert.deepEqual(await calls[0].json(),body);
+  fixture(pending);assert.deepEqual(await api.customerWalletChange(s,id),pending);
+  fixture([pending]);assert.deepEqual(await api.customerWalletChanges(s),[pending]);
+  fixture([pending,pending]);await assert.rejects(api.customerWalletChanges(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.customerWalletChanges(s),[approved]);
+  fixture([pending]);assert.deepEqual(await api.operatorWalletChanges(s),[pending]);
+  fixture([approved]);await assert.rejects(api.operatorWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorWalletChange(s,id),approved);
+  fixture({...approved,requestId:wallet});await assert.rejects(api.operatorWalletChange(s,id),rejected(503));
+  fixture(approved);
+  assert.deepEqual(await api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:'تم التحقق'}),approved);
+  for(const bad of [{...approved,version:4},{...approved,reason:''},{...approved,reviewedAt:'invalid'},
+   {...approved,requestId:wallet},{...approved,extra:true}]){
+   fixture(bad);await assert.rejects(api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:'تم التحقق'}),rejected(503));
+  }
+  calls=fixture(pending);
+  await assert.rejects(api.requestWalletChange(s,{...body,walletReference:'bad'}),rejected(400));
+  await assert.rejects(api.reviewWalletChange(s,{requestId:id,decision:'approve',reason:' '}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({code:'forbidden'},403);
+  await assert.rejects(api.operatorWalletChanges(s),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
+
+test('Merchant wallet changes require an account-scoped receipt',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const body={requestId,provider:'synthetic-a',walletReference};
+ const pending={...body,personId:5,merchantId:101,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  const calls=fixture(pending);
+  assert.deepEqual(await api.requestMerchantWalletChange(s,body),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/merchant/wallet-changes');
+  fixture(pending);assert.deepEqual(await api.merchantWalletChange(s,requestId),pending);
+  fixture([approved]);assert.deepEqual(await api.merchantWalletChanges(s),[approved]);
+  fixture([{...pending,merchantId:0}]);await assert.rejects(api.merchantWalletChanges(s),rejected(503));
+  fixture([pending,{...pending,merchantId:102,provider:'synthetic-b'}]);await assert.rejects(api.merchantWalletChanges(s),rejected(503));
+  fixture([approved]);await assert.rejects(api.operatorMerchantWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorMerchantWalletChange(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewMerchantWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),approved);
+  const {merchantId,...customer}=pending;
+  fixture(customer);await assert.rejects(api.merchantWalletChange(s,requestId),rejected(503));
+  fixture(pending);await assert.rejects(api.customerWalletChange(s,requestId),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('Captain wallet changes use Captain routes and validate review receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const body={requestId,provider:'synthetic-a',walletReference};
+ const pending={...body,personId:5,status:'pending',reason:'',expectedVersion:0,version:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',version:1,reviewedAt:'2026-12-22T03:00:00Z'};
+ try{
+  const calls=fixture(pending);
+  assert.deepEqual(await api.requestCaptainWalletChange(s,body),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/captain/wallet-changes');
+  fixture(pending);assert.deepEqual(await api.captainWalletChange(s,requestId),pending);
+  fixture([approved]);assert.deepEqual(await api.captainWalletChanges(s),[approved]);
+  fixture([pending,pending]);await assert.rejects(api.captainWalletChanges(s),rejected(503));
+  fixture([approved]);await assert.rejects(api.operatorCaptainWalletChanges(s),rejected(503));
+  fixture(approved);assert.deepEqual(await api.operatorCaptainWalletChange(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),approved);
+  fixture({...approved,reason:'different'});
+  await assert.rejects(api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:'تم التحقق'}),rejected(503));
+  fixture({...pending,merchantId:101});await assert.rejects(api.captainWalletChange(s,requestId),rejected(503));
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestCaptainWalletChange(s,{...body,requestId:'invalid'}),rejected(400));
+  await assert.rejects(api.reviewCaptainWalletChange(s,{requestId,decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('Merchant payouts bind consent to the destination version and validate recovery receipts',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const destination={provider:'synthetic-a',walletReference,bindingVersion:0};
+ const input={requestId,provider:'synthetic-a',currency:'YER',amountMinor:1250,bindingVersion:0};
+ const pending={...input,merchantId:12,personId:5,walletReference,status:'pending',reason:'',holdEntryId:31,settlementEntryId:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'تم التحقق',reviewedAt:'2026-12-22T03:00:00Z'};
+ const confirmed={...approved,status:'confirmed',settlementEntryId:32};
+ try{
+  fixture([destination]);assert.deepEqual(await api.merchantPayoutDestinations(s),[destination]);
+  fixture([destination,destination]);await assert.rejects(api.merchantPayoutDestinations(s),rejected(503));
+  const calls=fixture(pending);assert.deepEqual(await api.requestMerchantPayout(s,input),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/merchant/payouts');
+  assert.deepEqual(await calls[0].json(),input);
+  fixture({...pending,bindingVersion:1});await assert.rejects(api.requestMerchantPayout(s,input),rejected(503));
+  fixture(pending);assert.deepEqual(await api.merchantPayout(s,requestId),pending);
+  const cancellationCalls=fixture({requestId,cancelled:true});
+  assert.deepEqual(await api.cancelMerchantPayout(s,requestId),{requestId,cancelled:true});
+  assert.equal(new URL(cancellationCalls[0].url).pathname,`/merchant/payouts/${requestId}/cancel`);
+  fixture({requestId,cancelled:false});assert.deepEqual(await api.cancelMerchantPayout(s,requestId),{requestId,cancelled:false});
+  fixture({requestId:walletReference,cancelled:true});await assert.rejects(api.cancelMerchantPayout(s,requestId),rejected(503));
+
+  fixture([pending]);assert.deepEqual(await api.merchantPayouts(s),[pending]);
+  fixture([pending,{...pending,requestId:walletReference,merchantId:13}]);
+  await assert.rejects(api.merchantPayouts(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.operatorPayouts(s),[approved]);
+  fixture(approved);assert.deepEqual(await api.operatorPayout(s,requestId),approved);
+  fixture(approved);assert.deepEqual(await api.reviewPayout(s,requestId,{decision:'approve',reason:'تم التحقق'}),approved);
+  fixture(confirmed);assert.deepEqual(await api.reconcilePayout(s,requestId),confirmed);
+  for(const bad of [{...confirmed,settlementEntryId:null},{...confirmed,holdEntryId:0},{...confirmed,extra:true},
+   {...confirmed,reviewedAt:'invalid'},{...confirmed,status:['confirmed']},{...confirmed,requestId:walletReference}]){
+   fixture(bad);await assert.rejects(api.operatorPayout(s,requestId),rejected(503));
+  }
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestMerchantPayout(s,{...input,bindingVersion:-1}),rejected(400));
+  await assert.rejects(api.reviewPayout(s,requestId,{decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('Captain earnings and policy readback reject malformed or changed financial evidence',async()=>{
+ const api=client('native'),session={mode:'native',token:'synthetic-session'};
+ const id='12345678-1234-4234-8234-123456789012';
+ const policy={requestId:id,version:1,currency:'YER',amountMinor:100,funding:'platform',approvedAt:'2026-12-22T00:00:00Z'};
+ const pending={orderId:1,assignmentRevision:2,currency:'YER',amountMinor:100,policyVersion:1};
+ const receipt={...pending,entryId:3,confirmedAt:'2026-12-22T00:00:00Z'};
+ try{
+  fixture({balances:[{currency:'YER',confirmedMinor:100,codReservedMinor:50,availableMinor:50}],receipts:[receipt],pending:[]});
+  assert.equal((await api.captainEarnings(session)).receipts[0].entryId,3);
+  fixture({balances:[{currency:'YER',confirmedMinor:100,codReservedMinor:101,availableMinor:0}],receipts:[],pending:[]});
+  await assert.rejects(api.captainEarnings(session),rejected(503));
+  fixture({balances:[],receipts:[receipt],pending:[pending]});
+  await assert.rejects(api.captainEarnings(session),rejected(503));
+  fixture(policy);
+  assert.deepEqual(await api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:100}),policy);
+  fixture({...policy,amountMinor:101});
+  await assert.rejects(api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:100}),rejected(503));
+  const calls=fixture(policy);
+  await assert.rejects(api.approveCaptainPayPolicy(session,{requestId:id,currency:'YER',amountMinor:0}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('legacy Captain pay resolution preserves the exact reviewed intent',async()=>{
+ const api=client('native'),session={mode:'native',token:'synthetic-session'};
+ const input={requestId:'12345678-1234-4234-8234-123456789012',orderId:1,assignmentRevision:2,policyVersion:3,reason:'Verified'};
+ const receipt={...input,captainId:4,resolvedAt:'2026-12-22T00:00:00Z'};
+ try{
+  fixture(receipt);
+  assert.deepEqual(await api.resolveCaptainLegacyPay(session,input),receipt);
+  fixture({...receipt,policyVersion:9});
+  await assert.rejects(api.resolveCaptainLegacyPay(session,input),rejected(503));
+  const calls=fixture(receipt);
+  await assert.rejects(api.resolveCaptainLegacyPay(session,{...input,reason:' '}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture([{orderId:1,assignmentRevision:2,captainId:4,currency:'YER',stage:['assigned']}]);
+  await assert.rejects(api.captainLegacyPay(session),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('Captain payouts bind the approved destination and reject changed evidence',async()=>{
+ const api=client('browser'),s={mode:'browser'};
+ const requestId='e1111111-1111-4111-8111-111111111111';
+ const walletReference='e2222222-2222-4222-8222-222222222222';
+ const input={requestId,provider:'synthetic-a',currency:'YER',amountMinor:1250,bindingVersion:0};
+ const pending={...input,captainId:12,personId:5,walletReference,status:'pending',reason:'',holdEntryId:31,settlementEntryId:null,reviewedAt:null};
+ const approved={...pending,status:'approved',reason:'Verified',reviewedAt:'2026-12-22T03:00:00Z'};
+ const confirmed={...approved,status:'confirmed',settlementEntryId:32};
+ try{
+  fixture([{provider:'synthetic-a',walletReference,bindingVersion:0}]);
+  assert.equal((await api.captainPayoutDestinations(s))[0].walletReference,walletReference);
+  const calls=fixture(pending);assert.deepEqual(await api.requestCaptainPayout(s,input),pending);
+  assert.equal(new URL(calls[0].url).pathname,'/captain/payouts');
+  fixture({...pending,bindingVersion:1});await assert.rejects(api.requestCaptainPayout(s,input),rejected(503));
+  fixture({...pending,merchantId:12});await assert.rejects(api.captainPayout(s,requestId),rejected(503));
+  fixture([pending,{...pending,requestId:walletReference,captainId:13}]);
+  await assert.rejects(api.captainPayouts(s),rejected(503));
+  fixture([approved]);assert.deepEqual(await api.captainPayoutQueue(s),[approved]);
+  fixture(approved);assert.deepEqual(await api.reviewCaptainPayout(s,requestId,{decision:'approve',reason:'Verified'}),approved);
+  fixture(confirmed);assert.deepEqual(await api.reconcileCaptainPayout(s,requestId),confirmed);
+  fixture({requestId,cancelled:true});assert.deepEqual(await api.cancelCaptainPayout(s,requestId),{requestId,cancelled:true});
+  const noCalls=fixture(pending);
+  await assert.rejects(api.requestCaptainPayout(s,{...input,amountMinor:0}),rejected(400));
+  await assert.rejects(api.reviewCaptainPayout(s,requestId,{decision:'approve',reason:' '}),rejected(400));
+  assert.equal(noCalls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('inspected wallet refund binds the exact evidence and rejects mixed funding or private readback',async()=>{
+ const api=client('native'),s={mode:'native',token:'synthetic-session'};
+ const requestId='12345678-1234-4234-8234-123456789012',version='a'.repeat(64);
+ const preview={status:'eligible',orderId:11,itemId:12,currency:'YER',amountMinor:100,walletMinor:100,
+  cashMinor:0,merchantMinor:95,platformMinor:5,holdEntryId:21,settlementEntryId:22,evidenceVersion:version};
+ const input={requestId,version,reason:'full_return_verified'};
+ const receipt={...preview,status:'recorded',requestId,refundEntryId:23,reason:input.reason,recordedAt:'2026-12-22T00:00:00Z'};
+ const readback={status:'recorded',orderId:11,itemId:12,currency:'YER',amountMinor:100,refundEntryId:23,recordedAt:receipt.recordedAt};
+ try{
+  fixture(preview);assert.deepEqual(await api.operatorInspectedWalletRefund(s,11,12),preview);
+  for(const bad of [{...preview,walletMinor:99},{...preview,cashMinor:1},{...preview,platformMinor:6},
+   {...preview,orderId:13},{...preview,settlementEntryId:21},{...preview,extra:true}]){
+   fixture(bad);await assert.rejects(api.operatorInspectedWalletRefund(s,11,12),rejected(503));
+  }
+  fixture(receipt);assert.deepEqual(await api.recordInspectedWalletRefund(s,11,12,input),receipt);
+  fixture({...receipt,evidenceVersion:'b'.repeat(64)});
+  await assert.rejects(api.recordInspectedWalletRefund(s,11,12,input),rejected(503));
+  fixture(readback);assert.deepEqual(await api.customerInspectedWalletRefund(s,11,12),readback);
+  fixture(readback);assert.deepEqual(await api.merchantInspectedWalletRefund(s,11,12),readback);
+  fixture({...readback,requestId});await assert.rejects(api.merchantInspectedWalletRefund(s,11,12),rejected(503));
+  const calls=fixture(receipt);
+  await assert.rejects(api.recordInspectedWalletRefund(s,11,12,{...input,reason:'other'}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('shipment lot pages validate provenance, ordering and untracked quantity',async()=>{
+ const api=client('browser'),shipmentId='11111111-1111-4111-8111-111111111111';
+ const lot={lotId:'22222222-2222-4222-8222-222222222222',code:'A',unit:'piece',expiresOn:null,quantity:2};
+ const page={shipmentId,lots:[lot],untracked:1,next:null};
+ try{
+  fixture(page);assert.deepEqual(await api.stockShipmentLots(browser,7,8,shipmentId),page);
+  for(const bad of [{...page,shipmentId:lot.lotId},{...page,lots:[lot,lot]},{...page,untracked:-1},
+   {...page,lots:[{...lot,expiresOn:'2026-02-31'}]},{...page,next:lot.lotId}]){
+   fixture(bad);await assert.rejects(api.stockShipmentLots(browser,7,8,shipmentId),rejected(503));
+  }
+  const calls=fixture({});await assert.rejects(api.stockShipmentLots(browser,7,8,'bad'),rejected(400));assert.equal(calls.length,0);
+  const input={requestId:shipmentId,action:'receive',shipmentId,quantity:1,reference:'arrival',lotId:lot.lotId};
+  const invalid=fixture({});
+  for(const body of [{...input,untracked:true},{...input,lotId:'bad'},{...input,lotId:undefined,untracked:false}]){
+   await assert.rejects(api.recordStockShipment(browser,7,8,body),rejected(400));
+  }
+  assert.equal(invalid.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('lot count validates the allocation basis and immutable receipt',async()=>{
+ const api=client('browser'),stock='11111111-1111-4111-8111-111111111111',
+  lot='22222222-2222-4222-8222-222222222222',request='33333333-3333-4333-8333-333333333333';
+ const page={stockId:stock,unit:'piece',branchId:null,expectedMovement:'12',blocked:false,
+  untracked:{available:1,held:'0'},lots:[{lotId:lot,code:'A',unit:'piece',expiresOn:null,available:0,held:'2'}],next:null};
+ const input={requestId:request,expectedMovement:'12',lotId:lot,physicalQty:3};
+ const receipt={requestId:request,storeId:7,itemId:8,stockId:stock,lotId:lot,expectedMovement:'12',
+  physicalQty:3,held:2,availableBefore:0,availableAfter:1,unit:'piece'};
+ try{
+  fixture(page);assert.deepEqual(await api.stockLotCountPage(browser,7,8,stock),page);
+  for(const bad of [{...page,stockId:lot},{...page,expectedMovement:'0'},{...page,untracked:{available:1,held:'-1'}},
+   {...page,lots:[...page.lots,...page.lots]},{...page,lots:[{...page.lots[0],expiresOn:'2026-02-31'}]}]){
+   fixture(bad);await assert.rejects(api.stockLotCountPage(browser,7,8,stock),rejected(503));
+  }
+  fixture(receipt);assert.deepEqual(await api.countStockLot(browser,7,8,stock,input),receipt);
+  for(const bad of [{...receipt,lotId:null},{...receipt,held:1},{...receipt,expectedMovement:'13'}]){
+   fixture(bad);await assert.rejects(api.countStockLot(browser,7,8,stock,input),rejected(503));
+  }
+  const calls=fixture({});await assert.rejects(api.countStockLot(browser,7,8,stock,{...input,physicalQty:-1}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('product categories validate responses, revisions and bounded suggestions',async()=>{
+ const api=client('browser'),rid='12345678-abcd-4000-8000-123456789abc';
+ const category={id:4,nameAr:'حبوب',nameEn:'Grains',aliases:['أرز'],active:true,revision:'1'};
+ const {id,revision,...fields}=category;
+ const suggestion={id,nameAr:category.nameAr,nameEn:category.nameEn};
+ try{
+  let calls=fixture([category]);
+  assert.deepEqual(await api.operatorProductCategories(browser,3),[category]);
+  assert.equal(new URL(calls[0].url).searchParams.get('after'),'3');
+  for(const value of [null,{},[category,category],[{...category,id:0}],[{...category,revision:'0'}],
+   [{...category,aliases:Array(9).fill('أرز')}],[{...category,active:null}]]){
+   fixture(value);await assert.rejects(api.operatorProductCategories(browser),rejected(503));
+  }
+  calls=fixture(category);
+  assert.deepEqual(await api.createOperatorProductCategory(browser,{...fields,requestId:rid}),category);
+  assert.equal(calls[0].method,'POST');
+  fixture({...category,nameAr:'آخر'});
+  await assert.rejects(api.createOperatorProductCategory(browser,{...fields,requestId:rid}),rejected(503));
+  fixture({...category,revision:'2',active:false});
+  assert.equal((await api.updateOperatorProductCategory(browser,id,{...fields,revision,active:false})).revision,'2');
+  fixture({revision:'2'});assert.equal(await api.assignOperatorProductCategory(browser,9,'1',id),'2');
+  fixture([[suggestion],[]]);
+  assert.deepEqual(await api.suggestStoreProductCategories(browser,7,['أرز','خبز']),[[suggestion],[]]);
+  for(const bad of [[],[[suggestion,suggestion]],[null],[[{...suggestion,id:0}]],[[...Array(4).fill(suggestion)]]]){
+   fixture(bad);await assert.rejects(api.suggestStoreProductCategories(browser,7,['أرز']),rejected(503));
+  }
+  calls=fixture({});
+  for(const call of [()=>api.operatorProductCategories(browser,-1),()=>api.createOperatorProductCategory(browser,{...fields,requestId:'bad'}),
+   ()=>api.updateOperatorProductCategory(browser,0,{...fields,revision}),()=>api.assignOperatorProductCategory(browser,9,'0',id),
+   ()=>api.suggestStoreProductCategories(browser,7,[]),()=>api.suggestStoreProductCategories(browser,7,Array(101).fill('أرز'))]){
+   await assert.rejects(call(),rejected(400));
+  }
+  assert.equal(calls.length,0);
+  fixture({},403);await assert.rejects(api.operatorProductCategories(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
+
+test('public fixed pack comparisons validate exact optional prices',async()=>{
+ const api=client('browser');
+ const offer={id:2,storeId:7,title:'أرز',unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:2};
+ const read=()=>api.searchStoreOffers(7,'أرز');
+ try{
+  for(const comparisonPrice of [{kind:'mass',priceMinor:1200},{kind:'volume',priceMinor:0},{kind:'length',priceMinor:1}]){
+   fixture([{...offer,comparisonPrice}]);
+   assert.deepEqual((await read())[0].comparisonPrice,comparisonPrice);
+  }
+  for(const comparisonPrice of [null,{kind:['mass'],priceMinor:1},{kind:'mass',priceMinor:-1},
+   {kind:'mass',priceMinor:1.5},{kind:'mass',priceMinor:1,extra:true}]){
+   fixture([{...offer,comparisonPrice}]);
+   await assert.rejects(read(),rejected(503));
+  }
+  fixture([offer]); assert.equal((await read())[0].comparisonPrice,undefined);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store sections accept only the supported permutation and move within bounds',()=>{
+ const {validStoreAppearance,storeSections,moveStoreSection}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const legacy={template:'classic',accent:'#176344'};
+ assert.equal(validStoreAppearance(legacy),true);
+ assert.deepEqual(storeSections(legacy),['campaigns','bundles']);
+ const moved=moveStoreSection(legacy,'bundles',-1);
+ assert.deepEqual(moved.sections,['bundles','campaigns']);
+ assert.equal(validStoreAppearance(moved),true);
+ assert.equal(moveStoreSection(moved,'bundles',-1),moved);
+ for(const sections of [null,[],['bundles','bundles'],['campaigns','other'],['campaigns','bundles','other']])
+  assert.equal(validStoreAppearance({...legacy,sections}),false);
+ assert.equal(validStoreAppearance({...legacy,extra:true}),false);
+});
+
+test('draft coupon preview uses the private owner endpoint and rejects invalid synthetic inputs',async()=>{
+ const api=client('browser'),session={mode:'browser'};
+ const coupon={code:'DRAFT',title:'خصم',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true};
+ try{
+  const requests=fixture({valid:true,discountMinor:100,finalSubtotalMinor:900,fundingSource:'merchant'});
+  await assert.rejects(api.previewStoreCoupon(session,5,coupon,0,'YER'),rejected(400));
+  await assert.rejects(api.previewStoreCoupon(session,5,coupon,1000,'yer'),rejected(400));
+  assert.equal(requests.length,0);
+  const result=await api.previewStoreCoupon(session,5,coupon,1000,'YER');
+  assert.equal(result.discountMinor,100);
+  assert.equal(requests.length,1);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/5/coupons/preview');
+  assert.deepEqual(await requests[0].json(),{coupon,subtotalMinor:1000,currency:'YER'});
+ }finally{global.fetch=originalFetch}
+});
+
+test('marketplace barcode pages validate the code and ordered public offers',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  const api=client('browser'),requests=fixture([row,{...row,id:12,storeId:8}]);
+  assert.deepEqual((await api.marketplaceBarcode('00000000000017',10)).map(x=>x.storeId),[7,8]);
+  assert.equal(new URL(requests[0].url).searchParams.get('gtin'),'00000000000017');
+  assert.equal(new URL(requests[0].url).searchParams.get('afterId'),'10');
+  await assert.rejects(api.marketplaceBarcode('00000000000018'),rejected(400));
+  await assert.rejects(api.marketplaceBarcode('00000000000017',-1),rejected(400));
+  for(const rows of [[row],[{...row,id:12},{...row,id:12}],Array.from({length:25},(_,i)=>({...row,id:i+12}))]){
+   fixture(rows);await assert.rejects(api.marketplaceBarcode('00000000000017',11),rejected(503));
+  }
+  fixture([]);assert.deepEqual(await api.marketplaceBarcode('00000000000017'),[]);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store order summary validates scope, freshness and exact counts',async()=>{
+ try{
+  const api=client('browser'),s={mode:'browser'};
+  const summary={storeId:7,asOf:'2026-12-23T12:00:00Z',pending:25,accepted:2,ready:1};
+  const requests=fixture(summary);
+  assert.deepEqual(await api.storeOrderSummary(s,7),summary);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/summary');
+  for(const invalid of [{...summary,storeId:8},{...summary,pending:-1},{...summary,asOf:'bad'},
+   {...summary,ready:1.5},{...summary,pending:Number.MAX_SAFE_INTEGER}]){
+   fixture(invalid);await assert.rejects(api.storeOrderSummary(s,7),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('Merchant pending page rejects orders that no longer await acceptance',async()=>{
+ const api=client('native');
+ const row={id:19,storeId:7,revision:'1',status:'pending',currency:'YER',totalMinor:450,
+  items:[{itemId:3,title:'Pack',unit:'piece',unitPriceMinor:450,quantity:1,lineTotalMinor:450}]};
+ try{
+  const calls=fixture({items:[row],more:false});
+  assert.deepEqual((await api.storeOrderPage(native,7,'pending')).items,[row]);
+  assert.equal(new URL(calls[0].url).searchParams.get('state'),'pending');
+  fixture({items:[{...row,status:'accepted'}],more:false});
+  await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
+  fixture({items:[{...row,storeId:8}],more:false});
+  await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
  }finally{global.fetch=originalFetch}
 });

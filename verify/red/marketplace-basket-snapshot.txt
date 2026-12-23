@@ -1,0 +1,10 @@
+# made by 100x verify mutate
+# command: /home/bthwani-dev/.local/share/bthwani/toolchain/go1.27.5/bin/go -C backend test ./internal/modules/catalog -run TestBasketComparison -count=1
+# defect: backend/internal/modules/catalog/marketplace_basket.go:115 edit: Reject mismatched sale units
+# exit: 1
+# digest: 9f80167a75a85a5a
+FAIL  marketplace-basket-snapshot. a planted defect made the check fail at backend/internal/modules/catalog/marketplace_basket.go:115: edit: Reject mismatched sale units (exit 1)
+# github.com/riqobth/bthwani/backend/internal/modules/catalog [github.com/riqobth/bthwani/backend/internal/modules/catalog.test]
+internal/modules/catalog/marketplace_basket.go:111:4: declared and not used: original
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/catalog [build failed]
+FAIL

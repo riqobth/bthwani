@@ -61,6 +61,37 @@ func (q *Queries) CaptainListParcels(ctx context.Context, subject pgtype.UUID) (
 	return parcels, err
 }
 
+const captainReportParcelException = `-- name: CaptainReportParcelException :one
+SELECT logistics.captain_report_parcel_exception(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text,
+    $5::text
+)::jsonb AS parcel
+`
+
+type CaptainReportParcelExceptionParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+	Reason           string
+	Note             string
+}
+
+func (q *Queries) CaptainReportParcelException(ctx context.Context, arg CaptainReportParcelExceptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainReportParcelException,
+		arg.Subject,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Reason,
+		arg.Note,
+	)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
 const captainTransitionParcel = `-- name: CaptainTransitionParcel :one
 SELECT logistics.captain_transition_parcel(
     $1::uuid,
@@ -122,7 +153,17 @@ SELECT logistics.create_parcel_request(
     $5::text,
     $6::text,
     $7::text,
-    $8::uuid
+    $8::uuid,
+    $9::text,
+    $10::text,
+    $11::int,
+    $12::boolean,
+    $13::text,
+    $14::double precision,
+    $15::double precision,
+    $16::text,
+    $17::double precision,
+    $18::double precision
 )::jsonb AS parcel
 `
 
@@ -135,6 +176,16 @@ type CreateParcelRequestParams struct {
 	RecipientName     string
 	ParcelDescription string
 	RequestID         pgtype.UUID
+	ItemType          pgtype.Text
+	SizeClass         pgtype.Text
+	WeightGrams       pgtype.Int4
+	Fragile           bool
+	PickupAccessNote  pgtype.Text
+	PickupLatitude    pgtype.Float8
+	PickupLongitude   pgtype.Float8
+	DropoffAccessNote pgtype.Text
+	DropoffLatitude   pgtype.Float8
+	DropoffLongitude  pgtype.Float8
 }
 
 func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelRequestParams) ([]byte, error) {
@@ -147,6 +198,16 @@ func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelReque
 		arg.RecipientName,
 		arg.ParcelDescription,
 		arg.RequestID,
+		arg.ItemType,
+		arg.SizeClass,
+		arg.WeightGrams,
+		arg.Fragile,
+		arg.PickupAccessNote,
+		arg.PickupLatitude,
+		arg.PickupLongitude,
+		arg.DropoffAccessNote,
+		arg.DropoffLatitude,
+		arg.DropoffLongitude,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)
@@ -206,6 +267,34 @@ func (q *Queries) OperatorListParcels(ctx context.Context) ([]byte, error) {
 	var parcels []byte
 	err := row.Scan(&parcels)
 	return parcels, err
+}
+
+const operatorResolveParcelException = `-- name: OperatorResolveParcelException :one
+SELECT logistics.operator_resolve_parcel_exception(
+    $1::bigint,
+    $2::bigint,
+    $3::text,
+    $4::text
+)::jsonb AS parcel
+`
+
+type OperatorResolveParcelExceptionParams struct {
+	TargetID         int64
+	ExpectedRevision int64
+	NextStatus       string
+	Note             string
+}
+
+func (q *Queries) OperatorResolveParcelException(ctx context.Context, arg OperatorResolveParcelExceptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorResolveParcelException,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.NextStatus,
+		arg.Note,
+	)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
 }
 
 const operatorUpdateParcel = `-- name: OperatorUpdateParcel :one

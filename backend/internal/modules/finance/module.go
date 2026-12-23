@@ -9,6 +9,10 @@ import (
 )
 
 type Finance struct {
+	providerOrigin       string
+	providerToken        string
+	payoutToken          string
+	providerClient       *http.Client
 	queries              *queries.Queries
 	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)

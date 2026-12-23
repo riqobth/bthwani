@@ -1,0 +1,4 @@
+FAIL ride-rating-client. A seeded mismatch in a disposable copy was accepted.
+Removed the receipt.rating comparison in mobility.ts. The focused client test
+failed with "Missing expected rejection" (exit 1). The unmodified check passed.
+Command: sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/ride-rating.test.cjs

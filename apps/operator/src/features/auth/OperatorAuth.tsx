@@ -51,7 +51,7 @@ export function OperatorAuth({ client, onAuthenticated }: OperatorAuthProps) {
               لوحة المشغل — بثواني
             </Typography.Title>
             <Typography.Text type="secondary">
-              سجّل الدخول بحساب مشغل نشط لمراجعة المتاجر وشحن المحافظ.
+              سجّل الدخول بحساب مشغل نشط لمراجعة المتاجر ومطابقة شحن المحافظ.
             </Typography.Text>
           </div>
           {error ? <Alert type="error" showIcon title={error} /> : null}
@@ -81,6 +81,7 @@ export function OperatorAuth({ client, onAuthenticated }: OperatorAuthProps) {
               دخول
             </Button>
           </Form>
+          <Button type="link" onClick={()=>window.location.assign('/recovery')}>نسيت كلمة المرور</Button>
         </Space>
       </Card>
     </div>

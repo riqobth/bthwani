@@ -38,7 +38,13 @@ def main() -> int:
         item_id = int(h.sql(f"SELECT catalog.create_item('{merch.subject}'::uuid,{store_id},'c2000000-0000-4000-8000-000000000002','حليب','قطعة',200,'YER',5,true)"))
         free_id = int(h.sql(f"SELECT catalog.create_item('{merch.subject}'::uuid,{store_id},'c2000000-0000-4000-8000-000000000003','عينة مجانية','قطعة',0,'YER',3,true)"))
         h.check("paid and free items seeded", item_id > 0 and free_id > 0)
-        h.check("customer wallet funded", h.call("/operator/wallets/credit", "POST", {"requestId": "c2000000-0000-4000-8000-000000000010", "personId": 1, "amountMinor": 1000, "currency": "YER"}, op.headers)[0] == 200)
+        # Owner-provisioned synthetic funding for this isolated contract fixture.
+        h.check("customer wallet funded", h.sql(
+            "INSERT INTO finance.synthetic_customer_wallet_bindings VALUES ('synthetic-a','c2000000-0000-4000-8000-000000000011',1);"
+            f"SELECT finance.reconcile_synthetic_topup('{op.subject}','synthetic-a',"
+            "'c2000000-0000-4000-8000-000000000010','c2000000-0000-4000-8000-000000000011',"
+            "'confirmed','YER',1000,0,1000)->>'status'"
+        ).endswith("confirmed"))
 
         h.stage = "order reservation, replay, and cancellation"
         order_req = {

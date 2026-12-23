@@ -9,6 +9,9 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from replenishment_concurrency import verify as verify_replenishment_concurrency
+from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
+from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
 from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
 P=pathlib.Path(__file__).resolve().parent
@@ -680,6 +683,16 @@ try:
         with (SOURCE.parent/"tests/android_push.sql").open() as fixture:
             push_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Android push scopes recipients, leases and removes registrations",push_fixture.returncode==0)
+        # Qualify dispatch fencing against the matching historical schema.
+        # The candidate functions and fixture are rolled back together.
+        candidate=(SOURCE/"00259_push_dispatch_authorization.sql").read_text()
+        fixture=(SOURCE.parent/"tests/android_push.sql").read_text()
+        fixture=fixture.replace("BEGIN;", "", 1).replace("ROLLBACK;", "")
+        push=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                    input="BEGIN;\n"+candidate+"\n"+fixture+"\nROLLBACK;\n",
+                    capture_output=True,text=True,timeout=30)
+        if push.returncode: print("Android dispatch fixture:",push.stderr[-2500:],flush=True)
+        check("Android dispatch revalidates recipients and bounds abandoned leases",push.returncode==0)
         result=finish(start(migrations,97))
         if result[0]: print("Live location migration diagnostic",result[2][-2000:],flush=True)
         check("v97 preserves obligations and protects live locations",
@@ -733,6 +746,14 @@ try:
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity scopes counts to authorized Stores and the requested period",activity_fixture.returncode==0)
+        candidate=(SOURCE/"00260_pending_store_orders.sql").read_text()
+        fixture=(SOURCE.parent/"tests/store_order_activity.sql").read_text()
+        fixture=fixture.replace("BEGIN;", "", 1).replace("ROLLBACK;", "")
+        pending=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                       input="BEGIN;\n"+candidate+"\nSET LOCAL bthwani.test_pending_orders='on';\n"+fixture+"\nROLLBACK;\n",
+                       capture_output=True,text=True,timeout=30)
+        if pending.returncode: print("Pending order fixture:",pending.stderr[-2500:],flush=True)
+        check("Pending Store orders filter before pagination and respect ownership",pending.returncode==0)
         result=finish(start(migrations,104))
         if result[0]: print("Location stop migration diagnostic",result[2][-2000:],flush=True)
         check("v104 grants only scoped location stop execution",result[0]==0 and version()=="104"
@@ -746,9 +767,6 @@ try:
         check("v106 installs Store performance without exposing orders or order items",
               result[0]==0 and version()=="106"
               and sql("SELECT has_function_privilege('scope_runtime','commerce.store_performance(uuid,bigint,integer)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.store_order_activity(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.order_items','SELECT')")=="t")
-        with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
-            performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_compat_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity compatibility preserves its authorized seven-day contract",activity_compat_fixture.returncode==0)
@@ -1400,6 +1418,69 @@ try:
         result=finish(start(migrations,195))
         if result[0]: print("Parcel offer migration diagnostic",result[2][-2000:],flush=True)
         check("v195 filters unavailable parcel offers",result[0]==0 and version()=="195")
+        result=finish(start(migrations,196))
+        if result[0]: print("Parcel quote eligibility migration diagnostic",result[2][-2000:],flush=True)
+        check("v196 revalidates service eligibility before quoting",result[0]==0 and version()=="196")
+        result=finish(start(migrations,197))
+        if result[0]: print("Ride eligibility migration diagnostic",result[2][-2000:],flush=True)
+        check("v197 enforces ride offer and acceptance service eligibility",result[0]==0 and version()=="197")
+        with (SOURCE.parent/"tests/ride_service_eligibility.sql").open() as fixture:
+            ride_eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ride_eligibility.returncode: print("Ride eligibility fixture:",ride_eligibility.stderr[-1600:],flush=True)
+        check("Ride eligibility hides unavailable offers and preserves assigned custody",ride_eligibility.returncode==0)
+        result=finish(start(migrations,198))
+        if result[0]: print("Parcel exceptions migration diagnostic",result[2][-2000:],flush=True)
+        check("v198 adds parcel delivery exception and return lifecycle",result[0]==0 and version()=="198")
+        with (SOURCE.parent/"tests/parcel_delivery_exceptions.sql").open() as fixture:
+            parcel_exceptions=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_exceptions.returncode: print("Parcel exceptions fixture:",parcel_exceptions.stderr[-1600:],flush=True)
+        check("Parcel exception report, retry handoff rotation and return history use real PostgreSQL",parcel_exceptions.returncode==0)
+        result=finish(start(migrations,199))
+        if result[0]: print("Operator parcel exception migration diagnostic",result[2][-2000:],flush=True)
+        check("v199 adds operator parcel exception resolution",result[0]==0 and version()=="199")
+        with (SOURCE.parent/"tests/operator_parcel_exception_resolution.sql").open() as fixture:
+            op_parcel_exceptions=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if op_parcel_exceptions.returncode: print("Operator parcel exception fixture:",op_parcel_exceptions.stderr[-1600:],flush=True)
+        check("Operator parcel exception resolution preserves audit history in real PostgreSQL",op_parcel_exceptions.returncode==0)
+        result=finish(start(migrations,200))
+        if result[0]: print("Parcel payload attributes migration diagnostic",result[2][-2000:],flush=True)
+        check("v200 adds parcel payload attributes",result[0]==0 and version()=="200")
+        with (SOURCE.parent/"tests/parcel_payload_attributes.sql").open() as fixture:
+            parcel_payload=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_payload.returncode: print("Parcel payload fixture:",parcel_payload.stderr[-1600:],flush=True)
+        check("Parcel payload attributes preserve idempotency and offer privacy in real PostgreSQL",parcel_payload.returncode==0)
+        result=finish(start(migrations,201))
+        if result[0]: print("Parcel access and pins migration diagnostic",result[2][-2000:],flush=True)
+        check("v201 adds parcel access details and pin coordinates",result[0]==0 and version()=="201")
+        with (SOURCE.parent/"tests/parcel_access_and_pins.sql").open() as fixture:
+            parcel_pins=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_pins.returncode: print("Parcel access and pins fixture:",parcel_pins.stderr[-1600:],flush=True)
+        check("Parcel access details and pin coordinates enforce pairing, idempotency and offer privacy in real PostgreSQL",parcel_pins.returncode==0)
+        result=finish(start(migrations,202))
+        if result[0]: print("Ride access and pins migration diagnostic",result[2][-2000:],flush=True)
+        check("v202 adds ride access details and pin coordinates",result[0]==0 and version()=="202")
+        with (SOURCE.parent/"tests/ride_access_and_pins.sql").open() as fixture:
+            ride_pins=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ride_pins.returncode: print("Ride access and pins fixture:",ride_pins.stderr[-1600:],flush=True)
+        check("Ride access details and pin coordinates enforce pairing, idempotency and offer privacy in real PostgreSQL",ride_pins.returncode==0)
+        result=finish(start(migrations,203))
+        if result[0]: print("Ride fare migration diagnostic",result[2][-2000:],flush=True)
+        check("v203 requires approved ride fares before assignment",result[0]==0 and version()=="203")
+        with (SOURCE.parent/"tests/ride_fare_approval.sql").open() as fixture:
+            fare=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if fare.returncode: print("Ride fare fixture:",fare.stderr[-1600:],flush=True)
+        check("Ride fare revisions, consent and offer privacy hold in PostgreSQL",fare.returncode==0)
+        result=finish(start(migrations,204))
+        if result[0]: print("Location revocation migration diagnostic",result[2][-2000:],flush=True)
+        check("v204 fences revoked location sessions",result[0]==0 and version()=="204"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','fulfillment.location_session_revocations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/location_session_revocation.sql").open() as fixture:
+            location=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if location.returncode: print("Location revocation fixture:",location.stderr[-1600:],flush=True)
+        check("Delayed starts and stale stops cannot restore or erase another session",location.returncode==0)
+        result=finish(start(migrations,205))
+        if result[0]: print("Location bound migration diagnostic",result[2][-2000:],flush=True)
+        check("v205 bounds location revocations",result[0]==0 and version()=="205")
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)
@@ -1448,6 +1529,859 @@ try:
                 if process and process.poll() is None:
                     process.kill()
                     process.communicate()
+        result=finish(start(migrations,206))
+        if result[0]: print("Ride rating migration diagnostic",result[2][-2000:],flush=True)
+        check("v206 records bounded ride ratings",result[0]==0 and version()=="206")
+        with (SOURCE.parent/"tests/ride_rating.sql").open() as fixture:
+            rating=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if rating.returncode: print("Ride rating fixture:",rating.stderr[-1600:],flush=True)
+        check("Ride ratings enforce ownership, completion and immutable replay",rating.returncode==0)
+
+        result=finish(start(migrations,207))
+        if result[0]: print("Customer qualification migration diagnostic",result[2][-2000:],flush=True)
+        check("v207 installs verified Customer order qualification",result[0]==0 and version()=="207")
+        with (SOURCE.parent/"tests/customer_order_qualification.sql").open() as fixture:
+            qualification=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if qualification.returncode: print("Customer qualification fixture:",qualification.stderr[-1600:],flush=True)
+        check("Qualification preserves verified payment, ownership and replay",qualification.returncode==0)
+        with (SOURCE.parent/"tests/customer_order_qualification.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","qualification_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Qualification concurrency fixture:",setup.stderr[-1600:],flush=True)
+        check("Qualification concurrency fixture prepared in disposable database",setup.returncode==0)
+        order="(SELECT id FROM commerce.orders WHERE customer_person_id=98101 AND status='completed')"
+        store="(SELECT store_id FROM commerce.orders WHERE customer_person_id=98101 AND status='completed')"
+        settle=f"SELECT finance.settle_completed_order(lpad('98102',32,'0')::uuid,{store},{order},500)"
+        suspension="SELECT operators.set_merchant_state(lpad('98103',32,'0')::uuid,98102,'suspended')"
+        account_lock=cash_writer("BEGIN; SELECT id FROM finance.accounts WHERE owner_type='platform' AND account_kind='escrow' AND currency='YER' FOR UPDATE; SELECT pg_sleep(8); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        settlement=cash_writer(settle)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%finance.settle_completed_order%'")=="1")
+        suspend=cash_writer(suspension)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%operators.set_merchant_state%'")=="1")
+        check("Merchant suspension waits for authorized settlement",settlement.poll() is None and suspend.poll() is None)
+        lock_result,settled,suspended=finish(account_lock),finish(settlement),finish(suspend)
+        check("Settlement commits before suspension without duplicate postings",lock_result[0]==settled[0]==suspended[0]==0
+              and int(settled[1].strip())>0 and suspended[1].strip()=="98102"
+              and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id="+order)=="1")
+        check("Suspended Merchant cannot settle or replay a settlement",sql(settle)=="0")
+
+        result=finish(start(migrations,208))
+        if result[0]: print("Cash confirmation migration diagnostic",result[2][-2000:],flush=True)
+        check("v208 installs cash confirmation",result[0]==0 and version()=="208")
+        with (SOURCE.parent/"tests/cash_checkout_confirmation.sql").open() as fixture:
+            confirmation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if confirmation.returncode: print("Cash confirmation fixture:",confirmation.stderr[-2000:],flush=True)
+        check("Cash confirmation denies unconfirmed creation and preserves replay",confirmation.returncode==0)
+        with (SOURCE.parent/"tests/cash_checkout_confirmation.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","cash_confirmation_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Cash confirmation concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Cash confirmation concurrency fixture prepared",setup.returncode==0)
+        cash_subject="'94003000-0000-4000-8000-000000000001'::uuid"
+        cash_request="'94003000-0000-4000-8000-000000000099'::uuid"
+        cash_store="(SELECT store_id FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000011')"
+        cash_item="(SELECT item_id FROM commerce.order_items WHERE order_id=(SELECT id FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000011') LIMIT 1)"
+        create_cash=f"SELECT commerce.create_order_with_tender({cash_subject},{cash_store},{cash_request},ARRAY[{cash_item}],ARRAY[1],'delivery',(SELECT id FROM geography.service_areas WHERE name='منطقة اختيار النقد' LIMIT 1),'شارع','مستلم','bthwani',NULL,NULL,NULL,'cash',true)"
+        guarded=cash_writer(f"BEGIN; SELECT commerce.guard_checkout_attempt({cash_subject},{cash_request},'{{}}'); SELECT pg_sleep(4); {create_cash}; COMMIT;")
+        wait(lambda:sleeping()=="1")
+        direct=cash_writer(create_cash)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%commerce.create_order_with_tender%'")=="1")
+        g,d=finish(guarded),finish(direct)
+        if g[0] or d[0] or g[1].strip().splitlines()[-1:] != [d[1].strip()]:
+            print("Cash concurrency diagnostics",g,d,flush=True)
+        check("Concurrent guarded and direct cash requests share one order without deadlock",
+              g[0]==d[0]==0 and g[1].strip().splitlines()[-1]==d[1].strip() and
+              sql("SELECT count(*) FROM commerce.orders WHERE request_id='94003000-0000-4000-8000-000000000099'")=="1")
+
+        result=finish(start(migrations,209))
+        if result[0]: print("Synthetic wallet migration diagnostic",result[2][-2000:],flush=True)
+        check("v209 installs synthetic wallet confirmation",result[0]==0 and version()=="209")
+        with (SOURCE.parent/"tests/synthetic_wallet_confirmation.sql").open() as fixture:
+            wallet_confirmation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if wallet_confirmation.returncode: print("Synthetic wallet fixture:",wallet_confirmation.stderr[-2000:],flush=True)
+        check("Synthetic wallet confirmation preserves evidence and balanced postings",wallet_confirmation.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (99301),(99302); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('99301000-0000-4000-8000-000000000001',99301); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (99301,99301,'active'); "
+            "INSERT INTO finance.synthetic_customer_wallet_bindings VALUES "
+            "('synthetic-a','99300000-0000-4000-8000-000000000001',99302)")
+        synthetic_confirm = ("SELECT finance.reconcile_synthetic_topup("
+            "'99301000-0000-4000-8000-000000000001','synthetic-a',"
+            "'99300000-0000-4000-8000-000000000002','99300000-0000-4000-8000-000000000001',"
+            "'confirmed','YER',1500,30,1470)")
+        first_credit=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+synthetic_confirm+"; SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second_credit=cash_writer("SET ROLE scope_runtime; "+synthetic_confirm)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+                        "AND wait_event_type='Lock' AND query LIKE '%finance.reconcile_synthetic_topup%'")=="1")
+        first_result,second_result=finish(first_credit),finish(second_credit)
+        check("Concurrent synthetic confirmations post one balanced journal",
+              first_result[0]==second_result[0]==0 and
+              sql("SELECT count(*) FROM finance.synthetic_topups WHERE provider='synthetic-a' "
+                  "AND transfer_ref='99300000-0000-4000-8000-000000000002' AND status='confirmed'")=="1" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='customer' "
+                  "AND owner_id=99302 AND currency='YER' AND account_kind='available'")=="1500" and
+              sql("SELECT sum(amount_minor) FROM finance.postings WHERE entry_id="
+                  "(SELECT entry_id FROM finance.synthetic_topups WHERE provider='synthetic-a' "
+                  "AND transfer_ref='99300000-0000-4000-8000-000000000002')")=="0")
+
+        result=finish(start(migrations,210))
+        if result[0]: print("Wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v210 installs synthetic wallet ownership review",result[0]==0 and version()=="210")
+        with (SOURCE.parent/"tests/synthetic_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Wallet ownership review preserves authority, versions and historical transfers",ownership.returncode==0)
+
+        result=finish(start(migrations,211))
+        if result[0]: print("Merchant wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v211 installs Merchant wallet ownership review",result[0]==0 and version()=="211")
+        with (SOURCE.parent/"tests/synthetic_merchant_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Merchant wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Merchant wallet ownership preserves role authority and global identity",ownership.returncode==0)
+
+        # Hold the suspension uncommitted while the request rechecks the
+        # Merchant admission row under its Person lock.
+        sql("INSERT INTO identity.people(id) VALUES (1999511); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19995110-0000-4000-8000-000000000001',1999511); "
+            "INSERT INTO merchants.merchants(id,person_id,state) VALUES (2999511,1999511,'active'); "
+            "INSERT INTO finance.synthetic_merchant_wallet_bindings VALUES "
+            "('synthetic-a','99590000-0000-4000-8000-000000000001',1999511,2999511); "
+            "INSERT INTO finance.synthetic_merchant_wallet_versions VALUES "
+            "(2999511,1999511,'synthetic-a',0,'99590000-0000-4000-8000-000000000001',NULL); "
+            "INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (99301)")
+        suspension=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "
+            "SELECT operators.set_merchant_state('99301000-0000-4000-8000-000000000001',1999511,'suspended'); "
+            "SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        request=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_wallet_change("
+            "'19995110-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'synthetic-a','99590000-0000-4000-8000-000000000002')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_wallet_change%'")=="1")
+        suspended,denied=finish(suspension),finish(request)
+        check("Concurrent Merchant suspension denies wallet change without deadlock",
+              suspended[0]==0 and denied[0]!=0 and "active merchant owner required" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=2999511")=="0")
+
+        sql("SELECT operators.set_merchant_state('99301000-0000-4000-8000-000000000001',1999511,'active'); "
+            "SELECT finance.request_merchant_synthetic_wallet_change("
+            "'19995110-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'synthetic-a','99590000-0000-4000-8000-000000000002')")
+        contention=cash_writer("BEGIN; INSERT INTO finance.synthetic_wallet_owners VALUES "
+            "('synthetic-a','99590000-0000-4000-8000-000000000002',1999511,'merchant'); "
+            "SELECT pg_sleep(4); ROLLBACK;")
+        wait(lambda:sleeping()=="1")
+        review=cash_writer("SET ROLE scope_runtime; SELECT finance.review_merchant_synthetic_wallet_change("
+            "'99301000-0000-4000-8000-000000000001','99591000-0000-4000-8000-000000000001',"
+            "'approved','verified','99592000-0000-4000-8000-000000000001',"
+            "'19995110-0000-4000-8000-000000000001','synthetic-a',"
+            "'99590000-0000-4000-8000-000000000002',clock_timestamp()+interval '1 second')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%review_merchant_synthetic_wallet_change%'")=="1")
+        held,expired=finish(contention),finish(review)
+        check("Wallet proof expiring during ownership contention cannot be approved",
+              held[0]==0 and expired[0]!=0 and "expired" in expired[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_change_decisions "
+                  "WHERE request_id='99591000-0000-4000-8000-000000000001'")=="0")
+
+        result=finish(start(migrations,212))
+        if result[0]: print("Captain wallet ownership migration diagnostic",result[2][-2000:],flush=True)
+        check("v212 installs Captain wallet ownership review",result[0]==0 and version()=="212")
+        with (SOURCE.parent/"tests/synthetic_captain_wallet_ownership_change.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ownership.returncode: print("Captain wallet ownership fixture:",ownership.stderr[-2000:],flush=True)
+        check("Captain wallet ownership preserves role authority and global identity",ownership.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (1999611),(1999612); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19996110-0000-4000-8000-000000000001',1999611),('19996120-0000-4000-8000-000000000001',1999612); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (1999611,1999611,'active'),(1999612,1999612,'active'); "
+            "INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (1999611),(1999612); "
+            "INSERT INTO finance.synthetic_customer_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000004',1999611); "
+            "INSERT INTO fulfillment.captains(person_id,active) VALUES (1999612,true); "
+            "INSERT INTO finance.synthetic_captain_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000001',1999612); "
+            "INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES "
+            "(1999612,'synthetic-a',0,'99611000-0000-4000-8000-000000000001'); "
+            "SELECT finance.request_synthetic_wallet_change('19996110-0000-4000-8000-000000000001',"
+            "'99612000-0000-4000-8000-000000000001','synthetic-a','99611000-0000-4000-8000-000000000002'); "
+            "SELECT finance.request_captain_synthetic_wallet_change('19996120-0000-4000-8000-000000000001',"
+            "'99612000-0000-4000-8000-000000000002','synthetic-a','99611000-0000-4000-8000-000000000003')")
+        sql("INSERT INTO identity.people(id) VALUES (1999613); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('19996130-0000-4000-8000-000000000001',1999613); "
+            "INSERT INTO fulfillment.captains(person_id,active) VALUES (1999613,true); "
+            "INSERT INTO finance.synthetic_captain_wallet_bindings VALUES ('synthetic-a','99611000-0000-4000-8000-000000000005',1999613); "
+            "INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES "
+            "(1999613,'synthetic-a',0,'99611000-0000-4000-8000-000000000005')")
+        suspension=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT operators.set_captain_state("
+            "'99301000-0000-4000-8000-000000000001',1999613,false); SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        request=cash_writer("SET ROLE scope_runtime; SELECT finance.request_captain_synthetic_wallet_change("
+            "'19996130-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000003',"
+            "'synthetic-a','99611000-0000-4000-8000-000000000006')")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_wallet_change%'")=="1")
+        suspended,denied=finish(suspension),finish(request)
+        check("Concurrent Captain suspension denies wallet changes without deadlock",
+              suspended[0]==0 and denied[0]!=0 and "active captain required" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1999613")=="0")
+        customer_review=cash_writer("BEGIN; SELECT id FROM identity.people WHERE id=1999611 FOR NO KEY UPDATE; "
+            "SELECT pg_sleep(3); SET LOCAL ROLE scope_runtime; SELECT finance.review_synthetic_wallet_change("
+            "'19996120-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000001','approved','verified',"
+            "'99613000-0000-4000-8000-000000000001','19996110-0000-4000-8000-000000000001','synthetic-a',"
+            "'99611000-0000-4000-8000-000000000002',clock_timestamp()+interval '10 minutes'); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        captain_review=cash_writer("BEGIN; SELECT id FROM identity.people WHERE id=1999612 FOR NO KEY UPDATE; "
+            "SELECT pg_sleep(2); SET LOCAL ROLE scope_runtime; SELECT finance.review_captain_synthetic_wallet_change("
+            "'19996110-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000002','approved','verified',"
+            "'99613000-0000-4000-8000-000000000002','19996120-0000-4000-8000-000000000001','synthetic-a',"
+            "'99611000-0000-4000-8000-000000000003',clock_timestamp()+interval '10 minutes'); COMMIT;")
+        customer_result,captain_result=finish(customer_review),finish(captain_review)
+        if customer_result[0] or captain_result[0]:
+            print("Reciprocal review diagnostic:",customer_result[2][-1000:],captain_result[2][-1000:],flush=True)
+        check("Reciprocal Customer and Captain reviews commit without blocking reviewer foreign keys",
+              customer_result[0]==captain_result[0]==0 and
+              sql("SELECT count(*) FROM finance.synthetic_wallet_proof_ids WHERE request_id IN "
+                  "('99612000-0000-4000-8000-000000000001','99612000-0000-4000-8000-000000000002')")=="2")
+
+        result=finish(start(migrations,213))
+        if result[0]: print("Merchant payout migration diagnostic",result[2][-2000:],flush=True)
+        check("v213 installs synthetic Merchant payouts",result[0]==0 and version()=="213")
+        with (SOURCE.parent/"tests/synthetic_merchant_payouts.sql").open() as fixture:
+            payout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if payout.returncode: print("Merchant payout fixture:",payout.stderr[-2000:],flush=True)
+        check("Merchant payout authority, destination and ledger invariants",payout.returncode==0)
+        sql("INSERT INTO identity.people(id) VALUES (1999711); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19997110-0000-4000-8000-000000000001',1999711); "
+            "INSERT INTO merchants.merchants(id,person_id,state) VALUES (2999711,1999711,'active'); "
+            "INSERT INTO finance.synthetic_merchant_wallet_bindings VALUES "
+            "('synthetic-a','99711000-0000-4000-8000-000000000001',1999711,2999711); "
+            "INSERT INTO finance.synthetic_merchant_wallet_versions VALUES "
+            "(2999711,1999711,'synthetic-a',0,'99711000-0000-4000-8000-000000000001',NULL); "
+            "SELECT finance.ensure_account('merchant',2999711,'available','YER'); "
+            "UPDATE finance.accounts SET balance_minor=1000 WHERE owner_type='merchant' "
+            "AND owner_id=2999711 AND account_kind='available' AND currency='YER'")
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000001',"
+            "'synthetic-a','YER',700,0); SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000002',"
+            "'synthetic-a','YER',700,0)")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_payout%'")=="1")
+        r1,r2=finish(first),finish(second)
+        check("Concurrent Merchant payouts cannot overdraw available funds",
+              r1[0]==0 and r2[0]!=0 and "insufficient payout balance" in r2[2] and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='available' AND currency='YER'")=="300" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='payout_escrow' AND currency='YER'")=="700" and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_payouts WHERE merchant_id=2999711")=="1")
+
+        cancellation=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.cancel_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000003'); "
+            "SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        delayed=cash_writer("SET ROLE scope_runtime; SELECT finance.request_merchant_synthetic_payout("
+            "'19997110-0000-4000-8000-000000000001','99712000-0000-4000-8000-000000000003',"
+            "'synthetic-a','YER',1,0)")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_merchant_synthetic_payout%'")=="1")
+        canceled,denied=finish(cancellation),finish(delayed)
+        check("Canceled payout fences a delayed request without moving funds",
+              canceled[0]==0 and denied[0]!=0 and "payout request canceled" in denied[2] and
+              sql("SELECT count(*) FROM finance.synthetic_merchant_payouts "
+                  "WHERE request_id='99712000-0000-4000-8000-000000000003'")=="0" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=2999711 "
+                  "AND account_kind='available' AND currency='YER'")=="300")
+
+        result=finish(start(migrations,214))
+        if result[0]: print("Captain earnings migration diagnostic",result[2][-2000:],flush=True)
+        check("v214 installs synthetic Captain earnings",result[0]==0 and version()=="214")
+        with (SOURCE.parent/"tests/captain_synthetic_earnings.sql").open() as fixture:
+            earnings=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if earnings.returncode: print("Captain earnings fixture:",earnings.stderr[-2000:],flush=True)
+        check("Captain earnings preserve assignment, legacy review and ledger invariants",earnings.returncode==0)
+        with (SOURCE.parent/"tests/captain_synthetic_earnings.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","earnings_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Captain earnings concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Captain earnings concurrency fixture committed",setup.returncode==0)
+        def earnings_claim(suffix):
+            return ("SELECT fulfillment.transition('93804000-0000-4000-8000-000000000001',id,revision,'claim',NULL) "
+                    "FROM commerce.orders WHERE request_id='93803000-0000-4000-8000-0000000000"+suffix+"';")
+        first=cash_writer("BEGIN; "+earnings_claim("21")+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer(earnings_claim("22"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent COD assignments cannot reserve the same earned funds",
+              one[0]==two[0]==0 and two[1].strip()=="-1" and
+              sql("SELECT count(*) FROM finance.cod_reservations r JOIN commerce.orders o ON o.id=r.order_id "
+                  "WHERE o.request_id IN ('93803000-0000-4000-8000-000000000021','93803000-0000-4000-8000-000000000022') "
+                  "AND r.state='reserved'")=="1")
+        sql("SELECT finance.ensure_account('captain',93805,'available','EUR'); "
+            "SELECT finance.ensure_account('captain',93805,'earned','EUR')")
+        credit=cash_writer("BEGIN; UPDATE finance.accounts SET balance_minor=9007199254740981 "
+            "WHERE owner_type='captain' AND owner_id=93805 AND account_kind='available' AND currency='EUR'; "
+            "SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        overflow=cash_writer("UPDATE finance.accounts SET balance_minor=11 WHERE owner_type='captain' "
+            "AND owner_id=93805 AND account_kind='earned' AND currency='EUR';")
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%balance_minor=11%'")=="1")
+        credited,rejected=finish(credit),finish(overflow)
+        check("Concurrent funded and earned credits cannot exceed the combined safe range",
+              credited[0]==0 and rejected[0]!=0 and "Combined Captain coverage exceeds" in rejected[2] and
+              sql("SELECT balance_minor FROM finance.captain_coverage_totals WHERE captain_id=93805 AND currency='EUR'")=="9007199254740981")
+
+        result=finish(start(migrations,215))
+        if result[0]: print("Captain payout migration diagnostic",result[2][-2000:],flush=True)
+        check("v215 installs shared synthetic Captain payouts",result[0]==0 and version()=="215")
+        with (SOURCE.parent/"tests/captain_synthetic_payouts.sql").open() as fixture:
+            payout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if payout.returncode: print("Captain payout fixture:",payout.stderr[-2000:],flush=True)
+        check("Captain payout preserves role scope, COD, capacity and ledger invariants",payout.returncode==0)
+        with (SOURCE.parent/"tests/captain_synthetic_payouts.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","payout_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Captain payout concurrency fixture:",setup.stderr[-2000:],flush=True)
+        check("Captain payout concurrency fixture committed",setup.returncode==0)
+        order_id,revision=sql("SELECT id::text||':'||revision::text FROM commerce.orders WHERE request_id="
+            "'23940000-0000-4000-8000-000000000002'").split(":")
+        captain_subject="'19993902-0000-4000-8000-000000000001'"
+        operator_subject="'19993901-0000-4000-8000-000000000001'"
+        payout_request="'23910000-0000-4000-8000-000000000001'"
+        claim=f"SELECT fulfillment.act({captain_subject},{order_id},{revision},'claim',NULL);"
+        payout=f"SELECT finance.request_captain_synthetic_payout({captain_subject},{payout_request},'synthetic-a','YER',700,0);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+payout+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+claim)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%fulfillment.act%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Captain payout reservation fences concurrent COD assignment",one[0]==two[0]==0 and two[1].strip()=="-1")
+        sql(f"SELECT finance.review_captain_synthetic_payout({operator_subject},{payout_request},'rejected','verified')")
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+claim+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+payout.replace(payout_request,"'23910000-0000-4000-8000-000000000009'"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_payout%'")=="1")
+        one,two=finish(first),finish(second)
+        check("COD reservation fences concurrent Captain payout",one[0]==0 and two[0]!=0 and "insufficient payout balance" in two[2])
+        canceled="'23910000-0000-4000-8000-000000000010'"
+        first=cash_writer(f"BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.cancel_captain_synthetic_payout({captain_subject},{canceled}); SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+payout.replace(payout_request,canceled))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%request_captain_synthetic_payout%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Captain payout cancellation fences delayed submission",one[0]==0 and two[0]!=0 and "payout request canceled" in two[2])
+
+        result=finish(start(migrations,216))
+        if result[0]: print("Inspected refund migration diagnostic",result[2][-2000:],flush=True)
+        check("v216 installs bounded inspected wallet refunds",result[0]==0 and version()=="216")
+        with (SOURCE.parent/"tests/inspected_wallet_refund.sql").open() as fixture:
+            refund=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if refund.returncode: print("Inspected refund fixture:",refund.stderr[-2500:],flush=True)
+        check("Inspected wallet refunds preserve authorization, evidence and ledger balances",refund.returncode==0)
+        with (SOURCE.parent/"tests/inspected_wallet_refund.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","refund_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Inspected refund concurrency fixture:",setup.stderr[-2500:],flush=True)
+        check("Inspected refund concurrency fixture committed",setup.returncode==0)
+        refund_item=sql("SELECT item_id FROM commerce.order_items WHERE order_id=19994011")
+        refund_version=sql(f"SELECT finance.read_inspected_wallet_refund('19994001-0000-4000-8000-000000000001',19994011,{refund_item})->>'evidenceVersion'")
+        refund_call=f"SELECT finance.refund_inspected_wallet_order('19994001-0000-4000-8000-000000000001',19994011,{refund_item},'24000000-0000-4000-8000-000000000001','{refund_version}','full_return_verified');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+refund_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+refund_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%refund_inspected_wallet_order%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent identical refund retries share one durable posting",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM finance.inspected_wallet_refunds WHERE order_id=19994011")=="1" and
+              sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_refund:19994011'")=="1")
+        conflict=refund_call.replace("24000000-0000-4000-8000-000000000001","24000000-0000-4000-8000-000000000002")
+        check("Conflicting refund intent cannot duplicate posting",sql(conflict)=="409")
+
+        result=finish(start(migrations,217))
+        if result[0]: print("Partial refund migration diagnostic",result[2][-2000:],flush=True)
+        check("v217 installs proportional inspected wallet refunds",result[0]==0 and version()=="217")
+        with (SOURCE.parent/"tests/partial_inspected_wallet_refund.sql").open() as fixture:
+            partial=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if partial.returncode: print("Partial refund fixture:",partial.stderr[-2500:],flush=True)
+        check("Partial refunds preserve quantity, authorization and original ledger shares",partial.returncode==0)
+        with (SOURCE.parent/"tests/partial_inspected_wallet_refund.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","partial_refund_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Partial refund concurrency fixture:",setup.stderr[-2500:],flush=True)
+        check("Partial refund concurrency fixture committed",setup.returncode==0)
+        partial_item=sql("SELECT item_id FROM commerce.order_items WHERE order_id=19995011")
+        partial_version=sql(f"SELECT finance.read_partial_inspected_wallet_refund('19995001-0000-4000-8000-000000000001',19995011,{partial_item})->>'evidenceVersion'")
+        partial_call=f"SELECT finance.refund_partial_inspected_wallet_order('19995001-0000-4000-8000-000000000001',19995011,{partial_item},'25000000-0000-4000-8000-000000000001','{partial_version}','partial_return_verified');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+partial_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+partial_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() "
+            "AND wait_event_type='Lock' AND query LIKE '%refund_partial_inspected_wallet_order%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent partial refund retries share one durable posting",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM finance.partial_inspected_wallet_refunds WHERE order_id=19995011")=="1" and
+              sql("SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='partial_order_refund:19995011'")=="1")
+        conflict=partial_call.replace("25000000-0000-4000-8000-000000000001","25000000-0000-4000-8000-000000000002")
+        check("Conflicting partial refund cannot duplicate posting",sql(conflict)=="409")
+
+        result=finish(start(migrations,218))
+        if result[0]: print("Multiline refund migration diagnostic",result[2][-2000:],flush=True)
+        check("v218 preserves historical refunds and adds per-line evidence",result[0]==0 and version()=="218" and
+              sql("SELECT count(*) FROM finance.partial_inspected_wallet_refunds WHERE order_id=19995011")=="1")
+        with (SOURCE.parent/"tests/multiline_inspected_refunds.sql").open() as fixture:
+            multiline=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if multiline.returncode: print("Multiline refund fixture:",multiline.stderr[-2500:],flush=True)
+        check("Multiline refunds conserve original shares in both orders and at rounding boundaries",multiline.returncode==0)
+        with (SOURCE.parent/"tests/multiline_inspected_refunds.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","multiline_concurrency=1",
+                "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Multiline concurrency fixture:",setup.stderr[-2500:],flush=True)
+        check("Multiline concurrency fixture committed",setup.returncode==0)
+        lines=sql("SELECT string_agg(item_id::text,',' ORDER BY item_id) FROM commerce.order_items WHERE order_id=19997021").split(',')
+        versions=[sql(f"SELECT finance.read_partial_inspected_wallet_refund('19997001-0000-4000-8000-000000000001',19997021,{item})->>'evidenceVersion'") for item in lines]
+        def multiline_call(index):
+            return f"SELECT finance.refund_partial_inspected_wallet_order('19997001-0000-4000-8000-000000000001',19997021,{lines[index]},'26000000-0000-4000-8000-00000000000{index+1}','{versions[index]}','partial_return_verified');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+multiline_call(0)+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+multiline_call(1))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%refund_partial_inspected_wallet_order%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent refunds on distinct lines serialize and preserve the whole principal",one[0]==two[0]==0 and
+              sql("SELECT count(*)||':'||sum(amount_minor) FROM finance.partial_inspected_wallet_refunds WHERE order_id=19997021")=="2:4008")
+
+        result=finish(start(migrations,219))
+        if result[0]: print("Expired hold migration diagnostic",result[2][-2000:],flush=True)
+        check("v219 adds revision-bound expired hold replacement",result[0]==0 and version()=="219")
+        with (SOURCE.parent/"tests/expired_held_lot_replacement.sql").open() as fixture:
+            replacement=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if replacement.returncode: print("Expired hold replacement fixture:",replacement.stderr[-2500:],flush=True)
+        check("Expired holds require eligible tracked stock and preserve replay and release",replacement.returncode==0)
+        with (SOURCE.parent/"tests/expired_held_lot_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Expired hold concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Expired hold concurrency fixture committed",setup.returncode==0)
+        replacement_store=sql("SELECT store_id FROM commerce.orders WHERE id=9691101")
+        replace=f"SELECT commerce.transition_store_order('96912000-0000-4000-8000-000000000002',{replacement_store},9691101,1,'replace_expired_lots');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+replace+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+replace)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%replace_expired_lots%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent replacement retries share one receipt and revision",one[0]==two[0]==0 and
+              sql("SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id=9691101")=="1" and
+              sql("SELECT revision FROM commerce.orders WHERE id=9691101")=="2")
+
+        result=finish(start(migrations,220))
+        if result[0]: print("Tracked assembly migration diagnostic",result[2][-2000:],flush=True)
+        check("v220 supports dated tracked bundle assembly",result[0]==0 and version()=="220")
+        with (SOURCE.parent/"tests/tracked_bundle_assembly.sql").open() as fixture:
+            tracked=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if tracked.returncode: print("Tracked assembly fixture:",tracked.stderr[-2500:],flush=True)
+        check("Tracked assembly preserves lot provenance, expiry, legacy replay and checkout",tracked.returncode==0)
+        with (SOURCE.parent/"tests/tracked_bundle_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Tracked assembly concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Tracked assembly concurrency fixture committed",setup.returncode==0)
+        assembly_recipe,assembly_store,assembly_output=sql("SELECT r.id||','||r.store_id||','||i.id FROM catalog.bundle_recipes r JOIN catalog.store_items i ON i.store_id=r.store_id AND i.unit='حزمة' WHERE r.name='تجميع متزامن'").split(',')
+        assembly_call=f"SELECT inventory.assemble_bundle_with_lot('92401200-0000-4000-8000-000000000002',{assembly_store},'97000000-0000-4000-8000-000000000001','{assembly_recipe}',{assembly_output},2,'OUT');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+assembly_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+assembly_call.replace("000000000001","000000000002",1))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%assemble_bundle_with_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent tracked assemblies cannot consume the same lots twice",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE recipe_id='{assembly_recipe}'")=="1" and
+              sql(f"SELECT sum(quantity) FROM inventory.stock_lot_balances WHERE stock_id=(SELECT stock_id FROM catalog.store_items WHERE id={assembly_output})")=="2")
+        check("Tracked assembly retry returns its original receipt",json.loads(sql(assembly_call))==json.loads(one[1].splitlines()[0]))
+
+        result=finish(start(migrations,221))
+        if result[0]: print("Shipment lot migration diagnostic",result[2][-2000:],flush=True)
+        check("v221 installs explicit shipment lot resolution",result[0]==0 and version()=="221")
+        with (SOURCE.parent/"tests/shipment_lot_resolution.sql").open() as fixture:
+            shipment_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if shipment_test.returncode: print("Shipment lot fixture:",shipment_test.stderr[-2500:],flush=True)
+        check("Shipment lot selection preserves scope, provenance, ambiguity and replay",shipment_test.returncode==0)
+        with (SOURCE.parent/"tests/shipment_lot_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Shipment lot concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Shipment lot concurrency fixture committed",setup.returncode==0)
+        shipment_store,shipment_item,shipment_lot=sql("SELECT p.store_id||','||p.offer_id||','||b.lot_id FROM inventory.stock_shipments p JOIN inventory.shipment_lot_balances b ON b.shipment_id=p.id JOIN inventory.stock_lots l ON l.id=b.lot_id WHERE p.id='92403100-0000-4000-8000-000000000010' AND l.code='B'").split(',')
+        shipment_call=f"SELECT inventory.record_stock_shipment_lot('92403200-0000-4000-8000-000000000002',{shipment_store},{shipment_item},'92403100-0000-4000-8000-000000000011','92403100-0000-4000-8000-000000000010',NULL,NULL,'receive',2,'receive','{shipment_lot}',false);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+shipment_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+shipment_call.replace("000000000011","000000000012").replace("'receive',2,'receive'","'loss',2,'loss'"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%record_stock_shipment_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent shipment resolutions cannot consume the same lot twice",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT quantity FROM inventory.shipment_lot_balances WHERE shipment_id='92403100-0000-4000-8000-000000000010' AND lot_id='{shipment_lot}'")=="1")
+        check("Shipment lot retry returns its original receipt",json.loads(sql(shipment_call))==json.loads(one[1].splitlines()[0]))
+
+        result=finish(start(migrations,222))
+        if result[0]: print("Lot count migration diagnostic",result[2][-2000:],flush=True)
+        check("v222 installs allocation-specific stock counts",result[0]==0 and version()=="222")
+        with (SOURCE.parent/"tests/lot_stock_counts.sql").open() as fixture:
+            counted=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if counted.returncode: print("Lot count fixture:",counted.stderr[-2500:],flush=True)
+        check("Lot counts preserve holds, custody, branch isolation, legacy replay and movement basis",counted.returncode==0)
+        with (SOURCE.parent/"tests/lot_stock_count_concurrency.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if setup.returncode: print("Lot count concurrency setup:",setup.stderr[-2500:],flush=True)
+        check("Lot count concurrency fixture committed",setup.returncode==0)
+        count_store,count_item,count_stock,count_lot,count_basis=sql("SELECT i.store_id||','||i.id||','||i.stock_id||','||l.id||','||(SELECT max(id) FROM inventory.movements WHERE stock_id=i.stock_id) FROM catalog.store_items i JOIN inventory.stock_lots l ON l.root_stock_id=i.stock_id JOIN merchants.store_owners o ON o.store_id=i.store_id JOIN merchants.merchants m ON m.id=o.merchant_id WHERE l.code='A' AND m.person_id=924072 ORDER BY i.id DESC LIMIT 1").split(',')
+        count_call=f"SELECT inventory.count_stock_lot('92407200-0000-4000-8000-000000000002',{count_store},{count_item},'92407100-0000-4000-8000-000000000011','{count_stock}','{count_lot}',{count_basis},3);"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+count_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+count_call.replace("000000000011","000000000012").replace(",3);",",4);"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%count_stock_lot%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent lot counts fence stale movement revisions",one[0]==two[0]==0 and two[1].strip()=='409' and
+              sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=="1")
+        check("Lot count retries preserve the original receipt",json.loads(sql(count_call))==json.loads(one[1].splitlines()[0]))
+
+        result=finish(start(migrations,223))
+        check("v223 installs durable catalogue import jobs",result[0]==0 and version()=="223")
+        with (SOURCE.parent/"tests/catalogue_import_jobs.sql").open() as fixture:
+            imported=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if imported.returncode: print("Catalogue import fixture:",imported.stderr[-2500:],flush=True)
+        check("Catalogue import jobs enforce authorization, replay, rejection and close fencing",imported.returncode==0)
+        verify_catalogue_import_concurrency(sql,cash_writer,finish,wait,check,sleeping)
+
+        result=finish(start(migrations,224))
+        check("v224 extends catalogue imports with reviewed updates",result[0]==0 and version()=="224")
+        previous_job=json.loads(sql("SELECT catalog.offer_import_job('92542000-0000-4000-8000-000000000001',"
+            "(SELECT store_id FROM catalog.offer_import_jobs WHERE id='92542000-0000-4000-8000-000000000002'),"
+            "'read',NULL,NULL,NULL)"))[0]
+        check("v224 preserves previously approved creation jobs",previous_job["next"]==1 and
+              "update" not in previous_job["commands"][0])
+        with (SOURCE.parent/"tests/catalogue_import_updates.sql").open() as fixture:
+            updated=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if updated.returncode: print("Catalogue update fixture:",updated.stderr[-2500:],flush=True)
+        check("Catalogue import updates preserve revisions, ownership and tracked stock",updated.returncode==0)
+
+        result=finish(start(migrations,225))
+        if result[0]: print("Product category migration diagnostic:",result[2][-2500:],flush=True)
+        check("v225 installs managed product categories",result[0]==0 and version()=="225")
+        with (SOURCE.parent/"tests/product_categories.sql").open() as fixture:
+            categorized=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if categorized.returncode: print("Product category fixture:",categorized.stderr[-2500:],flush=True)
+        check("Product categories enforce ownership, replay, revision and retirement",categorized.returncode==0)
+
+        sql("INSERT INTO identity.people(id) VALUES (92571); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('92571000-0000-4000-8000-000000000001',92571); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (92571,92571,'active')")
+        category_subject="92571000-0000-4000-8000-000000000001"
+        category_payload='{"nameAr":"تصنيف التزامن","nameEn":"","aliases":[],"active":true}'
+        category_id=json.loads(sql(f"SELECT catalog.manage_product_category('{category_subject}','create',0,gen_random_uuid(),NULL,'{category_payload}')"))["id"]
+        category_product=json.loads(sql(f"SELECT catalog.save_shared_product('{category_subject}',0,0,'منتج التزامن للتصنيف','','قطعة','{{}}','')"))["productId"]
+        assign_call=f"SELECT catalog.assign_product_category('{category_subject}',{category_product},1,{category_id});"
+        retire_payload=category_payload.replace("true","false")
+        retire_call=f"SELECT catalog.manage_product_category('{category_subject}','update',{category_id},NULL,1,'{retire_payload}');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+assign_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+retire_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%manage_product_category%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent category retirement serializes with assignment",one[0]==two[0]==0 and
+              sql(f"SELECT category_id||','||revision FROM catalog.shared_products WHERE id={category_product}")==f"{category_id},2" and
+              sql(f"SELECT active FROM catalog.product_categories WHERE id={category_id}")=="f" and
+              json.loads(sql(assign_call.replace(",1,",",2,")))["revision"]=="2")
+
+        suspended=cash_writer("BEGIN; UPDATE operators.operators SET state='suspended' WHERE id=92571; SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        denied=cash_writer("SET ROLE scope_runtime; "+retire_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%manage_product_category%'")=="1")
+        suspension,denial=finish(suspended),finish(denied)
+        check("Concurrent Operator suspension denies category edits",suspension[0]==denial[0]==0 and
+              denial[1].strip()=="" and sql(f"SELECT revision FROM catalog.product_categories WHERE id={category_id}")=="2")
+
+        result=finish(start(migrations,226))
+        if result[0]: print("Public category migration diagnostic:",result[2][-2500:],flush=True)
+        check("v226 projects public product categories",result[0]==0 and version()=="226")
+        with (SOURCE.parent/"tests/public_product_categories.sql").open() as fixture:
+            public_categories=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if public_categories.returncode: print("Public category fixture:",public_categories.stderr[-2500:],flush=True)
+        check("Public categories preserve publication, private scope, stock and retirement",public_categories.returncode==0)
+
+        result=finish(start(migrations,227))
+        if result[0]: print("Replenishment migration diagnostic:",result[2][-2500:],flush=True)
+        check("v227 adds replenishment evidence",result[0]==0 and version()=="227")
+        result=finish(start(migrations,228))
+        if result[0]: print("Replenishment unit migration diagnostic:",result[2][-2500:],flush=True)
+        check("v228 projects the unit epoch for stale review",result[0]==0 and version()=="228")
+        result=finish(start(migrations,229))
+        if result[0]: print("Reviewed purchase migration diagnostic:",result[2][-2500:],flush=True)
+        check("v229 guards reviewed purchases against unit changes",result[0]==0 and version()=="229")
+        result=finish(start(migrations,230))
+        if result[0]: print("Purchase receipt migration diagnostic:",result[2][-2500:],flush=True)
+        check("v230 guards receipts against prior unit periods",result[0]==0 and version()=="230")
+        with (SOURCE.parent/"tests/replenishment_advice.sql").open() as fixture:
+            replenishment=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if replenishment.returncode: print("Replenishment fixture:",replenishment.stderr[-2500:],flush=True)
+        check("Replenishment respects stock, purchase and unit evidence",replenishment.returncode==0)
+
+        verify_replenishment_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+
+        result=finish(start(migrations,231))
+        if result[0]: print("Shipment unit migration diagnostic:",result[2][-2500:],flush=True)
+        check("v231 returns catalogue conflicts for outstanding shipments",result[0]==0 and version()=="231")
+        with (SOURCE.parent/"tests/shipment_unit_conflict.sql").open() as fixture:
+            shipment_unit=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if shipment_unit.returncode: print("Shipment unit fixture:",shipment_unit.stderr[-2500:],flush=True)
+        check("Shipment unit conflicts preserve stock, authorization and recovery",shipment_unit.returncode==0)
+        verify_shipment_unit_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        prior_inventory=sql("SELECT (SELECT count(*) FROM inventory.stock)||','||(SELECT count(*) FROM inventory.movements)||','||(SELECT count(*) FROM inventory.bundle_assemblies)")
+        result=finish(start(migrations,232))
+        if result[0]: print("Branch bundle migration diagnostic:",result[2][-2500:],flush=True)
+        check("v232 adds branch assembly without rewriting inventory",
+              result[0]==0 and version()=="232" and prior_inventory==
+              sql("SELECT (SELECT count(*) FROM inventory.stock)||','||(SELECT count(*) FROM inventory.movements)||','||(SELECT count(*) FROM inventory.bundle_assemblies)"))
+        with (SOURCE.parent/"tests/branch_bundle_assembly.sql").open() as fixture:
+            branch_bundle=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                 stdin=fixture,capture_output=True,text=True)
+        if branch_bundle.returncode: print("Branch bundle fixture:",branch_bundle.stderr[-2500:],flush=True)
+        check("Branch bundle assembly preserves lot provenance, location and replay",branch_bundle.returncode==0)
+        result=finish(start(migrations,233))
+        if result[0]: print("Branch preview migration diagnostic:",result[2][-2500:],flush=True)
+        check("v233 adds branch availability without rewriting stock",result[0]==0 and version()=="233")
+        with (SOURCE.parent/"tests/branch_bundle_availability.sql").open() as fixture:
+            branch_preview=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                  stdin=fixture,capture_output=True,text=True)
+        if branch_preview.returncode: print("Branch preview fixture:",branch_preview.stderr[-2500:],flush=True)
+        check("Branch bundle preview respects shared stock, location and authorization",branch_preview.returncode==0)
+        result=finish(start(migrations,234))
+        if result[0]: print("Count approval migration diagnostic:",result[2][-2500:],flush=True)
+        check("v234 installs count approval evidence",result[0]==0 and version()=="234")
+        with (SOURCE.parent/"tests/count_discrepancy_evidence.sql").open() as fixture:
+            approvals=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                             stdin=fixture,capture_output=True,text=True)
+        if approvals.returncode: print("Count approval fixture:",approvals.stderr[-2500:],flush=True)
+        check("Count approvals preserve scope, differences and historical replay",approvals.returncode==0)
+        result=finish(start(migrations,235))
+        if result[0]: print("Count history migration diagnostic:",result[2][-2500:],flush=True)
+        check("v235 installs scoped count approval history",result[0]==0 and version()=="235")
+        with (SOURCE.parent/"tests/count_approval_history.sql").open() as fixture:
+            history=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True)
+        if history.returncode: print("Count history fixture:",history.stderr[-2500:],flush=True)
+        check("Count history respects scope, shared stock and cursor pages",history.returncode==0)
+        result=finish(start(migrations,236))
+        if result[0]: print("Purchase receipt history migration diagnostic:",result[2][-2500:],flush=True)
+        check("v236 installs scoped purchase receipt history",result[0]==0 and version()=="236")
+        with (SOURCE.parent/"tests/purchase_receipt_history.sql").open() as fixture:
+            receipts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                            stdin=fixture,capture_output=True,text=True)
+        if receipts.returncode: print("Purchase receipt history fixture:",receipts.stderr[-2500:],flush=True)
+        check("Purchase receipt history respects scope, locations and cursor pages",receipts.returncode==0)
+
+
+
+
+
+        result=finish(start(migrations,237))
+        if result[0]: print("Fixed pack migration diagnostic:",result[2][-2500:],flush=True)
+        check("v237 installs fixed sale packs",result[0]==0 and version()=="237")
+        with (SOURCE.parent/"tests/fixed_sale_packs.sql").open() as fixture:
+            packs=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                         stdin=fixture,capture_output=True,text=True)
+        if packs.returncode: print("Fixed pack fixture:",packs.stderr[-2500:],flush=True)
+        check("Fixed packs preserve exact quantities, identity and authorization",packs.returncode==0)
+
+        result=finish(start(migrations,238))
+        check("v238 installs expiry-aware transfer allocation",result[0]==0 and version()=="238")
+        with (SOURCE.parent/"tests/expiry_transfer_allocation.sql").open() as fixture:
+            expiry=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if expiry.returncode: print("Expiry transfer fixture:",expiry.stderr[-2500:],flush=True)
+        check("Transfers preserve eligible and expired lot identities",expiry.returncode==0)
+
+        result=finish(start(migrations,239))
+        check("v239 installs comparable pack prices",result[0]==0 and version()=="239")
+        with (SOURCE.parent/"tests/comparable_pack_prices.sql").open() as fixture:
+            comparison=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                              stdin=fixture,capture_output=True,text=True,timeout=60)
+        if comparison.returncode: print("Comparable price fixture:",comparison.stderr[-2500:],flush=True)
+        check("Comparable prices preserve exact amounts and legacy omission",comparison.returncode==0)
+
+        result=finish(start(migrations,240))
+        check("v240 installs independent marketplace consent",result[0]==0 and version()=="240")
+        result=finish(start(migrations,241))
+        check("v241 scopes Store banners to marketplace visibility",result[0]==0 and version()=="241")
+        result=finish(start(migrations,242))
+        check("v242 installs Store next-opening projection",result[0]==0 and version()=="242")
+        result=finish(start(migrations,243))
+        check("v243 shares Store schedule evaluation with previews",result[0]==0 and version()=="243")
+        result=finish(start(migrations,244))
+        check("v244 installs scoped Store area preview",result[0]==0 and version()=="244")
+        result=finish(start(migrations,245))
+        check("v245 shares branch pickup listing with previews",result[0]==0 and version()=="245")
+        result=finish(start(migrations,246))
+        check("v246 exposes eligible campaign details",result[0]==0 and version()=="246")
+        with (SOURCE.parent/"tests/marketplace_consent.sql").open() as fixture:
+            consent=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=60)
+        if consent.returncode: print("Marketplace consent fixture:",consent.stderr[-2500:],flush=True)
+        check("Marketplace consent preserves direct access and owner boundaries",consent.returncode==0)
+
+        result=finish(start(migrations,247))
+        if result[0]: print("Banner ordering migration diagnostic:",result[2][-2500:],flush=True)
+        check("v247 installs atomic banner ordering",result[0]==0 and version()=="247")
+        with (SOURCE.parent/"tests/banner_ordering.sql").open() as fixture:
+            ordering=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                            stdin=fixture,capture_output=True,text=True,timeout=60)
+        if ordering.returncode: print("Banner ordering fixture:",ordering.stderr[-2500:],flush=True)
+        check("Banner ordering preserves content and rejects stale moves",ordering.returncode==0)
+
+        result=finish(start(migrations,248))
+        if result[0]: print("Banner scheduling migration diagnostic:",result[2][-2500:],flush=True)
+        check("v248 installs banner publication windows",result[0]==0 and version()=="248")
+        with (SOURCE.parent/"tests/banner_scheduling.sql").open() as fixture:
+            scheduling=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                               stdin=fixture,capture_output=True,text=True,timeout=60)
+        if scheduling.returncode: print("Banner scheduling fixture:",scheduling.stderr[-2500:],flush=True)
+        check("Banner scheduling respects boundaries and revisions",scheduling.returncode==0)
+
+        result=finish(start(migrations,249))
+        if result[0]: print("Banner image migration diagnostic:",result[2][-2500:],flush=True)
+        check("v249 installs controlled banner images",result[0]==0 and version()=="249")
+        with (SOURCE.parent/"tests/banner_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if images.returncode: print("Banner image fixture:",images.stderr[-2500:],flush=True)
+        check("Banner images preserve publication and rights boundaries",images.returncode==0)
+
+        result=finish(start(migrations,250))
+        if result[0]: print("Banner offers migration diagnostic:",result[2][-2500:],flush=True)
+        check("v250 installs illustrated banner pages",result[0]==0 and version()=="250")
+        with (SOURCE.parent/"tests/banner_offers.sql").open() as fixture:
+            offers=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if offers.returncode: print("Banner offers fixture:",offers.stderr[-2500:],flush=True)
+        check("Banner pages preserve eligibility and cursor",offers.returncode==0)
+
+        # Legacy overlapping custody must survive the index rollout.
+        with (SOURCE.parent/"tests/captain_assignment_setup.sql").open() as fixture:
+            legacy_assignment=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                    stdin=fixture,capture_output=True,text=True,timeout=60)
+        if legacy_assignment.returncode: print("Legacy assignment fixture:",legacy_assignment.stderr[-2500:],flush=True)
+        check("Legacy assignment fixture prepared",legacy_assignment.returncode==0)
+        sql("UPDATE fulfillment.deliveries SET stage='assigned',captain_id=98414,offer_expires_at=NULL WHERE order_id IN (9841101,9841102)")
+        result=finish(start(migrations,251))
+        if result[0]: print("Captain assignment migration diagnostic:",result[2][-2500:],flush=True)
+        check("v251 installs exclusive active Captain assignments",result[0]==0 and version()=="251" and
+              sql("SELECT indisunique FROM pg_index WHERE indexrelid='fulfillment.captain_one_active_delivery_idx'::regclass")=="t")
+        with (SOURCE.parent/"tests/captain_assignment_legacy.sql").open() as fixture:
+            legacy_fence=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                stdin=fixture,capture_output=True,text=True,timeout=60)
+        if legacy_fence.returncode: print("Legacy assignment fence:",legacy_fence.stderr[-2500:],flush=True)
+        check("Legacy custody survives and blocks new conflicting claims",legacy_fence.returncode==0)
+
+        result=finish(start(migrations,252))
+        if result[0]: print("Store section migration diagnostic:",result[2][-2500:],flush=True)
+        check("v252 extends Store appearance without rewriting publications",result[0]==0 and version()=="252")
+        with (SOURCE.parent/"tests/store_section_order.sql").open() as fixture:
+            section_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                 stdin=fixture,capture_output=True,text=True,timeout=30)
+        if section_fixture.returncode: print("Store section fixture:",section_fixture.stderr[-2500:],flush=True)
+        check("Store section ordering validates, scopes, publishes and restores",section_fixture.returncode==0)
+
+        result=finish(start(migrations,253))
+        if result[0]: print("Draft coupon migration diagnostic:",result[2][-2500:],flush=True)
+        check("v253 shares coupon evaluation without changing stored terms",result[0]==0 and version()=="253")
+        with (SOURCE.parent/"tests/draft_coupon_preview.sql").open() as fixture:
+            preview_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                                   stdin=fixture,capture_output=True,text=True,timeout=30)
+        if preview_fixture.returncode: print("Draft coupon fixture:",preview_fixture.stderr[-2500:],flush=True)
+        check("Draft coupon preview preserves ownership, eligibility, exact amounts and no writes",preview_fixture.returncode==0)
+
+        result=finish(start(migrations,254))
+        if result[0]: print("Measured price migration diagnostic:",result[2][-2500:],flush=True)
+        check("v254 shares exact measured prices with fixed pack creation",result[0]==0 and version()=="254")
+        with (SOURCE.parent/"tests/exact_measured_prices.sql").open() as fixture:
+            measured=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if measured.returncode: print("Measured price fixture:",measured.stderr[-2500:],flush=True)
+        check("Measured prices reject fractional minor units, invalid inputs and overflow",measured.returncode==0)
+
+        result=finish(start(migrations,255))
+        if result[0]: print("Order pack snapshot migration diagnostic:",result[2][-2500:],flush=True)
+        check("v255 captures typed measurements without backfilling history",result[0]==0 and version()=="255")
+        with (SOURCE.parent/"tests/order_pack_measurement_snapshots.sql").open() as fixture:
+            snapshots=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                             stdin=fixture,capture_output=True,text=True,timeout=30)
+        if snapshots.returncode: print("Order pack snapshot fixture:",snapshots.stderr[-2500:],flush=True)
+        check("Order pack snapshots preserve scope, stock and legacy identity",snapshots.returncode==0)
+
+        result=finish(start(migrations,256))
+        if result[0]: print("Public catalogue lookup migration diagnostic:",result[2][-2500:],flush=True)
+        check("v256 shares the public catalogue projection with bounded lookup",result[0]==0 and version()=="256")
+        with (SOURCE.parent/"tests/public_catalogue_lookup.sql").open() as fixture:
+            lookup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if lookup.returncode: print("Public catalogue lookup fixture:",lookup.stderr[-2500:],flush=True)
+        check("Public catalogue lookup preserves publication, scope and pagination",lookup.returncode==0)
+
+        # Apply all remaining product migrations before choosing probe versions.
+        # Otherwise a new migration can collide with the synthetic lock probe.
+        result=finish(start(migrations))
+        if result[0]: print("Current migration diagnostic:",result[2][-2500:],flush=True)
+        expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
+        check("All current product migrations applied before lock probes",
+              result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/marketplace_barcode_discovery.sql").open() as fixture:
+            barcode=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if barcode.returncode: print("Marketplace barcode fixture:",barcode.stderr[-2500:],flush=True)
+        check("Current marketplace barcode projection respects consent and withdrawal",barcode.returncode==0)
+
+        with (SOURCE.parent/"tests/marketplace_basket_comparison.sql").open() as fixture:
+            basket=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
+        check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
+
+        with (SOURCE.parent/"tests/location_revocation_bound.sql").open() as fixture:
+            bound=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if bound.returncode: print("Location bound fixture:",bound.stderr[-1600:],flush=True)
+        check("Location revocation limit fails closed without clearing a successor",bound.returncode==0)
+        with (SOURCE.parent/"tests/customer_address_pins.sql").open() as fixture:
+            pins=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                        stdin=fixture,capture_output=True,text=True,timeout=30)
+        if pins.returncode: print("Address pin fixture:",pins.stderr[-2500:],flush=True)
+        check("Customer address pins preserve ownership, revisions and changed-address safety",pins.returncode==0)
+        with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
+            performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
+        with (SOURCE.parent/"tests/operator_store_ranking.sql").open() as fixture:
+            ranking=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ranking.returncode: print("Operator store ranking fixture:",ranking.stderr[-2500:],flush=True)
+        check("Operator store ranking does not compare amounts across currencies",ranking.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

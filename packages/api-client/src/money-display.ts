@@ -47,3 +47,9 @@ export function moneyInputText(minor:number,currency:string):string|null {
   const amount=BigInt(minor),scale=10n**BigInt(digits);
   return (amount/scale).toString()+(digits?'.'+(amount%scale).toString().padStart(digits,'0'):'');
 }
+
+// Comparisons use the recorded fixed pack's exact price per kg, litre or metre.
+export function formatComparisonPrice(price:{kind:'mass'|'volume'|'length';priceMinor:number},currency:string):string {
+  const unit={mass:'كغ',volume:'لتر',length:'م'}[price.kind];
+  return `سعر المقارنة لكل ${unit} · ${formatMoney(price.priceMinor,currency)}`;
+}

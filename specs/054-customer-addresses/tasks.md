@@ -9,3 +9,18 @@
 | T05 | In Chrome, provision two real active areas, select a saved address, reselect its area, and switch to the other in both editing and checkout. | Same-area clicks preserve the street; switching area clears it and disables save/checkout. Reapplying a saved address restores a valid complete destination, and the committed snapshot remains unchanged after deletion. |
 
 In Chrome, refresh the same Store while reviewing a delivery address, then remove its selected area through the authorized Merchant settings. Verify the former address cannot be submitted in the remaining area, then restore coverage and confirm only after explicitly choosing the eligible address again.
+
+## Device location suggestion
+
+When a Customer explicitly requests a native location suggestion, compare the
+geocoder's known city with the selected service area's city. Show a warning and
+an explicit confirmation when they differ. Manual entry remains available.
+Missing city names and differing local spellings cannot establish geographic
+membership. No location is requested on opening the form.
+
+Focused city comparison tests, live and fast checks passed. The Customer
+Android export passed in 32.5 seconds. A physical Android device was connected,
+but the local preview profile was stopped with schema activation pending.
+The device diagnostic found no recent Customer missing-module errors and
+reported Captain stopped. Actual permission, geocoding and warning interaction
+remain unverified on a device. iOS runtime acceptance remains open.

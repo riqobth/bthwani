@@ -1,8 +1,9 @@
 import type {ClientContext} from '../client-context';
-import type {Session,CataloguePromotionInput,CatalogueProposal,CatalogueProposalInput,CatalogueProposalDecision,OperatorLegacyCatalogueItem,SharedCatalogueReviewInput,SharedCatalogueReviewMatch,SharedCatalogueVariant,SharedCatalogueStore,SharedCatalogueProductInput,SharedCatalogueAddVariantInput,SharedCatalogueUpdateInput,SharedCatalogueVariantUpdateInput,SharedCatalogueOfferInput,SharedCatalogueOfferReceipt} from '../contracts';
+import type {Session,CataloguePromotionInput,CatalogueProposal,CatalogueProposalInput,CatalogueProposalDecision,OperatorLegacyCatalogueItem,SharedCatalogueReviewInput,SharedCatalogueReviewMatch,SharedCatalogueVariant,SharedCatalogueStore,SharedCatalogueProductInput,SharedCatalogueAddVariantInput,SharedCatalogueUpdateInput,SharedCatalogueVariantUpdateInput,SharedCatalogueOfferInput,SharedCatalogueOfferReceipt,CatalogueImportCommand,CatalogueImportCreate,CatalogueImportJob} from '../contracts';
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,nonnegativeMinor,record,storeId,validCurrencyCode} from '../validation/primitives';
 import {normalizeGTIN} from './gtin';
+import {measuredPriceMinor} from '../measurement-price';
 
 function revision(v:unknown):v is string{return typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v)}
 function validAttributes(v:unknown){
@@ -11,7 +12,7 @@ function validAttributes(v:unknown){
 function variant(v:unknown):SharedCatalogueVariant{
  if(!record(v)||!storeId(v.productId)||!storeId(v.variantId)||typeof v.title!=='string'||!v.title||
   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!revision(v.revision)||
-  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
+  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||(v.categoryId!=null&&!storeId(v.categoryId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
  return v as SharedCatalogueVariant;
 }
 function page(v:unknown,after:number){
@@ -22,9 +23,47 @@ function page(v:unknown,after:number){
  return rows;
 }
 export function validSharedCatalogueOffer(v:SharedCatalogueOfferInput){
- return !!v&&isNonNilUuid(v.requestId)&&storeId(v.variantId)&&typeof v.unit==='string'&&v.unit.trim()===v.unit&&v.unit.length>0&&Array.from(v.unit).length<=40&&
-  nonnegativeMinor(v.priceMinor)&&validCurrencyCode(v.currency)&&
-  Number.isInteger(v.stockQty)&&v.stockQty>=0&&v.stockQty<=2147483647&&typeof v.available==='boolean';
+ if(!v||!isNonNilUuid(v.requestId)||!storeId(v.variantId)||typeof v.unit!=='string'||v.unit.trim()!==v.unit||!v.unit.length||Array.from(v.unit).length>40||
+  !nonnegativeMinor(v.priceMinor)||!validCurrencyCode(v.currency)||
+  !Number.isInteger(v.stockQty)||v.stockQty<0||v.stockQty>2147483647||typeof v.available!=='boolean')return false;
+ const m:unknown=v.measurement;
+ if(m===undefined)return true;
+ if(!record(m)||(m.kind!=='mass'&&m.kind!=='volume'&&m.kind!=='length')||
+  !Number.isSafeInteger(m.baseAmount)||Number(m.baseAmount)<=0||
+  !Number.isSafeInteger(m.availableBase)||Number(m.availableBase)<0||
+  !Number.isSafeInteger(m.rateMinor)||Number(m.rateMinor)<0)return false;
+ const size=BigInt(Number(m.baseAmount)),available=BigInt(Number(m.availableBase));
+ const suffix=m.kind==='mass'?'غ':m.kind==='volume'?'مل':'مم';
+ return v.unit===`عبوة ${size} ${suffix}`&&available===BigInt(v.stockQty)*size&&measuredPriceMinor(Number(m.rateMinor),Number(m.baseAmount))===v.priceMinor;
+}
+function importJob(value:unknown):CatalogueImportJob{
+ if(!record(value)||!isNonNilUuid(value.requestId)||!Array.isArray(value.commands)||
+  value.commands.length<1||value.commands.length>100||typeof value.closed!=='boolean'||
+  !Number.isInteger(value.next)||Number(value.next)<0||Number(value.next)>value.commands.length||
+  !(value.rejection===null||typeof value.rejection==='number'&&[400,404,409].includes(value.rejection))||
+  value.rejection!==null&&Number(value.next)===value.commands.length)throw new ServiceError(503);
+ const ids=new Set<string>(),variants=new Set<number>(),items=new Set<number>();
+ for(const c of value.commands){
+  if(!record(c)||typeof c.title!=='string'||!c.title||Array.from(c.title).length>245||/[\p{Cc}]/u.test(c.title)||
+   !record(c.input)||!validSharedCatalogueOffer(c.input as SharedCatalogueOfferInput)||c.input.measurement!==undefined)throw new ServiceError(503);
+  if(c.update!==undefined){
+   if(!record(c.update)||!storeId(c.update.itemId)||typeof c.update.title!=='string'||!c.update.title||
+    Array.from(c.update.title).length>245||/[\p{Cc}]/u.test(c.update.title)||!revision(c.update.revision)||items.has(c.update.itemId))
+    throw new ServiceError(503);
+   items.add(c.update.itemId);
+  }
+  const input=c.input as SharedCatalogueOfferInput;
+  if(ids.has(input.requestId)||variants.has(input.variantId))throw new ServiceError(503);
+  ids.add(input.requestId);variants.add(input.variantId);
+ }
+ return value as CatalogueImportJob;
+}
+function sameImportCommand(a:CatalogueImportCommand,b:CatalogueImportCommand){
+ const x=a.input,y=b.input;
+ const u=a.update,v=b.update;
+ return (!u&&!v||!!u&&!!v&&u.itemId===v.itemId&&u.title===v.title&&u.revision===v.revision)&&
+  a.title===b.title&&x.requestId===y.requestId&&x.variantId===y.variantId&&x.unit===y.unit&&
+  x.priceMinor===y.priceMinor&&x.currency===y.currency&&x.stockQty===y.stockQty&&x.available===y.available;
 }
 export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:ClientContext){
  const check=(q:string,after:number)=>{if(q.trim()!==q||Array.from(q).length>120||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400)};
@@ -166,6 +205,46 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const r=await api.PUT('/operator/catalogue/variants/{id}',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=variant(r.data);if(row.variantId!==id)throw new ServiceError(503);return row;
+  }),
+  previewStoreCatalogueWorkbook:(s:Session,id:number,data:string,sheet='')=>bounded(async signal=>{
+   if(!storeId(id)||data.length<1||data.length>1398104||sheet.length>31)throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/catalogue-import/workbook',{signal,headers:writeHeaders(s),params:{path:{id}},body:{data,sheet}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const p=r.data;
+   if(!p||!Array.isArray(p.sheets)||!p.sheets.length||p.sheets.length>20||
+    p.sheets.some(n=>typeof n!=='string'||!n||n.length>31)||new Set(p.sheets).size!==p.sheets.length||
+    typeof p.sheet!=='string'||p.sheet!==''&&!p.sheets.includes(p.sheet)||
+    sheet!==''&&p.sheet!==sheet||!Array.isArray(p.rows)||p.rows.length>101||
+    p.rows.some(row=>!Array.isArray(row)||row.length>32||row.some(c=>typeof c!=='string'||Array.from(c).length>512))||
+    (p.sheet===''?p.rows.length!==0:p.rows.length<2))throw new ServiceError(503);
+   return p;
+  }),
+  getStoreCatalogueImport:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/catalogue-import',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data)||r.data.length>1)throw new ServiceError(503);
+   const jobs=r.data.map(importJob);if(jobs.some(j=>j.closed))throw new ServiceError(503);return jobs[0]??null;
+  }),
+  createStoreCatalogueImport:(s:Session,id:number,body:CatalogueImportCreate)=>bounded(async signal=>{
+   if(!storeId(id)||!isNonNilUuid(body.requestId)||!body.commands.length||body.commands.length>100||
+    body.commands.some(c=>!validSharedCatalogueOffer(c.input)||'measurement' in c.input))throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/catalogue-import',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const job=importJob(r.data);
+   if(job.requestId!==body.requestId||job.commands.length!==body.commands.length||
+    !job.commands.every((c,i)=>sameImportCommand(c,body.commands[i]!)))throw new ServiceError(503);
+   return job;
+  }),
+  stepStoreCatalogueImport:(s:Session,id:number,requestId:string,index:number,close=false)=>bounded(async signal=>{
+   if(!storeId(id)||!isNonNilUuid(requestId)||!Number.isInteger(index)||index<0||index>100)throw new ServiceError(400);
+   const options={signal,headers:writeHeaders(s),params:{path:{id}},body:{requestId,index}};
+   const r=close?await api.POST('/stores/{id}/catalogue-import/close',options):
+    await api.POST('/stores/{id}/catalogue-import/advance',options);
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const job=importJob(r.data);
+   if(job.requestId!==requestId||close&&!job.closed||!close&&(job.closed||job.next<index))throw new ServiceError(503);
+   return job;
   }),
   createStoreSharedCatalogueOffer:(s:Session,id:number,body:SharedCatalogueOfferInput)=>bounded(async signal=>{
    if(!storeId(id)||!validSharedCatalogueOffer(body))throw new ServiceError(400);

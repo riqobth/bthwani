@@ -48,7 +48,7 @@ async function verify() {
       await openMerchantSettings(page,'التوصيل والمناطق',storeName);
       const panel = page.getByTestId('service-areas-settings');
       await panel.waitFor();
-      await panel.getByRole('button', { name: areaLabel, exact: true }).click();
+      await panel.getByTestId('service-area-choices').getByRole('button', { name: areaLabel, exact: true }).click();
       const saveReq = page.waitForResponse(r => new URL(r.url()).pathname === `/stores/${storeId}/availability` && r.request().method() === 'PUT');
       await panel.getByRole('button', { name: 'حفظ مناطق التوصيل', exact: true }).click();
       const saveResp = await saveReq;
@@ -77,7 +77,7 @@ async function verify() {
       await page.unroute(url + '/public/service-areas');
       await coverage.checkpoint(page);await page.reload();
       await openMerchantSettings(page,'التوصيل والمناطق',storeName);
-      await panel.getByRole('button',{name:areaLabel,exact:true}).click();
+      await panel.getByTestId('service-area-choices').getByRole('button',{name:areaLabel,exact:true}).click();
       const restoreResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
       await saveAreas.click();
       assert.equal((await restoreResponse).status(),200);
@@ -391,7 +391,7 @@ async function verify() {
     await other.getByRole('button',{name:'تغيير المتجر',exact:true})
       .filter({hasText:renamed}).and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
     assert.equal(await other.getByTestId('merchant-header-menu').count(),1,'account menu must survive Store hydration');
-    const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/self-service/logout/browser'&&r.status()===200);
+    const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/me/logout'&&r.status()===204);
     await Promise.all([logoutFlow,other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click()]);
     await other.getByLabel('البريد الإلكتروني').waitFor();
     await page.bringToFront();

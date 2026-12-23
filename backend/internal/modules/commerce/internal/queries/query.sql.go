@@ -80,12 +80,12 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 }
 
 const createOrder = `-- name: CreateOrder :one
-SELECT commerce.create_order_with_tender($1::uuid, $2::bigint,
+SELECT commerce.create_order_with_saved_address($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
  $6::text, $7::bigint,
  $8::text, $9::text,
  $10::text,$11::uuid,$12::bigint,
- $13::text, $14::text)::bigint AS order_id
+ $13::text, $14::text, $15::boolean,$16::double precision,$17::double precision,$18::bigint)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
@@ -103,6 +103,10 @@ type CreateOrderParams struct {
 	PickupRevision  pgtype.Int8
 	CouponCode      pgtype.Text
 	Tender          string
+	RiskConfirmed   bool
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+	SavedAddressID  pgtype.Int8
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -121,10 +125,25 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.PickupRevision,
 		arg.CouponCode,
 		arg.Tender,
+		arg.RiskConfirmed,
+		arg.Latitude,
+		arg.Longitude,
+		arg.SavedAddressID,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)
 	return order_id, err
+}
+
+const customerOrderQualification = `-- name: CustomerOrderQualification :one
+SELECT commerce.customer_order_qualification($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) CustomerOrderQualification(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerOrderQualification, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
@@ -216,9 +235,9 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 const operatorOrderItems = `-- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
-  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
-  ORDER BY i.item_id)
- FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor) ||
+  CASE WHEN i.pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',i.pack_measurement) END ORDER BY i.item_id)
+ FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor, pack_measurement FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
 ),'[]'::jsonb)::jsonb AS items
 FROM commerce.operator_order_monitor o WHERE o.id=$1::bigint
 `
@@ -341,7 +360,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
@@ -349,7 +368,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -385,6 +404,8 @@ type ReadCustomerOrdersRow struct {
 	RecipientName           pgtype.Text
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
+	DeliveryLatitude        pgtype.Float8
+	DeliveryLongitude       pgtype.Float8
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
@@ -424,6 +445,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.RecipientName,
 			&i.DeliverySource,
 			&i.PickupLocation,
+			&i.DeliveryLatitude,
+			&i.DeliveryLongitude,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
@@ -527,7 +550,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
@@ -802,6 +825,33 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 	var activity []byte
 	err := row.Scan(&activity)
 	return activity, err
+}
+
+const storeOrderSummary = `-- name: StoreOrderSummary :one
+SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
+ 'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
+FROM merchants.owner_availability a
+CROSS JOIN LATERAL (
+ SELECT count(*) FILTER (WHERE status='pending') AS pending,
+        count(*) FILTER (WHERE status='accepted') AS accepted,
+        count(*) FILTER (WHERE status='ready') AS ready
+ FROM commerce.store_orders o
+ WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
+  AND o.status IN ('pending','accepted','ready')
+) counts
+WHERE a.provider_subject=$1::uuid AND a.store_id=$2::bigint
+`
+
+type StoreOrderSummaryParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+func (q *Queries) StoreOrderSummary(ctx context.Context, arg StoreOrderSummaryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOrderSummary, arg.ProviderSubject, arg.StoreID)
+	var summary []byte
+	err := row.Scan(&summary)
+	return summary, err
 }
 
 const storePerformance = `-- name: StorePerformance :one

@@ -13,9 +13,8 @@ SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigi
  sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
  sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
 
--- name: ListPublicStoreItems :many
-SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty
-FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
+-- name: PublicCentralCatalogue :one
+SELECT catalog.public_central_catalogue(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;
 
 -- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
@@ -68,6 +67,12 @@ SELECT catalog.update_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::
 SELECT catalog.create_shared_catalogue_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
  sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean)::jsonb AS result;
+
+-- name: CreateMeasuredSharedOffer :one
+SELECT catalog.create_measured_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(unit)::text,sqlc.arg(price)::bigint,
+ sqlc.arg(currency)::text,sqlc.arg(quantity)::integer,sqlc.arg(available)::boolean,sqlc.arg(kind)::text,
+ sqlc.arg(base_amount)::bigint,sqlc.arg(available_base)::bigint,sqlc.arg(rate_minor)::bigint)::jsonb AS result;
 
 -- name: UpdateSharedVariant :one
 SELECT catalog.update_shared_variant(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint,
@@ -134,3 +139,32 @@ SELECT catalog.set_bundle_publication(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 
 -- name: PublicBundleRecipes :one
 SELECT catalog.public_bundle_recipes(sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: CatalogueImportJob :one
+SELECT catalog.offer_import_job(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(action)::text,
+ sqlc.narg(request_key)::uuid,sqlc.narg(commands)::jsonb,sqlc.narg(expected)::integer)::jsonb AS result;
+
+-- name: ProductCategoryPage :one
+SELECT catalog.product_category_page(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: ManageProductCategory :one
+SELECT catalog.manage_product_category(sqlc.arg(subject)::uuid,sqlc.arg(action)::text,sqlc.arg(target)::bigint,
+ sqlc.narg(request_key)::uuid,sqlc.narg(expected)::bigint,sqlc.arg(payload)::jsonb)::jsonb AS result;
+
+-- name: AssignProductCategory :one
+SELECT catalog.assign_product_category(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(category)::bigint)::jsonb AS result;
+
+-- name: SuggestProductCategories :one
+SELECT catalog.suggest_product_categories(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(titles)::jsonb)::jsonb AS result;
+
+-- name: PublicCatalogueLookup :one
+SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS catalogue;
+
+-- name: MarketplaceBarcodeOffers :one
+SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
+
+-- name: MarketplaceBasketComparison :one
+SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
+ sqlc.arg(after_store)::bigint)::jsonb AS comparison;

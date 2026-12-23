@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
 import type { CatalogItem,UpdateCatalogItemInput,Offer } from '../contracts';
-import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
+import { record,storeId,nonnegativeMinor,trimmedText,optionalTrimmedText,isNonNilUuid } from './primitives';
 
 export function parseOffer(value:unknown):Offer{
  if(!record(value)||!storeId(value.id)||!storeId(value.storeId)||
@@ -8,8 +8,27 @@ export function parseOffer(value:unknown):Offer{
   !storeId(value.stockQty)||value.stockQty>2147483647)throw new ServiceError(503);
  const base={id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,stockQty:value.stockQty};
- if(Object.keys(value).length===7)return base;
- if(Object.keys(value).length!==9||typeof value.centralStockQty!=='number'||!Number.isInteger(value.centralStockQty)||
+ const hasComparison=Object.hasOwn(value,'comparisonPrice');
+ let comparisonPrice:Offer['comparisonPrice'];
+ if(hasComparison){
+  const c=value.comparisonPrice;
+  if(!record(c)||Object.keys(c).length!==2||typeof c.kind!=='string'||!['mass','volume','length'].includes(c.kind)||
+   !nonnegativeMinor(c.priceMinor))throw new ServiceError(503);
+  comparisonPrice={kind:c.kind as 'mass'|'volume'|'length',priceMinor:c.priceMinor};
+ }
+ const hasCategory=Object.hasOwn(value,'category');
+ let category:Offer['category'];
+ if(hasCategory){
+  const c=value.category;
+  if(!record(c)||Object.keys(c).length!==4||!storeId(c.id)||!Array.isArray(c.aliases)||c.aliases.length>8)
+   throw new ServiceError(503);
+  const aliases=c.aliases.map(alias=>trimmedText(alias,80,503));
+  if(aliases.some(alias=>Array.from(alias).length<3))throw new ServiceError(503);
+  category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases};
+ }
+ const offer={...base,...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
+ if(Object.keys(value).length===7+Number(hasCategory)+Number(hasComparison))return offer;
+ if(Object.keys(value).length!==9+Number(hasCategory)+Number(hasComparison)||typeof value.centralStockQty!=='number'||!Number.isInteger(value.centralStockQty)||
   value.centralStockQty<0||value.centralStockQty>value.stockQty||!Array.isArray(value.pickupStock)||value.pickupStock.length>30)throw new ServiceError(503);
  const maximum=value.stockQty;
  const ids=new Set<string>();
@@ -20,7 +39,7 @@ export function parseOffer(value:unknown):Offer{
   return {branchId:row.branchId,stockQty:row.stockQty};
  });
  if(Math.max(value.centralStockQty,...pickupStock.map(b=>b.stockQty))!==value.stockQty)throw new ServiceError(503);
- return {...base,centralStockQty:value.centralStockQty,pickupStock};
+ return {...offer,centralStockQty:value.centralStockQty,pickupStock};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9+Number(Object.hasOwn(value,'stockAttention'))+Number(Object.hasOwn(value,'sharedVariantId'))||

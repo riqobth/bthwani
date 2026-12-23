@@ -33,7 +33,7 @@ func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	w.Header().Add("Vary", "X-BTHWANI-Order-Payment")
-	writeOrderPage(w, rows)
+	writeOrderPage(w, rows, r)
 }
 
 func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListStoreOrderPageParams) {
@@ -43,7 +43,7 @@ func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id 
 	}
 	filter := string(params.State)
 	before, ok := parseOrderPage(r, params.Before)
-	if !ok || (!standardOrderPageFilter(filter) && filter != "follow_up") || !httpapi.ValidSafeID(id) {
+	if !ok || (!standardOrderPageFilter(filter) && filter != "follow_up" && filter != "pending") || !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -64,7 +64,7 @@ func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 503)
 		return
 	}
-	writeOrderPage(w, rows)
+	writeOrderPage(w, rows, r)
 }
 
 func (a Commerce) GetStoreOrder(w http.ResponseWriter, r *http.Request, id, orderID int64) {
@@ -83,7 +83,7 @@ func (a Commerce) GetStoreOrder(w http.ResponseWriter, r *http.Request, id, orde
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	default:
-		httpapi.WriteJSON(w, 200, out)
+		writePackOrderJSON(w, out, r)
 	}
 }
 
@@ -107,11 +107,11 @@ func parseOrderPage(r *http.Request, cutoff *int64) (pgtype.Int8, bool) {
 	return pgtype.Int8{Int64: n, Valid: true}, true
 }
 
-func writeOrderPage(w http.ResponseWriter, rows []httpapi.Order) {
+func writeOrderPage(w http.ResponseWriter, rows []httpapi.Order, requests ...*http.Request) {
 	slices.Reverse(rows)
 	more := len(rows) > orderPageSize
 	if more {
 		rows = rows[:orderPageSize]
 	}
-	httpapi.WriteJSON(w, 200, httpapi.OrderPage{Items: rows, More: more})
+	writePackOrderJSON(w, httpapi.OrderPage{Items: rows, More: more}, requests...)
 }

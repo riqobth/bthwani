@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/catalogue/categories/{{categoryId}}"
+method: PUT
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"revision":"{{categoryRevision}}","nameAr":"مخبوزات","nameEn":"Bakery","aliases":["خبز"],"active":false}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response contract", () => { pm.expect(pm.response.json().active).to.eql(false); });
+    language: text/javascript
+order: 1007

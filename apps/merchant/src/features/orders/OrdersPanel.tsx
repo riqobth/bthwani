@@ -1,4 +1,6 @@
+import {orderPackLabel} from '@bthwani/experience';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {InspectedRefundReadback} from './InspectedRefundReadback';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
@@ -51,7 +53,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
- const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [priority,setPriority]=useState(true);
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
@@ -123,13 +125,14 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        </>}
       </Stack>:null}
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
+      <InspectedRefundReadback client={client} session={session} order={order}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
-        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
+        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
        </Body>
       ))}
       {['pending','accepted','ready'].includes(order.status)?
-       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders}/>:null}
+       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (

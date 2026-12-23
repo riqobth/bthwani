@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
+import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod, type Session, type productClient } from '@bthwani/api-client';
+import {StoreSchedulePreview} from './StoreSchedulePreview';
+import {StoreAreaPreview} from './StoreAreaPreview';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -16,6 +18,9 @@ function Visible({active,children}:{active:boolean;children:ReactNode}){
   importantForAccessibility={active?'auto':'no-hide-descendants'}>{children}</View>;
 }
 type Props = {
+ client:ReturnType<typeof productClient>|null;
+ session:Session|null;
+ storeId:number;
  section:AvailabilitySection;
  availability: StoreAvailability;
  activeServiceAreas: ActiveServiceArea[] | null;
@@ -24,7 +29,7 @@ type Props = {
  onSave: (input: SetStoreAvailabilityInput) => void;
 };
 
-export function AvailabilityPanel({ section, availability, activeServiceAreas, busy, onRetryAreas, onSave }: Props) {
+export function AvailabilityPanel({ client,session,storeId,section, availability, activeServiceAreas, busy, onRetryAreas, onSave }: Props) {
  const nextPeriodKey = useRef(0);
  const [reason, setReason] = useState(availability.pauseReason);
  const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
@@ -441,6 +446,9 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
      حفظ تواريخ الإغلاق
     </Button>
    </Stack>
+   {client&&session?<StoreSchedulePreview client={client} session={session} storeId={storeId}
+    revision={availability.revision} scheduleEnabled={scheduleEnabled} weeklyHours={configuredHours}
+    closedDates={closedDates} valid={!busy&&hoursValid&&isValidScheduleClosureDates(closedDates)}/>:null}
    </Stack></Visible>
    <Visible active={section==='delivery'}>
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="service-areas-settings">
@@ -460,7 +468,7 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
     ) : !activeServiceAreas.length ? (
      <Body color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
     ) : (
-     <Row gap="sm" flexWrap="wrap">
+     <Row gap="sm" flexWrap="wrap" testID="service-area-choices">
       {activeServiceAreas.map(area => {
        const selected = selectedAreaIds.includes(area.serviceAreaId);
        return (
@@ -491,6 +499,8 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
     >
      حفظ مناطق التوصيل
     </Button>
+    {client&&session&&activeServiceAreas?<StoreAreaPreview client={client} session={session} storeId={storeId}
+     revision={availability.revision} areas={activeServiceAreas} selected={sortedSelectedAreaIds}/>:null}
    </Stack>
    </Visible>
   </Card>

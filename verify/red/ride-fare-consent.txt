@@ -1,0 +1,6 @@
+FAIL  ride-fare-consent. A planted defect made the check fail: unquoted ride accepted (exit 1)
+Seeded defect in a disposable copy of migration 00203: replaced the current
+fare approval guard with `IF false THEN`.
+Command: python3 -B tools/locked-migrate/verify.py
+Result: exit 1. PostgreSQL fixture failed with `unquoted ride accepted`.
+The disposable database and anonymous volumes were removed after the run.

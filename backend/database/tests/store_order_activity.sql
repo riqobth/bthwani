@@ -28,6 +28,12 @@ BEGIN
  ASSERT commerce.store_order_activity(owner_id,other_store) IS NULL;
  ASSERT commerce.store_order_activity('89993000-0000-4000-8000-000000000001',target) IS NULL;
  ASSERT commerce.store_order_activity(other_id,other_store)->'counts'->>'ready'='1';
+ IF current_setting('bthwani.test_pending_orders',true)='on' THEN
+   ASSERT commerce.store_order_page_ids(owner_id,target,'pending',NULL)=ARRAY[899910001]::bigint[];
+   ASSERT commerce.store_order_page_ids(owner_id,target,'pending',899910001)='{}'::bigint[];
+   ASSERT commerce.store_order_page_ids(other_id,target,'pending',NULL)='{}'::bigint[];
+   ASSERT commerce.store_order_page_ids(owner_id,other_store,'pending',NULL)='{}'::bigint[];
+ END IF;
 END;
 $$;
 ROLLBACK;

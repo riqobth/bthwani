@@ -26,7 +26,7 @@ export function fulfillmentOperations(context: ClientContext) {
       bounded(async (signal) => {
         const r = await api.GET("/orders/deliveries", {
           signal,
-          headers: writeHeaders(s),
+          headers: {...writeHeaders(s),"X-BTHWANI-Delivery-Pin":"v1"},
           params: { query: { includeDeliverySource: true, includePickupLocation: true } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);

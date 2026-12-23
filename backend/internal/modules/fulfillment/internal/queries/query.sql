@@ -6,7 +6,8 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
-       targeted
+       targeted, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
 
@@ -173,3 +174,22 @@ SELECT fulfillment.reoffer_automatic(
     sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
     sqlc.arg(expected)::bigint
 )::bigint AS revision;
+
+-- name: RecordDeliveryArrival :one
+SELECT fulfillment.record_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(challenge)::uuid,
+ sqlc.arg(latitude)::double precision,sqlc.arg(longitude)::double precision)::jsonb AS result;
+
+-- name: ReadDeliveryArrival :one
+SELECT fulfillment.read_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(actor)::text)::jsonb AS result;
+
+-- name: AcknowledgeDeliveryArrival :one
+SELECT fulfillment.acknowledge_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ResolveDeliveryArrival :one
+SELECT fulfillment.resolve_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(explanation)::text)::jsonb AS result;
+
+-- name: ListDeliveryArrivalEscalations :one
+SELECT fulfillment.arrival_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: BeginDeliveryArrival :one
+SELECT fulfillment.begin_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

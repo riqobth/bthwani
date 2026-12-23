@@ -123,7 +123,7 @@ func (a *Notifications) deliverBatch(ctx context.Context, f *FCM) {
 			defer wg.Done()
 			defer func() { <-slots }()
 			sendCtx, stop := context.WithTimeout(ctx, 12*time.Second)
-			outcome := f.send(sendCtx, job.Token)
+			outcome := a.dispatchAndroid(sendCtx, f, job, lease)
 			stop()
 			finishCtx, finishStop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer finishStop()
@@ -146,4 +146,16 @@ func (a *Notifications) deliverBatch(ctx context.Context, f *FCM) {
 		slog.Warn("push delivery incomplete", "accepted", sent.Load(), "invalid", invalid.Load(),
 			"retry", retry.Load(), "finish_failed", finishFailed.Load())
 	}
+}
+
+// Recheck the lease, token and current recipient before disclosing the token
+// to the provider. The provider may still accept a request after revocation.
+func (a *Notifications) dispatchAndroid(ctx context.Context, f *FCM, job queries.ClaimAndroidRow, lease pgtype.UUID) string {
+	authorized, err := a.queries.AuthorizeAndroid(ctx, queries.AuthorizeAndroidParams{
+		Job: job.JobID, Lease: lease, Token: job.Token,
+	})
+	if err != nil || !authorized {
+		return "retry"
+	}
+	return f.send(ctx, job.Token)
 }

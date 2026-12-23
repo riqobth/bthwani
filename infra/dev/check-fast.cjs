@@ -14,6 +14,7 @@ const LINTABLE_EXT = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|css)$/i;
 const LINT_EXCLUDED = [
   /^(?:.*\/)?(?:dist|coverage)\//,
   /^packages\/api-client\/src\/generated\//,
+  /^backend\/contracts\/http\/openapi\.json$/,
   /^pnpm-lock\.yaml$/,
   /^infra\/dev\/migrations\.sha256$/,
 ];
@@ -120,10 +121,16 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
   if (!packageDeps?.length) return ['./...'];
   const changedDirs = new Set();
   for (const file of backendGoFiles) {
-    if (!file.endsWith('.go')) {
-      return ['./...'];
+    if (file.endsWith('.go')) {
+      changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
+      continue;
     }
-    changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
+    const moduleSqlMatch = file.match(/^backend\/(internal\/modules\/[^/]+)\/internal\/queries\/[^/]+\.sql$/);
+    if (moduleSqlMatch) {
+      changedDirs.add(`${moduleSqlMatch[1]}/internal/queries`);
+      continue;
+    }
+    return ['./...'];
   }
   const directImports = new Set(
     packageDeps
@@ -182,8 +189,23 @@ function planChecks(files, options = {}) {
     ];
   }
 
+  const moduleSqlFile = (file) =>
+    /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file);
+  const dbMigrationFile = (file) =>
+    /^backend\/database\/migrations\/[^/]+\.sql$/.test(file);
+  const dbTestFile = (file) =>
+    /^backend\/database\/(?:tests|benchmarks)\//.test(file) ||
+    file === 'infra/dev/delivery-demo.sql';
+  const liveMetaFile = (file) =>
+    file === 'backend/.air.toml' ||
+    file === 'backend/sqlc.yaml' ||
+    file === 'infra/dev/migrations.sha256' ||
+    file === 'infra/dev/client-tests.json';
+  const lockedMigrateFile = (file) =>
+    /^tools\/locked-migrate\//.test(file);
   const docsFile = (file) =>
-    /^(?:docs|tools)\//.test(file) ||
+    /^docs\//.test(file) ||
+    (/^tools\//.test(file) && !lockedMigrateFile(file)) ||
     /^specs\/.+\.md$/.test(file) ||
     file === 'README.md' ||
     file === 'AGENTS.md' ||
@@ -213,14 +235,19 @@ function planChecks(files, options = {}) {
     file === 'backend/contracts/http/openapi.json';
   const backendGoFile = (file) =>
     /^backend\/.*\.go$/.test(file) ||
+    moduleSqlFile(file) ||
     file === 'backend/go.mod' ||
     file === 'backend/go.sum' ||
-    /^backend\/database\/(?:queries|migrations)\//.test(file) ||
+    /^backend\/database\/queries\//.test(file) ||
     file === 'backend/contracts/http/openapi.json';
 
   const unknownChanged = files.some(
     (file) =>
       !docsFile(file) &&
+      !lockedMigrateFile(file) &&
+      !dbMigrationFile(file) &&
+      !dbTestFile(file) &&
+      !liveMetaFile(file) &&
       !gatewayFile(file) &&
       !devPythonFile(file) &&
       !workspaceFile(file) &&
@@ -282,6 +309,27 @@ function planChecks(files, options = {}) {
       id: 'ci-coverage-test', label: 'CI coverage provenance tests', cmd: 'python3',
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_ci_coverage_origin.py'],
     });
+  }
+  if (files.some(file => dbMigrationFile(file) || file === 'infra/dev/migrations.sha256')) {
+    steps.push({
+      id: 'schema-manifest',
+      label: 'Schema manifest check',
+      cmd: 'python3',
+      args: ['-B', '-c', "import sys; sys.path.insert(0,'infra/dev'); from build import check_schema; from pathlib import Path; check_schema(Path('backend'), Path('infra/dev/migrations.sha256'))"],
+    });
+  }
+  if (files.some(lockedMigrateFile)) {
+    const existingMigratePy = files.filter(
+      file => lockedMigrateFile(file) && file.endsWith('.py') && (!existingFiles || existingFiles.has(file)),
+    );
+    if (existingMigratePy.length) {
+      steps.push({
+        id: 'locked-migrate-syntax',
+        label: 'Locked-migrate Python syntax check',
+        cmd: 'python3',
+        args: ['-B', '-m', 'py_compile', ...existingMigratePy],
+      });
+    }
   }
   if (files.some(fastSelfFile)) {
     steps.push({
@@ -436,7 +484,10 @@ async function main(argv = process.argv.slice(2)) {
   const needsGoDeps =
     !opts.lintOnly &&
     !opts.typecheckOnly &&
-    files.some(file => /^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go'));
+    files.some(file =>
+      (/^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go')) ||
+      /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file),
+    );
   const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
   const steps = planChecks(files, {
     ...opts,
@@ -444,6 +495,10 @@ async function main(argv = process.argv.slice(2)) {
     existingFiles,
     goPackageDeps,
   });
+
+  if (files.some(file => /^backend\/database\/(?:migrations|tests)\//.test(file) || /^tools\/locked-migrate\//.test(file))) {
+    console.log('NOTE Full isolated migration qualification (python3 -B tools/locked-migrate/verify.py) is run at qualification/PR time, not by check:live.');
+  }
 
   if (!steps.length) {
     console.log('check:fast: no affected checks for current changes');

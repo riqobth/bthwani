@@ -20,3 +20,13 @@ Android preview inspection found and corrected wrapping in the Customer bottom n
 - [ ] Hosted acceptance and applicable exact-candidate reviews; native/production acceptance remains separate.
 
 Consistency: the isolation requirement maps to `apps/{merchant,captain}/src/app/_layout.tsx`, the existing Customer/Operator preview boundaries, `tests/journeys/application-appearance/embedded-browser.cjs`, and the shared appearance-preview tests. No live route, API or data owner is replaced. The embedded fixture proved four role interactions and zero writes; the focused live regression pack proved 108 checks.
+
+## Optional Store section ordering
+- [x] Extend the appearance contract and forward migration with a bounded permutation, preserving legacy values and existing color policy.
+- [x] Add accessible ordering controls to Merchant and Operator, with isolated draft and published previews.
+- [x] Render published ordering in the shared Customer Store experience and reuse campaign and bundle surfaces in synthetic previews.
+- [x] Verify authorization, revisions, publication, restoration, legacy color values and real published section ordering.
+- [x] Exercise Merchant preview interaction and Operator unsaved-draft gating in Chrome.
+- [ ] Native device acceptance and independent exact-candidate review remain outstanding.
+
+The isolated migration qualification passed 558 checks. The focused Chrome qualification passed 25 checks. The live source check and affected Web builds passed.

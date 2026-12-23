@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores/{{storeId}}/items?includePickupStock=true&q={{uncategorizedId}}"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("unclassified offer remains visible", () => {
+        const item=pm.response.json().find(x=>x.id===Number(pm.variables.get("uncategorizedId")));
+        pm.expect(item).to.be.an("object");
+        pm.expect(item).not.to.have.property("category");
+      });
+    language: text/javascript
+order: 1003

@@ -11,3 +11,12 @@ export function streetSuggestion(address: {
   return code>=32&&(code<127||code>159);
  })?result:null;
 }
+
+// Geocoders may omit the city. Compare only known names and leave the
+// selected service area authoritative when names differ or are unavailable.
+export function locationCityMismatch(expected:string|undefined,actual:string|null|undefined):boolean{
+ const normalize=(value:string|null|undefined)=>(value??'').normalize('NFKC')
+  .toLowerCase().replace(/[\p{M}\sـ]/gu,'');
+ const selected=normalize(expected),located=normalize(actual);
+ return !!selected&&!!located&&selected!==located;
+}

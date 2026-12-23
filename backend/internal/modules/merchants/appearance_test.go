@@ -15,6 +15,10 @@ func TestAppearanceDecode(t *testing.T) {
 		valid bool
 	}{
 		{`{"revision":"0","command":"save","value":{"template":"featured","accent":"#2455E6"}}`, true},
+		{`{"revision":"0","command":"save","value":{"template":"featured","accent":"#2455E6","sections":["bundles","campaigns"]}}`, true},
+		{`{"revision":"0","command":"save","value":{"template":"featured","accent":"#2455E6","sections":["bundles","bundles"]}}`, false},
+		{`{"revision":"0","command":"save","value":{"template":"featured","accent":"#2455E6","sections":null}}`, false},
+
 		{`{"revision":"3","command":"submit"}`, true},
 		{`{"revision":"4","command":"restore","restoreRevision":"2"}`, true},
 		{`{"revision":"01","command":"submit"}`, false},

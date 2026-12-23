@@ -7,7 +7,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 async function run(){
  const fixture=process.argv[2]==='--fixture';
- const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,email,password,storeName,storeId,stockItemId,lowItemId,emptyItemId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
@@ -27,6 +27,29 @@ async function run(){
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
+  const current=page.getByTestId('merchant-current-orders');
+  await current.getByText('بانتظار القبول',{exact:true}).waitFor();
+  const summaryRoute=u=>/^\/stores\/\d+\/orders\/summary$/.test(u.pathname);
+  const fail=r=>r.fulfill({status:503,json:{error:'unavailable'}});
+  await page.route(summaryRoute,fail);
+  await current.getByRole('button',{name:'تحديث أعداد الطلبات',exact:true}).click();
+  await current.getByText('تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.',{exact:true}).waitFor();
+  await page.unroute(summaryRoute,fail);
+  const summaryRead=page.waitForResponse(r=>summaryRoute(new URL(r.url()))&&r.status()===200);
+  await current.getByRole('button',{name:'تحديث أعداد الطلبات',exact:true}).click();
+  const summary=await (await summaryRead).json();
+  if(storeId)assert.equal(summary.storeId,storeId);
+  await current.getByText('بانتظار القبول',{exact:true}).waitFor();
+  if(summary.pending>0){
+   const pendingRead=page.waitForResponse(r=>/^\/stores\/\d+\/orders\/page$/.test(new URL(r.url()).pathname)&&new URL(r.url()).searchParams.get('state')==='pending');
+   await current.getByRole('button',{name:'عرض الطلبات بانتظار القبول',exact:true}).click();
+   const pendingResponse=await pendingRead;
+   assert.equal(pendingResponse.status(),200);
+   const pending=await pendingResponse.json();
+   assert.ok(pending.items.length>0&&pending.items.every(order=>order.status==='pending'&&order.storeId===summary.storeId));
+   await page.getByRole('button',{name:'بانتظار القبول',exact:true}).waitFor();
+   await openMerchantSection(page,'نظرة عامة',storeName);
+  }
   const response=await first;
   assert.equal(response.status(),200);
   const performance=await response.json();
@@ -36,6 +59,7 @@ async function run(){
   assert.equal(performance.storeId,requestedId);
   assert.equal(performance.days,7);
   assert.equal(Date.parse(performance.until)-Date.parse(performance.from),604800000);
+  await page.getByText(/النهاية غير مشمولة، بتوقيت عدن/).waitFor();
   assert.ok(Array.isArray(performance.completedSales)&&Array.isArray(performance.topItems));
   const total=Object.values(performance.counts).reduce((a,b)=>a+b,0);
   await page.getByText(`إجمالي الطلبات ${total}`,{exact:true}).waitFor();
@@ -48,6 +72,7 @@ async function run(){
   assert.equal(performance30.storeId,requestedId);
   assert.equal(performance30.days,30);
   assert.equal(Date.parse(performance30.until)-Date.parse(performance30.from),2592000000);
+  await page.getByText(/النهاية غير مشمولة، بتوقيت عدن/).waitFor();
   const total30=Object.values(performance30.counts).reduce((a,b)=>a+b,0);
   await page.getByText(`إجمالي الطلبات ${total30}`,{exact:true}).waitFor();
   assert.equal(await period30.getAttribute('aria-pressed'),'true');
@@ -58,6 +83,41 @@ async function run(){
   assert.equal((await refreshed.json()).days,30);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),404);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
+  if(lowItemId){
+   const signal=page.getByTestId('merchant-stock-review');
+   const received=signal.getByText(/وقت استلام قراءة المخزون/);
+   await received.waitFor();
+   const itemRoute=url=>url.pathname===`/stores/${storeId}/items`;
+   const fail=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await page.route(itemRoute,fail);
+   await signal.getByRole('button',{name:'تحديث إشارات المخزون',exact:true}).click();
+   await signal.getByText('تعذّر قراءة إشارات المخزون الحالية.',{exact:true}).waitFor();
+   assert.equal(await received.count(),0);
+   await page.unroute(itemRoute,fail);
+   await signal.getByRole('button',{name:'تحديث إشارات المخزون',exact:true}).click();
+   await received.waitFor();
+   if(emptyItemId){
+    await signal.getByRole('button',{name:'عرض الأصناف النافدة',exact:true}).click();
+    await page.getByTestId('catalog-offer-'+emptyItemId).waitFor();
+    assert.equal(await page.getByTestId('catalog-offer-'+lowItemId).count(),0);
+    await openMerchantSection(page,'نظرة عامة',storeName);
+   }
+   await signal.getByRole('button',{name:'عرض الأصناف منخفضة المخزون',exact:true}).click();
+   await page.getByRole('button',{name:'عرض جميع المنتجات',exact:true}).waitFor();
+   await page.getByTestId('catalog-offer-'+lowItemId).waitFor();
+   if(emptyItemId)assert.equal(await page.getByTestId('catalog-offer-'+emptyItemId).count(),0);
+   if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
+  }
+  if(stockItemId){
+   const index=performance30.topItems.findIndex(item=>item.itemId===stockItemId);
+   assert.ok(index>=0,'fixture item must appear in the performance ranking');
+   const stockRead=page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/items/${stockItemId}/stock`&&r.request().method()==='GET');
+   await page.getByTestId('performance-top-item-'+index)
+    .getByRole('button',{name:'عرض المخزون الحالي',exact:true}).click();
+   assert.equal((await stockRead).status(),200);
+   await page.getByText('تفاصيل المخزون',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'تحديث تفاصيل المخزون',exact:true}).waitFor();
+  }
   if(!fixture){
    await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
    await page.waitForURL(u=>u.searchParams.get('section')==='catalog');

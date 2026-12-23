@@ -39,5 +39,5 @@ func (a Commerce) GetOperatorOrderItems(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 	}
-	httpapi.WriteJSON(w, 200, httpapi.OperatorOrderItems{OrderId: id, Items: items})
+	writePackOrderJSON(w, httpapi.OperatorOrderItems{OrderId: id, Items: items}, r)
 }

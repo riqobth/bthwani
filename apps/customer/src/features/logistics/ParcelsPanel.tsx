@@ -2,13 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
+  parseCoordinatePairInput,
   formatMoney,
   parcelQuoteExpired,
+  formatParcelWeight,
+  parseParcelWeightInput,
   parcelQuoteTimeLabel,
   parseHandoffProofInput,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
+  type ParcelItemType,
   type ParcelRequest,
+  type ParcelSizeClass,
   type ParcelStatus,
   type Session,
 } from '@bthwani/api-client';
@@ -27,7 +32,8 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
-import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
+import { LocationPinPicker } from '../addresses/LocationPinPicker';
+import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { useServiceHistory } from '../service-requests/useServiceHistory';
 import { readServiceRefresh } from '../service-requests/service-history-search';
@@ -38,8 +44,48 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
   quoted: { label: 'تم التسعير', tone: 'accent' },
   accepted: { label: 'مقبول', tone: 'accent' },
   in_transit: { label: 'في الطريق', tone: 'accent' },
+  exception: { label: 'تعذّر التسليم', tone: 'warning' },
   delivered: { label: 'تم التسليم', tone: 'success' },
+  returned: { label: 'مرتجع', tone: 'neutral' },
   cancelled: { label: 'ملغي', tone: 'neutral' },
+};
+
+const exceptionReasonLabels: Record<string, string> = {
+  recipient_unavailable: 'المستلم غير متاح',
+  invalid_address: 'عنوان غير صحيح',
+  recipient_refused: 'رفض الاستلام',
+  damaged: 'طرد تالف',
+  other: 'سبب آخر',
+};
+
+const itemTypeOptions: {value: ParcelItemType; label: string}[] = [
+  {value: 'documents', label: 'مستندات'},
+  {value: 'food', label: 'أطعمة'},
+  {value: 'electronics', label: 'إلكترونيات'},
+  {value: 'clothing', label: 'ملابس'},
+  {value: 'other', label: 'أخرى'},
+];
+
+const sizeClassOptions: {value: ParcelSizeClass; label: string}[] = [
+  {value: 'small', label: 'صغير'},
+  {value: 'medium', label: 'متوسط'},
+  {value: 'large', label: 'كبير'},
+  {value: 'oversized', label: 'كبير جدًا'},
+];
+
+const itemTypeLabels: Record<ParcelItemType, string> = {
+  documents: 'مستندات',
+  food: 'أطعمة',
+  electronics: 'إلكترونيات',
+  clothing: 'ملابس',
+  other: 'أخرى',
+};
+
+const sizeClassLabels: Record<ParcelSizeClass, string> = {
+  small: 'صغير',
+  medium: 'متوسط',
+  large: 'كبير',
+  oversized: 'كبير جدًا',
 };
 
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
@@ -69,9 +115,39 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupAccessNote, setPickupAccessNote] = useState('');
+  const [pickupLat, setPickupLat] = useState('');
+  const [pickupLng, setPickupLng] = useState('');
   const [dropoffAddress, setDropoffAddress] = useState('');
+  const [dropoffAccessNote, setDropoffAccessNote] = useState('');
+  const [dropoffLat, setDropoffLat] = useState('');
+  const [dropoffLng, setDropoffLng] = useState('');
+  function changePickupLocation(areaId: number | undefined, address: string) {
+    if (areaId !== pickupAreaId || address !== pickupAddress) {
+      setPickupLat('');
+      setPickupLng('');
+      setPickupAccessNote('');
+    }
+    setPickupAreaId(areaId);
+    setPickupAddress(address);
+  }
+
+  function changeDropoffLocation(areaId: number | undefined, address: string) {
+    if (areaId !== dropoffAreaId || address !== dropoffAddress) {
+      setDropoffLat('');
+      setDropoffLng('');
+      setDropoffAccessNote('');
+    }
+    setDropoffAreaId(areaId);
+    setDropoffAddress(address);
+  }
+
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
+  const [itemType, setItemType] = useState<ParcelItemType | null>(null);
+  const [sizeClass, setSizeClass] = useState<ParcelSizeClass | null>(null);
+  const [weightKg, setWeightKg] = useState('');
+  const [fragile, setFragile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -85,16 +161,17 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     const timer=setTimeout(()=>setQuoteNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
     return ()=>clearTimeout(timer);
   },[rows,quoteNow]);
-  const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
+  const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit', 'exception'].includes(row.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerParcelHistory(session,query), [client, session]);
   const history = useServiceHistory<ParcelRequest>(fetchPage,rows,setRows);
+  const { denyAccess } = history;
   const fetchParcels = useCallback(async () => {
     return readServiceRefresh(fetchPage,rows);
   }, [fetchPage,rows]);
   const onParcelDenied = useCallback(() => {
-    setRows(null);
+    denyAccess();
     setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
-  }, []);
+  }, [denyAccess]);
   const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
     enabled: !busy && !loading && !restoring && hasActiveParcel,
     fetchRows: fetchParcels,
@@ -137,9 +214,19 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setRows(prev => [receipt, ...(prev ?? []).filter(row => row.id !== receipt.id)]);
     setPending(undefined);
     setPickupAddress('');
+    setPickupAccessNote('');
+    setPickupLat('');
+    setPickupLng('');
     setDropoffAddress('');
+    setDropoffAccessNote('');
+    setDropoffLat('');
+    setDropoffLng('');
     setRecipientName('');
     setDescription('');
+    setItemType(null);
+    setSizeClass(null);
+    setWeightKg('');
+    setFragile(false);
     setNotice(`تم تأكيد طلب الطرد #${receipt.id}.`);
     try {
       clearServiceCheckpoint('parcel', scope, requestId);
@@ -187,7 +274,22 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
       return;
     }
-    const intent = pending ?? {
+    const parsedWeight = parseParcelWeightInput(weightKg);
+    if (!pending && parsedWeight === 'invalid') {
+      setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
+      return;
+    }
+    const parsedPickupPin = parseCoordinatePairInput(pickupLat, pickupLng);
+    if (!pending && parsedPickupPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للاستلام، أو اتركهما فارغين.');
+      return;
+    }
+    const parsedDropoffPin = parseCoordinatePairInput(dropoffLat, dropoffLng);
+    if (!pending && parsedDropoffPin === 'invalid') {
+      setError('أدخل خط عرض وخط طول صالحين معًا للتسليم، أو اتركهما فارغين.');
+      return;
+    }
+    const intent: PendingParcel = pending ?? {
       requestId: checkpointId ?? uuid.v4(),
       pickupAreaId,
       pickupAddress: pickupAddress.trim(),
@@ -195,6 +297,18 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       dropoffAddress: dropoffAddress.trim(),
       recipientName: recipientName.trim(),
       parcelDescription: description.trim(),
+      ...(itemType ? { itemType } : {}),
+      ...(sizeClass ? { sizeClass } : {}),
+      ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
+      ...(fragile ? { fragile: true } : {}),
+      ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
+      ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
+        ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
+        : {}),
+      ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
+      ...(parsedDropoffPin !== 'invalid' && parsedDropoffPin.lat !== null && parsedDropoffPin.lng !== null
+        ? { dropoffLatitude: parsedDropoffPin.lat, dropoffLongitude: parsedDropoffPin.lng }
+        : {}),
     };
     try {
       const saved = readServiceCheckpoint('parcel', scope);
@@ -346,40 +460,93 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
-          disabled={busy || !!pending} onSelect={item => { setPickupAreaId(item.serviceAreaId); setPickupAddress(item.address); }} />
+          latitude={pickupLat} longitude={pickupLng}
+          disabled={busy || !!pending} onSelect={item => {
+            const [lat,lng]=savedAddressPin(item);
+            if(pickupLat!==lat||pickupLng!==lng)setPickupAccessNote('');
+            changePickupLocation(item.serviceAreaId, item.address);
+            setPickupLat(lat);setPickupLng(lng);
+          }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الاستلام</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) setPickupAddress(''); setPickupAreaId(a.serviceAreaId); }}>
+                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changePickupLocation(a.serviceAreaId, ''); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={address => changePickupLocation(pickupAreaId, address)} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للاستلام (اختياري)" value={pickupAccessNote} onChangeText={setPickupAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <LocationPinPicker locationKey={JSON.stringify([pickupAreaId, pickupAddress])} label="اختيار نقطة الاستلام من الخريطة"
+          latitudeLabel="خط عرض الاستلام (اختياري)" longitudeLabel="خط طول الاستلام (اختياري)"
+          disabled={busy || !!pending} latitude={pickupLat} longitude={pickupLng}
+          onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
+          latitude={dropoffLat} longitude={dropoffLng}
           disabled={busy || !!pending} onSelect={item => {
-            setDropoffAreaId(item.serviceAreaId); setDropoffAddress(item.address); setRecipientName(item.recipientName);
+            const [lat,lng]=savedAddressPin(item);
+            if(dropoffLat!==lat||dropoffLng!==lng)setDropoffAccessNote('');
+            changeDropoffLocation(item.serviceAreaId, item.address); setRecipientName(item.recipientName);
+            setDropoffLat(lat);setDropoffLng(lng);
           }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة التسليم</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) setDropoffAddress(''); setDropoffAreaId(a.serviceAreaId); }}>
+                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeDropoffLocation(a.serviceAreaId, ''); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={address => changeDropoffLocation(dropoffAreaId, address)} maxLength={240} disabled={busy || !!pending} />
+        <Field label="تفاصيل الوصول للتسليم (اختياري)" value={dropoffAccessNote} onChangeText={setDropoffAccessNote} maxLength={160} disabled={busy || !!pending} />
+        <LocationPinPicker locationKey={JSON.stringify([dropoffAreaId, dropoffAddress])} label="اختيار نقطة التسليم من الخريطة"
+          latitudeLabel="خط عرض التسليم (اختياري)" longitudeLabel="خط طول التسليم (اختياري)"
+          disabled={busy || !!pending} latitude={dropoffLat} longitude={dropoffLng}
+          onSelect={(lat, lng) => { setDropoffLat(lat); setDropoffLng(lng); }} />
+        <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
+        <Stack gap="xs">
+          <Body size="caption" color="muted">نوع الشحنة (اختياري)</Body>
+          <Row gap="xs" flexWrap="wrap">
+            {itemTypeOptions.map(opt => (
+              <Button key={opt.value} compact selected={itemType === opt.value}
+                variant={itemType === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+                onPress={() => setItemType(prev => prev === opt.value ? null : opt.value)}>
+                {opt.label}
+              </Button>
+            ))}
+          </Row>
+        </Stack>
+        <Stack gap="xs">
+          <Body size="caption" color="muted">الحجم التقريبي (اختياري)</Body>
+          <Row gap="xs" flexWrap="wrap">
+            {sizeClassOptions.map(opt => (
+              <Button key={opt.value} compact selected={sizeClass === opt.value}
+                variant={sizeClass === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+                onPress={() => setSizeClass(prev => prev === opt.value ? null : opt.value)}>
+                {opt.label}
+              </Button>
+            ))}
+          </Row>
+        </Stack>
+        <Row gap="sm" alignItems="flex-end" flexWrap="wrap">
+          <Field label="الوزن بالكيلوجرام (اختياري)" value={weightKg} onChangeText={setWeightKg}
+            keyboardType="decimal-pad" maxLength={8} disabled={busy || !!pending} />
+          <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+            onPress={() => setFragile(prev => !prev)}>
+            {fragile ? 'قابل للكسر ✓' : 'قابل للكسر'}
+          </Button>
+        </Row>
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
@@ -411,7 +578,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
             <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
-          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','cancelled'].includes(r.status))
+          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','returned','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -428,7 +595,23 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 <Badge tone={statusMeta[row.status].tone}>{statusMeta[row.status].label}</Badge>
               </Row>
               <Body>{row.parcelDescription}</Body>
+              {row.itemType || row.sizeClass || row.weightGrams || row.fragile ? (
+                <Row gap="xs" flexWrap="wrap">
+                  {row.itemType ? <Badge tone="neutral">{itemTypeLabels[row.itemType]}</Badge> : null}
+                  {row.sizeClass ? <Badge tone="neutral">{sizeClassLabels[row.sizeClass]}</Badge> : null}
+                  {row.weightGrams ? <Badge tone="neutral">{formatParcelWeight(row.weightGrams)}</Badge> : null}
+                  {row.fragile ? <Badge tone="warning">قابل للكسر</Badge> : null}
+                </Row>
+              ) : null}
               <Body size="caption" color="muted">{`من: ${row.pickupAddress} · إلى: ${row.dropoffAddress} (${row.recipientName})`}</Body>
+              {row.pickupAccessNote ? <Body size="caption" color="muted">{`تفاصيل الاستلام: ${row.pickupAccessNote}`}</Body> : null}
+              {row.pickupLatitude != null && row.pickupLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات الاستلام: ${row.pickupLatitude.toFixed(5)}, ${row.pickupLongitude.toFixed(5)}`}</Body>
+              ) : null}
+              {row.dropoffAccessNote ? <Body size="caption" color="muted">{`تفاصيل التسليم: ${row.dropoffAccessNote}`}</Body> : null}
+              {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
+                <Body size="caption" color="muted">{`إحداثيات التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Body>
+              ) : null}
               {row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency ? (
                 <Body emphasis="strong" color="accent">{`عرض السعر: ${formatMoney(row.quoteMinor, row.quoteCurrency)}`}</Body>
               ) : null}
@@ -436,6 +619,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 ينتهي العرض {parcelQuoteTimeLabel(row.quoteExpiresAt)}
               </Body>:null}
               {row.operatorNote ? <Body size="caption" color="muted">{`ملاحظة: ${row.operatorNote}`}</Body> : null}
+              {row.exceptionReason ? (
+                <Body size="caption" color="warning">
+                  {`تعذّر التسليم (${row.exceptionCount ?? 1}): ${exceptionReasonLabels[row.exceptionReason] ?? row.exceptionReason}${row.exceptionNote ? ` — ${row.exceptionNote}` : ''}`}
+                </Body>
+              ) : null}
               {row.status==='quoted'&&parcelQuoteExpired(row.quoteExpiresAt,quoteNow)?<Body role="status">انتهى عرض السعر. انتظر تحديثه من المشغل.</Body>:
                row.status === 'quoted' && row.quoteApproved ? <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body> : null}
               {row.status === 'quoted' && !parcelQuoteExpired(row.quoteExpiresAt,quoteNow) && !row.quoteApproved && row.quoteMinor != null && row.quoteCurrency ? (

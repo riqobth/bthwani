@@ -7,6 +7,8 @@ package queries
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listPublishedBanners = `-- name: ListPublishedBanners :one
@@ -18,6 +20,43 @@ func (q *Queries) ListPublishedBanners(ctx context.Context) ([]byte, error) {
 	var banners []byte
 	err := row.Scan(&banners)
 	return banners, err
+}
+
+const moveOperatorBanner = `-- name: MoveOperatorBanner :one
+SELECT content.move_operator_banner($1::bigint,$2::bigint,
+ $3::bigint,$4::bigint,$5::text)::jsonb AS banners
+`
+
+type MoveOperatorBannerParams struct {
+	Target           int64
+	Expected         int64
+	Neighbor         int64
+	NeighborExpected int64
+	Direction        string
+}
+
+func (q *Queries) MoveOperatorBanner(ctx context.Context, arg MoveOperatorBannerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, moveOperatorBanner,
+		arg.Target,
+		arg.Expected,
+		arg.Neighbor,
+		arg.NeighborExpected,
+		arg.Direction,
+	)
+	var banners []byte
+	err := row.Scan(&banners)
+	return banners, err
+}
+
+const operatorBannerImage = `-- name: OperatorBannerImage :one
+SELECT content.operator_banner_image($1::bigint)::jsonb AS image
+`
+
+func (q *Queries) OperatorBannerImage(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorBannerImage, target)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
 }
 
 const operatorCreateBanner = `-- name: OperatorCreateBanner :one
@@ -105,6 +144,85 @@ func (q *Queries) OperatorUpdateBanner(ctx context.Context, arg OperatorUpdateBa
 		arg.Tone,
 		arg.Status,
 		arg.SortOrder,
+	)
+	var banner []byte
+	err := row.Scan(&banner)
+	return banner, err
+}
+
+const publicBannerImage = `-- name: PublicBannerImage :one
+SELECT content.public_banner_image($1::bigint,$2::text)::bytea AS image
+`
+
+type PublicBannerImageParams struct {
+	Target  int64
+	Version string
+}
+
+func (q *Queries) PublicBannerImage(ctx context.Context, arg PublicBannerImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBannerImage, arg.Target, arg.Version)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
+const publicBannerPage = `-- name: PublicBannerPage :one
+SELECT content.public_banner_page($1::bigint)::jsonb AS banners
+`
+
+func (q *Queries) PublicBannerPage(ctx context.Context, beforeID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBannerPage, beforeID)
+	var banners []byte
+	err := row.Scan(&banners)
+	return banners, err
+}
+
+const scheduleOperatorBanner = `-- name: ScheduleOperatorBanner :one
+SELECT content.schedule_operator_banner($1::bigint,$2::bigint,
+ $3::timestamptz,$4::timestamptz)::jsonb AS banner
+`
+
+type ScheduleOperatorBannerParams struct {
+	Target   int64
+	Expected int64
+	Starts   pgtype.Timestamptz
+	Ends     pgtype.Timestamptz
+}
+
+func (q *Queries) ScheduleOperatorBanner(ctx context.Context, arg ScheduleOperatorBannerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, scheduleOperatorBanner,
+		arg.Target,
+		arg.Expected,
+		arg.Starts,
+		arg.Ends,
+	)
+	var banner []byte
+	err := row.Scan(&banner)
+	return banner, err
+}
+
+const setOperatorBannerImage = `-- name: SetOperatorBannerImage :one
+SELECT content.set_operator_banner_image($1::bigint,$2::bigint,
+ $3::bytea,$4::text,$5::text,$6::uuid)::jsonb AS banner
+`
+
+type SetOperatorBannerImageParams struct {
+	Target   int64
+	Expected int64
+	Image    []byte
+	Alt      string
+	Rights   string
+	Actor    pgtype.UUID
+}
+
+func (q *Queries) SetOperatorBannerImage(ctx context.Context, arg SetOperatorBannerImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setOperatorBannerImage,
+		arg.Target,
+		arg.Expected,
+		arg.Image,
+		arg.Alt,
+		arg.Rights,
+		arg.Actor,
 	)
 	var banner []byte
 	err := row.Scan(&banner)

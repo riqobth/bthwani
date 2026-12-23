@@ -8,3 +8,8 @@
 ## Evidence
 
 Isolated PostgreSQL and Kratos qualification passed 23 focused checks. Chrome exercised Customer, Merchant, Operator and Captain password changes and subsequent sign-in. Native client change and identity readback passed. Expo web exports and the Operator build passed. Graphify extracted the scoped code graph without external services.
+
+Browser password submission now checks the settings flow identity against the
+bound product account. Operator uses the same session instance for account
+admission, profile and security panels. Rotate it after logout or invalidation.
+The current browser qualification is recorded in the owning issue.

@@ -3,6 +3,7 @@ import {ScrollView,View,useWindowDimensions} from 'react-native';
 import {Body,Button,Card,Field,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {formatMoney,parseIntegerInput} from '@bthwani/api-client';
 import {WorkspaceNavigation,workspaceSections,type WorkspaceSection} from './WorkspaceNavigation';
+import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 export function MerchantExperience(){
  const [section,setSection]=useState<WorkspaceSection>(()=>{
   const q=new URLSearchParams(window.location.search).get('section');
@@ -16,7 +17,7 @@ export function MerchantExperience(){
   {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={false}/>:null}
   <ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:16}}>
    <Body color="muted">تجربة ببيانات اصطناعية · لا تُحفظ تغييرات حقيقية</Body>
-   <Title>{workspaceSections.find(([id])=>id===section)?.[1]}</Title>
+   {section==='overview'?<MerchantOverviewIntro wide={wide} bakery/>:<Title>{workspaceSections.find(([id])=>id===section)?.[1]}</Title>}
    {(section==='overview'||section==='catalog')?<Card gap="md">
     <SectionTitle>مخبز التجربة</SectionTitle><Body>خبز طازج · قطعة</Body>
     <Field aria-label="سعر المنتج التجريبي" keyboardType="numeric" value={price} onChangeText={setPrice}/>

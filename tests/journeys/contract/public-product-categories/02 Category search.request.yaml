@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores/{{storeId}}/items?includePickupStock=true&q=Browse%20grains"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("assigned offer returned", () => {
+        const item=pm.response.json().find(x=>x.id===Number(pm.variables.get("itemId")));
+        pm.expect(item.category.id).to.eql(Number(pm.variables.get("categoryId")));
+        pm.expect(item.category.nameEn).to.eql("Browse grains");
+        pm.expect(item.category.aliases).to.include("حبوب خاصة");
+      });
+    language: text/javascript
+order: 1002

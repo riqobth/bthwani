@@ -1,3 +1,5 @@
+export {measuredPriceMinor} from './measurement-price';
+export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
 export {
   validBundleAssemblyInput,
@@ -10,6 +12,7 @@ import type { Session } from "./contracts";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
 export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 import { catalogOperations } from "./operations/catalog";
+import { productCategoryOperations } from "./operations/product-categories";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
 import { checkoutOperations } from "./operations/checkout";
@@ -17,15 +20,26 @@ import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { partialInspectedWalletRefundOperations } from "./operations/partial-inspected-wallet-refund";
+import { inspectedWalletRefundOperations } from "./operations/inspected-wallet-refund";
+import { captainPayoutOperations } from "./operations/captain-payouts";
+import { captainEarningsOperations } from "./operations/captain-earnings";
+export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings,CaptainLegacyPayCandidate,CaptainLegacyPayInput,CaptainLegacyPayResolution} from "./operations/captain-earnings";
 import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
 import { merchantCaptainSelectionOperations } from "./operations/merchant-captain-selection";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
 export { normalizeGTIN } from "./operations/gtin";
+import { deliveryArrivalOperations } from "./operations/delivery-arrival";
+export type {DeliveryArrival,DeliveryArrivalActor} from "./operations/delivery-arrival";
 import { liveLocationOperations } from "./operations/live-location";
 import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
+import { accountRecoveryOperations } from "./operations/account-recovery";
+export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";
+import {orderQualificationOperations} from "./operations/order-qualification";
+export type {OrderQualification} from "./operations/order-qualification";
 import { identityOperations, identitySessionOperations } from "./operations/identity";
 export type { AccountSession, AccountSessionPage } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
@@ -49,11 +63,12 @@ export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./
 export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
 export { validOrderMessageBody, validOrderDocument } from "./operations/messages";
 export { ServiceError } from "./service-error";
+export {rememberRecoveryFlow,consumeRecoveryFlow} from "./recovery-binding";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
-export { validStockTransferInput,validStockCountInput,validStockReceiptInput } from "./validation/stock";
+export { validStockTransferInput,validStockCountInput,validStockReceiptInput,validCountReason } from "./validation/stock";
 export {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,
@@ -75,6 +90,7 @@ export function productClient(
     ...inventoryOperations(context),
     ...bundleRecipeOperations(context),
     ...sharedCatalogueOperations(context),
+    ...productCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...marketingOperations(context),
@@ -82,6 +98,7 @@ export function productClient(
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
+    ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
@@ -93,10 +110,16 @@ export function productClient(
     ...discoveryOperations(context),
     ...favoriteOperations(context),
     ...financeOperations(context),
+    ...captainEarningsOperations(context),
+    ...captainPayoutOperations(context),
+    ...inspectedWalletRefundOperations(context),
+    ...partialInspectedWalletRefundOperations(context),
     ...fleetOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),
+    ...orderQualificationOperations(context),
+    ...accountRecoveryOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };
@@ -108,11 +131,23 @@ export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonit
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
 
-export { formatMoney,parseMoneyInput,moneyInputText } from "./money-display";
+export { formatMoney,formatComparisonPrice,parseMoneyInput,moneyInputText } from "./money-display";
 
 export { isNonNilUuid } from './validation/primitives';
 export {validPurchaseOrderInput} from './validation/stock';
 export {validStockShipmentInput} from './validation/stock';
 export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
+export {formatParcelWeight,parseParcelWeightInput} from './parcel-measurement';
+export {parseCoordinatePairInput} from './coordinate-input';
 export {validRejectionInput} from './operations/inventory';
+
+export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";
+
+export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, InspectedWalletRefundInput, InspectedWalletRefundReadback, InspectedWalletRefund } from "./operations/inspected-wallet-refund";
+
+export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./operations/partial-inspected-wallet-refund";
+
+export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
+
+export {canonicalGtin} from "./validation/gtin";

@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveCustomerRideFare = `-- name: ApproveCustomerRideFare :one
+SELECT mobility.approve_customer_ride_fare($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS ride
+`
+
+type ApproveCustomerRideFareParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) ApproveCustomerRideFare(ctx context.Context, arg ApproveCustomerRideFareParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveCustomerRideFare, arg.Subject, arg.TargetID, arg.ExpectedRevision)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
 const cancelCustomerRide = `-- name: CancelCustomerRide :one
 SELECT mobility.cancel_customer_ride(
     $1::uuid,
@@ -126,6 +144,48 @@ func (q *Queries) OperatorListRides(ctx context.Context) ([]byte, error) {
 	return rides, err
 }
 
+const quoteOperatorRide = `-- name: QuoteOperatorRide :one
+SELECT mobility.operator_quote_ride($1::bigint,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS ride
+`
+
+type QuoteOperatorRideParams struct {
+	TargetID         int64
+	ExpectedRevision int64
+	Amount           int64
+	Currency         string
+}
+
+func (q *Queries) QuoteOperatorRide(ctx context.Context, arg QuoteOperatorRideParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, quoteOperatorRide,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Amount,
+		arg.Currency,
+	)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
+const rateCustomerRide = `-- name: RateCustomerRide :one
+SELECT mobility.rate_customer_ride($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS ride
+`
+
+type RateCustomerRideParams struct {
+	Subject  pgtype.UUID
+	TargetID int64
+	Score    int64
+}
+
+func (q *Queries) RateCustomerRide(ctx context.Context, arg RateCustomerRideParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rateCustomerRide, arg.Subject, arg.TargetID, arg.Score)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
 const requestRide = `-- name: RequestRide :one
 SELECT mobility.request_ride(
     $1::uuid,
@@ -134,18 +194,30 @@ SELECT mobility.request_ride(
     $4::bigint,
     $5::text,
     $6::text,
-    $7::uuid
+    $7::uuid,
+    $8::text,
+    $9::double precision,
+    $10::double precision,
+    $11::text,
+    $12::double precision,
+    $13::double precision
 )::jsonb AS ride
 `
 
 type RequestRideParams struct {
-	Subject        pgtype.UUID
-	PickupAreaID   int64
-	PickupAddress  string
-	DropoffAreaID  int64
-	DropoffAddress string
-	VehicleClass   string
-	RequestID      pgtype.UUID
+	Subject           pgtype.UUID
+	PickupAreaID      int64
+	PickupAddress     string
+	DropoffAreaID     int64
+	DropoffAddress    string
+	VehicleClass      string
+	RequestID         pgtype.UUID
+	PickupAccessNote  pgtype.Text
+	PickupLatitude    pgtype.Float8
+	PickupLongitude   pgtype.Float8
+	DropoffAccessNote pgtype.Text
+	DropoffLatitude   pgtype.Float8
+	DropoffLongitude  pgtype.Float8
 }
 
 func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byte, error) {
@@ -157,6 +229,12 @@ func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byt
 		arg.DropoffAddress,
 		arg.VehicleClass,
 		arg.RequestID,
+		arg.PickupAccessNote,
+		arg.PickupLatitude,
+		arg.PickupLongitude,
+		arg.DropoffAccessNote,
+		arg.DropoffLatitude,
+		arg.DropoffLongitude,
 	)
 	var ride []byte
 	err := row.Scan(&ride)

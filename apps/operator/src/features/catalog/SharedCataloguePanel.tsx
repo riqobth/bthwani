@@ -1,3 +1,4 @@
+import {ProductCategoriesPanel} from './ProductCategoriesPanel';
 import {CatalogueProposalsPanel} from './CatalogueProposalsPanel';
 import {CatalogueImport} from './CatalogueImport';
 import {LegacyCataloguePanel} from './LegacyCataloguePanel';
@@ -24,6 +25,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [error,setError]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
  const [legacyOpen,setLegacyOpen]=useState(false);
+ const [categoryTarget,setCategoryTarget]=useState<SharedCatalogueVariant|null>(null);
  const [imageVariant,setImageVariant]=useState<SharedCatalogueVariant|null>(null);
  const [storeVariant,setStoreVariant]=useState<SharedCatalogueVariant|null>(null);
  const [stores,setStores]=useState<SharedCatalogueStore[]>([]);
@@ -125,10 +127,12 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
     {title:'المنتج',render:(_,r)=> <Space orientation="vertical" size={0}><Typography.Text strong>{r.title}</Typography.Text><Typography.Text type="secondary">{r.brand||'بدون علامة'}</Typography.Text></Space>},
     {title:'المتغير',dataIndex:'label'},
     {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
-    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
+    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>setCategoryTarget(r)}>تصنيف المنتج</Button><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
    ]}/>
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
   </Space>
+  <ProductCategoriesPanel client={client} session={session} target={categoryTarget} onTarget={setCategoryTarget}
+   onChanged={()=>load(term)} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <CatalogueProposalsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
    onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})} onImage={setImageVariant}/>
   <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>

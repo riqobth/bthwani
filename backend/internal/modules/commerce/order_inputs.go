@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -29,7 +30,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode", "riskConfirmed", "savedAddressId"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -54,7 +55,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		destObj, okD := destRaw.(map[string]any)
-		if !okD || len(destObj) != 3 {
+		if !okD || (len(destObj) != 3 && len(destObj) != 5) {
 			return out, nil, nil, false
 		}
 		areaID, okArea := httpapi.ParseStrictInt64(destObj["serviceAreaId"], 1, 9007199254740991)
@@ -65,11 +66,32 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			recipient == "" || !httpapi.ValidTextField(recipient, 100) {
 			return out, nil, nil, false
 		}
+		var lat, lon *float64
+		if len(destObj) == 5 {
+			latN, okLat := destObj["latitude"].(json.Number)
+			lonN, okLon := destObj["longitude"].(json.Number)
+			if !okLat || !okLon {
+				return out, nil, nil, false
+			}
+			a, e1 := latN.Float64()
+			b, e2 := lonN.Float64()
+			if e1 != nil || e2 != nil || math.IsNaN(a) || math.IsNaN(b) || a < -90 || a > 90 || b < -180 || b > 180 {
+				return out, nil, nil, false
+			}
+			lat, lon = &a, &b
+		}
 		out.DeliveryDestination = &httpapi.DeliveryDestinationInput{
 			ServiceAreaId: areaID,
 			Address:       address,
-			RecipientName: recipient,
+			RecipientName: recipient, Latitude: lat, Longitude: lon,
 		}
+	}
+	if raw, found := fields["savedAddressId"]; found {
+		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+		if !valid || out.DeliveryDestination == nil {
+			return out, nil, nil, false
+		}
+		out.SavedAddressId = &id
 	}
 	if sourceRaw, hasSource := fields["deliverySource"]; hasSource {
 		sourceStr, ok := sourceRaw.(string)
@@ -81,6 +103,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["riskConfirmed"]; found {
+		confirmed, ok := raw.(bool)
+		if !ok || (confirmed && (fields["paymentMode"] != "cash")) {
+			return out, nil, nil, false
+		}
+		out.RiskConfirmed = &confirmed
 	}
 	if raw, found := fields["paymentMode"]; found {
 		value, ok := raw.(string)
@@ -156,11 +185,17 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		quantities = append(quantities, qty)
 	}
 
+	if out.RiskConfirmed != nil && *out.RiskConfirmed && items[0].Expected == nil {
+		return out, nil, nil, false
+	}
+
 	return httpapi.CreateOrderInput{
 		RequestId:           reqID,
+		SavedAddressId:      out.SavedAddressId,
 		StoreId:             storeID,
 		Items:               items,
 		PaymentMode:         out.PaymentMode,
+		RiskConfirmed:       out.RiskConfirmed,
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,

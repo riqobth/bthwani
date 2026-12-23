@@ -36,6 +36,29 @@ async function verify(){
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم واجهة تجريبي');
   await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('١٠');
+  let previewCreates=0;
+  const observeCreate=r=>{if(r.method()==='POST'&&/\/stores\/\d+\/coupons$/.test(new URL(r.url()).pathname))previewCreates++};
+  seller.on('request',observeCreate);
+  await click(seller,'معاينة أثر الكوبون');
+  const previewResponse=seller.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/coupons/preview'));
+  await click(seller,'تقييم أثر الخصم');
+  const evaluated=await previewResponse;
+  assert.equal(evaluated.status(),200);
+  const estimate=await evaluated.json();
+  assert.equal(estimate.discountMinor,100);
+  assert.equal(estimate.finalSubtotalMinor,900);
+  assert.equal(estimate.fundingSource,'merchant');
+  await seller.getByText(/تمويل المتجر · الخصم/).waitFor();
+  await seller.getByLabel('إجمالي السلة التجريبية').fill('50');
+  assert.equal(await seller.getByText(/تمويل المتجر · الخصم/).count(),0);
+  const revisedPreview=seller.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/coupons/preview'));
+  await click(seller,'تقييم أثر الخصم');
+  const revised=await revisedPreview;
+  assert.equal(revised.request().postDataJSON().subtotalMinor,5000);
+  assert.equal((await revised.json()).discountMinor,500);
+  await click(seller,'إغلاق المعاينة');
+  seller.off('request',observeCreate);
+  assert.equal(previewCreates,0,'Draft evaluation must not create a coupon');
   await click(seller,'إنشاء الكوبون');
   await seller.getByText('تم إنشاء الكوبون BROWSER10 بنجاح.',{exact:true}).waitFor();
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('FUTURE10');
@@ -92,6 +115,11 @@ async function verify(){
 
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
+  const denied=await buyer.request.post(origin+'/stores/'+storeId+'/coupons/preview',{
+   headers:{Origin:origin},data:{coupon:{code:'PRIVATE',title:'خصم',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true},subtotalMinor:1000,currency:'YER'}
+  });
+  assert.equal(denied.status(),404,'Customer cannot evaluate a Merchant draft');
+  console.log('PASS draft coupon preview is owner-only and does not create a coupon');
   let orderWrites=0;
   await buyer.route('**/orders',route=>route.request().method()==='POST'?(orderWrites++,route.abort()):route.continue());
   await coverage.finish(buyer);
@@ -216,6 +244,7 @@ async function verify(){
   await docs.getByLabel('رقم الوثيقة',{exact:true}).fill('INS-FLEET');
   await docs.getByRole('button',{name:'حفظ الوثيقة',exact:true}).click();
   await docs.getByText(/تم حفظ «التأمين»/).waitFor();
+  await docs.getByText(/غير مضافة \d+ · قيد المراجعة [1-9]/).waitFor();
   await click(review,'تحديث الوثائق');
   const insurance=review.getByRole('row').filter({has:review.getByText('INS-FLEET',{exact:true})});
   await insurance.getByText('FLEET77',{exact:true}).waitFor();

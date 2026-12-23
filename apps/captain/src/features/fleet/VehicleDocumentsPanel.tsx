@@ -46,6 +46,7 @@ type Props = {
 export function VehicleDocumentsPanel({ client, session }: Props) {
   const requestVersion = useRef(0);
   const [docs, setDocs] = useState<CaptainVehicleDocument[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingType, setSavingType] = useState<CaptainVehicleDocumentType | null>(null);
   const [selectedType, setSelectedType] = useState<CaptainVehicleDocumentType>('driver_license');
@@ -56,6 +57,10 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
 
   const byType = new Map(docs.map(d => [d.docType, d]));
   const current = byType.get(selectedType);
+  const expiredCount = docs.filter(d => isExpired(d.expiresOn)).length;
+  const verifiedCount = docs.filter(d => d.verificationState === 'verified' && !isExpired(d.expiresOn)).length;
+  const pendingCount = docs.filter(d => d.verificationState === 'pending' && !isExpired(d.expiresOn)).length;
+  const rejectedCount = docs.filter(d => d.verificationState === 'rejected' && !isExpired(d.expiresOn)).length;
 
   const load = useCallback(async () => {
     const request = ++requestVersion.current;
@@ -63,9 +68,9 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
     setError('');
     try {
       const list = await client.captainVehicleDocuments(session);
-      if (request === requestVersion.current) setDocs(list);
+      if (request === requestVersion.current) { setDocs(list); setLoaded(true); }
     } catch {
-      if (request === requestVersion.current) setError('تعذّر تحميل وثائق تأهيل المركبة.');
+      if (request === requestVersion.current) { setLoaded(false); setError('تعذّر تحميل وثائق تأهيل المركبة.'); }
     } finally {
       if (request === requestVersion.current) setLoading(false);
     }
@@ -122,7 +127,7 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
     <Card padding="lg" gap="md" testID="captain-vehicle-documents-panel">
       <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
         <SectionTitle>وثائق تأهيل المركبة</SectionTitle>
-        <Badge tone={docs.length ? 'accent' : 'neutral'}>{`${docs.length} / ${docTypes.length}`}</Badge>
+        {loaded ? <Badge tone={verifiedCount ? 'accent' : 'neutral'}>{`${verifiedCount} / ${docTypes.length} موثقة`}</Badge> : null}
       </Row>
       <Body color="muted">
         أضف بيانات الرخصة والاستمارة والتأمين لمراجعة المشغل. تغيير نوع المركبة أو لوحتها أو موديلها يعيد مراجعة الاستمارة والتأمين.
@@ -131,6 +136,8 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
         <SkeletonCard lines={2} />
       ) : (
         <Stack gap="sm">
+          {loaded ? <Body color="muted">{`غير مضافة ${docTypes.length - docs.length} · قيد المراجعة ${pendingCount} · مرفوضة ${rejectedCount} · منتهية الصلاحية ${expiredCount}`}</Body> : null}
+          <Body size="caption" color="muted">اختر الوثيقة لعرض بياناتها أو إضافة بياناتها ومراجعة ملاحظات المشغل.</Body>
           <Row gap="xs" flexWrap="wrap">
             {docTypes.map(type => {
               const item = byType.get(type);

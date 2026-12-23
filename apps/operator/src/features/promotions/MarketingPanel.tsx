@@ -12,6 +12,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
  const [rows,setRows]=useState<OperatorMarketingCampaign[]|null>(null);
  const [days,setDays]=useState<MarketingDays>(7),[results,setResults]=useState<MarketingResults|null>(null);
  const [error,setError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
+ const [notice,setNotice]=useState('');
  const generation=useRef(0),lock=useRef(false);
  const failure=useCallback((e:unknown)=>{
   if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
@@ -19,21 +20,35 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
   setError('تعذرت قراءة البيانات أو تأكيد التغيير. حدّث القائمة قبل المحاولة.');
  },[onUnauthorized,onForbidden]);
  const load=useCallback(async()=>{
-  const n=++generation.current;setLoading(true);setError('');
+  const n=++generation.current;setLoading(true);setError('');setNotice('');
   try{
    const [c,r]=await Promise.all([client.operatorCampaigns(session),resultsOnly?client.operatorMarketingResults(session,days):Promise.resolve(null)]);
-   if(n===generation.current){setRows(c);setResults(r)}
+   if(n===generation.current){setRows(c);setResults(r);return c}
   }catch(e){if(n===generation.current){setRows(null);setResults(null);failure(e)}}
   finally{if(n===generation.current)setLoading(false)}
+  return null;
  },[client,session,days,resultsOnly,failure]);
  useEffect(()=>{void load();return ()=>{generation.current++}},[load]);
  async function feature(c:OperatorMarketingCampaign){
   if(lock.current)return;
   lock.current=true;setSaving(true);
-  let failed=false;
-  try{await client.featureCampaign(session,c.id,c.revision,!c.featured)}
-  catch(e){failed=true;failure(e)}
-  finally{await load();if(failed)setError('تعذر تأكيد التغيير. راجع الحالة الحالية قبل المحاولة.');lock.current=false;setSaving(false)}
+  const currentGeneration=generation.current;
+  try{
+   try{await client.featureCampaign(session,c.id,c.revision,!c.featured)}
+   catch(e){
+    if(currentGeneration!==generation.current)return;
+    if(e instanceof ServiceError&&(e.status===401||e.status===403)){failure(e);return}
+    const current=await load();
+    if(current){
+     const observed=current.find(row=>row.id===c.id);
+     setNotice(observed?.featured===!c.featured
+      ?'الحالة المطلوبة ظاهرة في القائمة المحدثة. لم نرسل تغييرًا آخر.'
+      :'تعذر تأكيد التغيير. راجع الحالة المحدثة قبل المحاولة.');
+    }
+    return;
+   }
+   if(currentGeneration===generation.current)await load();
+  }finally{lock.current=false;setSaving(false)}
  }
  return <Card title={resultsOnly?'نتائج التسويق':'حملات المنصة'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
@@ -41,6 +56,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     'الطلبات المكتملة المرتبطة بالكوبونات حسب تاريخ إنشاء الطلب. لا تثبت النتائج أن الحملة سببت الطلب.':
     'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
    {error?<Alert type="warning" showIcon title={error}/>:null}
+   {notice?<Alert type="info" showIcon title={notice}/>:null}
    {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
    {!error&&(resultsOnly?<>
     <Segmented value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
@@ -67,7 +83,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
       <Button disabled={saving||!r.platformOptIn&&!r.featured}>{r.featured?'إزالة التمييز':'تمييز الحملة'}</Button>
      </Popconfirm>},
     ]}/>)}
-   <Button loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
+   <Button aria-label={resultsOnly?'تحديث نتائج التسويق':'تحديث حملات المنصة'} loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
   </Space>
  </Card>;
 }

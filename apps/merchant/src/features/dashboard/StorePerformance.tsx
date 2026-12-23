@@ -11,7 +11,7 @@ const periods:StorePerformanceDays[]=[7,30];
 
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null};
 
-export function StorePerformance({client,session,storeId}:{client:ReturnType<typeof productClient>;session:Session;storeId:number}){
+export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -38,7 +38,7 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
   <Stack flexDirection={narrow?'column':'row'} alignItems={narrow?'stretch':'center'} gap="md">
    <Stack flex={1} gap="xs">
     <SectionTitle>أداء المتجر</SectionTitle>
-    <Body size="caption" color="muted">{data?`من ${formatDate(data.from)} إلى ${formatDate(data.until)}`:`آخر ${days} يومًا حسب تاريخ إنشاء الطلب.`}</Body>
+    <Body size="caption" color="muted">{data?`من ${formatDate(data.from)} إلى ${formatDate(data.until)} (النهاية غير مشمولة، بتوقيت عدن)`:`آخر ${days} يومًا حسب تاريخ إنشاء الطلب.`}</Body>
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="sm" alignItems="center">
     {periods.map(period=>
@@ -95,7 +95,7 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
     </Stack>
     <Stack gap="sm">
      <SectionTitle>الأكثر طلبًا</SectionTitle>
-     <Body size="caption" color="muted">أفضل 5 أصناف حسب الكمية في الطلبات المكتملة المنشأة خلال الفترة، قبل أي مرتجعات.</Body>
+     <Body size="caption" color="muted">أفضل 5 أصناف حسب عدد الطلبات المكتملة التي شملتها خلال الفترة. تظهر الكمية بوحدة كل صنف، قبل أي مرتجعات.</Body>
      {data.topItems.length===0?<Body color="muted">لا توجد أصناف في الطلبات المكتملة خلال الفترة.</Body>:
       data.topItems.map((item,index)=>
        <Stack key={`${item.itemId}|${item.title}|${item.unit}`} testID={`performance-top-item-${index}`}
@@ -103,6 +103,7 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
          <Body size="caption" color="muted">{item.orderCount} طلب · {item.unit}</Body>
+         <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>

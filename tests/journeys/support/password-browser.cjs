@@ -57,7 +57,7 @@ const assert=require('node:assert/strict');
      await refresh.click();
      await intercepted;
      const events=[];
-     const relevant=r=>['/self-service/logout/browser','/self-service/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
+     const relevant=r=>['/me/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
      const request=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'request'])};
      const response=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,r.status()])};
      const failed=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'failed'])};
@@ -65,7 +65,7 @@ const assert=require('node:assert/strict');
      // The provider commits logout but its reply is lost. The client must
      // establish revocation by identity readback without replaying the command.
      let logoutWrites=0;
-     const logoutCommand=u=>u.origin===url&&u.pathname==='/self-service/logout';
+     const logoutCommand=u=>u.origin===url&&u.pathname==='/me/logout';
      const loseLogoutReply=async route=>{
       logoutWrites++;
       const result=await route.fetch({maxRedirects:0});
@@ -203,9 +203,9 @@ const assert=require('node:assert/strict');
    assert.deepEqual(Object.keys(current).sort(),['id','identity']);
    assert.deepEqual(Object.keys(current.identity),['id']);
    let listed;
-   await page.route('**/sessions?*',async route=>{
-    const response=await route.fetch();listed=await response.json();
-    for(const row of listed){assert.deepEqual(Object.keys(row).sort(),['authenticated_at','expires_at','id','identity']);assert.deepEqual(Object.keys(row.identity),['id'])}
+   await page.route('**/me/sessions?*',async route=>{
+    const response=await route.fetch();const pageData=await response.json();listed=pageData.items;
+    for(const row of listed)assert.deepEqual(Object.keys(row).sort(),['authenticatedAt','expiresAt','id']);
     return route.fulfill({response});
    });
    await page.getByText('عرض الجلسات الأخرى',{exact:true}).click();
@@ -232,6 +232,54 @@ const assert=require('node:assert/strict');
    assert.equal(await page.getByText('إنهاء هذه الجلسة',{exact:true}).count(),0);
    assert.equal((await who(other.session_token)).status,401);
    assert.equal((await page.request.get(url+'/sessions/whoami')).status(),200);
+   if(app==='customer'){
+    // A response authorized for the old account must not appear after
+    // another person signs in on the same browser.
+    await otherLogin();
+    let release,started,finished;
+    const intercepted=new Promise(resolve=>{started=resolve});
+    const hold=new Promise(resolve=>{release=resolve});
+    const settled=new Promise(resolve=>{finished=resolve});
+    const sessionsRoute='**/me/sessions?*';
+    const delay=async route=>{
+     const response=await route.fetch();
+     assert.equal(response.status(),200);
+     started();
+     await hold;
+     try{await route.fulfill({response})}catch{/* Logout may cancel the request. */}
+     finally{finished()}
+    };
+    await page.route(sessionsRoute,delay,{times:1});
+    let newStarted,newRelease;
+    const newIntercepted=new Promise(resolve=>{newStarted=resolve});
+    const newHold=new Promise(resolve=>{newRelease=resolve});
+    const delayNew=async route=>{
+     const response=await route.fetch();
+     assert.equal(response.status(),200);
+     newStarted();
+     await newHold;
+     await route.fulfill({response});
+    };
+    try{
+     await page.getByText('تحديث الجلسات',{exact:true}).click();
+     await intercepted;
+     await logout();
+     await page.getByLabel('البريد الإلكتروني').fill(merchant[0]);
+     await page.getByLabel('كلمة المرور',{exact:true}).fill(merchant[1]);
+     await page.getByText('دخول',{exact:true}).click();
+     await openSecurity();
+     await page.route(sessionsRoute,delayNew,{times:1});
+     await page.getByText('عرض الجلسات الأخرى',{exact:true}).click();
+     await newIntercepted;
+     release();
+     await settled;
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     assert.equal(await page.getByText('إنهاء هذه الجلسة',{exact:true}).count(),0);
+     assert.equal(await page.getByText('تم إنهاء الجلسات الأخرى. بقيت هذه الجلسة مفتوحة.',{exact:true}).count(),0);
+     newRelease();
+     await page.getByText('جارٍ تحميل الجلسات.',{exact:true}).waitFor({state:'hidden'});
+    }finally{release();newRelease();await page.unroute(sessionsRoute,delay);await page.unroute(sessionsRoute,delayNew)}
+   }
    await coverage.finish(page);
    await page.close();
    console.log('PASS browser password change and reauthentication',app);

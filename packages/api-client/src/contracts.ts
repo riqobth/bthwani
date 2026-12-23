@@ -15,6 +15,12 @@ export type SetStoreAvailabilityInput=components['schemas']['SetStoreAvailabilit
 export type WeeklyHours=components['schemas']['WeeklyHours'];
 export type WeeklyHoursPeriod=components['schemas']['WeeklyHoursPeriod'];
 export type StoreScheduleClosureDates=components['schemas']['StoreScheduleClosureDates'];
+export type BranchPickupPreviewInput={branchId:string;serviceAreaId:number;enabled:boolean;pickupPublic:boolean};
+export type BranchPickupPreview={storePublished:boolean;pickupEnabled:boolean;areaActive:boolean;savedListed:boolean;proposedListed:boolean;revision:string};
+export type StoreAreaPreviewInput={serviceAreaId:number;serviceAreaIds:number[]};
+export type StoreAreaPreview={areaActive:boolean;savedCovered:boolean;proposedCovered:boolean;proposalValid:boolean;revision:string};
+export type StoreSchedulePreviewInput={scheduleEnabled:boolean;weeklyHours:WeeklyHours;closedDates:StoreScheduleClosureDates;instant:string};
+export type StoreSchedulePreview={savedOpen:boolean;proposedOpen:boolean;revision:string};
 export type Offer=components['schemas']['PublicCatalogItem'];
 export type Checkout=components['schemas']['CreateOrderInput'];
 export type ReviewedCheckout=components['schemas']['ReviewedCheckoutInput'];
@@ -44,7 +50,13 @@ export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];
 export type WalletBalance=components['schemas']['WalletBalance'];
 export type StoreSubmission=components['schemas']['StoreSubmission'];
 export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
-export type CreditWalletInput=components['schemas']['CreditWalletInput'];
+export type SyntheticWalletChangeInput=components['schemas']['SyntheticWalletChangeInput'];
+export type SyntheticWalletChangeReview=components['schemas']['SyntheticWalletChangeReview'];
+export type SyntheticWalletChangeReceipt=components['schemas']['SyntheticWalletChangeReceipt'];
+export type SyntheticMerchantWalletChangeReceipt=components['schemas']['SyntheticMerchantWalletChangeReceipt'];
+export type SyntheticProvider=components['schemas']['SyntheticProvider'];
+export type SyntheticTopupInput=components['schemas']['SyntheticTopupInput'];
+export type SyntheticTopupReceipt=components['schemas']['SyntheticTopupReceipt'];
 export type ReturnPaymentEvidence=components['schemas']['ReturnPaymentEvidence'];
 export type ReturnEvidenceAttestation=components['schemas']['ReturnEvidenceAttestation'];
 export type ReturnPaymentEvidencePage=components['schemas']['ReturnPaymentEvidencePage'];
@@ -86,6 +98,7 @@ export type ActiveServiceArea=components['schemas']['ActiveServiceArea'];
 export type OperatorServiceArea=components['schemas']['OperatorServiceArea'];
 export type ServiceArea=components['schemas']['ServiceArea'];
 export type CustomerAddress=components['schemas']['CustomerAddress'];
+export type AddressArrivalBell=components['schemas']['AddressArrivalBell'];
 export type CreateCustomerAddressInput=components['schemas']['CreateCustomerAddressInput'];
 export type UpdateCustomerAddressInput=components['schemas']['UpdateCustomerAddressInput'];
 export type StoreBranch=components['schemas']['StoreBranch'];
@@ -113,6 +126,11 @@ export type OperatorVehicleDocumentContext=components['schemas']['OperatorVehicl
 export type UpsertCaptainVehicleDocumentInput=components['schemas']['UpsertCaptainVehicleDocumentInput'];
 export type ReviewCaptainVehicleDocumentInput=components['schemas']['ReviewCaptainVehicleDocumentInput'];
 export type ParcelStatus=components['schemas']['ParcelStatus'];
+export type ParcelItemType=components['schemas']['ParcelItemType'];
+export type ParcelSizeClass=components['schemas']['ParcelSizeClass'];
+export type ParcelExceptionReason=components['schemas']['ParcelExceptionReason'];
+export type ReportCaptainParcelExceptionInput=components['schemas']['ReportCaptainParcelExceptionInput'];
+export type ResolveOperatorParcelExceptionInput=components['schemas']['ResolveOperatorParcelExceptionInput'];
 export type ParcelRequest=components['schemas']['ParcelRequest'];
 export type CaptainParcel=components['schemas']['CaptainParcel'];
 export type CaptainParcelOffer=components['schemas']['CaptainParcelOffer'];
@@ -195,6 +213,8 @@ export type StoreMarketingCampaign=components['schemas']['StoreMarketingCampaign
 export type OperatorMarketingCampaign=components['schemas']['OperatorMarketingCampaign'];
 export type CreateMarketingCampaignInput=components['schemas']['CreateMarketingCampaignInput'];
 export type SetMarketingCampaignStateInput=components['schemas']['SetMarketingCampaignStateInput'];
+export type PublicCampaignDetail=components['schemas']['PublicCampaignDetail'];
+export type PublicCampaignPage=components['schemas']['PublicCampaignPage'];
 export type FeaturedMarketingCampaign=components['schemas']['FeaturedMarketingCampaign'];
 export type MarketingResults=components['schemas']['MarketingResults'];
 export type MarketingDays=MarketingResults['days'];
@@ -214,7 +234,36 @@ export type BundlePublicationCommand={requestId:string;expectedRevision:number;p
 export type BundlePublicationReceipt=BundlePublication&{requestId:string};
 export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
 
-export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number};
+export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number;outputLotCode?:string;branchId?:string};
 export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
-export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};
+export type BundleAssemblyLot={lotId:string;code:string;expiresOn:string};
+export type BundleAssemblyReceipt=Omit<BundleAssemblyInput,'outputLotCode'>&{storeId:number;movements:BundleAssemblyMovement[];
+ lotTrace?:{output:BundleAssemblyLot;inputs:(BundleAssemblyLot&{stockId:string;quantity:number})[]}};
 export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string;quantity:number}[];next:string|null};
+
+export type SyntheticMerchantPayoutReceipt=components['schemas']['SyntheticMerchantPayoutReceipt'];
+export type SyntheticMerchantPayoutInput=components['schemas']['SyntheticMerchantPayoutInput'];
+export type SyntheticCaptainPayoutInput=components['schemas']['SyntheticCaptainPayoutInput'];
+export type SyntheticPayoutReview=components['schemas']['SyntheticPayoutReview'];
+export type SyntheticMerchantPayoutDestination=components['schemas']['SyntheticMerchantPayoutDestination'];
+
+export type ShipmentLotPage={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string|null;quantity:number}[];untracked:number;next:string|null};
+
+export type StockLotCountInput=components['schemas']['StockLotCountInput'];
+export type StockLotCountPage=components['schemas']['StockLotCountPage'];
+export type StockLotCountReceipt=components['schemas']['StockLotCountReceipt'];
+export type CountApprovalHistory=components['schemas']['CountApprovalHistory'];
+
+export type CatalogueImportCommand=components['schemas']['CatalogueImportCommand'];
+export type CatalogueImportCreate=components['schemas']['CatalogueImportCreate'];
+export type CatalogueImportJob=components['schemas']['CatalogueImportJob'];
+export type CatalogueImportStep=components['schemas']['CatalogueImportStep'];
+
+export type ProductCategory=components['schemas']['ProductCategory'];
+export type ProductCategoryCreate=components['schemas']['ProductCategoryCreate'];
+export type ProductCategoryUpdate=components['schemas']['ProductCategoryUpdate'];
+export type ProductCategorySuggestion=components['schemas']['ProductCategorySuggestion'];
+
+export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence'];
+
+export type PurchaseReceiptHistoryEntry=components['schemas']['PurchaseReceiptHistoryEntry'];

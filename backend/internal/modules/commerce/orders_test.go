@@ -3,6 +3,7 @@ package commerce
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -283,5 +284,31 @@ func TestCouponCodeMustMatchAppliedCoupon(t *testing.T) {
 	order.AppliedCoupon = nil
 	if matchesOffers(input, order) {
 		t.Fatal("missing applied coupon was accepted when input requested one")
+	}
+}
+
+func TestDeliveryPinInput(t *testing.T) {
+	base := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"handoverMethod":"delivery","deliveryDestination":{"serviceAreaId":5,"address":"شارع حدة","recipientName":"سعيد علي"%s},"items":[{"itemId":1,"quantity":3}]}`
+	for _, tc := range []struct {
+		pin   string
+		valid bool
+	}{
+		{`,"latitude":15.3,"longitude":44.2`, true},
+		{`,"latitude":0,"longitude":0`, true},
+		{`,"latitude":90,"longitude":-180`, true},
+		{`,"latitude":91,"longitude":44`, false},
+		{`,"latitude":15`, false},
+		{`,"latitude":null,"longitude":44`, false},
+		{`,"latitude":15,"longitude":181`, false},
+		{`,"latitude":"15","longitude":44`, false},
+	} {
+		input, _, _, ok := decodeCreateOrder(strings.NewReader(fmt.Sprintf(base, tc.pin)))
+		if ok != tc.valid {
+			t.Errorf("pin %s accepted %v", tc.pin, ok)
+			continue
+		}
+		if ok && (input.DeliveryDestination.Latitude == nil || input.DeliveryDestination.Longitude == nil) {
+			t.Errorf("pin %s missing", tc.pin)
+		}
 	}
 }

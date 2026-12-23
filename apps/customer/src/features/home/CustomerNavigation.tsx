@@ -5,6 +5,7 @@ import {Pressable,View,useWindowDimensions} from 'react-native';
 import {Body,Stack} from '@bthwani/ui-expo/components';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export type CustomerPage='market'|'browse'|'favorites'|'orders'|'cart'|'account';
 const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
@@ -39,8 +40,7 @@ export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPag
   {locationButton}
   <Stack flex={1} flexDirection="row" alignItems="center" gap="xs">
    <View style={{flex:1}}/>
-   <Feather name="shopping-bag" size={27} color={t.action}/>
-   <Body emphasis="wordmark" color="accent">بثواني</Body>
+   <BrandSignature appRole="customer" compact/>
    <View style={{flex:1}}/>
   </Stack>
   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
@@ -49,13 +49,7 @@ export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPag
  </Stack><PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
-   <Stack flexDirection="row" alignItems="center" gap="sm">
-    <Feather name="shopping-bag" size={30} color={t.action}/>
-    <Stack gap="none">
-     <Body emphasis="strong" color="accent">بثواني</Body>
-     <Body align="center" emphasis="wordmark" color="accent">BTHWANI</Body>
-    </Stack>
-   </Stack>
+   <BrandSignature appRole="customer"/>
    <View style={{flex:1}}/>
    {locationButton}
    <PwaInstall/>

@@ -75,7 +75,7 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Body emphasis="strong">المخزون</Body>
    <Body>الوحدة</Body>
    <Field aria-label="وحدة العرض المعدّلة" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
-   {unit!==base.unit?<Body>تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Body>:null}
+   {unit!==base.unit?<Body>تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات أو الشحنات المفتوحة هذا التغيير.</Body>:null}
    <Body>الرصيد المتاح بعد التعديل</Body>
    <Field aria-label="كمية العرض المعدّلة" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
    <Body>إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
@@ -85,7 +85,7 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Banner tone="warning" role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Banner>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}
-  {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Banner>:null}
+  {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والشحنات المفتوحة والعروض المشتركة أو حدّث المتجر.</Banner>:null}
   {!valid&&!attempt?<Body color="muted">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
   <Button disabled={locked||!valid||!draft.available} onPress={()=>setPreview(true)}>تجربة المنتج</Button>
   {preview&&valid&&price!==null&&stock!==null?<CatalogExperience onClose={()=>setPreview(false)}

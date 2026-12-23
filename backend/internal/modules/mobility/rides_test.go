@@ -81,3 +81,28 @@ func TestRideCommandsRejectInvalidIntentBeforePersistence(t *testing.T) {
 		})
 	}
 }
+
+func TestRideFareCommandsRejectInvalidIntent(t *testing.T) {
+	allow := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return uuid.New(), true }
+	m := Mobility{requireLinkedSubject: allow, requireOperator: allow}
+	for _, tc := range []struct {
+		name, body string
+		call       http.HandlerFunc
+	}{
+		{"missing approval revision", `{}`, func(w http.ResponseWriter, r *http.Request) { m.ApproveCustomerRideFare(w, r, 1) }},
+		{"duplicate approval revision", `{"revision":1,"revision":2}`, func(w http.ResponseWriter, r *http.Request) { m.ApproveCustomerRideFare(w, r, 1) }},
+		{"invalid quote currency", `{"revision":1,"fareMinor":100,"fareCurrency":"yer"}`, func(w http.ResponseWriter, r *http.Request) { m.QuoteOperatorRide(w, r, 1) }},
+		{"negative quote", `{"revision":1,"fareMinor":-1,"fareCurrency":"YER"}`, func(w http.ResponseWriter, r *http.Request) { m.QuoteOperatorRide(w, r, 1) }},
+		{"unsafe quote", `{"revision":1,"fareMinor":9007199254740992,"fareCurrency":"YER"}`, func(w http.ResponseWriter, r *http.Request) { m.QuoteOperatorRide(w, r, 1) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			tc.call(rec, req)
+			if rec.Code != 400 {
+				t.Fatalf("expected 400, got %d", rec.Code)
+			}
+		})
+	}
+}

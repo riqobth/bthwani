@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -39,6 +40,8 @@ func customerAddressFromGet(v geographyqueries.GetCustomerAddressRow) httpapi.Cu
 		RecipientName:     v.RecipientName,
 		IsDefault:         v.IsDefault,
 		Revision:          strconv.FormatInt(v.Revision, 10),
+		Latitude:          addressCoordinate(v.Latitude),
+		Longitude:         addressCoordinate(v.Longitude),
 	}
 }
 
@@ -56,12 +59,51 @@ func customerAddressFromList(v geographyqueries.ListCustomerAddressesRow) httpap
 		RecipientName:     v.RecipientName,
 		IsDefault:         v.IsDefault,
 		Revision:          strconv.FormatInt(v.Revision, 10),
+		Latitude:          addressCoordinate(v.Latitude),
+		Longitude:         addressCoordinate(v.Longitude),
 	}
+}
+
+func addressCoordinate(v pgtype.Float8) *float64 {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Float64
+}
+
+func decodeAddressPin(fields map[string]any) (lat, lon *float64, provided, valid bool) {
+	a, hasLat := fields["latitude"]
+	b, hasLon := fields["longitude"]
+	if !hasLat && !hasLon {
+		return nil, nil, false, true
+	}
+	if !hasLat || !hasLon {
+		return nil, nil, true, false
+	}
+	if a == nil && b == nil {
+		return nil, nil, true, true
+	}
+	parse := func(v any, limit float64) (float64, bool) {
+		n, ok := v.(json.Number)
+		if !ok {
+			return 0, false
+		}
+		f, err := n.Float64()
+		return f, err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) && f >= -limit && f <= limit
+	}
+	x, okX := parse(a, 90)
+	y, okY := parse(b, 180)
+	if !okX || !okY {
+		return nil, nil, true, false
+	}
+	return &x, &y, true, true
 }
 
 func decodeCreateCustomerAddress(body io.Reader) (httpapi.CreateCustomerAddressInput, bool) {
 	var out httpapi.CreateCustomerAddressInput
-	fields, ok := httpapi.DecodeObjectFields(body, 4096, "label", "serviceAreaId", "address", "recipientName", "isDefault")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(body, 4096,
+		[]string{"label", "serviceAreaId", "address", "recipientName", "isDefault"},
+		[]string{"latitude", "longitude"}, []string{"latitude", "longitude"})
 	if !ok {
 		return out, false
 	}
@@ -70,7 +112,8 @@ func decodeCreateCustomerAddress(body io.Reader) (httpapi.CreateCustomerAddressI
 	address, okAddr := fields["address"].(string)
 	recipient, okR := fields["recipientName"].(string)
 	isDefault, okD := fields["isDefault"].(bool)
-	if !okL || !okA || !okAddr || !okR || !okD ||
+	lat, lon, _, pinOK := decodeAddressPin(fields)
+	if !okL || !okA || !okAddr || !okR || !okD || !pinOK ||
 		label == "" || !httpapi.ValidTextField(label, 60) ||
 		address == "" || !httpapi.ValidTextField(address, 240) ||
 		recipient == "" || !httpapi.ValidTextField(recipient, 100) {
@@ -82,14 +125,17 @@ func decodeCreateCustomerAddress(body io.Reader) (httpapi.CreateCustomerAddressI
 		Address:       address,
 		RecipientName: recipient,
 		IsDefault:     isDefault,
+		Latitude:      lat, Longitude: lon,
 	}, true
 }
 
-func decodeUpdateCustomerAddress(body io.Reader) (httpapi.UpdateCustomerAddressInput, int64, bool) {
+func decodeUpdateCustomerAddress(body io.Reader) (httpapi.UpdateCustomerAddressInput, int64, bool, bool) {
 	var out httpapi.UpdateCustomerAddressInput
-	fields, ok := httpapi.DecodeObjectFields(body, 4096, "label", "serviceAreaId", "address", "recipientName", "isDefault", "revision")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(body, 4096,
+		[]string{"label", "serviceAreaId", "address", "recipientName", "isDefault", "revision"},
+		[]string{"latitude", "longitude"}, []string{"latitude", "longitude"})
 	if !ok {
-		return out, 0, false
+		return out, 0, false, false
 	}
 	label, okL := fields["label"].(string)
 	areaID, okA := parseSafeIDField(fields["serviceAreaId"])
@@ -97,11 +143,12 @@ func decodeUpdateCustomerAddress(body io.Reader) (httpapi.UpdateCustomerAddressI
 	recipient, okR := fields["recipientName"].(string)
 	isDefault, okD := fields["isDefault"].(bool)
 	rev, okRev := parseRevision(fields["revision"])
-	if !okL || !okA || !okAddr || !okR || !okD || !okRev ||
+	lat, lon, provided, pinOK := decodeAddressPin(fields)
+	if !okL || !okA || !okAddr || !okR || !okD || !okRev || !pinOK ||
 		label == "" || !httpapi.ValidTextField(label, 60) ||
 		address == "" || !httpapi.ValidTextField(address, 240) ||
 		recipient == "" || !httpapi.ValidTextField(recipient, 100) {
-		return out, 0, false
+		return out, 0, false, false
 	}
 	return httpapi.UpdateCustomerAddressInput{
 		Label:         label,
@@ -110,7 +157,15 @@ func decodeUpdateCustomerAddress(body io.Reader) (httpapi.UpdateCustomerAddressI
 		RecipientName: recipient,
 		IsDefault:     isDefault,
 		Revision:      strconv.FormatInt(rev, 10),
-	}, rev, true
+		Latitude:      lat, Longitude: lon,
+	}, rev, provided, true
+}
+
+func pinCoordinate(v *float64) pgtype.Float8 {
+	if v == nil {
+		return pgtype.Float8{}
+	}
+	return pgtype.Float8{Float64: *v, Valid: true}
 }
 
 func writeAddressMutationError(w http.ResponseWriter, code int64) {
@@ -172,6 +227,7 @@ func (g Geography) CreateCustomerAddress(w http.ResponseWriter, r *http.Request)
 		Address:       input.Address,
 		RecipientName: input.RecipientName,
 		IsDefault:     input.IsDefault,
+		Latitude:      pinCoordinate(input.Latitude), Longitude: pinCoordinate(input.Longitude),
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
@@ -205,7 +261,7 @@ func (g Geography) UpdateCustomerAddress(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	input, expectedRev, ok := decodeUpdateCustomerAddress(r.Body)
+	input, expectedRev, pinProvided, ok := decodeUpdateCustomerAddress(r.Body)
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
@@ -227,6 +283,7 @@ func (g Geography) UpdateCustomerAddress(w http.ResponseWriter, r *http.Request,
 		Address:          input.Address,
 		RecipientName:    input.RecipientName,
 		IsDefault:        input.IsDefault,
+		PinProvided:      pinProvided, Latitude: pinCoordinate(input.Latitude), Longitude: pinCoordinate(input.Longitude),
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)

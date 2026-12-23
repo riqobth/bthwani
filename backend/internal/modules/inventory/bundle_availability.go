@@ -5,11 +5,63 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+// Decode the location and every component without accepting duplicate fields.
+func bundlePreviewInput(body io.Reader) ([]int64, []int32, pgtype.UUID, bool) {
+	var branch pgtype.UUID
+	raw, err := io.ReadAll(io.LimitReader(body, 16385))
+	if err != nil || len(raw) > 16384 || !utf8.Valid(raw) {
+		return nil, nil, branch, false
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	token, err := d.Token()
+	if err != nil || token != json.Delim('{') {
+		return nil, nil, branch, false
+	}
+	seenFields := map[string]bool{}
+	var components json.RawMessage
+	for d.More() {
+		token, err = d.Token()
+		key, ok := token.(string)
+		if err != nil || !ok || seenFields[key] {
+			return nil, nil, branch, false
+		}
+		seenFields[key] = true
+		switch key {
+		case "components":
+			if d.Decode(&components) != nil {
+				return nil, nil, branch, false
+			}
+		case "branchId":
+			var value any
+			if d.Decode(&value) != nil {
+				return nil, nil, branch, false
+			}
+			id, valid := stockUUID(value)
+			if !valid {
+				return nil, nil, branch, false
+			}
+			branch = bundleUUID(id)
+		default:
+			return nil, nil, branch, false
+		}
+	}
+	token, err = d.Token()
+	if err != nil || token != json.Delim('}') || !seenFields["components"] {
+		return nil, nil, branch, false
+	}
+	if _, err = d.Token(); err != io.EOF {
+		return nil, nil, branch, false
+	}
+	ids, units, ok := bundleComponents(bytes.NewReader(append(append([]byte(`{"components":`), components...), '}')))
+	return ids, units, branch, ok
+}
 
 // Decode each component separately to reject duplicate fields at every level.
 func bundleComponents(body io.Reader) ([]int64, []int32, bool) {
@@ -77,13 +129,13 @@ func (a Inventory) PreviewStoreBundleAvailability(w http.ResponseWriter, r *http
 		httpapi.WriteError(w, 400)
 		return
 	}
-	ids, units, ok := bundleComponents(r.Body)
+	ids, units, branch, ok := bundlePreviewInput(r.Body)
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.OwnerBundleAvailability(r.Context(), queries.OwnerBundleAvailabilityParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, Items: ids, Units: units,
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, Items: ids, Units: units, Branch: branch,
 	})
 	if !purchaseStatus(w, raw, err) {
 		return

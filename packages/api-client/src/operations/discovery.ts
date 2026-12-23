@@ -4,12 +4,14 @@ CreateCityInput,
 CreateCustomerAddressInput,
 CreateServiceAreaInput,
 CustomerAddress,
+Offer,
 ServiceArea,
 Session,
 UpdateCityInput,
 UpdateCustomerAddressInput,
 UpdateServiceAreaInput,
 } from "../contracts";
+import {canonicalGtin} from "../validation/gtin";
 import { ServiceError } from "../service-error";
 import { parseOffer } from "../validation/catalog";
 import {
@@ -23,11 +25,43 @@ revisionPattern,
 validateCreateAddressInput,
 validateUpdateAddressInput,
 } from "../validation/geography";
+import { parseAddressBell } from "../validation/address-bell";
 import { storeId,trimmedText } from "../validation/primitives";
 import { parseActiveServiceArea,parsePublished } from "../validation/stores";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
+  function validLookup(id:number,ids:readonly number[]){
+    return storeId(id)&&ids.length>0&&ids.length<=50&&ids.every(value=>storeId(value))&&new Set(ids).size===ids.length;
+  }
+  async function readLookup(id:number,ids:readonly number[],signal:AbortSignal){
+    if(!validLookup(id,ids))throw new ServiceError(400);
+    const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
+      query:{includePickupStock:true,itemIds:ids.join(',')}}});
+    if(!r.response.ok)throw new ServiceError(r.response.status);
+    if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
+    const offers=r.data.map(parseOffer),wanted=new Set(ids);
+    if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
+      throw new ServiceError(503);
+    return offers;
+  }
   return {
+    customerAddressBell:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/me/addresses/{id}/arrival-bell',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseAddressBell(r.data,503);
+    }),
+    updateCustomerAddressBell:(s:Session,id:number,body:import('../contracts').AddressArrivalBell)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const valid=parseAddressBell(body,400);
+      if(BigInt(valid.revision)>=9223372036854775807n)throw new ServiceError(400);
+      const r=await api.PUT('/me/addresses/{id}/arrival-bell',{signal,headers:writeHeaders(s),params:{path:{id}},body:valid});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const saved=parseAddressBell(r.data,503);
+      if(saved.revision!==String(BigInt(valid.revision)+1n)||saved.mode!==valid.mode||
+       saved.quietStartMinute!==valid.quietStartMinute||saved.quietEndMinute!==valid.quietEndMinute)throw new ServiceError(503);
+      return saved;
+    }),
     storeRating: (id:number) => bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/public/stores/{id}/rating',{signal,params:{path:{id}}});
@@ -48,6 +82,15 @@ export function discoveryOperations(context: ClientContext) {
        (score!==undefined&&v.score!==score))throw new ServiceError(503);
       return v;
     }),
+    marketplaceBarcode: (gtin:string,afterId=0) => bounded(async(signal)=>{
+      if(canonicalGtin(gtin)!==gtin||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
+      const r=await api.GET('/public/marketplace-items',{signal,params:{query:{gtin,afterId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some((offer,index)=>offer.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      return offers;
+    }),
     marketplace: () =>
       bounded(async (signal) => {
         const r = await api.GET("/public/stores", {
@@ -63,6 +106,48 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return stores;
       }),
+    compareMarketplaceBasket: (id:number,body:import('../generated/api.generated').components['schemas']['BasketComparisonInput']) => bounded(async(signal)=>{
+      if(!storeId(id)||(body.afterStoreId!==undefined&&!storeId(body.afterStoreId))||
+       !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
+       body.items.some(line=>!storeId(line.itemId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||
+       new Set(body.items.map(line=>line.itemId)).size!==body.items.length)throw new ServiceError(400);
+      const r=await api.POST('/public/stores/{id}/basket-marketplace-comparison',{signal,params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||!Array.isArray(v.source)||v.source.length!==body.items.length||!Array.isArray(v.stores)||v.stores.length>24||
+       !Number.isSafeInteger(v.sourceSubtotalMinor)||v.sourceSubtotalMinor<0||
+       (v.nextAfter!==null&&(!storeId(v.nextAfter)||v.nextAfter<=(body.afterStoreId??0))))throw new ServiceError(503);
+      const source=v.source.map(parseOffer),quantities=new Map(body.items.map(line=>[line.itemId,line.quantity]));
+      const originals=new Map(source.map(offer=>[offer.id,offer]));
+      if(originals.size!==source.length)throw new ServiceError(503);
+      let total=0n;
+      for(const offer of source){
+       const qty=quantities.get(offer.id);
+       if(!qty||offer.storeId!==id||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
+       total+=BigInt(offer.priceMinor)*BigInt(qty);
+      }
+      if(total!==BigInt(v.sourceSubtotalMinor))throw new ServiceError(503);
+      let previous=body.afterStoreId??0;
+      const stores=v.stores.map(store=>{
+       if(!storeId(store.storeId)||store.storeId===id||store.storeId<=previous||
+        !Array.isArray(store.items)||store.items.length!==source.length||!Number.isSafeInteger(store.subtotalMinor)||store.subtotalMinor<0)
+         throw new ServiceError(503);
+       previous=store.storeId;
+       trimmedText(store.storeName,120,503);
+       const seen=new Set<number>(),targets=new Set<number>();let subtotal=0n;
+       const items=store.items.map(item=>{
+        const original=originals.get(item.sourceItemId),qty=quantities.get(item.sourceItemId),offer=parseOffer(item.offer);
+        if(!original||!qty||seen.has(item.sourceItemId)||targets.has(offer.id)||offer.storeId!==store.storeId||
+         offer.unit!==original.unit||offer.currency!==v.currency||offer.stockQty<qty)throw new ServiceError(503);
+        seen.add(item.sourceItemId);targets.add(offer.id);subtotal+=BigInt(offer.priceMinor)*BigInt(qty);
+        return {...item,offer};
+       });
+       if(subtotal!==BigInt(store.subtotalMinor))throw new ServiceError(503);
+       return {...store,items};
+      });
+      if(v.nextAfter!==null&&v.nextAfter<previous)throw new ServiceError(503);
+      return {...v,source,stores};
+    }),
     previewStoreBudget: (id:number,body:import('../generated/api.generated').components['schemas']['BudgetPreviewInput']) => bounded(async(signal)=>{
       if(!storeId(id)||! /^[A-Z]{3}$/.test(body.currency)||!Number.isSafeInteger(body.budgetMinor)||body.budgetMinor<0||
        !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
@@ -102,9 +187,10 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
       return offers;
     }),
-    shop: (id: number, paged=false) =>
+    catalogueLookup: (id:number,ids:readonly number[]) => bounded(signal=>readLookup(id,ids,signal)),
+    shop: (id: number, paged=false, ids?:readonly number[]) =>
       bounded(async (signal) => {
-        if (!storeId(id)) throw new ServiceError(400);
+        if (!storeId(id)||(ids!==undefined&&!validLookup(id,ids))) throw new ServiceError(400);
         const params = { path: { id } };
         const [profile, items] = await Promise.all([
           api.GET("/public/stores/{id}", {
@@ -118,21 +204,25 @@ export function discoveryOperations(context: ClientContext) {
               },
             },
           }),
-          api.GET("/public/stores/{id}/items", {
+          ids!==undefined?readLookup(id,ids,signal):api.GET("/public/stores/{id}/items", {
             signal,
             params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
           }),
         ]);
-        for (const r of [profile, items])
-          if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!profile.response.ok) throw new ServiceError(profile.response.status);
         const store = parsePublished(profile.data);
-        if (store.id !== id || !Array.isArray(items.data))
-          throw new ServiceError(503);
-        const offers = items.data.map(parseOffer);
+        if(store.id!==id)throw new ServiceError(503);
+        let offers:Offer[];
+        if(Array.isArray(items))offers=items;
+        else{
+          if(!items.response.ok)throw new ServiceError(items.response.status);
+          if(!Array.isArray(items.data))throw new ServiceError(503);
+          offers=items.data.map(parseOffer);
+        }
         if (
           offers.some((i) => i.storeId !== id) ||
           new Set(offers.map((i) => i.id)).size !== offers.length ||
-          (paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
+          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
         )
           throw new ServiceError(503);
         return { store, offers };

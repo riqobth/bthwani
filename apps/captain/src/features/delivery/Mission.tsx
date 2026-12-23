@@ -1,18 +1,19 @@
 import {useState} from 'react';
 import {missionDestination} from './mission-directions';
 import {DirectionsButton} from './DirectionsButton';
+import {ArrivalPanel} from './ArrivalPanel';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
 import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
-import type {CaptainTask,Session} from '@bthwani/api-client';
+import type {CaptainTask,Session,productClient} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;
-export function Mission({task,send,busy,seconds,session,simulation=false}:{simulation?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy,seconds,session,client,simulation=false,claimBlocked=false}:{client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -20,7 +21,9 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
   if(trackingBusy||session.mode!=='native')return;
   setTrackingBusy(true);setTrackingError('');
   try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
-  catch{setTrackingError(tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
+  catch(e){setTrackingError(e instanceof Error&&e.message==='location-remote-pending'
+   ?'توقف جمع الموقع على الجهاز. ستُعاد محاولة إنهاء الجلسة عند الاتصال.'
+   :tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
   finally{setTrackingBusy(false);}
  }
  const [show,setShow]=useState(false);
@@ -88,7 +91,8 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
    {showLocation?<TaskLocation/>:null}
   </Stack>:null}
   {stage==='offered'?<Stack gap="sm">
-   <Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
+   {claimBlocked?<Body role="status" color="muted">أكمل المهمة الجارية أو اتركها قبل قبول عرض آخر.</Body>:null}
+   <Button variant="primary" disabled={busy||seconds<=0||claimBlocked} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
    {task.targeted?(declining===revision?<>
     <Body color="muted">عند الرفض، يمكن للمتجر إعادة طرح الطلب للتوزيع التلقائي أو اختيار كابتن آخر.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد رفض العرض</Button>
@@ -104,6 +108,7 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
    </>:<Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
   </Stack>:null}
   {stage==='authorized'?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>:null}
+  {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={orderId} client={client} session={session} id={orderId} pinned={task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null}/>:null}
   {stage==='picked_up'?<Stack gap="sm">
    <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
    {show?<Stack alignItems="center" gap="sm">

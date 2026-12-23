@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Badge, Banner, Body, Button, Card, EmptyState, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { validDraftText, type ActiveServiceArea, type StoreBranch, type StoreBranchInput } from '@bthwani/api-client';
+import { validDraftText, type ActiveServiceArea, type StoreBranch, type StoreBranchInput, type Session, type productClient } from '@bthwani/api-client';
+import {BranchPickupPreview} from './BranchPickupPreview';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
 export type BranchSave = StoreBranch | 'conflict' | 'rejected' | 'unknown';
 type Draft = { id:string; data:StoreBranchInput };
 type Props = {
+ client:ReturnType<typeof productClient>|null;session:Session|null;storeId:number;
  busy:boolean;
  areas:ActiveServiceArea[]|null;
  onRead:()=>Promise<StoreBranch[]|null>;
@@ -16,7 +18,7 @@ type Props = {
 const newDraft=():Draft=>({id:merchantRequestId(),data:{name:'',address:'',serviceAreaId:0,enabled:false,pickupPublic:false,revision:'0'}});
 const editDraft=(row:StoreBranch):Draft=>({id:row.id,data:{name:row.name,address:row.address,serviceAreaId:row.serviceAreaId,enabled:row.enabled,pickupPublic:row.pickupPublic,revision:row.revision}});
 
-export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
+export function BranchesPanel({client,session,storeId,busy,areas,onRead,onSave,onReloadAreas}:Props){
  const [rows,setRows]=useState<StoreBranch[]|null>();
  const [draft,setDraft]=useState<Draft>();
  const [pending,setPending]=useState<Draft>();
@@ -92,6 +94,8 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
    {sameSite&&!areaAllowed?<Body color="warning">المنطقة المحفوظة غير متاحة للاختيار حاليًا.</Body>:null}
    <Button selected={draft.data.enabled} disabled={fieldsLocked} onPress={()=>update({enabled:!draft.data.enabled})}>تفعيل الفرع في السجل</Button>
    <Button selected={!!draft.data.pickupPublic} disabled={fieldsLocked} onPress={()=>update({pickupPublic:!draft.data.pickupPublic})}>إتاحة العنوان للعملاء للاستلام</Button>
+   {client&&session&&data?<BranchPickupPreview client={client} session={session} storeId={storeId}
+    branchId={draft.id} draft={data} disabled={fieldsLocked||!canSave}/>:null}
    <Button variant="primary" disabled={busy||(!pending&&!canSave)} onPress={save}>{pending?'إعادة إرسال التعديل نفسه':'حفظ الفرع'}</Button>
    <Button variant="ghost" disabled={busy||!!pending} onPress={()=>{setDraft(undefined);setConflict(false);setMessage('');}}>إلغاء تعديل الفرع</Button>
   </Stack>:null}

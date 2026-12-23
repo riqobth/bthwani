@@ -1,0 +1,9 @@
+$kind: collection
+name: BTHWANI synthetic Merchant payouts
+description: Isolated Merchant payout authorization and durable reconciliation contracts.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenMerchant: ""
+  tokenForeign: ""
+  requestId: ""

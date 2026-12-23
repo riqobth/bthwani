@@ -216,6 +216,7 @@ jobs:
           # Include even unexecuted tracked sources, not only observed files.
           "$py" -B -m coverage xml -o coverage/python.xml $(git ls-files 'infra/dev/*.py' 'tools/*.py')
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
+          python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_runtime_binaries.py
           python3 -B infra/dev/sql_sources.py backend
           go test -count=1 -race -covermode=atomic -coverprofile=coverage/gateway.out infra/dev/gateway/main.go infra/dev/gateway/main_test.go
       - name: Validate contract and test API
@@ -319,12 +320,15 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
             pnpm exec biome lint --changed --since="${{ needs.scope.outputs.pr_base }}" --no-errors-on-unmatched
           fi
-      - name: Build API and migration executor for disposable runtime
+      - name: Build disposable runtime executables once
         if: needs.scope.outputs.run_runtime == 'true'
         run: |
-          mkdir -p coverage
+          mkdir -p coverage runtime-bin
           (cd backend && go mod download && go mod verify &&
-            go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
+            go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api &&
+            CGO_ENABLED=0 GOOS=linux go build -mod=readonly -o ../runtime-bin/synthetic-payment-provider ./cmd/synthetic-payment-provider)
+          CGO_ENABLED=0 GOOS=linux go build -o runtime-bin/mail-sink infra/dev/identity/mail-sink.go
+          go build -o runtime-bin/recovery-gateway infra/dev/gateway/main.go
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
       - name: Run focused TypeScript checks without Web exports
@@ -351,6 +355,25 @@ jobs:
           fi
       - name: Verify locked dependency inputs unchanged
         run: git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
+      - name: Qualify pinned Postman CLI without account credentials
+        if: needs.scope.outputs.run_postman == 'true' || contains(needs.scope.outputs.focused_journeys, 'customer-order-qualification')
+        run: |
+          mkdir -p "$RUNNER_TEMP/postman"
+          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz -o "$RUNNER_TEMP/postman.tgz"
+          test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/postman.tgz" | base64 -w0)" = 'lLUpw5Z0DYYXWchjJtwdjUZJ9ALYCQkFg5NzzRZ8QmkUVMB8zNA39XRJTfFNIwp80XFNPoGDnC9+xtV0UHdo7w=='
+          tar -xzf "$RUNNER_TEMP/postman.tgz" -C "$RUNNER_TEMP/postman" --strip-components=1
+          echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
+          test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
+
+      - name: Preserve qualified Postman CLI for runtime verification
+        if: needs.scope.outputs.run_postman == 'true' || contains(needs.scope.outputs.focused_journeys, 'customer-order-qualification')
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: qualified-postman
+          path: ${{ runner.temp }}/postman.tgz
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - name: Preserve built runtime bundle for parallel verification
         if: needs.scope.outputs.run_runtime == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -360,6 +383,7 @@ jobs:
           path: |
             backend/bthwani-api
             tools/locked-migrate/locked-migrate
+            runtime-bin/
             apps/customer/dist
             apps/merchant/dist
             apps/captain/dist
@@ -392,13 +416,19 @@ jobs:
         with:
           name: runtime-bundle
           path: .
-      - name: Qualify pinned Postman CLI without account credentials
+      - name: Restore qualified Postman CLI
         if: needs.scope.outputs.run_postman == 'true'
-        run: |
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: qualified-postman
+          path: ${{ runner.temp }}/qualified-postman
+      - name: Verify and unpack complete Postman distribution
+        if: needs.scope.outputs.run_postman == 'true'
+        run: &unpack-postman |
+          archive="$RUNNER_TEMP/qualified-postman/postman.tgz"
+          test "$(openssl dgst -sha512 -binary "$archive" | base64 -w0)" = 'lLUpw5Z0DYYXWchjJtwdjUZJ9ALYCQkFg5NzzRZ8QmkUVMB8zNA39XRJTfFNIwp80XFNPoGDnC9+xtV0UHdo7w=='
           mkdir -p "$RUNNER_TEMP/postman"
-          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz -o "$RUNNER_TEMP/postman.tgz"
-          test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/postman.tgz" | base64 -w0)" = 'lLUpw5Z0DYYXWchjJtwdjUZJ9ALYCQkFg5NzzRZ8QmkUVMB8zNA39XRJTfFNIwp80XFNPoGDnC9+xtV0UHdo7w=='
-          tar -xzf "$RUNNER_TEMP/postman.tgz" -C "$RUNNER_TEMP/postman" --strip-components=1
+          tar -xzf "$archive" -C "$RUNNER_TEMP/postman" --strip-components=1
           echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
           test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
       - name: Exercise real disposable PostgreSQL, Kratos and core runtime
@@ -413,7 +443,8 @@ jobs:
           # Keep the public-image pulls independent of inherited registry login state.
           install -d -m 700 "$DOCKER_CONFIG"
           printf '{}\n' > "$DOCKER_CONFIG/config.json"
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
+          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
@@ -480,25 +511,50 @@ jobs:
         with:
           name: runtime-bundle
           path: .
+      - name: Restore qualified Postman CLI for shard
+        if: needs.scope.outputs.run_postman == 'true' || contains(matrix.shard.journeys, 'customer-order-qualification')
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: qualified-postman
+          path: ${{ runner.temp }}/qualified-postman
+      - name: Verify and unpack complete Postman distribution for shard
+        if: needs.scope.outputs.run_postman == 'true' || contains(matrix.shard.journeys, 'customer-order-qualification')
+        run: *unpack-postman
       - name: Exercise focused browser journey shard ${{ matrix.shard.index }}
         env:
           JOURNEY_CSV: ${{ matrix.shard.journeys }}
+          RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
+          BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
           DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
         run: |
           install -d -m 700 "$DOCKER_CONFIG"
           printf '{}\n' > "$DOCKER_CONFIG/config.json"
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
+          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
           export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
           export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
+          if [ "$RUN_POSTMAN" = true ] || [[ ",$JOURNEY_CSV," == *,customer-order-qualification,* ]]; then
+            export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
+            export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
+          fi
           google-chrome --version
           node -p "require('playwright/package.json').version"
           node tests/journeys/_shared/browser-coverage.cjs --prepare
           mkdir -p coverage/go-runtime
           GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --journeys "$JOURNEY_CSV"
+      - name: Preserve focused Postman evidence for shard ${{ matrix.shard.index }}
+        if: always() && (needs.scope.outputs.run_postman == 'true' || contains(matrix.shard.journeys, 'customer-order-qualification'))
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: postman-evidence-shard-${{ matrix.shard.index }}
+          path: ${{ runner.temp }}/bthwani-postman-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
       - name: Preserve raw Go runtime coverage for shard ${{ matrix.shard.index }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -618,7 +674,7 @@ jobs:
               test -s coverage/browser.lcov
             fi
           fi
-          rm -rf coverage-go-runtime backend/bthwani-api tools/locked-migrate/locked-migrate apps/*/dist
+          rm -rf coverage-go-runtime backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin apps/*/dist
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Cache Sonar analyzer downloads

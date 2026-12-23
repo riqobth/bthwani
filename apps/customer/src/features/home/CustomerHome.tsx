@@ -11,6 +11,9 @@ import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/del
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
+import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
+import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
+import {WalletChangePanel} from "../account/WalletChangePanel";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
@@ -20,6 +23,7 @@ import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
+import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -93,7 +97,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
-  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} fromBasket={fromBasket==='1'}/>;
+  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;
@@ -112,6 +116,7 @@ export default function Customer() {
 
   return (
     <DeliveryBoard<Account|null> showAccountSecurity
+      workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
       workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
       workspacePage={orders==='1'||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
@@ -119,7 +124,7 @@ export default function Customer() {
       title={orders==='1'?'طلباتي':'المتاجر'}
       subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -133,6 +138,7 @@ export default function Customer() {
           owner={draftOwner}
           canEditDraft={canEditDraft}
           canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
+          onRetryCheckoutRead={retryRead}
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
@@ -157,7 +163,11 @@ export default function Customer() {
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
               </Stack>:null}
+              {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'?<AddressesPanel
+                key={reader.scope??'unlinked'}
+                client={reader.scope?reader.client:undefined}
+                session={reader.scope?reader.session:undefined}
                 addresses={addresses}
                 addressesReady={addressesReady}
                 serviceAreas={serviceAreas}
@@ -187,14 +197,16 @@ export default function Customer() {
                 </Body>
                )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
               </Stack>:null}
+              {account==='1'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {account==='1'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
               {orders==='1'&&reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
                   setCursors={update=>setOrderPages(previous=>{
                     const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
-                    return {scope:reader.scope!,cursors:typeof update==='function'?update(cursors):update};
+                    return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
                   })}
-                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
+                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} book={draftBook} scope={reader.scope??''} />
               ) : null}
             </Stack>
           );

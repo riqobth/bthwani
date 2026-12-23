@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bytes"
+	"github.com/riqobth/bthwani/backend/internal/mediaimage"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -16,7 +17,7 @@ func TestSanitizeCatalogImage(t *testing.T) {
 	if err := png.Encode(&pngData, src); err != nil {
 		t.Fatal(err)
 	}
-	result, ok := sanitizeCatalogImage(pngData.Bytes())
+	result, ok := mediaimage.Sanitize(pngData.Bytes())
 	if !ok || !bytes.HasPrefix(result, []byte{0xff, 0xd8, 0xff}) {
 		t.Fatal("PNG was not converted to JPEG")
 	}
@@ -24,20 +25,20 @@ func TestSanitizeCatalogImage(t *testing.T) {
 	if err != nil || decoded.Bounds().Dx() != 4 {
 		t.Fatal("invalid JPEG")
 	}
-	if digestImage(result) == "" || digestImage(nil) != "" {
+	if mediaimage.Digest(result) == "" || mediaimage.Digest(nil) != "" {
 		t.Fatal("invalid digest")
 	}
-	if _, ok := sanitizeCatalogImage([]byte("not an image at all")); ok {
+	if _, ok := mediaimage.Sanitize([]byte("not an image at all")); ok {
 		t.Fatal("accepted invalid image")
 	}
-	if _, ok := sanitizeCatalogImage(make([]byte, maxCatalogImage+1)); ok {
+	if _, ok := mediaimage.Sanitize(make([]byte, mediaimage.MaxBytes+1)); ok {
 		t.Fatal("accepted oversized image")
 	}
 	var wide bytes.Buffer
 	if err := png.Encode(&wide, image.NewGray(image.Rect(0, 0, 2049, 1))); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := sanitizeCatalogImage(wide.Bytes()); ok {
+	if _, ok := mediaimage.Sanitize(wide.Bytes()); ok {
 		t.Fatal("accepted oversized dimensions")
 	}
 }

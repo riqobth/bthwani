@@ -30,9 +30,10 @@ func (q *Queries) CreateCity(ctx context.Context, arg CreateCityParams) (int64, 
 }
 
 const createCustomerAddress = `-- name: CreateCustomerAddress :one
-SELECT geography.create_customer_address(
+SELECT geography.create_customer_address_with_pin(
     $1::uuid, $2::text, $3::bigint,
-    $4::text, $5::text, $6::boolean
+    $4::text, $5::text, $6::boolean,
+ $7::double precision,$8::double precision
 )::bigint AS id
 `
 
@@ -43,6 +44,8 @@ type CreateCustomerAddressParams struct {
 	Address       string
 	RecipientName string
 	IsDefault     bool
+	Latitude      pgtype.Float8
+	Longitude     pgtype.Float8
 }
 
 func (q *Queries) CreateCustomerAddress(ctx context.Context, arg CreateCustomerAddressParams) (int64, error) {
@@ -53,6 +56,8 @@ func (q *Queries) CreateCustomerAddress(ctx context.Context, arg CreateCustomerA
 		arg.Address,
 		arg.RecipientName,
 		arg.IsDefault,
+		arg.Latitude,
+		arg.Longitude,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -98,7 +103,7 @@ func (q *Queries) DeleteCustomerAddress(ctx context.Context, arg DeleteCustomerA
 
 const getCustomerAddress = `-- name: GetCustomerAddress :one
 SELECT id, label, service_area_id, city_id, country_code, city_name,
-       service_area_name, service_area_active, address, recipient_name, is_default, revision
+       service_area_name, service_area_active, address, recipient_name, is_default, revision, latitude, longitude
 FROM geography.customer_saved_addresses
 WHERE provider_subject = $1::uuid AND id = $2::bigint
 `
@@ -121,6 +126,8 @@ type GetCustomerAddressRow struct {
 	RecipientName     string
 	IsDefault         bool
 	Revision          int64
+	Latitude          pgtype.Float8
+	Longitude         pgtype.Float8
 }
 
 func (q *Queries) GetCustomerAddress(ctx context.Context, arg GetCustomerAddressParams) (GetCustomerAddressRow, error) {
@@ -139,6 +146,8 @@ func (q *Queries) GetCustomerAddress(ctx context.Context, arg GetCustomerAddress
 		&i.RecipientName,
 		&i.IsDefault,
 		&i.Revision,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
@@ -177,7 +186,7 @@ func (q *Queries) ListActiveServiceAreas(ctx context.Context) ([]GeographyActive
 
 const listCustomerAddresses = `-- name: ListCustomerAddresses :many
 SELECT id, label, service_area_id, city_id, country_code, city_name,
-       service_area_name, service_area_active, address, recipient_name, is_default, revision
+       service_area_name, service_area_active, address, recipient_name, is_default, revision, latitude, longitude
 FROM geography.customer_saved_addresses
 WHERE provider_subject = $1::uuid
 ORDER BY is_default DESC, id DESC
@@ -196,6 +205,8 @@ type ListCustomerAddressesRow struct {
 	RecipientName     string
 	IsDefault         bool
 	Revision          int64
+	Latitude          pgtype.Float8
+	Longitude         pgtype.Float8
 }
 
 func (q *Queries) ListCustomerAddresses(ctx context.Context, subject pgtype.UUID) ([]ListCustomerAddressesRow, error) {
@@ -220,6 +231,8 @@ func (q *Queries) ListCustomerAddresses(ctx context.Context, subject pgtype.UUID
 			&i.RecipientName,
 			&i.IsDefault,
 			&i.Revision,
+			&i.Latitude,
+			&i.Longitude,
 		); err != nil {
 			return nil, err
 		}
@@ -350,10 +363,11 @@ func (q *Queries) UpdateCity(ctx context.Context, arg UpdateCityParams) (int64, 
 }
 
 const updateCustomerAddress = `-- name: UpdateCustomerAddress :one
-SELECT geography.update_customer_address(
+SELECT geography.update_customer_address_with_pin(
     $1::uuid, $2::bigint, $3::bigint,
     $4::text, $5::bigint,
-    $6::text, $7::text, $8::boolean
+    $6::text, $7::text, $8::boolean,
+ $9::boolean,$10::double precision,$11::double precision
 )::bigint AS revision
 `
 
@@ -366,6 +380,9 @@ type UpdateCustomerAddressParams struct {
 	Address          string
 	RecipientName    string
 	IsDefault        bool
+	PinProvided      bool
+	Latitude         pgtype.Float8
+	Longitude        pgtype.Float8
 }
 
 func (q *Queries) UpdateCustomerAddress(ctx context.Context, arg UpdateCustomerAddressParams) (int64, error) {
@@ -378,6 +395,9 @@ func (q *Queries) UpdateCustomerAddress(ctx context.Context, arg UpdateCustomerA
 		arg.Address,
 		arg.RecipientName,
 		arg.IsDefault,
+		arg.PinProvided,
+		arg.Latitude,
+		arg.Longitude,
 	)
 	var revision int64
 	err := row.Scan(&revision)

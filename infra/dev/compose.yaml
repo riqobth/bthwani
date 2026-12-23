@@ -15,9 +15,17 @@ services:
       timeout: 3s
       start_period: 180s
       retries: 30
+  mail-sink:
+    image: postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    entrypoint: ["/mail-sink"]
+    volumes:
+      - ${LIVE_STATE:?}/mail-sink:/mail-sink:ro
+      - ${LIVE_STATE:?}/mail-sink-token:/run/mail-sink-token:ro
   identity:
+    depends_on:
+      - mail-sink
     image: oryd/kratos@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
-    command: ["serve", "--dev", "--config", "/probe/kratos.json"]
+    command: ["serve", "--dev", "--watch-courier", "--sqa-opt-out", "--config", "/probe/kratos.json"]
     ports: ["127.0.0.1:60281:4433"]
     volumes:
       - ${LIVE_STATE:?}/identity:/probe:ro

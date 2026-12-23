@@ -1,3 +1,4 @@
+import { MarketplaceConsentPanel } from './MarketplaceConsentPanel';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type {
@@ -76,7 +77,11 @@ export function StoreSettingsPanel({
       <StoreSettingsNavigation section={settingsSection} onChange={onChangeSection} />
       <SectionContent active={settingsSection === 'details'}>
         {profile ? (
-          <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+          <Stack gap="lg">
+            <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            {client&&session?<MarketplaceConsentPanel key={store.id}
+              client={client} session={session} storeId={store.id} active={settingsSection==='details'} busy={busy}/>:null}
+          </Stack>
         ) : (
           <Body>لا توجد بيانات متجر متاحة.</Body>
         )}
@@ -91,6 +96,9 @@ export function StoreSettingsPanel({
         {availability ? (
           <AvailabilityPanel
             key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
             section={
               settingsSection === 'hours' || settingsSection === 'delivery'
                 ? settingsSection
@@ -113,6 +121,9 @@ export function StoreSettingsPanel({
         {availability ? (
           <BranchesPanel
             key={store.id}
+            client={client}
+            session={session}
+            storeId={store.id}
             busy={busy}
             areas={activeServiceAreas}
             onRead={onReadBranches}

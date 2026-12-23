@@ -3,10 +3,12 @@ import {ScrollView,useWindowDimensions,View} from 'react-native';
 import {createExperience,updateExperience} from '@bthwani/experience';
 import {Body,Button,Card,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
-import {StoreHeader} from '@bthwani/ui-expo/store-header';
+import {DiscoveryHero} from '../discovery/DiscoveryHero';
+import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
+import {StoreOverview} from './StoreOverview';
 import {defaultStoreAppearance} from '@bthwani/api-client';
 import {useDesignPreview} from '@bthwani/ui-expo/theme';
-import {formatMoney,type Offer} from '@bthwani/api-client';
+import {formatMoney,type Offer,type PublishedStore} from '@bthwani/api-client';
 import {CustomerNavigation,CustomerMobileNavigation,type CustomerPage} from '../home/CustomerNavigation';
 import {editLine,reviewCart,type Cart} from '../cart/cart';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
@@ -18,15 +20,16 @@ const offers:Offer[]=[
 const pages:CustomerPage[]=['market','browse','favorites','orders','cart','account'];
 function initialPage():string{
  const q=new URLSearchParams(window.location.search);
- return q.has('support')?'support':q.has('parcels')?'parcels':q.has('rides')?'rides':q.has('cart')?'cart':q.has('orders')?'orders':q.has('favorites')?'favorites':q.has('account')?'account':q.has('browse')?'browse':'market';
+ return q.has('previewStore')?'browse':q.has('support')?'support':q.has('parcels')?'parcels':q.has('rides')?'rides':q.has('cart')?'cart':q.has('orders')?'orders':q.has('favorites')?'favorites':q.has('account')?'account':q.has('browse')?'browse':'market';
 }
 /** Synthetic catalog only. No customer session, checkout, or network client is mounted. */
 export function CustomerExperience(){
  const [start]=useState(initialPage);
  const [state,dispatch]=useReducer(updateExperience,undefined,()=>createExperience(start));
+ const preview=useDesignPreview();
  const [inspected,setInspected]=useState<Offer|null>(null);
  const [store,setStore]=useState(()=>new URLSearchParams(window.location.search).has('previewStore'));
- const preview=useDesignPreview();
+ const previewStore:PublishedStore={id:1,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
  const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
  const extra:Record<string,string>={support:'الدعم',parcels:'الطرود',rides:'الرحلات'};
@@ -40,7 +43,7 @@ export function CustomerExperience(){
    <Body color="muted">تجربة ببيانات اصطناعية · لا يمكن إنشاء طلب فعلي</Body>
    {extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
-    <Title>{page==='favorites'?'المفضلة':page==='browse'?'المتاجر':'اكتشف متاجرك القريبة'}</Title>
+    {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
     {page==='market'&&preview?.banner?<MarketplaceBanner banner={preview.banner} onOpen={()=>{
      if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
      else if(preview.banner?.targetRoute==='browse')navigate('browse');
@@ -57,7 +60,8 @@ export function CustomerExperience(){
     <Body>المتاح {inspected.stockQty}</Body><Button onPress={()=>setInspected(null)}>إغلاق التفاصيل</Button>
    </Card>:null}
    {store?<>
-    <StoreHeader name={preview?.storeName??'مخبز التجربة'} subtitle="مخبوزات · عدن" appearance={preview?.store??defaultStoreAppearance}/>
+    <StoreOverview store={previewStore} appearance={preview?.store??defaultStoreAppearance}/>
+    <StoreSections appearance={preview?.store} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>quantity(offers[0]!,(state.quantities[offers[0]!.id]??0)+1)}/>}}/>
     {offers.map(o=><OfferCard key={o.id} item={o} line={cart[o.id]} issue={review.errors[o.id]} busy={false} locked={false} limitReached={false}
      onChange={delta=>quantity(o,(state.quantities[o.id]??0)+delta)}
      onEdit={raw=>{if(/^\d+$/.test(raw))quantity(o,Number(raw))}}

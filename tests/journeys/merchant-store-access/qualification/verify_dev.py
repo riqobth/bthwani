@@ -1,14 +1,18 @@
+import datetime as datetimelib
+import uuid as uuidlib
 import sys, select
 import concurrent.futures
-import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, uuid, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import functools, http.server, threading
 from postman_evidence import run_collection
+from runtime_binaries import runtime_binary
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
+BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -46,7 +50,8 @@ db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
 ki='oryd/kratos@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643'
 pw=secrets.token_hex(24); rp=secrets.token_hex(24)
-owned=[]; network=False; proc=None; checks=0; stage='setup'
+owned=[]; network=False; proc=None; recovery_gateway=None; recovery_ui=[]; checks=0; stage='setup'
+provider_build=None
 def run(*args, input=None, timeout=60):
  r=sp.run(args,input=input,text=True,capture_output=True,timeout=timeout)
  if r.returncode:
@@ -91,6 +96,22 @@ def check(name,condition):
  if not condition: raise AssertionError(name)
  checks+=1; print('PASS',name,flush=True)
 def token(t): return {'X-Session-Token':t}
+def seed_transfer(reference,person,gross,currency='YER',fee=0,status='confirmed',provider='synthetic-a'):
+ # Fixtures bind a synthetic provider wallet to its owner through the database
+ # owner. The application sees only the provider and original transfer reference.
+ person=int(person)
+ if provider not in ('synthetic-a','synthetic-b'): raise ValueError('invalid fixture provider')
+ wallet=str(uuid.uuid5(uuid.NAMESPACE_URL,f'bthwani:{provider}:person:{person}'))
+ sql(f"INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id) VALUES ('{provider}','{wallet}',{person}) ON CONFLICT DO NOTHING")
+ evidence={'provider':provider,'reference':reference,'walletReference':wallet,'status':status,
+           'currency':currency,'grossMinor':gross,'feeMinor':fee,'netMinor':gross-fee}
+ return call(provider_url,'/admin/transfers','POST',evidence,{'Authorization':'Bearer '+provider_admin})
+def credit_fixture(body,headers):
+ provider='synthetic-a'
+ reference=body['requestId']
+ status,_=seed_transfer(reference,body['personId'],body['amountMinor'],body['currency'])
+ if status!=200:return status,None
+ return call(url,'/operator/wallets/reconcile','POST',{'provider':provider,'reference':reference},headers)
 subjects_by_token={}
 def register(i):
  e=f'probe-{i}-{secrets.token_hex(5)}@example.invalid'; password=secrets.token_urlsafe(30)
@@ -142,9 +163,31 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ()
+ target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ('214',) if focused_journeys==['captain-payout'] and primary_mode is None else ('217',) if focused_journeys==['multiline-inspected-refund'] and primary_mode is None else ('216',) if focused_journeys==['partial-inspected-refund'] and primary_mode is None else ('215',) if focused_journeys==['inspected-refund'] and primary_mode is None else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
+ stage='synthetic payment provider'
+ provider_build=tempfile.TemporaryDirectory(prefix='bthwani-payment-provider-')
+ provider_binary=runtime_binary('synthetic-payment-provider', pathlib.Path(provider_build.name),
+                                './cmd/synthetic-payment-provider', cwd=P, linux=True)
+ provider_read=secrets.token_hex(32); provider_admin=secrets.token_hex(32); provider_payout=secrets.token_hex(32)
+ provider_state=pathlib.Path(provider_build.name)/"payout-state"
+ provider_state.mkdir(mode=0o700)
+ # Docker may allocate a different ephemeral published port on restart.
+ # Keep the provider origin stable for original-reference recovery.
+ with socket.socket() as listener:
+  listener.bind(('127.0.0.1',0)); provider_port=listener.getsockname()[1]
+ launch(tag+'-payments','--network',net,'--read-only','--cap-drop','ALL',
+        '-p',f'127.0.0.1:{provider_port}:8080','--user',f'{os.getuid()}:{os.getgid()}',
+        '-v',str(provider_binary)+':/synthetic-payment-provider:ro','-v',str(provider_state)+':/payout-state',
+        '-e','SYNTHETIC_READ_TOKEN='+provider_read,'-e','SYNTHETIC_ADMIN_TOKEN='+provider_admin,
+        '-e','SYNTHETIC_PAYOUT_TOKEN='+provider_payout,'-e','SYNTHETIC_PAYOUT_STATE=/payout-state/payouts.json',
+        '--entrypoint','/synthetic-payment-provider',pg)
+ provider_url=f'http://127.0.0.1:{port(tag+"-payments",8080)}'
+ wait(lambda:call(provider_url,'/health')[0]==200)
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL']=provider_url
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN']=provider_read
+ os.environ['BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN']=provider_payout
  if len(focused_journeys)>1 or (focused_journeys and primary_mode is not None):
   sql('CREATE DATABASE stores_template TEMPLATE stores','postgres')
  stage='kratos config'
@@ -154,16 +197,33 @@ try:
   kurl=f'http://127.0.0.1:{kp}'
   with socket.socket() as sock: sock.bind(('127.0.0.1',0)); bp=sock.getsockname()[1]
   browser_origin=f'http://127.0.0.1:{bp}'
+  role_origins={}
   cfg=json.loads((ROOT/'infra/dev/identity/kratos.json').read_text())
   cfg['dsn']=f'postgres://postgres:{pw}@db:5432/kratos?sslmode=disable'
   cfg['secrets']={'cookie':[secrets.token_hex(16)],'cipher':[secrets.token_hex(16)]}
   cfg['selfservice']['methods']['password']['config']={'haveibeenpwned_enabled':False}
+  if 'account-recovery' in focused_journeys:
+   stage='synthetic recovery delivery'
+   sink=tag+'-mail'
+   sink_token=secrets.token_hex(32)
+   sink_token_file=t/'mail-sink-token'
+   sink_token_file.write_text(sink_token)
+   sink_token_file.chmod(0o600)
+   sink_binary=runtime_binary('mail-sink', t, str(ROOT/'infra/dev/identity/mail-sink.go'), cwd=ROOT, linux=True)
+   launch(sink,'--network',net,'--network-alias','mail-sink','-p','127.0.0.1::8080',
+          '-e','MAIL_SINK_LISTEN=:8080','-v',str(sink_token_file)+':/run/mail-sink-token:ro',
+          '-v',str(sink_binary)+':/mail-sink:ro','--entrypoint','/mail-sink',pg)
+   sink_url='http://127.0.0.1:'+str(port(sink,8080))
+   cfg['courier']['smtp']['connection_uri']='smtp://mail-sink:1025/?disable_starttls=true'
   old=cfg['serve']['public']['base_url'].rstrip('/')
-  cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
+  # The role gateway must receive the real configured provider redirect so its
+  # settings-origin rewrite is exercised. Other focused fixtures use loopback.
+  if 'account-recovery' not in focused_journeys:
+   cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
   (t/'kratos.json').write_text(json.dumps(cfg)); (t/'identity.schema.json').write_bytes((ROOT/'infra/dev/identity/identity.schema.json').read_bytes())
   (t/'kratos.json').chmod(0o644); (t/'identity.schema.json').chmod(0o644)
   stage='kratos migrate'; docker('run','--rm','--network',net,'-v',td+':/probe:ro',ki,'migrate','sql','-e','--yes','--config','/probe/kratos.json')
-  stage='kratos serve'; launch(kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev','--config','/probe/kratos.json')
+  stage='kratos serve'; launch(kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev',*(['--watch-courier'] if 'account-recovery' in focused_journeys else []),'--config','/probe/kratos.json')
   wait(lambda: call(kurl,'/health/ready')[0]==200)
   check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
   def seed_base():
@@ -175,7 +235,7 @@ try:
    check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   seed_base()
   def start_api(binary):
-   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
+   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
    # The API writes its loopback URL in one short line. Never wait for a newline.
    if not select.select([server.stdout],[],[],15)[0]:
     stop_api(server)
@@ -186,8 +246,54 @@ try:
    return server
   stage='backend'
   api_binary=P/'bthwani-api'
+  if primary_mode!='return-review-upgrade-only' and os.environ.get('BTHWANI_QUALIFICATION_BIN_DIR'):
+   if not api_binary.is_file() or not os.access(api_binary, os.X_OK):
+    raise RuntimeError('same-run backend/bthwani-api artifact is missing or not executable')
+  elif primary_mode!='return-review-upgrade-only':
+   latest_src=0.0
+   for sub in ('cmd','internal','contracts'):
+    root_sub=P/sub
+    if root_sub.is_dir():
+     for f in root_sub.rglob('*'):
+      if f.is_file() and f.suffix in ('.go','.sql','.json','.yaml') and not f.name.endswith('_test.go'):
+       latest_src=max(latest_src,f.stat().st_mtime)
+   for extra in (P/'go.mod',P/'go.sum'):
+    if extra.is_file():
+     latest_src=max(latest_src,extra.stat().st_mtime)
+   if not api_binary.is_file() or api_binary.stat().st_mtime < latest_src:
+    go_bin=os.environ.get('BTHWANI_GO') or shutil.which('go')
+    if not go_bin:
+     raise RuntimeError('backend/bthwani-api is stale or missing and BTHWANI_GO is unset')
+    print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
+    sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund')):
+   stage='account recovery role gateway'
+   class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+     if urllib.parse.urlsplit(self.path).path in ('/','/recovery','/settings'):
+      self.path='/index.html'
+     super().do_GET()
+    def log_message(self,format,*args): pass
+   with socket.socket() as sock: sock.bind(('127.0.0.1',0)); gp=sock.getsockname()[1]
+   routes=[]
+   for role in ('customer','merchant','captain','operator'):
+    ui=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(RecoveryUIHandler,directory=str(ROOT/'apps'/role/'dist')))
+    recovery_ui.append(ui)
+    threading.Thread(target=ui.serve_forever,daemon=True).start()
+    role_origins[role]=f'http://{role}.localhost:{gp}'
+    routes.append({'hosts':[f'{role}.localhost:{gp}'],'ui':f'http://127.0.0.1:{ui.server_port}','mode':'metro'})
+   gateway_binary=runtime_binary('recovery-gateway', t, str(ROOT/'infra/dev/gateway/main.go'), cwd=ROOT)
   proc=start_api(legacy_api)
+  if role_origins:
+   recovery_gateway=sp.Popen([str(gateway_binary)],stdout=sp.DEVNULL,stderr=sp.DEVNULL,
+    env={**os.environ,'DEV_LISTEN':f'127.0.0.1:{gp}','DEV_API':browser_origin,'DEV_REPO_ROOT':str(ROOT),'DEV_ROUTES':json.dumps(routes)})
+   def gateway_ready():
+    if recovery_gateway.poll() is not None: return False
+    with socket.socket() as probe:
+     probe.settimeout(1)
+     return probe.connect_ex(('127.0.0.1',gp))==0
+   wait(gateway_ready)
   def reset_stores_and_api():
    global proc,stage
    if proc:
@@ -220,7 +326,14 @@ try:
    if result<0:return 409,None
    status,items=get(f'/stores/{sid}/items',session)
    return (200,next(item for item in items if item['id']==result)) if status==200 else (status,None)
-  def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
+  def store_projection(path,t=None):
+   status,value=get(path+'?includeServiceAreas=true',t)
+   # Store detail includes the detail-only indexing flag. Compare the shared
+   # public fields here and verify the flag independently at its owner.
+   if status==200 and path.startswith('/public/stores/') and isinstance(value,dict):
+    assert isinstance(value.get('indexable'),bool)
+    value={k:v for k,v in value.items() if k!='indexable'}
+   return status,value
   def alternate_address_area(city,store_id,operator,merchant):
    status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
    check('second service area available for address qualification',status==200)
@@ -360,12 +473,73 @@ try:
     st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
     check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
     check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
+    market_path='/public/marketplace-items'
+    check('marketplace barcode rejects invalid checksum',call(url,market_path+'?gtin=00000000000018')[0]==400)
+    check('marketplace barcode rejects duplicate query',call(url,market_path+'?gtin=00000000000017&gtin=00000000000017')[0]==400)
+    check('marketplace barcode rejects negative cursor',call(url,market_path+'?gtin=00000000000017&afterId=-1')[0]==400)
+    st,market_rows=call(url,market_path+'?gtin=00000000000017')
+    check('marketplace barcode returns eligible published offer',st==200 and any(row['id']==item1['id'] and row['storeId']==pub_id for row in market_rows))
+    check('marketplace barcode cursor excludes prior offer',all(row['id']>item1['id'] for row in call(url,market_path+'?gtin=00000000000017&afterId='+str(item1['id']))[1]))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/marketplace-barcode',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':item1['id']},check)
+
+
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
             input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
      check('Customer searches published barcode in browser',True)
    finally:
     check('synthetic barcode cleared',historical_gtin('00000000000017','')=='200')
+  def qualify_marketplace_basket(d,op,pub_id,item):
+   global stage
+   stage='focused marketplace basket comparison'
+   code='00000000000017'
+   def barcode(store,offer,old,new):
+    return sql(f"SELECT catalog.set_owner_gtin('{d[0]}'::uuid,{store},{offer},'{old}','{new}')")
+   check('source barcode assigned',barcode(pub_id,item['id'],'',code)=='200')
+   try:
+    st,store=create(d[1],{'name':'متجر المقارنة','requestId':'e5234567-1111-4111-8111-222222222222'})
+    check('comparison Store created',st==200)
+    sid=store['id']
+    check('comparison Store submitted',call(url,f'/stores/{sid}/draft','PUT',
+     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+    check('comparison Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+     {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+    st,target=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e3234567-1111-4111-8111-222222222222',
+     'title':'خبز المقارنة','unit':item['unit'],'priceMinor':200,'currency':'YER','stockQty':5,'available':True},token(d[1]))
+    check('comparison offer created',st==200 and barcode(sid,target['id'],'',code)=='200')
+    path=f'/public/stores/{pub_id}/basket-marketplace-comparison'
+    body={'items':[{'itemId':item['id'],'quantity':2}]}
+    st,result=call(url,path,'POST',body)
+    check('nonconsenting target is excluded',st==200 and result['stores']==[])
+    consent=get(f'/stores/{sid}/marketplace-consent',d[1])[1]
+    st,consent=call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':True,'revision':consent['revision']},token(d[1]))
+    check('comparison Store joins marketplace',st==200 and consent['allowed'])
+    before=sql("SELECT (SELECT count(*) FROM inventory.movements)||':'||(SELECT count(*) FROM commerce.orders)||':'||(SELECT count(*) FROM finance.journal_entries)")
+    st,result=call(url,path,'POST',body)
+    check('HTTP comparison returns exact quantity and current price',st==200 and result['sourceSubtotalMinor']==500 and
+     len(result['stores'])==1 and result['stores'][0]['storeId']==sid and result['stores'][0]['subtotalMinor']==400 and
+     result['stores'][0]['items'][0]['offer']['id']==target['id'])
+    check('comparison leaves stock movements orders and ledger unchanged',
+     sql("SELECT (SELECT count(*) FROM inventory.movements)||':'||(SELECT count(*) FROM commerce.orders)||':'||(SELECT count(*) FROM finance.journal_entries)")==before)
+    check('comparison excludes insufficient target stock',call(url,path,'POST',{'items':[{'itemId':item['id'],'quantity':6}]})[1]['stores']==[])
+    check('comparison rejects duplicate lines and unavailable source quantity',
+     call(url,path,'POST',{'items':body['items']*2})[0]==400 and
+     call(url,path,'POST',{'items':[{'itemId':item['id'],'quantity':11}]})[0]==409)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/marketplace-basket',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':item['id'],'targetId':sid},check)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/marketplace-basket-browser.cjs'],
+      input=json.dumps([url,pub_id,item['id'],item['title'],sid]),text=True,timeout=60,check=True)
+     check('Customer compares and retries in browser',True)
+    st,_=call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':False,'revision':consent['revision']},token(d[1]))
+    check('withdrawal removes comparison target',st==200 and call(url,path,'POST',body)[1]['stores']==[])
+   finally:
+    check('source barcode cleared',barcode(pub_id,item['id'],code,'')=='200')
   def qualify_stock_count(d,b,op,pub_req,pub_id,item1):
    global stage
    import uuid
@@ -374,9 +548,10 @@ try:
    snapshot=get(item_path+'/stock',d[1])[1]
    movement=snapshot['recentMovements'][0]['id']
    def count_body(quantity):
-    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity}
+    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity,'reason':'فرق العد الفعلي'}
    bodies=[count_body(8),count_body(7)]
    def count(body,who=d):return call(url,item_path+'/stock/count','POST',body,token(who[1]))
+   check('new counts require evidence',count({k:v for k,v in bodies[0].items() if k!='reason'})[0]==400)
    check('count requires current Store ownership',count(bodies[0],b)[0]==404 and call(url,item_path+'/stock/count','POST',bodies[0])[0]==401)
    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
     results=list(pool.map(count,bodies))
@@ -385,7 +560,18 @@ try:
    def central_balance():return get(item_path+'/stock',d[1])[1]['availableQty']
    check('winning count changes durable central quantity',central_balance()==bodies[winner]['physicalQty'])
    check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
-     count({**bodies[winner],'physicalQty':9})[0]==409)
+     count({**bodies[winner],'physicalQty':9})[0]==409 and count({**bodies[winner],'reason':'سبب آخر'})[0]==409)
+   check('count returns signed difference and authorized approval',results[winner][1]['reason']=='فرق العد الفعلي' and
+     results[winner][1]['differenceQty']==str(bodies[winner]['physicalQty']-snapshot['availableQty']) and
+     bool(results[winner][1]['approvedBy']))
+   history_path=item_path+'/stock/'+snapshot['stockId']+'/count-approvals'
+   status,history=get(history_path,d[1])
+   check('owner reads durable count evidence',status==200 and len(history['entries'])==1 and
+     history['entries'][0]['requestId']==bodies[winner]['requestId'] and
+     history['entries'][0]['differenceQty']==results[winner][1]['differenceQty'])
+   check('count history denies foreign access and invalid cursor',get(history_path,b[1])[0]==404 and
+     call(url,history_path)[0]==401 and get(history_path+'?before=0',d[1])[0]==400)
+   check('count history cursor excludes its own entry',get(history_path+'?before='+movement,d[1])[1]['entries']==[])
    check('count creates exactly one durable receipt and preserves balance on retry',
      sql('SELECT count(*) FROM inventory.central_counts')=='1' and central_balance()==bodies[winner]['physicalQty'])
    if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -408,13 +594,17 @@ try:
    def branch_balance():return next(row['availableQty'] for row in get(item_path+'/stock/locations',d[1])[1]['branches'] if row['id']==branch)
    central_before_branch=central_balance()
    basis=get(item_path+'/stock/locations',d[1])[1]['branches'][0]['countBasis']
-   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4}
+   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4,'reason':'فرق العد الفعلي'}
    check('branch count requires owner and matching branch',count(branch_body,b)[0]==404 and
      count({**branch_body,'branchId':str(uuid.uuid4())})[0]==404)
    st,receipt=count(branch_body)
    check('branch count records scoped receipt and durable balance',st==200 and receipt['branchId']==branch and
      receipt['availableAfter']==4 and branch_balance()==4 and central_balance()==central_before_branch)
    check('branch count replays exact receipt',count(branch_body)==(st,receipt))
+   branch_history=get(item_path+'/stock/'+basis['stockId']+'/count-approvals',d[1])[1]
+   check('branch count history stays at its location',len(branch_history['entries'])==1 and
+     branch_history['entries'][0]['requestId']==branch_body['requestId'] and
+     branch_history['entries'][0]['differenceQty']=='1')
    check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
    check('branch count retry and rejection preserve both balances',branch_balance()==4 and central_balance()==central_before_branch)
    if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -452,7 +642,75 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
-  def qualify_catalogue_pages(d,b,pub_id,item1):
+   tracked=int(sql(f"SELECT catalog.create_item('{d[0]}',{pub_id},gen_random_uuid(),'صنف جرد','قطعة',100,'YER',0,true)"))
+   root=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={tracked}')
+   po=sql(f"SELECT inventory.create_purchase_order('{d[0]}',{pub_id},{tracked},gen_random_uuid(),'مورد',5)->>'id'")
+   for code,quantity,days in [('A',2,10),('B',3,20)]:
+    sql(f"SELECT inventory.receive_purchase_lot('{d[0]}',{pub_id},{tracked},'{po}',gen_random_uuid(),'{root}',NULL,{quantity},'count-{code}','{code}',current_date+{days})")
+   sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+    SELECT 1987409,gen_random_uuid(),person_id,{pub_id},'pending','YER',0 FROM identity.identity_links WHERE provider_subject='{b[0]}';
+    SELECT inventory.reserve(1987409,'{root}','قطعة',2);""")
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/lot-count-browser.cjs'],
+     input=json.dumps([url,d[2],d[3],pub_req['name'],tracked]),text=True,timeout=100,check=True)
+    check('Merchant restores a reasoned lot count',sql(f"SELECT count(*) FROM inventory.count_approvals WHERE command->>'stock'='{root}'")=='1')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     receipt=json.loads(sql(f"SELECT receipt FROM inventory.count_approvals WHERE command->>'stock'='{root}'"))
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/count-approval-history',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+       'storeId':pub_id,'itemId':tracked,'stockId':root},check)
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/lot-stock-counts',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+       'storeId':pub_id,'itemId':tracked,'stockId':root,'requestId':receipt['requestId'],
+       'movement':receipt['expectedMovement'],'lotId':receipt['lotId']},check)
+  def qualify_purchase_receipt_history(d,b,op,pub_req,pub_id,item1):
+   global stage
+   stage='focused purchase receipt history'
+   item=item1['id']
+   item_path=f'/stores/{pub_id}/items/{item}'
+   st,city=call(url,'/operator/cities','POST',{'name':'مدينة سجل الشراء','countryCode':'YE'},token(op[1]))
+   assert st==200
+   st,zone=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة سجل الشراء'},token(op[1]))
+   assert st==200
+   branch='a0710000-0000-4000-8000-000000000021'
+   branch_name='فرع الاستلام'
+   st,_=call(url,f'/stores/{pub_id}/branches/{branch}','PUT',
+    {'name':branch_name,'address':'شارع الاستلام','serviceAreaId':zone['id'],'enabled':True,'revision':'0'},token(d[1]))
+   assert st==200
+   stock=get(item_path+'/stock',d[1])[1]['stockId']
+   orders=item_path+'/purchase-orders'
+   st,order=call(url,orders,'POST',{'requestId':str(uuid.uuid4()),'supplier':'مورد سجل الاستلام','quantity':4},token(d[1]))
+   assert st==200
+   base=orders+'/'+order['id']
+   def body(reference):return {'requestId':str(uuid.uuid4()),'stockId':stock,'quantity':1,'reference':reference}
+   central=body('central-history');located={**body('branch-history'),'branchId':branch}
+   lot={**body('lot-history'),'lotCode':'LOT-HISTORY','expiresOn':'2090-12-31'}
+   for path,payload in [(base+'/receipts',central),(base+'/receipts',located),(base+'/lot-receipts',lot)]:
+    st,_=call(url,path,'POST',payload,token(d[1]))
+    assert st==200
+   path=base+'/received-deliveries'
+   st,rows=get(path,d[1])
+   check('purchase history returns all three durable receipts',st==200 and len(rows)==3 and
+    {r['requestId'] for r in rows}=={central['requestId'],located['requestId'],lot['requestId']})
+   check('purchase history preserves location and lot evidence',
+    any(r['branchId']==branch and r['branchName']==branch_name for r in rows) and
+    any(r['lotCode']=='LOT-HISTORY' and r['expiresOn']=='2090-12-31' for r in rows))
+   check('purchase history denies foreign access and invalid boundaries',
+    get(path,b[1])[0]==404 and call(url,path)[0]==401 and get(path+'?before='+str(uuid.uuid4()),d[1])[0]==404)
+   check('purchase history cursor excludes its boundary',
+    len(get(path+'?before='+rows[0]['requestId'],d[1])[1])==2)
+   expected_count=3
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-receipt-history-browser.cjs'],
+     input=json.dumps([url,d[2],d[3],pub_req['name'],item,order['id'],branch_name]),text=True,timeout=90,check=True)
+    expected_count=4
+    check('Merchant history refreshes after a new receipt',
+     sql(f"SELECT count(*) FROM inventory.purchase_order_receipts WHERE order_id='{order['id']}'")=='4')
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/purchase-receipt-history',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':d[1],'tokenCustomer':b[1],
+      'storeId':pub_id,'itemId':item,'orderId':order['id'],'expectedCount':expected_count},check)
+  def qualify_catalogue_pages(d,b,pub_id,item1,op):
    global stage
    stage='focused public catalogue pages'
    subject=d[0]
@@ -479,11 +737,187 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
       input=json.dumps([url,pub_id,last_id,b[2:],item1['id']]),text=True,timeout=90,check=True)
     check('Customer catalogue pages and search in browser',True)
+   if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_POSTMAN'):
+    category=json.loads(sql(f"""SELECT catalog.manage_product_category('{op[0]}'::uuid,'create',0,gen_random_uuid(),NULL,
+     '{{"nameAr":"حبوب التصفح","nameEn":"Browse grains","aliases":["حبوب خاصة"],"active":true}}')"""))
+    product=json.loads(sql(f"""SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'منتج التصنيف','','قطعة','{{}}','')"""))
+    assigned=sql(f"SELECT catalog.assign_product_category('{op[0]}'::uuid,{product['productId']},1,{category['id']})->>'revision'")
+    offer=json.loads(sql(f"SELECT catalog.create_shared_catalogue_offer('{subject}'::uuid,{pub_id},{product['variantId']},gen_random_uuid(),'قطعة',100,'YER',5,true)"))
+    check('Public category browser fixture assigned',assigned=='2' and offer['itemId']>0)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-category-browser.cjs'],
+       input=json.dumps([url,pub_id,offer['itemId']]),text=True,timeout=90,check=True)
+     check('Customer category filtering, search and retry in browser',True)
+     measured_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة','','قياس','{{}}','')"))
+     measured=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{measured_product['variantId']},gen_random_uuid(),'عبوة 300 غ',300,'YER',10,true,'mass',300,3000,1000)"))
+     larger_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة الكبير','','قياس','{{}}','')"))
+     larger=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{larger_product['variantId']},gen_random_uuid(),'عبوة 500 غ',400,'YER',10,true,'mass',500,5000,800)"))
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/comparable-pack-browser.cjs'],
+       input=json.dumps([url,pub_id,measured['itemId'],larger['itemId']]),text=True,timeout=90,check=True)
+     check('Customer fixed pack comparison is visible in card and details',True)
+
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
+       'categoryId':category['id'],'uncategorizedId':item1['id']},check)
+  def qualify_branch_bundle(owner,customer,operator,store,store_name):
+   global stage
+   stage='branch bundle assembly'
+   city=sql(f"SELECT geography.create_city('{operator[0]}','YE','مدينة تجميع الفرع')")
+   area=sql(f"SELECT geography.create_service_area('{operator[0]}',{city},'منطقة تجميع الفرع')")
+   branch=str(uuidlib.uuid4())
+   sql(f"SELECT merchants.save_store_branch('{owner[0]}',{store},'{branch}',0,'فرع التجميع','شارع',{area},true)")
+   source=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'مكوّن الفرع','قطعة',100,'YER',0,true)"))
+   output=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'ناتج الفرع','حزمة',500,'YER',0,true)"))
+   root=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={source}')
+   purchase=sql(f"SELECT inventory.create_purchase_order('{owner[0]}',{store},{source},gen_random_uuid(),'مورد',6)->>'id'")
+   for code,days in [('A',10),('B',20)]:
+    sql(f"SELECT inventory.receive_purchase_lot('{owner[0]}',{store},{source},'{purchase}',gen_random_uuid(),'{root}',NULL,3,'branch-{code}','{code}',current_date+{days})")
+   revision=sql(f'SELECT revision FROM catalog.store_items WHERE id={source}')
+   sql(f"SELECT inventory.transfer_branch_stock('{owner[0]}',{store},{source},gen_random_uuid(),'{branch}','to_branch',4,{revision})")
+   recipe=sql(f"SELECT catalog.save_bundle_recipe('{owner[0]}',{store},gen_random_uuid(),'حزمة الفرع',ARRAY[{source}]::bigint[],ARRAY[2])->>'id'")
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-bundle-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,output,branch]),text=True,timeout=110,check=True)
+   else:
+    status,_=call(url,f'/stores/{store}/bundle-assemblies','POST',
+     {'requestId':str(uuidlib.uuid4()),'recipeId':recipe,'outputItemId':output,'bundles':2,'outputLotCode':'OUT','branchId':branch},token(owner[1]))
+    check('Branch assembly HTTP succeeds',status==200)
+   request=sql(f"SELECT request_id FROM inventory.bundle_assemblies WHERE output_item_id={output}")
+   status,receipt=call(url,f'/stores/{store}/bundle-assemblies/{request}','GET',None,token(owner[1]))
+   check('Branch assembly durable receipt identifies location and source lots',status==200 and receipt['branchId']==branch and
+    sum(x['quantity'] for x in receipt['lotTrace']['inputs'])==4)
+   check('Customer cannot read branch assembly',call(url,f'/stores/{store}/bundle-assemblies/{request}','GET',None,token(customer[1]))[0]==404)
+   check('Branch assembly preserves central stock',sql(f"SELECT available_qty FROM inventory.stock WHERE id='{root}'")=='2')
+   check('Branch assembly creates only one receipt',sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output}")=='1')
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/branch-bundle-assembly',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':owner[1],'tokenCustomer':customer[1],
+      'storeId':store,'requestId':request,'recipeId':recipe,'outputItemId':output,'branchId':branch,'sourceItemId':source},check)
+   revision=sql(f'SELECT revision FROM catalog.store_items WHERE id={source}')
+   sql(f"SELECT inventory.transfer_branch_stock('{owner[0]}',{store},{source},gen_random_uuid(),'{branch}','to_branch',2,{revision})")
+   endpoint=f'/stores/{store}/bundle-assemblies'
+   commands=[{'requestId':str(uuidlib.uuid4()),'recipeId':recipe,'outputItemId':output,
+              'bundles':1,'outputLotCode':'RACE-'+str(i),'branchId':branch} for i in range(2)]
+   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    results=list(pool.map(lambda body:call(url,endpoint,'POST',body,token(owner[1])),commands))
+   check('Concurrent branch assemblies cannot consume the same lots',sorted(r[0] for r in results)==[200,409])
+   winner=next(i for i,r in enumerate(results) if r[0]==200)
+   check('Concurrent winner replays its original receipt',call(url,endpoint,'POST',commands[winner],token(owner[1]))==results[winner])
+   changed={k:v for k,v in commands[winner].items() if k!='branchId'}
+   check('A retry cannot change the assembly location',call(url,endpoint,'POST',changed,token(owner[1]))[0]==409)
+   check('Concurrent assemblies preserve one additional durable receipt',
+    sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output}")=='2')
+  def qualify_shipment_unit(owner,other,store,store_name,operator):
+   global stage
+   stage='shipment unit conflict'
+   city=sql(f"SELECT geography.create_city('{operator[0]}','YE','مدينة وحدة الشحنة')")
+   area=sql(f"SELECT geography.create_service_area('{operator[0]}',{city},'منطقة وحدة الشحنة')")
+   branch=str(uuidlib.uuid4())
+   sql(f"SELECT merchants.save_store_branch('{owner[0]}',{store},'{branch}',0,'فرع الوحدة','شارع',{area},true)")
+   item=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'صنف وحدة الشحنة','قطعة',100,'YER',10,true)"))
+   stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={item}")
+   status,shipment=call(url,f'/stores/{store}/items/{item}/stock/shipments','POST',
+    {'requestId':str(uuidlib.uuid4()),'action':'dispatch','stockId':stock,'branchId':branch,
+     'quantity':4,'reference':'شحنة الوحدة'},token(owner[1]))
+   check('Shipment dispatch succeeds for unit fixture',status==200)
+   path=f'/stores/{store}/items/{item}'
+   revision=sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")
+   body={'title':'صنف وحدة الشحنة','unit':'كيس','priceMinor':100,'currency':'YER',
+         'stockQty':6,'available':True,'revision':revision}
+   check('Outstanding shipment returns catalogue conflict',call(url,path,'PUT',body,token(owner[1]))[0]==409)
+   check('Customer cannot edit shipment stock',call(url,path,'PUT',body,token(other[1]))[0]==404)
+   check('Rejected unit change preserves stock and revision',sql(f"SELECT unit||','||available_qty FROM inventory.stock WHERE id='{stock}'")=='قطعة,6' and
+    sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")==revision)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shipment-unit-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,item,shipment['id']]),text=True,timeout=110,check=True)
+   else:
+    status,_=call(url,f'/stores/{store}/items/{item}/stock/shipments','POST',
+     {'requestId':str(uuidlib.uuid4()),'action':'loss','shipmentId':shipment['id'],
+      'quantity':4,'reference':'فقد موثق'},token(owner[1]))
+    check('Shipment resolves before unit edit',status==200)
+    status,_=call(url,path,'PUT',body,token(owner[1]))
+    check('Unit edit succeeds after resolution',status==200)
+   check('Merchant recovers unit edit after shipment resolution',sql(f"SELECT unit FROM inventory.stock WHERE id='{stock}'")=='كيس')
+  def qualify_replenishment(owner,other,customer_account,store,store_name,item):
+   global stage
+   stage='replenishment advice'
+   stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={item}")
+   sql(f"UPDATE inventory.movements SET recorded_at=statement_timestamp()-interval '30 days' WHERE stock_id='{stock}' AND kind='opening'")
+   customer=sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{customer_account[0]}'")
+   order=int(sql('SELECT coalesce(max(id),0)+1 FROM commerce.orders'))
+   sql(f"INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor) VALUES({order},gen_random_uuid(),{customer},{store},'pending','YER',0); SELECT inventory.reserve({order},'{stock}','رغيف',4); SELECT inventory.finish_reservation({order},'{stock}','consumed');")
+   sql(f"SELECT inventory.create_supplier('{owner[0]}',{store},gen_random_uuid(),'مورد التقدير'); SELECT inventory.create_purchase_order('{owner[0]}',{store},{item},gen_random_uuid(),'مورد سابق',2)")
+   path=f'/stores/{store}/items/{item}/replenishment-evidence'
+   st,e=get(path,owner[1])
+   check('replenishment reads authorized stock and purchase progress',st==200 and e['stockId']==stock and
+    e['historyDays']==28 and e['available']=='6' and e['consumed']=='4' and e['incoming']=='2')
+   check('replenishment rejects unrelated and unauthenticated actors',get(path,other[1])[0]==404 and get(path)[0]==401)
+   if os.environ.get('BTHWANI_POSTMAN'):
+    run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/replenishment-evidence',
+     P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':store,'itemId':item,'tokenMerchant':owner[1],'tokenOther':other[1]},check)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    revision=sql(f"SELECT revision FROM catalog.store_items WHERE id={item}")
+    alias=int(sql(f"SELECT catalog.create_shared_offer('{owner[0]}',{store},{item},gen_random_uuid(),{revision},200,'YER',true)"))
+    independent=int(sql(f"SELECT catalog.create_item('{owner[0]}',{store},gen_random_uuid(),'صنف مراجعة الوحدة','قطعة',100,'YER',2,true)"))
+    check('Replenishment shared offer uses the same stock',alias>0 and sql(f"SELECT stock_id FROM catalog.store_items WHERE id={alias}")==stock)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/replenishment-browser.cjs'],
+     input=json.dumps([url,owner[2],owner[3],store_name,store,item,alias,independent]),text=True,timeout=120,check=True)
+    check('Merchant reviews replenishment before one purchase',sql(f"SELECT count(*) FROM inventory.purchase_orders WHERE stock_id='{stock}' AND quantity=1")=='1')
   def run_focused_journey(mode):
    global active_mode,stage
    active_mode=mode
    stage='focused delivery/address setup'
+   if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
+    raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='store-staff-scope':
+    stage='Merchant Store staff scope'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('store-staff-scope requires BTHWANI_BROWSER=1')
+    stores=[]
+    for index,name in enumerate(('متجر أول','متجر ثان'),1):
+     st,draft=call(url,'/stores','POST',{'requestId':f'b0000000-0000-4000-8000-00000000000{index}','name':name},token(a[1]))
+     assert st==200
+     sid=draft['id'];stores.append(sid)
+     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/operator/store-submissions/{sid}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
+     assert call(url,f'/stores/{sid}/staff','POST',{'personId':index+1,'role':'orders'},token(a[1]))[0] in (200,201)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-store-access/staff-scope-browser.cjs'],
+     input=json.dumps([url,a[2:],stores]),text=True,timeout=100,check=True)
+    check('delayed Store staff responses and denied refresh are isolated in Merchant Web',True)
+    sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={stores[1]}')
+    check('revoked owner cannot read or change Store staff',
+     get(f'/stores/{stores[1]}/staff',a[1])[0]==404 and
+     call(url,f'/stores/{stores[1]}/staff','POST',{'personId':2,'role':'orders'},token(a[1]))[0]==404 and
+     get(f'/stores/{stores[0]}/staff',a[1])[0]==200)
+    return
+   if mode=='account-recovery':
+    stage='account recovery browser'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('account-recovery requires BTHWANI_BROWSER=1')
+    accounts=[register(i) for i in range(11,15)]
+    passwords=[secrets.token_urlsafe(30) for _ in accounts]
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/recovery-browser.cjs'],
+     input=json.dumps([role_origins,sink_url,sink_token,[[x[2],pw] for x,pw in zip(accounts,passwords)]]),
+     text=True,timeout=180,check=True)
+    for account,password in zip(accounts,passwords):
+     prior_status,_=call(kurl,'/sessions/whoami',headers=token(account[1]))
+     check('recovery revokes previous account session',prior_status==401)
+     st,flow=call(kurl,'/self-service/login/api');assert st==200
+     st,result=call(kurl,'/self-service/login?flow='+flow['id'],'POST',
+      {'method':'password','identifier':account[2],'password':password})
+     check('recovered password preserves provider identity',st==200 and result['session']['identity']['id']==account[0])
+     st,flow=call(kurl,'/self-service/login/api');assert st==200
+     st,_=call(kurl,'/self-service/login?flow='+flow['id'],'POST',
+      {'method':'password','identifier':account[2],'password':account[3]})
+     check('previous password rejected',st in (400,401))
+    check('other identity session remains valid',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+    sys.path.insert(0,str(JOURNEYS/'support'))
+    from recovery_contract import verify_recovery_contract
+    verify_recovery_contract(url,kurl,sink_url,sink_token,[register(15),register(16)],check,call,sql)
+    return
    if mode=='dispatch-safety':
     stage='dispatch safety browser and contract'
     if os.environ.get('BTHWANI_BROWSER')!='1':
@@ -557,12 +991,188 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
       input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
      check('Operator Store shortcut isolates the exact selected identity',True)
+     check('publish synthetic commission Store',call(url,f'/operator/store-submissions/{ids[0]}/decision','POST',
+      {'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+     check('configure synthetic commission for policy readback',call(url,f'/operator/stores/{ids[0]}/commission','PUT',
+      {'commissionBps':1250},token(c[1]))[0]==200)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--analytics-refresh'],
+      input=json.dumps([url,c[2:],None]),text=True,timeout=75,check=True)
+     check('Operator analytics failed refresh discards stale data and recovers',True)
+    stage='Merchant personalization policy enforcement'
+    policy_path='/operator/appearance/apps/merchant'; personal_path='/merchant/appearance'
+    status,policy=get(policy_path,c[1])
+    check('published Merchant personalization starts enabled',status==200 and policy['published']['personalAllowed'])
+    status,personal=get(personal_path,a[1])
+    check('Merchant reads own personalization',status==200 and personal['allowed'])
+    status,personal=call(url,personal_path,'POST',{'revision':personal['revision'],'accent':'#176344'},token(a[1]))
+    check('Merchant saves personal color',status==200 and personal['effectiveAccent']=='#176344')
+    status,draft=call(url,policy_path,'POST',{'revision':policy['revision'],'command':'save',
+     'value':{**policy['draft'],'accent':'#2455E6','personalAllowed':False}},token(c[1]))
+    check('disabled draft does not change Merchant preference',status==200 and get(personal_path,a[1])[1]['effectiveAccent']=='#176344')
+    status,published=call(url,policy_path,'POST',{'revision':draft['revision'],'command':'publish'},token(c[1]))
+    status_read,blocked=get(personal_path,a[1])
+    check('published policy preserves preference and applies platform color',status==200 and status_read==200 and
+     not blocked['allowed'] and blocked['accent']=='#176344' and blocked['effectiveAccent']=='#2455E6')
+    check('disabled personalization and unauthorized policy writes are denied',
+     call(url,personal_path,'POST',{'revision':blocked['revision'],'accent':None},token(a[1]))[0]==403 and
+     call(url,policy_path,'POST',{'revision':published['revision'],'command':'publish'},token(a[1]))[0]==403)
+    check('stale policy revision conflicts',call(url,policy_path,'POST',
+     {'revision':draft['revision'],'command':'publish'},token(c[1]))[0]==409)
+    status,restored=call(url,policy_path,'POST',{'revision':published['revision'],'command':'restore',
+     'restoreRevision':policy['publishedRevision'] or '0'},token(c[1])) if policy['publishedRevision'] else (None,None)
+    if status is None:
+     status,restored=call(url,policy_path,'POST',{'revision':published['revision'],'command':'save',
+      'value':policy['published']},token(c[1]))
+     assert status==200
+     status,restored=call(url,policy_path,'POST',{'revision':restored['revision'],'command':'publish'},token(c[1]))
+    check('restoring policy restores the saved personal color',status==200 and get(personal_path,a[1])[1]['effectiveAccent']=='#176344')
     return
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
    check('focused store draft created',st==200)
    f_store_id=f_draft['id']
    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
-   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
+   if mode not in ('marketplace-consent','pickup-branch'):
+    consent=call(url,f'/stores/{f_store_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))
+    check('synthetic Merchant explicitly consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
+   if mode=='pickup-branch':
+    check('branch pickup Store remains direct-only before explicit marketplace consent',
+      get(f'/public/stores/{f_store_id}')[0]==200 and all(row['id']!=f_store_id for row in get('/public/stores')[1]))
+   if mode=='marketplace-consent':
+    stage='marketplace consent ownership and direct access'
+    with (P/'database/tests/marketplace_consent.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Marketplace SQL fixture:',result.stderr,flush=True)
+    check('marketplace SQL owner and direct pickup invariants',result.returncode==0)
+    endpoint=f'/stores/{f_store_id}/marketplace-consent'
+    initial=get(endpoint,a[1])
+    check('historical and new consent start unknown',initial[0]==200 and initial[1]['allowed'] is None)
+    check('unconsented store is direct only',get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('direct only store is not indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
+    command={'allowed':True,'revision':initial[1]['revision']}
+    check('consent is scoped to owner',get(endpoint,b[1])[0]==404 and call(url,endpoint,'PUT',command,token(b[1]))[0]==404)
+    status,allowed=call(url,endpoint,'PUT',command,token(a[1]))
+    check('owner consent publishes discovery',status==200 and allowed['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    check('consented store is indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
+    check('lost response replay is idempotent',call(url,endpoint,'PUT',command,token(a[1]))==(200,allowed))
+    revoke={'allowed':False,'revision':allowed['revision']}
+    status,revoked=call(url,endpoint,'PUT',revoke,token(a[1]))
+    check('withdrawal preserves direct store and removes discovery',status==200 and not revoked['allowed'] and get(f'/public/stores/{f_store_id}')[0]==200 and all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('withdrawn store is not indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
+    check('stale opposite intent rejected',call(url,endpoint,'PUT',command,token(a[1]))[0]==409)
+    check('separate direct-only publication is rejected',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish_direct','revision':'3','note':''},token(c[1]))[0]==400)
+    status,again=call(url,endpoint,'PUT',{'allowed':True,'revision':revoked['revision']},token(a[1]))
+    check('one consent restores market discovery',status==200 and again['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    status,item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),
+     'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('one Store offer is created',status==200)
+    area_city=int(sql(f"SELECT geography.create_city('{c[0]}'::uuid,'YE','مدينة معاينة التغطية')"))
+    preview_area=int(sql(f"SELECT geography.create_service_area('{c[0]}'::uuid,{area_city},'منطقة معاينة التغطية')"))
+    coupon_id=int(sql(f"SELECT (promotions.create_store_coupon('{a[0]}'::uuid,{f_store_id},'VISIBILITY10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')::bigint"))
+    campaign_id=int(sql(f"SELECT (promotions.create_campaign('{a[0]}'::uuid,{f_store_id},{coupon_id},'حملة المتجر',now()-interval '1 day',now()+interval '1 day',true)->>'id')::bigint"))
+    sql(f"SELECT promotions.feature_campaign('{c[0]}'::uuid,{campaign_id},1,true)")
+    campaign_path=f'/public/stores/{f_store_id}/marketing/campaigns/{campaign_id}'
+    check('public campaign page and detail expose eligible terms',
+     any(v['id']==campaign_id for v in get('/public/marketing/campaigns/page')[1]['items']) and
+     get(campaign_path+'?marketplace=true')[1]['discountValue']==1000)
+    check('campaign detail rejects invalid context',get(campaign_path+'?marketplace=invalid')[0]==400)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sql(f"SELECT content.operator_create_banner('لافتة المتجر التجريبية','','زيارة','store:{f_store_id}','accent','published',1)")
+     st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
+     assert st==200
+     second_id=second['id']
+     assert call(url,f'/stores/{second_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert get(f'/public/stores/{second_id}')[0]==404
+     sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area,campaign_id]),text=True,timeout=150,check=True)
+     check('Merchant visibility and Customer direct access browsers',True)
+    stage='shared Store purchase across visibility changes'
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+      SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
+    assert credit_fixture({'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200
+    endpoint=f'/stores/{f_store_id}/marketplace-consent'
+    def visibility(allowed):
+     current=get(endpoint,a[1])[1]
+     return call(url,endpoint,'PUT',{'allowed':allowed,'revision':current['revision']},token(a[1]))
+    assert visibility(False)[0]==200
+    check('campaign withdrawal preserves direct details and removes marketplace details',
+     get(campaign_path+'?marketplace=true')[0]==404 and
+     get(campaign_path+'?marketplace=false')[1]['code']=='VISIBILITY10')
+    assert visibility(True)[0]==200
+    availability_path=f'/stores/{f_store_id}/availability'
+    before_preview=get(availability_path,a[1])
+    preview_path=f'/stores/{f_store_id}/schedule-preview'
+    preview_body={'scheduleEnabled':True,'weeklyHours':[[],[],[],[],[],[],[]],
+     'closedDates':[],'instant':'2030-01-06T18:00:00Z'}
+    preview_result=call(url,preview_path,'POST',preview_body,token(a[1]))
+    check('schedule preview compares the saved rule without writing',
+     preview_result==(200,{'savedOpen':True,'proposedOpen':False,'revision':before_preview[1]['revision']}) and
+     get(availability_path,a[1])==before_preview)
+    check('schedule preview denies other actors and invalid inputs',
+     call(url,preview_path,'POST',preview_body,token(b[1]))[0]==404 and
+     call(url,preview_path,'POST',preview_body)[0]==401 and
+     call(url,preview_path,'POST',{**preview_body,'weeklyHours':[]},token(a[1]))[0]==400)
+    area_path=f'/stores/{f_store_id}/area-preview'
+    area_body={'serviceAreaId':preview_area,'serviceAreaIds':[preview_area]}
+    area_result=call(url,area_path,'POST',area_body,token(a[1]))
+    check('area preview compares active coverage without writing',
+     area_result==(200,{'areaActive':True,'savedCovered':False,'proposedCovered':True,
+      'proposalValid':True,'revision':before_preview[1]['revision']}) and get(availability_path,a[1])==before_preview)
+    check('area preview rejects foreign and invalid requests',
+     call(url,area_path,'POST',area_body,token(b[1]))[0]==404 and
+     call(url,area_path,'POST',area_body)[0]==401 and
+     call(url,area_path,'POST',{**area_body,'serviceAreaIds':[preview_area,preview_area]},token(a[1]))[0]==400)
+    branch_path=f'/stores/{f_store_id}/branch-pickup-preview'
+    branch_body={'branchId':'a2400000-0000-4000-8000-000000000099','serviceAreaId':preview_area,
+     'enabled':True,'pickupPublic':True}
+    branch_result=call(url,branch_path,'POST',branch_body,token(a[1]))
+    check('branch pickup preview is read-only and reflects public eligibility',
+     branch_result==(200,{'storePublished':True,'pickupEnabled':True,'areaActive':True,
+      'savedListed':False,'proposedListed':True,'revision':'0'}) and
+     get(f'/stores/{f_store_id}/branches',a[1])==(200,[]))
+    check('branch pickup preview denies foreign and invalid input',
+     call(url,branch_path,'POST',branch_body,token(b[1]))[0]==404 and
+     call(url,branch_path,'POST',branch_body)[0]==401 and
+     call(url,branch_path,'POST',{**branch_body,'branchId':'invalid'},token(a[1]))[0]==400)
+    offer_path=f'/public/stores/{f_store_id}/items'
+    public_offers=get(offer_path)
+    check('market-visible catalogue contains the original offer',
+     public_offers[0]==200 and any(v['id']==item['id'] for v in public_offers[1]))
+    request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
+     'items':[{'itemId':item['id'],'quantity':1}]}
+    status,order=call(url,'/orders','POST',request,token(b[1]))
+    check('market-visible Store accepts the canonical order',status==200)
+    order_path=f"/orders/{order['id']}"
+    check('withdrawal leaves direct offer and existing order intact',
+     visibility(False)[0]==200 and get(f'/public/stores/{f_store_id}')[0]==200 and
+     get(offer_path)==(200,[{**v,'stockQty':v['stockQty']-1} if v['id']==item['id'] else v
+                            for v in public_offers[1]]) and get(order_path,b[1])==(200,order) and
+     all(v['id']!=f_store_id for v in get('/public/stores')[1]))
+    check('original order replay survives withdrawal',call(url,'/orders','POST',request,token(b[1]))==(200,order))
+    check('existing order can be paid after withdrawal',
+     call(url,order_path+'/pay','POST',{'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200)
+    direct_request={**request,'requestId':str(uuidlib.uuid4())}
+    status,direct=call(url,'/orders','POST',direct_request,token(b[1]))
+    check('direct Store uses the same offer and price after withdrawal',status==200 and
+     direct['storeId']==order['storeId'] and direct['items']==order['items'])
+    check('both orders reserve the same stock and preserve financial obligations',
+     sql(f"SELECT count(DISTINCT stock_id) FROM inventory.movements WHERE order_id IN ({order['id']},{direct['id']}) AND kind='reserve'")=='1' and
+     sql(f"SELECT count(*) FROM inventory.movements WHERE order_id IN ({order['id']},{direct['id']}) AND kind='reserve'")=='2')
+    for action in ('accept','mark_ready','complete'):
+     revision=get(order_path,b[1])[1]['revision']
+     assert call(url,f"/stores/{f_store_id}/orders/{order['id']}/transition",'POST',
+      {'action':action,'revision':revision},token(a[1]))[0]==200
+    settlement_path=f"/operator/orders/{order['id']}/settle"
+    settled=call(url,settlement_path,'POST',None,token(c[1]))
+    check('original paid order settles once after marketplace withdrawal',
+     settled[0]==200 and call(url,settlement_path,'POST',None,token(c[1]))==settled and
+     get(order_path,b[1])[1]['status']=='completed')
+    return
    if mode=='draft-restore':
     guest=register(4)
     sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
@@ -578,6 +1188,37 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
      input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id,b[2:]]),text=True,timeout=180,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     import base64
+     workbook=base64.b64encode((JOURNEYS/'catalogue/fixtures/offers.xlsx').read_bytes()).decode()
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-workbook',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'workbook':workbook},check)
+     variant=int(sql("SELECT v.id FROM catalog.shared_variants v JOIN catalog.shared_products p ON p.id=v.product_id WHERE p.title='أرز الاستيراد'"))
+     job_id=str(uuidlib.uuid4())
+     commands=[{'title':'أرز الاستيراد','input':{'requestId':str(uuidlib.uuid4()),'variantId':variant,
+      'unit':'كيس','priceMinor':100,'currency':'YER','stockQty':4,'available':True}}]
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-import',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'jobId':job_id,'commands':json.dumps(commands,ensure_ascii=False)},check)
+     check('Postman import conflict and close leave the original offer intact',
+      sql(f"SELECT count(*) FROM catalog.products WHERE store_id={f_store_id} AND shared_variant_id={variant}")=='1')
+     item=json.loads(sql(f"SELECT to_jsonb(i) FROM catalog.owner_items i WHERE provider_subject='{a[0]}' AND store_id={f_store_id} AND shared_variant_id={variant}"))
+     commands=[{'title':'أرز الاستيراد','input':{'requestId':str(uuidlib.uuid4()),'variantId':variant,
+      'unit':item['unit'],'priceMinor':175,'currency':item['currency'],'stockQty':item['stock_qty'],'available':item['available']},
+      'update':{'itemId':item['id'],'title':item['title'],'revision':str(item['revision'])}}]
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-import-updates',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'storeId':f_store_id,'itemId':item['id'],
+       'jobId':str(uuidlib.uuid4()),'commands':json.dumps(commands,ensure_ascii=False)},check)
+     check('Postman update replay changes the offer once',
+      sql(f"SELECT price_minor||','||revision FROM catalog.owner_items WHERE id={item['id']} AND provider_subject='{a[0]}'")==f"175,{item['revision']+1}")
+     product_id,product_revision=sql("SELECT id||','||revision FROM catalog.shared_products WHERE title='سكر الاستيراد'").split(',')
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/product-categories',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'tokenCustomer':b[1],'storeId':f_store_id,'categoryRequest':str(uuidlib.uuid4()),
+       'productId':product_id,'productRevision':product_revision},check)
+     check('Postman category assignment survives retirement without a stale write',
+      sql(f"SELECT p.revision||','||(c.active::text) FROM catalog.shared_products p JOIN catalog.product_categories c ON c.id=p.category_id WHERE p.id={product_id}")==f"{int(product_revision)+1},false")
     return
    if mode=='store-appearance':
     stage='focused store appearance'
@@ -594,9 +1235,38 @@ try:
     check('appearance submission recorded',call(url,path,'POST',{'revision':'1','command':'submit'},token(a[1]))[0]==200)
     published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
     check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
+    section_store=None
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     section_store=f_store_id
+     sid=section_store
+     st,item=seed_legacy_item(f'/stores/{sid}/items',{'requestId':str(uuidlib.uuid4()),'title':'منتج ترتيب الأقسام',
+      'unit':'قطعة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+     check('Section ordering fixture has a scoped product',st==200)
+     st,coupon=call(url,f'/stores/{sid}/coupons','POST',{'code':'SECTION'+str(sid),'title':'خصم الأقسام',
+      'discountType':'percent_bps','discountValue':1000,'minSubtotalMinor':0,'active':True},token(a[1]))
+     check('Section ordering fixture has a coupon',st==201)
+     now=datetimelib.datetime.now(datetimelib.timezone.utc)
+     st,campaign=call(url,f'/stores/{sid}/marketing/campaigns','POST',{'couponId':coupon['id'],'title':'عرض ترتيب الأقسام',
+      'startsAt':(now-datetimelib.timedelta(hours=1)).isoformat(),'endsAt':(now+datetimelib.timedelta(days=1)).isoformat(),
+      'platformOptIn':False},token(a[1]))
+     check('Section ordering fixture has a campaign',st==201)
+     st,bundle=call(url,f'/stores/{sid}/bundle-recipes','POST',{'requestId':str(uuidlib.uuid4()),
+      'name':'حزمة ترتيب الأقسام','components':[{'itemId':item['id'],'quantity':1}]},token(a[1]))
+     check('Section ordering fixture has a bundle',st==200)
+     st,_=call(url,f"/stores/{sid}/bundle-recipes/{bundle['id']}/publication",'POST',
+      {'requestId':str(uuidlib.uuid4()),'expectedRevision':0,'published':True},token(a[1]))
+     check('Section ordering fixture publishes its bundle',st==200)
+     value={'template':'classic','accent':'#176344','sections':['bundles','campaigns']}
+     st,current=get(f'/stores/{sid}/appearance',a[1])
+     st,saved=call(url,f'/stores/{sid}/appearance','POST',{'revision':current['revision'],'command':'save','value':value},token(a[1]))
+     check('Section ordering fixture saves its draft',st==200)
+     st,submitted=call(url,f'/stores/{sid}/appearance','POST',{'revision':saved['revision'],'command':'submit'},token(a[1]))
+     check('Section ordering fixture submits its draft',st==200)
+     st,_=call(url,f'/operator/stores/{sid}/appearance','POST',{'revision':submitted['revision'],'command':'publish'},token(c[1]))
+     check('Section ordering fixture publishes its order',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
-            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
+            input=json.dumps([url,a[2:],c[2:],section_store]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
@@ -604,12 +1274,65 @@ try:
     return
    st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if mode=='merchant-stock-signals':
+    stage='Merchant stock attention priorities'
+    low=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف منخفض','قطعة',100,'YER',2,true)"))
+    empty=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف نافد','قطعة',100,'YER',0,true)"))
+    status,items=get(f'/stores/{f_store_id}/items',a[1])
+    signals={item['id']:item.get('stockAttention') for item in items}
+    check('owner exposes separate current stock signals',status==200 and signals[low]=='low' and signals[empty]=='empty' and signals[f_item['id']] is None)
+    check('stock signals deny foreign owner',get(f'/stores/{f_store_id}/items',b[1])[0]==404)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,None,low,empty]),text=True,timeout=110,check=True)
+     check('Merchant stock signals open the matching filtered catalogue',True)
+    return
+   if mode=='notification-scope':
+    st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))
+    assert st==200
+    second_id=second['id']
+    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+    assert call(url,f'/operator/store-submissions/{second_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','notification-scope'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'first':f_store_id,'second':second_id},'متجر سريع']),text=True,timeout=100,check=True)
+    check('Merchant notification scope changes discard prior Store results',True)
+    return
+   if mode=='customer-order-qualification':
+    stage='Customer order qualification'
+    foreign=register(4); unmapped=register(5)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{foreign[0]}',4);")
+    sys.path.insert(0,str(JOURNEYS/'contract'))
+    from order_qualification import verify_order_qualification
+    verify_order_qualification(url,role_origins['customer'],a,b,c,foreign,unmapped,
+      f_store_id,f_item['id'],call,sql,check,token,JOURNEYS,ROOT,credit_fixture)
+    return
+   if mode=='branch-bundle':
+    qualify_branch_bundle(a,b,c,f_store_id,'متجر سريع')
+    return
+   if mode=='shipment-unit':
+    qualify_shipment_unit(a,b,f_store_id,'متجر سريع',c)
+    return
+   if mode=='replenishment':
+    other=register(4)
+    sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{other[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+    qualify_replenishment(a,other,b,f_store_id,'متجر سريع',f_item['id'])
+    return
    if mode=='stock-count':
     qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
     return
    if mode=='catalogue-public':
+    budget_path=f'/public/stores/{f_store_id}/basket-budget-preview'
+    budget_input={'currency':'YER','budgetMinor':400,'items':[{'itemId':f_item['id'],'quantity':2}]}
+    before=get(f'/public/stores/{f_store_id}/items')[1]
+    status,preview=call(url,budget_path,'POST',budget_input)
+    check('budget preview reads current requested public offer without stock writes',
+     status==200 and preview['subtotalMinor']==500 and preview['remainingMinor']==-100 and
+     get(f'/public/stores/{f_store_id}/items')[1]==before)
+    check('budget preview rejects missing offers and insufficient quantity',
+     call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':9007199254740991,'quantity':1}]})[0]==409 and
+     call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':f_item['id'],'quantity':11}]})[0]==409)
     qualify_public_gtin(a,f_store_id,f_item)
-    qualify_catalogue_pages(a,b,f_store_id,f_item)
+    qualify_catalogue_pages(a,b,f_store_id,f_item,c)
     return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
@@ -626,7 +1349,10 @@ try:
      check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
       get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
      check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
-     sql(f'UPDATE merchants.store_drafts SET marketplace_eligible=false WHERE store_id={f_store_id}')
+     consent_path=f'/stores/{f_store_id}/marketplace-consent'
+     consent=get(consent_path,a[1])[1]
+     check('owner withdraws marketplace visibility',call(url,consent_path,'PUT',
+      {'allowed':False,'revision':consent['revision']},token(a[1]))[0]==200)
      check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
       get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
      sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
@@ -651,23 +1377,23 @@ try:
       run(str(compiler),'--ignoreConfig','--module','Node16','--target','ES2022','--strict','--skipLibCheck','--esModuleInterop','--rootDir',str(ROOT/'packages/api-client/src'),'--outDir',str(out),str(ROOT/'packages/api-client/src/index.ts'))
       (out/'package.json').write_text('{"type":"commonjs"}')
       (out/'node_modules').symlink_to(ROOT/'packages/api-client/node_modules',target_is_directory=True)
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,b[1],new]),text=True,timeout=30,check=True)
       st,flow=call(kurl,'/self-service/login/api');assert st==200
       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
       check('native selective revocation preserves current and foreign sessions',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
       st,flow=call(kurl,'/self-service/login/api');assert st==200
       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],None]),text=True,timeout=30,check=True)
       check('native revocation preserves current session and revokes other',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
       ids=[]
       for _ in range(6):
        st,flow=call(kurl,'/self-service/login/api');assert st==200
        st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
        ids.append(extra['session']['id'])
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/session-list-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],ids,call(kurl,'/sessions/whoami',headers=token(a[1]))[1]['id']]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/session-list-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],ids,call(kurl,'/sessions/whoami',headers=token(a[1]))[1]['id']]),text=True,timeout=30,check=True)
       check('foreign session remains valid after denied revocation',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),url,kurl,d[1],None]),text=True,timeout=30,check=True)
 
 
      def verify_password(who,password):
@@ -685,11 +1411,25 @@ try:
      check('old browser password rejected',verify_password(b,new)[0] in (400,401))
     return
 
-   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence'):
+   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
+     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+       VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+       INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
+       INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
+       INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+       SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
+    multi=mode=='multiline-inspected-refund'
+    extra_item=None
+    if multi:
+     status,extra=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),'title':'صنف إضافي','unit':'قطعة','priceMinor':125,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+     assert status==200
+     extra_item=extra['id']
     req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
          'items':[{'itemId':f_item['id'],'quantity':2}]}
+    if multi:req['items'].append({'itemId':extra_item,'quantity':1})
     st,order=call(url,'/orders','POST',req,token(b[1]))
     assert st==200
     order_id=order['id']
@@ -705,8 +1445,8 @@ try:
      check('incomplete orders cannot receive Store ratings',
       get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
 
-    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
-    assert call(url,'/operator/wallets/credit','POST',credit,token(c[1]))[0]==200
+    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
+    assert credit_fixture(credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
     for action in ('accept','mark_ready','complete'):
      revision=get(order_path,b[1])[1]['revision']
@@ -770,6 +1510,125 @@ try:
        (SELECT jsonb_agg(to_jsonb(r) ORDER BY stock_id,order_id) FROM inventory.reservations r)))""")
     return_path=store_orders+f"/{order_id}/returns/{f_item['id']}"
     def record_return(body,who=a,path=return_path):return call(url,path,'PUT',body,token(who[1]))
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
+     stage='synthetic inspected refund'
+     evidence='/operator/returns/payment-evidence'
+     assert create(b)[0]==200 and acknowledge(a)[0]==200
+     assert record_return({'action':'receive','quantity':1 if mode=='partial-inspected-refund' else 2})[0]==200
+     assert record_return({'action':'inspect','condition':'apparently_intact'})[0]==200
+     assert call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))[0]==200
+     if focused_journeys in (['inspected-refund'],['partial-inspected-refund'],['multiline-inspected-refund']) and primary_mode is None:
+      before=sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')
+      check('refund migration upgrades settled historical orders',migrate().returncode==0 and version()==str(latest) and
+       sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')==before)
+     sql('INSERT INTO finance.synthetic_refund_approvers(person_id,enabled) VALUES (3,true)')
+     current=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]
+     attestation_version=current['attestation']['version']
+     item=f_item['id']
+     att_path=f'/operator/returns/{order_id}/items/{item}/evidence-attestation'
+     attest=lambda v:call(url,att_path,'PUT',{'version':v},token(c[1]))
+     partial=mode in ('partial-inspected-refund','multiline-inspected-refund')
+     check('settled inspected order is available',current['paymentState']=='settled' and (current['returnedQuantity']<current['soldQuantity'] if partial and not multi else current['returnedQuantity']==current['soldQuantity']))
+     assert attest(attestation_version)[0]==200
+     suffix='synthetic-partial-refund' if partial else 'synthetic-refund'
+     op_path=f'/operator/orders/{order_id}/items/{item}/{suffix}'
+     customer_path=f'/customer/orders/{order_id}/items/{item}/{suffix}'
+     merchant_path=f'/merchant/orders/{order_id}/items/{item}/{suffix}'
+     st,preview=get(op_path,c[1])
+     check('authorized Operator reviews exact eligible refund',st==200 and preview['status']=='eligible')
+     refund_version=preview['evidenceVersion']
+     key=str(uuidlib.uuid4())
+     command={'requestId':key,'version':refund_version,'reason':'partial_return_verified' if partial else 'full_return_verified'}
+     def refund(body=command,who=c):
+      return call(url,op_path,'PUT',body,token(who[1]))
+     check('refund denies missing session, merchant and customer',call(url,op_path)[0]==401 and
+       get(op_path,a[1])[0]==403 and refund(who=b)[0]==403 and refund(who=a)[0]==403)
+     check('stale evidence cannot move money',refund({**command,'version':'0'*64})[0]==409)
+     count=sql('SELECT count(*) FROM finance.journal_entries')
+     # Deliberately simulate an unavailable Merchant share in the disposable database.
+     # Restore the exact balance before any successful financial operation.
+     account,balance=sql(f"""SELECT a.id::text||':'||a.balance_minor::text FROM finance.accounts a
+       JOIN merchants.store_owners so ON so.merchant_id=a.owner_id
+       WHERE so.store_id={f_store_id} AND a.owner_type='merchant' AND a.account_kind='available' AND a.currency='YER'""").split(':')
+     sql(f'UPDATE finance.accounts SET balance_minor=0 WHERE id={account}')
+     try:
+      check('insufficient Merchant funds cannot be recovered',refund()[0]==409 and
+       sql('SELECT count(*) FROM finance.journal_entries')==count and
+       sql(f'SELECT balance_minor FROM finance.accounts WHERE id={account}')=='0')
+     finally:
+      sql(f'UPDATE finance.accounts SET balance_minor={int(balance)} WHERE id={account}')
+     contenders=[command,{**command,'requestId':str(uuidlib.uuid4())}]
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      results=list(pool.map(refund,contenders))
+     check('competing requests have exactly one financial effect',sorted(r[0] for r in results)==[200,409] and
+       int(sql('SELECT count(*) FROM finance.journal_entries'))==int(count)+1)
+     winner=next(i for i,r in enumerate(results) if r[0]==200)
+     receipt=results[winner]
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      replay=list(pool.map(refund,[contenders[winner],contenders[winner]]))
+     check('concurrent exact replay returns the original receipt',replay==[receipt,receipt] and
+       int(sql('SELECT count(*) FROM finance.journal_entries'))==int(count)+1)
+     check('changed evidence on same request is rejected',refund({**contenders[winner],'version':'0'*64})[0]==409)
+     reads=[get(customer_path,b[1]),get(merchant_path,a[1]),get(customer_path,a[1]),get(merchant_path,b[1])]
+     print('Refund role read statuses', [r[0] for r in reads], flush=True)
+     if reads[0][0]!=200:
+      print('Refund customer SQL diagnostic',sql(f"SELECT customer_person_id, (SELECT person_id FROM identity.identity_links WHERE provider_subject='{b[0]}') FROM commerce.orders WHERE id={order_id}"),flush=True)
+     check('Customer and Merchant see authorized receipt',
+       [r[0] for r in reads]==[200,200,404,404] and
+       all(r[1]['refundEntryId']==receipt[1]['refundEntryId'] for r in reads[:2]))
+     check('refund journal is balanced and includes original principal',
+       sql(f"""SELECT count(*) FROM finance.journal_entries j JOIN
+         (SELECT entry_id,sum(amount_minor) total FROM finance.postings GROUP BY entry_id) p ON p.entry_id=j.id
+         WHERE j.reference_id={order_id} AND j.reference_type LIKE '%refund%' AND p.total=0""")=='1')
+     global proc
+     stop_api(proc)
+     proc=start_api(api_binary)
+     check('refund receipt and exact replay survive API restart',
+       get(op_path,c[1])==receipt and refund(contenders[winner])==receipt and
+       get(customer_path,b[1])[1]['refundEntryId']==receipt[1]['refundEntryId'])
+     if os.environ.get('BTHWANI_POSTMAN') and (not partial or multi):
+      sys.path.insert(0,str(TEST))
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/('contract/multiline-inspected-refund' if multi else 'contract/inspected-refund'),P/'contracts/http/openapi.json',
+       {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenMerchant':a[1],
+        'orderId':order_id,'itemId':item,'requestId':contenders[winner]['requestId'],'version':refund_version},check)
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
+      assert credit_fixture(credit,token(c[1]))[0]==200
+      request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
+       'items':[{'itemId':item,'quantity':2}]}
+      if multi:request['items'].append({'itemId':extra_item,'quantity':1})
+      status,browser_order=call(url,'/orders','POST',request,token(b[1]))
+      assert status==200
+      bid=browser_order['id']
+      bpath=f'/orders/{bid}'
+      assert call(url,bpath+'/pay','POST',{'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200
+      for action in ('accept','mark_ready','complete'):
+       revision=get(bpath,b[1])[1]['revision']
+       assert call(url,store_orders+f'/{bid}/transition','POST',{'action':action,'revision':revision},token(a[1]))[0]==200
+      assert call(url,bpath+'/after-delivery-review','PUT',{'reason':'damaged_item'},token(b[1]))[0]==200
+      assert call(url,store_orders+f'/{bid}/after-delivery-review','PUT',{'action':'acknowledge'},token(a[1]))[0]==200
+      breturn=store_orders+f'/{bid}/returns/{item}'
+      assert call(url,breturn,'PUT',{'action':'receive','quantity':1 if partial and not multi else 2},token(a[1]))[0]==200
+      assert call(url,breturn,'PUT',{'action':'inspect','condition':'apparently_intact'},token(a[1]))[0]==200
+      assert call(url,f'/operator/orders/{bid}/settle','POST',None,token(c[1]))[0]==200
+      page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
+      reviewed=next(row for row in page if row['orderId']==bid)['attestation']['version']
+      assert call(url,f'/operator/returns/{bid}/items/{item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
+      if multi:
+       extra_return=store_orders+f'/{bid}/returns/{extra_item}'
+       assert call(url,extra_return,'PUT',{'action':'receive','quantity':1},token(a[1]))[0]==200
+       assert call(url,extra_return,'PUT',{'action':'inspect','condition':'apparently_intact'},token(a[1]))[0]==200
+       page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
+       reviewed=next(row for row in page if row['orderId']==bid and row['itemId']==extra_item)['attestation']['version']
+       assert call(url,f'/operator/returns/{bid}/items/{extra_item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/inspected-refund-browser.cjs',*(['--partial'] if partial else []),*(['--multiline'] if multi else [])],
+       input=json.dumps([role_origins,b[2:],a[2:],c[2:],{'id':bid},'متجر سريع',item,extra_item]),text=True,timeout=160,check=True)
+      check('Browser confirmation recovery and role readback record one refund',
+       sql(f"SELECT count(*) FROM finance.{'partial_inspected_wallet_refunds' if partial else 'inspected_wallet_refunds'} WHERE order_id={bid}")==('2' if multi else '1'))
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('revoked Operator cannot replay or read',refund(contenders[winner])[0]==403 and get(op_path,c[1])[0]==403)
+     return
     if mode=='return-payment-evidence':
      stage='operator return evidence'
      evidence='/operator/returns/payment-evidence'
@@ -1242,8 +2101,10 @@ try:
      check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
       not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
      if os.environ.get('BTHWANI_BROWSER')=='1':
+      switched_customer=register(4)
+      sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{switched_customer[0]}',4)")
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
-       input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
+       input=json.dumps([url,b[2:],c[2:],original[1]['id'],switched_customer[2:]]),text=True,timeout=160,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
        input=json.dumps([url,c[2:]]),text=True,timeout=90,check=True)
      return
@@ -1428,6 +2289,149 @@ try:
     status,row=get(f"/orders/{order['id']}",b[1])
     check('Customer reads the same accepted order at the next revision',status==200 and row['status']=='accepted' and int(row['revision'])==int(order['revision'])+1)
     check('lost reply did not duplicate reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')
+    summary_path=f'/stores/{f_store_id}/orders/summary'
+    before=get(summary_path,a[1])
+    check('Store order summary is scoped and rejects other roles',before[0]==200 and
+      get(summary_path,b[1])[0]==404 and call(url,summary_path)[0]==401)
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+      SELECT n,gen_random_uuid(),2,{f_store_id},'pending','YER',250,'pickup' FROM generate_series(9200,9224) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9200 AND 9224 AND i.id={f_item['id']};""")
+    pending_path=f'/stores/{f_store_id}/orders/page?state=pending'
+    pending_status,pending_page=get(pending_path,a[1])
+    check('Pending order page filters before pagination and denies foreign access',pending_status==200 and
+      pending_page['more'] and all(row['status']=='pending' and row['storeId']==f_store_id for row in pending_page['items']) and
+      get(pending_path,b[1])[0]==404 and call(url,pending_path)[0]==401)
+    next_pending=get(pending_path+'&before='+str(pending_page['items'][-1]['id']),a[1])[1]
+    check('Pending order cursor is exclusive',all(row['id']<pending_page['items'][-1]['id'] for row in next_pending['items']))
+    status,summary=get(summary_path,a[1])
+    check('Summary counts all current orders across pages',status==200 and summary['storeId']==f_store_id and
+      summary['pending']==before[1]['pending']+25 and summary['accepted']==before[1]['accepted'] and
+      summary['ready']==before[1]['ready'] and get(f'/stores/{f_store_id}/orders/page?state=active',a[1])[1]['more'])
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+      VALUES(9199,gen_random_uuid(),2,{f_store_id},'completed','YER',250);
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT 9199,i.id,s.catalog_stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250
+      FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id WHERE i.id={f_item['id']};""")
+    low_item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف مراجعة المخزون','قطعة',100,'YER',2,true)"))
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=110,check=True)
+    check('Merchant overview opens the owned pending order page',True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,f_item['id'],low_item]),text=True,timeout=90,check=True)
+    sql("DELETE FROM commerce.order_items WHERE order_id=9199; DELETE FROM commerce.orders WHERE id=9199")
+    check('Merchant overview recovers its current order summary',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-summary',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],'storeId':f_store_id},check)
+
+    # These synthetic rows exercise pagination only and must not enter later journeys.
+    sql("DELETE FROM commerce.order_items WHERE order_id BETWEEN 9200 AND 9224; DELETE FROM commerce.orders WHERE id BETWEEN 9200 AND 9224")
+    # Establish a separate tracked offer and expire its first held lot.
+    item_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف دفعات','قطعة',0,'YER',0,true)"))
+    stock_id=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={item_id}')
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{item_id},gen_random_uuid(),'مورد',4)->>'id'")
+    for code,days in [('A',10),('B',20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{item_id},'{purchase}',gen_random_uuid(),'{stock_id}',NULL,2,'test-{code}','{code}',current_date+{days})")
+    status,tracked=call(url,'/orders','POST',{**payload,'requestId':str(uuidlib.uuid4()),'items':[{'itemId':item_id,'quantity':2}]},token(b[1]))
+    check('Customer reserves the earliest recorded lot',status==200)
+    sql(f"UPDATE inventory.stock_lots SET expires_on=timezone('Asia/Aden',clock_timestamp())::date-1 WHERE root_stock_id='{stock_id}' AND code='A'")
+    transition=f"/stores/{f_store_id}/orders/{tracked['id']}/transition"
+    check('Customer cannot replace held lots',call(url,transition,'POST',{'action':'replace_expired_lots','revision':tracked['revision']},token(b[1]))[0]==404)
+    status,accepted=call(url,transition,'POST',{'action':'accept','revision':tracked['revision']},token(a[1]))
+    check('Expired hold cannot be marked ready',status==200 and call(url,transition,'POST',{'action':'mark_ready','revision':accepted['revision']},token(a[1]))[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','expired-held-lot-replacement'],
+     input=json.dumps([url,b[2:],b[2:],a[2:],{'order':accepted},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Lost replacement reply leaves one durable allocation receipt',sql(f"SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id={tracked['id']}")=='1')
+    check('Replacement clears expired holds without changing order status',get(f"/stores/{f_store_id}/orders/{tracked['id']}/stock-review",a[1])[1]['lots']==[] and get(f"/orders/{tracked['id']}",b[1])[1]['status']=='accepted')
+    status,again=call(url,transition,'POST',{'action':'replace_expired_lots','revision':accepted['revision']},token(a[1]))
+    check('Original replacement revision replays without a second write',status==200 and int(again['revision'])==int(accepted['revision'])+1)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/expired-held-lot-replacement',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'orderId':tracked['id'],'revision':accepted['revision']},check)
+    check('Postman replay cannot create another replacement receipt',sql(f"SELECT count(*) FROM inventory.expired_hold_replacements WHERE order_id={tracked['id']}")=='1')
+    source=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'مكوّن الدفعات','قطعة',100,'YER',0,true)"))
+    output=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'ناتج الدفعات','حزمة',500,'YER',0,true)"))
+    source_stock=sql(f'SELECT stock_id FROM catalog.store_items WHERE id={source}')
+    recipe=sql(f"SELECT catalog.save_bundle_recipe('{a[0]}',{f_store_id},gen_random_uuid(),'حزمة الدفعات',ARRAY[{source}]::bigint[],ARRAY[2])->>'id'")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{source},gen_random_uuid(),'مورد',4)->>'id'")
+    for code,days in [('A',10),('B',20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{source},'{purchase}',gen_random_uuid(),'{source_stock}',NULL,2,'assembly-{code}','{code}',current_date+{days})")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','tracked-bundle-assembly'],
+     input=json.dumps([url,b[2:],b[2:],a[2:],{'store':f_store_id,'output':output},'متجر سريع']),text=True,timeout=110,check=True)
+    assembly_request=sql(f"SELECT request_id FROM inventory.bundle_assemblies WHERE output_item_id={output} AND recipe_id='{recipe}'")
+    assembly_path=f'/stores/{f_store_id}/bundle-assemblies/{assembly_request}'
+    status,assembly=get(assembly_path,a[1])
+    check('Tracked assembly has durable lot provenance after lost response',status==200 and assembly['lotTrace']['output']['code']=='OUT' and
+     sum(x['quantity'] for x in assembly['lotTrace']['inputs'])==4 and len(assembly['lotTrace']['inputs'])==2)
+    check('Customer cannot read tracked assembly receipt',get(assembly_path,b[1])[0]==404)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/tracked-bundle-assembly',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'requestId':assembly_request,'recipeId':recipe,'outputItemId':output},check)
+    check('Tracked assembly replay creates no second output',sql(f"SELECT count(*) FROM inventory.bundle_assemblies WHERE output_item_id={output} AND recipe_id='{recipe}'")=='1')
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة الشحنة')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة الشحنة')")
+    branch='92404500-0000-4000-8000-000000000001'
+    sql(f"SELECT merchants.save_store_branch('{a[0]}',{f_store_id},'{branch}',0,'فرع الشحنة','شارع',{area},true)")
+    shipment_item=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'صنف شحنة','قطعة',100,'YER',1,true)"))
+    shipment_stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={shipment_item}")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{shipment_item},gen_random_uuid(),'مورد',5)->>'id'")
+    for code,quantity,days in [('A',2,10),('B',3,20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{shipment_item},'{purchase}',gen_random_uuid(),'{shipment_stock}',NULL,{quantity},'shipment-{code}','{code}',current_date+{days})")
+    shipment_path=f'/stores/{f_store_id}/items/{shipment_item}/stock/shipments'
+    dispatch={'requestId':str(uuidlib.uuid4()),'action':'dispatch','stockId':shipment_stock,'branchId':branch,'quantity':6,'reference':'شحنة اختبار'}
+    status,shipment=call(url,shipment_path,'POST',dispatch,token(a[1]))
+    check('Mixed tracked and untracked shipment dispatches',status==200)
+    lot_path=shipment_path+'/'+shipment['id']+'/lots'
+    status,page=get(lot_path,a[1])
+    check('Shipment lots preserve quantities and owner scope',status==200 and page['untracked']==1 and len(page['lots'])==2 and
+     get(lot_path,b[1])[0]==404 and call(url,lot_path)[0]==401)
+    check('Ambiguous shipment resolution is rejected',call(url,shipment_path,'POST',
+     {'requestId':str(uuidlib.uuid4()),'action':'receive','shipmentId':shipment['id'],'quantity':1,'reference':'ambiguous'},token(a[1]))[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shipment-lot-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',shipment_item]),text=True,timeout=100,check=True)
+    status,page=get(lot_path,a[1])
+    check('Recovered shipment consumes only the selected lot',status==200 and page['untracked']==1 and
+     {l['code']:l['quantity'] for l in page['lots']}=={'A':2,'B':2})
+    if os.environ.get('BTHWANI_POSTMAN'):
+     lot_ids={l['code']:l['lotId'] for l in page['lots']}
+     request_id=sql(f"SELECT request_id FROM inventory.stock_shipment_events WHERE shipment_id='{shipment['id']}' AND intent->>'action'='receive'")
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/shipment-lot-resolution',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'itemId':shipment_item,'shipmentId':shipment['id'],'requestId':request_id,
+       'lotId':lot_ids['B'],'otherLotId':lot_ids['A']},check)
+     check('Postman replay preserves the selected shipment lot',
+      sql(f"SELECT count(*) FROM inventory.stock_shipment_events WHERE shipment_id='{shipment['id']}' AND intent->>'action'='receive'")=='1')
+    count_item=int(sql(f"SELECT catalog.create_item('{a[0]}',{f_store_id},gen_random_uuid(),'صنف جرد','قطعة',100,'YER',1,true)"))
+    count_stock=sql(f"SELECT stock_id FROM catalog.store_items WHERE id={count_item}")
+    purchase=sql(f"SELECT inventory.create_purchase_order('{a[0]}',{f_store_id},{count_item},gen_random_uuid(),'مورد',5)->>'id'")
+    for code,quantity,days in [('A',2,10),('B',3,20)]:
+     sql(f"SELECT inventory.receive_purchase_lot('{a[0]}',{f_store_id},{count_item},'{purchase}',gen_random_uuid(),'{count_stock}',NULL,{quantity},'count-{code}','{code}',current_date+{days})")
+    status,order=call(url,'/orders','POST',{**payload,'requestId':str(uuidlib.uuid4()),'items':[{'itemId':count_item,'quantity':2}]},token(b[1]))
+    check('Tracked count fixture holds the earliest lot',status==200)
+    count_path=f'/stores/{f_store_id}/items/{count_item}/stock/{count_stock}/count-lots'
+    status,basis=get(count_path,a[1])
+    check('Count basis includes held-only lots and is owner scoped',status==200 and
+     any(l['code']=='A' and l['held']=='2' and l['available']==0 for l in basis['lots']) and get(count_path,b[1])[0]==404)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/lot-count-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',count_item]),text=True,timeout=100,check=True)
+    check('Count recovery writes one receipt and preserves the held allocation',
+     sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=='1' and
+     sql(f"SELECT (inventory.count_lot_quantities('{count_stock}',(SELECT id FROM inventory.stock_lots WHERE root_stock_id='{count_stock}' AND code='A'))->>'held')")=='2')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     count_receipt=json.loads(sql(f"SELECT receipt FROM inventory.lot_counts WHERE stock_id='{count_stock}'"))
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/lot-stock-counts',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],
+       'storeId':f_store_id,'itemId':count_item,'stockId':count_stock,'requestId':count_receipt['requestId'],
+       'movement':count_receipt['expectedMovement'],'lotId':count_receipt['lotId']},check)
+     check('Postman count replay preserves one receipt',sql(f"SELECT count(*) FROM inventory.lot_counts WHERE stock_id='{count_stock}'")=='1')
+
+
+
+
     return
    st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
    check('focused city created',st==200)
@@ -1559,14 +2563,27 @@ try:
           call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(operator))[0]==200)
     st,requested=call(url,rides,'POST',ride,token(customer))
     check('ride records an unassigned request',st==201 and requested['status']=='requested' and requested.get('captainPersonId') is None)
+    check('unapproved ride is hidden from Captains',
+          all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]) and
+          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':1,'action':'accept'},token(operator))[0]==409)
+    quote_path=f"/operator/mobility/rides/{requested['id']}/quote"
+    check('ride quote requires Operator',call(url,quote_path,'POST',{'revision':1,'fareMinor':1500,'fareCurrency':'YER'},token(customer))[0]==403)
+    st,quoted=call(url,quote_path,'POST',{'revision':1,'fareMinor':1500,'fareCurrency':'YER'},token(operator))
+    check('ride quote is visible to owner and requires approval',st==200 and quoted['revision']==2 and not quoted['fareApproved'] and
+          all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]))
+    approval=f"{rides}/{requested['id']}/approve-fare"
+    check('foreign customer cannot approve ride fare',call(url,approval,'POST',{'revision':2},token(other))[0]==404)
+    st,requested=call(url,approval,'POST',{'revision':2},token(customer))
+    check('ride fare approval is durable and replayable',st==200 and requested['fareApproved'] and requested['revision']==3 and
+          call(url,approval,'POST',{'revision':2},token(customer))==(200,requested))
     ride_offer=next(x for x in get('/captain/rides',operator)[1] if x['id']==requested['id'])
     check('unassigned ride offer excludes private customer and address details',
-          set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','createdAt','updatedAt'} and
+          set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','fareMinor','fareCurrency','createdAt','updatedAt'} and
           ride_offer['pickupAreaName'] is not None)
     check('stopping availability hides and rejects new ride offers',
           call(url,'/captain/availability','PUT',{'revision':'2','minutes':0},token(operator))[0]==200 and
           all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]) and
-          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':1,'action':'accept'},token(operator))[0]==409)
+          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':3,'action':'accept'},token(operator))[0]==409)
     check('Captain can resume receiving offers',
           call(url,'/captain/availability','PUT',{'revision':'3','minutes':60},token(operator))[0]==200)
     ride_id=requested['id']
@@ -1575,15 +2592,26 @@ try:
     check('only the owner can cancel and only a Captain can see offers',
           call(url,cancel,'POST',{'revision':1},token(other))[0]==404 and get(rides,other)==(200,[]) and
           get('/captain/rides',other)[0]==403 and any(x['id']==ride_id for x in get('/captain/rides',operator)[1]))
-    for rev,(action,result) in enumerate((('accept','assigned'),('arrive','arrived'),('start','in_progress'),('complete','completed')),1):
-     if rev==3:
+    for rev,(action,result) in enumerate((('accept','assigned'),('arrive','arrived'),('start','in_progress'),('complete','completed')),3):
+     if rev==5:
       check('stale ride revision is rejected',call(url,transition,'POST',{'revision':1,'action':action},token(operator))[0]==409)
-     if rev==4:
+     if rev==6:
       check('ride already in progress cannot be cancelled',call(url,cancel,'POST',{'revision':rev},token(customer))[0]==400)
      st,updated=call(url,transition,'POST',{'revision':rev,'action':action},token(operator))
      check('authorized ride transition '+action,st==200 and updated['status']==result and updated['revision']==rev+1)
     check('owner and Operator read the exact completed ride',get(rides,customer)==(200,[updated]) and
           any(x==updated for x in get('/operator/mobility/rides',operator)[1]))
+    rating_path=f'{rides}/{ride_id}/rating'
+    check('foreign customer cannot rate a completed ride',call(url,rating_path,'POST',{'rating':5},token(other))[0]==404)
+    check('invalid ride ratings are rejected',call(url,rating_path,'POST',{'rating':0},token(customer))[0]==400)
+    def rate_same_ride(_):
+     return call(url,rating_path,'POST',{'rating':5},token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+     ratings=list(pool.map(rate_same_ride,range(4)))
+    updated=ratings[0][1]
+    check('concurrent rating retries return one durable receipt',all(result==(200,updated) for result in ratings) and
+          updated['rating']==5 and updated['revision']==8 and get(rides,customer)==(200,[updated]))
+    check('committed ride rating cannot change',call(url,rating_path,'POST',{'rating':1},token(customer))[0]==409)
     st,to_cancel=call(url,rides,'POST',ride,token(customer))
     assert st==201
     st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
@@ -1647,8 +2675,8 @@ try:
     quoted=approved
     parcel_offer=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)
     check('unassigned parcel offer excludes recipient, addresses, description and notes',
-          set(parcel_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','quoteMinor','quoteCurrency','quoteExpiresAt','createdAt','updatedAt'} and
-          parcel_offer['quoteMinor']==1500 and parcel_offer['quoteExpiresAt'] is None)
+          set(parcel_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','itemType','sizeClass','weightGrams','fragile','quoteMinor','quoteCurrency','quoteExpiresAt','createdAt','updatedAt'} and
+          parcel_offer['quoteMinor']==1500 and parcel_offer['quoteExpiresAt'] is None and parcel_offer['fragile'] is False)
     check('stale cancellation leaves the parcel quote intact',
           call(url,parcel_cancel,'POST',{'revision':1},token(customer))[0]==409 and get(parcels,customer)==(200,[quoted]))
     check('Operator cannot bypass Captain custody',
@@ -1698,21 +2726,34 @@ try:
           get(parcels,customer)==(200,[delivered]))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      st,saved=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
-       'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False},token(customer))
+       'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False,
+       'latitude':15.1234567,'longitude':44.1234567},token(customer))
      check('synthetic saved address created for service journeys',st==201)
      st,duplicate=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
        'address':'شارع محفوظ آخر','recipientName':'مستلم آخر','isDefault':False},token(customer))
      check('duplicate address labels remain distinguishable',st==201)
+     twins=[]
+     for lat in (15.2,15.3):
+      st,twin=call(url,'/me/addresses','POST',{'label':'عنوان متطابق','serviceAreaId':f_zone['id'],
+       'address':'شارع متطابق','recipientName':'مستلم متطابق','isDefault':False,
+       'latitude':lat,'longitude':44.2},token(customer))
+      check('same street with distinct saved pin created',st==201)
+      twins.append(twin)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
-            input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:]}),
-            text=True,timeout=125,check=True)
+            input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:],'operator':c[2:]}),
+            text=True,timeout=180,check=True)
      check('browser ride recovers writes and reads the completed lifecycle across both roles',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-browser.cjs'],
             input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),
-            text=True,timeout=95,check=True)
+            text=True,timeout=150,check=True)
      check('browser parcel quote and cancellation agree across Customer and Operator',True)
      check('second synthetic service address removed',call(url,f"/me/addresses/{duplicate['id']}?revision={duplicate['revision']}",'DELETE',None,token(customer))[0]==204)
      check('synthetic service address removed',call(url,f"/me/addresses/{saved['id']}?revision={saved['revision']}",'DELETE',None,token(customer))[0]==204)
+     for twin in twins:
+      status,addresses=call(url,'/me/addresses','GET',None,token(customer))
+      current=next((row for row in addresses if row['id']==twin['id']),None) if status==200 else None
+      check('duplicate saved pin removed',current is not None and
+       call(url,f"/me/addresses/{current['id']}?revision={current['revision']}",'DELETE',None,token(customer))[0]==204)
     st,area=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'منطقة نقل مؤقتة'},token(operator))
     check('temporary service area created',st==200)
     temporary_ride={**ride,'dropoffAreaId':area['id']}
@@ -1786,17 +2827,388 @@ try:
        get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
     return
+   if mode=='captain-payout':
+    stage='synthetic Captain payout qualification'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('captain-payout requires BTHWANI_BROWSER=1')
+    sys.path.insert(0,str(JOURNEYS/'contract'))
+    from captain_payouts import qualify_captain_payouts
+    def upgrade_captain_payout():
+     global stage
+     stage='upgrade real Merchant payouts to shared ledger'
+     check('Captain payout migration upgrades existing obligations',migrate().returncode==0 and version()==str(latest))
+    def restart_payout_provider():
+     docker('restart',tag+'-payments')
+     wait(lambda:call(provider_url,'/health')[0]==200)
+    qualify_captain_payouts(url,role_origins,a,b,c,f_store_id,f_zone,f_item,
+      call,get,sql,check,token,register,credit_fixture,seed_legacy_item,provider_url,provider_admin,
+      restart_payout_provider,upgrade_captain_payout if focused_journeys==['captain-payout'] and primary_mode is None else None)
+    return
+   if mode=='captain-earnings':
+    stage='synthetic Captain earnings qualification'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('captain-earnings requires BTHWANI_BROWSER=1')
+    sys.path.insert(0,str(JOURNEYS/'contract'))
+    from captain_earnings import qualify_captain_earnings
+    def upgrade_captain_earnings():
+     global stage
+     stage='upgrade real legacy Captain delivery'
+     check('Captain earnings migration upgrades existing delivery',migrate().returncode==0 and version()==str(latest))
+    qualify_captain_earnings(url,role_origins,a,b,c,f_store_id,f_zone,f_item,
+      call,get,sql,check,token,register,credit_fixture,seed_legacy_item,
+      upgrade_captain_earnings if focused_journeys==['captain-earnings'] and primary_mode is None else None)
+    return
+   if mode=='merchant-payout':
+    stage='synthetic Merchant payout fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-payout requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_payout_reviewers(person_id) VALUES (1),(5); INSERT INTO finance.synthetic_wallet_reviewers(person_id) VALUES (5)")
+    wallet='23700000-0000-4000-8000-000000000001'
+    sql(f"INSERT INTO finance.synthetic_merchant_wallet_bindings(provider,wallet_ref,person_id,merchant_id) VALUES ('synthetic-a','{wallet}',1,101),('synthetic-a','23700000-0000-4000-8000-000000000002',2,102); INSERT INTO finance.synthetic_merchant_wallet_versions(merchant_id,person_id,provider,version,wallet_ref) VALUES (101,1,'synthetic-a',0,'{wallet}'),(102,2,'synthetic-a',0,'23700000-0000-4000-8000-000000000002')")
+    # Seed a synthetic opening balance in the isolated database as its owner.
+    sql("SELECT finance.ensure_account('merchant',101,'available','YER')")
+    sql("UPDATE finance.accounts SET balance_minor=100000 WHERE owner_type='merchant' AND owner_id=101 AND account_kind='available' AND currency='YER'")
+    sql("UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND revoked_at IS NULL")
+    destinations=get('/merchant/payout-destinations',a[1])
+    check('active Merchant sees only its approved payout destination',destinations==(200,[{'provider':'synthetic-a','walletReference':wallet,'bindingVersion':0}]))
+    def payout_command(amount=100,version=0):
+     return {'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','currency':'YER','amountMinor':amount,'bindingVersion':version}
+    def payout_request(command,session):
+     return call(url,'/merchant/payouts','POST',command,token(session))
+    def payout_review(rid,decision,reason='تمت المراجعة',session=None):
+     return call(url,'/operator/payouts/'+rid+'/review','POST',{'decision':decision,'reason':reason},token(session or reviewer[1]))
+    def payout_reconcile(rid,session=None):
+     return call(url,'/operator/payouts/'+rid+'/reconcile','POST',None,token(session or reviewer[1]))
+    def available():
+     return sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=101 AND account_kind='available' AND currency='YER'")
+    def held():
+     return sql("SELECT coalesce((SELECT balance_minor FROM finance.accounts WHERE owner_type='merchant' AND owner_id=101 AND account_kind='payout_escrow' AND currency='YER'),0)")
+    sample=payout_command()
+    check('delegated Store employee and Customer cannot request or read Merchant payouts',
+      payout_request(sample,delegate[1])[0]==403 and payout_request(sample,customer[1])[0]==403 and
+      get('/merchant/payout-destinations',delegate[1])[0]==403 and get('/merchant/payouts',customer[1])[0]==403)
+    check('ungranted operator cannot read payout queue',get('/operator/payouts',c[1])[0]==403)
+    stage='Merchant payout browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/merchant-payout-browser.cjs'],
+      input=json.dumps([role_origins['merchant'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin,wallet,c[2:]]),
+      text=True,timeout=180,check=True)
+    confirmed_id=sql("SELECT request_id FROM finance.synthetic_merchant_payouts WHERE merchant_id=101 AND amount=300")
+    check('browser confirmation and rejection post once and release their holds',
+      bool(confirmed_id) and available()=='99700' and held()=='0' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payout_results WHERE request_id='"+confirmed_id+"' AND status='confirmed'")=='1' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payout_reviews r JOIN finance.synthetic_merchant_payouts p USING(request_id) WHERE p.merchant_id=101 AND r.decision='rejected'")=='1')
+    check('foreign Merchant and requester cannot review or read another payout',
+      get('/merchant/payouts/'+confirmed_id,b[1])[0]==404 and get('/merchant/payouts/'+confirmed_id,delegate[1])[0]==403 and
+      payout_review(confirmed_id,'reject',session=a[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/merchant-payout',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'requestId':confirmed_id,'tokenOperator':reviewer[1],
+       'tokenMerchant':a[1],'tokenForeign':b[1]},check)
+    else: print('NOT RUN optional Merchant payout Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    stage='Merchant payout failure and original destination'
+    failure=payout_command(200); status,receipt=payout_request(failure,a[1]); fid=failure['requestId']
+    check('payout reserves once and replays identical intent',status==200 and receipt['status']=='pending' and
+      payout_request(failure,a[1])==(200,receipt) and available()=='99500' and held()=='200')
+    check('changed payout intent and self review are denied',
+      payout_request({**failure,'amountMinor':201},a[1])[0]==409 and payout_review(fid,'approve',session=a[1])[0]==403)
+    check('unapproved payout cannot dispatch',payout_reconcile(fid)[0]==409)
+    check('payout approval records authorization without dispatch',payout_review(fid,'approve')[1]['status']=='approved' and held()=='200')
+    replacement='23700000-0000-4000-8000-000000000003'; wid=str(uuidlib.uuid4())
+    status,change=call(url,'/merchant/wallet-changes','POST',
+      {'requestId':wid,'provider':'synthetic-a','walletReference':replacement},token(a[1]))
+    proof={'requestId':wid,'provider':'synthetic-a','walletReference':replacement,'ownerSubject':a[0],
+      'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    check('wallet replacement approved after payout capture',status==200 and
+      call(provider_url,'/admin/ownership','POST',proof,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      call(url,'/operator/merchant-wallet-changes/'+wid+'/review','POST',{'decision':'approve','reason':'تم التحقق'},token(reviewer[1]))[0]==200)
+    check('stale payout destination rejected',payout_request(payout_command(1,0),a[1])[0]==409)
+    check('provider pending retains reservation and captured destination',
+      payout_reconcile(fid)[1]['status']=='approved' and held()=='200' and
+      call(provider_url,'/payouts/'+fid,headers={'Authorization':'Bearer '+provider_payout})[1]['walletReference']==wallet)
+    result={'provider':'synthetic-a','reference':fid,'walletReference':wallet,'ownerSubject':a[0],
+      'amountMinor':200,'currency':'YER','status':'failed'}
+    check('confirmed failure releases once and replays',
+      call(provider_url,'/admin/payouts','POST',result,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      payout_reconcile(fid)[1]['status']=='failed' and payout_reconcile(fid)[1]['status']=='failed' and
+      available()=='99700' and held()=='0')
+    stage='Merchant payout concurrent reservation'
+    commands=[payout_command(80000,1) for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:payout_request(command,a[1]),commands))
+    check('concurrent payouts cannot reserve more than available',sorted(st for st,_ in results)==[200,409] and
+      available()=='19700' and held()=='80000')
+    winner=commands[next(i for i,(st,_) in enumerate(results) if st==200)]['requestId']
+    check('rejection releases the concurrent reservation',payout_review(winner,'reject')[1]['status']=='rejected' and
+      available()=='99700' and held()=='0')
+    check('payout journals are balanced and have one hold per request',
+      sql("SELECT count(*) FROM (SELECT j.id FROM finance.journal_entries j JOIN finance.postings p ON p.entry_id=j.id WHERE j.reference_type IN ('payout_hold','payout_release','payout_settle') GROUP BY j.id HAVING sum(p.amount_minor)<>0 OR count(*)<>2) bad")=='0' and
+      sql("SELECT count(*) FROM finance.synthetic_merchant_payouts WHERE merchant_id=101")== '4')
+    return
+   if mode=='merchant-wallet-ownership':
+    stage='synthetic Merchant wallet ownership fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-wallet-ownership requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (1,true),(5,true)")
+    sql("INSERT INTO finance.synthetic_merchant_wallet_bindings(provider,wallet_ref,person_id,merchant_id) VALUES ('synthetic-a','23500000-0000-4000-8000-000000000001',1,101),('synthetic-b','23500000-0000-4000-8000-000000000002',1,101),('synthetic-a','23500000-0000-4000-8000-000000000003',2,102); INSERT INTO finance.synthetic_merchant_wallet_versions(merchant_id,person_id,provider,version,wallet_ref) VALUES (101,1,'synthetic-a',0,'23500000-0000-4000-8000-000000000001'),(101,1,'synthetic-b',0,'23500000-0000-4000-8000-000000000002'),(102,2,'synthetic-a',0,'23500000-0000-4000-8000-000000000003')")
+    # An active Merchant can manage the account wallet without any Store access.
+    sql("UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND revoked_at IS NULL")
+    ledger=lambda:sql("SELECT (SELECT count(*) FROM finance.journal_entries)::text||':'||(SELECT count(*) FROM finance.postings)::text")
+    before=ledger()
+    sample={'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':'55555555-5555-4555-8555-555555555555'}
+    check('delegated Store employee and Customer cannot request Merchant ownership changes',
+      call(url,'/merchant/wallet-changes','POST',sample,token(delegate[1]))[0]==403 and
+      call(url,'/merchant/wallet-changes','POST',sample,token(customer[1]))[0]==403)
+    check('delegated Store employee cannot read Merchant ownership list',get('/merchant/wallet-changes',delegate[1])[0]==403)
+    stage='Merchant ownership browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/merchant-wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['merchant'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=101 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_merchant_wallet_change_requests WHERE merchant_id=101 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('Merchant approval and rejection persist with one new version',
+      bool(approved_id) and bool(rejected_id) and sql("SELECT count(*) FROM finance.synthetic_merchant_wallet_versions WHERE merchant_id=101 AND provider='synthetic-a' AND version>0")=='1')
+    check('foreign Merchant, delegate and Customer cannot read owner receipt',
+      get('/merchant/wallet-changes/'+approved_id,b[1])[0]==404 and
+      get('/merchant/wallet-changes/'+approved_id,delegate[1])[0]==403 and
+      get('/merchant/wallet-changes/'+approved_id,customer[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/merchant-wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenMerchant':a[1],'tokenForeign':b[1]},check)
+    else:
+     print('NOT RUN optional Merchant wallet ownership Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/merchant-wallet-changes/'+approved_id+'/review'
+    check('requester cannot review own request despite Finance grant',
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار ذاتي'},token(a[1]))[0]==403)
+    check('ungranted operator cannot list or review Merchant changes',
+      get('/operator/merchant-wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'غير مصرح'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('Merchant approval replay is durable and conflicting decision rejected',
+      replay[0]==200 and replay[1]['status']=='approved' and replay[1]['merchantId']==101 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409)
+    stage='Merchant ownership concurrent request and proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/merchant/wallet-changes','POST',command,token(a[1])),commands))
+    check('concurrent Merchant requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']; path='/operator/merchant-wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':b[0],'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('wrong owner provider proof cannot approve Merchant change',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent Merchant decisions replay one result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_merchant_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('Merchant wallet changes never post ledger entries',ledger()==before)
+    return
+   if mode=='captain-wallet-ownership':
+    stage='synthetic Captain wallet ownership fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('captain-wallet-ownership requires BTHWANI_BROWSER=1')
+    delegate=register(4); reviewer=register(5); customer=register(6)
+    sql(f"INSERT INTO identity.people VALUES (4),(5),(6); INSERT INTO identity.identity_links VALUES ('{delegate[0]}',4),('{reviewer[0]}',5),('{customer[0]}',6); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (4,10); INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active'),(5,5,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (1,true),(5,true)")
+    sql("INSERT INTO fulfillment.captains(person_id,active) VALUES (1,true),(2,true); INSERT INTO finance.synthetic_captain_wallet_bindings(provider,wallet_ref,person_id) VALUES ('synthetic-a','23600000-0000-4000-8000-000000000001',1),('synthetic-b','23600000-0000-4000-8000-000000000002',1),('synthetic-a','23600000-0000-4000-8000-000000000003',2); INSERT INTO finance.synthetic_captain_wallet_versions(person_id,provider,version,wallet_ref) VALUES (1,'synthetic-a',0,'23600000-0000-4000-8000-000000000001'),(1,'synthetic-b',0,'23600000-0000-4000-8000-000000000002'),(2,'synthetic-a',0,'23600000-0000-4000-8000-000000000003')")
+    # Captain admission alone grants access to the wallet.
+    ledger=lambda:sql("SELECT (SELECT count(*) FROM finance.journal_entries)::text||':'||(SELECT count(*) FROM finance.postings)::text")
+    before=ledger()
+    sample={'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':'55555555-5555-4555-8555-555555555555'}
+    check('Store employee and Customer cannot request Captain ownership changes',
+      call(url,'/captain/wallet-changes','POST',sample,token(delegate[1]))[0]==403 and
+      call(url,'/captain/wallet-changes','POST',sample,token(customer[1]))[0]==403)
+    check('Store employee cannot read Captain ownership list',get('/captain/wallet-changes',delegate[1])[0]==403)
+    stage='Captain ownership browser'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/captain-wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['captain'],role_origins['operator'],a[2:],reviewer[2:],a[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_captain_wallet_change_requests WHERE person_id=1 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('Captain approval and rejection persist with one new version',
+      bool(approved_id) and bool(rejected_id) and sql("SELECT count(*) FROM finance.synthetic_captain_wallet_versions WHERE person_id=1 AND provider='synthetic-a' AND version>0")=='1')
+    check('foreign Captain, delegate and Customer cannot read owner receipt',
+      get('/captain/wallet-changes/'+approved_id,b[1])[0]==404 and
+      get('/captain/wallet-changes/'+approved_id,delegate[1])[0]==403 and
+      get('/captain/wallet-changes/'+approved_id,customer[1])[0]==403)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/captain-wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenCaptain':a[1],'tokenForeign':b[1]},check)
+    else:
+     print('NOT RUN optional Captain wallet ownership Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/captain-wallet-changes/'+approved_id+'/review'
+    check('requester cannot review own request despite Finance grant',
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار ذاتي'},token(a[1]))[0]==403)
+    check('ungranted operator cannot list or review Captain changes',
+      get('/operator/captain-wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'غير مصرح'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('Captain approval replay is durable and conflicting decision rejected',
+      replay[0]==200 and replay[1]['status']=='approved' and replay[1]['personId']==1 and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409)
+    stage='Captain ownership concurrent request and proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/captain/wallet-changes','POST',command,token(a[1])),commands))
+    check('concurrent Captain requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']; path='/operator/captain-wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':b[0],'proofId':str(uuidlib.uuid4()),'status':'verified',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('wrong owner provider proof cannot approve Captain change',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent Captain decisions replay one result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_captain_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('Captain wallet changes never post ledger entries',ledger()==before)
+    return
+   if mode=='wallet-ownership':
+    stage='synthetic wallet ownership authority and historical transfer fixtures'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('wallet-ownership requires BTHWANI_BROWSER=1')
+    reviewer=register(4)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{reviewer[0]}',4); INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active'); INSERT INTO finance.synthetic_wallet_reviewers(person_id,enabled) VALUES (4,true)")
+    old_reference='23400000-0000-4000-8000-000000000001'
+    new_old_reference='23400000-0000-4000-8000-000000000002'
+    new_reference='23400000-0000-4000-8000-000000000003'
+    new_wallet='55555555-5555-4555-8555-555555555555'
+    reconcile=lambda reference:call(url,'/operator/wallets/reconcile','POST',{'provider':'synthetic-a','reference':reference},token(c[1]))
+    check('historical pending transfer seeded',seed_transfer(old_reference,2,100,fee=2,status='pending')[0]==200)
+    st,original=reconcile(old_reference)
+    check('historical transfer captured before wallet change',st==200 and original['status']=='pending')
+    stage='wallet ownership browser and scoped authority'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/wallet-ownership-browser.cjs'],
+      input=json.dumps([role_origins['customer'],role_origins['operator'],b[2:],reviewer[2:],b[0],provider_url,provider_admin]),
+      text=True,timeout=150,check=True)
+    approved_id=sql("SELECT request_id FROM finance.synthetic_wallet_change_requests WHERE person_id=2 AND wallet_ref='55555555-5555-4555-8555-555555555555'")
+    rejected_id=sql("SELECT request_id FROM finance.synthetic_wallet_change_requests WHERE person_id=2 AND wallet_ref='66666666-6666-4666-8666-666666666666'")
+    check('approval and rejection persist with one new wallet version',
+      bool(approved_id) and bool(rejected_id) and
+      sql("SELECT count(*) FROM finance.synthetic_customer_wallet_versions WHERE person_id=2 AND provider='synthetic-a' AND wallet_ref='55555555-5555-4555-8555-555555555555'")=='1')
+    check('foreign customer cannot read or replay the request',
+      get('/me/wallet-changes/'+approved_id,a[1])[0]==404 and
+      call(url,'/me/wallet-changes','POST',{'requestId':approved_id,'provider':'synthetic-a','walletReference':new_wallet},token(a[1]))[0] in (403,409))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/wallet-ownership',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'requestId':approved_id,'tokenOperator':reviewer[1],'tokenCustomer':b[1],'tokenForeign':a[1]},check)
+    else:
+     print('NOT RUN optional wallet ownership Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
+    review_path='/operator/wallet-changes/'+approved_id+'/review'
+    check('ungranted operator cannot list or review ownership changes',
+      get('/operator/wallet-changes',c[1])[0]==403 and
+      call(url,review_path,'POST',{'decision':'approve','reason':'تم التحقق من ملكية المحفظة'},token(c[1]))[0]==403)
+    decision={'decision':'approve','reason':'تم التحقق من ملكية المحفظة'}
+    replay=call(url,review_path,'POST',decision,token(reviewer[1]))
+    check('recorded approval replays without provider proof or another version',
+      replay[0]==200 and replay[1]['status']=='approved' and
+      call(url,review_path,'POST',{'decision':'reject','reason':'قرار مختلف'},token(reviewer[1]))[0]==409 and
+      sql("SELECT count(*) FROM finance.synthetic_customer_wallet_versions WHERE person_id=2 AND provider='synthetic-a'")=='1')
+    stage='retired and new wallet transfer qualification'
+    check('previously captured transfer can settle after retirement',
+      seed_transfer(old_reference,2,100,fee=2,status='confirmed')[0]==200 and
+      reconcile(old_reference)[1]['status']=='confirmed')
+    check('new transfer to retired wallet rejected',
+      seed_transfer(new_old_reference,2,200,fee=4)[0]==200 and reconcile(new_old_reference)[0]==409)
+    evidence={'provider':'synthetic-a','reference':new_reference,'walletReference':new_wallet,
+      'status':'confirmed','currency':'YER','grossMinor':300,'feeMinor':6,'netMinor':294}
+    check('new approved wallet accepts transfer',
+      call(provider_url,'/admin/transfers','POST',evidence,{'Authorization':'Bearer '+provider_admin})[0]==200 and
+      reconcile(new_reference)[1]['status']=='confirmed' and
+      sql("SELECT count(*) FROM finance.postings p JOIN finance.journal_entries e ON e.id=p.entry_id WHERE e.reference_type='topup' AND e.reference_id=2")!='0')
+    check('financial postings remain balanced',
+      sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    stage='concurrent wallet requests and provider proof validation'
+    commands=[{'requestId':str(uuidlib.uuid4()),'provider':'synthetic-a','walletReference':str(uuidlib.uuid4())} for _ in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda command:call(url,'/me/wallet-changes','POST',command,token(b[1])),commands))
+    check('concurrent requests admit exactly one pending change',sorted(status for status,_ in results)==[200,409])
+    command=commands[next(i for i,(status,_) in enumerate(results) if status==200)]
+    request_id=command['requestId']
+    path='/operator/wallet-changes/'+request_id+'/review'
+    proof={'requestId':request_id,'provider':'synthetic-a','walletReference':command['walletReference'],
+      'ownerSubject':a[0],'proofId':str(uuidlib.uuid4()),'status':'pending',
+      'expiresAt':(datetimelib.datetime.now(datetimelib.timezone.utc)+datetimelib.timedelta(minutes=5)).isoformat().replace('+00:00','Z')}
+    seed_proof=lambda value:call(provider_url,'/admin/ownership','POST',value,{'Authorization':'Bearer '+provider_admin})
+    review=lambda decision,reason:call(url,path,'POST',{'decision':decision,'reason':reason},token(reviewer[1]))
+    check('pending provider proof cannot approve',seed_proof(proof)[0]==200 and review('approve','تحقق')[0]==409)
+    proof['status']='verified'
+    check('proof for a different subject cannot approve',seed_proof(proof)[0]==200 and review('approve','تحقق')[0] in (400,409))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     decisions=list(pool.map(lambda _:review('reject','تعذّر إثبات الملكية'),range(2)))
+    check('concurrent identical decisions replay one durable result',
+      decisions[0][0]==200 and decisions[0]==decisions[1] and decisions[0][1]['status']=='rejected' and
+      sql(f"SELECT count(*) FROM finance.synthetic_wallet_change_decisions WHERE request_id='{request_id}'")=='1')
+    check('conflicting decision cannot replace recorded result',review('reject','سبب مختلف')[0]==409)
+    return
    if mode=='wallet-recovery':
     stage='focused wallet credit recovery through Chrome reload'
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2]),text=True,timeout=95,check=True)
+    for suffix,gross,fee,outcome in [(1,250,5,'confirmed'),(2,300,6,'pending'),(3,400,8,'failed')]:
+     reference=f'23300000-0000-4000-8000-{suffix:012d}'
+     check('synthetic provider transfer '+outcome,seed_transfer(reference,2,gross,fee=fee,status=outcome)[0]==200)
+    second_operator=register(4)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{second_operator[0]}',4); INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active')")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2,second_operator[2:]]),text=True,timeout=95,check=True)
+    references=[f'23300000-0000-4000-8000-{n:012d}' for n in (1,2,3)]
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/wallet-receipt-browser.cjs'],
+      input=json.dumps([role_origins['customer'],b[2:],a[2:],{'provider':'synthetic-a',
+       'reference':references[0],'pendingReference':references[1],'failedReference':references[2]}]),
+      text=True,timeout=95,check=True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+       JOURNEYS/'contract/wallet-confirmation',P/'contracts/http/openapi.json',
+       {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenForeign':a[1]},check)
+    else:
+     print('NOT RUN optional wallet Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
     st,wallet=get('/wallet',b[1])
     check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
     check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    reconcile=lambda provider,ref:call(url,'/operator/wallets/reconcile','POST',
+      {'provider':provider,'reference':ref},token(c[1]))
+    original=reconcile('synthetic-a',references[0])
+    postings=sql('SELECT count(*) FROM finance.postings')
+    docker('restart',tag+'-payments')
+    wait(lambda:call(provider_url,'/health')[0]==200)
+    check('terminal receipt survives provider restart without reposting',
+      original[0]==200 and reconcile('synthetic-a',references[0])==original and
+      sql('SELECT count(*) FROM finance.postings')==postings)
+    check('unavailable pending transfer remains unknown after restart',reconcile('synthetic-a',references[1])[0]==404)
+    check('pending transfer can be restored under its original reference',
+      seed_transfer(references[1],2,300,fee=6,status='pending')[0]==200)
+    fault={'provider':'synthetic-a','reference':references[1],'unavailable':True}
+    check('synthetic read fault is authorized and scheduled',
+      call(provider_url,'/admin/read-faults','POST',fault,{'Authorization':'Bearer '+provider_admin})[0]==200)
+    check('provider outage preserves the original reference without posting',
+      reconcile('synthetic-a',references[1])[0]==503 and sql('SELECT count(*) FROM finance.postings')==postings)
+    check('pending transfer may be reseeded and reconciled without posting',
+      seed_transfer(references[1],2,300,fee=6,status='pending')[0]==200 and
+      reconcile('synthetic-a',references[1])[1]['status']=='pending' and sql('SELECT count(*) FROM finance.postings')==postings)
+    b_reference='23300000-0000-4000-8000-000000000004'
+    check('second provider transfer seeded',seed_transfer(b_reference,1,600,fee=12,provider='synthetic-b')[0]==200)
+    st,b_receipt=reconcile('synthetic-b',b_reference)
+    receipt_path='/me/wallet-topups/synthetic-b/'+b_reference
+    check('second provider protocol reconciles and reads only for its owner',
+      st==200 and b_receipt['grossMinor']==600 and b_receipt['feeMinor']==12 and b_receipt['netMinor']==588 and
+      get(receipt_path,a[1])==(200,b_receipt) and get(receipt_path,b[1])[0]==404 and
+      reconcile('synthetic-b',b_reference)==(200,b_receipt))
    elif mode in ('live-location','mission-history'):
     stage='focused authorized live delivery location'
     check('synthetic Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
     check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
-    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
+    check('synthetic Customer funded',credit_fixture({'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
     if mode=='mission-history':
      status,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
      check('synthetic history stock created',status==200)
@@ -1879,7 +3291,64 @@ try:
     check('stale location is unavailable',get(path,b[1])[0]==404)
     check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
       call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
+   elif mode=='captain-assignment':
+    stage='focused Captain assignment concurrency'
+    from captain_assignment import verify
+    verify(db,P,check)
+   elif mode=='coupon-concurrency':
+    stage='focused coupon concurrency'
+    from coupon_concurrency import verify
+    verify(db,P,check)
    elif mode=='marketing-campaigns':
+    migration=(P/'database/migrations/00270_campaign_card_expiry.sql').read_text()
+    up,down=migration.split('-- +goose Down',1)
+    up=up.split('-- +goose Up',1)[1]
+    rollback_probe="""DO $$ BEGIN
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.featured_campaigns()'::regprocedure))=0;
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.public_store_campaigns(bigint)'::regprocedure))=0;
+     END $$;"""
+    forward_probe="""DO $$ BEGIN
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.featured_campaigns()'::regprocedure))>0;
+      ASSERT position('endsAt' in pg_get_functiondef('promotions.public_store_campaigns(bigint)'::regprocedure))>0;
+     END $$;"""
+    result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+      input='BEGIN; SET LOCAL plpgsql.check_asserts=on;\n'+down+'\n'+rollback_probe+'\n'+up+'\n'+forward_probe+'\nROLLBACK;',
+      capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Campaign migration rollback diagnostic:',result.stderr,flush=True)
+    check('campaign card migration down and up preserve function definitions',result.returncode==0)
+    with (P/'database/tests/campaign_card_expiry.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Campaign SQL fixture:',result.stderr,flush=True)
+    check('campaign SQL preserves eligibility, effective expiry and permissions',result.returncode==0)
+    stage='focused banner ordering SQL'
+    with (P/'database/tests/banner_ordering.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner ordering fixture:',result.stderr,flush=True)
+    check('banner ordering SQL preserves publication and rejects stale moves',result.returncode==0)
+    with (P/'database/tests/banner_scheduling.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner scheduling fixture:',result.stderr,flush=True)
+    check('banner scheduling SQL enforces publication boundaries and revisions',result.returncode==0)
+    with (P/'database/tests/banner_images.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner image fixture:',result.stderr,flush=True)
+    check('banner images preserve rights, publication and revision boundaries',result.returncode==0)
+    with (P/'database/tests/banner_offers.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner offers fixture:',result.stderr,flush=True)
+    check('illustrated banner pages preserve eligibility, cursor and withdrawal',result.returncode==0)
+    from concurrent.futures import ThreadPoolExecutor
+    banner_path='/operator/content/banners'
+    payload={'title':'لافتة تزامن أ','subtitle':'','ctaLabel':'','targetRoute':'browse','tone':'accent','status':'draft','sortOrder':10000}
+    first_status,first=call(url,banner_path,'POST',payload,token(c[1]))
+    second_status,second=call(url,banner_path,'POST',{**payload,'title':'لافتة تزامن ب'},token(c[1]))
+    check('banner ordering fixtures created',first_status==201 and second_status==201)
+    move_path=banner_path+'/'+str(first['id'])+'/move'
+    move={'revision':first['revision'],'neighborId':second['id'],'neighborRevision':second['revision'],'direction':'up'}
+    check('banner ordering denies unauthenticated and Merchant callers',call(url,move_path,'POST',move)[0]==401 and call(url,move_path,'POST',move,token(a[1]))[0]==403)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(lambda _:call(url,move_path,'POST',move,token(c[1]))[0],range(2)))
+    check('concurrent banner moves commit once',sorted(results)==[200,409])
     stage='focused merchant campaigns and operator content publication'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('marketing-campaigns requires BTHWANI_BROWSER=1')
@@ -1919,12 +3388,12 @@ try:
     stage='synthetic ledger reconciliation'
     person=int(sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{b[0]}'"))
     check('Synthetic credit creates a ledger account',
-      call(url,'/operator/wallets/credit','POST',{'requestId':'a1320000-0000-4000-8000-000000000001',
+      credit_fixture({'requestId':'a1320000-0000-4000-8000-000000000001',
         'personId':person,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
     accounts=get('/operator/ledger/accounts',c[1])[1]
     account=next(x['id'] for x in accounts if x['ownerType']=='customer' and x['ownerId']==person)
     path=f'/operator/ledger/accounts/{account}/reconciliation'
-    entry=int(sql("SELECT id FROM finance.journal_entries WHERE idempotency_key='topup:a1320000-0000-4000-8000-000000000001'"))
+    entry=int(sql("SELECT id FROM finance.journal_entries WHERE idempotency_key='synthetic_topup:synthetic-a:a1320000-0000-4000-8000-000000000001'"))
     entry_path=f'/operator/ledger/entries/{entry}/reconciliation'
     before=sql("SELECT count(*) FROM finance.postings")
     st,entry_result=get(entry_path,c[1])
@@ -1957,6 +3426,8 @@ try:
     check('Captain admitted and available',
       call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200 and
       call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    sql(f"""INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (3) ON CONFLICT DO NOTHING;
+      SELECT finance.approve_captain_pay_policy('{c[0]}',gen_random_uuid(),'YER',1000);""")
     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
       VALUES ('a1300000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','cash','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
       INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a1300000-0000-4000-8000-000000000001',1,gen_random_uuid());
@@ -1993,10 +3464,17 @@ try:
        input=json.dumps([url,b[2:],f_store_id,f_item['id'],free_item['id']]),text=True,timeout=100,check=True)
      check('Customer browser selects cash, submits and reads the receipt',True)
     payload={'requestId':'a1300000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery',
-      'deliverySource':'bthwani','paymentMode':'cash','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
-      'items':[{'itemId':f_item['id'],'quantity':1}]}
+      'deliverySource':'bthwani','paymentMode':'cash','riskConfirmed':True,'deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
+      'items':[{'itemId':f_item['id'],'quantity':1,'expected':{'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER'}}]}
     check('conflicting wallet selection does not create an order',
-      call(url,'/orders','POST',{**payload,'paymentMode':'wallet'},token(b[1]))[0]==409)
+      call(url,'/orders','POST',{**{k:v for k,v in payload.items() if k!='riskConfirmed'},'paymentMode':'wallet'},token(b[1]))[0]==409)
+    check('unconfirmed cash checkout has no order effect',
+      call(url,'/orders','POST',{k:v for k,v in payload.items() if k!='riskConfirmed'},token(b[1]))[0]==409 and
+      sql("SELECT count(*) FROM commerce.orders WHERE request_id='a1300000-0000-4000-8000-000000000002'")=='0')
+    changed={**payload,'items':[{**payload['items'][0],'expected':{**payload['items'][0]['expected'],'priceMinor':251}}]}
+    check('changed confirmed cash price rolls back order and confirmation',
+      call(url,'/orders','POST',changed,token(b[1]))[0]==409 and
+      sql("SELECT count(*) FROM commerce.orders WHERE request_id='a1300000-0000-4000-8000-000000000002'")=='0')
     st,order=call(url,'/orders','POST',payload,token(b[1]))
     check('eligible cash order is created and replayable',st==200 and call(url,'/orders','POST',payload,token(b[1]))==(st,order))
     oid=order['id']
@@ -2010,6 +3488,19 @@ try:
     check('cash order prepared and assigned with coverage',
       cash_step('accept',1)==cash_step('mark_ready',2)==cash_delivery(b,'request',3)==cash_delivery(c,'claim',4)==200 and
       get('/captain/cod-custody',c[1])[1]['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':250}])
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     st,other_order=call(url,'/orders','POST',{**payload,'requestId':'a1300000-0000-4000-8000-000000000005'},token(b[1]))
+     check('Competing Captain offer created',st==200)
+     other=other_order['id']
+     check('Competing offer requested',
+       call(url,f'/stores/{f_store_id}/orders/{other}/transition','POST',{'action':'accept','revision':'1'},token(a[1]))[0]==200 and
+       call(url,f'/stores/{f_store_id}/orders/{other}/transition','POST',{'action':'mark_ready','revision':'2'},token(a[1]))[0]==200 and
+       call(url,f'/orders/{other}/delivery','POST',{'action':'request','revision':'3'},token(b[1]))[0]==200)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-assignment-browser.cjs'],
+       input=json.dumps([url,c[2:],oid,other]),text=True,timeout=100,check=True)
+     check('Captain browser explains the competing claim block',True)
+     check('Competing offer withdrawn',
+       call(url,f'/orders/{other}/delivery','POST',{'action':'withdraw','revision':'4'},token(b[1]))[0]==200)
     check('cash pickup authorized',cash_step('authorize',5)==cash_delivery(c,'pickup',6)==200)
     proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
     check('Customer confirms delivery',cash_delivery(b,'receive',7,handoffCode=proof)==200)
@@ -2022,7 +3513,8 @@ try:
        call(url,f'/captain/deliveries/{oid}/cod-collect','POST',{'requestId':'a1300000-0000-4000-8000-000000000003'},token(c[1]))[0]==200)
     summary=get('/captain/cod-custody',c[1])[1]
     check('retained collection and coverage are private and durable',
-      summary['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':0}] and
+      summary['coverage']==[{'currency':'YER','availableMinor':1500,'reservedMinor':0}] and
+      sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={oid}")=='1' and
       summary['records'][0]['collectionMode']=='retain' and get('/captain/cod-custody',b[1])[0]==404)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--platform-cash'],
@@ -2037,7 +3529,7 @@ try:
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
-    check('synthetic wallet credit fixture',call(url,'/operator/wallets/credit','POST',{'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
+    check('synthetic wallet credit fixture',credit_fixture({'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
     status,order=call(url,'/orders','POST',{'requestId':'e9900000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic Customer creates a paid pickup',status==200)
     oid=order['id']
@@ -2068,6 +3560,11 @@ try:
           get(path,b[1])[1]['paymentStatus']=='unpaid' and get(path,b[1],opt)[1]['paymentStatus']=='cash_handed_over' and
           next(o for o in legacy_page if o['id']==cash_id)['paymentStatus']=='unpaid' and
           next(o for o in current_page if o['id']==cash_id)['paymentStatus']=='cash_handed_over')
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     before=sql("SELECT count(*) FROM finance.journal_entries")
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/operator-settlement-attention.cjs'],
+      input=json.dumps([url,c[2:],cash_id]),text=True,timeout=100,check=True)
+     check('Settlement attention remains read-only',sql("SELECT count(*) FROM finance.journal_entries")==before)
     # Captured synthetic terms permit allocation of the recorded handover.
     sql(f"INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES ({cash_id},400,'preview_configured')")
     cash_settle=f'/operator/orders/{cash_id}/settle'
@@ -2106,6 +3603,138 @@ try:
           call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}",alternate]),text=True,timeout=110,check=True)
     check('focused customer saved addresses browser journey',True)
+    home_id=int(sql("SELECT id FROM geography.customer_addresses WHERE person_id=1 AND label='المنزل الرئيسي'"))
+    bell_path=f'/me/addresses/{home_id}/arrival-bell'
+    check('address bell preferences survive address edits and remain private',
+          get(bell_path,a[1])==(200,{'mode':'vibrate','quietStartMinute':1320,'quietEndMinute':420,'revision':'1'})
+          and get(bell_path,b[1])[0]==404 and call(url,bell_path)[0]==401)
+    bell_body={'mode':'silent','quietStartMinute':None,'quietEndMinute':None,'revision':'1'}
+    check('stale and foreign bell updates are denied',
+          call(url,bell_path,'PUT',bell_body,token(b[1]))[0]==404 and
+          call(url,bell_path,'PUT',{**bell_body,'revision':'0'},token(a[1]))[0]==409)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     bell_results=list(pool.map(lambda mode:call(url,bell_path,'PUT',{**bell_body,'mode':mode},token(a[1])),['sound','silent']))
+    check('concurrent bell edits serialize without overwriting',
+          sorted(st for st,_ in bell_results)==[200,409] and get(bell_path,a[1])[1]['revision']=='2')
+    disposable=call(url,'/me/addresses','POST',{'label':'مؤقت','serviceAreaId':f_zone['id'],'address':'شارع مؤقت','recipientName':'اختبار','isDefault':False},token(a[1]))[1]
+    disposable_path=f"/me/addresses/{disposable['id']}/arrival-bell"
+    assert call(url,disposable_path,'PUT',{**bell_body,'revision':'0'},token(a[1]))[0]==200
+    check('deleting an address removes its bell preferences',
+          call(url,f"/me/addresses/{disposable['id']}?revision={disposable['revision']}",'DELETE',headers=token(a[1]))[0]==204 and
+          get(disposable_path,a[1])[0]==404 and
+          sql(f"SELECT count(*) FROM notifications.address_arrival_bells WHERE address_id={disposable['id']}")=='0')
+    pinned_id=int(sql(f"SELECT id FROM commerce.orders WHERE customer_person_id=1 AND store_id={f_store_id} AND delivery_latitude=15.3 AND delivery_longitude=44.2 ORDER BY id DESC LIMIT 1"))
+    check('deleted saved address retains its historical order selection',
+          sql(f"SELECT count(*) FROM commerce.order_saved_addresses s JOIN commerce.orders o ON o.id=s.order_id WHERE o.id={pinned_id} AND NOT EXISTS (SELECT FROM geography.customer_addresses a WHERE a.id=s.address_id)")=='1')
+    # A disposable dispatch fixture isolates the board projection from payment
+    # and dispatch setup. The browser above created the real order.
+    sql(f"INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (2,true,now()+interval '1 hour'); UPDATE commerce.orders SET status='ready' WHERE id={pinned_id}; INSERT INTO fulfillment.deliveries(order_id,stage,offer_expires_at) VALUES ({pinned_id},'offered',now()+interval '5 minutes')")
+    board='/orders/deliveries'
+    pin_header={'X-BTHWANI-Delivery-Pin':'v1'}
+    offered=get(board,b[1],pin_header)[1]
+    check('unclaimed Captain offer omits exact destination and pin',
+          any(t['orderId']==pinned_id and 'deliveryDestination' not in t for t in offered))
+    sql(f"UPDATE fulfillment.deliveries SET stage='assigned',captain_id=2,offer_expires_at=NULL WHERE order_id={pinned_id}")
+    current=get(board,b[1],pin_header)[1]
+    legacy=get(board,b[1])[1]
+    check('assigned Captain receives the opted-in pin only',
+          next(t for t in current if t['orderId']==pinned_id)['deliveryDestination']['latitude']==15.3 and
+          'latitude' not in next(t for t in legacy if t['orderId']==pinned_id)['deliveryDestination'] and
+          not any(t['orderId']==pinned_id for t in get(board,a[1],pin_header)[1]))
+    store_rows=get(f'/stores/{f_store_id}/orders',a[1],pin_header)[1]
+    check('Store order readers do not receive precise coordinates',
+          'latitude' not in next(o for o in store_rows if o['id']==pinned_id)['deliveryDestination'])
+    sql(f"UPDATE fulfillment.deliveries SET stage='picked_up',handoff_code='abcdef12' WHERE order_id={pinned_id}")
+    picked=get(board,b[1],pin_header)[1]
+    check('custody retains the authorized navigation pin',
+          next(t for t in picked if t['orderId']==pinned_id)['deliveryDestination']['longitude']==44.2)
+    arrival=f'/delivery-arrivals/{pinned_id}'
+    check('arrival challenge requires the assigned Captain and custody',
+          call(url,arrival+'/challenge','POST',headers=token(a[1]))[0]==404 and
+          get(arrival+'?actor=customer',a[1])[0]==404)
+    st,challenge=call(url,arrival+'/challenge','POST',headers=token(b[1]))
+    check('assigned Captain receives a short-lived arrival challenge',st==200 and bool(challenge['challengeId']))
+    sql(f"""BEGIN;
+     UPDATE commerce.order_saved_addresses SET address_id={home_id} WHERE order_id={pinned_id};
+     UPDATE commerce.orders o SET delivery_address=a.address,delivery_service_area_id=a.service_area_id
+      FROM geography.customer_addresses a WHERE o.id={pinned_id} AND a.id={home_id};
+     UPDATE notifications.address_arrival_bells SET mode='vibrate',quiet_start=1320,quiet_end=420 WHERE address_id={home_id};
+     DO $$ BEGIN
+      IF notifications.delivery_arrival_mode({pinned_id},'2026-12-23 20:00:00+00')<>'silent'
+       OR notifications.delivery_arrival_mode({pinned_id},'2026-12-23 08:00:00+00')<>'vibrate'
+      THEN RAISE EXCEPTION 'arrival quiet hours mismatch'; END IF;
+     END $$;
+     ROLLBACK;""")
+    check('arrival preferences respect overnight quiet hours and restore fixture',True)
+    position={'challengeId':challenge['challengeId'],'latitude':15.3,'longitude':44.2}
+    check('arrival rejects incorrect challenge and distant positions',
+          call(url,arrival,'POST',{**position,'challengeId':str(uuidlib.uuid4())},token(b[1]))[0]==409 and
+          call(url,arrival,'POST',{**position,'latitude':16.3},token(b[1]))[0]==409)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     arrivals=list(pool.map(lambda _:call(url,arrival,'POST',position,token(b[1])),range(2)))
+    check('concurrent arrival records once and recovers the same event',
+          all(st==200 for st,_ in arrivals) and arrivals[0][1]['arrivedAt']==arrivals[1][1]['arrivedAt'] and
+          sql(f"SELECT count(*) FROM fulfillment.delivery_arrivals WHERE order_id={pinned_id}")=='1')
+    sql(f"UPDATE fulfillment.delivery_arrivals SET alert_mode='vibrate',reminder_mode='silent' WHERE order_id={pinned_id}")
+    check('address alert preferences are private to the Customer',
+          get(arrival+'?actor=customer',a[1])[1]['alertMode']=='vibrate' and
+          get(arrival+'?actor=captain',b[1])[1]['alertMode']=='silent' and
+          get(arrival+'?actor=operator',c[1])[1]['alertMode']=='silent')
+    customer_arrival=get(arrival+'?actor=customer',a[1])
+    check('arrival views are scoped and retain the Customer alert mode',
+          customer_arrival[0]==200 and customer_arrival[1]['alertMode']=='vibrate' and
+          customer_arrival[1]['reminderMode']=='silent' and
+          get(arrival+'?actor=customer',b[1])[0]==404 and get(arrival+'?actor=operator',a[1])[0]==403 and
+          get(arrival+'?actor=captain',b[1])[0]==200)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-views'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Customer and Captain arrival Web views',True)
+    contact={'requestId':str(uuidlib.uuid4()),'message':'هل يمكنك تأكيد نقطة التسليم؟'}
+    check('early escalation cannot contact or resolve',
+          call(url,arrival+'/contact','POST',contact,token(c[1]))[0]==409 and
+          call(url,arrival+'/resolve','POST',{'resolution':'تمت المتابعة'},token(c[1]))[0]==409)
+    sql(f"UPDATE fulfillment.delivery_arrivals SET arrived_at=clock_timestamp()-interval '6 minutes' WHERE order_id={pinned_id}")
+    queue=get('/operator/delivery-arrivals',c[1])
+    check('overdue arrivals enter the authorized Operations queue only',
+          queue[0]==200 and any(x['orderId']==pinned_id and x['escalationDue'] for x in queue[1]['items']) and
+          get('/operator/delivery-arrivals',a[1])[0]==403)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--arrival-escalation'],
+     input=json.dumps([url,c[2:],a[2:],pinned_id]),text=True,timeout=110,check=True)
+    check('Operations arrival escalation Web view',True)
+    check('contact requires Operations and resolution requires platform contact',
+          call(url,arrival+'/contact','POST',contact,token(a[1]))[0]==403 and
+          call(url,arrival+'/resolve','POST',{'resolution':'تمت المتابعة'},token(c[1]))[0]==409)
+    st,contacted=call(url,arrival+'/contact','POST',contact,token(c[1]))
+    check('platform support contact is durable and idempotent',
+          st==200 and contacted['contactCaseId'] is not None and
+          call(url,arrival+'/contact','POST',contact,token(c[1]))[1]['contactCaseId']==contacted['contactCaseId'] and
+          get(f"/me/support/cases/{contacted['contactCaseId']}",a[1])[0]==200)
+    resolved=call(url,arrival+'/resolve','POST',{'resolution':'تعذر الوصول للعميل'},token(c[1]))
+    check('recording outcome removes escalation without changing custody or payment',
+          resolved[0]==200 and resolved[1]['resolvedAt'] and
+          not any(x['orderId']==pinned_id for x in get('/operator/delivery-arrivals',c[1])[1]['items']) and
+          sql(f"SELECT stage FROM fulfillment.deliveries WHERE order_id={pinned_id}")=='picked_up')
+    sql(f"DELETE FROM fulfillment.delivery_arrivals WHERE order_id={pinned_id}")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-record'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Captain records arrival in the real Web application',True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','arrival-ack'],
+     input=json.dumps([url,a[2:],b[2:],a[2:],{'id':pinned_id},'متجر سريع']),text=True,timeout=110,check=True)
+    check('Customer acknowledges arrival in the real Web application',True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     acknowledgements=list(pool.map(lambda _:call(url,arrival+'/acknowledge','POST',headers=token(a[1])),range(2)))
+    check('Customer acknowledgement is authorized and idempotent',
+          all(st==200 for st,_ in acknowledgements) and
+          acknowledgements[0][1]['acknowledgedAt']==acknowledgements[1][1]['acknowledgedAt'] and
+          call(url,arrival+'/acknowledge','POST',headers=token(b[1]))[0]==404)
+    check('acknowledged arrival cannot be escalated',
+          call(url,arrival+'/contact','POST',{**contact,'requestId':str(uuidlib.uuid4())},token(c[1]))[0]==409)
+    sql(f"UPDATE fulfillment.deliveries SET stage='delivered',handoff_code=NULL WHERE order_id={pinned_id}")
+    check('delivered task no longer exposes the destination',
+          all('deliveryDestination' not in t for t in get(board,b[1],pin_header)[1] if t['orderId']==pinned_id))
+    sql(f"UPDATE fulfillment.deliveries SET stage='offered',captain_id=NULL,offer_expires_at=now()+interval '5 minutes' WHERE order_id={pinned_id}")
+    check('reoffering removes the previous private destination',
+          all('deliveryDestination' not in t for t in get(board,b[1],pin_header)[1] if t['orderId']==pinned_id))
    else:
     stage='focused store delivery sources journey'
     avail_legacy=get(f'/stores/{f_store_id}/availability',a[1])
@@ -2117,10 +3746,24 @@ try:
     check('disabling store delivery blocks new store orders with 409',
           call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after['revision']},token(a[1]))[0]==200 and
           call(url,'/orders','POST',{'requestId':'c3400000-0000-4000-8000-000000000022','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'store','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))[0]==409)
+  failed_journeys=[]
   for idx,journey in enumerate(focused_journeys):
    if idx>0: reset_stores_and_api()
-   run_focused_journey(journey)
-   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   try:
+    run_focused_journey(journey)
+   except Exception:
+    # Independent focused journeys already reset to the pristine DB template.
+    # Report all failures in one shard instead of hiding later failures behind
+    # the first assertion. A broken reset itself remains fatal.
+    if primary_mode is not None: raise
+    import traceback
+    failed_journeys.append(journey)
+    print('FOCUSED FAILURE',journey,'at',stage,flush=True)
+    traceback.print_exc()
+   else:
+    print('FOCUSED RESULT',journey,checks,'cumulative checks passed',flush=True)
+  if failed_journeys:
+   raise RuntimeError('Focused journeys failed: '+', '.join(failed_journeys))
   active_mode=None
   if primary_mode in ('pickup-upgrade-only','return-review-upgrade-only'):
    run_focused_journey(primary_mode.removesuffix('-only'))
@@ -2307,10 +3950,13 @@ try:
   pub_win=next(r[1] for r in pub_results if r[0]==200)
   check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
+  consent=call(url,f'/stores/{pub_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(d[1]))
+  check('merchant consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
   expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
+  check('consented Store detail is indexable',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is True)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
   boundary_results=sql(f"""BEGIN;
     UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};
@@ -2442,16 +4088,32 @@ try:
    check('isolated affiliation fixture deactivated',
          call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
+  if primary_mode=='purchase-receipt-history-only':
+   qualify_purchase_receipt_history(d,b,op,pub_req,pub_id,item1)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='stock-count-only':
    qualify_stock_count(d,b,op,pub_req,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
+  if primary_mode=='replenishment-only':
+   qualify_replenishment(d,b,a,pub_id,pub_req['name'],item1['id'])
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':
-   qualify_catalogue_pages(d,b,pub_id,item1)
+   qualify_catalogue_pages(d,b,pub_id,item1,op)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
+  if primary_mode=='marketplace-basket-only':
+   qualify_marketplace_basket(d,op,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':
    stage='focused public barcode discovery'
+   with (P/'database/tests/marketplace_barcode_discovery.sql').open() as fixture:
+    result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+   if result.returncode:print('Barcode SQL fixture:',result.stderr,flush=True)
+   check('barcode marketplace consent SQL fixture',result.returncode==0)
    qualify_public_gtin(d,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -2555,12 +4217,12 @@ try:
   stage='finance double-entry ledger'
   check('runtime cannot write finance tables directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.accounts','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.postings','INSERT,UPDATE,DELETE')")=='t')
   credit_req={'requestId':'d1111111-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'}
-  check('non-operator denied wallet credit',call(url,'/operator/wallets/credit','POST',credit_req,token(a[1]))[0]==403)
+  check('non-operator denied wallet credit',credit_fixture(credit_req,token(a[1]))[0]==403)
   with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-   cred_results=list(pool.map(lambda _:call(url,'/operator/wallets/credit','POST',credit_req,token(op[1])),range(3)))
+   cred_results=list(pool.map(lambda _:credit_fixture(credit_req,token(op[1])),range(3)))
   check('concurrent wallet credit idempotent',all(r==cred_results[0] and r[0]==200 for r in cred_results))
   check('customer wallet reflects credit',get('/wallet',a[1])[1][0]['balanceMinor']==1000 and get('/wallet',a[1])[1][0]['currency']=='YER')
-  check('changed wallet credit requestId conflicts',call(url,'/operator/wallets/credit','POST',{**credit_req,'amountMinor':500},token(op[1]))[0]==409)
+  check('changed wallet credit requestId conflicts',credit_fixture({**credit_req,'amountMinor':500},token(op[1]))[0]==409)
   st,o4=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o4 for payment and settlement',st==200 and o4['totalMinor']==450)
   check('settle without escrow hold rejected',call(url,f"/stores/{pub_id}/orders/{o3['id']}/settle",'POST',{'commissionBps':500},token(d[1]))[0]==409)
@@ -2589,8 +4251,10 @@ try:
   st,cancelled_scheduled_order=call(url,f"/orders/{scheduled_order['id']}/cancel",'POST',{'revision':'1'},token(a[1])) if st==200 else (0,None)
   check('open weekly hours allow checkout and cancellation restores stock',scheduled_order['status']=='pending' and st==200 and cancelled_scheduled_order['status']=='cancelled' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule)
   aden_today=sql("SELECT (now() AT TIME ZONE 'Asia/Aden')::date::text")
+  next_midnight=(datetimelib.datetime.fromisoformat(aden_today+'T00:00:00+03:00')+
+   datetimelib.timedelta(days=1)).astimezone(datetimelib.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
   st,closed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','closedDates':[aden_today]},token(d[1]))
-  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours}))
+  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours,'nextOpeningAt':next_midnight}))
   exception_stock=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   blocked_exception=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   replay_during_exception=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -2850,7 +4514,7 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'onboarding/onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
    check('onboarding browser journey isolated from persistent preview',True)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
-   check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
+   check('browser checkout funds',credit_fixture({**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    order_ids_before={o['id'] for o in get('/orders',a[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:],None,{'storeId':pub_id,'item':next(row for row in stock_before if row['id']==item1['id'])}]),text=True,timeout=125,check=True)
@@ -2876,15 +4540,15 @@ try:
    sid=direct_store['id']
    st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant submits one Store for direct-only admission',st==200)
-   decision={'decision':'publish_direct','revision':'2','note':''}
+   decision={'decision':'publish','revision':'2','note':''}
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
-   check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
+   check('publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    if 'support' not in sharded_journeys:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
-   check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
+   check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'return_to_draft','note':'إرجاع'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
    st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
    check('direct link reads the original Store catalogue',st==200 and any(x['id']==direct_offer['id'] for x in get(f'/public/stores/{sid}/items')[1]))
    direct_funds=get('/wallet',a[1])
@@ -2893,10 +4557,13 @@ try:
    check('direct Store uses original order and reservation authorities with no wallet effect',st==200 and pickup['storeId']==sid and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==3 and get('/wallet',a[1])==direct_funds)
    check('direct order cancellation restores its original stock',call(url,f"/orders/{pickup['id']}/cancel",'POST',{'revision':pickup['revision']},token(a[1]))[0]==200 and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==4)
 
+   # Geography is read/write only for serviceability; the synthetic provider
+   # credit and lost-response proof now belongs to the wallet-recovery journey.
+   before_geography_wallet=get('/wallet',a[1])
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--geography'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=90,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and store_projection(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',store_projection(f"/public/stores/{op_pub_store['id']}")[0]==200)
-   check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
+   check('operator geography does not mutate customer wallet',get('/wallet',a[1])==before_geography_wallet)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
   stage='atomic geography mutation readback'
   readback_failure_city={'name':'Synthetic rollback geography city','countryCode':'YE'}
@@ -2940,11 +4607,14 @@ try:
   modern_detail=store_projection(f'/public/stores/{pub_id}')
   def without_service_areas(record):
    return {k:v for k,v in record.items() if k!='serviceAreas'}
+  # Direct detail also carries the independently validated indexing flag.
+  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k!='indexable'}
   check('legacy public list and direct Store keep the exact old shape with assigned areas',
         modern_market[0]==200 and modern_detail[0]==200 and
         any(v['id']==pub_id and v['serviceAreas']==expected_areas for v in modern_market[1]) and
         legacy_market==(200,[without_service_areas(v) for v in modern_market[1]]) and
-        legacy_detail==(200,without_service_areas(modern_detail[1])) and len(legacy_detail[1])==13)
+        legacy_detail[0]==200 and isinstance(legacy_detail[1].get('indexable'),bool) and
+        legacy_detail_fields==without_service_areas(modern_detail[1]) and len(legacy_detail_fields)==13)
   check('legacy owner availability keeps the exact old shape',
         legacy_owner==(200,{k:v for k,v in assigned_avail.items() if k!='serviceAreas'}) and len(legacy_owner[1])==10)
   legacy_write={k:assigned_avail[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
@@ -2982,7 +4652,7 @@ try:
   if os.environ.get('BTHWANI_BROWSER')=='1':
    orders_before_geo_browser=len(get('/orders',a[1])[1])
    wallet_before_geo_browser=get('/wallet',a[1])[1]
-   browser_credit_status,_=call(url,'/operator/wallets/credit','POST',
+   browser_credit_status,_=credit_fixture(
     {'requestId':'f1234567-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'},token(op[1]))
    funded_wallet=get('/wallet',a[1])[1]
    check('service-area browser checkout has explicit synthetic funding',browser_credit_status==200 and
@@ -3090,7 +4760,7 @@ try:
   stage='historical order terms readback'
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
-  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
+  check('historical readback fixture funding',credit_fixture({'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
   sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',3) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
@@ -3197,7 +4867,7 @@ try:
        SELECT version_id,person_id,5,gen_random_uuid() FROM finance.agreement_consents;
        INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
        SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions;""")
-  check('fixture credit for versioned order',call(url,'/operator/wallets/credit','POST',{'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
+  check('fixture credit for versioned order',credit_fixture({'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
   version_req={'requestId':'82010000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':8201,'quantity':1}]}
   # Durable reviewed preparation is separate from actual reservation and money.
   offer=next(i for i in call(url,f'/public/stores/{pub_id}/items')[1] if i['id']==8201)
@@ -3413,7 +5083,7 @@ try:
   set_pickup(True)
   mid=mixed['id']
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
-  check('synthetic credit for exact mixed-order payment',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+  check('synthetic credit for exact mixed-order payment',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
   wallet_before=get('/wallet',a[1])[1]
   status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
   check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
@@ -3440,16 +5110,20 @@ try:
     check('Merchant fixed pack stored as exact unit, count and price',len(public_packs)==1 and public_packs[0]['unit']=='عبوة 250 غ' and public_packs[0]['stockQty']==8 and public_packs[0]['priceMinor']==300)
    second_cart=None
    if pack_id is not None:
-    if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and os.environ.get('BTHWANI_BROWSER')!='1':
-     st,second_store=create(d[1],{'name':'متجر سلة ثان','requestId':'e5234567-1111-4111-8111-111111111111'})
-     check('Second checkout Store draft created',st==200)
-     sid=second_store['id']
-     check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-       {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
-     check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
-       {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
-     op_pub_store=second_store
-    second_store_id=op_pub_store['id']
+    st,second_store=create(d[1],{'name':'متجر سلة ثان','requestId':'e5234567-1111-4111-8111-111111111111'})
+    check('Second checkout Store draft created',st==200)
+    sid=second_store['id']
+    check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
+      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+    check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+      {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+    second_store_id=second_store['id']
+    # Marketplace discovery requires the owner's separate consent.
+    second_consent=get(f'/stores/{second_store_id}/marketplace-consent',d[1])[1]
+    if not second_consent['allowed']:
+     st,second_consent=call(url,f'/stores/{second_store_id}/marketplace-consent','PUT',
+      {'allowed':True,'revision':second_consent['revision']},token(d[1]))
+     check('Second checkout Store explicitly joins marketplace discovery',st==200 and second_consent['allowed'])
     st,second_offer=seed_legacy_item(f'/stores/{second_store_id}/items',{
      'requestId':'e3234567-1111-4111-8111-111111111111','title':'Synthetic second cart item','unit':'piece',
      'priceMinor':37,'currency':'YER','stockQty':4,'available':True,
@@ -3461,11 +5135,13 @@ try:
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
    # The scheduled purchase runs inside the fixed-pack browser scenario.
-   expected_orders,expected_free=(5,2) if pack_id is not None else (2,1)
+   expected_orders,expected_free=(8,2) if pack_id is not None else (2,1)
    check('actual Customer browser creates the exact pickup and mixed orders for the enabled journeys',len(created_browser)==expected_orders and len(browser_free)==expected_free and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
-    check('both fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==2 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
+    check('all fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==4 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
+    sibling_orders=[o for o in created_browser if o['storeId']==second_store_id]
+    check('resumed sibling releases the independent Store stock once',len(sibling_orders)==1 and sibling_orders[0]['status']=='cancelled' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={sibling_orders[0]['id']}")=='released:1' and get(f"/stores/{second_store_id}/items/{second_offer['id']}/stock",d[1])[1]['availableQty']==4)
    browser_order=browser_mixed[0]
    status,released=call(url,f"/orders/{browser_order['id']}/cancel",'POST',{'revision':browser_order['revision']},token(a[1]))
    check('mixed browser order cancellation restores shared stock without payment',status==200 and released['status']=='cancelled' and get('/wallet',a[1])[1]==wallet_before and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
@@ -3488,12 +5164,20 @@ try:
    st,replacement_window=get(availability,other[1])
    check('replacement Captain available on the platform',st==200 and set_window(other,replacement_window['revision'],60)[0]==200)
    check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
-   check('synthetic funding for platform delivery',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+   check('synthetic funding for platform delivery',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+   # The platform order is now subject to the synthetic-preview agreement.
+   # Grant the synthetic approver and use the real policy API; never bypass claim.
+   sql("INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (5)")
+   pay_policy={'requestId':'b3400000-0000-4000-8000-000000000023','currency':'YER','amountMinor':50}
+   policy_status,policy=call(url,'/operator/captain-pay-policies','POST',pay_policy,token(op[1]))
+   check('synthetic operator approves platform Captain pay before claim',policy_status==200 and policy['currency']=='YER' and policy['amountMinor']==50)
    funded=get('/wallet',a[1])[1][0]['balanceMinor']
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name'],None,None,other[2:]]),text=True,timeout=125,check=True)
    status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
    check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
    received=receipt['order']
+   check('platform delivery records one Captain earning for the final assignment',
+     sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={received['id']}")=='1')
    check('platform journey records exactly one reoffer and two claims',sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='reoffer'")=='1' and sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='claim'")=='2' and get('/orders/deliveries?includeDeliverySource=true',other[1])==(200,[]))
    check('platform handoff has one hold, one consumption and no remaining task',received['deliverySource']=='bthwani' and received['deliveryStatus']=='delivered' and received['paymentStatus']=='held' and get('/wallet',a[1])[1][0]['balanceMinor']==funded-150 and get('/orders/deliveries?includeDeliverySource=true',captain[1])==(200,[]) and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={received['id']} AND kind='consume'")=='1')
    stage='Store delivery source configuration and enforcement'
@@ -3815,6 +5499,10 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
   verify_remaining()
 finally:
  try:
+  if recovery_gateway: stop_api(recovery_gateway)
+  for ui in recovery_ui:
+   ui.shutdown()
+   ui.server_close()
   if proc:stop_api(proc)
  finally:
    volumes=set()
@@ -3829,4 +5517,5 @@ finally:
    if network: docker('network','rm',net)
    assert not docker('ps','-a','--filter','name='+tag,'--format','{{.Names}}')
    assert not docker('network','ls','--filter','name='+tag,'--format','{{.Name}}')
+   if provider_build: provider_build.cleanup()
    print('CLEANUP verified',flush=True)

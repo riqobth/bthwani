@@ -1,0 +1,23 @@
+$ node --experimental-transform-types --test --test-reporter=junit tests/journeys/catalogue/branch-bundle.test.cjs
+mutate branch-bundle-intent
+files packages/api-client/src/operations/inventory.ts (lines 212 to 224)
+planted 8 of 51 possible edits (sampled, seed 1, at most 8).
+killed    8. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     8 of 8 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    packages/api-client/src/operations/inventory.ts:215  word: 'recipeId' becomes 'requestId'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:215  word: 'bundles' becomes 'requestId'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:215  word: 'branchId' becomes 'bundles'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:216  word: 'outputLotCode' becomes 'outputItemId'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:216  word: 'outputLotCode' becomes 'branchId'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:217  word: 'branchId' becomes 'outputLotCode'. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:217  logic: || becomes &&. exit 1
+  killed    packages/api-client/src/operations/inventory.ts:221  number: 1 becomes 0. exit 1

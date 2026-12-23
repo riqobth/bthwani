@@ -3,9 +3,15 @@ package notifications
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/notifications/internal/queries"
 )
 
 func TestFCMDeliveryOutcomes(t *testing.T) {
@@ -65,5 +71,56 @@ func TestFCMRetriesOnCanceledContextAndRedirect(t *testing.T) {
 	cancel()
 	if got := f.send(ctx, "test_token_1234567890"); got != "retry" {
 		t.Fatalf("canceled: got %s want retry", got)
+	}
+}
+
+type authorizationDB struct {
+	queries.DBTX
+	allowed bool
+	err     error
+}
+
+type authorizationRow struct {
+	allowed bool
+	err     error
+}
+
+func (r authorizationRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	*dest[0].(*bool) = r.allowed
+	return nil
+}
+
+func (db authorizationDB) QueryRow(context.Context, string, ...any) pgx.Row {
+	return authorizationRow{allowed: db.allowed, err: db.err}
+}
+
+func TestDispatchRequiresCurrentAuthorization(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		allowed bool
+		err     error
+		want    string
+	}{
+		{"revoked", false, nil, "retry"},
+		{"unavailable", false, errors.New("database unavailable"), "retry"},
+		{"authorized", true, nil, "sent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer server.Close()
+			a := Notifications{queries: queries.New(authorizationDB{allowed: tc.allowed, err: tc.err})}
+			f := FCM{endpoint: server.URL, client: server.Client()}
+			got := a.dispatchAndroid(context.Background(), &f, queries.ClaimAndroidRow{JobID: 1, Token: "token"}, pgtype.UUID{})
+			if got != tc.want || (calls.Load() == 1) != tc.allowed {
+				t.Fatalf("outcome %s, calls %d", got, calls.Load())
+			}
+		})
 	}
 }

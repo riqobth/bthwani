@@ -7,8 +7,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 type AuthState =
   "checking" | "unauthenticated" | "forbidden" | "ready" | "error";
-const BROWSER_SESSION: Session = { mode: "browser" };
 export function useOperatorSession() {
+  const session = useRef<Session>({ mode: "browser" });
   const client = useMemo(
     () =>
       productClient(window.location.origin, window.location.origin, "browser"),
@@ -18,6 +18,7 @@ export function useOperatorSession() {
   const [submissions, setSubmissions] = useState<StoreSubmission[]>([]);
   const [openSupportCount, setOpenSupportCount] = useState(0);
   const [openSupportMore, setOpenSupportMore] = useState(false);
+  const [supportCountReady,setSupportCountReady]=useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [queueReadState,setQueueReadState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -33,16 +34,19 @@ export function useOperatorSession() {
     const current = () => readGeneration.current === generation && !logoutPending.current;
     setLoadingQueue(true);
     setQueueReadState('loading');
+    setSupportCountReady(false);
     setBannerError(null);
     try {
-      const rows = await client.storeSubmissions(BROWSER_SESSION);
+      await client.me(session.current);
+      if (!current()) return;
+      const rows = await client.storeSubmissions(session.current);
       if (!current()) return;
       setSubmissions(rows);
       setQueueReadState('ready');
       setAuthState("ready");
       try {
         const cases = await client.supportCases(
-          BROWSER_SESSION,
+          session.current,
           true,
           undefined,
           "open",
@@ -50,25 +54,33 @@ export function useOperatorSession() {
         if (!current()) return;
         setOpenSupportCount(cases.items.length);
         setOpenSupportMore(Boolean(cases.more));
+        setSupportCountReady(true);
       } catch {
-        // Best-effort badge count; never fail an otherwise valid Operator session.
+        if(current()){
+          setOpenSupportCount(0);
+          setOpenSupportMore(false);
+          setSupportCountReady(false);
+        }
       }
     } catch (err) {
       if (!current()) return;
       if (err instanceof ServiceError) {
         if (err.status === 401) {
+          session.current = { mode: "browser" };
           setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
+          setSupportCountReady(false);
           setAuthState("unauthenticated");
           return;
         }
-        if (err.status === 403) {
+        if (err.status === 403 || err.status === 404) {
           setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
+          setSupportCountReady(false);
           setAuthState("forbidden");
           return;
         }
@@ -94,10 +106,12 @@ export function useOperatorSession() {
     setLoggingOut(true);
     setBannerError(null);
     try {
-      await client.logout(BROWSER_SESSION);
+      await client.logout(session.current);
+      session.current = { mode: "browser" };
       setSubmissions([]);
       setOpenSupportCount(0);
       setOpenSupportMore(false);
+      setSupportCountReady(false);
       setAuthState("unauthenticated");
     } catch {
       setBannerError("تعذر إنهاء الجلسة حاليًا.");
@@ -109,11 +123,13 @@ export function useOperatorSession() {
 
   const onUnauthorized=useCallback(()=>{
     readGeneration.current++;
+    session.current={mode:'browser'};
     setLoadingQueue(false);
     setQueueReadState('denied');
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
+    setSupportCountReady(false);
     setAuthState("unauthenticated");
   },[]);
   const onForbidden=useCallback(()=>{
@@ -123,14 +139,17 @@ export function useOperatorSession() {
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
+    setSupportCountReady(false);
     setAuthState("forbidden");
   },[]);
   return {
     client,
+    session: session.current,
     authState,
     submissions,
     openSupportCount,
     openSupportMore,
+    supportCountReady,
     loadingQueue,
     queueReadState,
     bannerError,

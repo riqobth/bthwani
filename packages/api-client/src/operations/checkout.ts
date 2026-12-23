@@ -8,7 +8,8 @@ reviewedOrder,
 } from "../validation/commerce";
 import { isNonNilUuid,record,storeId } from "../validation/primitives";
 export function checkoutOperations(context: ClientContext) {
-  const { api, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
+  const { api, contexts, writeHeaders: baseWriteHeaders, customerOrderHeaders, bounded } = context;
+  const writeHeaders=(s:Session)=>({...baseWriteHeaders(s),"X-BTHWANI-Delivery-Pin":"v1"});
   return {
     checkoutCashAvailability: (id: number, currency: string) =>
       bounded(async (signal) => {

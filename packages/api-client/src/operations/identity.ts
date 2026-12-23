@@ -14,6 +14,13 @@ parseMerchantAccount,
 parseMerchantAccounts,
 } from "../validation/identity";
 import { record,storeId } from "../validation/primitives";
+const providerIdentityId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function matchesBrowserIdentity(id:unknown,scope:string|undefined):Promise<boolean>{
+  if(typeof id!=='string'||!providerIdentityId.test(id)||!scope||!globalThis.crypto?.subtle)return false;
+  const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode('merchant-draft:'+id.toLowerCase()));
+  const actual=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  return actual===scope;
+}
 export function identityOperations(context: ClientContext) {
   const {
     api,
@@ -87,13 +94,25 @@ export function identityOperations(context: ClientContext) {
           throw new ServiceError(503);
         return saved;
       }),
+    logoutRecoveredIdentity:(identityId:string)=>bounded(async(signal)=>{
+      if(context.mode!=='browser'||!providerIdentityId.test(identityId))throw new ServiceError(400);
+      const session:Session={mode:'browser'};
+      const result=await api.GET('/me',{signal,headers:headers(session)});
+      // A previous logout may have completed despite a lost response.
+      if(result.response.status===401)return;
+      if(!result.response.ok&&result.response.status!==404)throw new ServiceError(result.response.status);
+      const scope=result.response.headers.get('X-Merchant-Context');
+      if(!scope||!await matchesBrowserIdentity(identityId,scope))throw new ServiceError(403);
+      contexts.set(session,scope);
+      // The server checks this scope again before revoking the current session.
+      await logout(session,signal);
+    }),
     revokeOtherSessions:(s:Session)=>bounded(async(signal)=>{
       requireSession(s);
-      const headers:Record<string,string>=s.mode==='native'?{'X-Session-Token':s.token}:{};
-      const result=await fetch(identityUrl+'/sessions',{
-       signal,method:'DELETE',credentials,redirect:'error',headers:{Accept:'application/json',...headers}
-      });
-      if(!result.ok)throw new ServiceError(result.status);
+      const scope=contexts.get(s);
+      if(!scope)throw new ServiceError(403);
+      const result=await api.POST('/me/sessions/revoke-others',{signal,headers:writeHeaders(s),params:{header:{'X-Merchant-Context':scope}}});
+      if(!result.response.ok)throw new ServiceError(result.response.status);
     }),
     changePassword:(s:Session,password:string)=>bounded(async(signal)=>{
       requireSession(s);
@@ -112,6 +131,9 @@ export function identityOperations(context: ClientContext) {
        const csrf=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
        if(!record(csrf)||!record(csrf.attributes)||typeof csrf.attributes.value!=='string')throw new ServiceError(503);
        body.csrf_token=csrf.attributes.value;
+       // Kratos binds the settings flow to its identity and checks it against
+       // the submitting session. Verify that identity before sending a secret.
+       if(!record(data.identity)||!await matchesBrowserIdentity(data.identity.id,contexts.get(s)))throw new ServiceError(403);
       }
       const result=await fetch(identityUrl+'/self-service/settings?flow='+encodeURIComponent(data.id),{
        signal,method:'POST',credentials,redirect:'error',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -177,76 +199,45 @@ function sessionDate(value: unknown): value is string {
   return typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
 }
 export function identitySessionOperations(context: ClientContext) {
-  const { bounded, requireSession, identityUrl, credentials } = context;
-  function sessionHeaders(s: Session): Record<string, string> {
+  const { bounded, requireSession, api, contexts, headers, writeHeaders } = context;
+  function boundScope(s: Session): string {
     requireSession(s);
-    return { Accept: "application/json", ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}) };
+    const scope=contexts.get(s);
+    if(!scope) throw new ServiceError(403);
+    return scope;
   }
   return {
     accountSessions: (s: Session, token?: string) =>
       bounded(async (signal): Promise<AccountSessionPage> => {
         if (token !== undefined && (!/^[1-9][0-9]{0,2}$/.test(token) || Number(token) > 200))
           throw new ServiceError(400);
-        const h = sessionHeaders(s);
-        const current = await fetch(`${identityUrl}/sessions/whoami`, {
-          signal,
-          credentials,
-          redirect: "error",
-          headers: h,
+        const scope=boundScope(s);
+        const response=await api.GET("/me/sessions",{
+          signal,headers:headers(s),params:{header:{"X-Merchant-Context":scope},query:{page:token?Number(token):1}}
         });
-        if (!current.ok) throw new ServiceError(current.status);
-        const me: unknown = await current.json();
-        if (
-          !record(me) ||
-          typeof me.id !== "string" ||
-          !sessionUuid.test(me.id) ||
-          !record(me.identity) ||
-          typeof me.identity.id !== "string" ||
-          !sessionUuid.test(me.identity.id)
-        )
+        if(!response.response.ok) throw new ServiceError(response.response.status);
+        const data:unknown=response.data;
+        if(!record(data)||!Array.isArray(data.items)||data.items.length>5||
+          (data.next!==undefined && (typeof data.next!=='string'||!/^[1-9][0-9]{0,2}$/.test(data.next)||Number(data.next)>200)))
           throw new ServiceError(503);
-        // The pinned Kratos session handler uses SQL pagination with one-based pages.
-        const page = token ? Number(token) : 1;
-        const query = new URLSearchParams({ per_page: "5", page: String(page) });
-        const response = await fetch(`${identityUrl}/sessions?${query}`, {
-          signal,
-          credentials,
-          redirect: "error",
-          headers: h,
-        });
-        if (!response.ok) throw new ServiceError(response.status);
-        const data: unknown = await response.json();
-        if (!Array.isArray(data) || data.length > 100) throw new ServiceError(503);
-        const items: AccountSession[] = [];
-        for (const row of data) {
-          if (
-            !record(row) ||
-            !record(row.identity) ||
-            row.identity.id !== me.identity.id ||
-            typeof row.id !== "string" ||
-            !sessionUuid.test(row.id) ||
-            !sessionDate(row.authenticated_at) ||
-            !sessionDate(row.expires_at)
-          )
-            throw new ServiceError(503);
-          if (row.id !== me.id)
-            items.push({ id: row.id, authenticatedAt: row.authenticated_at, expiresAt: row.expires_at });
+        const items:AccountSession[]=[];
+        const seen=new Set<string>();
+        for(const row of data.items){
+          if(!record(row)||typeof row.id!=='string'||!sessionUuid.test(row.id)||seen.has(row.id)||
+            !sessionDate(row.authenticatedAt)||!sessionDate(row.expiresAt)) throw new ServiceError(503);
+          seen.add(row.id);
+          items.push({id:row.id,authenticatedAt:row.authenticatedAt,expiresAt:row.expiresAt});
         }
-        if (data.length === 5 && page >= 200) throw new ServiceError(503);
-        const next = data.length === 5 ? String(page + 1) : undefined;
-        return { items, ...(next ? { next } : {}) };
+        return {items,...(typeof data.next==='string'?{next:data.next}:{})};
       }),
     revokeAccountSession: (s: Session, id: string) =>
       bounded(async (signal) => {
         if (!sessionUuid.test(id)) throw new ServiceError(400);
-        const result = await fetch(`${identityUrl}/sessions/${id}`, {
-          signal,
-          credentials,
-          redirect: "error",
-          method: "DELETE",
-          headers: sessionHeaders(s),
+        const scope=boundScope(s);
+        const result=await api.DELETE("/me/sessions/{id}",{
+          signal,headers:writeHeaders(s),params:{path:{id},header:{"X-Merchant-Context":scope}}
         });
-        if (!result.ok) throw new ServiceError(result.status);
+        if(!result.response.ok) throw new ServiceError(result.response.status);
       }),
   };
 }

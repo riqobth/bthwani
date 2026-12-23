@@ -9,7 +9,7 @@ async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search,den
     const data=await response.json();
     const original=[...data.active,...data.items].find(row=>row.id===id);
     // A later page may no longer contain the original record.
-    if(original) fixture={...original,status:'cancelled'};
+    if(original) fixture={...original,status:'cancelled',...(endpoint==='/mobility/rides'?{rating:null}:{})};
     assert.ok(fixture);
     const url=new URL(route.request().url());
     const exact=url.searchParams.get('id'), before=url.searchParams.get('before');

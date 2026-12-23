@@ -1,5 +1,6 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
+import {AppState} from 'react-native';
 import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
@@ -12,14 +13,35 @@ type Pending={requestId:string;body:string;audio?:OrderAudio;document?:OrderDocu
 // Keep uncertain commands across board refreshes without storing message text
 // on the device. A new authenticated session cannot access the old map.
 const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
-export function OrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:{
+const draftsBySession=new WeakMap<Session,Map<string,string>>();
+const scopeIds=new WeakMap<object,number>();
+let nextScopeId=0;
+function scopeId(value:object){
+ let id=scopeIds.get(value);
+ if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
+ return id;
+}
+type ConversationProps={
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
-}){
+};
+export function OrderConversation(props:ConversationProps){
+ const {client,session,orderId,storeId}=props;
+ // Remount private state when any part of its authorization scope changes.
+ const scope=[scopeId(client),scopeId(session),storeId??'customer',orderId].join(':');
+ return <ScopedOrderConversation key={scope} {...props}/>;
+}
+function ScopedOrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:ConversationProps){
  const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
- const pendingKey=String(storeId??'customer')+':'+orderId;
+ const pendingKey=[scopeId(client),storeId??'customer',orderId].join(':');
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
- const [draft,setDraft]=useState(()=>pending?.audio||pending?.document?'':pending?.body??'');
+ const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document?'':pending?.body??draftsBySession.get(session)?.get(pendingKey)??'');
+ const setDraft=useCallback((value:string)=>{
+  let drafts=draftsBySession.get(session);
+  if(!drafts){drafts=new Map();draftsBySession.set(session,drafts)}
+  if(value)drafts.set(pendingKey,value);else drafts.delete(pendingKey);
+  setDraftState(value);
+ },[session,pendingKey]);
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
  const [picking,setPicking]=useState(false);
@@ -33,7 +55,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
  const clearPrivateDraft=useCallback(()=>{
   accessEpoch.current++;
   setDraft('');setAudio(null);setDocument(null);remember(null);
- },[remember]);
+ },[remember,setDraft]);
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
  const writing=useRef(false);
@@ -46,26 +68,34 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
  const key=String(before??'newest')+':'+version;
  const page=read?.key===key?read.page:undefined;
  useEffect(()=>{
-  if(!open||sending)return;
-  let live=true;
+  if(!open)return;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
   let timer:ReturnType<typeof setTimeout>|undefined;
   async function load(){
+   const attempt=++generation;
+   const epoch=accessEpoch.current;
    try{
     const result=await client.orderMessages(session,orderId,storeId,before);
-    if(!live)return;
+    if(!live||!active||attempt!==generation||epoch!==accessEpoch.current)return;
     setRead({key,page:result});
    }catch(error){
-    if(!live)return;
+    if(!live||!active||attempt!==generation||epoch!==accessEpoch.current)return;
     setRead({key,page:'unavailable'});
     if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
      clearPrivateDraft();setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
      return;
     }
    }
-   if(live&&before===undefined)timer=setTimeout(()=>void load(),8000);
+   if(live&&active&&attempt===generation&&before===undefined)timer=setTimeout(()=>void load(),8000);
   }
-  void load();
-  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
+  const subscription=AppState.addEventListener('change',state=>{
+   active=state==='active';generation++;accessEpoch.current++;
+   if(timer!==undefined)clearTimeout(timer);
+   setRead(undefined);
+   if(active&&!sending)void load();
+  });
+  if(active&&!sending)void load();
+  return ()=>{live=false;generation++;subscription.remove();if(timer!==undefined)clearTimeout(timer)};
  },[open,sending,client,session,orderId,storeId,before,key,clearPrivateDraft]);
  async function send(){
   if(writing.current||recording||picking||!canSend&&!pending)return;
@@ -102,11 +132,16 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
   try{
    await client.markMessagesRead(session,orderId,storeId,throughId);
    setNotice('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.');
-  }catch{setNotice('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.');}
+  }catch(error){
+   if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
+    clearPrivateDraft();setRead({key,page:'unavailable'});
+    setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
+   }else setNotice('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.');
+  }
   finally{setMarking(false)}
  }
  return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
-  <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
+  <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
   {open?<Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
    {notice?<Body role="status">{notice}</Body>:null}
    {page===undefined?<Body role="status">جارٍ قراءة المحادثة…</Body>:

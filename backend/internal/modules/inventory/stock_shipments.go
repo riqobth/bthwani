@@ -63,7 +63,7 @@ func (a Inventory) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.R
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "action", "quantity", "reference"}, []string{"shipmentId", "stockId", "branchId"})
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "action", "quantity", "reference"}, []string{"shipmentId", "stockId", "branchId", "lotId", "untracked"})
 	request, requestOK := stockUUID(fields["requestId"])
 	action, actionOK := fields["action"].(string)
 	reference, refOK := fields["reference"].(string)
@@ -72,7 +72,8 @@ func (a Inventory) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.R
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var shipment, stock, branch pgtype.UUID
+	var shipment, stock, branch, lot pgtype.UUID
+	untracked := false
 	if action == "dispatch" {
 		s, sok := stockUUID(fields["stockId"])
 		b, bok := stockUUID(fields["branchId"])
@@ -84,7 +85,27 @@ func (a Inventory) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.R
 		branch = pgtype.UUID{Bytes: b, Valid: true}
 	} else if action == "receive" || action == "return" || action == "loss" {
 		id, idOK := stockUUID(fields["shipmentId"])
-		if !idOK || len(fields) != 5 {
+		if !idOK || len(fields) < 5 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		if v, exists := fields["lotId"]; exists {
+			id, ok := stockUUID(v)
+			if !ok {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			lot = pgtype.UUID{Bytes: id, Valid: true}
+		}
+		if v, exists := fields["untracked"]; exists {
+			flag, ok := v.(bool)
+			if !ok || !flag || lot.Valid {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			untracked = flag
+		}
+		if len(fields) != 5 && !lot.Valid && !untracked {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -93,9 +114,9 @@ func (a Inventory) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.R
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.RecordStockShipment(r.Context(), queries.RecordStockShipmentParams{
+	raw, err := a.queries.RecordStockShipmentLot(r.Context(), queries.RecordStockShipmentLotParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
-		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, ShipmentKey: shipment, Stock: stock, Branch: branch, Action: action, Units: units, Reference: reference})
+		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, ShipmentKey: shipment, Stock: stock, Branch: branch, Action: action, Units: units, Reference: reference, Lot: lot, Untracked: untracked})
 	if !purchaseStatus(w, raw, err) {
 		return
 	}
@@ -138,7 +159,9 @@ func (a Inventory) GetStoreItemStockShipmentEvents(w http.ResponseWriter, r *htt
 		return
 	}
 	for _, event := range out {
-		if event.RequestId == uuid.Nil || event.Quantity < 1 || event.Reference == "" {
+		if event.RequestId == uuid.Nil || event.Quantity < 1 || event.Reference == "" ||
+			(event.LotId != nil && (*event.LotId == uuid.Nil || event.Untracked != nil || event.Action == "dispatch")) ||
+			(event.Untracked != nil && (!*event.Untracked || event.Action == "dispatch")) {
 			httpapi.WriteError(w, 503)
 			return
 		}

@@ -7,6 +7,13 @@ import subprocess
 
 
 JOURNEYS = (
+    ("marketplace-consent", r"apps/merchant/src/features/stores/(?:MarketplaceConsentPanel|StoreSettingsPanel|AvailabilityPanel|StoreSchedulePreview|StoreAreaPreview|BranchPickupPreview|BranchesPanel)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication|schedule_preview|area_preview|branch_pickup_preview)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[012345]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/(?:next-opening|schedule-preview|area-preview|branch-pickup-preview)\.test\.cjs)"),
+    ("branch-bundle", r"apps/merchant/src/features/catalog/BundleAssemblyControl\.tsx|backend/database/(?:migrations/0023[23]_|tests/branch_bundle_(?:assembly|availability)\.sql)|backend/internal/modules/inventory/bundle_(?:assembly|availability)(?:_test)?\.go|tests/journeys/catalogue/branch-bundle-browser\.cjs"),
+    ("shipment-unit", r"apps/merchant/src/features/catalog/OfferEditForm\.tsx|backend/database/(?:migrations/00231_|tests/shipment_unit_conflict\.sql)|tools/locked-migrate/shipment_unit_concurrency\.py|tests/journeys/catalogue/shipment-unit-browser\.cjs"),
+    ("replenishment", r"apps/merchant/src/features/inventory/(?:ReplenishmentPanel\.tsx|replenishment\.ts|PurchaseOrdersPanel\.tsx|StockDetailPanel\.tsx|purchase-order-slot\.ts)|backend/internal/modules/inventory/(?:replenishment|purchase_orders)\.go|backend/database/(?:migrations/0022[789]_|tests/replenishment_advice\.sql)|packages/api-client/src/validation/replenishment\.ts|tests/journeys/(?:catalogue/replenishment(?:-browser)?\.cjs|catalogue/replenishment\.test\.cjs|contract/replenishment-evidence/)"),
+    ("captain-earnings", r"apps/captain/src/features/delivery/CaptainEarningsPanel\.tsx|apps/operator/src/features/finance/Captain(?:Pay|LegacyPay)Panel\.tsx|backend/internal/modules/finance/captain_earnings\.go|backend/database/(?:migrations/00214_|tests/captain_synthetic_earnings\.sql)|packages/api-client/src/operations/captain-earnings\.ts|tests/journeys/(?:support/captain-earnings-browser\.cjs|contract/(?:captain-earnings/|captain-legacy-pay/|captain_earnings\.py))"),
+    ("merchant-payout", r"apps/merchant/src/features/agreements/MerchantPayoutPanel\.tsx|apps/operator/src/features/finance/(?:PayoutReviewPanel|LedgerTables)\.tsx|backend/internal/modules/finance/synthetic_payouts|backend/cmd/synthetic-payment-provider/payout|backend/database/(?:migrations/00213_|tests/synthetic_merchant_payouts\.sql)|packages/api-client/src/validation/payouts|tests/journeys/(?:support/merchant-payout-browser\.cjs|contract/merchant-payout/)"),
+    ("customer-order-qualification", r"apps/customer/src/features/account/OrderQualificationPanel\.tsx|backend/internal/modules/commerce/[^/]*qualification[^/]*\.go|backend/database/(?:migrations|tests)/[^/]*order_qualification[^/]*|tests/journeys/(?:contract/order_qualification\.py|contract/order-qualification/|support/order-qualification-browser\.cjs)"),
     ("dispatch-safety", r"apps/(?:merchant/src/features/orders/BthwaniCaptainPicker|(?:operator|captain)/src/features/fleet/VehicleSafetyHoldsPanel|captain/src/features/delivery/Mission)\.tsx|backend/database/migrations/001(?:76|77|78|79|80|81|82|83)_|backend/database/tests/(?:vehicle_safety_holds|transport_vehicle_safety_holds|merchant_captain_selection)\.sql|backend/internal/modules/fulfillment/(?:vehicle_safety_holds|merchant_captain_selection)\.go|packages/api-client/src/operations/(?:vehicle-safety-holds|merchant-captain-selection)\.ts|tests/journeys/contract/(?:run_dispatch_safety_contract\.py|dispatch-safety-browser\.cjs)"),
     ("vehicle-fuel", r"apps/operator/src/features/fleet/(?:FleetPanel|VehicleFuelPanel)\.tsx|backend/internal/modules/fulfillment/vehicle_fuel\.go|backend/database/migrations/00158_|backend/database/tests/vehicle_fuel_reports\.sql|packages/api-client/src/operations/vehicle-fuel\.ts|tests/journeys/operator/vehicle-fuel-browser\.cjs"),
     ("captain-maintenance", r"apps/captain/src/features/fleet/(?:MaintenanceReminder|MaintenanceDueNotice|VehiclePanel)\.tsx|apps/captain/src/features/fleet/maintenance-date\.ts|apps/captain/src/features/delivery/CaptainScreen\.tsx|backend/internal/modules/fulfillment/captain_maintenance_reminder\.go|backend/database/migrations/00161_|backend/database/tests/captain_maintenance_reminder\.sql|packages/api-client/src/operations/captain-maintenance-reminder\.ts|tests/journeys/captain/maintenance-reminder-browser\.cjs"),
@@ -14,27 +21,28 @@ JOURNEYS = (
     ("operator-store-navigation", r"apps/operator/src/(app/App\.tsx|features/dashboard/(OperationsOverview|OperatorPanels)\.tsx|features/analytics/|ui/navigation-search\.ts)|backend/internal/modules/commerce/operator_analytics\.go|backend/database/migrations/00107_operator_platform_analytics\.sql|tests/journeys/operator/operator-browser\.cjs"),
     ("draft-restore", r"apps/merchant/src/features/(dashboard/MerchantWorkspace|auth/useMerchantSessionRestore|stores/DraftEditor)\."),
     ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|Mission|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|apps/captain/src/features/delivery/(mission-directions|DirectionsButton)|tests/journeys/delivery/captain-directions-browser\.cjs|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
-    ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/live-location|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104)_|tests/journeys/delivery/live-location-browser\.cjs"),
-    ("shared-catalogue", r"apps/(merchant|operator)/src/features/catalog/|backend/internal/modules/catalog/(shared_catalogue|proposals|images|gtin|catalog|bundle_availability|bundle_recipes|bundle_publication)\.go|backend/database/migrations/(?:001(4[89]|5[012])_|0018[567]_)|backend/database/tests/(?:bundle_availability_preview|store_bundle_recipes|published_bundle_recipes)\.sql|backend/database/tests/catalogue_(proposals|promotion_images|proposal_gtin_link)\.sql|tests/journeys/catalogue/shared-catalogue-browser\.cjs"),
+    ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/(?:live-location|stop-location)|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104|00204|00205)_|backend/database/tests/(?:location_session_revocation|location_revocation_bound)\.sql|tests/journeys/delivery/live-location-browser\.cjs"),
+    ("shared-catalogue", r"apps/(merchant|operator)/src/features/catalog/|backend/internal/modules/catalog/(shared_catalogue|product_categories|proposals|images|gtin|catalog|bundle_availability|bundle_recipes|bundle_publication)\.go|backend/database/migrations/(?:001(4[89]|5[012])_|0018[567]_|00225_|00237_)|backend/database/tests/(?:product_categories|bundle_availability_preview|store_bundle_recipes|published_bundle_recipes|fixed_sale_packs)\.sql|backend/database/tests/catalogue_(proposals|promotion_images|proposal_gtin_link)\.sql|tests/journeys/catalogue/shared-catalogue-browser\.cjs"),
     ("store-appearance", r"apps/merchant/src/features/stores/StoreAppearanceEditor\.tsx|apps/merchant/src/features/dashboard/MerchantHeader\.tsx|apps/merchant/src/features/appearance/PersonalAppearanceEditor\.tsx|apps/operator/src/features/stores/(StoreAppearanceEditor|StoreReviewQueue)\.tsx|apps/customer/src/features/stores/StoreExperience\.tsx|backend/internal/modules/merchants/appearance|apps/operator/src/features/appearance/|packages/design-tokens/src/appearance-preview|packages/ui-expo/src/theme/|backend/internal/modules/appearance/|backend/database/migrations/0010[12]_|tests/journeys/(?:store|application)-appearance/"),
     ("after-delivery-review", r"apps/customer/src/features/stores/(StoreReviews|StoreRating)\.tsx|apps/operator/src/features/stores/StoreReviewModeration\.tsx|backend/internal/modules/discovery/|packages/api-client/src/operations/store-reviews\.ts|backend/database/migrations/000(92|93)_|tests/journeys/support/store-rating-browser\.cjs|apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders|order_page|order_commands|order_inputs|order_projection)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74|79)_|tests/journeys/after-delivery/review-browser\.cjs"),
     ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
-    ("stock-transfer", r"apps/merchant/src/features/(inventory/|catalog/useMerchantCatalog)|backend/internal/modules/(catalog/(?:stock_locations|purchase_orders|purchase_batches|purchase_lots|purchase_rejections|stock_shipments|suppliers)|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/(?:000(?:71|72)|0015[3569]|0016[23467])_|backend/database/tests/(?:purchase_orders|purchase_batches|purchase_lot_trace|purchase_lot_branch|purchase_order_cancellation|purchase_batch_cancellations|purchase_delivery_rejections|stock_shipments|purchase_suppliers)\.sql|tests/journeys/catalogue/(?:stock-transfer|purchase-orders|purchase-batches|stock-shipments)-browser\.cjs"),
+    ("stock-transfer", r"apps/merchant/src/features/(inventory/|catalog/useMerchantCatalog)|backend/internal/modules/(catalog/(?:stock_locations|purchase_orders|purchase_batches|purchase_lots|purchase_rejections|stock_shipments|suppliers)|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/(?:000(?:71|72)|0015[3569]|0016[23467]|00238)_|backend/database/tests/(?:expiry_transfer_allocation|purchase_orders|purchase_batches|purchase_lot_trace|purchase_lot_branch|purchase_order_cancellation|purchase_batch_cancellations|purchase_delivery_rejections|stock_shipments|purchase_suppliers)\.sql|tests/journeys/catalogue/(?:stock-transfer|purchase-orders|purchase-batches|stock-shipments)-browser\.cjs"),
     ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/(MerchantWorkspace|MerchantOverview|StorePerformance)\.tsx)|backend/internal/modules/commerce/(order_page|orders|order_commands|order_inputs|order_projection|store_performance)\.go|backend/database/migrations/(000(77|78)|00106|00123)_|tests/journeys/(delivery/delivery-browser\.cjs|navigation/merchant-activity-browser\.cjs|merchant-store-access/navigation-browser\.cjs)"),
     ("support", r"apps/(customer|operator)/src/features/support/|backend/internal/modules/support/|packages/api-client/src/operations/support\.ts|backend/database/migrations/000(83|84|85|86|88|89|90|91)_|backend/database/migrations/00173_|backend/database/tests/operator_order_support\.sql|apps/operator/src/features/orders/OrderSupportContext\.tsx|tests/journeys/operator/order-monitor-browser\.cjs|tests/journeys/support/live-browser\.cjs"),
     ("favorites", r"apps/customer/src/features/discovery/|backend/internal/modules/discovery/|packages/api-client/src/operations/favorites\.ts|backend/database/migrations/00087_|tests/journeys/favorites/"),
     ("commerce-admin-foundations", r"apps/customer/src/features/checkout/CouponPreview\.tsx$|apps/(merchant|operator|captain)/src/features/(?:(?:promotions|staff)/|fleet/(?!(?:Vehicle(?:Maintenance|Fuel)Panel|MaintenanceReminder|MaintenanceDueNotice)\.tsx$|maintenance-date\.ts$))|backend/internal/modules/(promotions/|identity/store_staff|fulfillment/vehicles)|backend/database/migrations/(?:001(08|09|10)|00122|00168)_|backend/database/tests/coupon_schedule_correction\.sql|tests/journeys/commerce-admin/"),
-    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|apps/customer/src/features/addresses/ServiceAddressChoices\.tsx|apps/captain/src/features/delivery/(DirectionsButton|transport-directions)|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/(0011[1234]|0013[4-8]|00154|00165|0019[012345])_|backend/database/tests/(?:captain_(?:offer_privacy|transport_availability)|parcel_quote_approval|parcel_quote_expiry|parcel_delivery_proof(?:_upgrade)?|parcel_service_eligibility|customer_service_history)\.sql|packages/api-client/src/(?:operations/logistics|parcel-quote-time)\.ts|tests/journeys/mobility/"),
+    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|apps/customer/src/features/addresses/ServiceAddressChoices\.tsx|apps/captain/src/features/delivery/(DirectionsButton|transport-directions)|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/(?:0011[1234]|0013[4-8]|00154|00165|0019[0-9]|0020[0-2])_|backend/database/migrations/\d+_(?:parcel|ride|mobility|logistics)_|backend/database/tests/(?:captain_(?:offer_privacy|transport_availability)|(?:parcel|ride)_[a-z_]+|operator_parcel_exception_resolution|customer_service_history)\.sql|packages/api-client/src/(?:operations/(?:logistics|mobility)|parcel-quote-time)\.ts|tests/journeys/mobility/"),
     ("stock-count", r"apps/merchant/src/features/inventory/(?:StockCount|StockReceiving)|backend/internal/modules/catalog/(?:stock_count|stock_receipt)\.go|tests/journeys/catalogue/(?:branch-count|branch-receiving|stock-count|stock-receiving)-browser\.cjs"),
-    ("catalogue-public", r"apps/customer/src/features/stores/(?:StoreExperience|CustomerExperience)|backend/internal/modules/catalog/(?:gtin|images)\.go|tests/journeys/catalogue/(?:customer-pages|public-gtin)-browser\.cjs"),
+    ("catalogue-public", r"apps/customer/src/features/stores/(?:StoreExperience|CustomerExperience)|apps/customer/src/features/discovery/offer-search|backend/internal/modules/catalog/(?:gtin|images|offer_search)\.go|backend/database/(?:migrations/(?:00226|00239)_|tests/(?:public_product_categories|comparable_pack_prices)\.sql)|packages/api-client/src/validation/catalog\.ts|tests/journeys/catalogue/(?:customer-pages|public-gtin|public-category|comparable-pack)-browser\.cjs"),
     ("embedded-preview", r"apps/(?:merchant|customer|captain)/src/app/_layout\.tsx|apps/operator/src/main\.tsx|apps/(customer/src/features/stores/CustomerExperience|merchant/src/features/dashboard/MerchantExperience|captain/src/features/delivery/CaptainExperience|operator/src/features/appearance/OperatorExperience)\.tsx|packages/experience/src/appearance-preview\.ts|tests/journeys/application-appearance/embedded-browser\.cjs"),
-    ("marketing-campaigns", r"apps/(merchant/src/features/promotions/Marketing|operator/src/features/(?:promotions/Marketing|content/Banners)|customer/src/features/discovery/MarketplaceBanner)|backend/internal/modules/(?:promotions/campaigns|content/)|backend/database/migrations/00171_|tests/journeys/marketing/"),
-    ("platform-cash", r"apps/(captain/src/features/delivery|operator/src/features/finance)/CodCustodyPanel\.tsx|backend/internal/modules/finance/cod_custody\.go|backend/database/migrations/001(?:19|30)_|tests/journeys/delivery/(?:captain|customer)-cash-browser\.cjs"),
+    ("marketing-campaigns", r"apps/(merchant/src/features/promotions/Marketing|operator/src/features/(?:promotions/Marketing|content/Banners)|customer/src/features/discovery/(?:(?:MarketplaceBanner|MarketingCampaigns|Market|MarketplaceResults)\.tsx|usePublicCampaignFeed\.ts))|backend/internal/modules/(?:promotions/(?:campaigns|public_campaigns)|content/)|backend/database/migrations/(?:00171|00246|00270)_|backend/database/tests/campaign_card_expiry\.sql|tests/journeys/marketing/"),
+    ("platform-cash", r"backend/database/(?:migrations/00208_|tests/cash_checkout_confirmation\.sql)|apps/(captain/src/features/delivery|operator/src/features/finance)/CodCustodyPanel\.tsx|backend/internal/modules/finance/cod_custody\.go|backend/database/migrations/001(?:19|30)_|tests/journeys/delivery/(?:captain|customer)-cash-browser\.cjs"),
     ("ledger-reconciliation", r"apps/operator/src/features/finance/(?:AccountReconciliationPanel|EntryReconciliationPanel|LedgerOverviewPanel)\.tsx|backend/internal/modules/finance/(?:account_reconciliation|entry_reconciliation)\.go"),
     ("settlement", r"apps/operator/src/features/finance/LedgerOverviewPanel\.tsx|backend/internal/modules/finance/(?:settlement|recorded_cash_settlement)\.go|backend/database/migrations/00128_"),
-    ("wallet-recovery", r"apps/operator/src/features/finance/WalletCreditPanel\.tsx|backend/internal/modules/finance/wallet_credit\.go"),
+    ("wallet-recovery", r"apps/operator/src/features/finance/Wallet(?:Credit|ChangeReview)Panel\.tsx|apps/customer/src/features/account/Wallet(?:ReceiptLookup|ChangePanel)\.tsx|packages/ui-expo/src/features/wallet-change/|apps/merchant/src/features/dashboard/(?:MerchantAccountModals|MerchantHeader|MerchantWorkspace)\.tsx|apps/captain/src/features/(?:account/|delivery/CaptainScreen\.tsx)|backend/internal/modules/finance/(?:wallet_credit|synthetic_topups|wallet_ownership|merchant_wallet_ownership|captain_wallet_ownership)\.go|backend/cmd/synthetic-payment-provider/|backend/database/(?:migrations/002(?:09|10|11|12)_|tests/synthetic_(?:(?:merchant|captain)_)?wallet_(?:confirmation|ownership_change)\.sql)|tests/journeys/(?:support/(?:wallet-(?:receipt|ownership)|(?:merchant|captain)-wallet-ownership)-browser\.cjs|contract/(?:wallet-(?:confirmation|ownership)|(?:merchant|captain)-wallet-ownership)/)"),
     ("merchant-agreement", r"apps/merchant/src/features/agreements/|tests/journeys/merchant-agreements/"),
     ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|tests/journeys/support/(password|session-list)"),
+    ("account-recovery", r"apps/operator/src/features/auth/|apps/(?:customer|merchant|captain)/src/app/_layout\.tsx|apps/merchant/src/features/auth/|packages/ui-expo/src/features/account-recovery/|packages/api-client/src/operations/account-recovery\.ts|infra/dev/(?:identity/|gateway/|compose\.yaml|live\.py)|backend/cmd/api/main\.go|tests/journeys/support/recovery-browser\.cjs"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(
@@ -44,10 +52,88 @@ SHARED = re.compile(
 )
 
 
-def select(paths):
-    if paths is None or any(SHARED.search(path) for path in paths):
+OPENAPI_DOMAIN_MAP = (
+    ("marketing-campaigns", re.compile(r"^/public/(?:marketing/campaigns|stores/[^/]+/marketing/campaigns)(?:/|$)")),
+    ("marketplace-consent", re.compile(r"^/stores/[^/]+/(?:marketplace-consent|schedule-preview|area-preview|branch-pickup-preview)$")),
+    ("replenishment", re.compile(r"^/stores/[^/]+/items/[^/]+/replenishment-evidence$")),
+    ("customer-order-qualification", re.compile(r"^/me/order-qualification$")),
+    ("mobility-logistics", re.compile(r"^/(?:logistics|mobility|captain/(?:parcels|rides)|operator/(?:logistics|mobility|parcels|rides))(?:/|$)")),
+    ("support", re.compile(r"^/(?:support|operator/support)(?:/|$)")),
+    ("favorites", re.compile(r"^/(?:me/favorites|favorites)(?:/|$)")),
+    ("vehicle-fuel", re.compile(r"^/operator/fleet/.*fuel(?:/|$)")),
+    ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
+)
+OPENAPI_SCHEMA_MAP = (
+    ("marketing-campaigns", re.compile(r"^PublicCampaign(?:Detail|Page)$")),
+    ("marketplace-consent", re.compile(r"^MarketplaceConsent(?:Input)?$")),
+    ("replenishment", re.compile(r"^ReplenishmentEvidence$")),
+    ("captain-earnings", re.compile(r"^(?:SyntheticCaptain|OperatorSyntheticCaptain)")),
+    ("merchant-payout", re.compile(r"^Synthetic(?:MerchantPayout|Payout)")),
+    ("customer-order-qualification", re.compile(r"^OrderQualification$")),
+    ("mobility-logistics", re.compile(r"^(?:Parcel|CreateParcel|CancelParcel|ApproveParcel|ConfirmParcel|ResolveOperatorParcel|ReportCaptainParcel|TransitionCaptainParcel|UpdateOperatorParcel|CaptainParcel|Ride|RequestRide|CancelRide|CaptainRide|TransitionCaptainRide)")),
+    ("support", re.compile(r"^(?:Support|OperatorSupport)")),
+    ("favorites", re.compile(r"^Favorite")),
+)
+
+
+def select_openapi_journeys(diff_text):
+    """Narrow an OpenAPI diff to owning journeys when every changed hunk is provably domain-scoped."""
+    if not diff_text:
+        return None
+    matched = set()
+    current_section = None
+    in_hunk = False
+    seen_change = False
+    for line in diff_text.splitlines():
+        if line.startswith("@@"):
+            in_hunk = True
+            header = line.split("@@")[-1].strip()
+            path_match = re.search(r'"(/[^"]+)":\s*\{', header)
+            schema_match = re.search(r'"([A-Z][A-Za-z0-9]+)":\s*\{', header)
+            if path_match:
+                current_section = ("path", path_match.group(1))
+            elif schema_match:
+                current_section = ("schema", schema_match.group(1))
+            else:
+                current_section = None
+            continue
+        if not in_hunk or not (line.startswith("+") or line.startswith("-")):
+            continue
+        if line.startswith("+++") or line.startswith("---"):
+            continue
+        seen_change = True
+        if current_section is None:
+            return None
+        kind, name = current_section
+        table = OPENAPI_DOMAIN_MAP if kind == "path" else OPENAPI_SCHEMA_MAP
+        owners = [j for j, pat in table if pat.search(name)]
+        if not owners:
+            return None
+        matched.update(owners)
+    return tuple(name for name, _ in JOURNEYS if name in matched) if seen_change and matched else None
+
+
+def select(paths, openapi_diff=None):
+    if paths is None:
         return tuple(name for name, _ in JOURNEYS)
-    return tuple(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in paths))
+    non_openapi = [p for p in paths if p and p != "backend/contracts/http/openapi.json"]
+    has_openapi = "backend/contracts/http/openapi.json" in paths
+    if any(SHARED.search(path) for path in non_openapi):
+        return tuple(name for name, _ in JOURNEYS)
+    selected = set(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in non_openapi))
+    if has_openapi:
+        narrowed = select_openapi_journeys(openapi_diff)
+        if narrowed is None:
+            return tuple(name for name, _ in JOURNEYS)
+        selected.update(narrowed)
+    # Any unmatched migration must keep full coverage instead of silently selecting zero journeys.
+    if any(
+        re.match(r"^backend/database/migrations/[^/]+\.sql$", path)
+        and not any(re.match(owners, path) for _, owners in JOURNEYS)
+        for path in non_openapi
+    ):
+        return tuple(name for name, _ in JOURNEYS)
+    return tuple(name for name, _ in JOURNEYS if name in selected)
 
 
 def shard(journeys, max_shards=3):
@@ -71,12 +157,19 @@ def main(argv=None):
     if args.shards < 0:
         parser.error("shards must be non-negative")
     paths = None
+    openapi_diff = None
     if args.base:
         if not re.fullmatch(r"[0-9a-f]{40}", args.base):
             parser.error("base must be a full Git SHA")
         raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
         paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
-    selected = select(paths)
+        if "backend/contracts/http/openapi.json" in paths:
+            openapi_diff = subprocess.check_output(
+                ["git", "diff", "-U0", args.base + "...HEAD", "--", "backend/contracts/http/openapi.json"],
+                text=True,
+                errors="replace",
+            )
+    selected = select(paths, openapi_diff=openapi_diff)
     if args.shards:
         print(json.dumps(shard(selected, args.shards), separators=(",", ":")))
     else:

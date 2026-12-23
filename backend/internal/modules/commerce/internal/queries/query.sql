@@ -1,10 +1,10 @@
 -- name: CreateOrder :one
-SELECT commerce.create_order_with_tender(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+SELECT commerce.create_order_with_saved_address(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
  sqlc.narg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
  sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint,
- sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text)::bigint AS order_id;
+ sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,sqlc.narg(saved_address_id)::bigint)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
 WITH page AS MATERIALIZED (
@@ -14,7 +14,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
@@ -22,7 +22,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -54,7 +54,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
@@ -175,8 +175,25 @@ ORDER BY m.id DESC LIMIT 21;
 -- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
-  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
-  ORDER BY i.item_id)
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor) ||
+  CASE WHEN i.pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',i.pack_measurement) END ORDER BY i.item_id)
  FROM (SELECT * FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
 ),'[]'::jsonb)::jsonb AS items
 FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
+
+-- name: CustomerOrderQualification :one
+SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: StoreOrderSummary :one
+SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
+ 'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
+FROM merchants.owner_availability a
+CROSS JOIN LATERAL (
+ SELECT count(*) FILTER (WHERE status='pending') AS pending,
+        count(*) FILTER (WHERE status='accepted') AS accepted,
+        count(*) FILTER (WHERE status='ready') AS ready
+ FROM commerce.store_orders o
+ WHERE o.provider_subject=a.provider_subject AND o.store_id=a.store_id
+  AND o.status IN ('pending','accepted','ready')
+) counts
+WHERE a.provider_subject=sqlc.arg(provider_subject)::uuid AND a.store_id=sqlc.arg(store_id)::bigint;

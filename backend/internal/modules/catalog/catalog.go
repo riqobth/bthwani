@@ -182,6 +182,27 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 	}
 }
 
+func publicItemIDs(raw string) ([]int64, bool) {
+	if len(raw) == 0 || len(raw) > 849 {
+		return nil, false
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) > 50 {
+		return nil, false
+	}
+	ids := make([]int64, 0, len(parts))
+	seen := make(map[int64]bool, len(parts))
+	for _, part := range parts {
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || !httpapi.ValidSafeID(id) || strconv.FormatInt(id, 10) != part || seen[id] {
+			return nil, false
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	return ids, true
+}
+
 func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicStoreItemsParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
@@ -196,12 +217,30 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 || len(r.URL.Query()["afterId"]) > 1 ||
+	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 || len(r.URL.Query()["afterId"]) > 1 || len(r.URL.Query()["itemIds"]) > 1 ||
 		!utf8.ValidString(r.URL.Query().Get("q")) || utf8.RuneCountInString(r.URL.Query().Get("q")) > 120 {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	query := r.URL.Query().Get("q")
+	if values, present := r.URL.Query()["itemIds"]; present {
+		ids, valid := publicItemIDs(r.URL.Query().Get("itemIds"))
+		if len(values) != 1 || !valid || params.IncludePickupStock == nil || !*params.IncludePickupStock ||
+			params.AfterId != nil || strings.TrimSpace(query) != "" {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, readErr := a.queries.PublicCatalogueLookup(r.Context(), catalogqueries.PublicCatalogueLookupParams{
+			TargetStore: id, Items: ids,
+		})
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, items)
+		return
+	}
 	if params.AfterId != nil {
 		if *params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
 			params.IncludePickupStock == nil || !*params.IncludePickupStock || strings.TrimSpace(query) != "" {
@@ -246,26 +285,11 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteJSON(w, 200, rankOffers(items, query))
 		return
 	}
-	rows, err := a.queries.ListPublicStoreItems(r.Context(), id)
-	if err != nil {
+	raw, readErr := a.queries.PublicCentralCatalogue(r.Context(), id)
+	var items []httpapi.PublicCatalogItem
+	if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	out := make([]httpapi.PublicCatalogItem, 0, len(rows))
-	for _, v := range rows {
-		if v.Title == "" {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		out = append(out, httpapi.PublicCatalogItem{
-			Id:         v.ID,
-			StoreId:    v.StoreID,
-			Title:      v.Title,
-			Unit:       v.Unit,
-			PriceMinor: v.PriceMinor,
-			Currency:   v.Currency,
-			StockQty:   v.StockQty,
-		})
-	}
-	httpapi.WriteJSON(w, 200, rankOffers(out, query))
+	httpapi.WriteJSON(w, 200, rankOffers(items, query))
 }

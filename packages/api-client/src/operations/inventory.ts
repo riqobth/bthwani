@@ -1,3 +1,7 @@
+import {parseReplenishmentEvidence} from '../validation/replenishment';
+import {parseStockLotCountPage,parseStockLotCountReceipt,validStockLotCountInput} from '../validation/stock-lot-count';
+import {parsePurchaseReceiptHistory} from '../validation/purchase-receipt-history';
+import {parseCountApprovalHistory} from '../validation/count-approval-history';
 import type { ClientContext } from '../client-context';
 import type {
   BundleAssemblyInput,
@@ -11,8 +15,10 @@ import type {
   PurchaseOrderInput,
   Session,
   ShipmentExpiryReview,
+  ShipmentLotPage,
   StockCountInput,
   StockLotAdjustmentInput,
+  StockLotCountInput,
   StockLotAdjustmentReceipt,
   StockLotBalance,
   StockReceiptInput,
@@ -208,7 +214,9 @@ function validReviewedLots(lots: unknown[], next: unknown, after?: string): bool
 export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
   return (
     record(v) &&
-    Object.keys(v).length === 4 &&
+    Object.keys(v).every(k=>['requestId','recipeId','outputItemId','bundles','outputLotCode','branchId'].includes(k)) &&
+    (!Object.hasOwn(v,'outputLotCode') || validLotCode(v.outputLotCode)) &&
+    (!Object.hasOwn(v,'branchId') || lowerUuid(v.branchId)) &&
     lowerUuid(v.requestId) &&
     lowerUuid(v.recipeId) &&
     storeId(v.outputItemId) &&
@@ -219,7 +227,8 @@ export function validBundleAssemblyInput(v: unknown): v is BundleAssemblyInput {
 function parseAssemblyReceipt(v: unknown, store: number, request: string): BundleAssemblyReceipt {
   if (
     !record(v) ||
-    Object.keys(v).length !== 6 ||
+    Object.keys(v).length !== 6 + Number(Object.hasOwn(v,'lotTrace')) + Number(Object.hasOwn(v,'branchId')) ||
+    (Object.hasOwn(v,'branchId') && !lowerUuid(v.branchId)) ||
     !validBundleAssemblyInput({
       requestId: v.requestId,
       recipeId: v.recipeId,
@@ -255,6 +264,25 @@ function parseAssemblyReceipt(v: unknown, store: number, request: string): Bundl
     }
   }
   if (incoming !== 1) throw new ServiceError(503);
+  if (Object.hasOwn(v,'lotTrace')) {
+    const trace=v.lotTrace;
+    const validLot=(l:unknown):l is Record<string,unknown>=>record(l)&&lowerUuid(l.lotId)&&validLotCode(l.code)&&validIsoDate(l.expiresOn);
+    if (!record(trace)||Object.keys(trace).length!==2||!validLot(trace.output)||Object.keys(trace.output).length!==3||
+      !Array.isArray(trace.inputs)||trace.inputs.length<1||trace.inputs.length>100) throw new ServiceError(503);
+    const ids=new Set([trace.output.lotId as string]), amounts=new Map<string,number>();
+    let earliest='';
+    for(const lot of trace.inputs){
+      if(!validLot(lot)||Object.keys(lot).length!==5||!lowerUuid(lot.stockId)||!quantity(lot.quantity)||ids.has(lot.lotId as string)) throw new ServiceError(503);
+      ids.add(lot.lotId as string);
+      amounts.set(lot.stockId,(amounts.get(lot.stockId)??0)+lot.quantity);
+      if(!earliest||(lot.expiresOn as string)<earliest)earliest=lot.expiresOn as string;
+    }
+    for(const m of v.movements)if(m.kind==='assembly_out'){
+      if(amounts.get(m.stockId)!==m.quantity)throw new ServiceError(503);
+      amounts.delete(m.stockId);
+    }
+    if(amounts.size||earliest!==trace.output.expiresOn)throw new ServiceError(503);
+  }
   return v as BundleAssemblyReceipt;
 }
 
@@ -433,6 +461,47 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           throw new ServiceError(503);
         return out as StockLotAdjustmentReceipt;
       }),
+    stockLotCountPage: (s: Session, id: number, itemId: number, stockId: string, after?: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||(after!==undefined&&!isNonNilUuid(after))) throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/stock/{stockId}/count-lots',{
+          signal,headers:headers(s),params:{path:{id,itemId,stockId},query:{after}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseStockLotCountPage(r.data,stockId,after);
+      }),
+    countStockLot: (s: Session, id: number, itemId: number, stockId: string, input: StockLotCountInput) =>
+      bounded(async (signal) => {
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!validStockLotCountInput(input))throw new ServiceError(400);
+        const r=await api.POST('/stores/{id}/items/{itemId}/stock/{stockId}/count-lots',{
+          signal,headers:writeHeaders(s),params:{path:{id,itemId,stockId}},body:input,
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseStockLotCountReceipt(r.data,id,itemId,stockId,input);
+      }),
+    stockShipmentLots: (s: Session, id: number, itemId: number, shipmentId: string, after?: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId) || !isNonNilUuid(shipmentId) || (after !== undefined && !isNonNilUuid(after)))
+          throw new ServiceError(400);
+        const r = await api.GET('/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/lots', {
+          signal, headers: headers(s), params: { path: { id, itemId, shipmentId }, query: { after } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = r.data;
+        if (!record(page) || page.shipmentId !== shipmentId || !Array.isArray(page.lots) || page.lots.length > 100 ||
+          !Number.isInteger(page.untracked) || page.untracked < 0 || page.untracked > 2147483647 ||
+          (page.next !== null && !isNonNilUuid(page.next))) throw new ServiceError(503);
+        let previous = after ?? '';
+        for (const lot of page.lots) {
+          if (!record(lot) || !isNonNilUuid(lot.lotId) || lot.lotId <= previous ||
+            !validLotCode(lot.code) || typeof lot.unit !== 'string' || !lot.unit || Array.from(lot.unit).length > 40 || !validDraftText(lot.unit) ||
+            (lot.expiresOn !== null && !validIsoDate(lot.expiresOn)) ||
+            !Number.isInteger(lot.quantity) || lot.quantity < 1 || lot.quantity > 2147483647) throw new ServiceError(503);
+          previous = lot.lotId;
+        }
+        if (page.next !== null && (page.lots.length !== 100 || page.next !== previous)) throw new ServiceError(503);
+        return page as ShipmentLotPage;
+      }),
     stockShipmentExpiryReview: (s: Session, id: number, itemId: number, shipmentId: string, after?: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !storeId(itemId) || !isNonNilUuid(shipmentId) || (after !== undefined && !isNonNilUuid(after)))
@@ -456,10 +525,11 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           throw new ServiceError(503);
         return page as ShipmentExpiryReview;
       }),
-    previewBundleAvailability: (s: Session, id: number, components: { itemId: number; quantity: number }[]) =>
+    previewBundleAvailability: (s: Session, id: number, components: { itemId: number; quantity: number }[], branchId?: string) =>
       bounded(async (signal) => {
         if (
           !storeId(id) ||
+          (branchId !== undefined && !lowerUuid(branchId)) ||
           !Array.isArray(components) ||
           components.length < 1 ||
           components.length > 50 ||
@@ -471,7 +541,7 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           signal,
           headers: writeHeaders(s),
           params: { path: { id } },
-          body: { components },
+          body: { components, ...(branchId ? { branchId } : {}) },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (
@@ -496,7 +566,9 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         if (
           out.recipeId !== input.recipeId ||
           out.outputItemId !== input.outputItemId ||
-          out.bundles !== input.bundles
+          out.bundles !== input.bundles ||
+          out.branchId !== input.branchId ||
+          out.lotTrace?.output.code !== input.outputLotCode
         )
           throw new ServiceError(503);
         return out;
@@ -613,6 +685,18 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           throw new ServiceError(503);
         return out;
       }),
+    replenishmentEvidence: (s: Session, id: number, itemId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId)) throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/replenishment-evidence',{
+          signal, headers:headers(s), params:{path:{id,itemId}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        let evidence:ReturnType<typeof parseReplenishmentEvidence>;
+        try { evidence=parseReplenishmentEvidence(r.data); } catch { throw new ServiceError(503); }
+        if(evidence.storeId!==id||evidence.itemId!==itemId)throw new ServiceError(503);
+        return evidence;
+      }),
     purchaseOrders: (s: Session, id: number, itemId: number, before?: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !storeId(itemId) || (before !== undefined && !isNonNilUuid(before)))
@@ -648,10 +732,20 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           order.requestId !== body.requestId ||
           order.supplier !== body.supplier ||
           order.quantity !== body.quantity ||
-          order.supplierId !== body.supplierId
+          order.supplierId !== body.supplierId ||
+          (body.reviewedStockId !== undefined && order.stockId !== body.reviewedStockId)
         )
           throw new ServiceError(503);
         return order;
+      }),
+    purchaseReceiptHistory:(s:Session,id:number,itemId:number,orderId:string,before?:string)=>
+      bounded(async signal=>{
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/received-deliveries',{
+          signal,headers:headers(s),params:{path:{id,itemId,orderId},query:{before}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parsePurchaseReceiptHistory(r.data,id,itemId,orderId,before);
       }),
     purchaseDeliveryRejections: (s: Session, id: number, itemId: number, orderId: string, before?: string) =>
       bounded(async (signal) => {
@@ -779,6 +873,15 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
         if (detail.storeId !== id || detail.itemId !== itemId) throw new ServiceError(503);
         return detail;
       }),
+    countApprovalHistory: (s:Session,id:number,itemId:number,stockId:string,before?:string)=>
+      bounded(async signal=>{
+        if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||(before!==undefined&&!validStockMovementCursor(before)))throw new ServiceError(400);
+        const r=await api.GET('/stores/{id}/items/{itemId}/stock/{stockId}/count-approvals',{
+          signal,headers:headers(s),params:{path:{id,itemId,stockId},query:{before}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseCountApprovalHistory(r.data,id,itemId,stockId,before);
+      }),
     stockMovements: (s: Session, id: number, itemId: number, stockId: string, before: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !storeId(itemId) || !isNonNilUuid(stockId) || !validStockMovementCursor(before))
@@ -860,6 +963,7 @@ export function inventoryOperations({ api, headers, writeHeaders, bounded }: Cli
           receipt.stockId !== body.stockId ||
           receipt.branchId !== body.branchId ||
           receipt.expectedMovement !== body.expectedMovement ||
+          receipt.reason !== body.reason ||
           receipt.physicalQty !== body.physicalQty
         )
           throw new ServiceError(503);

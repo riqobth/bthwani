@@ -1,7 +1,9 @@
 package catalog
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +13,26 @@ import (
 	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+type offerMeasurement struct {
+	kind          string
+	baseAmount    int64
+	availableBase int64
+	rateMinor     int64
+}
+
+// Decode the nested object separately so duplicate and unknown keys are rejected.
+func parseOfferMeasurement(raw []byte) (offerMeasurement, bool) {
+	fields, ok := httpapi.DecodeObjectFields(bytes.NewReader(raw), 1024, "kind", "baseAmount", "availableBase", "rateMinor")
+	if !ok {
+		return offerMeasurement{}, false
+	}
+	kind, k := fields["kind"].(string)
+	base, b := httpapi.ParseStrictInt64(fields["baseAmount"], 1, 9007199254740991)
+	available, a := httpapi.ParseStrictInt64(fields["availableBase"], 0, 9007199254740991)
+	rate, r := httpapi.ParseStrictInt64(fields["rateMinor"], 0, 9007199254740991)
+	return offerMeasurement{kind, base, available, rate}, k && (kind == "mass" || kind == "volume" || kind == "length") && b && a && r
+}
 
 func sharedCatalogueResponse(w http.ResponseWriter, data []byte, err error) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -218,7 +240,13 @@ func (a Catalog) CreateStoreSharedCatalogueOffer(w http.ResponseWriter, r *http.
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "variantId", "unit", "priceMinor", "currency", "stockQty", "available")
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 4097))
+	if err != nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(bytes.NewReader(raw), 4096,
+		[]string{"requestId", "variantId", "unit", "priceMinor", "currency", "stockQty", "available"}, []string{"measurement"})
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
@@ -234,6 +262,26 @@ func (a Catalog) CreateStoreSharedCatalogueOffer(w http.ResponseWriter, r *http.
 	if !k || err != nil || len(key) != 36 || request == uuid.Nil || !v || !u || unit == "" || !httpapi.ValidTextField(unit, 40) ||
 		!p || !c || !httpapi.ValidCurrencyCodeSyntax(currency) || !q || !b {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if _, measured := fields["measurement"]; measured {
+		var envelope map[string]json.RawMessage
+		if json.Unmarshal(raw, &envelope) != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		measurement, valid := parseOfferMeasurement(envelope["measurement"])
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		data, err := a.queries.CreateMeasuredSharedOffer(r.Context(), queries.CreateMeasuredSharedOfferParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, Variant: variant,
+			RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Unit: unit, Price: price, Currency: currency,
+			Quantity: qty, Available: available, Kind: measurement.kind, BaseAmount: measurement.baseAmount,
+			AvailableBase: measurement.availableBase, RateMinor: measurement.rateMinor,
+		})
+		sharedCatalogueResponse(w, data, err)
 		return
 	}
 	data, err := a.queries.CreateSharedCatalogueOffer(r.Context(), queries.CreateSharedCatalogueOfferParams{

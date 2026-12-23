@@ -40,30 +40,79 @@ async function run(){
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
   const sub=submissions.find(v=>v.id===store.id);
   assert.ok(sub,'submitted store');
-  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
+  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish',note:''});
   await coverage.checkpoint(m);await m.reload();
   await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'تقديم الحزم',exact:true}).click();
+  await m.getByRole('button',{name:'تجربة واجهة المتجر',exact:true}).click();
+  const dialog=m.getByRole('button',{name:'إغلاق التجربة',exact:true});
+  await dialog.waitFor();
+  const order=()=>m.getByTestId('catalog-experience').getByText(/^(حزم المتجر|العروض المروّجة)$/).allTextContents();
+  assert.deepEqual(await order(),['حزم المتجر','العروض المروّجة']);
+  const sample=m.getByTestId('catalog-experience');
+  await sample.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
+  await sample.getByText('خصم تجريبي على السلة',{exact:true}).waitFor();
+  await sample.getByRole('button',{name:'إضافة حزمة حزمة تجريبية',exact:true}).click();
+  await m.getByRole('button',{name:'مقارنة بالمنشور',exact:true}).click();
+  assert.deepEqual(await order(),['العروض المروّجة','حزم المتجر']);
+  await dialog.click();
   await m.getByRole('button',{name:'بارز',exact:true}).click();
   await m.getByRole('button',{name:'أزرق',exact:true}).click();
   assert.equal(await m.getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
   await m.getByText('احفظ المسودة أولًا قبل الإرسال للمراجعة.',{exact:true}).waitFor();
   assert.equal(await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).isDisabled(),true);
+  let storeSaves=0;
+  await m.route(url=>url.pathname==='/stores/'+store.id+'/appearance',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   storeSaves++;assert.equal((await route.fetch()).status(),200);return route.abort();
+  },{times:1});
   await m.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
-  await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
+  await m.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).isDisabled(),true);
+  assert.equal(await m.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
+  await m.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+  await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).waitFor();
+  await m.waitForFunction(()=>[...document.querySelectorAll('[role="button"]')].some(el=>el.textContent.includes('إرسال للمراجعة')&&el.getAttribute('aria-disabled')!=='true'));
+  assert.equal(storeSaves,1);
   await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
   await m.getByText('أُرسلت للمراجعة.',{exact:true}).waitFor();
   await openOperatorSection(o,'اعتماد المتاجر');
   await o.getByLabel('البحث في قائمة مراجعة المتاجر').fill(String(store.id));
   await o.getByRole('button',{name:'مراجعة مظهر المتجر #'+store.id,exact:true}).click();
+  await o.getByRole('button',{name:'تأخير الحزم',exact:true}).click();
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),true);
+  await o.getByRole('button',{name:'تقديم الحزم',exact:true}).click();
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),false);
+  let publishCalls=0;
+  await o.route(url=>url.pathname==='/operator/stores/'+store.id+'/appearance',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   publishCalls++;assert.equal((await route.fetch()).status(),200);return route.abort();
+  },{times:1});
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();
-  await o.getByText('تمت العملية.',{exact:true}).waitFor();
+  await o.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
+  assert.equal(await o.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
+  assert.equal(await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).isDisabled(),true);
+  await o.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+  await o.getByText('الحالة منشور',{exact:true}).waitFor();
+  assert.equal(publishCalls,1);
   const customer=await browser.newPage();
   if(fixture){await serveFixtureRole(customer,origins.customer,'customer');await coverage.start(customer,'customer',origins.customer);}
   await customer.goto(origins.customer+'/store/'+store.id);
   await customer.getByText(name,{exact:true}).first().waitFor();
+  if(fixture&&input[3]){
+   const live=await browser.newPage();
+   await serveFixtureRole(live,origins.customer,'customer');await coverage.start(live,'customer',origins.customer);
+   await live.goto(origins.customer+'/store/'+input[3]);
+   await live.getByText('حزمة ترتيب الأقسام',{exact:true}).waitFor();
+   await live.getByText('عرض ترتيب الأقسام',{exact:true}).waitFor();
+   const liveOrder=()=>live.getByText(/^(حزم المتجر|العروض المروّجة)$/).allTextContents();
+   assert.deepEqual(await liveOrder(),['حزم المتجر','العروض المروّجة']);
+   await coverage.finish(live);
+   await live.close();
+  }
   const published=await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public');
-  assert.deepEqual(published,{template:'featured',accent:'#2455E6'});
+  assert.deepEqual(published,{template:'featured',accent:'#2455E6',sections:['bundles','campaigns']});
   await customer.waitForFunction(title=>Array.from(document.querySelectorAll('*')).some(el=>{
    if(el.children.length||el.textContent!==title)return false;
    for(let node=el.parentElement;node;node=node.parentElement){
@@ -93,7 +142,9 @@ async function run(){
     let release;
     const gate=new Promise(resolve=>{release=resolve});
     await m.route('**/merchant/appearance',async route=>{
-     if(route.request().method()==='POST')await gate;
+     if(route.request().method()==='POST'){
+      await gate;assert.equal((await route.fetch()).status(),200);return route.abort();
+     }
      await route.continue();
     });
     try{
@@ -102,8 +153,12 @@ async function run(){
      await started;
      assert.equal(await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).isDisabled(),true);
     }finally{release();}
-    await m.getByText('حُفظ مظهر تطبيقك.',{exact:true}).waitFor();
+    await m.getByText('تعذر تأكيد الحفظ. أعد التحميل للتحقق.',{exact:true}).waitFor();
+    assert.equal(await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).isDisabled(),true);
     await m.unroute('**/merchant/appearance');
+    await m.getByRole('dialog').getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').waitFor();
+    assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
     assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#176344');
    }finally{
     const current=await request(m,origins.merchant,'GET','/merchant/appearance');

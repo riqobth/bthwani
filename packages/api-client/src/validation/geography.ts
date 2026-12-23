@@ -3,9 +3,15 @@ import { ServiceError } from '../service-error';
 import { record,storeId,trimmedText } from './primitives';
 
 const revPattern=/^[1-9][0-9]{0,18}$/;
+function addressPin(lat:unknown,lon:unknown,status:number){
+ if(lat==null&&lon==null)return {latitude:null,longitude:null};
+ if(typeof lat!=='number'||typeof lon!=='number'||!Number.isFinite(lat)||!Number.isFinite(lon)||
+  lat < -90||lat > 90||lon < -180||lon > 180)throw new ServiceError(status);
+ return {latitude:lat,longitude:lon};
+}
 
 export function parseCustomerAddress(value:unknown):CustomerAddress{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==12||
+ if(!record(value)||Array.isArray(value)||![12,14].includes(Object.keys(value).length)||
   !storeId(value.id)||!storeId(value.serviceAreaId)||!storeId(value.cityId)||
   typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
   typeof value.serviceAreaActive!=='boolean'||typeof value.isDefault!=='boolean'||
@@ -23,6 +29,8 @@ export function parseCustomerAddress(value:unknown):CustomerAddress{
   recipientName:trimmedText(value.recipientName,100,503),
   isDefault:value.isDefault,
   revision:value.revision,
+  ...(Object.hasOwn(value,'latitude')||Object.hasOwn(value,'longitude')
+   ?addressPin(value.latitude,value.longitude,503):{}),
  };
 }
 
@@ -42,6 +50,8 @@ export function validateCreateAddressInput(body:CreateCustomerAddressInput):Crea
   address:trimmedText(body.address,240,400),
   recipientName:trimmedText(body.recipientName,100,400),
   isDefault:body.isDefault,
+  ...(Object.hasOwn(body,'latitude')||Object.hasOwn(body,'longitude')
+   ?addressPin(body.latitude,body.longitude,400):{}),
  };
 }
 

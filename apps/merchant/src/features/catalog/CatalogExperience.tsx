@@ -1,3 +1,4 @@
+import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
@@ -7,8 +8,10 @@ import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {createExperience,updateExperience} from '@bthwani/experience';
 
 /** Preview the current form values with the same product card used by Customer. */
-export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>void;store?:{name:string;appearance:StoreAppearance}}){
+export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>void;store?:{name:string;appearance:StoreAppearance;published?:StoreAppearance}}){
  const [details,setDetails]=useState(false);
+ const [baseline,setBaseline]=useState(false);
+ const appearance=baseline&&store?.published?store.published:store?.appearance;
  const [session,setSession]=useState(()=>createExperience('product'));
  const quantity=session.quantities[item.id]??0;
  function change(n:number){
@@ -17,10 +20,12 @@ export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>v
  const total=BigInt(quantity)*BigInt(item.priceMinor);
  return <Modal visible transparent={false} onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}>
-   <Stack gap="md">
-    {store?<StoreHeader name={store.name} subtitle="واجهة المتجر" appearance={store.appearance}/>:null}
+   <Stack testID="catalog-experience" gap="md">
+    {store?<StoreHeader name={store.name} subtitle="واجهة المتجر" appearance={appearance??store.appearance}/>:null}
+    {store?.published?<Button variant="secondary" onPress={()=>{setBaseline(v=>!v);setSession(createExperience('product'));setDetails(false)}}>{baseline?'عرض المسودة':'مقارنة بالمنشور'}</Button>:null}
     <SectionTitle>{store?'تجربة المتجر':'تجربة المنتج'}</SectionTitle>
     <Body color="muted">تجربة مؤقتة للسعر والكمية دون حجز المخزون.</Body>
+    {store?<StoreSections appearance={appearance??store.appearance} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>change(quantity+1)}/>}}/>:null}
     <OfferCard item={item} line={quantity?{raw:String(quantity),expected:item}:undefined} issue={undefined}
      busy={false} locked={false} limitReached={false}
      onChange={delta=>change(quantity+delta)} onEdit={raw=>{if(/^\d+$/.test(raw))change(Number(raw))}}

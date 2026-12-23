@@ -1,3 +1,4 @@
+import {orderPackLabel} from '@bthwani/experience';
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,List,Space,Typography} from 'antd';
 import {ServiceError,formatMoney,type OrderLineItem,type productClient,type Session} from '@bthwani/api-client';
@@ -30,7 +31,7 @@ export function OrderItemsContext({client,session,orderId,currency,onUnauthorize
    <List size="small" dataSource={items} renderItem={item=><List.Item>
     <Space orientation="vertical" size={0}>
      <Typography.Text strong>{item.title}</Typography.Text>
-     <Typography.Text type="secondary">{item.quantity} × {item.unit} · {formatMoney(item.unitPriceMinor,currency)}</Typography.Text>
+     <Typography.Text type="secondary">{item.quantity} × {item.unit} · {formatMoney(item.unitPriceMinor,currency)}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}</Typography.Text>
      <Typography.Text>{formatMoney(item.lineTotalMinor,currency)}</Typography.Text>
     </Space>
    </List.Item>}/>}

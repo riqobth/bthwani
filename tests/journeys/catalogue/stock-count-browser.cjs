@@ -34,6 +34,7 @@ async function verify(){
    receipt=await response.json();
    await route.abort();
   });
+  await row.getByLabel('سبب الجرد أو الفرق').fill('فرق العد الفعلي');
   await row.getByRole('button',{name:'مراجعة الجرد',exact:true}).click();
   await row.getByRole('button',{name:'تأكيد الجرد',exact:true}).click();
   await row.getByText('النتيجة غير مؤكدة. أعد التحقق من نفس الجرد.',{exact:true}).waitFor();
@@ -51,7 +52,12 @@ async function verify(){
   const result=await response;
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
+  await row.getByText(/السبب فرق العد الفعلي · اعتمد مالك المتجر/).waitFor();
   await row.getByText('المتاح 6 رغيف · المحجوز 0 رغيف',{exact:true}).waitFor();
+  const history=page.getByTestId('count-approvals-'+receipt.stockId);
+  await history.getByRole('button',{name:'عرض سجل اعتمادات الجرد',exact:true}).click();
+  await history.getByText(/السبب: فرق العد الفعلي/).first().waitFor();
+  await history.getByText(/اعتمد مالك المتجر/).first().waitFor();
   assert.equal(posts,1);
   console.log('Merchant count lost-response recovery and stock readback passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}

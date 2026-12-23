@@ -1,7 +1,8 @@
+import {formatProductDateTime} from '@bthwani/experience';
 import {useEffect,useState} from 'react';
-import {Button,Card,Empty,Input,Skeleton,Table,Tag,Typography,Alert} from 'antd';
+import {Button,Card,Empty,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
-import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
+import {formatMoney,type StoreSubmission,type productClient,type Session} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {OrderAttention} from './OrderAttention';
@@ -10,16 +11,15 @@ import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-sear
 type Client=ReturnType<typeof productClient>;
 type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
-const session:Session={mode:'browser'};
-
-export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
- client:Client;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
+export function OperationsOverview({client,session,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
+ client:Client;session:Session;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
  onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;
 }){
  const [query,setQuery]=useState('');
  const [exactStore,setExactStore]=useState<number>();
  const [filter,setFilter]=useState<'orders'|'stores'>('orders');
  const [orders,setOrders]=useState<Orders|null>(null);
+ const [ordersReadAt,setOrdersReadAt]=useState<Date|null>(null);
  const [cases,setCases]=useState<Cases|null>(null);
  const [captains,setCaptains]=useState<number|null>(null);
  const [activeParcels,setActiveParcels]=useState<number|null>(null);
@@ -43,6 +43,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
    .then(([o,s,c,p,r,b])=>{
     if(!current)return;
     setOrders(o.status==='fulfilled'?o.value:null);
+    setOrdersReadAt(o.status==='fulfilled'?new Date():null);
     setCases(s.status==='fulfilled'?s.value:null);
     setCaptains(c.status==='fulfilled'?c.value.filter(x=>x.active).length:null);
     setActiveParcels(p.status==='fulfilled'?p.value.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length:null);
@@ -51,7 +52,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
     setFailed([o,s,c,p,r,b].some(x=>x.status==='rejected'));setReading(false);
    });
   return ()=>{current=false};
- },[client,refresh]);
+ },[client,session,refresh]);
  useEffect(()=>{
   setExactStore(storeTarget?.id);
   setQuery(storeTarget?String(storeTarget.id):'');
@@ -61,7 +62,9 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
  function changeQuery(value:string){setExactStore(undefined);setQuery(value)}
  const q=operatorSearchText(query);
  const storeRows=submissions.filter(s=>exactStore!==undefined?s.id===exactStore:!q||matchesOperatorSearch(q,[s.id,s.name,s.city,s.activity]));
- const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]));
+ const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]))
+  .sort((a,b)=>Number(b.commissionBps===null)-Number(a.commissionBps===null)||a.orderId-b.orderId);
+ const missingTerms=orders?.filter(order=>order.commissionBps===null).length;
  const metrics=[
   {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
   {label:'متاجر بانتظار المراجعة',value:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
@@ -74,7 +77,9 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
  const orderColumns:ColumnsType<Orders[number]>=[
   {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},
   {title:'المتجر',dataIndex:'storeId',render:id=><span><OperatorIcon name="stores" size={16}/> #{id}</span>},
-  {title:'الحالة',render:()=> <Tag color="warning">بانتظار التسوية</Tag>},
+  {title:'المبلغ',render:(_,order)=>formatMoney(order.totalMinor,order.currency)},
+  {title:'الحالة',render:(_,order)=>order.commissionBps===null
+   ?<Tag color="error">شروط العمولة تحتاج مطابقة</Tag>:<Tag color="warning">بانتظار التسوية</Tag>},
   {title:'الإجراء',render:(_,order)=> <Button size="small" onClick={()=>onNavigate('ledger',order.orderId)}>عرض الدفتر</Button>},
  ];
  const storeColumns:ColumnsType<StoreSubmission>=[
@@ -95,7 +100,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
-  <OrderAttention client={client} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
+  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
@@ -107,6 +112,11 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
      <Input prefix={<OperatorIcon name="search" size={17}/>} value={query} allowClear
       onChange={e=>changeQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
     </div>
+    {filter==='orders'&&orders!==null&&!reading?<Space orientation="vertical" style={{width:'100%'}}>
+     <Typography.Text type="secondary">مصدر الأرقام دفتر التسويات · آخر قراءة {ordersReadAt?formatProductDateTime(ordersReadAt.toISOString()):'—'}</Typography.Text>
+     {missingTerms?<Alert type="warning" title={`طلبات تحتاج مطابقة شروط العمولة: ${missingTerms}`}
+      description="تظهر هذه الطلبات أولًا. افتح الدفتر لمراجعة الطلب قبل أي تسوية."/>:null}
+    </Space>:null}
     {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
      queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}

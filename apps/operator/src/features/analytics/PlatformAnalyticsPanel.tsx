@@ -43,6 +43,10 @@ const statusLabels: Record<keyof OperatorPlatformAnalytics["counts"], { label: s
   rejected: { label: "مرفوض", color: "error" },
 };
 const statusKeys = Object.keys(statusLabels) as (keyof OperatorPlatformAnalytics["counts"])[];
+const windowDate = new Intl.DateTimeFormat("ar-YE", {
+  timeZone: "Asia/Aden", year: "numeric", month: "short", day: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
 
 export function PlatformAnalyticsPanel({
   client,
@@ -52,8 +56,8 @@ export function PlatformAnalyticsPanel({
   onForbidden,
 }: Props) {
   const [days, setDays] = useState<StorePerformanceDays>(7);
-  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; data: OperatorPlatformAnalytics } | null>(null);
-  const data = snapshot?.days === days ? snapshot.data : null;
+  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics } | null>(null);
+  const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
   const request = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,9 +68,10 @@ export function PlatformAnalyticsPanel({
     setError(null);
     try {
       const result = await client.operatorPlatformAnalytics(session, selectedDays);
-      if (read === request.current) setSnapshot({ days: selectedDays, data: result });
+      if (read === request.current) setSnapshot({ days: selectedDays, client, session, data: result });
     } catch (err) {
       if (read !== request.current) return;
+      setSnapshot(null);
       if (err instanceof ServiceError) {
         if (err.status === 401) {
           onUnauthorized();
@@ -160,9 +165,9 @@ export function PlatformAnalyticsPanel({
               ]}
             />
             {data ? (
-              <Typography.Text type="secondary">
-                {new Date(data.from).toLocaleDateString("ar-YE")} —{" "}
-                {new Date(data.until).toLocaleDateString("ar-YE")}
+              <Typography.Text type="secondary" data-testid="analytics-window">
+                من <time dateTime={data.from}>{windowDate.format(new Date(data.from))}</time>{" "}
+                إلى <time dateTime={data.until}>{windowDate.format(new Date(data.until))}</time> (النهاية غير مشمولة)
               </Typography.Text>
             ) : null}
           </Space>
@@ -193,13 +198,13 @@ export function PlatformAnalyticsPanel({
         <Card title="أعمال تحتاج مراجعة">
           <Space orientation="vertical" size="small" style={{ width: "100%" }}>
             {[
-              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", target: "stores" },
-              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", target: "support" },
-              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", target: "ledger" },
+              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", action: "مراجعة التسويات", target: "ledger" },
+              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", action: "مراجعة المتاجر", target: "stores" },
+              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", action: "مراجعة حالات الدعم", target: "support" },
             ].filter(item => item.count > 0).map(item => (
               <Space key={item.target} style={{ width: "100%", justifyContent: "space-between" }}>
                 <Typography.Text>{item.label} · {item.count}</Typography.Text>
-                <Button size="small" onClick={() => onNavigate(item.target)}>فتح القسم</Button>
+                <Button size="small" onClick={() => onNavigate(item.target)}>{item.action}</Button>
               </Space>
             ))}
             {data.platform.pendingStores + data.platform.openSupportCases + data.platform.unsettledOrders === 0
@@ -210,6 +215,11 @@ export function PlatformAnalyticsPanel({
       ) : null}
 
       <Card title="ملخص المنصة المباشر">
+        {data ? (
+          <Typography.Paragraph type="secondary" data-testid="platform-snapshot-time">
+            أعداد المنصة عند <time dateTime={data.until}>{windowDate.format(new Date(data.until))}</time> بتوقيت عدن، لجميع الفترات
+          </Typography.Paragraph>
+        ) : null}
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 2 }} />
         ) : (
@@ -240,7 +250,7 @@ export function PlatformAnalyticsPanel({
 
       <Card
         title="حركة الطلبات خلال الفترة"
-        extra={<Typography.Text type="secondary">نسبة الإكمال: {completionRate}</Typography.Text>}
+        extra={<Typography.Text type="secondary">نسبة المكتمل من الطلبات المنشأة: {completionRate}</Typography.Text>}
       >
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 3 }} />
@@ -269,7 +279,8 @@ export function PlatformAnalyticsPanel({
               ))}
             </Row>
             <Typography.Text type="secondary">
-              الأرقام تمثل الحالة الحالية للطلبات المنشأة خلال الفترة المحددة.
+              الأرقام تمثل الحالة الحالية للطلبات المنشأة خلال الفترة المحددة. النسبة هي الطلبات المكتملة
+              {" "}({data.counts.completed}) من جميع الطلبات المنشأة ({totalOrders})، بما فيها الطلبات الجارية والملغاة والمرفوضة.
             </Typography.Text>
           </Space>
         ) : null}

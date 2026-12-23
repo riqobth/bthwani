@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/schedule-preview.test.cjs
+# defect: packages/api-client/src/operations/stores.ts:204 edit: invalid weekly hours sent
+# exit: 1
+# digest: 24dec0291e7a39c3
+FAIL  store-schedule-preview. a planted defect made the check fail at packages/api-client/src/operations/stores.ts:204: edit: invalid weekly hours sent (exit 1)
+TAP version 13
+# (node:1510166) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:1510166) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/operations/stores.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+# Subtest: schedule preview validates inputs and rejects malformed readback
+not ok 1 - schedule preview validates inputs and rejects malformed readback
+  ---
+  duration_ms: 127.979162
+  type: 'test'
+  location: '<project>/tests/journeys/stores/schedule-preview.test.cjs:14:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    async TestContext.<anonymous> (<project>/tests/journeys/stores/schedule-preview.test.cjs:28:3)
+    async Test.run (node:internal/test_runner/test:1439:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 210.022324

@@ -23,6 +23,15 @@ const assert=require('node:assert/strict');
    await page.goto(origin+'/__appearance_fixture');
    const frame=page.frameLocator('iframe');
    await frame.getByText(/تجربة ببيانات اصطناعية/).first().waitFor();
+   if(process.env.BTHWANI_DESIGN_CAPTURE_DIR){
+    const preview=page.frames().find(f=>f.name()==='appearance-preview');
+    await preview.evaluate(()=>document.fonts.ready);
+    await page.locator('iframe').screenshot({path:require('node:path').join(process.env.BTHWANI_DESIGN_CAPTURE_DIR,role+'.png')});
+    await page.emulateMedia({colorScheme:'dark'});
+    await preview.waitForTimeout(350);
+    await page.locator('iframe').screenshot({path:require('node:path').join(process.env.BTHWANI_DESIGN_CAPTURE_DIR,role+'-dark.png')});
+    await page.emulateMedia({colorScheme:'light'});
+   }
    assert.equal(await frame.getByLabel('البريد الإلكتروني').count(),0,role+' preview must not render login');
    console.log('PASS embedded fixture entered '+role);
    if(role==='customer'){
@@ -37,6 +46,10 @@ const assert=require('node:assert/strict');
     await frame.getByText('السلة فارغة.',{exact:true}).waitFor();
     await frame.getByRole('button',{name:'متابعة التسوق',exact:true}).click();
     await frame.getByText('حليب',{exact:true}).waitFor();
+    await page.locator('iframe').evaluate(el=>{el.src='/?appearancePreview=1&previewStore=1'});
+    await frame.getByText('شارع تجريبي',{exact:true}).waitFor();
+    await frame.getByText('الاستلام من المتجر مفعّل',{exact:true}).waitFor();
+    await frame.getByText('التوصيل غير مفعّل في المتجر',{exact:true}).waitFor();
    }else if(role==='merchant'){
     const price=frame.getByLabel('سعر المنتج التجريبي',{exact:true});
     await price.fill('غير صالح');

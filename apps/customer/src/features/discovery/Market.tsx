@@ -1,4 +1,7 @@
-import {useFeaturedCampaigns} from './MarketingCampaigns';
+import {applyBudgetPlan} from '../cart/budget-plan';
+import {StoreMetadata} from './StoreMetadata';
+import {PublicBannerBrowser} from './PublicBannerBrowser';
+import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
 import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
@@ -11,7 +14,7 @@ import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,re
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import { BasketReview } from '../checkout/BasketReview';
-import { recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
+import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
@@ -19,14 +22,16 @@ import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 
-type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 
-export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;quantity?:string}>();
  const shop=id??legacyShop;
+ const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
+ const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
@@ -77,15 +82,17 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
  function showRecovery(requestId:string|null){
   if(!scope||!canCheckout)return;
+  setCloseConfirmation(undefined);
   setRecoveryView({scope,requestId});router.replace('/');
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
  useEffect(()=>setRecoveryView(undefined),[owner]);
- const [confirmClose,setConfirmClose]=useState(false);
+ const [closeConfirmation,setCloseConfirmation]=useState<{scope:string;requestId:string}>();
+ const confirmClose=!!scope&&!!retry&&closeConfirmation?.scope===scope&&closeConfirmation.requestId===retry.requestId;
  const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
  const recoveryBlocked=blockedReview?.scope===scope&&blockedReview?.requestId===retry?.requestId;
  // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout revokes a previous close confirmation.
- useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
+ useEffect(()=>setCloseConfirmation(undefined),[scope,retry?.requestId]);
  // A failed write temporarily clears verified order rows. Preserve the
  // in-memory recovery decision through that refresh, never across owners.
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of this in-memory recovery state.
@@ -115,11 +122,14 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
- async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true){
+ async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true,recovered=false){
   if(!scope)return 'تم تسجيل الطلب رقم '+orderId+'. راجع طلباتك.';
   confirmationFeedback();
   setRecentReceipt({scope,id:orderId});
-  setReviewFlow(current=>recordReviewOutcome(current,scope,reviewed.storeId,orderId));
+  setReviewFlow(current=>recovered
+   ?recordRecoveredReviewOutcome(current,scope,reviewed.requestId,reviewed.storeId,orderId,
+     [...(journey?[journey]:[]),...previousJourneys])
+   :recordReviewOutcome(current,scope,reviewed.storeId,orderId));
   let changedCart=false;
   const retiredCart=updateCart(reviewed.storeId,current=>{
    const next=retireReviewedCart(current,reviewed.items);
@@ -136,7 +146,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   return changedCart?confirmed+' أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.':confirmed;
  }
  function reserve(body:ReviewedCheckout,reconcile=false){
-  if(!scope)return;
+  if(!scope||!canCheckout)return;
   commit(async(client,session)=>{
    // Persist before sending a reservation. No automatic write on restart.
    const journeyId=reviewFlow?.owner===scope&&reviewFlow.selectedStore===body.storeId?reviewFlow.journeyId:undefined;
@@ -152,7 +162,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      throw error;
     }
    }
-   return finishCheckout(client,session,reviewed,saved.id);
+   return finishCheckout(client,session,reviewed,saved.id,true,reconcile);
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  // Opening the cart tab starts from the cart overview.
@@ -164,24 +174,41 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const offers=[...(detail?.offers??[]),...extras.filter(item=>!detail?.offers.some(row=>row.id===item.id))];
  const review=reviewCart(cart,offers);
  const allFlight=useRef<{api:Client;shop:string;refresh:number;promise:Promise<boolean>}|undefined>(undefined);
- const [allError,setAllError]=useState<{api:Client;shop:string;refresh:number}>();
  const requestAll=useCallback(()=>{
   if(!shop)return Promise.resolve(false);
   const current=allFlight.current;
   if(current?.api===api&&current.shop===shop&&current.refresh===refresh)return current.promise;
-  setAllError(undefined);
   const promise=api.shop(Number(shop)).then(result=>{
    setRead(value=>value?.api===api&&value.shop===shop&&value.refresh===refresh?
     {...value,data:{...result,complete:true}}:value);
    return true;
-  },()=>{
-   setAllError({api,shop,refresh});return false;
-  }).finally(()=>{if(allFlight.current?.promise===promise)allFlight.current=undefined});
+  },()=>false).finally(()=>{if(allFlight.current?.promise===promise)allFlight.current=undefined});
   allFlight.current={api,shop,refresh,promise};return promise;
  },[api,shop,refresh]);
- const missingCart=!!detail&&!detail.complete&&Object.values(cart).some(line=>!offers.some(item=>item.id===line.itemId));
- const failedAll=allError?.api===api&&allError.shop===shop&&allError.refresh===refresh;
- useEffect(()=>{if(missingCart&&!failedAll)void requestAll()},[missingCart,failedAll,requestAll]);
+ const lookupKey=detail&&!detail.complete?Object.values(cart)
+  .map(line=>line.itemId).filter(id=>!detail.offers.some(item=>item.id===id)).sort((a,b)=>a-b).join(','):'';
+ const [lookupAttempt,setLookupAttempt]=useState(0);
+ const [lookup,setLookup]=useState<{api:Client;shop:string;refresh:number;key:string;attempt:number;ok:boolean}>();
+ const lookupResult=lookup?.api===api&&lookup.shop===shop&&lookup.refresh===refresh&&lookup.key===lookupKey&&lookup.attempt===lookupAttempt?lookup:undefined;
+ const missingCart=!!lookupKey&&!lookupResult?.ok;
+ const failedLookup=!!lookupResult&&!lookupResult.ok;
+ useEffect(()=>{
+  if(!shop||!lookupKey)return;
+  let active=true;
+  setLookup(undefined);
+  const ids=lookupKey.split(',').map(Number);
+  const batches=Array.from({length:Math.ceil(ids.length/50)},(_,i)=>ids.slice(i*50,i*50+50));
+  void Promise.all(batches.map(batch=>api.catalogueLookup(Number(shop),batch))).then(groups=>{
+   if(!active)return;
+   const wanted=new Set(ids),rows=groups.flat();
+   setExtra(previous=>{
+    const old=previous?.api===api&&previous.shop===shop&&previous.refresh===refresh?previous.offers:[];
+    return {api,shop,refresh,offers:[...old.filter(item=>!wanted.has(item.id)),...rows]};
+   });
+   setLookup({api,shop,refresh,key:lookupKey,attempt:lookupAttempt,ok:true});
+  },()=>{if(active)setLookup({api,shop,refresh,key:lookupKey,attempt:lookupAttempt,ok:false})});
+  return ()=>{active=false};
+ },[api,shop,refresh,lookupKey,lookupAttempt]);
  function remember(item:Offer){
   if(!shop||item.storeId!==Number(shop))return;
   setRead(value=>{
@@ -229,21 +256,28 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {confirmClose?<Stack gap="sm">
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
-    await client.closeCheckoutAttempt(session,retry.requestId);
+    try{await client.closeCheckoutAttempt(session,retry.requestId)}
+    catch(error){
+     if(error instanceof ServiceError&&error.status<500)throw error;
+     // A lost reply may have closed the attempt. Read the owner's active
+     // attempts before deciding whether to inspect the order receipt.
+     const attempts=await client.listCheckoutAttempts(session);
+     if(attempts.some(attempt=>attempt.requestId===retry.requestId))throw error;
+    }
     // Closure and order creation share the server's account lock. Read after
     // closure to include a checkout that committed while this action waited.
     let receipt:Awaited<ReturnType<Client['checkoutReceipt']>>;
     try { receipt=await client.checkoutReceipt(session,retry); }
     catch {
-     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
+     setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
      return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
     }
-    if(receipt)return finishCheckout(client,session,retry,receipt.id,false);
-    setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
+    if(receipt)return finishCheckout(client,session,retry,receipt.id,false,true);
+    setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
-   <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
-  </Stack>:<Button disabled={busy} onPress={()=>setConfirmClose(true)}>إنهاء المحاولة السابقة</Button>}
+   <Button disabled={busy} onPress={()=>setCloseConfirmation(undefined)}>رجوع</Button>
+  </Stack>:<Button disabled={busy} onPress={()=>{if(scope)setCloseConfirmation({scope,requestId:retry.requestId})}}>إنهاء المحاولة السابقة</Button>}
  </Stack>;
  function change(item:Offer,delta:number){
   if(storeId===undefined)return;
@@ -263,13 +297,16 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
- function openStore(id:number){setReviewFlow(undefined);openCanonicalStore(id)}
+ function openStore(id:number,gtin?:string,quantity?:number){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin,...(quantity!==undefined&&Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=10000?{quantity:String(quantity)}:{})}})}else openCanonicalStore(id)}
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ if(shop===undefined&&bannerOffers==='1')return <PublicBannerBrowser api={api} cursor={bannerPageCursor} onOpen={storeId=>
+  router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
+ if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
   <ItemTitle>المتاجر المفضلة</ItemTitle>
   {scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>:
@@ -349,15 +386,19 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
 
 
  return <Stack gap="lg">
+  {shop!==undefined?<StoreMetadata store={data&&typeof data==='object'&&!Array.isArray(data)?data.store:undefined}/>:null}
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='banner-offers'?router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}}):from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
   </Row>:null}
-  {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
+  {!canCheckout?<Stack gap="xs">
+   <Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>
+   <Button variant="secondary" disabled={busy} onPress={onRetryCheckoutRead}>إعادة قراءة محاولات الشراء</Button>
+  </Stack>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
     {shop===undefined?<Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>إعادة المحاولة</Button>:null}
@@ -367,13 +408,13 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
-    {missingCart&&failedAll?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>void requestAll()}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience api={api} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
-    busy={busy||loading||missingCart} locked={!draftReady||!canCheckout||missingCart} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
+    <StoreExperience initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id+':'+(gtin??'')+':'+(requestedQuantity??'')} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    busy={busy||loading||missingCart} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;
      const next=addBundleToCart(cart,bundle);
@@ -386,6 +427,16 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     onReview={item=>{remember(item);updateCart(detail.store.id,prev=>reviewLine(prev,item))}}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
+    onApplyBudget={(quantities,budget)=>{
+     if(!draftReady||missingCart||busy||!review.valid)return false;
+     let applied=false;
+     const saved=edit(owner,detail.store.id,current=>{
+      const next=applyBudgetPlan(current,review.items,quantities,budget);
+      if(!next)return current;
+      applied=true;return next;
+     },true);
+     return applied&&saved;
+    }}
     onCheckout={choice=>{if(!loading&&!missingCart&&review.valid)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
  </Stack>;

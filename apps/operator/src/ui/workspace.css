@@ -1,4 +1,15 @@
 .operator-menu-icon { margin-inline-end: 8px; }
+.operator-brand-signature { display:flex; align-items:center; gap:12px; }
+.operator-brand-signature svg { flex-shrink:0; }
+.operator-page-heading {
+ display:flex; flex-direction:column; gap:4px; padding:20px 24px;
+ background:var(--operator-surface); border:1px solid var(--operator-border);
+ border-radius:24px;
+}
+.operator-page-context { color:var(--operator-accent); font-size:12px; font-weight:600; }
+@media (max-width:600px) {
+ .operator-page-heading { padding:12px 16px; }
+}
 @media (max-width: 600px) {
   .operator-metric .ant-card-body { padding: 10px !important; }
   .operator-metric-icon { display: none !important; }
@@ -65,4 +76,3 @@
  .operator-header-start { flex-basis:100%; }
  .operator-global-search { flex:1; min-width:0; }
 }
-.operator-page-heading { border-inline-start: 4px solid var(--operator-accent); padding-inline-start: 14px; }

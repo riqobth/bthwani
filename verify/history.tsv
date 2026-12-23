@@ -49,3 +49,155 @@ ts	id	event	commit	hash	note	result
 2026-12-21T01:29:46Z	operator-order-items	amend	e6ae606	fb419e758ca4e537	was {"property":"Operator item snapshots are exact, bounded and contain only valid purchased lines.","covers":"packages/api-client/src/validation/operator-order-items-scope.ts","command":"node --test packages/api-client/src/validation/operator-order-items-scope.test.cjs","level":"bounded"} evidence: The envelope predicate owns scope and bounds. The Commerce parser separately validates each line.	unchecked
 2026-12-21T01:29:46Z	operator-order-items	run	e6ae606	fb419e758ca4e537	exit 0, 0.2 s	holds
 2026-12-21T01:29:47Z	operator-order-items	sync	e6ae606	fb419e758ca4e537	Verified the scope predicate and its eight caught mutations.	holds
+2026-12-22T01:09:40Z	ride-fare-consent	add	5771467b	a04c2688c73db9c1	A requested ride can be assigned only after its current fare revision is approved by its owner	unchecked
+2026-12-22T01:09:56Z	ride-fare-consent	run	5771467b	a04c2688c73db9c1	exit 0, 250.4 s	holds
+2026-12-22T01:14:29Z	ride-fare-consent	sync	5771467b	a04c2688c73db9c1	SQL fixture passed and caught removal of the fare consent guard in a disposable migration copy.	holds
+2026-12-22T01:29:09Z	location-session-revocation	add	11d6f3e2	e9b5f88fb155339b	Revoked or displaced Captain location sessions cannot restart or overwrite a successor	unchecked
+2026-12-22T01:29:13Z	location-session-revocation	run	11d6f3e2	e9b5f88fb155339b	exit 0, 247.7 s	holds
+2026-12-22T01:33:35Z	location-session-revocation	sync	11d6f3e2	e9b5f88fb155339b	PostgreSQL qualification passed, including displaced and stopped session replay; a seeded removal failed the fixture.	holds
+2026-12-22T01:41:59Z	location-revocation-bound	add	c4fc0342	1ab525e4352b3623	Location revocations remain bounded and exhausted sessions cannot restart or clear a successor	unchecked
+2026-12-22T01:42:00Z	location-revocation-bound	run	c4fc0342	e284dc16c5e5846e	exit 0, 47.1 s	holds
+2026-12-22T01:43:43Z	location-revocation-bound	run	c4fc0342	e284dc16c5e5846e	exit 0, 44.6 s	holds
+2026-12-22T01:44:51Z	location-revocation-bound	sync	c4fc0342	e284dc16c5e5846e	Focused PostgreSQL bound and mutation checks passed after preserving existing fences during compaction.	holds
+2026-12-22T01:59:49Z	ride-rating-client	add	3e27c49a	4ab350cede483b1c	Rating requests and receipts must match the completed ride and selected score.	unchecked
+2026-12-22T01:59:57Z	ride-rating-client	run	3e27c49a	4ab350cede483b1c	exit 1, 6.4 s	broken
+2026-12-22T02:00:24Z	ride-rating-client	run	3e27c49a	4ab350cede483b1c	exit 0, 8.7 s	holds
+2026-12-22T02:01:41Z	ride-rating-client	run	4fecf643	4ab350cede483b1c	exit 0, 0.3 s	holds
+2026-12-22T02:01:41Z	ride-rating-client	sync	4fecf643	4ab350cede483b1c	Focused client tests passed; a seeded mismatched receipt failed the test in a disposable copy.	holds
+2026-12-22T18:52:02Z	product-category-client	add	64fe1908	9f732801582e7cbf	Category client rejects invalid commands and malformed or out-of-scope response shapes before exposing them.	unchecked
+2026-12-22T18:52:06Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 13.1 s	holds
+2026-12-22T18:53:11Z	product-category-client	amend	64fe1908	9f732801582e7cbf	was {"property":"Category client rejects invalid commands and malformed or out-of-scope response shapes before exposing them.","covers":"packages/api-client/src/operations/product-categories.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh client","level":"sampled"} evidence: A focused Node test exercises the actual category client without relying on ignored workspace dependency links in mutation copies.	unchecked
+2026-12-22T18:53:11Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.3 s	holds
+2026-12-22T18:53:13Z	product-category-client	mutate	64fe1908	9f732801582e7cbf	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/product-category-client.txt	killed 1 of 1
+2026-12-22T18:53:36Z	product-category-client	run	64fe1908	9f732801582e7cbf	exit 0, 0.2 s	holds
+2026-12-22T19:22:21Z	public-category-projection	add	dcdaa57a	76b60a1bb170c1b5	Public offer category metadata is validated before Customer display.	unchecked
+2026-12-22T19:22:21Z	public-category-projection	run	dcdaa57a	76b60a1bb170c1b5	exit 0, 0.2 s	holds
+2026-12-22T19:22:28Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 0, survived 4, invalid 0. 4 planted of 61 possible, seed 1. Report in verify/mutation/public-category-projection.txt	killed 0 of 4
+2026-12-22T19:22:58Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 13, survived 7, invalid 0. 20 planted of 32 possible, seed 1. Report in verify/mutation/public-category-projection.txt	killed 13 of 20
+2026-12-22T19:23:20Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 29, survived 3, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 29 of 32
+2026-12-22T19:23:34Z	public-category-projection	run	dcdaa57a	76b60a1bb170c1b5	exit 0, 0.2 s	holds
+2026-12-22T19:23:39Z	public-category-projection	mutate	dcdaa57a	76b60a1bb170c1b5	killed 32, survived 0, invalid 0. 32 planted. Report in verify/mutation/public-category-projection.txt	killed 32 of 32
+2026-12-22T19:53:22Z	replenishment-estimate	add	a113bc27	d144c4eb0cdad0ae	Replenishment estimates use exact observed demand, saleable stock and reviewed incoming without prefill outside purchase limits.	unchecked
+2026-12-22T19:53:31Z	replenishment-estimate	mutate	a113bc27	d144c4eb0cdad0ae	killed 30, survived 2, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 30 of 32
+2026-12-22T19:54:08Z	replenishment-estimate	mutate	a113bc27	d144c4eb0cdad0ae	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T19:56:13Z	replenishment-estimate	run	a113bc27	d144c4eb0cdad0ae	exit 0, 0.3 s	holds
+2026-12-22T20:20:23Z	replenishment-estimate	run	a113bc27	9ebdf76c605c71f0	exit 0, 0.2 s	holds
+2026-12-22T20:20:29Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 28, survived 4, invalid 0. 32 planted of 45 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 28 of 32
+2026-12-22T20:20:30Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Reviewed formatting and bounded integer calculation; browser and SQL cover separate boundaries.	holds
+2026-12-22T20:21:08Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T20:21:08Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Mutation scope excludes erased TypeScript union declarations; reviewed runtime calculation and tests.	holds
+2026-12-22T20:28:05Z	replenishment-estimate	run	a113bc27	9ebdf76c605c71f0	exit 0, 0.2 s	holds
+2026-12-22T20:28:11Z	replenishment-estimate	mutate	a113bc27	9ebdf76c605c71f0	killed 32, survived 0, invalid 0. 32 planted of 39 possible, seed 1. Report in verify/mutation/replenishment-estimate.txt	killed 32 of 32
+2026-12-22T20:28:11Z	replenishment-estimate	sync	a113bc27	9ebdf76c605c71f0	Reviewed runtime calculation and boundary assertions; excluded erased type declarations.	holds
+2026-12-22T21:07:51Z	branch-bundle-intent	add	d1d030e9	324f5646a61b3e1c	Assembly commands accept only valid optional branch and lot intent within bundle limits.	unchecked
+2026-12-22T21:07:51Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.3 s	holds
+2026-12-22T21:07:55Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:08:47Z	branch-bundle-intent	amend	d1d030e9	324f5646a61b3e1c	was {"property":"Assembly commands accept only valid optional branch and lot intent within bundle limits.","covers":"packages/api-client/src/operations/inventory.ts","command":"node --experimental-transform-types --test tests/journeys/catalogue/branch-bundle.test.cjs","level":"sampled"} evidence: Use compact test output for the same assertions so generated failure evidence has clean whitespace.	unchecked
+2026-12-22T21:08:47Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 1 s	holds
+2026-12-22T21:08:53Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:09:05Z	branch-bundle-intent	amend	d1d030e9	324f5646a61b3e1c	was {"property":"Assembly commands accept only valid optional branch and lot intent within bundle limits.","covers":"packages/api-client/src/operations/inventory.ts","command":"node --experimental-transform-types --test --test-reporter=dot tests/journeys/catalogue/branch-bundle.test.cjs","level":"sampled"} evidence: Use JUnit output for whitespace-safe generated failure evidence.	unchecked
+2026-12-22T21:09:06Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.5 s	holds
+2026-12-22T21:09:10Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:09:19Z	branch-bundle-intent	run	d1d030e9	324f5646a61b3e1c	exit 0, 0.3 s	holds
+2026-12-22T21:09:22Z	branch-bundle-intent	mutate	d1d030e9	324f5646a61b3e1c	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T21:32:06Z	branch-bundle-intent	run	301d18d1	a6658bf2d6557db7	exit 0, 0.3 s	holds
+2026-12-22T21:32:07Z	branch-bundle-intent	sync	301d18d1	a6658bf2d6557db7	Reviewed the added preview branch parameter and unchanged assembly intent validation.	holds
+2026-12-22T21:32:10Z	branch-bundle-intent	mutate	301d18d1	a6658bf2d6557db7	killed 8, survived 0, invalid 0. 8 planted of 51 possible, seed 1. Report in verify/mutation/branch-bundle-intent.txt	killed 8 of 8
+2026-12-22T22:20:47Z	count-discrepancy-evidence	add	f4141da1	26e8ae29abecc2e2	Count receipts bind the signed difference and approver to the reviewed quantity and reason.	unchecked
+2026-12-22T22:20:48Z	count-discrepancy-evidence	run	f4141da1	26e8ae29abecc2e2	exit 0, 0.3 s	holds
+2026-12-22T22:20:55Z	branch-bundle-intent	run	f4141da1	a0bd41b968000fde	exit 0, 0.3 s	holds
+2026-12-22T22:20:55Z	branch-bundle-intent	sync	f4141da1	a0bd41b968000fde	Reviewed the added count receipt reason comparison in the shared inventory client; assembly intent validation remains unchanged.	holds
+2026-12-22T22:20:58Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 7, survived 1, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 7 of 8
+2026-12-22T22:21:12Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8
+2026-12-22T22:37:43Z	count-discrepancy-evidence	amend	f4141da1	26e8ae29abecc2e2	was {"property":"Count receipts bind the signed difference and approver to the reviewed quantity and reason.","covers":"packages/api-client/src/validation/stock.ts","command":"node --experimental-transform-types --test --test-reporter=junit tests/journeys/catalogue/count-evidence.test.cjs","level":"sampled"} evidence: Use the TAP reporter for portable failing evidence without XML whitespace.	unchecked
+2026-12-22T22:37:43Z	count-discrepancy-evidence	run	f4141da1	26e8ae29abecc2e2	exit 0, 0.3 s	holds
+2026-12-22T22:37:46Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8
+2026-12-22T22:38:08Z	count-discrepancy-evidence	mutate	f4141da1	26e8ae29abecc2e2	killed 8, survived 0, invalid 0. 8 planted of 89 possible, seed 1. Report in verify/mutation/count-discrepancy-evidence.txt	killed 8 of 8
+2026-12-22T22:46:17Z	count-approval-history	add	89d2223a	9de69a2e88d234cb	History binds scoped stock, ordered cursors and signed count evidence.	unchecked
+2026-12-22T22:46:20Z	count-approval-history	mutate	89d2223a	9de69a2e88d234cb	killed 6, survived 2, invalid 0. 8 planted of 121 possible, seed 1. Report in verify/mutation/count-approval-history.txt	killed 6 of 8
+2026-12-22T22:46:44Z	count-approval-history	run	89d2223a	9de69a2e88d234cb	exit 0, 0.2 s	holds
+2026-12-22T22:46:47Z	count-approval-history	mutate	89d2223a	9de69a2e88d234cb	killed 8, survived 0, invalid 0. 8 planted of 121 possible, seed 1. Report in verify/mutation/count-approval-history.txt	killed 8 of 8
+2026-12-22T22:46:47Z	branch-bundle-intent	run	89d2223a	8eecfa1ac9ee48f6	exit 0, 0.3 s	holds
+2026-12-22T22:46:48Z	branch-bundle-intent	sync	89d2223a	8eecfa1ac9ee48f6	Reviewed added scoped count history read; bundle validation unchanged.	holds
+2026-12-22T23:00:12Z	purchase-receipt-history	add	118d546f	f6e11ef12f2a8d0b	Purchase receipts retain scoped order, location and lot evidence in bounded pages.	unchecked
+2026-12-22T23:00:13Z	purchase-receipt-history	run	118d546f	f6e11ef12f2a8d0b	exit 0, 0.3 s	holds
+2026-12-22T23:00:16Z	purchase-receipt-history	mutate	118d546f	f6e11ef12f2a8d0b	killed 5, survived 3, invalid 0. 8 planted of 97 possible, seed 1. Report in verify/mutation/purchase-receipt-history.txt	killed 5 of 8
+2026-12-22T23:00:16Z	branch-bundle-intent	run	118d546f	513f2e2913aa684f	exit 0, 0.4 s	holds
+2026-12-22T23:00:17Z	branch-bundle-intent	sync	118d546f	513f2e2913aa684f	Reviewed the added purchase receipt history read; bundle input validation remains unchanged.	holds
+2026-12-22T23:00:55Z	purchase-receipt-history	run	118d546f	f6e11ef12f2a8d0b	exit 0, 0.3 s	holds
+2026-12-22T23:00:58Z	purchase-receipt-history	mutate	118d546f	f6e11ef12f2a8d0b	killed 8, survived 0, invalid 0. 8 planted of 97 possible, seed 1. Report in verify/mutation/purchase-receipt-history.txt	killed 8 of 8
+2026-12-22T23:22:20Z	fixed-sale-pack-conversion	add	7cd5f00c	e2ef8a06c04315c0	Fixed sale packs preserve exact integer base quantities and minor prices without rounding.	unchecked
+2026-12-22T23:22:23Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.2 s	holds
+2026-12-22T23:22:28Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 5, survived 3, invalid 0. 8 planted of 185 possible, seed 1. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 5 of 8
+2026-12-22T23:22:48Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 8 of 8
+2026-12-22T23:23:04Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.3 s	holds
+2026-12-22T23:23:21Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.2 s	holds
+2026-12-22T23:23:30Z	fixed-sale-pack-conversion	mutate	7cd5f00c	e2ef8a06c04315c0	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/fixed-sale-pack-conversion.txt	killed 8 of 8
+2026-12-22T23:23:30Z	fixed-sale-pack-conversion	run	7cd5f00c	e2ef8a06c04315c0	exit 0, 0.3 s	holds
+2026-12-23T01:49:28Z	store-next-opening	add	cdf9aa6b	b5edb17b15659cd9	Store detail rejects impossible or malformed next opening projections	unchecked
+2026-12-23T01:49:38Z	store-next-opening	run	cdf9aa6b	b5edb17b15659cd9	exit 0, 7.9 s	holds
+2026-12-23T01:50:13Z	store-next-opening	amend	cdf9aa6b	b5edb17b15659cd9	was {"property":"Store detail rejects impossible or malformed next opening projections","covers":"packages/api-client/src/validation/stores.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: The focused client runner requires ignored package installations in mutation copies. A direct TypeScript contract test exercises the same parser without build dependencies.	unchecked
+2026-12-23T01:50:13Z	store-next-opening	run	cdf9aa6b	b5edb17b15659cd9	exit 0, 0.3 s	holds
+2026-12-23T01:50:16Z	store-next-opening	mutate	cdf9aa6b	b5edb17b15659cd9	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/store-next-opening.txt	killed 3 of 3
+2026-12-23T02:10:51Z	store-schedule-preview	add	060e15fd	99fb1021e6316b37	Schedule previews validate draft inputs and reject malformed readback before display.	unchecked
+2026-12-23T02:10:52Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.3 s	holds
+2026-12-23T02:11:07Z	store-schedule-preview	mutate	060e15fd	99fb1021e6316b37	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-schedule-preview.txt	killed 4 of 4
+2026-12-23T02:11:11Z	store-schedule-preview	run	060e15fd	99fb1021e6316b37	exit 0, 0.2 s	holds
+2026-12-23T02:20:59Z	store-schedule-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:20:59Z	store-area-preview	add	b9d55d0d	2366f1ca740b0a35	Area previews validate proposed IDs and reject contradictory coverage readback.	unchecked
+2026-12-23T02:21:06Z	store-schedule-preview	sync	b9d55d0d	2366f1ca740b0a35	Reviewed added area preview operation and reran unchanged schedule contract tests.	holds
+2026-12-23T02:21:06Z	store-schedule-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:21:07Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:21:09Z	store-area-preview	mutate	b9d55d0d	2366f1ca740b0a35	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-area-preview.txt	killed 4 of 4
+2026-12-23T02:21:24Z	store-area-preview	run	b9d55d0d	2366f1ca740b0a35	exit 0, 0.3 s	holds
+2026-12-23T02:31:08Z	store-schedule-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:09Z	store-schedule-preview	sync	5dbeaba9	d62ad48fde8196d5	Reviewed independent branch pickup operation and reran schedule contract checks.	holds
+2026-12-23T02:31:09Z	store-schedule-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:09Z	store-area-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:10Z	store-area-preview	sync	5dbeaba9	d62ad48fde8196d5	Reviewed independent branch pickup operation and reran area contract checks.	holds
+2026-12-23T02:31:10Z	store-area-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:10Z	branch-pickup-preview	add	5dbeaba9	d62ad48fde8196d5	Branch pickup preview rejects invalid drafts and contradictory listing responses.	unchecked
+2026-12-23T02:31:11Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.2 s	holds
+2026-12-23T02:31:26Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.3 s	holds
+2026-12-23T02:31:29Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 3 of 4
+2026-12-23T02:31:48Z	branch-pickup-preview	mutate	5dbeaba9	d62ad48fde8196d5	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/branch-pickup-preview.txt	killed 4 of 4
+2026-12-23T02:31:49Z	branch-pickup-preview	run	5dbeaba9	d62ad48fde8196d5	exit 0, 0.4 s	holds
+2026-12-23T02:41:46Z	store-fulfillment	add	52c844af	b0dadbfdac6da2f1	Customer fulfillment choices require active coverage and preserve independent delivery sources.	unchecked
+2026-12-23T02:41:46Z	store-fulfillment	run	52c844af	b0dadbfdac6da2f1	exit 0, 0.6 s	holds
+2026-12-23T02:42:11Z	store-fulfillment	amend	52c844af	094969189ab06a05	was {"property":"Customer fulfillment choices require active coverage and preserve independent delivery sources.","covers":"apps/customer/src/features/discovery/store-search.ts","command":"node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/fulfillment.test.cjs","level":"sampled"} evidence: Moved the pure fulfillment projection to its Store owner so its isolated invariant runs without application dependencies.	unchecked
+2026-12-23T02:42:11Z	store-fulfillment	run	52c844af	094969189ab06a05	exit 0, 0.2 s	holds
+2026-12-23T02:42:13Z	store-fulfillment	mutate	52c844af	094969189ab06a05	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 3 of 4
+2026-12-23T02:42:31Z	store-fulfillment	mutate	52c844af	094969189ab06a05	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 4 of 4
+2026-12-23T02:42:32Z	store-fulfillment	run	52c844af	094969189ab06a05	exit 0, 0.2 s	holds
+2026-12-23T02:46:57Z	store-fulfillment	run	52c844af	17ec57c06825c88d	exit 0, 0.2 s	holds
+2026-12-23T02:46:57Z	store-fulfillment	sync	52c844af	17ec57c06825c88d	Removed trailing blank line; verified unchanged fulfillment behavior.	holds
+2026-12-23T02:46:59Z	store-fulfillment	mutate	52c844af	17ec57c06825c88d	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/store-fulfillment.txt	killed 4 of 4
+2026-12-23T02:46:59Z	store-fulfillment	run	52c844af	17ec57c06825c88d	exit 0, 0.2 s	holds
+2026-12-23T03:00:39Z	public-campaign-details	add	acef263f	6868ebc4816e49ba	Public campaign responses preserve identity, valid terms, and descending bounded pagination.	unchecked
+2026-12-23T03:00:42Z	public-campaign-details	run	acef263f	6868ebc4816e49ba	exit 0, 0.2 s	holds
+2026-12-23T03:00:46Z	public-campaign-details	mutate	acef263f	6868ebc4816e49ba	killed 4, survived 4, invalid 0. 8 planted of 96 possible, seed 1. Report in verify/mutation/public-campaign-details.txt	killed 4 of 8
+2026-12-23T03:01:05Z	public-campaign-details	mutate	acef263f	6868ebc4816e49ba	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/public-campaign-details.txt	killed 5 of 6
+2026-12-23T03:02:33Z	public-campaign-details	run	acef263f	6868ebc4816e49ba	exit 0, 0.3 s	holds
+2026-12-23T03:02:37Z	public-campaign-details	mutate	acef263f	6868ebc4816e49ba	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/public-campaign-details.txt	killed 6 of 6
+2026-12-23T03:09:59Z	store-fulfillment	mutate	acef263f	17ec57c06825c88d	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/store-fulfillment.txt	killed 7 of 7
+2026-12-23T15:02:29Z	marketplace-basket-snapshot	add	76035113	c7f5b34681e507eb	Basket comparisons preserve source quantities, currency, units, stock and safe integer totals.	unchecked
+2026-12-23T15:02:29Z	marketplace-basket-snapshot	run	76035113	c7f5b34681e507eb	exit 0, 0.7 s	holds
+2026-12-23T15:02:43Z	marketplace-basket-snapshot	run	76035113	c7f5b34681e507eb	exit 0, 1 s	holds
+2026-12-23T15:02:54Z	marketplace-basket-snapshot	mutate	76035113	c7f5b34681e507eb	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/marketplace-basket-snapshot.txt	killed 2 of 2
+2026-12-23T15:04:27Z	marketplace-basket-snapshot	run	76035113	eaa16a014378871f	exit 0, 0.6 s	holds
+2026-12-23T15:04:31Z	marketplace-basket-snapshot	mutate	76035113	eaa16a014378871f	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/marketplace-basket-snapshot.txt	killed 2 of 2
+2026-12-23T15:05:06Z	marketplace-basket-snapshot	sync	76035113	eaa16a014378871f	Reviewed source and target unit, currency, stock, safe totals and public Store name projection. Go tests and two seeded invariant defects verified.	holds
+2026-12-23T15:24:59Z	operator-settlement-attention	add	614ff705	8f2bea518c71c45b	Settlement attention prioritizes and filters orders without captured commission terms.	unchecked
+2026-12-23T15:24:59Z	operator-settlement-attention	run	614ff705	8f2bea518c71c45b	exit 1, 7.2 s	broken
+2026-12-23T15:25:22Z	operator-settlement-attention	run	614ff705	abdf1d18daff2b5f	exit 0, 6.9 s	holds
+2026-12-23T15:25:50Z	operator-settlement-attention	amend	614ff705	9af2134cc6791052	was {"property":"Settlement attention prioritizes and filters orders without captured commission terms.","covers":"apps/operator/src/features/finance/settlement-attention.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused apps/operator/src/features/finance/settlement-attention.test.cjs","level":"bounded"} evidence: Use the direct TypeScript test to support isolated mutation copies.	unchecked
+2026-12-23T15:25:54Z	operator-settlement-attention	run	614ff705	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:25:56Z	operator-settlement-attention	mutate	614ff705	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:25:56Z	operator-settlement-attention	sync	614ff705	9af2134cc6791052	Reviewed missing-term ordering and filtering; both seeded defects were caught.	holds
+2026-12-23T15:27:34Z	operator-settlement-attention	amend	d67fca10	9af2134cc6791052	was {"property":"Settlement attention prioritizes and filters orders without captured commission terms.","covers":"apps/operator/src/features/finance/settlement-attention.ts","command":"node --test apps/operator/src/features/finance/settlement-attention.test.cjs","level":"bounded"} evidence: Use the concise test reporter for clean recorded failure evidence.	unchecked
+2026-12-23T15:27:34Z	operator-settlement-attention	run	d67fca10	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:27:36Z	operator-settlement-attention	mutate	d67fca10	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:27:36Z	operator-settlement-attention	sync	d67fca10	9af2134cc6791052	Reviewed both seeded failures with the concise test reporter.	holds
+2026-12-23T15:27:52Z	operator-settlement-attention	run	09f595bc	9af2134cc6791052	exit 0, 0.2 s	holds
+2026-12-23T15:27:53Z	operator-settlement-attention	mutate	09f595bc	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
+2026-12-23T15:27:53Z	operator-settlement-attention	sync	09f595bc	9af2134cc6791052	Reviewed both seeded defects and concise failure evidence.	holds

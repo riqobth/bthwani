@@ -7,7 +7,17 @@ SELECT logistics.create_parcel_request(
     sqlc.arg(dropoff_address)::text,
     sqlc.arg(recipient_name)::text,
     sqlc.arg(parcel_description)::text,
-    sqlc.narg(request_id)::uuid
+    sqlc.narg(request_id)::uuid,
+    sqlc.narg(item_type)::text,
+    sqlc.narg(size_class)::text,
+    sqlc.narg(weight_grams)::int,
+    sqlc.arg(fragile)::boolean,
+    sqlc.narg(pickup_access_note)::text,
+    sqlc.narg(pickup_latitude)::double precision,
+    sqlc.narg(pickup_longitude)::double precision,
+    sqlc.narg(dropoff_access_note)::text,
+    sqlc.narg(dropoff_latitude)::double precision,
+    sqlc.narg(dropoff_longitude)::double precision
 )::jsonb AS parcel;
 
 -- name: GetParcelSubmission :one
@@ -58,3 +68,20 @@ SELECT logistics.customer_parcel_history(sqlc.arg(subject)::uuid,sqlc.narg(befor
 -- name: ConfirmCustomerParcelDelivery :one
 SELECT logistics.confirm_customer_parcel_delivery(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(expected_revision)::bigint,sqlc.arg(proof)::text)::jsonb AS result;
+
+-- name: CaptainReportParcelException :one
+SELECT logistics.captain_report_parcel_exception(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(reason)::text,
+    sqlc.arg(note)::text
+)::jsonb AS parcel;
+
+-- name: OperatorResolveParcelException :one
+SELECT logistics.operator_resolve_parcel_exception(
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_status)::text,
+    sqlc.arg(note)::text
+)::jsonb AS parcel;

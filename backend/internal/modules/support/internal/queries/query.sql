@@ -35,3 +35,7 @@ SELECT support.escalate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.ar
 -- name: OperatorOrderQueue :one
 SELECT support.operator_order_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
  sqlc.arg(target_order)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;
+
+-- name: ContactDeliveryArrival :one
+SELECT support.contact_delivery_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(request_id)::uuid,sqlc.arg(message)::text)::jsonb AS result;

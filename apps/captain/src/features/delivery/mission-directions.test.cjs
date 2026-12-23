@@ -5,6 +5,10 @@ const {missionDestination,directionsUrl}=require(path.join(process.env.BTHWANI_C
 test('directions use only the authorized stage address and exclude recipient identity',()=>{
  const task={pickupLocation:{address:'شارع A & B',city:'صنعاء',name:'Store'},deliveryDestination:{address:'شارع C',serviceAreaName:'المنطقة',cityName:'عدن',recipientName:'Private'}};
  assert.equal(missionDestination({...task,stage:'authorized'}),'شارع A & B، صنعاء');
+ const pinned={...task,deliveryDestination:{...task.deliveryDestination,latitude:15.3,longitude:44.2}};
+ assert.equal(missionDestination({...pinned,stage:'picked_up'}),'15.3,44.2');
+ assert.equal(missionDestination({...pinned,stage:'offered'}),undefined);
+ assert.equal(missionDestination({...pinned,stage:'authorized'}),'شارع A & B، صنعاء');
  const destination=missionDestination({...task,stage:'picked_up'});
  assert.equal(destination,'شارع C، المنطقة، عدن');
  const url=new URL(directionsUrl(destination));

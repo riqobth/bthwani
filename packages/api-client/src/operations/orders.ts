@@ -26,12 +26,15 @@ validReturnCondition,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
-import {record} from "../validation/primitives";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
 export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "../validation/operator-order-monitor";
 export function ordersOperations(context: ClientContext) {
-  const { api, headers, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
+  const { api, headers: sessionHeaders, contexts, writeHeaders: sessionWriteHeaders, customerOrderHeaders: sessionCustomerHeaders, bounded } = context;
+  const packHeader={"X-BTHWANI-Pack-Measurement":"v1","X-BTHWANI-Delivery-Pin":"v1"};
+  const headers=(s:Session)=>({...sessionHeaders(s),...packHeader});
+  const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
+  const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
   return {
     operatorOrderItems:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
@@ -100,6 +103,16 @@ export function ordersOperations(context: ClientContext) {
           throw new ServiceError(503);
         return rows;
       }),
+    storeOrderSummary:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/orders/summary',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||v.storeId!==id||Object.keys(v).length!==5||typeof v.asOf!=='string'||
+       !Number.isFinite(Date.parse(v.asOf))||![v.pending,v.accepted,v.ready].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       !Number.isSafeInteger(v.pending+v.accepted+v.ready))throw new ServiceError(503);
+      return v;
+    }),
     storeOrderPage: (
       s: Session,
       id: number,
@@ -109,7 +122,7 @@ export function ordersOperations(context: ClientContext) {
       bounded(async (signal): Promise<OrderPage> => {
         if (
           !storeId(id) ||
-          !["all", "active", "past", "follow_up"].includes(state) ||
+          !["all", "active", "past", "follow_up", "pending"].includes(state) ||
           (before !== undefined && !storeId(before))
         )
           throw new ServiceError(400);
@@ -160,6 +173,7 @@ export function ordersOperations(context: ClientContext) {
             "complete",
             "authorize",
             "reoffer",
+            "replace_expired_lots",
           ].includes(body.action)
         )
           throw new ServiceError(400);

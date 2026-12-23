@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acknowledgeDeliveryArrival = `-- name: AcknowledgeDeliveryArrival :one
+SELECT fulfillment.acknowledge_arrival($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type AcknowledgeDeliveryArrivalParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) AcknowledgeDeliveryArrival(ctx context.Context, arg AcknowledgeDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, acknowledgeDeliveryArrival, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const beginDeliveryArrival = `-- name: BeginDeliveryArrival :one
+SELECT fulfillment.begin_arrival($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type BeginDeliveryArrivalParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) BeginDeliveryArrival(ctx context.Context, arg BeginDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, beginDeliveryArrival, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const captainAvailability = `-- name: CaptainAvailability :one
 SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
 WHERE provider_subject = $1
@@ -98,7 +130,8 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
-       targeted
+       targeted, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
 `
@@ -120,6 +153,7 @@ type CaptainTasksRow struct {
 	PickupCity              string
 	PickupAddress           string
 	Targeted                pgtype.Bool
+	DeliveryPin             []byte
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -148,6 +182,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 			&i.PickupCity,
 			&i.PickupAddress,
 			&i.Targeted,
+			&i.DeliveryPin,
 		); err != nil {
 			return nil, err
 		}
@@ -302,6 +337,22 @@ func (q *Queries) ListCaptainVehicleDocuments(ctx context.Context, subject pgtyp
 	var documents []byte
 	err := row.Scan(&documents)
 	return documents, err
+}
+
+const listDeliveryArrivalEscalations = `-- name: ListDeliveryArrivalEscalations :one
+SELECT fulfillment.arrival_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ListDeliveryArrivalEscalationsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListDeliveryArrivalEscalations(ctx context.Context, arg ListDeliveryArrivalEscalationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listDeliveryArrivalEscalations, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listStoreBthwaniCandidates = `-- name: ListStoreBthwaniCandidates :one
@@ -551,6 +602,23 @@ func (q *Queries) PlaceVehicleSafetyHold(ctx context.Context, arg PlaceVehicleSa
 	return hold, err
 }
 
+const readDeliveryArrival = `-- name: ReadDeliveryArrival :one
+SELECT fulfillment.read_arrival($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type ReadDeliveryArrivalParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Actor   string
+}
+
+func (q *Queries) ReadDeliveryArrival(ctx context.Context, arg ReadDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readDeliveryArrival, arg.Subject, arg.Target, arg.Actor)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readLiveLocation = `-- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location($1::uuid,$2::bigint) AS q
 `
@@ -565,6 +633,32 @@ func (q *Queries) ReadLiveLocation(ctx context.Context, arg ReadLiveLocationPara
 	var location []byte
 	err := row.Scan(&location)
 	return location, err
+}
+
+const recordDeliveryArrival = `-- name: RecordDeliveryArrival :one
+SELECT fulfillment.record_arrival($1::uuid,$2::bigint,$3::uuid,
+ $4::double precision,$5::double precision)::jsonb AS result
+`
+
+type RecordDeliveryArrivalParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Challenge pgtype.UUID
+	Latitude  float64
+	Longitude float64
+}
+
+func (q *Queries) RecordDeliveryArrival(ctx context.Context, arg RecordDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordDeliveryArrival,
+		arg.Subject,
+		arg.Target,
+		arg.Challenge,
+		arg.Latitude,
+		arg.Longitude,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const recordVehicleFuel = `-- name: RecordVehicleFuel :one
@@ -654,6 +748,23 @@ func (q *Queries) ReofferAutomatic(ctx context.Context, arg ReofferAutomaticPara
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const resolveDeliveryArrival = `-- name: ResolveDeliveryArrival :one
+SELECT fulfillment.resolve_arrival($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type ResolveDeliveryArrivalParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	Explanation string
+}
+
+func (q *Queries) ResolveDeliveryArrival(ctx context.Context, arg ResolveDeliveryArrivalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveDeliveryArrival, arg.Subject, arg.Target, arg.Explanation)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setCaptainAvailability = `-- name: SetCaptainAvailability :one

@@ -40,8 +40,12 @@ SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup
 FROM merchants.published_stores ORDER BY id;
 
 -- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
-FROM merchants.direct_stores WHERE id = $1;
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
+CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
+ coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ ELSE '' END::text AS next_opening_at,
+EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+FROM merchants.direct_stores direct WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
@@ -84,3 +88,23 @@ SELECT merchants.change_appearance(sqlc.arg(subject)::uuid,sqlc.arg(target)::big
 
 -- name: PublicStoreAppearance :one
 SELECT merchants.public_appearance(sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: GetMarketplaceConsent :one
+SELECT marketplace_consent,consent_revision
+FROM merchants.owner_marketplace_consent WHERE provider_subject=$1 AND store_id=$2;
+
+-- name: SetMarketplaceConsent :one
+SELECT merchants.set_marketplace_consent(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(allowed)::boolean)::bigint AS revision;
+
+-- name: PreviewStoreSchedule :one
+SELECT merchants.preview_store_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(enabled)::boolean,sqlc.arg(hours)::jsonb,sqlc.arg(closures)::jsonb,sqlc.arg(instant)::timestamptz)::jsonb AS result;
+
+-- name: PreviewStoreArea :one
+SELECT merchants.preview_store_area(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(area)::bigint,sqlc.arg(proposed)::bigint[])::jsonb AS result;
+
+-- name: PreviewBranchPickup :one
+SELECT merchants.preview_branch_pickup(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(branch)::uuid,sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.arg(public_address)::boolean)::jsonb AS result;

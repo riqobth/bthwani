@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from sql_sources import query_sources, expected_outputs, verify_outputs
+from sqlc_schema import prepare_sqlc_schema
 
 
 def install_fingerprint(root):
@@ -55,22 +56,33 @@ def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")
     return source
 
 
-def schema_status(base, manifest, applied):
-    """Report recorded compatibility without performing migrations or claiming DB health."""
+def check_schema_state(base=Path("."), manifest=Path("../infra/dev/migrations.sha256"), applied=None):
+    """Classify schema readiness without performing migrations or modifying history."""
     try:
         schema = check_schema(base, manifest)
-        if not applied.exists():
-            return "schema activation not recorded; qualify migrations before ./dev live up"
-        recorded = applied.read_bytes()
-        if recorded == schema:
-            return "schema manifest matches recorded activation"
-        if schema.startswith(recorded):
-            return "schema activation pending; qualify new migrations before ./dev live up"
-        return "applied migration history differs; restore original applied files"
     except SystemExit as error:
-        return "schema validation blocked: " + str(error)
+        return "invalid", "schema validation blocked: " + str(error)
     except (OSError, ValueError, UnicodeError):
-        return "schema manifest or activation record unreadable; inspect local inputs"
+        return "invalid", "schema manifest unreadable; inspect local inputs"
+    if applied is None:
+        return "ok", "schema manifest valid"
+    if not applied.exists():
+        return "unrecorded", "schema activation not recorded; qualify migrations before ./dev live up"
+    try:
+        recorded = applied.read_bytes()
+    except OSError:
+        return "invalid", "schema activation record unreadable; inspect local inputs"
+    if recorded == schema:
+        return "ok", "schema manifest matches recorded activation"
+    if schema.startswith(recorded):
+        return "pending", "schema activation pending; qualify new migrations before ./dev live up"
+    return "corrupted", "applied migration history differs; restore original applied files"
+
+
+def schema_status(base, manifest, applied):
+    """Report recorded compatibility without performing migrations or claiming DB health."""
+    _, message = check_schema_state(base, manifest, applied)
+    return message
 
 
 def publish_generated(src, dst):
@@ -119,16 +131,27 @@ def cacheable_sqlc_config(base):
     return blocks[0] == "" and len(blocks) == len(expected) + 1 and set(blocks[1:]) == expected
 
 
+def tool_fingerprint(path):
+    """Hash tool binary content via streaming SHA-256 without loading the whole binary into RAM."""
+    p = Path(path)
+    if p.is_file():
+        with p.open("rb") as f:
+            return hashlib.file_digest(f, "sha256").digest()
+    return str(path).encode("utf-8")
+
+
 def sqlc_inputs(base, executable):
     base = Path(base)
     paths = [base / "sqlc.yaml", *query_sources(base),
-             *(p for p in (base / "database").rglob("*") if p.is_file())]
-    return digest_files([
+             *(p for p in (base / "database/migrations").glob("*.sql") if p.is_file())]
+    digest = hashlib.sha256(digest_files([
         *((p.relative_to(base).as_posix(), p) for p in paths),
-        ("@sqlc", Path(executable)),
         ("@build.py", Path(__file__)),
         ("@sql_sources.py", Path(__file__).with_name("sql_sources.py")),
-    ])
+        ("@sqlc_schema.py", Path(__file__).with_name("sqlc_schema.py")),
+    ]).encode("utf-8"))
+    digest.update(b"@sqlc\0" + tool_fingerprint(executable))
+    return digest.hexdigest()
 
 
 def sqlc_evidence(base, inputs):
@@ -158,12 +181,7 @@ def openapi_inputs(base, oapi_bin, ts_bin):
     ]
     digest.update(digest_files(paths).encode("utf-8"))
     for label, tool in (("@oapi", oapi_bin), ("@ts_openapi", ts_bin)):
-        digest.update(label.encode("utf-8") + b"\0")
-        p = Path(tool)
-        if p.is_file():
-            digest.update(hashlib.sha256(p.read_bytes()).digest())
-        else:
-            digest.update(tool.encode("utf-8"))
+        digest.update(label.encode("utf-8") + b"\0" + tool_fingerprint(tool))
     return digest.hexdigest()
 
 
@@ -179,81 +197,125 @@ def openapi_evidence(base, inputs):
         return None
 
 
+def validator_command(base, state, spec):
+    """Build cmd/validate-contract once per source change instead of running go run every edit."""
+    base = Path(base)
+    sources = sorted([
+        *(p for p in (base / "cmd/validate-contract").glob("*.go") if p.is_file() and not p.name.endswith("_test.go")),
+        base / "go.mod",
+        base / "go.sum",
+    ])
+    digest = digest_files([(p.relative_to(base).as_posix(), p) for p in sources if p.is_file()])
+    binary = Path(state) / "validate-contract"
+    stamp = Path(state) / "validate-contract.hash"
+    if not binary.is_file() or recorded_evidence(stamp) != digest:
+        subprocess.run(["go", "build", "-mod=readonly", "-o", binary, "./cmd/validate-contract"], check=True)
+        stamp.write_text(digest + "\n")
+    return [str(binary), spec]
+
+
+def ensure_sqlc_generated(state, stage, sqlc, queries):
+    """Stage sqlc outputs only when SQL inputs, config, or tool binary changed."""
+    inputs = sqlc_inputs(Path("."), sqlc)
+    record = state / "sqlc-evidence"
+    cacheable = cacheable_sqlc_config(Path("."))
+    previous = sqlc_evidence(Path("."), inputs)
+    reused = cacheable and previous is not None and previous == recorded_evidence(record)
+    if not reused:
+        shutil.copytree("database/migrations", stage / "database/migrations")
+        for query in queries:
+            (stage / query.parent).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(query, stage / query)
+        shutil.copy("sqlc.yaml", stage)
+        if sqlc_inputs(stage, sqlc) != inputs:
+            raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
+        prepare_sqlc_schema(stage)
+        subprocess.run([sqlc, "generate"], cwd=stage, check=True)
+    return {"inputs": inputs, "record": record, "cacheable": cacheable, "previous": previous, "reused": reused}
+
+
+def ensure_openapi_generated(state, stage, oapi_bin, ts_bin, spec, server, client):
+    """Stage OpenAPI Go and TS outputs only when spec, validator, or tools changed."""
+    oapi_in = openapi_inputs(Path("."), oapi_bin, ts_bin)
+    oapi_record = state / "openapi-evidence"
+    oapi_prev = openapi_evidence(Path("."), oapi_in)
+    reused = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
+    outputs = {}
+    if not reused:
+        subprocess.run(validator_command(Path("."), state, spec), check=True)
+        subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
+                        "-package", "httpapi", "-o", stage / server.name, spec], check=True)
+        subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
+        outputs[stage / server.name] = server
+        outputs[stage / client.name] = client
+    return {"inputs": oapi_in, "record": oapi_record, "reused": reused, "outputs": outputs}
+
+
 def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if check_schema() != (state / "applied").read_bytes():
-            raise SystemExit("Schema changed. Run ./dev live up before activation.")
+        applied = state / "applied"
+        if check_schema() != applied.read_bytes():
+            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
         stage = Path(tmp)
         queries = query_sources(Path("."))
         spec = Path("contracts/http/openapi.json")
         server = Path("internal/transport/httpapi/api.gen.go")
         client = Path("../packages/api-client/src/generated/api.generated.ts")
         sqlc = os.environ["BTHWANI_SQLC"]
-        inputs = sqlc_inputs(Path("."), sqlc)
-        record = state / "sqlc-evidence"
-        cacheable = cacheable_sqlc_config(Path("."))
-        previous = sqlc_evidence(Path("."), inputs)
-        reuse_sqlc = cacheable and previous is not None and previous == recorded_evidence(record)
-        if not reuse_sqlc:
-            shutil.copytree("database", stage / "database")
-            for query in queries:
-                (stage / query.parent).mkdir(parents=True, exist_ok=True)
-                shutil.copy2(query, stage / query)
-            shutil.copy("sqlc.yaml", stage)
-            if sqlc_inputs(stage, sqlc) != inputs:
-                raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
-            subprocess.run([sqlc, "generate"], cwd=stage, check=True)
-        oapi_bin = os.environ["BTHWANI_OAPI"]
-        ts_bin = os.environ["BTHWANI_TS_OPENAPI"]
-        oapi_in = openapi_inputs(Path("."), oapi_bin, ts_bin)
-        oapi_record = state / "openapi-evidence"
-        oapi_prev = openapi_evidence(Path("."), oapi_in)
-        reuse_openapi = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
-        outputs = {}
-        if not reuse_openapi:
-            subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
-            subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
-                            "-package", "httpapi", "-o", stage / server.name, spec], check=True)
-            subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
-            outputs[stage / server.name] = server
-            outputs[stage / client.name] = client
-        if check_schema() != (state / "applied").read_bytes():
-            raise SystemExit("Schema changed. Run ./dev live up before activation.")
-        if sqlc_inputs(Path("."), sqlc) != inputs:
+        sqlc_plan = ensure_sqlc_generated(state, stage, sqlc, queries)
+        oapi_plan = ensure_openapi_generated(
+            state, stage, os.environ["BTHWANI_OAPI"], os.environ["BTHWANI_TS_OPENAPI"], spec, server, client
+        )
+        if sqlc_plan["reused"] and oapi_plan["reused"]:
+            print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
+            print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
+            return
+        if check_schema() != applied.read_bytes():
+            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
+        if sqlc_inputs(Path("."), sqlc) != sqlc_plan["inputs"]:
             raise SystemExit("SQL generation inputs changed during pre-build; retry after the edit")
-        expected = previous
-        if reuse_sqlc:
-            if sqlc_evidence(Path("."), inputs) != expected:
+        outputs = dict(oapi_plan["outputs"])
+        expected = sqlc_plan["previous"]
+        if sqlc_plan["reused"]:
+            if sqlc_evidence(Path("."), sqlc_plan["inputs"]) != expected:
                 raise SystemExit("SQL generated outputs changed during pre-build; retry")
         else:
             generated = verify_outputs(stage)
             if generated != expected_outputs(Path(".")):
                 raise SystemExit("SQL generation did not cover the original sources")
-            expected = sqlc_evidence(stage, inputs)
+            expected = sqlc_evidence(stage, sqlc_plan["inputs"])
             outputs.update({stage / p: p for p in generated})
         for src, dst in outputs.items():
             publish_generated(src, dst)
-        evidence = sqlc_evidence(Path("."), inputs)
+        evidence = sqlc_evidence(Path("."), sqlc_plan["inputs"])
         if expected is None or evidence != expected:
             raise SystemExit("SQL generated outputs differ from verified generation; retry")
-        if not reuse_sqlc and cacheable:
+        if not sqlc_plan["reused"] and sqlc_plan["cacheable"]:
             candidate = stage / "sqlc-evidence"
             candidate.write_text(evidence + "\n")
-            publish_generated(candidate, record)
-        elif reuse_sqlc:
+            publish_generated(candidate, sqlc_plan["record"])
+        elif sqlc_plan["reused"]:
             print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
-        oapi_out = openapi_evidence(Path("."), oapi_in)
+        oapi_out = openapi_evidence(Path("."), oapi_plan["inputs"])
         if oapi_out is None:
             raise SystemExit("OpenAPI generated outputs missing; retry")
-        if not reuse_openapi:
+        if not oapi_plan["reused"]:
             candidate = stage / "openapi-evidence"
             candidate.write_text(oapi_out + "\n")
-            publish_generated(candidate, oapi_record)
+            publish_generated(candidate, oapi_plan["record"])
         else:
             print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--check-schema"]:
+        state = Path(os.environ["LIVE_STATE"]) if os.environ.get("LIVE_STATE") else None
+        status, message = check_schema_state(
+            Path("."), Path("../infra/dev/migrations.sha256"), state / "applied" if state else None
+        )
+        print(message, flush=True)
+        raise SystemExit(0 if status == "ok" else 2 if status in ("pending", "unrecorded") else 1)
     generate()

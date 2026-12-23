@@ -1,0 +1,9 @@
+$kind: collection
+name: BTHWANI synthetic Captain wallet ownership
+description: Isolated Captain ownership authorization and durable readback contracts.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenCaptain: ""
+  tokenForeign: ""
+  requestId: ""

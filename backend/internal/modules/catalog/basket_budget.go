@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -107,7 +108,13 @@ func (a Catalog) PreviewStoreBasketBudget(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 404)
 		return
 	}
-	raw, err := a.queries.PublicCatalogueWithPickup(r.Context(), id)
+	ids := make([]int64, 0, len(input.Items))
+	for _, item := range input.Items {
+		ids = append(ids, item.ItemId)
+	}
+	raw, err := a.queries.PublicCatalogueLookup(r.Context(), queries.PublicCatalogueLookupParams{
+		TargetStore: id, Items: ids,
+	})
 	var offers []httpapi.PublicCatalogItem
 	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil {
 		httpapi.WriteError(w, 503)
