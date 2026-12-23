@@ -1,5 +1,5 @@
 import {MarketingCampaigns} from './MarketingCampaigns';
-import {MarketplaceBanner} from './MarketplaceBanner';
+import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useEffect,useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
@@ -71,20 +71,15 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  return <Stack gap="lg">
   {!browseOnly?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
   {!browseOnly?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&banners.length>0?<Stack gap="sm" testID="customer-merchandising-banners">
-   {banners.map(banner=>{
-    const go=()=>{
-     if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
-     else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
-     else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
-     else if(banner.targetRoute.startsWith('store:')){
-      const id=Number(banner.targetRoute.slice(6));
-      if(Number.isSafeInteger(id)&&id>0)onOpen(id);
-     }
-    };
-    return <MarketplaceBanner key={banner.id} banner={banner} onOpen={go}/>;
-   })}
-  </Stack>:null}
+  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} onOpen={banner=>{
+   if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
+   else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
+   else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+   else if(banner.targetRoute.startsWith('store:')){
+    const id=Number(banner.targetRoute.slice(6));
+    if(Number.isSafeInteger(id)&&id>0)onOpen(id);
+   }
+  }}/>:null}
   {!browseOnly?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
    <View style={{flexDirection:wide?'row':'column',gap:12}}>
