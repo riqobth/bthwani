@@ -136,6 +136,7 @@ export {validStockShipmentInput} from './validation/stock';
 export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
 export {formatParcelWeight,parseParcelWeightInput} from './parcel-measurement';
+export {parseCoordinatePairInput} from './coordinate-input';
 export {validRejectionInput} from './operations/inventory';
 
 export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";

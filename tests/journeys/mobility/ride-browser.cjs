@@ -244,8 +244,8 @@ async function verify() {
     await buyerCard.getByText(/الأجرة النهائية:/).waitFor();
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('نقطة اختبار المراجعة');
     await buyer.getByLabel('تفاصيل الوصول للانطلاق (اختياري)',{exact:true}).fill('أمام مدخل البرج');
-    await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('15.3547');
-    await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).fill('44.2066');
+    await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('١٥٫٣٥٤٧');
+    await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).fill('٤٤٫٢٠٦٦');
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill('وجهة اختبار المراجعة');
     await buyer.getByLabel('تفاصيل الوصول للوجهة (اختياري)',{exact:true}).fill('بجانب البنك');
     await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).fill('15.3694');

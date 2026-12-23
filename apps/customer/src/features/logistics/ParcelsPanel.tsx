@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
+  parseCoordinatePairInput,
   formatMoney,
   parcelQuoteExpired,
   formatParcelWeight,
@@ -86,28 +87,6 @@ const sizeClassLabels: Record<ParcelSizeClass, string> = {
   large: 'كبير',
   oversized: 'كبير جدًا',
 };
-
-function parseCoordinatePairInput(
-  rawLat: string,
-  rawLng: string,
-): { lat: number | null; lng: number | null } | 'invalid' {
-  const norm = (s: string) =>
-    s
-      .trim()
-      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
-      .replace(/[،,]/g, '.');
-  const latStr = norm(rawLat);
-  const lngStr = norm(rawLng);
-  if (!latStr && !lngStr) return { lat: null, lng: null };
-  if (!latStr || !lngStr) return 'invalid';
-  if (!/^-?\d+(?:\.\d{1,7})?$/.test(latStr) || !/^-?\d+(?:\.\d{1,7})?$/.test(lngStr)) return 'invalid';
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    return 'invalid';
-  }
-  return { lat, lng };
-}
 
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
   const [code,setCode]=useState('');
