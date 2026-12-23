@@ -12,12 +12,26 @@ type Pending={requestId:string;body:string;audio?:OrderAudio;document?:OrderDocu
 // Keep uncertain commands across board refreshes without storing message text
 // on the device. A new authenticated session cannot access the old map.
 const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
-export function OrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:{
+const scopeIds=new WeakMap<object,number>();
+let nextScopeId=0;
+function scopeId(value:object){
+ let id=scopeIds.get(value);
+ if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
+ return id;
+}
+type ConversationProps={
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
-}){
+};
+export function OrderConversation(props:ConversationProps){
+ const {client,session,orderId,storeId}=props;
+ // Remount private state when any part of its authorization scope changes.
+ const scope=[scopeId(client),scopeId(session),storeId??'customer',orderId].join(':');
+ return <ScopedOrderConversation key={scope} {...props}/>;
+}
+function ScopedOrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:ConversationProps){
  const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
- const pendingKey=String(storeId??'customer')+':'+orderId;
+ const pendingKey=[scopeId(client),storeId??'customer',orderId].join(':');
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
  const [draft,setDraft]=useState(()=>pending?.audio||pending?.document?'':pending?.body??'');
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
