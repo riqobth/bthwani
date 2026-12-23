@@ -82,15 +82,17 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
  function showRecovery(requestId:string|null){
   if(!scope||!canCheckout)return;
+  setCloseConfirmation(undefined);
   setRecoveryView({scope,requestId});router.replace('/');
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
  useEffect(()=>setRecoveryView(undefined),[owner]);
- const [confirmClose,setConfirmClose]=useState(false);
+ const [closeConfirmation,setCloseConfirmation]=useState<{scope:string;requestId:string}>();
+ const confirmClose=!!scope&&!!retry&&closeConfirmation?.scope===scope&&closeConfirmation.requestId===retry.requestId;
  const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
  const recoveryBlocked=blockedReview?.scope===scope&&blockedReview?.requestId===retry?.requestId;
  // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout revokes a previous close confirmation.
- useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
+ useEffect(()=>setCloseConfirmation(undefined),[scope,retry?.requestId]);
  // A failed write temporarily clears verified order rows. Preserve the
  // in-memory recovery decision through that refresh, never across owners.
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of this in-memory recovery state.
@@ -260,15 +262,15 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     let receipt:Awaited<ReturnType<Client['checkoutReceipt']>>;
     try { receipt=await client.checkoutReceipt(session,retry); }
     catch {
-     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
+     setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
      return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
     }
     if(receipt)return finishCheckout(client,session,retry,receipt.id,false,true);
-    setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
+    setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
-   <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
-  </Stack>:<Button disabled={busy} onPress={()=>setConfirmClose(true)}>إنهاء المحاولة السابقة</Button>}
+   <Button disabled={busy} onPress={()=>setCloseConfirmation(undefined)}>رجوع</Button>
+  </Stack>:<Button disabled={busy} onPress={()=>{if(scope)setCloseConfirmation({scope,requestId:retry.requestId})}}>إنهاء المحاولة السابقة</Button>}
  </Stack>;
  function change(item:Offer,delta:number){
   if(storeId===undefined)return;

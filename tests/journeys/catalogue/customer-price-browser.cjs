@@ -428,6 +428,11 @@ async function verify(){
    await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
    await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).waitFor();
    await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).count(),0);
+   await page.getByRole('button',{name:'محاولة المتجر رقم '+storeId,exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
    await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
