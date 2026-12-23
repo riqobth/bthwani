@@ -86,6 +86,28 @@ async function verify() {
    assert.equal(await page.getByText(/العمولة الحالية ·/).count(),0);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إدارة تخصيص التاجر',exact:true}).click();
+   const accent=page.getByLabel('اللون بصيغة HEX');
+   await accent.waitFor();await accent.fill('#2455E6');
+   let saveCalls=0;
+   await page.route(url=>url.pathname==='/operator/appearance/apps/merchant',async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    saveCalls++;assert.equal((await route.fetch()).status(),200);return route.abort();
+   },{times:1});
+   await page.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
+   await page.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isDisabled(),true);
+   await page.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+   await accent.waitFor();assert.equal(await accent.inputValue(),'#2455E6');
+   assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isEnabled(),true);
+   assert.equal(saveCalls,1);
+   await openOperatorSection(page,'السياسات');
+   if(!await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).isVisible()){
+    await page.getByLabel('متجر العمولة').click();
+    await page.locator('.ant-select-item-option-content').filter({hasText:`${commission.storeName} · #${commission.storeId}`}).click();
+   }
+   await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
    let commissionWrites=0;
    const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission$/.test(new URL(request.url()).pathname))commissionWrites++};
    page.on('request',watchCommission);

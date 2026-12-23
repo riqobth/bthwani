@@ -27,3 +27,5 @@ local and does not publish or change personal preferences. The appearance
 owner enforces the published policy when a Merchant changes a preference.
 The disposable HTTP qualification verifies draft isolation, publication,
 denied personal changes, stale revisions and restoration of the saved color.
+An unconfirmed Appearance write locks editing and publication until a fresh
+read succeeds. The editor retains the uncertainty message and offers reload.

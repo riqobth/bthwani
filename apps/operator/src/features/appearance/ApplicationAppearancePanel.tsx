@@ -36,6 +36,7 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  const [draft,setDraft]=useState<ApplicationAppearance>({accent:defaultApplicationAccent,personalAllowed:app==='merchant'});
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
+ const [needsReload,setNeedsReload]=useState(false);
  const [reload,setReload]=useState(0);
  const [restore,setRestore]=useState<string>();
  const [banner,setBanner]=useState<PreviewBanner>();
@@ -43,13 +44,13 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  useEffect(()=>{
   let live=true;setData(undefined);setMessage('');
   void client.operatorApplicationAppearance(session,app).then(
-   v=>{if(live){setData(v);setDraft(v.draft)}},
+   v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},
    error=>{if(live&&!handleAuthError(error,{onUnauthorized,onForbidden}))setMessage('تعذر تحميل المظهر.')},
   );
   return ()=>{live=false};
  },[client,session,app,reload,onUnauthorized,onForbidden]);
  async function change(command:'save'|'publish'|'restore'){
-  if(!data||busy)return;
+  if(!data||busy||needsReload)return;
   setBusy(true);setMessage('');
   try{
    const next=await client.changeApplicationAppearance(session,app,{revision:data.revision,command,
@@ -60,6 +61,7 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
    if(command!=='save')window.dispatchEvent(new Event('application-appearance-changed'));
   }catch(error){
    if(handleAuthError(error,{onUnauthorized,onForbidden}))return;
+   setNeedsReload(true);
    setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد العملية. أعد التحميل للتحقق.');
   }
   finally{setBusy(false)}
@@ -73,31 +75,31 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
   {data?<div className="appearance-workspace">
    <div className="appearance-controls"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text>الإصدار المنشور {data.publishedRevision??'الافتراضي'}</Typography.Text>
-   <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
+   <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={busy||needsReload}
     onChange={accent=>setDraft({...draft,accent})} showDefaultButton/>
    <Space orientation="vertical" size="small" style={{width:'100%'}}>
     <Typography.Text strong>نوع الخط</Typography.Text>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-     {appearanceFonts.map(font=><Button key={font} disabled={busy} type={font===selectedFont?'primary':'default'}
+     {appearanceFonts.map(font=><Button key={font} disabled={busy||needsReload} type={font===selectedFont?'primary':'default'}
       aria-pressed={font===selectedFont} onClick={()=>setDraft({...draft,font})}
       style={{fontFamily:fontFamilies[font].family+', sans-serif'}}>نص تجريبي · {fontFamilies[font].label}</Button>)}
     </div>
    </Space>
-   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
+   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy||needsReload} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
    {app==='merchant'?<PersonalizationComparison data={data} draft={draft}/>:null}
    {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    <Space wrap align="center">
-    <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
-    <Button type="primary" disabled={busy||dirty||data.revision==='0'} onClick={()=>void change('publish')}>نشر المسودة</Button>
+    <Button disabled={busy||needsReload||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
+    <Button type="primary" disabled={busy||needsReload||dirty||data.revision==='0'} onClick={()=>void change('publish')}>نشر المسودة</Button>
     {dirty?<Typography.Text type="secondary">احفظ المسودة أولًا قبل النشر.</Typography.Text>:null}
    </Space>
    {data.history.length?<Space wrap align="end">
     <Space orientation="vertical" size="small">
      <label htmlFor="app-appearance-restore"><Typography.Text strong>الإصدار السابق</Typography.Text></label>
-     <Select id="app-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore}
+     <Select id="app-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={busy||needsReload}
       style={{minWidth:180}} options={data.history.map(v=>({value:v,label:'إصدار '+v}))}/>
     </Space>
-    <Button disabled={busy||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
+    <Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
    </Space>:null}
    </Space></div>
    <div className="appearance-canvas">
