@@ -27,8 +27,8 @@ import { NextOpening } from './NextOpening';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({initialQuery,initialQuantity,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
- initialQuery?:string;initialQuantity?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({initialQuery,initialQuantity,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
+ initialQuery?:string;initialQuantity?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
@@ -84,7 +84,7 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
   const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
   if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
  }
- const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
+ const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();
