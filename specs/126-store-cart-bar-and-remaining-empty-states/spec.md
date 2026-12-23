@@ -14,3 +14,10 @@
 - All existing accessible roles, labels, `testID` contracts, and text strings remain preserved.
 - `pnpm run check:fast` passes.
 - Focused Playwright browser checks pass against the local `preview` environment (`BTHWANI_BROWSER_CHANNEL=chrome`).
+
+## Current narrow-screen behavior
+
+The cart review is placed immediately below the summary on narrow screens.
+The summary toggles visibility while preserving the checkout form state.
+This also works on native platforms where the former DOM scrolling method
+was unavailable. Wide screens retain the side panel.

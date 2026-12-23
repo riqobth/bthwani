@@ -122,6 +122,11 @@ async function verify(){
   const budget=page.getByLabel('ميزانية الأصناف',{exact:true});
   const compare=page.getByRole('button',{name:'مقارنة الأسعار الحالية',exact:true});
   assert.ok(await compare.isDisabled());
+  await budget.fill('١٫٠٠');
+  await page.getByRole('button',{name:'إخفاء السلة',exact:true}).click();
+  assert.equal(await budget.isVisible(),false);
+  await page.getByRole('button',{name:'مراجعة السلة',exact:true}).click();
+  assert.equal(await budget.inputValue(),'١٫٠٠');
   await page.getByRole('button',{name:'استخدام إجمالي السلة كميزانية',exact:true}).click();
   assert.equal(await budget.inputValue(),'1.50');
   await budget.fill('١٫٠٠');

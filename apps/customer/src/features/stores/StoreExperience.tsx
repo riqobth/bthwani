@@ -12,7 +12,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 import { type CustomerAddress,type Offer,type PublishedStore,type Session,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useEffect,useMemo,useRef,useState,type ReactNode } from 'react';
+import { useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
@@ -73,17 +73,13 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
  const inspectedUri=inspectedOffer?images.find(image=>image.itemId===inspectedOffer.id)?.uri:undefined;
  const {width}=useWindowDimensions();
  const wide=width>=1100;
+ const [cartExpanded,setCartExpanded]=useState(true);
  const theme=useDesignTheme();
- const cartSectionRef=useRef<any>(null);
  const cartItemCount=review.items.reduce((sum,item)=>sum+item.quantity,0);
  const cartHasErrors=Object.keys(review.errors).length>0||review.mixed||review.tooMany;
  const cartCurrency=review.items[0]?.expected.currency;
  const cartSubtotal=review.items.reduce((sum,item)=>sum+item.expected.priceMinor*item.quantity,0);
  const mixedCurrencies=review.mixed;
- function scrollToCart(){
-  const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
-  if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
- }
  const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
@@ -167,9 +163,15 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
        <Badge tone="accent">{`${cartItemCount} صنف في السلة`}</Badge>
        {cartHasErrors?<Badge tone="warning">تحتاج السلة إلى مراجعة</Badge>:!mixedCurrencies&&cartCurrency?<Body emphasis="strong" color="accent">{formatMoney(cartSubtotal,cartCurrency)}</Body>:null}
       </Row>
-      <Button compact variant="primary" onPress={scrollToCart}>مراجعة السلة</Button>
+      <Button compact variant="secondary" expanded={cartExpanded} onPress={()=>setCartExpanded(value=>!value)}>
+       {cartExpanded?'إخفاء السلة':'مراجعة السلة'}
+      </Button>
      </Row>
     </Stack>:null}
+    {!wide&&cartPanel?<View style={{display:cartExpanded?'flex':'none'}}
+     accessibilityElementsHidden={!cartExpanded} importantForAccessibility={cartExpanded?'auto':'no-hide-descendants'}>
+     {cartPanel}
+    </View>:null}
     <StoreSections appearance={appearance?.id===store.id?appearance.value:undefined} content={{
      campaigns:<StoreMarketingCampaigns api={api} storeId={store.id}/>,
      bundles:<StoreBundles api={api} storeId={store.id} disabled={busy||locked} onAdd={onAddBundle}/>
@@ -246,7 +248,7 @@ export function StoreExperience({initialQuery,initialQuantity,api,session,scope,
      <SectionTitle>سلة المتجر</SectionTitle>
      <Body color="muted">أضف المنتجات لتظهر هنا وتتمكن من مراجعة طلبك.</Body>
     </Stack>}
-   </View>:<View ref={cartSectionRef}>{cartPanel}</View>}
+   </View>:null}
   </Stack>
   {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
    <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
