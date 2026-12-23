@@ -54,10 +54,18 @@ async function verify() {
    const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='7';
    const success=page.waitForResponse(r=>summary(new URL(r.url()))&&r.status()===200);
    await refresh.click();
-   const {from,until}=await (await success).json();
+   const {from,until,platform}=await (await success).json();
    const period=until;
    const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
    await windowAt(period).waitFor();
+   await page.getByTestId('platform-snapshot-time').locator('time[datetime="'+period+'"]').waitFor();
+   for(const [count,action] of [
+    [platform.unsettledOrders,'مراجعة التسويات'],
+    [platform.pendingStores,'مراجعة المتاجر'],
+    [platform.openSupportCases,'مراجعة حالات الدعم'],
+   ]){
+    assert.equal(await page.getByRole('button',{name:action,exact:true}).count(),count>0?1:0);
+   }
    assert.equal(await page.getByTestId('analytics-window').locator('time').count(),2);
    await page.getByText(/نسبة المكتمل من الطلبات المنشأة/).waitFor();
    await page.getByText(/بما فيها الطلبات الجارية والملغاة والمرفوضة/).waitFor();

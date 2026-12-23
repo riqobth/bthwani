@@ -27,3 +27,7 @@ exclusive end. The completion percentage divides currently completed orders
 by all orders created in the window, including open, cancelled and rejected
 orders. With no orders, show an unavailable percentage. This is a status
 snapshot of a creation cohort and can change on refresh.
+
+The platform counts describe the snapshot at `until`, regardless of the
+selected creation window. Display its timestamp separately. Pending settlement,
+Store review and open support counts link to their named operational sections.

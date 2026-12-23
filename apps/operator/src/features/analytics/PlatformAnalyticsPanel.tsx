@@ -198,13 +198,13 @@ export function PlatformAnalyticsPanel({
         <Card title="أعمال تحتاج مراجعة">
           <Space orientation="vertical" size="small" style={{ width: "100%" }}>
             {[
-              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", target: "stores" },
-              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", target: "support" },
-              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", target: "ledger" },
+              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", action: "مراجعة التسويات", target: "ledger" },
+              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", action: "مراجعة المتاجر", target: "stores" },
+              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", action: "مراجعة حالات الدعم", target: "support" },
             ].filter(item => item.count > 0).map(item => (
               <Space key={item.target} style={{ width: "100%", justifyContent: "space-between" }}>
                 <Typography.Text>{item.label} · {item.count}</Typography.Text>
-                <Button size="small" onClick={() => onNavigate(item.target)}>فتح القسم</Button>
+                <Button size="small" onClick={() => onNavigate(item.target)}>{item.action}</Button>
               </Space>
             ))}
             {data.platform.pendingStores + data.platform.openSupportCases + data.platform.unsettledOrders === 0
@@ -215,6 +215,11 @@ export function PlatformAnalyticsPanel({
       ) : null}
 
       <Card title="ملخص المنصة المباشر">
+        {data ? (
+          <Typography.Paragraph type="secondary" data-testid="platform-snapshot-time">
+            أعداد المنصة عند <time dateTime={data.until}>{windowDate.format(new Date(data.until))}</time> بتوقيت عدن، لجميع الفترات
+          </Typography.Paragraph>
+        ) : null}
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 2 }} />
         ) : (
