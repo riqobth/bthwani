@@ -62,7 +62,7 @@ function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbi
         {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل العمولات…</Typography.Text> :
           result.state === 'error' ? <ReadbackError /> :
           <>
-            <Tag color="processing">بيانات تجريبية</Tag>
+            <Tag color="processing">سجلات المالية</Tag>
             <Typography.Text type="secondary">
               {result.value.length} متجر لديه إعداد عمولة ظاهر. راجع المالية لمعرفة شروط كل متجر.
             </Typography.Text>

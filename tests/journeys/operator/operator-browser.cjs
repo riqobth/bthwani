@@ -68,6 +68,14 @@ async function verify() {
    assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   await openOperatorSection(page,'السياسات');
+   const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
+   await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
+   await financeRead;
+   await page.getByText('سجلات المالية',{exact:true}).waitFor();
+   assert.equal(await page.getByText('بيانات تجريبية',{exact:true}).count(),0);
+   await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
+   await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    await openOperatorSection(page,'الرئيسية');
    const supportRoute=url=>url.pathname==='/operator/support/cases'&&url.searchParams.get('state')==='open';
    const cases=Array.from({length:50},(_,i)=>({id:50-i,orderId:50-i,latestMessageId:50-i,
