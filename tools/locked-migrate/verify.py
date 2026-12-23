@@ -156,6 +156,15 @@ try:
         if images.returncode: print("Banner image fixture:",images.stderr[-2500:],flush=True)
         check("Banner images preserve publication and rights boundaries",images.returncode==0)
 
+        result=finish(start(migrations,250))
+        if result[0]: print("Banner offers migration diagnostic:",result[2][-2500:],flush=True)
+        check("v250 installs illustrated banner pages",result[0]==0 and version()=="250")
+        with (SOURCE.parent/"tests/banner_offers.sql").open() as fixture:
+            offers=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=60)
+        if offers.returncode: print("Banner offers fixture:",offers.stderr[-2500:],flush=True)
+        check("Banner pages preserve eligibility and cursor",offers.returncode==0)
+
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_release.sql").open() as fixture:

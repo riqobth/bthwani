@@ -45,3 +45,6 @@ SELECT content.set_operator_banner_image(sqlc.arg(target)::bigint,sqlc.arg(expec
 
 -- name: PublicBannerImage :one
 SELECT content.public_banner_image(sqlc.arg(target)::bigint,sqlc.arg(version)::text)::bytea AS image;
+
+-- name: PublicBannerPage :one
+SELECT content.public_banner_page(sqlc.arg(before_id)::bigint)::jsonb AS banners;

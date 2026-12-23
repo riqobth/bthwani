@@ -43626,6 +43626,44 @@
           }
         }
       }
+    },
+    "/content/banners/page": {
+      "get": {
+        "operationId": "ListPublicBannerPage",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Eligible illustrated banners ordered by descending ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBannerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -58209,6 +58247,30 @@
           },
           "rightsConfirmed": {
             "type": "boolean"
+          }
+        }
+      },
+      "PublicBannerPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/MerchandisingBanner"
+            }
+          },
+          "nextBefore": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       }

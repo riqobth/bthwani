@@ -3056,6 +3056,10 @@ try:
      result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
     if result.returncode:print('Banner image fixture:',result.stderr,flush=True)
     check('banner images preserve rights, publication and revision boundaries',result.returncode==0)
+    with (P/'database/tests/banner_offers.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+    if result.returncode:print('Banner offers fixture:',result.stderr,flush=True)
+    check('illustrated banner pages preserve eligibility, cursor and withdrawal',result.returncode==0)
     from concurrent.futures import ThreadPoolExecutor
     banner_path='/operator/content/banners'
     payload={'title':'لافتة تزامن أ','subtitle':'','ctaLabel':'','targetRoute':'browse','tone':'accent','status':'draft','sortOrder':10000}

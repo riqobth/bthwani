@@ -166,6 +166,17 @@ func (q *Queries) PublicBannerImage(ctx context.Context, arg PublicBannerImagePa
 	return image, err
 }
 
+const publicBannerPage = `-- name: PublicBannerPage :one
+SELECT content.public_banner_page($1::bigint)::jsonb AS banners
+`
+
+func (q *Queries) PublicBannerPage(ctx context.Context, beforeID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBannerPage, beforeID)
+	var banners []byte
+	err := row.Scan(&banners)
+	return banners, err
+}
+
 const scheduleOperatorBanner = `-- name: ScheduleOperatorBanner :one
 SELECT content.schedule_operator_banner($1::bigint,$2::bigint,
  $3::timestamptz,$4::timestamptz)::jsonb AS banner

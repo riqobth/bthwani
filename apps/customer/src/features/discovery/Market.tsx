@@ -1,4 +1,5 @@
 import {StoreMetadata} from './StoreMetadata';
+import {PublicBannerBrowser} from './PublicBannerBrowser';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
 import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
@@ -26,9 +27,10 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 
 export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,from}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;from?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string}>();
  const shop=id??legacyShop;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
+ const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
@@ -275,6 +277,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ if(shop===undefined&&bannerOffers==='1')return <PublicBannerBrowser api={api} cursor={bannerPageCursor} onOpen={storeId=>
+  router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
  if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
   <ItemTitle>المتاجر المفضلة</ItemTitle>
@@ -359,7 +363,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='banner-offers'?router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}}):from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>

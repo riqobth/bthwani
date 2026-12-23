@@ -1,4 +1,5 @@
 import {MarketingCampaigns} from './MarketingCampaigns';
+import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useEffect,useState} from 'react';
@@ -71,15 +72,8 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  return <Stack gap="lg">
   {!browseOnly?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
   {!browseOnly?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>{
-   if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
-   else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
-   else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
-   else if(banner.targetRoute.startsWith('store:')){
-    const id=Number(banner.targetRoute.slice(6));
-    if(Number.isSafeInteger(id)&&id>0)onOpen(id);
-   }
-  }}/>:null}
+  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
+  {!browseOnly?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
   {!browseOnly?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
    <View style={{flexDirection:wide?'row':'column',gap:12}}>

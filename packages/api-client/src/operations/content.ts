@@ -67,6 +67,17 @@ function validBannerInput(
 export function contentOperations(context: ClientContext) {
   const { api, apiUrl, headers, writeHeaders, bounded } = context;
   return {
+    publicBannerPage:(before?:number)=>bounded(async signal=>{
+      if(before!==undefined&&!storeId(before))throw new ServiceError(400);
+      const r=await api.GET("/content/banners/page",{signal,params:{query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const page=r.data;
+      if(!page||!Array.isArray(page.items)||page.items.length>24||(page.nextBefore!==null&&!storeId(page.nextBefore)))throw new ServiceError(503);
+      const items=page.items.map(parseBanner);
+      if(items.some((item,i)=>!item.image||(i>0&&item.id>=items[i-1]!.id)||(before!==undefined&&item.id>=before))||
+        (page.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==page.nextBefore)))throw new ServiceError(503);
+      return {items,nextBefore:page.nextBefore};
+    }),
     publicBannerImageUri:(id:number,digest:string)=>{
       if(!storeId(id)||!digestPattern.test(digest))throw new ServiceError(400);
       return `${apiUrl}/content/banners/${id}/images/${digest}`;

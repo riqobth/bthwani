@@ -215,6 +215,15 @@ const assert=require('node:assert/strict');
    await customer.keyboard.press('Escape');
    await customer.getByRole('button',{name:'إغلاق الصورة'}).waitFor({state:'hidden'});
    assert.equal((await customer.request.get(imagePath)).status(),200);
+   await customer.getByRole('button',{name:'جميع اللافتات المصوّرة',exact:true}).click();
+   await customer.getByText('جميع اللافتات المصوّرة',{exact:true}).waitFor();
+   await customer.getByText(bannerTitle,{exact:true}).waitFor();
+   await customer.getByRole('button',{name:'زيارة المتجر',exact:true}).click();
+   await customer.waitForURL('**/store/'+store.id+'?**');
+   await customer.getByRole('button',{name:'العودة إلى اللافتات',exact:true}).click();
+   await customer.getByText('جميع اللافتات المصوّرة',{exact:true}).waitFor();
+   await customer.getByRole('button',{name:'العودة إلى السوق',exact:true}).click();
+
    const neighbor=operator.getByRole('row').filter({has:operator.getByText(neighborTitle,{exact:true})});
    await neighbor.getByRole('button',{name:'نشر',exact:true}).click();
    await neighbor.getByText('منشورة',{exact:true}).waitFor();

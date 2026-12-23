@@ -1,6 +1,7 @@
 import {Body,Button,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import type {PreviewBanner} from '@bthwani/experience';
 import {useEffect,useState} from 'react';
+import {router} from 'expo-router';
 import {Modal,Platform,Pressable,View} from 'react-native';
 import {Image} from 'expo-image';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -42,4 +43,14 @@ export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:Prev
     </View>
    </Modal>:null}
   </Stack>;
+}
+
+export function openMarketplaceBanner(banner:PreviewBanner,onOpenStore:(id:number)=>void){
+ if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
+ else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
+ else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+ else if(banner.targetRoute.startsWith('store:')){
+  const id=Number(banner.targetRoute.slice(6));
+  if(Number.isSafeInteger(id)&&id>0)onOpenStore(id);
+ }
 }
