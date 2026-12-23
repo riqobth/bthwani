@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+BATCHABLE_JOURNEYS=('notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1251,6 +1251,19 @@ try:
     return
    st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if mode=='merchant-stock-signals':
+    stage='Merchant stock attention priorities'
+    low=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف منخفض','قطعة',100,'YER',2,true)"))
+    empty=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف نافد','قطعة',100,'YER',0,true)"))
+    status,items=get(f'/stores/{f_store_id}/items',a[1])
+    signals={item['id']:item.get('stockAttention') for item in items}
+    check('owner exposes separate current stock signals',status==200 and signals[low]=='low' and signals[empty]=='empty' and signals[f_item['id']] is None)
+    check('stock signals deny foreign owner',get(f'/stores/{f_store_id}/items',b[1])[0]==404)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,None,low,empty]),text=True,timeout=110,check=True)
+     check('Merchant stock signals open the matching filtered catalogue',True)
+    return
    if mode=='notification-scope':
     st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))
     assert st==200

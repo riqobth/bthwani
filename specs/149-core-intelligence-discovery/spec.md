@@ -133,3 +133,10 @@ Use Store ID to break ties. Explicit name and availability ordering remains
 available. Normalize Arabic and Persian digits for search without changing
 stored names or identifiers. Catalogue search also normalizes canonical Unicode
 composition so pasted decomposed Arabic names match their stored equivalents.
+
+## Merchant stock attention
+
+The overview separates the number of active offers with empty stock from
+those with low stock using the Catalog owner's current attention signal.
+Each action opens the corresponding filtered catalogue. An unavailable read
+remains unknown and resolved signals disappear after refresh.

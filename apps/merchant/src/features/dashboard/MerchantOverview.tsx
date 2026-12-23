@@ -6,6 +6,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
+import type {StockReviewFilter} from '../catalog/catalog-list';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
@@ -22,12 +23,12 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReviewCount,onReviewStock,onRefreshStock}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,onReviewStock,onRefreshStock}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
  onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
- stockReviewCount:number|null;onReviewStock:()=>void;onRefreshStock:()=>void;
+ stockReview:{empty:number;low:number}|null;onReviewStock:(filter:StockReviewFilter)=>void;onRefreshStock:()=>void;
 }){
  const t=useDesignTheme();
  const formatDate=useProductDateTime();
@@ -69,11 +70,17 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={onOpenStock}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
-   {stockReviewCount===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:
-    <Body role="status" color={stockReviewCount>0?'warning':'muted'}>
-     {stockReviewCount>0?`${stockReviewCount} عروض تحتاج مراجعة المخزون حسب آخر قراءة.`:'لا توجد عروض تحتاج مراجعة المخزون حسب آخر قراءة.'}
-    </Body>}
-   {stockReviewCount!==null&&stockReviewCount>0?<Button variant="secondary" disabled={busy} onPress={onReviewStock}>عرض المخزون الذي يحتاج مراجعة</Button>:null}
+   {stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>
+    {stockReview.empty+stockReview.low===0?<Body role="status" color="muted">لا توجد عروض تحتاج مراجعة المخزون حسب آخر قراءة.</Body>:null}
+    {stockReview.empty>0?<Stack gap="xs">
+     <Body role="status" color="warning">نفد مخزون {stockReview.empty} عروض حسب آخر قراءة.</Body>
+     <Button variant="secondary" disabled={busy} onPress={()=>onReviewStock('empty')}>عرض الأصناف النافدة</Button>
+    </Stack>:null}
+    {stockReview.low>0?<Stack gap="xs">
+     <Body role="status" color="warning">مخزون {stockReview.low} عروض منخفض حسب آخر قراءة.</Body>
+     <Button variant="secondary" disabled={busy} onPress={()=>onReviewStock('low')}>عرض الأصناف منخفضة المخزون</Button>
+    </Stack>:null}
+   </>}
    <Button compact variant="ghost" disabled={busy} onPress={onRefreshStock}>تحديث إشارات المخزون</Button>
   </Card>
   <Card>

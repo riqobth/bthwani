@@ -52,3 +52,10 @@ review remains unavailable under the host delegation restriction.
 
 Rank the existing authorized public Store results locally before pagination.
 Reuse the shared Arabic search normalization and preserve explicit user sorting.
+
+## Merchant stock attention
+
+Reuse the existing owner-provided `stockAttention` field. Filter the loaded
+authorized catalogue by the selected signal, keeping editing and stock
+commands in the existing catalogue workspace. No stock threshold or write
+rule is added to the application.

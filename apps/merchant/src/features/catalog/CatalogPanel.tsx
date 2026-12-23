@@ -5,7 +5,7 @@ import { Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTit
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import {View,useWindowDimensions} from 'react-native';
-import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
+import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder,type StockReviewFilter} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
 import {CatalogImportPanel} from './CatalogImportPanel';
 import {BundleAvailabilityPreview} from './BundleAvailabilityPreview';
@@ -32,7 +32,7 @@ type Props = {
  detail: StockInspection|null;
  onCatalogueChanged: ()=>Promise<void>;
  onStock: (itemId:number)=>void;
- stockRequest:number|'low'|null;
+ stockRequest:number|StockReviewFilter|null;
  active:boolean;
  onStockRequestHandled:()=>void;
  onCloseStock: ()=>void;
@@ -56,7 +56,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const activeSharedSource=sharedAttempt?.sourceItemId??sharedSource;
  const [sharedCatalogueOpen,setSharedCatalogueOpen]=useState(false);
  const [query,setQuery]=useState('');
- const [stockReview,setStockReview]=useState(false);
+ const [stockReview,setStockReview]=useState<StockReviewFilter|null>(null);
  const [bundleOpen,setBundleOpen]=useState(false);
  const [batchesOpen,setBatchesOpen]=useState(false);
  const [lotSearchOpen,setLotSearchOpen]=useState(false);
@@ -68,23 +68,23 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const activeItem=editingId??activeSharedSource;
  const listLocked=activeItem!==null;
  const [stockRequestMissing,setStockRequestMissing]=useState(false);
- const handledStockRequest=useRef<number|'low'|null>(null);
+ const handledStockRequest=useRef<number|StockReviewFilter|null>(null);
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
  const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
- const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered):ordered,query),[ordered,query,stockReview]);
+ const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered,stockReview):ordered,query),[ordered,query,stockReview]);
  const visible=catalogPage(filtered,page,activeItem);
  useEffect(()=>{
   if(stockRequest===null){handledStockRequest.current=null;return}
   if(!active||busy||listLocked||handledStockRequest.current===stockRequest)return;
   handledStockRequest.current=stockRequest;
-  if(stockRequest==='low'){
-   setStockRequestMissing(false);setQuery('');setStockReview(true);setPage(0);setActionsId(null);
+  if(typeof stockRequest==='string'){
+   setStockRequestMissing(false);setQuery('');setStockReview(stockRequest);setPage(0);setActionsId(null);
    onCloseStock();onStockRequestHandled();return;
   }
   if(!items.some(item=>item.id===stockRequest)){
    setStockRequestMissing(true);onStockRequestHandled();return;
   }
-  setStockRequestMissing(false);setQuery('');setStockReview(false);setActionsId(null);
+  setStockRequestMissing(false);setQuery('');setStockReview(null);setActionsId(null);
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===stockRequest)/catalogPageSize)));
   onStock(stockRequest);onStockRequestHandled();
  },[active,stockRequest,busy,listLocked,items,ordered,onStock,onCloseStock,onStockRequestHandled]);
@@ -98,7 +98,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  }
  function revealStock(id:number){
   if(listLocked)return;
-  setQuery('');setStockReview(false);setActionsId(null);
+  setQuery('');setStockReview(null);setActionsId(null);
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));
   onStock(id);
  }
@@ -126,10 +126,13 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
      <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
    </Row>:null}
-   <Button variant={stockReview?'tonal':'secondary'} selected={stockReview} disabled={listLocked}
-    onPress={()=>{setStockReview(v=>!v);setPage(0);setActionsId(null);onCloseStock()}}>
-    {stockReview?'عرض جميع المنتجات':`مراجعة المخزون المنخفض (${needsStock.length})`}
+   <Button variant={stockReview?'tonal':'secondary'} selected={stockReview!==null} disabled={listLocked}
+    onPress={()=>{setStockReview(v=>v?null:'all');setPage(0);setActionsId(null);onCloseStock()}}>
+    {stockReview?'عرض جميع المنتجات':`مراجعة إشارات المخزون (${needsStock.length})`}
    </Button>
+   {stockReview?<Body role="status" color="muted">
+    {{all:'كل إشارات المخزون',empty:'الأصناف النافدة',low:'الأصناف منخفضة المخزون'}[stockReview]}
+   </Body>:null}
    <Button variant="secondary" expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
    {bundleOpen&&gtinAccess.active?<BundleAvailabilityPreview key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items} access={gtinAccess} onChanged={onCatalogueChanged}/>:null}
    <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
@@ -224,7 +227,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    <CatalogImportPanel key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess}
     items={items} busy={formLocked||listLocked} onChanged={onCatalogueChanged} onEdit={id=>{
      if(listLocked)return;
-     setQuery('');setStockReview(false);setActionsId(null);onCloseStock();
+     setQuery('');setStockReview(null);setActionsId(null);onCloseStock();
      setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));setEditingId(id);
     }}/>
    <Card gap="sm">

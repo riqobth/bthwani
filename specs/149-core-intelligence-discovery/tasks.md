@@ -70,3 +70,13 @@ Live and fast checks and the Customer Web build passed. Chrome verified
 the Arabic Store ranking and no-result state in the focused 109-check
 qualification. Go tests cover decomposed Arabic search and stored titles.
 The Go module tidy diff was clean.
+
+## Merchant stock attention
+
+- [x] Separate empty and low counts using the owner-provided signal.
+- [x] Open the matching catalogue filter from each overview action.
+- [x] Verify owner denial, counts and filtered navigation.
+
+Merchant Web build and live checks passed. Chrome and the focused runtime
+passed 13 checks with distinct empty and low offers. Native device interaction
+remains unverified.

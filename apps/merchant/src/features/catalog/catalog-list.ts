@@ -22,8 +22,14 @@ export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?
 }
 
 // The catalog owner supplies the stock signal with the current offer.
-export function catalogNeedingStockReview(items:readonly CatalogItem[]){
- return items.filter(item=>item.stockAttention!==undefined);
+export type StockReviewFilter='all'|'empty'|'low';
+export function catalogNeedingStockReview(items:readonly CatalogItem[],filter:StockReviewFilter='all'){
+ return items.filter(item=>item.stockAttention!==undefined&&(filter==='all'||item.stockAttention===filter));
+}
+export function stockReviewCounts(items:readonly CatalogItem[]){
+ const counts={empty:0,low:0};
+ for(const item of items)if(item.stockAttention)counts[item.stockAttention]++;
+ return counts;
 }
 
 export type CatalogOrder='original'|'name'|'quantity';

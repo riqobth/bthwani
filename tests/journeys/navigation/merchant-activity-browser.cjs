@@ -7,7 +7,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 async function run(){
  const fixture=process.argv[2]==='--fixture';
- const [origin,email,password,storeName,storeId,stockItemId,lowItemId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,email,password,storeName,storeId,stockItemId,lowItemId,emptyItemId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
@@ -76,9 +76,16 @@ async function run(){
   if(lowItemId){
    const signal=page.getByTestId('merchant-stock-review');
    await signal.getByRole('button',{name:'تحديث إشارات المخزون',exact:true}).click();
-   await signal.getByRole('button',{name:'عرض المخزون الذي يحتاج مراجعة',exact:true}).click();
+   if(emptyItemId){
+    await signal.getByRole('button',{name:'عرض الأصناف النافدة',exact:true}).click();
+    await page.getByTestId('catalog-offer-'+emptyItemId).waitFor();
+    assert.equal(await page.getByTestId('catalog-offer-'+lowItemId).count(),0);
+    await openMerchantSection(page,'نظرة عامة',storeName);
+   }
+   await signal.getByRole('button',{name:'عرض الأصناف منخفضة المخزون',exact:true}).click();
    await page.getByRole('button',{name:'عرض جميع المنتجات',exact:true}).waitFor();
-   await page.getByText('صنف مراجعة المخزون',{exact:true}).waitFor();
+   await page.getByTestId('catalog-offer-'+lowItemId).waitFor();
+   if(emptyItemId)assert.equal(await page.getByTestId('catalog-offer-'+emptyItemId).count(),0);
    if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
   }
   if(stockItemId){
