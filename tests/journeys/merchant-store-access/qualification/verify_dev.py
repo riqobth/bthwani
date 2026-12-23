@@ -2724,7 +2724,8 @@ try:
           get(parcels,customer)==(200,[delivered]))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      st,saved=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
-       'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False},token(customer))
+       'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False,
+       'latitude':15.1234567,'longitude':44.1234567},token(customer))
      check('synthetic saved address created for service journeys',st==201)
      st,duplicate=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
        'address':'شارع محفوظ آخر','recipientName':'مستلم آخر','isDefault':False},token(customer))

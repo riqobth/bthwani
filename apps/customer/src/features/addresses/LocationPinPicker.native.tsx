@@ -38,6 +38,8 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
       <Button compact variant="secondary" disabled={disabled} onPress={() => setManual(!manual)}>
         {manual ? 'إخفاء الإحداثيات' : 'إدخال الإحداثيات يدويًا'}
       </Button>
+      {!manual&&(latitude||longitude)?<Button compact variant="secondary" disabled={disabled}
+        onPress={()=>onSelect('','')}>حذف نقطة الموقع</Button>:null}
       {manual ? <LocationPinFields {...props} /> : null}
     </Stack>;
   }

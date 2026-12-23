@@ -26,6 +26,9 @@ async function verify(){
   for (const [label,field] of [['استخدام عنوان محفوظ للاستلام','عنوان الاستلام'],['استخدام عنوان محفوظ للتسليم','عنوان التسليم']]) {
    await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)}).click();
    assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+   const endpoint=field==='عنوان الاستلام'?'الاستلام':'التسليم';
+   assert.equal(await buyer.getByLabel('خط عرض '+endpoint+' (اختياري)',{exact:true}).inputValue(),'15.1234567');
+   assert.equal(await buyer.getByLabel('خط طول '+endpoint+' (اختياري)',{exact:true}).inputValue(),'44.1234567');
    await buyer.getByLabel(field,{exact:true}).fill('');
   }
   await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).fill('15.3');

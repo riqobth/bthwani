@@ -59,6 +59,9 @@ async function verify() {
       await choice.focus();
       await choice.press('Enter');
       assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+      const endpoint=field==='عنوان الانطلاق'?'الانطلاق':'الوصول';
+      assert.equal(await buyer.getByLabel('خط عرض '+endpoint+' (اختياري)',{exact:true}).inputValue(),'15.1234567');
+      assert.equal(await buyer.getByLabel('خط طول '+endpoint+' (اختياري)',{exact:true}).inputValue(),'44.1234567');
     }
     await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('15.3');
     await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).fill('44.2');

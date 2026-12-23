@@ -27,7 +27,7 @@ import {
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { LocationPinPicker } from '../addresses/LocationPinPicker';
-import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
+import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { useServiceHistory } from '../service-requests/useServiceHistory';
 import { readServiceRefresh } from '../service-requests/service-history-search';
@@ -447,7 +447,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         </Row>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
-          disabled={busy || !!pending} onSelect={item => { changePickupLocation(item.serviceAreaId, item.address); }} />
+          disabled={busy || !!pending} onSelect={item => {
+            changePickupLocation(item.serviceAreaId, item.address);
+            const [lat,lng]=savedAddressPin(item);setPickupLat(lat);setPickupLng(lng);
+          }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الانطلاق</Body>
@@ -468,7 +471,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
-          disabled={busy || !!pending} onSelect={item => { changeDropoffLocation(item.serviceAreaId, item.address); }} />
+          disabled={busy || !!pending} onSelect={item => {
+            changeDropoffLocation(item.serviceAreaId, item.address);
+            const [lat,lng]=savedAddressPin(item);setDropoffLat(lat);setDropoffLng(lng);
+          }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الوصول</Body>

@@ -33,7 +33,7 @@ import {
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { LocationPinPicker } from '../addresses/LocationPinPicker';
-import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
+import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { useServiceHistory } from '../service-requests/useServiceHistory';
 import { readServiceRefresh } from '../service-requests/service-history-search';
@@ -460,7 +460,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
-          disabled={busy || !!pending} onSelect={item => { changePickupLocation(item.serviceAreaId, item.address); }} />
+          disabled={busy || !!pending} onSelect={item => {
+            changePickupLocation(item.serviceAreaId, item.address);
+            const [lat,lng]=savedAddressPin(item);setPickupLat(lat);setPickupLng(lng);
+          }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الاستلام</Body>
@@ -483,6 +486,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
           disabled={busy || !!pending} onSelect={item => {
             changeDropoffLocation(item.serviceAreaId, item.address); setRecipientName(item.recipientName);
+            const [lat,lng]=savedAddressPin(item);setDropoffLat(lat);setDropoffLng(lng);
           }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
