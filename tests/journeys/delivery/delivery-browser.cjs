@@ -1011,7 +1011,7 @@ async function verify() {
    const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
    await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
    const orderResp=await orderRes;
-   assert.equal(orderResp.status(),200);
+   assert.equal(orderResp.status(),200,'saved address checkout status');
    const order=await orderResp.json();
    assert.equal(order.deliveryDestination.serviceAreaId,addr2.serviceAreaId);
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
@@ -1019,6 +1019,7 @@ async function verify() {
    assert.equal(order.deliveryDestination.latitude,15.3);
    assert.equal(order.deliveryDestination.longitude,44.2);
    const submitted=orderResp.request().postDataJSON();
+   assert.equal(submitted.savedAddressId,addr2.id,'checkout binds the explicitly selected address');
    const fetchOrder=async(path,body,pin=true)=>buyer.evaluate(async({path,body,pin})=>{
     const headers={'Content-Type':'application/json',...(pin?{'X-BTHWANI-Delivery-Pin':'v1'}:{})};
     const response=await fetch(path,{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});
@@ -1028,6 +1029,10 @@ async function verify() {
     ...submitted,deliveryDestination:{...submitted.deliveryDestination,longitude:44.3}
    });
    assert.equal(conflicting.status,409,'a changed pin must not replay the original checkout');
+   assert.equal((await fetchOrder('/orders',{...submitted,savedAddressId:undefined})).status,409,
+    'a retry cannot remove the saved address selection');
+   const missing=await fetchOrder('/orders',{...submitted,requestId:crypto.randomUUID(),savedAddressId:9007199254740991});
+   assert.equal(missing.status,409,'an unknown saved address cannot be bound');
    const legacy=await fetchOrder('/orders/'+order.id,undefined,false);
    assert.equal(legacy.status,200);
    assert.equal(legacy.data.deliveryDestination.latitude,undefined,'legacy readers omit the pin');

@@ -1,10 +1,10 @@
 -- name: CreateOrder :one
-SELECT commerce.create_order_with_pin(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+SELECT commerce.create_order_with_saved_address(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
  sqlc.narg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
  sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint,
- sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision)::bigint AS order_id;
+ sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,sqlc.narg(saved_address_id)::bigint)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
 WITH page AS MATERIALIZED (

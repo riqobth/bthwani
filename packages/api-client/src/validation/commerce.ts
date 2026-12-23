@@ -185,6 +185,8 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
  const hasHandover=value.handoverMethod!==undefined;
  const hasDest=value.deliveryDestination!==undefined;
+ const savedAddressId=value.savedAddressId;
+ if(savedAddressId!==undefined&&(!storeId(savedAddressId)||!hasDest))throw new ServiceError(status);
  const pickupSelection=value.pickupSelection===undefined?undefined:parsePickupSelection(value.pickupSelection,status);
  const hasSource=value.deliverySource!==undefined;
  const deliverySource=value.deliverySource;
@@ -198,7 +200,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if(pickupSelection&&handoverMethod!=='pickup')throw new ServiceError(status);
@@ -222,6 +224,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
   ...(hasSource?{deliverySource:deliverySource as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
+  ...(savedAddressId===undefined?{}:{savedAddressId:savedAddressId as number}),
   ...(pickupSelection===undefined?{}:{pickupSelection}),
   ...(couponCode===undefined?{}:{couponCode}),
   ...(paymentMode===undefined?{}:{paymentMode}),

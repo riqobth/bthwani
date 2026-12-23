@@ -3568,6 +3568,8 @@ try:
           get(disposable_path,a[1])[0]==404 and
           sql(f"SELECT count(*) FROM notifications.address_arrival_bells WHERE address_id={disposable['id']}")=='0')
     pinned_id=int(sql(f"SELECT id FROM commerce.orders WHERE customer_person_id=1 AND store_id={f_store_id} AND delivery_latitude=15.3 AND delivery_longitude=44.2 ORDER BY id DESC LIMIT 1"))
+    check('deleted saved address retains its historical order selection',
+          sql(f"SELECT count(*) FROM commerce.order_saved_addresses s JOIN commerce.orders o ON o.id=s.order_id WHERE o.id={pinned_id} AND NOT EXISTS (SELECT FROM geography.customer_addresses a WHERE a.id=s.address_id)")=='1')
     # A disposable dispatch fixture isolates the board projection from payment
     # and dispatch setup. The browser above created the real order.
     sql(f"INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (2,true,now()+interval '1 hour'); UPDATE commerce.orders SET status='ready' WHERE id={pinned_id}; INSERT INTO fulfillment.deliveries(order_id,stage,offer_expires_at) VALUES ({pinned_id},'offered',now()+interval '5 minutes')")

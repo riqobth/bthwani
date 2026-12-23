@@ -97,6 +97,9 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 func hasDeliveryPin(value any) bool {
 	switch v := value.(type) {
 	case map[string]any:
+		if _, present := v["savedAddressId"]; present {
+			return true
+		}
 		if d, ok := v["deliveryDestination"].(map[string]any); ok {
 			if _, present := d["latitude"]; present {
 				return true
@@ -143,7 +146,7 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 	}
 	raw, err := a.queries.ActiveCheckoutAttempt(r.Context(), commercequeries.ActiveCheckoutAttemptParams{
 		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
-		IncludeHandover: params.IncludeHandover != nil && *params.IncludeHandover,
+		IncludeHandover: true,
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
@@ -155,6 +158,23 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 	}
 	if !allowPinnedCheckout(w, r, raw) {
 		return
+	}
+	if params.IncludeHandover == nil || !*params.IncludeHandover {
+		// Match the legacy projection after checking whether the full intent can
+		// safely be represented by this client.
+		var projected map[string]json.RawMessage
+		if json.Unmarshal(raw, &projected) != nil || projected == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		for _, key := range []string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "savedAddressId"} {
+			delete(projected, key)
+		}
+		raw, err = json.Marshal(projected)
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
 	}
 	input, _, _, ok := decodeCreateOrder(bytes.NewReader(raw))
 	if !ok || !validReviewedCheckout(input) {

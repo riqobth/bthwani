@@ -30,7 +30,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode", "riskConfirmed"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode", "riskConfirmed", "savedAddressId"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -85,6 +85,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			Address:       address,
 			RecipientName: recipient, Latitude: lat, Longitude: lon,
 		}
+	}
+	if raw, found := fields["savedAddressId"]; found {
+		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+		if !valid || out.DeliveryDestination == nil {
+			return out, nil, nil, false
+		}
+		out.SavedAddressId = &id
 	}
 	if sourceRaw, hasSource := fields["deliverySource"]; hasSource {
 		sourceStr, ok := sourceRaw.(string)
@@ -184,6 +191,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 
 	return httpapi.CreateOrderInput{
 		RequestId:           reqID,
+		SavedAddressId:      out.SavedAddressId,
 		StoreId:             storeID,
 		Items:               items,
 		PaymentMode:         out.PaymentMode,

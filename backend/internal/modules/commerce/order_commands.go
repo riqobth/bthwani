@@ -141,6 +141,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.PaymentMode != nil {
 		tender = string(*input.PaymentMode)
 	}
+	var savedAddressID pgtype.Int8
+	if input.SavedAddressId != nil {
+		savedAddressID = pgtype.Int8{Int64: *input.SavedAddressId, Valid: true}
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -156,7 +160,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		CouponCode:    couponCode,
 		Tender:        tender,
 		RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed,
-		Latitude:      latitude, Longitude: longitude,
+		Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
 	})
 	var pgErr *pgconn.PgError
 	switch {

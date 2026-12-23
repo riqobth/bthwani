@@ -5622,6 +5622,11 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             pickupSelection?: components["schemas"]["PickupSelection"];
             couponCode?: string;
+            /**
+             * Format: int64
+             * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
+             */
+            savedAddressId?: number;
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -6063,6 +6068,11 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             pickupSelection?: components["schemas"]["PickupSelection"];
             couponCode?: string;
+            /**
+             * Format: int64
+             * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
+             */
+            savedAddressId?: number;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */

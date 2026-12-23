@@ -46209,6 +46209,13 @@
             "minLength": 3,
             "maxLength": 32,
             "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "savedAddressId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
           }
         }
       },
@@ -47885,6 +47892,13 @@
             "minLength": 3,
             "maxLength": 32,
             "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "savedAddressId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
           }
         }
       },

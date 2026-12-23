@@ -69,6 +69,8 @@ func TestPinnedCheckoutRequiresCapableReader(t *testing.T) {
 		{`{"deliveryDestination":{"address":"a"}}`, "", 200},
 		{`{"deliveryDestination":{"latitude":0,"longitude":0}}`, "", 409},
 		{`[{"review":{"deliveryDestination":{"latitude":0,"longitude":0}}}]`, "v1", 200},
+		{`{"savedAddressId":1}`, "", 409},
+		{`{"savedAddressId":1}`, "v1", 200},
 		{`invalid`, "", 503},
 	} {
 		r := httptest.NewRequest("GET", "/orders/checkout-attempt", nil)
