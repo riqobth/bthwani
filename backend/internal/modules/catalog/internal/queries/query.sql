@@ -158,3 +158,6 @@ SELECT catalog.assign_product_category(sqlc.arg(subject)::uuid,sqlc.arg(product)
 -- name: SuggestProductCategories :one
 SELECT catalog.suggest_product_categories(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(titles)::jsonb)::jsonb AS result;
+
+-- name: PublicCatalogueLookup :one
+SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS catalogue;

@@ -24,3 +24,17 @@ qualification passed 11 checks with a real stock reduction, invalid quantity
 rejection and confirmation into the cart. The first browser run left the
 synthetic stock reduced for a later bundle test. Restoring its fixture stock
 resolved the failure. Cleanup was verified.
+
+Reorder now reads only the historical offer IDs in one bounded request.
+The shared public projection preserves publication, pickup and saleable stock
+rules used by catalogue pagination. Missing IDs remain unavailable.
+
+Live/fast checks, all four Web builds and 11 Shared Catalogue Chrome checks
+passed. The browser verifies one lookup for the historical item. Locked
+PostgreSQL qualification passed 566 checks in approximately 370 s, including
+publication, scope, pagination equivalence and private function privileges.
+Go handler tests cover invalid combinations and unpublished Stores. A fresh
+read-only review found no blocking issues. The first browser attempts needed
+fresh Web builds and a stable category-dialog locator. Cleanup was verified.
+Postman was assessed and adds no distinct evidence beyond the real browser
+HTTP request, Go boundary tests and PostgreSQL fixture for this lookup.

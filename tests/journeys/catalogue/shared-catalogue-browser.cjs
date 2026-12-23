@@ -209,9 +209,18 @@ async function main(){
   await customer.goto(url+'/?orders=1');
   await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
   const historical=customer.getByTestId('customer-history-order-'+order.id);
+  const lookupRequests=[];
+  const recordLookup=request=>{
+   const address=new URL(request.url());
+   if(address.pathname==='/public/stores/'+storeId+'/items')lookupRequests.push(address);
+  };
+  customer.on('request',recordLookup);
   await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
   await customer.getByText('مراجعة إعادة الطلب '+order.id,{exact:true}).waitFor();
   await customer.getByText('إجمالي القياس 500 غ',{exact:true}).waitFor();
+  customer.off('request',recordLookup);
+  assert.equal(lookupRequests.length,1);
+  assert.equal(lookupRequests[0].searchParams.get('itemIds'),String(itemId));
   await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
   const quantity=customer.getByLabel('كمية الإضافة · '+currentPack.title,{exact:true});
   assert.equal(await quantity.inputValue(),'1');
@@ -453,13 +462,13 @@ async function main(){
    categoryRequest=route.request().postDataJSON().requestId;
    const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
   },{times:1});
-  await categoryEditor.getByRole('button',{name:'حفظ',exact:true}).click();
+  await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
   let retryCategoryRequest;
   await op.route('**/operator/catalogue/categories',async route=>{
    retryCategoryRequest=route.request().postDataJSON().requestId;await route.continue();
   },{times:1});
-  await categoryEditor.getByRole('button',{name:'حفظ',exact:true}).click();
+  await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
   try{await op.getByRole('row').filter({hasText:'حبوب'}).waitFor({timeout:8000})}
   catch(e){console.error('Category dialogs',await op.getByRole('dialog').allTextContents());throw e}
   assert.equal(retryCategoryRequest,categoryRequest);

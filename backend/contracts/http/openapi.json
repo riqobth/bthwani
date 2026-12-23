@@ -2576,6 +2576,15 @@
           },
           {
             "in": "query",
+            "name": "itemIds",
+            "schema": {
+              "type": "string",
+              "maxLength": 849
+            },
+            "description": "Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires includePickupStock and no search or cursor."
+          },
+          {
+            "in": "query",
             "name": "afterId",
             "schema": {
               "type": "integer",

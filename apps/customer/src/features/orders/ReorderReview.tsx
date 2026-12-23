@@ -22,7 +22,6 @@ export function ReorderButton(props:Props){
 function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=>void}){
  const [snapshot]=useState(order);
  const [offers,setOffers]=useState<Offer[]>([]);
- const [cursor,setCursor]=useState(0);
  const [complete,setComplete]=useState(false);
  const [loading,setLoading]=useState(false);
  const [failed,setFailed]=useState(false);
@@ -33,27 +32,18 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
  const generation=useRef(0);
  const {sync}=book;
  useEffect(()=>{sync(scope,true)},[scope,sync]);
- const load=useCallback(async(after:number,previous:Offer[])=>{
+ const load=useCallback(async()=>{
   const n=++generation.current;
   setLoading(true);setFailed(false);
-  let rows=previous,position=after;
-  const wanted=new Set(snapshot.items.map(line=>line.itemId));
   try{
-   for(let page=0;page<20;page++){
-    const next=await client.cataloguePage(snapshot.storeId,position);
-    if(n!==generation.current)return;
-    rows=[...rows,...next.filter(item=>wanted.has(item.id))];
-    position=next.at(-1)?.id??position;
-    const found=new Set(rows.map(o=>o.id));
-    const done=next.length<24||snapshot.items.every(line=>found.has(line.itemId));
-    setOffers(rows);setCursor(position);
-    if(done){setComplete(true);return}
-   }
+   const next=await client.catalogueLookup(snapshot.storeId,snapshot.items.map(line=>line.itemId));
+   if(n!==generation.current)return;
+   setOffers(next);setComplete(true);
   }catch{if(n===generation.current)setFailed(true)}
   finally{if(n===generation.current)setLoading(false)}
  },[client,snapshot]);
  useEffect(()=>{
-  void load(0,[]);
+  void load();
   return ()=>{generation.current++};
  },[load]);
  const rows=reorderRows(snapshot,offers);
@@ -85,8 +75,8 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
    <SectionTitle>مراجعة إعادة الطلب {snapshot.id}</SectionTitle>
    <Body color="muted">نقارن الطلب السابق بمنتجات المتجر الحالية. تضيف المراجعة الأصناف المحددة إلى سلتك فقط بعد التأكيد.</Body>
    {!complete?<>
-    <Body role="status">{loading?'جارٍ قراءة المنتجات الحالية…':failed?'تعذر تحديث منتجات المتجر.':'تابع قراءة بقية المنتجات.'}</Body>
-    {!loading?<Button onPress={()=>void load(cursor,offers)}>{failed?'إعادة المحاولة':'تحميل المزيد'}</Button>:null}
+    <Body role="status">{loading?'جارٍ قراءة المنتجات الحالية…':failed?'تعذر تحديث منتجات المتجر.':'بانتظار قراءة المنتجات الحالية.'}</Body>
+    {!loading?<Button onPress={()=>void load()}>إعادة المحاولة</Button>:null}
    </>:rows.map(row=><Stack key={row.line.itemId} gap="xs" padding="sm" radius="card" borderWidth={1} borderColor="border">
     <Body emphasis="strong">{row.line.title} × {row.line.quantity}</Body>
     <Body color="muted">السابق · {row.line.unit} · {formatMoney(row.line.unitPriceMinor,snapshot.currency)}</Body>

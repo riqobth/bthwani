@@ -563,6 +563,22 @@ func (q *Queries) PublicBundleRecipes(ctx context.Context, arg PublicBundleRecip
 	return result, err
 }
 
+const publicCatalogueLookup = `-- name: PublicCatalogueLookup :one
+SELECT catalog.public_catalogue_lookup($1::bigint,$2::bigint[])::jsonb AS catalogue
+`
+
+type PublicCatalogueLookupParams struct {
+	TargetStore int64
+	Items       []int64
+}
+
+func (q *Queries) PublicCatalogueLookup(ctx context.Context, arg PublicCatalogueLookupParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCatalogueLookup, arg.TargetStore, arg.Items)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const publicCataloguePage = `-- name: PublicCataloguePage :one
 SELECT catalog.public_catalogue_page($1::bigint,$2::bigint)::jsonb AS catalogue
 `

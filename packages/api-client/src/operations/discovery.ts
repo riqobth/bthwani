@@ -102,6 +102,18 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
       return offers;
     }),
+    catalogueLookup: (id:number,ids:readonly number[]) => bounded(async(signal)=>{
+      if(!storeId(id)||!ids.length||ids.length>50||ids.some(value=>!storeId(value))||new Set(ids).size!==ids.length)
+        throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
+        query:{includePickupStock:true,itemIds:ids.join(',')}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer),wanted=new Set(ids);
+      if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
+        throw new ServiceError(503);
+      return offers;
+    }),
     shop: (id: number, paged=false) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

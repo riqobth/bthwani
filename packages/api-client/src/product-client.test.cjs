@@ -2839,6 +2839,20 @@ test('catalogue pages enforce cursor, size and Store scope',async()=>{
  }finally{global.fetch=originalFetch}
 });
 
+test('catalogue lookup accepts only requested, ordered offers from the Store',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  const api=client('browser'),requests=fixture([row]);
+  assert.deepEqual((await api.catalogueLookup(7,[11,14])).map(x=>x.id),[11]);
+  assert.equal(new URL(requests[0].url).searchParams.get('itemIds'),'11,14');
+  for(const ids of [[],[0],[11,11],Array.from({length:51},(_,i)=>i+1)])
+   await assert.rejects(api.catalogueLookup(7,ids),rejected(400));
+  for(const rows of [[{...row,storeId:8}],[{...row,id:12}],[row,row]]){
+   fixture(rows);await assert.rejects(api.catalogueLookup(7,[11,14]),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('catalog stock signals are validated against current owner quantities',async()=>{
  try{
   const item={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:0,available:true,revision:'1'};

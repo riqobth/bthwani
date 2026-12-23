@@ -2325,6 +2325,15 @@ try:
         if snapshots.returncode: print("Order pack snapshot fixture:",snapshots.stderr[-2500:],flush=True)
         check("Order pack snapshots preserve scope, stock and legacy identity",snapshots.returncode==0)
 
+        result=finish(start(migrations,256))
+        if result[0]: print("Public catalogue lookup migration diagnostic:",result[2][-2500:],flush=True)
+        check("v256 shares the public catalogue projection with bounded lookup",result[0]==0 and version()=="256")
+        with (SOURCE.parent/"tests/public_catalogue_lookup.sql").open() as fixture:
+            lookup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if lookup.returncode: print("Public catalogue lookup fixture:",lookup.stderr[-2500:],flush=True)
+        check("Public catalogue lookup preserves publication, scope and pagination",lookup.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -10228,6 +10228,8 @@ export interface operations {
                 includePickupStock?: boolean;
                 /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. */
                 q?: string;
+                /** @description Return only these up to 50 distinct comma-separated positive offer IDs, in ascending order. Requires includePickupStock and no search or cursor. */
+                itemIds?: string;
                 /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search. */
                 afterId?: number;
             };
