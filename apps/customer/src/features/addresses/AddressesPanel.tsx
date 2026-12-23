@@ -130,7 +130,8 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
      )}
      <Field aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
      <Field aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
-     {serviceAreaId!==undefined?<AddressLocation key={String(editing?.id ?? 'new')+':'+serviceAreaId} disabled={busy} onApply={setAddress}/>:null}
+     {serviceAreaId!==undefined?<AddressLocation key={String(editing?.id ?? 'new')+':'+serviceAreaId} disabled={busy}
+      expectedCity={serviceAreas.find(area=>area.serviceAreaId===serviceAreaId)?.cityName} onApply={setAddress}/>:null}
      <Button
       compact
       selected={isDefault}

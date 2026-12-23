@@ -234,6 +234,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
      <Field aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
      <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
+      expectedCity={store.serviceAreas.find(area=>area.serviceAreaId===effectiveAreaId)?.cityName}
       onApply={value=>setStreet({areaId:effectiveAreaId,value})}/>:null}
     </Stack>:null}
    </Stack>:null}
