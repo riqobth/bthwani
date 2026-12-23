@@ -85,7 +85,17 @@ async function run(){
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
   if(lowItemId){
    const signal=page.getByTestId('merchant-stock-review');
+   const received=signal.getByText(/وقت استلام قراءة المخزون/);
+   await received.waitFor();
+   const itemRoute=url=>url.pathname===`/stores/${storeId}/items`;
+   const fail=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await page.route(itemRoute,fail);
    await signal.getByRole('button',{name:'تحديث إشارات المخزون',exact:true}).click();
+   await signal.getByText('تعذّر قراءة إشارات المخزون الحالية.',{exact:true}).waitFor();
+   assert.equal(await received.count(),0);
+   await page.unroute(itemRoute,fail);
+   await signal.getByRole('button',{name:'تحديث إشارات المخزون',exact:true}).click();
+   await received.waitFor();
    if(emptyItemId){
     await signal.getByRole('button',{name:'عرض الأصناف النافدة',exact:true}).click();
     await page.getByTestId('catalog-offer-'+emptyItemId).waitFor();

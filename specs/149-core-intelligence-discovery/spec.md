@@ -136,6 +136,9 @@ composition so pasted decomposed Arabic names match their stored equivalents.
 
 ## Merchant stock attention
 
+Show when the application received the full authorized catalogue read used
+for the counts. Clear the timestamp and counts when a refresh fails.
+
 The overview separates the number of active offers with empty stock from
 those with low stock using the Catalog owner's current attention signal.
 Each action opens the corresponding filtered catalogue. An unavailable read

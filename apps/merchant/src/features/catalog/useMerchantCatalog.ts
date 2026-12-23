@@ -50,7 +50,7 @@ type Options = {
   setBusy: (value: boolean) => void;
   setError: (value: string) => void;
   setNotice: (value: string) => void;
-  setItems: Dispatch<SetStateAction<CatalogItem[] | null>>;
+  setItems: (items: CatalogItem[] | null) => void;
   stockDetail: StockInspection | null;
   setStockDetail: Dispatch<SetStateAction<StockInspection | null>>;
   beginCatalogue: (attempt: CatalogAttempt) => boolean;

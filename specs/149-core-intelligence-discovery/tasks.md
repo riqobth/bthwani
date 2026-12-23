@@ -73,6 +73,8 @@ The Go module tidy diff was clean.
 
 ## Merchant stock attention
 
+- [x] Verify stock signal read time, failed refresh and recovery in Merchant Web.
+
 - [x] Separate empty and low counts using the owner-provided signal.
 - [x] Open the matching catalogue filter from each overview action.
 - [x] Verify owner denial, counts and filtered navigation.

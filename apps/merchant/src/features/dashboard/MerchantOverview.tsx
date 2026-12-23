@@ -23,12 +23,12 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,onReviewStock,onRefreshStock}:{
+export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,stockReadAt,onReviewStock,onRefreshStock}:{
  wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
  onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
- stockReview:{empty:number;low:number}|null;onReviewStock:(filter:StockReviewFilter)=>void;onRefreshStock:()=>void;
+ stockReview:{empty:number;low:number}|null;stockReadAt?:string;onReviewStock:(filter:StockReviewFilter)=>void;onRefreshStock:()=>void;
 }){
  const t=useDesignTheme();
  const formatDate=useProductDateTime();
@@ -74,6 +74,7 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
   <Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>
+    {stockReadAt?<Body size="caption" color="muted">وقت استلام قراءة المخزون · {formatDate(stockReadAt)}</Body>:null}
     {stockReview.empty+stockReview.low===0?<Body role="status" color="muted">لا توجد عروض تحتاج مراجعة المخزون حسب آخر قراءة.</Body>:null}
     {stockReview.empty>0?<Stack gap="xs">
      <Body role="status" color="warning">نفد مخزون {stockReview.empty} عروض حسب آخر قراءة.</Body>

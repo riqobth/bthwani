@@ -123,7 +123,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
- const [items,setItems]=useState<CatalogItem[]|null>(null);
+ const [catalogRead,setCatalogRead]=useState<{items:CatalogItem[];receivedAt:string}|null>(null);
+ const items=catalogRead?.items??null;
+ const setItems=useCallback((value:CatalogItem[]|null)=>{
+  setCatalogRead(value===null?null:{items:value,receivedAt:new Date().toISOString()});
+ },[]);
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
@@ -520,6 +524,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
          stockReview={items===null?null:stockReviewCounts(items)}
+         stockReadAt={catalogRead?.receivedAt}
          onRefreshStock={()=>void refreshOrderStock()}
          onReviewStock={filter=>{
           const scope=client.context(session);
