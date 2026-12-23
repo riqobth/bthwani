@@ -51,6 +51,11 @@ async function verify(){
   await seller.getByText(/تمويل المتجر · الخصم/).waitFor();
   await seller.getByLabel('إجمالي السلة التجريبية').fill('50');
   assert.equal(await seller.getByText(/تمويل المتجر · الخصم/).count(),0);
+  const revisedPreview=seller.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/coupons/preview'));
+  await click(seller,'تقييم أثر الخصم');
+  const revised=await revisedPreview;
+  assert.equal(revised.request().postDataJSON().subtotalMinor,5000);
+  assert.equal((await revised.json()).discountMinor,500);
   await click(seller,'إغلاق المعاينة');
   seller.off('request',observeCreate);
   assert.equal(previewCreates,0,'Draft evaluation must not create a coupon');

@@ -1,17 +1,18 @@
 import {useRef,useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
-import {formatMoney,parseIntegerInput,type CouponValidationResult,type CreateStoreCouponInput,type Session,type productClient} from '@bthwani/api-client';
+import {formatMoney,moneyInputText,parseMoneyInput,type CouponValidationResult,type CreateStoreCouponInput,type Session,type productClient} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 
 /** Read-only evaluation of the current form. No coupon is created or redeemed. */
 export function DraftCouponExperience({client,session,storeId,coupon,onClose}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;coupon:CreateStoreCouponInput;onClose:()=>void}){
- const [raw,setRaw]=useState('1000');
  const [currency,setCurrency]=useState(coupon.currency??'YER');
+ const [raw,setRaw]=useState(()=>moneyInputText(1000,coupon.currency??'YER')??'');
  const [result,setResult]=useState<CouponValidationResult|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState(false);
  const generation=useRef(0);
- const amount=parseIntegerInput(raw,1,Number.MAX_SAFE_INTEGER);
+ const parsed=parseMoneyInput(raw,currency);
+ const amount=parsed!==null&&parsed>0?parsed:null;
  const validCurrency=/^[A-Z]{3}$/.test(currency);
  function reset(){generation.current++;setResult(null);setError(false);setBusy(false)}
  async function evaluate(){
@@ -25,7 +26,7 @@ export function DraftCouponExperience({client,session,storeId,coupon,onClose}:{c
   <ScrollView contentContainerStyle={{padding:20,gap:16}}><Stack gap="md">
    <SectionTitle>معاينة أثر الكوبون {coupon.code}</SectionTitle>
    <Body color="muted">سلة اصطناعية لكوبون مسودة واحد ممول من المتجر. لا يُحفظ الكوبون ولا يُستهلك استخدام.</Body>
-   <Field aria-label="إجمالي السلة التجريبية" keyboardType="numeric" value={raw} onChangeText={v=>{reset();setRaw(v)}}/>
+   <Field label={`إجمالي السلة التجريبية · ${currency}`} aria-label="إجمالي السلة التجريبية" keyboardType="decimal-pad" value={raw} onChangeText={v=>{reset();setRaw(v)}}/>
    <Field aria-label="عملة السلة التجريبية" maxLength={3} value={currency} onChangeText={v=>{reset();setCurrency(v.toUpperCase())}}/>
    <Button disabled={busy||amount===null||!validCurrency} onPress={()=>void evaluate()}>{busy?'جارٍ التحقق…':'تقييم أثر الخصم'}</Button>
    {error?<Banner tone="warning" role="alert">تعذّر تقييم المسودة. راجع بيانات الكوبون أو حدّث القائمة.</Banner>:null}
