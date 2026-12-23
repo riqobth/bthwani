@@ -677,7 +677,12 @@ async function verify() {
    },{times:1});
    await confirm.click();
    await page.getByText('تم التحقق من حالة الطلب بعد إعادة القراءة.',{exact:true}).waitFor();
-   await card.waitFor({state:'detached'});
+   if(review.accept){
+    await card.waitFor({state:'detached'});
+   }else{
+    await page.getByText(new RegExp(`طلب #${rejected.id} — مرفوض`)).waitFor();
+    assert.equal(await reject.count(),0,'a confirmed rejection cannot be replayed from the all-orders view');
+   }
    assert.equal(committed?.status,'rejected');
    await inventoryTab.click();
    const refreshCatalog=page.getByRole('button',{name:'تحديث المنتجات والمخزون',exact:true});
@@ -705,8 +710,11 @@ async function verify() {
    const branch=await branchResponse.json();
    assert.equal(branch.pickupPublic,true);
    assert.equal(branch.revision,'2');
-   const buyer=await open('customer',customer);
-   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   const buyer=await open('customer',customer,'account');
+   // Explicitly published branch pickup works on the direct Store route,
+   // including Stores that have not consented to marketplace discovery.
+   await coverage.checkpoint(buyer);
+   await buyer.goto(url+'/store/'+review.storeId);
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
    const locations=buyer.getByTestId('checkout-pickup-branches');
    const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
@@ -1241,7 +1249,9 @@ async function verify() {
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText('نقطة التسليم',{exact:true}).count(),0);
    assert.equal(await courier.getByText('نقطة الاستلام',{exact:true}).count(),0);
+   const claimResponse=courier.waitForResponse(r=>new URL(r.url()).pathname===`/orders/${order.id}/delivery`&&r.request().method()==='POST');
    await courier.getByText('قبول المهمة',{exact:true}).click();
+   assert.equal((await claimResponse).status(),200,'platform claim must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await courier.getByText('نقطة الاستلام',{exact:true}).waitFor();
    await courier.getByText('أكّد موقع الاستلام مع المتجر.',{exact:true}).waitFor();
@@ -1279,7 +1289,9 @@ async function verify() {
    courier=await open('captain',standbyCaptain);
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText('نقطة التسليم',{exact:true}).count(),0);
+   const replacementClaim=courier.waitForResponse(r=>new URL(r.url()).pathname===`/orders/${order.id}/delivery`&&r.request().method()==='POST');
    await courier.getByText('قبول المهمة',{exact:true}).click();
+   assert.equal((await replacementClaim).status(),200,'replacement Captain must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
    await firstCaptain.getByText('لا توجد عروض الآن',{exact:true}).waitFor();

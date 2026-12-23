@@ -5,6 +5,7 @@ import concurrent.futures
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, uuid, urllib.request, urllib.error, urllib.parse, http.cookiejar
 import functools, http.server, threading
 from postman_evidence import run_collection
+from runtime_binaries import runtime_binary
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
@@ -167,9 +168,8 @@ try:
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='synthetic payment provider'
  provider_build=tempfile.TemporaryDirectory(prefix='bthwani-payment-provider-')
- provider_binary=pathlib.Path(provider_build.name)/'synthetic-payment-provider'
- sp.run([os.environ['BTHWANI_GO'],'build','-mod=readonly','-o',str(provider_binary),'./cmd/synthetic-payment-provider'],
-        cwd=P,env={**os.environ,'CGO_ENABLED':'0','GOOS':'linux'},check=True,timeout=120)
+ provider_binary=runtime_binary('synthetic-payment-provider', pathlib.Path(provider_build.name),
+                                './cmd/synthetic-payment-provider', cwd=P, linux=True)
  provider_read=secrets.token_hex(32); provider_admin=secrets.token_hex(32); provider_payout=secrets.token_hex(32)
  provider_state=pathlib.Path(provider_build.name)/"payout-state"
  provider_state.mkdir(mode=0o700)
@@ -205,14 +205,11 @@ try:
   if 'account-recovery' in focused_journeys:
    stage='synthetic recovery delivery'
    sink=tag+'-mail'
-   sink_binary=t/'mail-sink'
    sink_token=secrets.token_hex(32)
    sink_token_file=t/'mail-sink-token'
    sink_token_file.write_text(sink_token)
    sink_token_file.chmod(0o600)
-   sp.run([os.environ['BTHWANI_GO'],'build','-o',str(sink_binary),str(ROOT/'infra/dev/identity/mail-sink.go')],
-          env={**os.environ,'CGO_ENABLED':'0','GOOS':'linux'},check=True,timeout=90)
-   sink_binary.chmod(0o755)
+   sink_binary=runtime_binary('mail-sink', t, str(ROOT/'infra/dev/identity/mail-sink.go'), cwd=ROOT, linux=True)
    launch(sink,'--network',net,'--network-alias','mail-sink','-p','127.0.0.1::8080',
           '-e','MAIL_SINK_LISTEN=:8080','-v',str(sink_token_file)+':/run/mail-sink-token:ro',
           '-v',str(sink_binary)+':/mail-sink:ro','--entrypoint','/mail-sink',pg)
@@ -249,7 +246,10 @@ try:
    return server
   stage='backend'
   api_binary=P/'bthwani-api'
-  if primary_mode!='return-review-upgrade-only':
+  if primary_mode!='return-review-upgrade-only' and os.environ.get('BTHWANI_QUALIFICATION_BIN_DIR'):
+   if not api_binary.is_file() or not os.access(api_binary, os.X_OK):
+    raise RuntimeError('same-run backend/bthwani-api artifact is missing or not executable')
+  elif primary_mode!='return-review-upgrade-only':
    latest_src=0.0
    for sub in ('cmd','internal','contracts'):
     root_sub=P/sub
@@ -283,8 +283,7 @@ try:
     threading.Thread(target=ui.serve_forever,daemon=True).start()
     role_origins[role]=f'http://{role}.localhost:{gp}'
     routes.append({'hosts':[f'{role}.localhost:{gp}'],'ui':f'http://127.0.0.1:{ui.server_port}','mode':'metro'})
-   gateway_binary=t/'recovery-gateway'
-   sp.run([os.environ['BTHWANI_GO'],'build','-o',str(gateway_binary),str(ROOT/'infra/dev/gateway/main.go')],check=True,timeout=90)
+   gateway_binary=runtime_binary('recovery-gateway', t, str(ROOT/'infra/dev/gateway/main.go'), cwd=ROOT)
   proc=start_api(legacy_api)
   if role_origins:
    recovery_gateway=sp.Popen([str(gateway_binary)],stdout=sp.DEVNULL,stderr=sp.DEVNULL,
@@ -1033,9 +1032,12 @@ try:
    f_store_id=f_draft['id']
    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
-   if mode!='marketplace-consent':
+   if mode not in ('marketplace-consent','pickup-branch'):
     consent=call(url,f'/stores/{f_store_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))
     check('synthetic Merchant explicitly consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
+   if mode=='pickup-branch':
+    check('branch pickup Store remains direct-only before explicit marketplace consent',
+      get(f'/public/stores/{f_store_id}')[0]==200 and all(row['id']!=f_store_id for row in get('/public/stores')[1]))
    if mode=='marketplace-consent':
     stage='marketplace consent ownership and direct access'
     with (P/'database/tests/marketplace_consent.sql').open() as fixture:
@@ -4541,10 +4543,13 @@ try:
    check('direct Store uses original order and reservation authorities with no wallet effect',st==200 and pickup['storeId']==sid and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==3 and get('/wallet',a[1])==direct_funds)
    check('direct order cancellation restores its original stock',call(url,f"/orders/{pickup['id']}/cancel",'POST',{'revision':pickup['revision']},token(a[1]))[0]==200 and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==4)
 
+   # Geography is read/write only for serviceability; the synthetic provider
+   # credit and lost-response proof now belongs to the wallet-recovery journey.
+   before_geography_wallet=get('/wallet',a[1])
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--geography'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=90,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and store_projection(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',store_projection(f"/public/stores/{op_pub_store['id']}")[0]==200)
-   check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
+   check('operator geography does not mutate customer wallet',get('/wallet',a[1])==before_geography_wallet)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
   stage='atomic geography mutation readback'
   readback_failure_city={'name':'Synthetic rollback geography city','countryCode':'YE'}
@@ -5146,11 +5151,19 @@ try:
    check('replacement Captain available on the platform',st==200 and set_window(other,replacement_window['revision'],60)[0]==200)
    check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
    check('synthetic funding for platform delivery',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+   # The platform order is now subject to the synthetic-preview agreement.
+   # Grant the synthetic approver and use the real policy API; never bypass claim.
+   sql("INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (5)")
+   pay_policy={'requestId':'b3400000-0000-4000-8000-000000000023','currency':'YER','amountMinor':50}
+   policy_status,policy=call(url,'/operator/captain-pay-policies','POST',pay_policy,token(op[1]))
+   check('synthetic operator approves platform Captain pay before claim',policy_status==200 and policy['currency']=='YER' and policy['amountMinor']==50)
    funded=get('/wallet',a[1])[1][0]['balanceMinor']
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name'],None,None,other[2:]]),text=True,timeout=125,check=True)
    status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
    check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
    received=receipt['order']
+   check('platform delivery records one Captain earning for the final assignment',
+     sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={received['id']}")=='1')
    check('platform journey records exactly one reoffer and two claims',sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='reoffer'")=='1' and sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='claim'")=='2' and get('/orders/deliveries?includeDeliverySource=true',other[1])==(200,[]))
    check('platform handoff has one hold, one consumption and no remaining task',received['deliverySource']=='bthwani' and received['deliveryStatus']=='delivered' and received['paymentStatus']=='held' and get('/wallet',a[1])[1][0]['balanceMinor']==funded-150 and get('/orders/deliveries?includeDeliverySource=true',captain[1])==(200,[]) and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={received['id']} AND kind='consume'")=='1')
    stage='Store delivery source configuration and enforcement'

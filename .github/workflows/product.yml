@@ -216,6 +216,7 @@ jobs:
           # Include even unexecuted tracked sources, not only observed files.
           "$py" -B -m coverage xml -o coverage/python.xml $(git ls-files 'infra/dev/*.py' 'tools/*.py')
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
+          python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_runtime_binaries.py
           python3 -B infra/dev/sql_sources.py backend
           go test -count=1 -race -covermode=atomic -coverprofile=coverage/gateway.out infra/dev/gateway/main.go infra/dev/gateway/main_test.go
       - name: Validate contract and test API
@@ -319,12 +320,15 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
             pnpm exec biome lint --changed --since="${{ needs.scope.outputs.pr_base }}" --no-errors-on-unmatched
           fi
-      - name: Build API and migration executor for disposable runtime
+      - name: Build disposable runtime executables once
         if: needs.scope.outputs.run_runtime == 'true'
         run: |
-          mkdir -p coverage
+          mkdir -p coverage runtime-bin
           (cd backend && go mod download && go mod verify &&
-            go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
+            go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api &&
+            CGO_ENABLED=0 GOOS=linux go build -mod=readonly -o ../runtime-bin/synthetic-payment-provider ./cmd/synthetic-payment-provider)
+          CGO_ENABLED=0 GOOS=linux go build -o runtime-bin/mail-sink infra/dev/identity/mail-sink.go
+          go build -o runtime-bin/recovery-gateway infra/dev/gateway/main.go
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
       - name: Run focused TypeScript checks without Web exports
@@ -360,6 +364,7 @@ jobs:
           path: |
             backend/bthwani-api
             tools/locked-migrate/locked-migrate
+            runtime-bin/
             apps/customer/dist
             apps/merchant/dist
             apps/captain/dist
@@ -413,7 +418,8 @@ jobs:
           # Keep the public-image pulls independent of inherited registry login state.
           install -d -m 700 "$DOCKER_CONFIG"
           printf '{}\n' > "$DOCKER_CONFIG/config.json"
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
+          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
@@ -488,7 +494,8 @@ jobs:
         run: |
           install -d -m 700 "$DOCKER_CONFIG"
           printf '{}\n' > "$DOCKER_CONFIG/config.json"
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
+          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
@@ -618,7 +625,7 @@ jobs:
               test -s coverage/browser.lcov
             fi
           fi
-          rm -rf coverage-go-runtime backend/bthwani-api tools/locked-migrate/locked-migrate apps/*/dist
+          rm -rf coverage-go-runtime backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin apps/*/dist
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Cache Sonar analyzer downloads
