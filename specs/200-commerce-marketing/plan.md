@@ -5,3 +5,7 @@ Promotions owns campaign records and scheduling, Store authorization and platfor
 Retain the selected coupon through an unconfirmed create and reconcile it
 with the authorized campaign list on the next successful read. The database
 permits one campaign per coupon. Do not automatically repeat the write.
+
+Use the existing Operator list readback after uncertain featuring writes.
+Keep read failures visible and distinguish an observed state from confirmation
+of the original write.

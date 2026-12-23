@@ -87,6 +87,30 @@ const assert=require('node:assert/strict');
   const operator=await login('operator');
   await openOperatorSection(operator,'حملات المنصة');
   const row=operator.getByRole('row').filter({has:operator.getByText(title,{exact:true})});
+  let featureWrites=0,featureCommitted=false,featureReadFailed=false;
+  const featureRoute=url=>/\/operator\/marketing\/campaigns(?:\/\d+\/feature)?$/.test(url.pathname);
+  await operator.route(featureRoute,async route=>{
+   if(route.request().method()==='POST'){
+    featureWrites++;
+    const response=await route.fetch();assert.equal(response.status(),200);
+    featureCommitted=true;await route.abort('failed');return;
+   }
+   if(featureCommitted&&!featureReadFailed){featureReadFailed=true;await route.fulfill({status:503});return}
+   await route.continue();
+  });
+  await row.getByRole('button',{name:'تمييز الحملة',exact:true}).click();
+  await operator.getByText('تأكيد',{exact:true}).click();
+  await operator.getByText(/تعذرت قراءة البيانات أو تأكيد التغيير/).waitFor();
+  assert.equal(await row.count(),0);
+  await operator.getByRole('button',{name:'تحديث حملات المنصة',exact:true}).click();
+  await row.getByText('مميزة',{exact:true}).waitFor();
+  assert.equal(featureWrites,1);
+  await row.getByRole('button',{name:'إزالة التمييز',exact:true}).click();
+  await operator.getByText('تأكيد',{exact:true}).click();
+  await operator.getByText('الحالة المطلوبة ظاهرة في القائمة المحدثة. لم نرسل تغييرًا آخر.').waitFor();
+  await row.getByText('بإذن التاجر',{exact:true}).waitFor();
+  assert.equal(featureWrites,2);
+  await operator.unroute(featureRoute);
   await row.getByRole('button',{name:'تمييز الحملة',exact:true}).click();
   await operator.getByText('تأكيد',{exact:true}).click();
   await row.getByText('مميزة',{exact:true}).waitFor();

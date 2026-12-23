@@ -6,3 +6,7 @@ If creation cannot be confirmed, the Merchant can reload the campaign
 and coupon lists. An existing campaign for the selected coupon is shown
 for review without another creation request. Failed readback keeps creation
 unavailable until the lists can be loaded.
+
+After an unconfirmed Operator featuring change, a successful reload displays
+the current campaign state. A failed reload offers retry and keeps actions
+unavailable. Authorization failures follow the existing session handling.
