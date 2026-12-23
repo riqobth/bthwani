@@ -10,7 +10,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
+BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -873,6 +873,27 @@ try:
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='store-staff-scope':
+    stage='Merchant Store staff scope'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('store-staff-scope requires BTHWANI_BROWSER=1')
+    stores=[]
+    for index,name in enumerate(('متجر أول','متجر ثان'),1):
+     st,draft=call(url,'/stores','POST',{'requestId':f'b0000000-0000-4000-8000-00000000000{index}','name':name},token(a[1]))
+     assert st==200
+     sid=draft['id'];stores.append(sid)
+     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/operator/store-submissions/{sid}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
+     assert call(url,f'/stores/{sid}/staff','POST',{'personId':index+1,'role':'orders'},token(a[1]))[0] in (200,201)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-store-access/staff-scope-browser.cjs'],
+     input=json.dumps([url,a[2:],stores]),text=True,timeout=100,check=True)
+    check('delayed Store staff responses and denied refresh are isolated in Merchant Web',True)
+    sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={stores[1]}')
+    check('revoked owner cannot read or change Store staff',
+     get(f'/stores/{stores[1]}/staff',a[1])[0]==404 and
+     call(url,f'/stores/{stores[1]}/staff','POST',{'personId':2,'role':'orders'},token(a[1]))[0]==404 and
+     get(f'/stores/{stores[0]}/staff',a[1])[0]==200)
+    return
    if mode=='account-recovery':
     stage='account recovery browser'
     if os.environ.get('BTHWANI_BROWSER')!='1':
