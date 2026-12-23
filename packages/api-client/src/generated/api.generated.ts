@@ -5562,6 +5562,12 @@ export interface components {
             quantity: number;
             /** Format: int64 */
             lineTotalMinor: number;
+            packMeasurement?: {
+                /** @enum {string} */
+                kind: "mass" | "volume" | "length";
+                /** Format: int64 */
+                baseAmount: number;
+            };
         };
         Order: {
             /** Format: int64 */

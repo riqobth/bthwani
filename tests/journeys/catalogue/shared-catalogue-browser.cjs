@@ -182,6 +182,26 @@ async function main(){
   await customer.getByLabel('كلمة المرور').fill(buyer[1]);
   await customer.getByRole('button',{name:'دخول',exact:true}).click();
   await customer.getByText('تسجيل الخروج',{exact:true}).waitFor();
+  const offer=before.find(x=>x.id===itemId);
+  const orderResponse=await customer.request.post(url+'/orders',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},
+   data:{requestId:require('node:crypto').randomUUID(),storeId,items:[{itemId,quantity:2,
+    expected:{title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency}}]}});
+  assert.equal(orderResponse.status(),200);
+  const order=await orderResponse.json();
+  assert.deepEqual(order.items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const legacyOrder=await request(customer,'/orders/'+order.id);
+  assert.equal(legacyOrder.items[0].packMeasurement,undefined);
+  await customer.goto(url+'/?order='+order.id);
+  await customer.getByTestId('customer-order-receipt').getByText(/إجمالي القياس 500 غ/).waitFor();
+  const merchantOrder=await m.request.get(url+'/stores/'+storeId+'/orders/'+order.id,{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'}});
+  assert.equal(merchantOrder.status(),200);
+  assert.deepEqual((await merchantOrder.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const operatorItems=await op.request.get(url+'/operator/orders/'+order.id+'/items',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'}});
+  assert.equal(operatorItems.status(),200);
+  assert.deepEqual((await operatorItems.json()).items[0].packMeasurement,{kind:'mass',baseAmount:250});
+  const cancelled=await customer.request.post(url+'/orders/'+order.id+'/cancel',{headers:{Origin:url,'X-BTHWANI-Pack-Measurement':'v1'},data:{revision:order.revision}});
+  assert.equal(cancelled.status(),200);
+  console.log('PASS typed pack snapshot is read by Customer, Merchant and Operator with legacy compatibility');
   await customer.goto(url+'/store/'+storeId);
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();
   await customer.getByText('أُضيفت مكونات الحزمة للسلة.',{exact:true}).waitFor();

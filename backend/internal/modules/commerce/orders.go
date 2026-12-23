@@ -42,9 +42,9 @@ func customerPaymentStatus(status string, capabilities paymentCapabilities) http
 	return httpapi.OrderPaymentStatus(status)
 }
 
-func writeCustomerOrderJSON(w http.ResponseWriter, value any) {
+func writeCustomerOrderJSON(w http.ResponseWriter, value any, requests ...*http.Request) {
 	w.Header().Add("Vary", "X-BTHWANI-Order-Payment")
-	httpapi.WriteJSON(w, 200, value)
+	writePackOrderJSON(w, value, requests...)
 }
 
 func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8, includeReview, includeReturns bool, capabilities paymentCapabilities) ([]httpapi.Order, error) {
@@ -158,7 +158,7 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	writeCustomerOrderJSON(w, out)
+	writeCustomerOrderJSON(w, out, r)
 }
 
 // Compare the reserved snapshot before commit, including on idempotent replay.
@@ -186,7 +186,7 @@ func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 503)
 		return
 	}
-	writeCustomerOrderJSON(w, order)
+	writeCustomerOrderJSON(w, order, r)
 }
 
 // GetCustomerOrderRequest is a read-only reconciliation of a prior checkout.
@@ -221,7 +221,7 @@ func (a Commerce) GetCustomerOrderRequest(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 503)
 		return
 	}
-	writeCustomerOrderJSON(w, httpapi.CheckoutReceipt{RequestId: requestId, Order: order})
+	writeCustomerOrderJSON(w, httpapi.CheckoutReceipt{RequestId: requestId, Order: order}, r)
 }
 
 func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListStoreOrdersParams) {
@@ -252,5 +252,5 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, out)
+	writePackOrderJSON(w, out, r)
 }

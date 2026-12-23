@@ -183,7 +183,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order)
+		writeCustomerOrderJSON(w, order, r)
 	}
 }
 
@@ -224,7 +224,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		writeCustomerOrderJSON(w, order)
+		writeCustomerOrderJSON(w, order, r)
 	}
 }
 
@@ -267,6 +267,6 @@ func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, i
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, order)
+		writePackOrderJSON(w, order, r)
 	}
 }

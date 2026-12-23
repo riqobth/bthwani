@@ -26,12 +26,15 @@ validReturnCondition,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
-import {record} from "../validation/primitives";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
 export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "../validation/operator-order-monitor";
 export function ordersOperations(context: ClientContext) {
-  const { api, headers, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
+  const { api, headers: sessionHeaders, contexts, writeHeaders: sessionWriteHeaders, customerOrderHeaders: sessionCustomerHeaders, bounded } = context;
+  const packHeader={"X-BTHWANI-Pack-Measurement":"v1"};
+  const headers=(s:Session)=>({...sessionHeaders(s),...packHeader});
+  const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
+  const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
   return {
     operatorOrderItems:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);

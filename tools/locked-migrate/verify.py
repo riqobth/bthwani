@@ -2316,6 +2316,15 @@ try:
         if measured.returncode: print("Measured price fixture:",measured.stderr[-2500:],flush=True)
         check("Measured prices reject fractional minor units, invalid inputs and overflow",measured.returncode==0)
 
+        result=finish(start(migrations,255))
+        if result[0]: print("Order pack snapshot migration diagnostic:",result[2][-2500:],flush=True)
+        check("v255 captures typed measurements without backfilling history",result[0]==0 and version()=="255")
+        with (SOURCE.parent/"tests/order_pack_measurement_snapshots.sql").open() as fixture:
+            snapshots=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                             stdin=fixture,capture_output=True,text=True,timeout=30)
+        if snapshots.returncode: print("Order pack snapshot fixture:",snapshots.stderr[-2500:],flush=True)
+        check("Order pack snapshots preserve scope, stock and legacy identity",snapshots.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

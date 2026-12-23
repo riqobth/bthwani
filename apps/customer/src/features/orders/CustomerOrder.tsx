@@ -1,3 +1,4 @@
+import {orderPackLabel} from '@bthwani/experience';
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
@@ -23,7 +24,7 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}
+  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
    {showPrices?` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
   {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
@@ -51,13 +52,13 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
     setConfirm(undefined);
     if(confirm==='pay')commit(async(api,s)=>{
      await api.pay(s,order,uuid.v4());
-     return 'راجع حالة الدفع المحدّثة للطلب رقم '+id;
+     return `راجع حالة الدفع المحدّثة للطلب رقم ${id}`;
     },'تعذّر حجز المبلغ. تحقّق من الرصيد وحالة الطلب.');
     else commit(async(api,s)=>{
      await api.cancel(s,order);
-     return 'تم إلغاء الطلب رقم '+id;
+     return `تم إلغاء الطلب رقم ${id}`;
     },'تغيّرت حالة الطلب. راجع التفاصيل.');
-   }}>{confirm==='pay'?'تأكيد حجز '+formatMoney(order.totalMinor,order.currency):'تأكيد الإلغاء'}</Button>
+   }}>{confirm==='pay'?`تأكيد حجز ${formatMoney(order.totalMinor,order.currency)}`:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
   {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}

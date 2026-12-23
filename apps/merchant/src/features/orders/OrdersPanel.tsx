@@ -1,3 +1,4 @@
+import {orderPackLabel} from '@bthwani/experience';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {InspectedRefundReadback} from './InspectedRefundReadback';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
@@ -127,7 +128,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
       <InspectedRefundReadback client={client} session={session} order={order}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
-        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
+        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
        </Body>
       ))}
       {['pending','accepted','ready'].includes(order.status)?

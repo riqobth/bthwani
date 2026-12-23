@@ -5,16 +5,21 @@ import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './prim
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 export function parseOrderLineItem(value:unknown):OrderLineItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6+Number(Object.hasOwn(value,'packMeasurement'))||
   !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
+ const measurement=value.packMeasurement;
+ if(measurement!==undefined&&(!record(measurement)||Object.keys(measurement).length!==2||
+  typeof measurement.kind!=='string'||!['mass','volume','length'].includes(measurement.kind)||
+  !Number.isSafeInteger(measurement.baseAmount)||Number(measurement.baseAmount)<1))throw new ServiceError(503);
  return {
   itemId:value.itemId,
   title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),
   unitPriceMinor:value.unitPriceMinor,
   quantity:value.quantity,
-  lineTotalMinor:value.lineTotalMinor
+  lineTotalMinor:value.lineTotalMinor,
+  ...(measurement!==undefined?{packMeasurement:measurement as NonNullable<OrderLineItem['packMeasurement']>}: {})
  };
 }
 export function parseOrderDeliveryDestination(value:unknown):OrderDeliveryDestination{

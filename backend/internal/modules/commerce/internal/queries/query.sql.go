@@ -229,9 +229,9 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 const operatorOrderItems = `-- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
-  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
-  ORDER BY i.item_id)
- FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor) ||
+  CASE WHEN i.pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',i.pack_measurement) END ORDER BY i.item_id)
+ FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor, pack_measurement FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
 ),'[]'::jsonb)::jsonb AS items
 FROM commerce.operator_order_monitor o WHERE o.id=$1::bigint
 `
@@ -362,7 +362,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -540,7 +540,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
