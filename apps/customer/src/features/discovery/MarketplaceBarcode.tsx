@@ -1,6 +1,7 @@
 import {canonicalGtin,formatMoney,parseIntegerInput,parseMoneyInput,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
 import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useState} from 'react';
+import {lowestBarcodePrices} from './barcode-comparison';
 
 export function MarketplaceBarcode({api,stores,onOpen,busy}:{
  api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;busy:boolean
@@ -28,6 +29,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
   return ()=>{active=false};
  },[api,search,retry]);
  const rows=result?.key===key?result.offers:null;
+ const lowest=lowestBarcodePrices(rows??[],requested);
  return <Stack gap="sm" padding="md" radius="card" background="surface">
   <ItemTitle>البحث بالباركود في السوق</ItemTitle>
   <Body color="muted">قارن عروض الباركود نفسه في المتاجر المشاركة. راجع وحدة البيع والتوصيل قبل الشراء.</Body>
@@ -46,6 +48,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
    <Field aria-label="الكمية للمقارنة" keyboardType="numeric" value={quantity} onChangeText={setQuantity}/>
    {requested===null?<Body color="warning">أدخل كمية من 1 إلى 10000.</Body>:null}
    <Body color="muted">قارن تكلفة الكمية قبل رسوم التوصيل والخصومات. راجع التوفر والسعر عند فتح المتجر.</Body>
+   {lowest.size>0?<Body color="muted">تُقارن أقل الأسعار في هذه الصفحة للعملة ووحدة البيع نفسيهما، مع توفر الكمية.</Body>:null}
    <Body>ميزانية اختيارية بعملة واحدة</Body>
    <Stack flexDirection="row" flexWrap="wrap" gap="xs">
     {[...new Set([...rows.map(row=>row.currency),...(currency?[currency]:[])])].map(code=>
@@ -60,6 +63,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
   {rows?.map(offer=><Stack key={offer.id} gap="xs">
    <Body emphasis="strong">{offer.title}</Body>
    <Body>{stores.find(store=>store.id===offer.storeId)?.name??'متجر '+offer.storeId} · {offer.unit} · {formatMoney(offer.priceMinor,offer.currency)}</Body>
+   {lowest.has(offer.id)?<Body color="success">أقل سعر في هذه الصفحة للوحدة والعملة نفسيهما</Body>:null}
    {requested!==null&&requested<=offer.stockQty?<>
     <Body>تكلفة الكمية · {formatMoney(BigInt(offer.priceMinor)*BigInt(requested),offer.currency)}</Body>
     {currency===offer.currency&&budgetMinor!==null?<Body color="muted">

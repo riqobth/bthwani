@@ -42,6 +42,7 @@
     "apps/customer/src/features/checkout/basket-review.test.cjs",
     "apps/customer/src/features/checkout/basket-review-flow.test.cjs",
     "apps/customer/src/features/discovery/store-search.test.cjs",
+    "apps/customer/src/features/discovery/barcode-comparison.test.cjs",
     "apps/customer/src/features/discovery/offer-search.test.cjs",
     "apps/merchant/src/features/stores/store-search.test.cjs",
     "apps/merchant/src/features/dashboard/store-intake-status.test.cjs",

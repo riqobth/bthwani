@@ -28,19 +28,29 @@ async function run(){
   await search.click();
   await page.getByText('تعذر البحث عن العروض.',{exact:true}).waitFor();
   await page.unroute('**/public/marketplace-items?**');
+  // Add a second comparable page result for the presentation check only.
+  await page.route('**/public/marketplace-items?**',async route=>{
+   const response=await route.fetch(),offers=await response.json();
+   assert.equal(offers.length,1);
+   const first=offers[0];
+   await route.fulfill({response,json:[first,{...first,id:first.id+1000000,storeId:first.storeId+1000000,priceMinor:first.priceMinor+1}]});
+  },{times:1});
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
   const open=page.getByRole('button',{name:'فتح المتجر',exact:true}).first();
   await open.waitFor();
   const quantity=page.getByLabel('الكمية للمقارنة',{exact:true});
   await quantity.fill('٢');
+  await page.getByText('أقل سعر في هذه الصفحة للوحدة والعملة نفسيهما',{exact:true}).waitFor();
+  assert.equal(await page.getByText('أقل سعر في هذه الصفحة للوحدة والعملة نفسيهما',{exact:true}).count(),1);
   await page.getByRole('button',{name:'YER',exact:true}).click();
   const budget=page.getByLabel('ميزانية مقارنة الباركود',{exact:true});
   await budget.fill('4');
-  await page.getByText('تتجاوز الميزانية',{exact:true}).waitFor();
+  await page.getByText('تتجاوز الميزانية',{exact:true}).first().waitFor();
   await budget.fill('5');
-  await page.getByText('ضمن الميزانية',{exact:true}).waitFor();
+  await page.getByText('ضمن الميزانية',{exact:true}).first().waitFor();
   await quantity.fill('11');
-  await page.getByText('الكمية المطلوبة تتجاوز المتاح المعلن.',{exact:true}).waitFor();
+  await page.getByText('الكمية المطلوبة تتجاوز المتاح المعلن.',{exact:true}).first().waitFor();
+  assert.equal(await page.getByText('أقل سعر في هذه الصفحة للوحدة والعملة نفسيهما',{exact:true}).count(),0);
   assert.equal(await page.getByText('ضمن الميزانية',{exact:true}).count(),0);
   await quantity.fill('2');
   await open.click();

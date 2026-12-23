@@ -100,6 +100,11 @@ Opening an offer carries the compared quantity to the Store. The Customer
 explicitly adds it to the existing cart, subject to current stock, cart limits
 and unchanged offer terms. Navigation alone never changes the cart.
 
+For each returned page, mark the lowest available price only when at least
+two Stores share the same sale unit and currency. Ties are shown together.
+The comparison excludes delivery and discounts and makes no claim about
+offers on other pages.
+
 ## Merchant current order counts
 
 The Merchant overview shows current pending, accepted and ready counts for
