@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { Platform } from 'react-native';
 import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
+import { parseCoordinatePairInput } from '@bthwani/api-client';
 import { LocationPinFields } from './LocationPinFields';
 import type { LocationPinPickerProps } from './location-pin-types';
 
 type Point = { latitude: number; longitude: number };
 
 function pointFromFields(latitude: string, longitude: string): Point | undefined {
-  if (!latitude.trim() || !longitude.trim()) return undefined;
-  const lat = Number(latitude);
-  const lng = Number(longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined;
-  return { latitude: lat, longitude: lng };
+  const pair = parseCoordinatePairInput(latitude, longitude);
+  if (pair === 'invalid' || pair.lat === null || pair.lng === null) return undefined;
+  return { latitude: pair.lat, longitude: pair.lng };
 }
 
 export function LocationPinPicker(props: LocationPinPickerProps) {
@@ -48,7 +47,7 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
     markers: point ? [{ coordinates: point, title: 'النقطة المختارة' }] : [],
     onMapClick: ({ coordinates }: { coordinates: { latitude?: number; longitude?: number } }) => {
       if (coordinates.latitude == null || coordinates.longitude == null) return;
-      const selected = pointFromFields(String(coordinates.latitude), String(coordinates.longitude));
+      const selected = pointFromFields(coordinates.latitude.toFixed(7), coordinates.longitude.toFixed(7));
       if (selected) setPoint(selected);
     },
   };
