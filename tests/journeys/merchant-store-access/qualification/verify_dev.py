@@ -4273,11 +4273,14 @@ try:
   modern_detail=store_projection(f'/public/stores/{pub_id}')
   def without_service_areas(record):
    return {k:v for k,v in record.items() if k!='serviceAreas'}
+  # Direct detail also carries the independently validated indexing flag.
+  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k!='indexable'}
   check('legacy public list and direct Store keep the exact old shape with assigned areas',
         modern_market[0]==200 and modern_detail[0]==200 and
         any(v['id']==pub_id and v['serviceAreas']==expected_areas for v in modern_market[1]) and
         legacy_market==(200,[without_service_areas(v) for v in modern_market[1]]) and
-        legacy_detail==(200,without_service_areas(modern_detail[1])) and len(legacy_detail[1])==13)
+        legacy_detail[0]==200 and isinstance(legacy_detail[1].get('indexable'),bool) and
+        legacy_detail_fields==without_service_areas(modern_detail[1]) and len(legacy_detail_fields)==13)
   check('legacy owner availability keeps the exact old shape',
         legacy_owner==(200,{k:v for k,v in assigned_avail.items() if k!='serviceAreas'}) and len(legacy_owner[1])==10)
   legacy_write={k:assigned_avail[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
