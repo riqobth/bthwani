@@ -303,7 +303,7 @@ async function verify(){
    ['اسم المستلم','مستلم إرجاع'],['وصف الطرد','طرد إرجاع اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   await buyer.getByRole('button',{name:'إلكترونيات',exact:true}).click();
   await buyer.getByRole('button',{name:'متوسط',exact:true}).click();
-  await buyer.getByLabel('الوزن بالكيلوجرام (اختياري)',{exact:true}).fill('٢٫٥٠١'.replace('٫','.'));
+  await buyer.getByLabel('الوزن بالكيلوجرام (اختياري)',{exact:true}).fill('٢٫٥٠١');
   await buyer.getByRole('button',{name:'قابل للكسر',exact:true}).click();
   const retCreated=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();

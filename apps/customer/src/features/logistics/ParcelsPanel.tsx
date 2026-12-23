@@ -5,6 +5,7 @@ import {
   formatMoney,
   parcelQuoteExpired,
   formatParcelWeight,
+  parseParcelWeightInput,
   parcelQuoteTimeLabel,
   parseHandoffProofInput,
   type ActiveServiceArea,
@@ -85,20 +86,6 @@ const sizeClassLabels: Record<ParcelSizeClass, string> = {
   large: 'كبير',
   oversized: 'كبير جدًا',
 };
-
-function parseWeightGramsInput(raw: string): number | null | 'invalid' {
-  const normalized = raw
-    .trim()
-    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
-    .replace(/[،,]/g, '.');
-  if (!normalized) return null;
-  if (!/^\d+(?:\.\d{1,3})?$/.test(normalized)) return 'invalid';
-  const kg = Number(normalized);
-  const grams = Math.round(kg * 1000);
-  if (!Number.isFinite(grams) || grams < 1 || grams > 500000) return 'invalid';
-  return grams;
-}
-
 
 function parseCoordinatePairInput(
   rawLat: string,
@@ -308,7 +295,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
       return;
     }
-    const parsedWeight = parseWeightGramsInput(weightKg);
+    const parsedWeight = parseParcelWeightInput(weightKg);
     if (!pending && parsedWeight === 'invalid') {
       setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
       return;
