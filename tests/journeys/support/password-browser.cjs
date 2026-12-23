@@ -232,6 +232,54 @@ const assert=require('node:assert/strict');
    assert.equal(await page.getByText('إنهاء هذه الجلسة',{exact:true}).count(),0);
    assert.equal((await who(other.session_token)).status,401);
    assert.equal((await page.request.get(url+'/sessions/whoami')).status(),200);
+   if(app==='customer'){
+    // A response authorized for the old account must not appear after
+    // another person signs in on the same browser.
+    await otherLogin();
+    let release,started,finished;
+    const intercepted=new Promise(resolve=>{started=resolve});
+    const hold=new Promise(resolve=>{release=resolve});
+    const settled=new Promise(resolve=>{finished=resolve});
+    const sessionsRoute='**/me/sessions?*';
+    const delay=async route=>{
+     const response=await route.fetch();
+     assert.equal(response.status(),200);
+     started();
+     await hold;
+     try{await route.fulfill({response})}catch{/* Logout may cancel the request. */}
+     finally{finished()}
+    };
+    await page.route(sessionsRoute,delay,{times:1});
+    let newStarted,newRelease;
+    const newIntercepted=new Promise(resolve=>{newStarted=resolve});
+    const newHold=new Promise(resolve=>{newRelease=resolve});
+    const delayNew=async route=>{
+     const response=await route.fetch();
+     assert.equal(response.status(),200);
+     newStarted();
+     await newHold;
+     await route.fulfill({response});
+    };
+    try{
+     await page.getByText('تحديث الجلسات',{exact:true}).click();
+     await intercepted;
+     await logout();
+     await page.getByLabel('البريد الإلكتروني').fill(merchant[0]);
+     await page.getByLabel('كلمة المرور',{exact:true}).fill(merchant[1]);
+     await page.getByText('دخول',{exact:true}).click();
+     await openSecurity();
+     await page.route(sessionsRoute,delayNew,{times:1});
+     await page.getByText('عرض الجلسات الأخرى',{exact:true}).click();
+     await newIntercepted;
+     release();
+     await settled;
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     assert.equal(await page.getByText('إنهاء هذه الجلسة',{exact:true}).count(),0);
+     assert.equal(await page.getByText('تم إنهاء الجلسات الأخرى. بقيت هذه الجلسة مفتوحة.',{exact:true}).count(),0);
+     newRelease();
+     await page.getByText('جارٍ تحميل الجلسات.',{exact:true}).waitFor({state:'hidden'});
+    }finally{release();newRelease();await page.unroute(sessionsRoute,delay);await page.unroute(sessionsRoute,delayNew)}
+   }
    await coverage.finish(page);
    await page.close();
    console.log('PASS browser password change and reauthentication',app);
