@@ -68,6 +68,7 @@ const assert=require('node:assert/strict');
   if(fixture){await serveFixtureRole(customer,origin('customer'),'customer');await coverage.start(customer,'customer',origin('customer'));}
   await customer.goto(origin('customer'));
   await customer.getByText(title,{exact:true}).waitFor();
+  await customer.getByTestId('marketing-campaign-'+campaign.id).getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
   await customer.getByTestId('marketing-campaign-'+campaign.id).getByRole('button',{name:'زيارة المتجر'}).click();
   await customer.getByText(title,{exact:true}).waitFor();
   await openOperatorSection(operator,'نتائج التسويق');

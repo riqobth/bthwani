@@ -183,6 +183,35 @@ func (q *Queries) OperatorListCoupons(ctx context.Context) ([]byte, error) {
 	return coupons, err
 }
 
+const publicCampaignDetail = `-- name: PublicCampaignDetail :one
+SELECT promotions.public_campaign_detail($1::bigint,$2::bigint,
+ $3::boolean)::jsonb AS result
+`
+
+type PublicCampaignDetailParams struct {
+	StoreID    int64
+	CampaignID int64
+	Market     bool
+}
+
+func (q *Queries) PublicCampaignDetail(ctx context.Context, arg PublicCampaignDetailParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCampaignDetail, arg.StoreID, arg.CampaignID, arg.Market)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicCampaignPage = `-- name: PublicCampaignPage :one
+SELECT promotions.public_campaign_page($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicCampaignPage(ctx context.Context, beforeID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCampaignPage, beforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicStoreCampaigns = `-- name: PublicStoreCampaigns :one
 SELECT promotions.public_store_campaigns($1::bigint)::jsonb AS result
 `

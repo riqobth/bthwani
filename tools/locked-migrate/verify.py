@@ -2228,6 +2228,8 @@ try:
         check("v244 installs scoped Store area preview",result[0]==0 and version()=="244")
         result=finish(start(migrations,245))
         check("v245 shares branch pickup listing with previews",result[0]==0 and version()=="245")
+        result=finish(start(migrations,246))
+        check("v246 exposes eligible campaign details",result[0]==0 and version()=="246")
         with (SOURCE.parent/"tests/marketplace_consent.sql").open() as fixture:
             consent=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=60)

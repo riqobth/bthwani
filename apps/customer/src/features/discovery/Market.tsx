@@ -1,4 +1,4 @@
-import {useFeaturedCampaigns} from './MarketingCampaigns';
+import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
 import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
@@ -25,8 +25,9 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 
 export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,from}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;from?:string}>();
  const shop=id??legacyShop;
+ const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
@@ -273,6 +274,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
   <ItemTitle>المتاجر المفضلة</ItemTitle>
   {scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>:
@@ -355,7 +357,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
@@ -370,7 +372,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}

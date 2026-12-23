@@ -401,6 +401,9 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("apps/merchant/src/features/promotions/MarketingWorkspace.tsx",
                      "apps/operator/src/features/content/BannersPanel.tsx",
                      "backend/internal/modules/promotions/campaigns.go",
+                     "backend/internal/modules/promotions/public_campaigns.go",
+                     "backend/database/migrations/00246_public_campaign_details.sql",
+                     "apps/customer/src/features/discovery/MarketingCampaigns.tsx",
                      "tests/journeys/marketing/live-browser.cjs"):
             self.assertIn("marketing-campaigns", select([path]))
 

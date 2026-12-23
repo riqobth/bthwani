@@ -1,19 +1,19 @@
 # made by 100x verify mutate
 # command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/fulfillment.test.cjs
-# defect: apps/customer/src/features/stores/store-fulfillment.ts:4 edit: delivery without coverage
+# defect: apps/customer/src/features/stores/store-fulfillment.ts:4 logic: && becomes ||
 # exit: 1
-# digest: b88e8f2d4aa51ca0
-FAIL  store-fulfillment. a planted defect made the check fail at apps/customer/src/features/stores/store-fulfillment.ts:4: edit: delivery without coverage (exit 1)
+# digest: 4f2f18135baaa4d7
+FAIL  store-fulfillment. a planted defect made the check fail at apps/customer/src/features/stores/store-fulfillment.ts:4: logic: && becomes || (exit 1)
 TAP version 13
-# (node:1732416) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (node:1821560) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
-# (node:1732416) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/apps/customer/src/features/stores/store-fulfillment.ts is not specified and it doesn't parse as CommonJS.
+# (node:1821560) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/apps/customer/src/features/stores/store-fulfillment.ts is not specified and it doesn't parse as CommonJS.
 # Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 # To eliminate this warning, add "type": "module" to <project>/apps/customer/package.json.
 # Subtest: fulfillment choices reflect coverage and independent sources
 not ok 1 - fulfillment choices reflect coverage and independent sources
   ---
-  duration_ms: 56.860833
+  duration_ms: 57.089504
   type: 'test'
   location: '<project>/tests/journeys/stores/fulfillment.test.cjs:13:1'
   failureType: 'testCodeFailure'
@@ -59,4 +59,4 @@ not ok 1 - fulfillment choices reflect coverage and independent sources
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 123.33187
+# duration_ms 122.740858

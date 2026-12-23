@@ -73,3 +73,10 @@ SELECT promotions.operator_campaign_results(sqlc.arg(subject)::uuid,sqlc.arg(day
 
 -- name: PublicStoreCampaigns :one
 SELECT promotions.public_store_campaigns(sqlc.arg(store_id)::bigint)::jsonb AS result;
+
+-- name: PublicCampaignPage :one
+SELECT promotions.public_campaign_page(sqlc.arg(before_id)::bigint)::jsonb AS result;
+
+-- name: PublicCampaignDetail :one
+SELECT promotions.public_campaign_detail(sqlc.arg(store_id)::bigint,sqlc.arg(campaign_id)::bigint,
+ sqlc.arg(market)::boolean)::jsonb AS result;

@@ -939,6 +939,14 @@ try:
     check('one Store offer is created',status==200)
     area_city=int(sql(f"SELECT geography.create_city('{c[0]}'::uuid,'YE','مدينة معاينة التغطية')"))
     preview_area=int(sql(f"SELECT geography.create_service_area('{c[0]}'::uuid,{area_city},'منطقة معاينة التغطية')"))
+    coupon_id=int(sql(f"SELECT (promotions.create_store_coupon('{a[0]}'::uuid,{f_store_id},'VISIBILITY10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')::bigint"))
+    campaign_id=int(sql(f"SELECT (promotions.create_campaign('{a[0]}'::uuid,{f_store_id},{coupon_id},'حملة المتجر',now()-interval '1 day',now()+interval '1 day',true)->>'id')::bigint"))
+    sql(f"SELECT promotions.feature_campaign('{c[0]}'::uuid,{campaign_id},1,true)")
+    campaign_path=f'/public/stores/{f_store_id}/marketing/campaigns/{campaign_id}'
+    check('public campaign page and detail expose eligible terms',
+     any(v['id']==campaign_id for v in get('/public/marketing/campaigns/page')[1]['items']) and
+     get(campaign_path+'?marketplace=true')[1]['discountValue']==1000)
+    check('campaign detail rejects invalid context',get(campaign_path+'?marketplace=invalid')[0]==400)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sql(f"SELECT content.operator_create_banner('لافتة المتجر التجريبية','','زيارة','store:{f_store_id}','accent','published',1)")
      st,second=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','name':'متجر مراجعة السوق'},token(a[1]))
@@ -948,7 +956,7 @@ try:
      assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert get(f'/public/stores/{second_id}')[0]==404
      sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
-      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area]),text=True,timeout=120,check=True)
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area,campaign_id]),text=True,timeout=150,check=True)
      check('Merchant visibility and Customer direct access browsers',True)
     stage='shared Store purchase across visibility changes'
     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
@@ -962,6 +970,10 @@ try:
     def visibility(allowed):
      current=get(endpoint,a[1])[1]
      return call(url,endpoint,'PUT',{'allowed':allowed,'revision':current['revision']},token(a[1]))
+    assert visibility(False)[0]==200
+    check('campaign withdrawal preserves direct details and removes marketplace details',
+     get(campaign_path+'?marketplace=true')[0]==404 and
+     get(campaign_path+'?marketplace=false')[1]['code']=='VISIBILITY10')
     assert visibility(True)[0]==200
     availability_path=f'/stores/{f_store_id}/availability'
     before_preview=get(availability_path,a[1])

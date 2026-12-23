@@ -6,7 +6,7 @@ const {openOperatorSection}=require('../../_shared/operator-navigation.cjs');
 const {openMerchantSettings}=require('../../_shared/merchant-navigation.cjs');
 const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
 (async()=>{
- const [url,merchantLogin,id,name,operatorLogin,secondId,customerLogin,itemId,areaId]=JSON.parse(fs.readFileSync(0,'utf8'));
+ const [url,merchantLogin,id,name,operatorLogin,secondId,customerLogin,itemId,areaId,campaignId]=JSON.parse(fs.readFileSync(0,'utf8'));
  const browser=await launchBrowser(),coverage=new BrowserCoverage();
  try{
   const merchant=await browser.newPage({viewport:{width:1100,height:850}});
@@ -150,6 +150,15 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
     storeDeliveryEnabled:original.storeDeliveryEnabled,platformDeliveryEnabled:original.platformDeliveryEnabled}});
    assert.equal(restored.status(),200);
   }
+  await customer.goto(url+'/');
+  await customer.getByRole('button',{name:'جميع العروض المروّجة',exact:true}).click();
+  const campaign=customer.getByTestId('marketing-campaign-'+campaignId);
+  await campaign.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
+  await campaign.getByText('رمز الكوبون VISIBILITY10',{exact:true}).waitFor();
+  await campaign.getByText('خصم 10٪',{exact:true}).waitFor();
+  await campaign.getByRole('button',{name:'زيارة المتجر',exact:true}).click();
+  await customer.getByRole('button',{name:'العودة إلى العروض',exact:true}).click();
+  await campaign.getByRole('button',{name:'تفاصيل العرض',exact:true}).waitFor();
   console.log('PASS Merchant visibility switch, direct Customer readback and Operator publication');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

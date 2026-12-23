@@ -14,7 +14,7 @@ DECLARE
  op uuid:='89910000-0000-4000-8000-000000000001';
  owner uuid:='89920000-0000-4000-8000-000000000001';
  other uuid:='89930000-0000-4000-8000-000000000001';
- city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint; item bigint; variant bigint; preview jsonb;
+ city bigint; area bigint; store bigint; banner bigint; general bigint; coupon bigint; campaign bigint; expired_coupon bigint; expired_campaign bigint; item bigint; variant bigint; preview jsonb;
 BEGIN
  ASSERT NOT has_table_privilege('scope_runtime','merchants.store_drafts','SELECT,INSERT,UPDATE,DELETE');
  city:=geography.create_city(op,'YE','مدينة الموافقة');
@@ -37,6 +37,11 @@ BEGIN
  campaign:=(promotions.create_campaign(owner,store,coupon,'حملة',now()-interval '1 day',now()+interval '1 day',true)->>'id')::bigint;
  PERFORM promotions.feature_campaign(op,campaign,1,true);
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(promotions.featured_campaigns()) c WHERE (c->>'id')::bigint=campaign);
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(promotions.public_campaign_page(0)) c WHERE (c->>'id')::bigint=campaign);
+ preview:=promotions.public_campaign_detail(store,campaign,true);
+ ASSERT preview->>'code'='VISIBILITY10' AND preview->>'discountType'='percent_bps'
+  AND (preview->>'discountValue')::bigint=1000;
+ ASSERT promotions.public_campaign_detail(store+1,campaign,true) IS NULL;
  ASSERT merchants.save_pickup_branch(owner,store,'89920000-0000-4000-8000-000000000003',0,'فرع','شارع 2',area,true,true)->>'id' = '89920000-0000-4000-8000-000000000003';
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=1;
  ASSERT merchants.set_marketplace_consent(owner,store,2,false)=3;
@@ -46,6 +51,8 @@ BEGIN
  ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=banner);
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(content.list_published_banners()) b WHERE (b->>'id')::bigint=general);
  ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(promotions.featured_campaigns()) c WHERE (c->>'id')::bigint=campaign);
+ ASSERT promotions.public_campaign_detail(store,campaign,true) IS NULL;
+ ASSERT promotions.public_campaign_detail(store,campaign,false)->>'code'='VISIBILITY10';
  ASSERT EXISTS(SELECT FROM jsonb_array_elements(promotions.public_store_campaigns(store)) c WHERE (c->>'id')::bigint=campaign);
  ASSERT (promotions.validate_store_coupon(store,'VISIBILITY10',1000,'YER')->>'valid')::boolean;
  ASSERT EXISTS(SELECT FROM merchants.direct_stores WHERE id=store);
@@ -114,6 +121,16 @@ BEGIN
  ASSERT NOT (preview->>'areaActive')::boolean AND NOT (preview->>'savedListed')::boolean
   AND NOT (preview->>'proposedListed')::boolean;
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=0;
+ expired_coupon:=(promotions.create_store_coupon(owner,store,'EXPIRED10','خصم منتهي','percent_bps',1000,NULL,0,NULL,true,
+  now()-interval '3 days',now()-interval '2 days')->>'id')::bigint;
+ expired_campaign:=(promotions.create_campaign(owner,store,expired_coupon,'حملة منتهية',now()-interval '1 day',now()+interval '1 day',true)->>'id')::bigint;
+ ASSERT promotions.public_campaign_detail(store,expired_campaign,false) IS NULL;
+ PERFORM promotions.set_store_coupon_active(owner,store,coupon,1,false);
+ ASSERT promotions.public_campaign_detail(store,campaign,false) IS NULL;
+ PERFORM promotions.set_store_coupon_active(owner,store,coupon,2,true);
+ ASSERT promotions.public_campaign_detail(store,campaign,false) IS NOT NULL;
+ PERFORM promotions.update_store_campaign(owner,store,campaign,2,false,true);
+ ASSERT promotions.public_campaign_detail(store,campaign,false) IS NULL;
 END;
 $$;
 ROLLBACK;
