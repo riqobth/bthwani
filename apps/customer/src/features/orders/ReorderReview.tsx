@@ -5,7 +5,7 @@ import {formatMoney,type Offer,type Order,type productClient} from '@bthwani/api
 import {orderPackLabel} from '@bthwani/experience';
 import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
-import {mergeReorder,reorderRows} from '../cart/reorder';
+import {mergeReorder,reorderRows,suggestReorderQuantity} from '../cart/reorder';
 import {draftQuantity} from '../cart/cart';
 
 type Props={order:Order;client:ReturnType<typeof productClient>;scope:string;book:CartDraftBook;busy:boolean};
@@ -51,11 +51,11 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
   return ()=>{generation.current++};
  },[load]);
  const rows=reorderRows(snapshot,offers);
- const selected=new Set(complete?rows.filter(r=>r.offer&&r.state!=='unavailable'&&!excluded.has(r.line.itemId)).map(r=>r.line.itemId):[]);
- const quantities=new Map(rows.filter(r=>r.offer).map(r=>[r.line.itemId,
-  entered.get(r.line.itemId)??String(Math.min(r.line.quantity,r.offer!.stockQty,10000))]));
  const ready=book.drafts.owner===scope;
  const cart=ready?book.drafts.stores[snapshot.storeId]??{}:{};
+ const selected=new Set(complete?rows.filter(r=>suggestReorderQuantity(r,cart)>0&&!excluded.has(r.line.itemId)).map(r=>r.line.itemId):[]);
+ const quantities=new Map(rows.filter(r=>r.offer).map(r=>[r.line.itemId,
+  entered.get(r.line.itemId)??String(suggestReorderQuantity(r,cart))]));
  const merged=complete&&ready?mergeReorder(cart,rows,selected,quantities):null;
  function toggle(id:number){setExcluded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});setMessage('')}
  function confirm(){
@@ -87,14 +87,15 @@ function ReorderReview({order,client,scope,book,busy,onClose}:Props&{onClose:()=
     {row.line.packMeasurement?<Body color="muted">{orderPackLabel(row.line.packMeasurement,row.line.quantity)}</Body>:null}
     {row.offer?<Body>الحالي · {row.offer.title} · {row.offer.unit} · {formatMoney(row.offer.priceMinor,row.offer.currency)} · المتاح {row.offer.stockQty}</Body>:null}
     {cart[row.line.itemId]?<Body color="muted">في سلتك الحالية {cart[row.line.itemId]?.raw}</Body>:null}
+    {row.offer&&suggestReorderQuantity(row,cart)===0?<Body color="warning">لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.</Body>:null}
     {row.state==='changed'||row.termsChanged?<Body color="warning">تغيرت تفاصيل الصنف. راجع السعر والوحدة قبل الإضافة.</Body>:null}
     {row.state==='unavailable'?<Body color="warning">الصنف غير متاح حاليًا.</Body>:
      row.state==='quantity'?<Body color="warning">الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.</Body>:null}
     {row.offer&&row.state!=='unavailable'?<>
      <Field label={'كمية الإضافة · '+row.line.title} aria-label={'كمية الإضافة · '+row.line.title}
-      keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy}
+      keyboardType="numeric" value={quantities.get(row.line.itemId)??''} disabled={busy||suggestReorderQuantity(row,cart)===0}
       onChangeText={value=>{setEntered(old=>new Map(old).set(row.line.itemId,value));setMessage('')}}/>
-     <Button compact variant="secondary" selected={selected.has(row.line.itemId)}
+     <Button compact variant="secondary" disabled={busy||suggestReorderQuantity(row,cart)===0} selected={selected.has(row.line.itemId)}
       onPress={()=>toggle(row.line.itemId)}>{selected.has(row.line.itemId)?'إزالة من الإضافة':'اختيار للإضافة'}</Button>
     </>:null}
    </Stack>)}

@@ -2,6 +2,15 @@ import {parseIntegerInput,type Offer,type Order} from '@bthwani/api-client';
 import {draftQuantity,editLine,sameOffer,type Cart} from './cart';
 
 export type ReorderRow={line:Order['items'][number];offer?:Offer;state:'available'|'changed'|'unavailable'|'quantity';termsChanged?:boolean};
+export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
+ const offer=row.offer;
+ if(!offer)return 0;
+ const current=cart[offer.id];
+ if(current&&!sameOffer(current,offer))return 0;
+ const quantity=current?draftQuantity(current):0;
+ if(quantity===null)return 0;
+ return Math.max(0,Math.min(row.line.quantity,Math.min(10000,offer.stockQty)-quantity));
+}
 export function reorderRows(order:Order,offers:Offer[]):ReorderRow[]{
  const byId=new Map(offers.filter(o=>o.storeId===order.storeId).map(o=>[o.id,o]));
  return order.items.map(line=>{

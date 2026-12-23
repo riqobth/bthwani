@@ -38,3 +38,14 @@ read-only review found no blocking issues. The first browser attempts needed
 fresh Web builds and a stable category-dialog locator. Cleanup was verified.
 Postman was assessed and adds no distinct evidence beyond the real browser
 HTTP request, Go boundary tests and PostgreSQL fixture for this lookup.
+
+The suggested addition now subtracts the quantity already in the cart.
+An incompatible or full cart line is excluded from the review selection and
+explained in place. Explicit confirmation still validates the merged cart.
+
+Focused reorder tests, live and fast checks, all Web builds and the real
+Shared Catalogue Chrome journey passed. The browser reopened the review with
+the available stock already in the cart and verified confirmation was disabled.
+The first browser run stopped on a stale Operator bundle. Rebuilding the Web
+targets resolved it. Owned test resources were removed. Native UI remains
+unverified.

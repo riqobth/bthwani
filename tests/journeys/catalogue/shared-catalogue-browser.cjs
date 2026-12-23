@@ -230,6 +230,13 @@ async function main(){
   await quantity.fill('1');
   await confirmReorder.click();
   await customer.getByTestId(/^cart-line-/).first().waitFor();
+  await customer.goto(url+'/?orders=1');
+  await customer.getByRole('button',{name:'الطلبات السابقة',exact:true}).click();
+  await customer.getByTestId('customer-history-order-'+order.id)
+   .getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await customer.getByText('لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.',{exact:true}).waitFor();
+  assert.equal(await customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true}).isDisabled(),true);
+  await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
   const reducedPack=await reduced.json();
   const restored=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
    revision:reducedPack.revision,title:reducedPack.title,unit:reducedPack.unit,priceMinor:reducedPack.priceMinor,

@@ -29,3 +29,13 @@ test('reorder compares historical terms and merges only reviewed current offers'
  assert.equal(mergeReorder(editLine({}, {...pack,id:4,currency:'USD'},'1'),rows,new Set([1])),null);
  assert.deepEqual(reorderRows(order,[{...pack,storeId:8}]).map(r=>r.state),['unavailable','unavailable','unavailable']);
 });
+
+test('suggested reorder quantity accounts for stock already in the cart',()=>{
+ const {suggestReorderQuantity}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/cart/reorder.js'));
+ const row={line:{itemId:1,quantity:6},offer:pack,state:'available'};
+ assert.equal(suggestReorderQuantity(row,{}),6);
+ assert.equal(suggestReorderQuantity(row,editLine({},pack,'5')),3);
+ assert.equal(suggestReorderQuantity(row,editLine({},pack,'8')),0);
+ assert.equal(suggestReorderQuantity(row,editLine({},pack,'invalid')),0);
+ assert.equal(suggestReorderQuantity({...row,offer:undefined},{}),0);
+});
