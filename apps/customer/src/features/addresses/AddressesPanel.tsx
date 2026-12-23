@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
-import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
+import { parseCoordinatePairInput, validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
+import { LocationPinPicker } from './LocationPinPicker';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props = {
@@ -23,6 +24,9 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
  );
  const [recipientName, setRecipientName] = useState('');
  const [address, setAddress] = useState('');
+ const [latitude,setLatitude]=useState('');
+ const [longitude,setLongitude]=useState('');
+ function clearPin(){setLatitude('');setLongitude('');}
  const [isDefault, setIsDefault] = useState(false);
  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
@@ -33,6 +37,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
   setServiceAreaId(serviceAreas.length === 1 ? serviceAreas[0]?.serviceAreaId : undefined);
   setRecipientName('');
   setAddress('');
+  clearPin();
   setIsDefault(addresses.length === 0);
  }
 
@@ -42,6 +47,8 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
   setServiceAreaId(item.serviceAreaId);
   setRecipientName(item.recipientName);
   setAddress(item.address);
+  setLatitude(item.latitude==null?'':String(item.latitude));
+  setLongitude(item.longitude==null?'':String(item.longitude));
   setIsDefault(item.isDefault);
   setConfirmDeleteId(null);
  }
@@ -49,8 +56,9 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
  const trimmedLabel = label.trim();
  const trimmedRecipient = recipientName.trim();
  const trimmedAddress = address.trim();
+ const pin=parseCoordinatePairInput(latitude,longitude);
  const formValid =
-  addressesReady && serviceAreasReady && serviceAreaId !== undefined &&
+  pin!=='invalid' && addressesReady && serviceAreasReady && serviceAreaId !== undefined &&
   serviceAreas.some(a => a.serviceAreaId === serviceAreaId) &&
   trimmedLabel.length > 0 && Array.from(trimmedLabel).length <= 60 && validDraftText(trimmedLabel) &&
   trimmedRecipient.length > 0 && Array.from(trimmedRecipient).length <= 100 && validDraftText(trimmedRecipient) &&
@@ -64,6 +72,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
    recipientName: trimmedRecipient,
    address: trimmedAddress,
    isDefault,
+   latitude:pin.lat,longitude:pin.lng,
   };
   commit(async (client, session) => {
    if (editing) {
@@ -118,7 +127,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
           variant={selected ? 'primary' : 'secondary'}
           disabled={busy}
           onPress={() => {
-           if (serviceAreaId !== undefined && serviceAreaId !== area.serviceAreaId) setAddress('');
+           if (serviceAreaId !== undefined && serviceAreaId !== area.serviceAreaId) {setAddress('');clearPin();}
            setServiceAreaId(area.serviceAreaId);
           }}
          >
@@ -129,9 +138,16 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
       </Row>
      )}
      <Field aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
-     <Field aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
-     {serviceAreaId!==undefined?<AddressLocation key={String(editing?.id ?? 'new')+':'+serviceAreaId} disabled={busy}
-      expectedCity={serviceAreas.find(area=>area.serviceAreaId===serviceAreaId)?.cityName} onApply={setAddress}/>:null}
+     <Field aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={value=>{setAddress(value);clearPin()}} />
+     {serviceAreaId!==undefined?<Stack gap="sm">
+      <AddressLocation key={String(editing?.id ?? 'new')+':'+serviceAreaId} disabled={busy}
+       expectedCity={serviceAreas.find(area=>area.serviceAreaId===serviceAreaId)?.cityName} onApply={value=>{setAddress(value);clearPin()}}/>
+      <LocationPinPicker label="تحديد نقطة التوصيل على الخريطة" locationKey={String(editing?.id ?? 'new')+':'+serviceAreaId}
+       latitudeLabel="خط عرض العنوان" longitudeLabel="خط طول العنوان" disabled={busy}
+       latitude={latitude} longitude={longitude} onSelect={(lat,lon)=>{setLatitude(lat);setLongitude(lon)}}/>
+      {pin==='invalid'?<Body color="warning" role="status">أدخل إحداثيين صالحين معًا.</Body>:null}
+      {latitude||longitude?<Button compact variant="ghost" disabled={busy} onPress={clearPin}>إزالة نقطة التوصيل</Button>:null}
+     </Stack>:null}
      <Button
       compact
       selected={isDefault}

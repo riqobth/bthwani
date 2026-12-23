@@ -2368,6 +2368,11 @@ try:
             bound=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if bound.returncode: print("Location bound fixture:",bound.stderr[-1600:],flush=True)
         check("Location revocation limit fails closed without clearing a successor",bound.returncode==0)
+        with (SOURCE.parent/"tests/customer_address_pins.sql").open() as fixture:
+            pins=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                        stdin=fixture,capture_output=True,text=True,timeout=30)
+        if pins.returncode: print("Address pin fixture:",pins.stderr[-2500:],flush=True)
+        check("Customer address pins preserve ownership, revisions and changed-address safety",pins.returncode==0)
         with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
             performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)

@@ -818,11 +818,16 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    await form.getByLabel('اسم المستلم المحفوظ').fill('علي صالح');
    await form.getByLabel('عنوان التوصيل المحفوظ').fill('شارع مدرم مبنى 1');
+   await form.getByLabel('خط عرض العنوان').fill('١٥٫١٢٣٤٥٦٧');
+   await form.getByLabel('خط طول العنوان').fill('٤٤٫١٢٣٤٥٦٧');
    const create1=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
    await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
    const created1=await create1;
    assert.equal(created1.status(),201);
-   const homeCard=panel.getByTestId('saved-address-'+(await created1.json()).id);
+   const homeAddress=await created1.json();
+   assert.equal(homeAddress.latitude,15.1234567);
+   assert.equal(homeAddress.longitude,44.1234567);
+   const homeCard=panel.getByTestId('saved-address-'+homeAddress.id);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
 
    await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();

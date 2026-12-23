@@ -30,12 +30,39 @@ func TestDecodeCustomerAddressInputs(t *testing.T) {
 	}
 
 	validUpdate := `{"label":"العمل","serviceAreaId":5,"address":"خورمكسر","recipientName":"منى","isDefault":false,"revision":"2"}`
-	upd, rev, ok := decodeUpdateCustomerAddress(strings.NewReader(validUpdate))
+	upd, rev, _, ok := decodeUpdateCustomerAddress(strings.NewReader(validUpdate))
 	if !ok || rev != 2 || upd.Label != "العمل" || upd.Revision != "2" {
 		t.Fatalf("expected valid update decode, got ok=%v rev=%d upd=%+v", ok, rev, upd)
 	}
-	if _, _, ok := decodeUpdateCustomerAddress(strings.NewReader(strings.Replace(validUpdate, `"2"`, `"0"`, 1))); ok {
+	if _, _, _, ok := decodeUpdateCustomerAddress(strings.NewReader(strings.Replace(validUpdate, `"2"`, `"0"`, 1))); ok {
 		t.Fatal("expected update decode failure for revision 0")
+	}
+}
+
+func TestDecodeAddressPin(t *testing.T) {
+	for _, tc := range []struct {
+		fields string
+		valid  bool
+	}{
+		{`{}`, true},
+		{`{"latitude":null,"longitude":null}`, true},
+		{`{"latitude":-90,"longitude":180}`, true},
+		{`{"latitude":15.1234567,"longitude":44}`, true},
+		{`{"latitude":15}`, false},
+		{`{"latitude":null,"longitude":44}`, false},
+		{`{"latitude":91,"longitude":44}`, false},
+		{`{"latitude":15,"longitude":181}`, false},
+		{`{"latitude":"15","longitude":44}`, false},
+	} {
+		fields, ok := httpapi.DecodeObjectFieldsWithOptionalNullable(strings.NewReader(tc.fields), 1024, nil,
+			[]string{"latitude", "longitude"}, []string{"latitude", "longitude"})
+		if !ok {
+			t.Fatal(tc.fields)
+		}
+		_, _, _, valid := decodeAddressPin(fields)
+		if valid != tc.valid {
+			t.Errorf("%s: valid=%v", tc.fields, valid)
+		}
 	}
 }
 

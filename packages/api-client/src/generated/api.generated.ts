@@ -6129,6 +6129,10 @@ export interface components {
             serviceAreaActive: boolean;
             address: string;
             recipientName: string;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
             isDefault: boolean;
             revision: string;
         };
@@ -6138,6 +6142,10 @@ export interface components {
             serviceAreaId: number;
             address: string;
             recipientName: string;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
             isDefault: boolean;
         };
         UpdateCustomerAddressInput: {
@@ -6146,6 +6154,10 @@ export interface components {
             serviceAreaId: number;
             address: string;
             recipientName: string;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
             isDefault: boolean;
             revision: string;
         };
