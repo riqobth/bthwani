@@ -11,6 +11,10 @@ import {draftQuantity} from '../cart/cart';
 type Props={order:Order;client:ReturnType<typeof productClient>;scope:string;book:CartDraftBook;busy:boolean};
 
 export function ReorderButton(props:Props){
+ return <ScopedReorderButton key={props.scope+':'+props.order.id} {...props}/>;
+}
+
+function ScopedReorderButton(props:Props){
  const [open,setOpen]=useState(false);
  if(['pending','accepted','ready'].includes(props.order.status))return null;
  return <>
