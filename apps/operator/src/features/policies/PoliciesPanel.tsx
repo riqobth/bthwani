@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Row, Select, Space, Tag, Typography } from 'antd';
 import {
   ServiceError,
   type ApplicationAppearanceState,
@@ -55,6 +55,8 @@ function ReadbackError() {
 function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
   const read = useMemo(() => () => client.operatorStoreCommissions(session), [client, session]);
   const result = usePolicyReadback<StoreCommission[]>(read, refresh, onUnauthorized, onForbidden);
+  const [storeId, setStoreId] = useState<number>();
+  const selected = result.state === 'ready' ? result.value.find(item => item.storeId === storeId) : undefined;
   return (
     <Card title="العمولات والاتفاقيات" extra={<Tag>المالية</Tag>}>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -64,8 +66,15 @@ function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbi
           <>
             <Tag color="processing">سجلات المالية</Tag>
             <Typography.Text type="secondary">
-              {result.value.length} متجر لديه إعداد عمولة ظاهر. راجع المالية لمعرفة شروط كل متجر.
+              {result.value.length} متجر لديه إعداد عمولة ظاهر. تُراجع تغييرات الشروط في المالية.
             </Typography.Text>
+            {result.value.length > 0 ? <>
+              <Select aria-label="متجر العمولة" showSearch optionFilterProp="label" allowClear
+                placeholder="اختر متجرًا لعرض العمولة" value={selected?.storeId}
+                onChange={setStoreId}
+                options={result.value.map(item => ({ value: item.storeId, label: `${item.storeName} · #${item.storeId}` }))} />
+              {selected ? <Typography.Text strong>{`العمولة الحالية · ${(selected.commissionBps / 100).toFixed(2)}%`}</Typography.Text> : null}
+            </> : null}
           </>}
         <Button onClick={() => onNavigate('ledger')}>فتح إدارة العمولات</Button>
       </Space>

@@ -922,6 +922,10 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
       input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
      check('Operator Store shortcut isolates the exact selected identity',True)
+     check('publish synthetic commission Store',call(url,f'/operator/store-submissions/{ids[0]}/decision','POST',
+      {'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+     check('configure synthetic commission for policy readback',call(url,f'/operator/stores/{ids[0]}/commission','PUT',
+      {'commissionBps':1250},token(c[1]))[0]==200)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--analytics-refresh'],
       input=json.dumps([url,c[2:],None]),text=True,timeout=75,check=True)
      check('Operator analytics failed refresh discards stale data and recovers',True)

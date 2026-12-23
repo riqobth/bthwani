@@ -3,7 +3,7 @@
 ## Scope
 - Add a dedicated `السياسات` (`#/policies`) route in `@bthwani/operator`, separated from visual design (`#/appearance`) and financial ledger execution (`#/ledger`), as the first authoritative vertical slice of Issue `#85`.
 - Keep single write authority at the owning domains (no duplicate commission or appearance forms):
-  - **Finance (`#23`)**: live readback of Store commissions via `GET /operator/commissions` with a shortcut to `#/ledger`.
+  - **Finance (`#23`)**: live readback of Store commissions via `GET /operator/commissions`. Select a Store by name and ID to inspect its current rate, with a shortcut to `#/ledger` for changes.
   - **Appearance (`#29` / `#58`)**: live readback of the published Merchant personalization policy (`published.personalAllowed` and `publishedRevision`) via `GET /operator/appearance/apps/merchant` with a shortcut to `#/appearance/merchant` that selects the Merchant application.
   - **Pending owner-approved policies**: explicitly display Commerce cancellation/refund rules (`#52`) and Identity privacy/retention/account-rights controls (`#53`) as not yet active, without inventing default commercial or legal terms.
 - Keep the policy surface focused on broad decisions in business language. Daily work and Merchant Store settings remain in their existing workspaces. Pending decisions are informational and do not activate terms.

@@ -71,9 +71,14 @@ async function verify() {
    await openOperatorSection(page,'السياسات');
    const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
-   await financeRead;
+   const commissions=await (await financeRead).json();
    await page.getByText('سجلات المالية',{exact:true}).waitFor();
    assert.equal(await page.getByText('بيانات تجريبية',{exact:true}).count(),0);
+   assert.ok(commissions.length>0,'fixture must include a configured commission');
+   const commission=commissions[0];
+   await page.getByLabel('متجر العمولة').click();
+   await page.getByText(`${commission.storeName} · #${commission.storeId}`,{exact:true}).click();
+   await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
    await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    await openOperatorSection(page,'الرئيسية');
