@@ -4,7 +4,7 @@
 - [x] Connect recovery and password reset to the shared client and affected apps.
 - [x] Verify provider challenge failure, replay, isolation and successful sign-in.
 - [x] Verify browser journeys and native handoff URL validation. Native device acceptance remains open.
-- [ ] Review the exact candidate and record evidence in #53.
+- [x] Review the exact local candidate and record evidence in #53.
 
 ## Verification cases
 
@@ -28,3 +28,8 @@ URL validation is covered by client tests. Physical native handoff, existing
 identity recovery-address backfill, privileged authentication and production
 delivery remain unqualified. Existing identities need provider data verification
 before rollout.
+
+
+## Local candidate review
+
+At 3ab25151, a same-context source review checked the fixed provider endpoints, redirect origin and flow validation, one-use tab binding, identity-bound password correction and uncertain-write logout behavior in both renderers. The existing 33-check provider/browser qualification covers the recovery behavior, and the current live and fast checks passed. This review found no additional defect in the inspected paths. Independent review and physical native acceptance remain unverified. Production delivery and existing identity backfill remain unqualified.
