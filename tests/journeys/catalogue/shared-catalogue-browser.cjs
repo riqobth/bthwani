@@ -174,6 +174,7 @@ async function main(){
   await m.getByText('المسودة منشورة',{exact:true}).waitFor();
   assert.deepEqual(publicationRetry,publicationRequest);
   const customer=await browser.newPage({viewport:{width:1280,height:900}});
+  await customer.clock.install();
   await serveFixtureRole(customer,url,'customer');
   await coverage.start(customer,'customer',url);
   await customer.goto(url+'/store/'+storeId);
@@ -344,8 +345,61 @@ async function main(){
   await coverage.checkpoint(customer);
   await m.getByRole('button',{name:'سحب نشر الحزمة',exact:true}).click();
   await m.getByText('المسودة غير منشورة',{exact:true}).waitFor();
-  await customer.reload();
-  await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).waitFor({state:'hidden'});
+  const bundleButton=customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true});
+  // Withdrawal must reach an already open Store without a manual reload.
+  await customer.clock.fastForward(31000);
+  await bundleButton.waitFor({state:'hidden',timeout:10000});
+  const visibility=async state=>{
+   await customer.evaluate(state=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:state});
+    document.dispatchEvent(new Event('visibilitychange'));
+   },state);
+  }
+  const publicBundles=await request(customer,'/public/stores/'+storeId+'/bundle-recipes');
+  assert.deepEqual(publicBundles,[]);
+  const failedRoute=route=>route.fulfill({status:503});
+  await customer.route('**/public/stores/'+storeId+'/bundle-recipes*',failedRoute);
+  await visibility('hidden');
+  const failedRefresh=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===503,{timeout:10000});
+  await visibility('visible');
+  await failedRefresh;
+  await customer.getByText('تعذّر تحميل الحزم.',{exact:true}).waitFor();
+  await customer.unroute('**/public/stores/'+storeId+'/bundle-recipes*',failedRoute);
+  await customer.getByRole('button',{name:'إعادة تحميل الحزم',exact:true}).click();
+  await customer.getByText('تعذّر تحميل الحزم.',{exact:true}).waitFor({state:'hidden'});
+  const recipes=await request(m,'/stores/'+storeId+'/bundle-recipes');
+  const recipe=recipes.find(row=>row.name==='حزمة الحليب');
+  assert.ok(recipe);
+  const publicationPath='/stores/'+storeId+'/bundle-recipes/'+recipe.id+'/publication';
+  const state=await request(m,publicationPath);
+  const setPublished=async (revision,published)=>{
+   const response=await m.request.post(url+publicationPath,{headers:{Origin:url},data:{
+    requestId:require('node:crypto').randomUUID(),expectedRevision:revision,published}});
+   assert.equal(response.status(),200);
+  };
+  await setPublished(state.revision,true);
+  await visibility('hidden');await visibility('visible');
+  await bundleButton.waitFor();
+  // A response captured before withdrawal must not restore a backgrounded view.
+  let releaseRead,readCaptured;
+  const captured=new Promise(resolve=>{readCaptured=resolve});
+  const heldBundleRead=new Promise(resolve=>{releaseRead=resolve});
+  await customer.route('**/public/stores/'+storeId+'/bundle-recipes*',async route=>{
+   const response=await route.fetch();
+   readCaptured();await heldBundleRead;await route.fulfill({response});
+  },{times:1});
+  await visibility('hidden');await visibility('visible');
+  await captured;
+  await visibility('hidden');
+  await bundleButton.waitFor({state:'hidden'});
+  await setPublished(state.revision+1,false);
+  const fresh=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===200);
+  await visibility('visible');assert.deepEqual(await (await fresh).json(),[]);
+  const late=customer.waitForResponse(r=>r.url().includes('/public/stores/'+storeId+'/bundle-recipes')&&r.status()===200);
+  releaseRead();assert.equal((await (await late).json())[0].id,recipe.id);
+  await customer.clock.runFor(100);
+  assert.equal(await bundleButton.count(),0);
+
   await coverage.finish(customer);
   await customer.close();
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();

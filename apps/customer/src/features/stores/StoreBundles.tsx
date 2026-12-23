@@ -1,26 +1,55 @@
 import {useEffect,useState} from 'react';
+import {AppState} from 'react-native';
 import {formatMoney,type PublicBundle,type productClient} from '@bthwani/api-client';
 import {StoreBundleSurface} from '@bthwani/ui-expo/store-sections';
 import {Banner,Body,Button,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 
 export function StoreBundles({api,storeId,disabled,onAdd}:{api:ReturnType<typeof productClient>;storeId:number;disabled:boolean;onAdd:(bundle:PublicBundle)=>boolean}){
- const [rows,setRows]=useState<PublicBundle[]|null>(null);
- const [error,setError]=useState(false),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[more,setMore]=useState(false);
+ const [pages,setPages]=useState(1);
+ const [retry,setRetry]=useState(0);
+ const [snapshot,setSnapshot]=useState<{api:typeof api;storeId:number;rows:PublicBundle[]|null;more:boolean;error:boolean;busy:boolean}>();
  const [message,setMessage]=useState('');
- // biome-ignore lint/correctness/useExhaustiveDependencies: retry repeats the public read.
+ const current=snapshot?.api===api&&snapshot.storeId===storeId?snapshot:undefined;
+ const rows=current?.rows,more=current?.more??false,error=current?.error??false,busy=current?.busy??true;
  useEffect(()=>{
-  let live=true;
-  setRows(null);setError(false);setMessage('');
-  void api.publicBundleRecipes(storeId).then(v=>{if(live){setRows(v);setMore(v.length===24)}},()=>{if(live)setError(true)});
-  return ()=>{live=false};
- },[api,storeId,retry]);
+  void retry;
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  function cancel(){generation++;if(timer!==undefined)clearTimeout(timer);timer=undefined}
+  async function reload(){
+   cancel();
+   const version=generation;
+   setSnapshot(old=>old?.api===api&&old.storeId===storeId
+    ?{...old,busy:true}:{api,storeId,rows:null,more:false,error:false,busy:true});
+   try{
+    const result:PublicBundle[]=[];
+    let hasMore=false;
+    for(let page=0;page<pages;page++){
+     const batch=await api.publicBundleRecipes(storeId,result.at(-1)?.id);
+     if(!live||!active||version!==generation)return;
+     result.push(...batch);hasMore=batch.length===24;
+     if(!hasMore)break;
+    }
+    setSnapshot({api,storeId,rows:result,more:hasMore,error:false,busy:false});
+   }catch{
+    if(live&&active&&version===generation){
+     setSnapshot({api,storeId,rows:null,more:false,error:true,busy:false});
+     setMessage('');
+    }
+   }finally{
+    if(live&&active&&version===generation)timer=setTimeout(()=>void reload(),30000);
+   }
+  }
+  const sub=AppState.addEventListener('change',state=>{
+   active=state==='active';cancel();
+   setSnapshot(undefined);setMessage('');
+   if(active)void reload();
+  });
+  if(active)void reload();
+  return ()=>{live=false;cancel();sub.remove()};
+ },[api,storeId,pages,retry]);
  async function next(){
-  const after=rows?.at(-1)?.id;
-  if(!after||busy)return;
-  setBusy(true);setError(false);
-  try{const page=await api.publicBundleRecipes(storeId,after);setRows(old=>[...(old??[]),...page]);setMore(page.length===24);}
-  catch{setError(true)}
-  finally{setBusy(false)}
+  if(!busy&&more)setPages(pages+1);
  }
  if(rows?.length===0&&!error)return null;
  return <Stack gap="sm">
