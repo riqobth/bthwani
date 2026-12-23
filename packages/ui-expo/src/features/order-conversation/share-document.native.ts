@@ -8,7 +8,7 @@ export async function shareOrderDocument(doc:OrderDocument):Promise<void>{
  const file=new File(Paths.cache,`bthwani-order-${uuid.v4()}.pdf`);
  file.create();
  try{
-  file.write(doc.base64,{encoding:'base64'});
+  await file.write(doc.base64,{encoding:'base64'});
   await Sharing.shareAsync(file.uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf'});
  }finally{if(file.exists)file.delete()}
 }

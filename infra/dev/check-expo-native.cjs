@@ -8,7 +8,9 @@ const roles=['customer','merchant','captain'];
 
 for(const role of roles){
  const cwd=path.join(root,'apps',role);
- const result=spawnSync('pnpm',['exec','expo','config','--type','introspect','--json'],{
+ const expoPackage=require.resolve('expo/package.json',{paths:[cwd]});
+ const expoCli=path.resolve(path.dirname(expoPackage),JSON.parse(readFileSync(expoPackage,'utf8')).bin.expo);
+ const result=spawnSync(process.execPath,[expoCli,'config','--type','introspect','--json'],{
   cwd,encoding:'utf8',maxBuffer:16*1024*1024,env:{...process.env,CI:'1',EXPO_NO_TELEMETRY:'1'}
  });
  // Never print introspection output, which may contain a Maps key.

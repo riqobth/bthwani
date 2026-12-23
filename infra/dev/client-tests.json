@@ -13,6 +13,7 @@
     "packages/api-client/src/product-client.test.cjs",
     "packages/api-client/src/account-recovery.test.cjs",
     "packages/ui-expo/src/features/account-recovery/recovery-url.test.cjs",
+    "packages/ui-expo/src/features/order-conversation/share-document.native.test.cjs",
     "packages/ui-expo/src/features/address-location/format.test.cjs",
     "packages/api-client/src/ride-rating.test.cjs",
     "packages/api-client/src/order-qualification.test.cjs",

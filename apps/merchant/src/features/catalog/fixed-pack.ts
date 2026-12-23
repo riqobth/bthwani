@@ -1,4 +1,4 @@
-import { normalizeDecimalDigits, parseIntegerInput, measuredPriceMinor } from '@bthwani/api-client';
+import { normalizeDecimalDigits, parseIntegerInput, measuredPriceMinor, trimTrailingZeros } from '@bthwani/api-client';
 
 export type PackKind='mass'|'volume'|'length';
 export type MeasureUnit='base'|'standard';
@@ -18,7 +18,7 @@ export function measurementBase(raw:string,unit:MeasureUnit):number|null{
 
 export function measurementInput(base:number,unit:MeasureUnit):string{
  if(unit==='base')return String(base);
- const value=BigInt(base),fraction=String(value%1000n).padStart(3,'0').replace(/0+$/,'');
+ const value=BigInt(base),fraction=trimTrailingZeros(String(value%1000n).padStart(3,'0'));
  return String(value/1000n)+(fraction?'.'+fraction:'');
 }
 

@@ -83,7 +83,9 @@ export async function suggestOfferMatches(
   const indices=titles.get(row.title)??[];indices.push(i);titles.set(row.title,indices);
  });
  const queue=[...titles.entries()];let cursor=0,failed=0;
- const normalize=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/[ـً-ْٰ]/g,'').trim();
+ const normalize=(s:string)=>Array.from(s.normalize('NFKC').toLowerCase().replace(/[أإآٱ]/g,'ا'))
+  .filter(char=>{const code=char.codePointAt(0)!;return code!==0x640&&!(code>=0x64b&&code<=0x652)&&code!==0x670})
+  .join('').trim();
  async function worker(){
   while(!stopped()){
    const entry=queue[cursor++];if(!entry)return;

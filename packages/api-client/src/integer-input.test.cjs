@@ -1,7 +1,12 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {parseIntegerInput,parseHandoffProofInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const {parseIntegerInput,parseHandoffProofInput,trimTrailingZeros}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+
+test('trim only trailing zeroes from decimal fractions',()=>{
+ for(const [input,expected] of [['',''],['000',''],['0100','01'],['1002','1002'],['1200','12']])
+  assert.equal(trimTrailingZeros(input),expected);
+});
 test('wire integer separates empty from exact zero and rejects non-integer syntax',()=>{
  for(const s of ['', ' ', '1e3','0x10','1.5','-1','+1','Infinity','2147483648','9007199254740993'])
   assert.equal(parseIntegerInput(s,0,2147483647),null,s);

@@ -6,7 +6,7 @@ import {DeliveryBoard,partialBoardRead,type Client} from '@bthwani/ui-expo/deliv
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
 
 export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()=>void}){
- const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
+ const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):Number.NaN;
  const load=useCallback(async(client:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{return [await client.customerOrderByID(session,id,true,true)??'missing'] as (Order|'missing'|'unavailable')[]}
   catch(error){

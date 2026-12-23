@@ -23,7 +23,8 @@
     "@expo/vector-icons": "15.0.2"
   },
   "devDependencies": {
-    "@types/react": "19.3.3"
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
   },
   "exports": {
     "./account-recovery": "./src/features/account-recovery/index.ts",

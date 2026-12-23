@@ -59,7 +59,7 @@ function readFirstCheckpoint(base:string,tabId:string):Checkpoint|undefined{
   const key=localStorage.key(i);
   if(key?.startsWith(prefix))keys.push(key);
  }
- for(const key of keys.sort()){
+ for(const key of keys.sort((a,b)=>a<b?-1:a>b?1:0)){
   const intent=readIntent(key);
   if(!intent)continue;
   const parts=key.slice(prefix.length).split('.');
@@ -79,7 +79,7 @@ async function recoverAbandoned(base:string,tabId:string):Promise<boolean>{
   const key=localStorage.key(i);
   if(key?.startsWith(prefix))keys.push(key);
  }
- for(const key of keys.sort()){
+ for(const key of keys.sort((a,b)=>a<b?-1:a>b?1:0)){
   const owner=key.slice(prefix.length).split('.')[0];
   if(owner===tabId||!isNonNilUuid(owner))continue;
   const recovered=await withAbandonedPayoutTab(owner,()=>{

@@ -11,7 +11,7 @@ const page=(...items)=>({items,more:false});
 test('accepts each consistent payment state',()=>{
  ok(page({...row,paymentState:'not_required',orderTotalMinor:0,lineTotalMinor:0,holdEntryId:null}));
  ok(page({...row,paymentState:'no_evidence',holdEntryId:null}));
- ok(page(row));
+ assert.equal(ok(page(row)).items[0].paymentState,'held');
  ok(page({...row,paymentState:'released',releaseEntryId:12}));
  ok(page({...row,paymentState:'settled',settlementEntryId:13}));
  ok(page({...row,paymentState:'evidence_conflict',holdEntryId:null,releaseEntryId:12}));
