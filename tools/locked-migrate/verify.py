@@ -2371,6 +2371,12 @@ try:
         if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
         check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
 
+        with (SOURCE.parent/"tests/operator_store_ranking.sql").open() as fixture:
+            ranking=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                           stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ranking.returncode: print("Operator store ranking fixture:",ranking.stderr[-2500:],flush=True)
+        check("Operator store ranking does not compare amounts across currencies",ranking.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
