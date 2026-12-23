@@ -561,11 +561,13 @@ async function verify() {
   if(process.argv[2]==='branches'){
    const page=await open('merchant',merchantLogin);
    await openMerchantSettings(page,'استقبال الطلبات',storeName);
+   await page.getByLabel('سبب الإيقاف المؤقت (اختياري)',{exact:true}).fill('إيقاف تجريبي للمراجعة');
    await page.getByRole('button',{name:'إيقاف استقبال الطلبات مؤقتًا',exact:true}).click();
    await page.getByText('تم إيقاف استقبال الطلبات مؤقتًا.',{exact:true}).waitFor();
    await openMerchantSection(page,'نظرة عامة',storeName);
    const intake=page.getByTestId('merchant-intake-status');
    await intake.getByText('استقبال الطلبات متوقف.',{exact:true}).waitFor();
+   await intake.getByText('إيقاف تجريبي للمراجعة',{exact:true}).waitFor();
    if(process.env.BTHWANI_INTAKE_SCREENSHOT){
     await intake.screenshot({path:process.env.BTHWANI_INTAKE_SCREENSHOT});
     await page.setViewportSize({width:1280,height:800});

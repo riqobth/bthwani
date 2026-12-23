@@ -52,6 +52,7 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
     intake.length===0?<Body role="status" color="success">تسمح إعدادات الاستقبال الحالية بطلبات جديدة.</Body>:
     intake.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
+     {action==='operations'&&availability?.pauseReason?<Body color="muted">{availability.pauseReason}</Body>:null}
      {action!=='review'?<Button compact variant="ghost" disabled={busy}
       onPress={()=>onSettings(action)}>{intakeLinks[action]}</Button>:null}
     </Stack>)}
