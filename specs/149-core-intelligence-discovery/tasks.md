@@ -47,3 +47,15 @@ The marketplace barcode Postman collection passed two requests and eight
 assertions. Migration qualification now applies every product migration before
 allocating synthetic lock-probe versions. Full migration requalification is
 recorded separately when complete.
+## Complete basket comparison
+
+- [x] Implement consent-scoped, bounded catalogue matching without exposing GTINs.
+- [x] Add the typed read-only contract and Customer comparison with clear exclusions.
+- [x] Verify missing and duplicate identities, consent, stock, currency, overflow and no writes.
+
+The current PostgreSQL fixture verifies two-line matching and consent withdrawal.
+The focused HTTP journey passed 108 checks, with 116 checks in the Chrome and
+Postman run. Postman passed three requests and 12 assertions. The complete
+isolated migration qualification passed 569 checks. Two seeded Go defects
+were detected by the 100x verification check. Web build, live and fast checks
+passed. Native device interaction remains unverified.

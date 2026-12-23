@@ -2347,6 +2347,12 @@ try:
         if barcode.returncode: print("Marketplace barcode fixture:",barcode.stderr[-2500:],flush=True)
         check("Current marketplace barcode projection respects consent and withdrawal",barcode.returncode==0)
 
+        with (SOURCE.parent/"tests/marketplace_basket_comparison.sql").open() as fixture:
+            basket=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
+        check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

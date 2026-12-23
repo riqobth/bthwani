@@ -164,3 +164,7 @@ SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(i
 
 -- name: MarketplaceBarcodeOffers :one
 SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
+
+-- name: MarketplaceBasketComparison :one
+SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
+ sqlc.arg(after_store)::bigint)::jsonb AS comparison;

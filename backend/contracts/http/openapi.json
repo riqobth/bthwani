@@ -43975,6 +43975,59 @@
           }
         }
       }
+    },
+    "/public/stores/{id}/basket-marketplace-comparison": {
+      "post": {
+        "operationId": "CompareMarketplaceBasket",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasketComparisonInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Complete comparable merchandise baskets, excluding delivery and discounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid lines or cursor"
+          },
+          "404": {
+            "description": "Source Store does not participate"
+          },
+          "409": {
+            "description": "Source offers cannot be compared"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -58684,6 +58737,130 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          }
+        }
+      },
+      "BasketComparisonInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/BudgetPreviewLine"
+            }
+          },
+          "afterStoreId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "BasketComparisonItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceItemId",
+          "offer"
+        ],
+        "properties": {
+          "sourceItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "offer": {
+            "$ref": "#/components/schemas/PublicCatalogItem"
+          }
+        }
+      },
+      "BasketComparisonStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "subtotalMinor",
+          "items",
+          "storeName"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/BasketComparisonItem"
+            }
+          },
+          "storeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "BasketComparison": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "sourceSubtotalMinor",
+          "source",
+          "stores",
+          "nextAfter"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "sourceSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PublicCatalogItem"
+            }
+          },
+          "stores": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/BasketComparisonStore"
+            }
+          },
+          "nextAfter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       }

@@ -22,6 +22,16 @@ existing Store search and BTHWANI form controls. Fleetbase Storefront network
 membership separation is recorded in spec 278, and the Store GTIN behavior in
 spec 172. No upstream code is imported.
 
+## Complete basket comparison
+
+Reuse the marketplace consent view, private effective GTIN mapping and public
+catalogue projection. Return only complete, unambiguous matches in bounded
+pages. Compare discrete sale units in one currency using exact minor units.
+Keep checkout and cart writes outside the preview. The existing Fleetbase
+Storefront comparison in the barcode section informs the network boundary.
+The same-context review excludes ambiguous identities and measured packs.
+Fresh-context EGM review is unavailable under the host delegation restriction.
+
 ## Merchant current order counts
 
 The previous overview and navigation counted the currently loaded order page,
@@ -30,3 +40,10 @@ Store order projection across all pages, using the Merchant ownership view in
 the same read. The Merchant workspace shares this result between navigation
 and overview and refreshes after order changes and foreground recovery.
 No historical reporting period is used for current work.
+
+The public Store name is returned with each match so the Customer can identify
+and open it. The source and target catalogue projections share one database
+snapshot. Quantity and amount validation remain in the catalogue HTTP owner.
+Local review and seeded invariant checks cover the matching boundary.
+CodeRabbit source transfer lacks explicit authorization. Fresh-context EGM
+review remains unavailable under the host delegation restriction.

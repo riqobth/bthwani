@@ -5051,6 +5051,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/basket-marketplace-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompareMarketplaceBasket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8833,6 +8849,33 @@ export interface components {
             accepted: number;
             /** Format: int64 */
             ready: number;
+        };
+        BasketComparisonInput: {
+            items: components["schemas"]["BudgetPreviewLine"][];
+            /** Format: int64 */
+            afterStoreId?: number;
+        };
+        BasketComparisonItem: {
+            /** Format: int64 */
+            sourceItemId: number;
+            offer: components["schemas"]["PublicCatalogItem"];
+        };
+        BasketComparisonStore: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            subtotalMinor: number;
+            items: components["schemas"]["BasketComparisonItem"][];
+            storeName: string;
+        };
+        BasketComparison: {
+            currency: string;
+            /** Format: int64 */
+            sourceSubtotalMinor: number;
+            source: components["schemas"]["PublicCatalogItem"][];
+            stores: components["schemas"]["BasketComparisonStore"][];
+            /** Format: int64 */
+            nextAfter: number | null;
         };
     };
     responses: never;
@@ -35267,6 +35310,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    CompareMarketplaceBasket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketComparisonInput"];
+            };
+        };
+        responses: {
+            /** @description Complete comparable merchandise baskets, excluding delivery and discounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketComparison"];
+                };
+            };
+            /** @description Invalid lines or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source Store does not participate */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source offers cannot be compared */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

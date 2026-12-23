@@ -455,6 +455,24 @@ func (q *Queries) MarketplaceBarcodeOffers(ctx context.Context, arg MarketplaceB
 	return catalogue, err
 }
 
+const marketplaceBasketComparison = `-- name: MarketplaceBasketComparison :one
+SELECT catalog.marketplace_basket_comparison($1::bigint,$2::bigint[],
+ $3::bigint)::jsonb AS comparison
+`
+
+type MarketplaceBasketComparisonParams struct {
+	SourceStore int64
+	Wanted      []int64
+	AfterStore  int64
+}
+
+func (q *Queries) MarketplaceBasketComparison(ctx context.Context, arg MarketplaceBasketComparisonParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplaceBasketComparison, arg.SourceStore, arg.Wanted, arg.AfterStore)
+	var comparison []byte
+	err := row.Scan(&comparison)
+	return comparison, err
+}
+
 const operatorCatalogueProposalPage = `-- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page($1::uuid,NULL::bigint,$2::bigint,$3::boolean)::jsonb AS result
 `

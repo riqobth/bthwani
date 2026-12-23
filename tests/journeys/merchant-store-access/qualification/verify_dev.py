@@ -11,7 +11,7 @@ APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -492,6 +492,55 @@ try:
      check('Customer searches published barcode in browser',True)
    finally:
     check('synthetic barcode cleared',historical_gtin('00000000000017','')=='200')
+  def qualify_marketplace_basket(d,op,pub_id,item):
+   global stage
+   stage='focused marketplace basket comparison'
+   code='00000000000017'
+   def barcode(store,offer,old,new):
+    return sql(f"SELECT catalog.set_owner_gtin('{d[0]}'::uuid,{store},{offer},'{old}','{new}')")
+   check('source barcode assigned',barcode(pub_id,item['id'],'',code)=='200')
+   try:
+    st,store=create(d[1],{'name':'متجر المقارنة','requestId':'e5234567-1111-4111-8111-222222222222'})
+    check('comparison Store created',st==200)
+    sid=store['id']
+    check('comparison Store submitted',call(url,f'/stores/{sid}/draft','PUT',
+     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+    check('comparison Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+     {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+    st,target=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e3234567-1111-4111-8111-222222222222',
+     'title':'خبز المقارنة','unit':item['unit'],'priceMinor':200,'currency':'YER','stockQty':5,'available':True},token(d[1]))
+    check('comparison offer created',st==200 and barcode(sid,target['id'],'',code)=='200')
+    path=f'/public/stores/{pub_id}/basket-marketplace-comparison'
+    body={'items':[{'itemId':item['id'],'quantity':2}]}
+    st,result=call(url,path,'POST',body)
+    check('nonconsenting target is excluded',st==200 and result['stores']==[])
+    consent=get(f'/stores/{sid}/marketplace-consent',d[1])[1]
+    st,consent=call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':True,'revision':consent['revision']},token(d[1]))
+    check('comparison Store joins marketplace',st==200 and consent['allowed'])
+    before=sql("SELECT (SELECT count(*) FROM inventory.movements)||':'||(SELECT count(*) FROM commerce.orders)||':'||(SELECT count(*) FROM finance.journal_entries)")
+    st,result=call(url,path,'POST',body)
+    check('HTTP comparison returns exact quantity and current price',st==200 and result['sourceSubtotalMinor']==500 and
+     len(result['stores'])==1 and result['stores'][0]['storeId']==sid and result['stores'][0]['subtotalMinor']==400 and
+     result['stores'][0]['items'][0]['offer']['id']==target['id'])
+    check('comparison leaves stock movements orders and ledger unchanged',
+     sql("SELECT (SELECT count(*) FROM inventory.movements)||':'||(SELECT count(*) FROM commerce.orders)||':'||(SELECT count(*) FROM finance.journal_entries)")==before)
+    check('comparison excludes insufficient target stock',call(url,path,'POST',{'items':[{'itemId':item['id'],'quantity':6}]})[1]['stores']==[])
+    check('comparison rejects duplicate lines and unavailable source quantity',
+     call(url,path,'POST',{'items':body['items']*2})[0]==400 and
+     call(url,path,'POST',{'items':[{'itemId':item['id'],'quantity':11}]})[0]==409)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/marketplace-basket',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':item['id'],'targetId':sid},check)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/marketplace-basket-browser.cjs'],
+      input=json.dumps([url,pub_id,item['id'],item['title'],sid]),text=True,timeout=60,check=True)
+     check('Customer compares and retries in browser',True)
+    st,_=call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':False,'revision':consent['revision']},token(d[1]))
+    check('withdrawal removes comparison target',st==200 and call(url,path,'POST',body)[1]['stores']==[])
+   finally:
+    check('source barcode cleared',barcode(pub_id,item['id'],code,'')=='200')
   def qualify_stock_count(d,b,op,pub_req,pub_id,item1):
    global stage
    import uuid
@@ -3816,6 +3865,10 @@ try:
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':
    qualify_catalogue_pages(d,b,pub_id,item1,op)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
+  if primary_mode=='marketplace-basket-only':
+   qualify_marketplace_basket(d,op,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':

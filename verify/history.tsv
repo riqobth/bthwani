@@ -180,3 +180,10 @@ ts	id	event	commit	hash	note	result
 2026-12-23T03:02:33Z	public-campaign-details	run	acef263f	6868ebc4816e49ba	exit 0, 0.3 s	holds
 2026-12-23T03:02:37Z	public-campaign-details	mutate	acef263f	6868ebc4816e49ba	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/public-campaign-details.txt	killed 6 of 6
 2026-12-23T03:09:59Z	store-fulfillment	mutate	acef263f	17ec57c06825c88d	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/store-fulfillment.txt	killed 7 of 7
+2026-12-23T15:02:29Z	marketplace-basket-snapshot	add	76035113	c7f5b34681e507eb	Basket comparisons preserve source quantities, currency, units, stock and safe integer totals.	unchecked
+2026-12-23T15:02:29Z	marketplace-basket-snapshot	run	76035113	c7f5b34681e507eb	exit 0, 0.7 s	holds
+2026-12-23T15:02:43Z	marketplace-basket-snapshot	run	76035113	c7f5b34681e507eb	exit 0, 1 s	holds
+2026-12-23T15:02:54Z	marketplace-basket-snapshot	mutate	76035113	c7f5b34681e507eb	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/marketplace-basket-snapshot.txt	killed 2 of 2
+2026-12-23T15:04:27Z	marketplace-basket-snapshot	run	76035113	eaa16a014378871f	exit 0, 0.6 s	holds
+2026-12-23T15:04:31Z	marketplace-basket-snapshot	mutate	76035113	eaa16a014378871f	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/marketplace-basket-snapshot.txt	killed 2 of 2
+2026-12-23T15:05:06Z	marketplace-basket-snapshot	sync	76035113	eaa16a014378871f	Reviewed source and target unit, currency, stock, safe totals and public Store name projection. Go tests and two seeded invariant defects verified.	holds

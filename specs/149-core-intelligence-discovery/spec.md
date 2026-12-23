@@ -105,6 +105,19 @@ two Stores share the same sale unit and currency. Ties are shown together.
 The comparison excludes delivery and discounts and makes no claim about
 offers on other pages.
 
+## Compare a complete Store basket
+
+An optional read-only comparison may match a reviewed Store basket against
+other marketplace-consenting Stores. Require a unique exact GTIN for each
+source and target offer, identical sale-unit labels and currency, and enough
+announced stock for every quantity. Exclude measured packs until their exact
+measurement can be compared. Never disclose barcode assignments or suggest
+partial substitutions. Source and target must both consent at the time of the
+read. Bound each page and disclose that delivery and discounts are excluded.
+Comparison identifies each participating Store by name and opens its public
+Store page on request. Comparison never changes a cart, reserves stock or
+authorizes payment.
+
 ## Merchant current order counts
 
 The Merchant overview shows current pending, accepted and ready counts for
