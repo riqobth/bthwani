@@ -5,6 +5,7 @@ import {
   parseIntegerInput, ServiceError, type Session, type StoreCommissionPolicy, type productClient,
 } from '@bthwani/api-client';
 import { OperatorWriteScope } from '../session/OperatorWriteScope';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import {
   archiveCommissionCheckpoint, readArchivedCommissionCheckpoints, readCommissionCheckpoints,
   removeCommissionCheckpoint, restoreCommissionCheckpoint, saveCommissionCheckpoint, type CommissionCheckpoint,
@@ -27,6 +28,7 @@ export function CommissionPolicyPanel(props: Props) {
 }
 
 function Workspace({client, session, refresh, scope, target, onUnauthorized, onForbidden}: Props & {scope: string; target?: number}) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<StoreCommissionPolicy[] | null>(null);
   const [loadedRefresh, setLoadedRefresh] = useState<number>();
   const [pending, setPending] = useState<CommissionCheckpoint[]>([]);
@@ -56,11 +58,15 @@ function Workspace({client, session, refresh, scope, target, onUnauthorized, onF
       setLoadedRefresh(refresh);
     } catch (e: unknown) {
       if (!live.current || attempt !== generation.current) return;
-      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-      else if (e instanceof ServiceError && e.status === 403) onForbidden();
-      else setError('تعذّر تحميل سياسة العمولة أو الطلبات المحفوظة. أعد التحقق قبل المتابعة.');
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        setRows(null);
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية عرض سياسة العمولة لهذا الحساب.');
+      } else {
+        setError('تعذّر تحميل سياسة العمولة أو الطلبات المحفوظة. أعد التحقق قبل المتابعة.');
+      }
     }
-  }, [client, session, scope, refresh, onUnauthorized, onForbidden]);
+  }, [client, session, scope, refresh, handleScopedError]);
 
   useEffect(() => {
     live.current = true;

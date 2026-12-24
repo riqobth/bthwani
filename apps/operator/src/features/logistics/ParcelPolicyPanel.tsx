@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Space, Tag, Typography } from 'antd';
 import { ServiceError, type ParcelPolicy, type PublishParcelPolicyInput, type Session, type productClient } from '@bthwani/api-client';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import {
   matchesPublishedPolicy, parcelItems, parcelReturnReasons, parcelSizes, policyDraft,
   policyInput, validPolicyCheckpoint, type ParcelPolicyDraft,
@@ -87,14 +88,16 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   const live=useRef(true), running=useRef(false);
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const handleAuth=useCallback((e:unknown)=>{
     if(e instanceof ServiceError&&[401,403].includes(e.status)){
       setPolicy(null);setPending([]);setDraft(null);setReview(null);setReady(false);
-      if(e.status===401)onUnauthorized(); else onForbidden();
+      handleScopedError(e);
+      if(e.status===403)setError('لا تتوفر صلاحية إدارة سياسة الطرود لهذا الحساب.');
       return true;
     }
     return false;
-  },[onUnauthorized,onForbidden]);
+  },[handleScopedError]);
   const load=useCallback(async()=>{
     setReady(false);setError('');
     try{

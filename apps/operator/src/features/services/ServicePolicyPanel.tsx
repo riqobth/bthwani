@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 import {
   Alert,
   Button,
@@ -114,6 +115,7 @@ function PolicyWorkspace({
   onForbidden,
   scope,
 }: Props & {scope: string}) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   type Page = Awaited<ReturnType<Client["operatorServicePolicies"]>>;
   const [rowsRead, setRowsRead] = useState<{
       session: Session;
@@ -156,14 +158,18 @@ function PolicyWorkspace({
       })
       .catch((e: unknown) => {
         if (!live) return;
-        if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-        else if (e instanceof ServiceError && e.status === 403) onForbidden();
-        else setReadError("تعذّر تحميل سياسات الخدمات.");
+        if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+          setRowsRead(null);
+          handleScopedError(e);
+          if (e.status === 403) setReadError("لا تتوفر صلاحية عرض سياسات الخدمات لهذا الحساب.");
+        } else {
+          setReadError("تعذّر تحميل سياسات الخدمات.");
+        }
       });
     return () => {
       live = false;
     };
-  }, [client, session, active, after, refresh, attempt, onUnauthorized, onForbidden]);
+  }, [client, session, active, after, refresh, attempt, handleScopedError]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Clear private drafts whenever the session changes.
   useEffect(() => {
     setDraft(null);
@@ -248,9 +254,13 @@ function PolicyWorkspace({
         setDraft(null);
         setRecovering(null);
         setAttempt((n) => n + 1);
-        if (e.status === 401) onUnauthorized();
-        else if (e.status === 403) onForbidden();
-        else setNotice("لم تُحفظ السياسة. حدّث القائمة وراجع الإصدار الحالي.");
+        if (e.status === 401 || e.status === 403) {
+          setRowsRead(null);
+          handleScopedError(e);
+          if (e.status === 403) setReadError("لا تتوفر صلاحية تعديل سياسات الخدمات لهذا الحساب.");
+        } else {
+          setNotice("لم تُحفظ السياسة. حدّث القائمة وراجع الإصدار الحالي.");
+        }
       } else {
         setPending(null);
         setReview(null);

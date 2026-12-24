@@ -7,6 +7,7 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import { ServicePolicyPanel } from '../services/ServicePolicyPanel';
 import { ParcelPolicyPanel } from '../logistics/ParcelPolicyPanel';
 import { CommissionPolicyPanel } from './CommissionPolicyPanel';
@@ -24,6 +25,7 @@ type Props = {
 type Readback<T> =
   | { state: 'loading' }
   | { state: 'error' }
+  | { state: 'forbidden' }
   | { state: 'ready'; value: T };
 
 // Each owner loads independently. A failed refresh must never display stale
@@ -31,8 +33,7 @@ type Readback<T> =
 function usePolicyReadback<T>(
   read: (() => Promise<T>) | null,
   refresh: number,
-  onUnauthorized: () => void,
-  onForbidden: () => void,
+  handleScopedError: (err: unknown) => boolean,
 ) {
   const [entry, setEntry] = useState<{ read: () => Promise<T>; refresh: number; result: Readback<T> }>();
   useEffect(() => {
@@ -46,9 +47,15 @@ function usePolicyReadback<T>(
         value => { if (current && attempt === generation) setEntry({ read, refresh, result: { state: 'ready', value } }); },
         error => {
           if (!current || attempt !== generation) return;
-          setEntry({ read, refresh, result: { state: 'error' } });
-          if (error instanceof ServiceError && error.status === 401) onUnauthorized();
-          else if (error instanceof ServiceError && error.status === 403) onForbidden();
+          if (error instanceof ServiceError && error.status === 403) {
+            setEntry({ read, refresh, result: { state: 'forbidden' } });
+            handleScopedError(error);
+          } else if (error instanceof ServiceError && error.status === 401) {
+            setEntry({ read, refresh, result: { state: 'error' } });
+            handleScopedError(error);
+          } else {
+            setEntry({ read, refresh, result: { state: 'error' } });
+          }
         },
       );
     };
@@ -61,22 +68,26 @@ function usePolicyReadback<T>(
       window.removeEventListener('focus', load);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [read, refresh, onUnauthorized, onForbidden]);
+  }, [read, refresh, handleScopedError]);
   return read && entry?.read === read && entry.refresh === refresh ? entry.result : { state: 'loading' as const };
 }
 
-function ReadbackError() {
-  return <Alert type="warning" showIcon title="تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا." />;
+function ReadbackError({ forbidden = false }: { forbidden?: boolean }) {
+  return <Alert type="warning" showIcon title={forbidden
+    ? 'لا تتوفر صلاحية عرض هذه السياسة لهذا الحساب.'
+    : 'تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.'} />;
 }
 
 function AppearancePolicy({ active, client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const read = useMemo(() => active ? () => client.operatorApplicationAppearance(session, 'merchant') : null, [active, client, session]);
-  const result = usePolicyReadback<ApplicationAppearanceState>(read, refresh, onUnauthorized, onForbidden);
+  const result = usePolicyReadback<ApplicationAppearanceState>(read, refresh, handleScopedError);
   return (
     <Card title="تخصيص تطبيق التاجر" extra={<Tag>المظهر</Tag>}>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Text>تحدد المنصة ما إذا كان التاجر يستطيع تخصيص مظهر تطبيقه الشخصي.</Typography.Text>
         {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل السياسة…</Typography.Text> :
+          result.state === 'forbidden' ? <ReadbackError forbidden /> :
           result.state === 'error' ? <ReadbackError /> :
           <Space wrap>
             <Tag color={result.value.published.personalAllowed ? 'success' : 'default'}>

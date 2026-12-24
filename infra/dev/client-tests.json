@@ -73,6 +73,7 @@
     "apps/customer/src/features/orders/order-page-search.test.cjs",
     "apps/customer/src/features/orders/order-action.test.cjs",
     "apps/operator/src/features/fleet/fleet-scoped-access.test.cjs",
+    "apps/operator/src/features/session/operator-scoped-access.test.cjs",
     "packages/api-client/src/payment-readiness.test.cjs",
     "apps/customer/src/features/support/support-page-search.test.cjs",
     "packages/api-client/src/gtin.test.cjs",
