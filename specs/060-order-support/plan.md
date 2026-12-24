@@ -6,3 +6,8 @@ labels. Design review used the design-system, UI/UX Pro Max and brand skills
 with a narrow Web viewport. The support inbox follows message activity so
 older cases return to the top when a reply arrives. Migrations 83 and 84
 retain the support journal and its scoped command boundary.
+
+Customer support retains the selected case and draft in session memory using
+the verified person ID and client scope. Re-read the case or order after the
+foreground return before showing the draft. Fence late reads and writes with
+the lifecycle generation and retain an uncertain command for explicit retry.

@@ -7,14 +7,14 @@ import {CustomerSupport} from './CustomerSupport';
 
 export function CustomerSupportPage({orderId,onLogout}:{orderId?:number;onLogout:()=>void}){
  const load=useCallback(async(client:Client,session:Session)=>{
-  await client.supportCases(session);
-  return [true];
+  const profile=await client.me(session);
+  return [profile.personId];
  },[]);
  const back=()=>router.replace('/');
- return <DeliveryBoard<boolean> enrollmentRole="customer" title="دعم الطلبات"
+ return <DeliveryBoard<number> enrollmentRole="customer" title="دعم الطلبات"
   subtitle="تابع حالات الدعم وإشعاراتها." empty="الدعم غير متاح." load={load} onLogout={onLogout}
   market={()=> <Button variant="ghost" onPress={back}>العودة إلى المتاجر</Button>}
-  render={([ready],_send,_busy,_commit,reader)=>ready?
-   <CustomerSupport key={reader.scope+String(orderId)} client={reader.client} session={reader.session} orderId={orderId}/>:
+  render={([personId],_send,_busy,_commit,reader)=>personId?
+   <CustomerSupport key={reader.scope+':'+personId+':'+String(orderId)} client={reader.client} session={reader.session} personId={personId} orderId={orderId}/>:
    <EmptyState role="status" title="الدعم غير متاح."/>}/>;
 }
