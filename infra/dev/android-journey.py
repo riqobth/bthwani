@@ -190,6 +190,10 @@ def journey(device, role):
         device.price()
         device.search("البحث في منتجات المتجر", "لا توجد منتجات مطابقة للبحث.", "مسح بحث المنتجات")
         device.price()
+        device.tap("الرئيسية")
+        device.tap("السلة")
+        device.locate("سلتي")
+        device.tap("الرئيسية")
     elif role == "merchant":
         device.tap("نظرة عامة")
         device.locate("نظرة عامة")
