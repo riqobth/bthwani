@@ -22,6 +22,7 @@ import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
 import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
+import {resolveAssignmentBinding} from '../fleet/assignmentBinding';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
@@ -46,6 +47,14 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,board.start,expires,now);
  const tasks=prioritizeMissions(board.tasks,board.start,expires,now);
  const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
+ const sendWithVehicle: Send = (orderId, input) => {
+  if (input.action !== 'claim') return send(orderId, input);
+  commit(async (c, s) => {
+   const binding = await resolveAssignmentBinding(c, s);
+   await c.delivery(s, orderId, {...input, ...(binding ?? {})});
+   return 'تم قبول المهمة بنجاح.';
+  }, 'تعذّر قبول المهمة. تأكد من اختيار مركبة موثقة وأن العرض ما زال متاحًا.');
+ };
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
  return <Stack gap="lg">
@@ -78,7 +87,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} claimBlocked={active.length>0}/>):
+     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={sendWithVehicle} busy={busy} session={session} claimBlocked={active.length>0}/>):
       <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
        description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>

@@ -20,6 +20,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
+import {resolveAssignmentBinding} from '../fleet/assignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 
@@ -59,9 +60,14 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
 
   function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
     commit(async (client, session) => {
-      const updated = await client.transitionCaptainRide(session, ride.id, {revision: ride.revision, action});
+      const binding = action === 'accept' ? await resolveAssignmentBinding(client, session) : undefined;
+      const updated = await client.transitionCaptainRide(session, ride.id, {
+        revision: ride.revision,
+        action,
+        ...(binding ?? {}),
+      });
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
-    }, 'تغيّرت حالة الرحلة أو لم تعد متاحة. راجع القائمة المحدّثة.');
+    }, 'تغيّرت حالة الرحلة أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
 
   function renderRide(ride: CaptainRide) {
