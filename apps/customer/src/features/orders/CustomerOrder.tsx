@@ -1,12 +1,12 @@
 import {orderPackLabel} from '@bthwani/experience';
-import { uuid } from 'expo';
 import { useState } from 'react';
 import { AssignedVehicleLabel, Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
-import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
+import type { Send } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {customerOrderGuidance} from './order-guidance';
+import {canCancelOrder,type OrderActionKind} from './order-action';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
 const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
@@ -33,32 +33,26 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
  </>;
 }
 
-export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:boolean;commit:Commit}){
+export function CustomerOrder({order,send,busy,actionPending,onAction}:{
+ order:Order;send:Send;busy:boolean;actionPending:boolean;onAction:(order:Order,kind:OrderActionKind)=>void
+}){
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const [scanning,setScanning]=useState(false);
  const {id,revision,deliveryStatus:stage}=order;
  const provedCode=parseHandoffProofInput(code);
- const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
+ const canCancel=canCancelOrder(order);
  const canRequestDelivery=order.handoverMethod==='delivery';
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order}/>
   {guidance?<Body color="muted">{guidance}</Body>:null}
-  {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
-   <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
-  {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
-  {confirm?<Stack gap="sm">
+  {order.paymentStatus==='unpaid'&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
+   <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
+  {canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
+  {confirm&&!actionPending?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
-    setConfirm(undefined);
-    if(confirm==='pay')commit(async(api,s)=>{
-     await api.pay(s,order,uuid.v4());
-     return `راجع حالة الدفع المحدّثة للطلب رقم ${id}`;
-    },'تعذّر حجز المبلغ. تحقّق من الرصيد وحالة الطلب.');
-    else commit(async(api,s)=>{
-     await api.cancel(s,order);
-     return `تم إلغاء الطلب رقم ${id}`;
-    },'تغيّرت حالة الطلب. راجع التفاصيل.');
+    setConfirm(undefined);onAction(order,confirm);
    }}>{confirm==='pay'?`تأكيد حجز ${formatMoney(order.totalMinor,order.currency)}`:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}

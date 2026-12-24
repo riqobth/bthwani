@@ -209,7 +209,7 @@ export default function Customer() {
                     const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
                     return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
                   })}
-                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} book={draftBook} scope={reader.scope??''} />
+                  onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope??''} />
               ) : null}
             </Stack>
           );

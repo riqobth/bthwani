@@ -65,6 +65,7 @@
     "packages/experience/src/product-date-time.test.cjs",
     "apps/customer/src/features/orders/order-guidance.test.cjs",
     "apps/customer/src/features/orders/order-page-search.test.cjs",
+    "apps/customer/src/features/orders/order-action.test.cjs",
     "apps/customer/src/features/support/support-page-search.test.cjs",
     "packages/api-client/src/gtin.test.cjs",
     "packages/api-client/src/vehicle-registry.test.cjs",
