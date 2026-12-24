@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 
-from sql_sources import query_sources, expected_outputs, verify_outputs
+from sql_sources import query_sources, query_inputs, expected_outputs, verify_outputs
 from sqlc_schema import prepare_sqlc_schema
 
 
@@ -121,8 +121,13 @@ def cacheable_sqlc_config(base):
     if not text.startswith(prefix):
         return False
     blocks = text[len(prefix):].split(separator)
+    def query_setting(query):
+        files = [query, *(p for p in query_inputs(base) if p.parent == query.parent and p != query)]
+        names = [p.relative_to(base).as_posix() for p in files]
+        return names[0] if len(names) == 1 else "[" + ", ".join(names) + "]"
+
     expected = {
-        f"    schema: database/migrations\n    queries: {query.relative_to(base).as_posix()}\n"
+        f"    schema: database/migrations\n    queries: {query_setting(query)}\n"
         f"    gen:\n      go:\n        package: queries\n"
         f"        out: {query.parent.relative_to(base).as_posix()}\n"
         "        sql_package: pgx/v5\n        omit_unused_structs: true\n"
@@ -142,7 +147,7 @@ def tool_fingerprint(path):
 
 def sqlc_inputs(base, executable):
     base = Path(base)
-    paths = [base / "sqlc.yaml", *query_sources(base),
+    paths = [base / "sqlc.yaml", *query_inputs(base),
              *(p for p in (base / "database/migrations").glob("*.sql") if p.is_file())]
     digest = hashlib.sha256(digest_files([
         *((p.relative_to(base).as_posix(), p) for p in paths),
@@ -259,7 +264,7 @@ def generate():
         if check_schema() != applied.read_bytes():
             raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
         stage = Path(tmp)
-        queries = query_sources(Path("."))
+        queries = query_inputs(Path("."))
         spec = Path("contracts/http/openapi.json")
         server = Path("internal/transport/httpapi/api.gen.go")
         client = Path("../packages/api-client/src/generated/api.generated.ts")
