@@ -56,7 +56,7 @@ export function PlatformAnalyticsPanel({
   onForbidden,
 }: Props) {
   const [days, setDays] = useState<StorePerformanceDays>(7);
-  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics; receivedAt: string } | null>(null);
   const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
   const request = useRef(0);
   const [loading, setLoading] = useState(true);
@@ -68,7 +68,7 @@ export function PlatformAnalyticsPanel({
     setError(null);
     try {
       const result = await client.operatorPlatformAnalytics(session, selectedDays);
-      if (read === request.current) setSnapshot({ days: selectedDays, client, session, data: result });
+      if (read === request.current) setSnapshot({ days: selectedDays, client, session, data: result, receivedAt: new Date().toISOString() });
     } catch (err) {
       if (read !== request.current) return;
       setSnapshot(null);
@@ -168,6 +168,12 @@ export function PlatformAnalyticsPanel({
               <Typography.Text type="secondary" data-testid="analytics-window">
                 من <time dateTime={data.from}>{windowDate.format(new Date(data.from))}</time>{" "}
                 إلى <time dateTime={data.until}>{windowDate.format(new Date(data.until))}</time> (النهاية غير مشمولة)
+              </Typography.Text>
+            ) : null}
+            {data && snapshot?.receivedAt ? (
+              <Typography.Text type="secondary" data-testid="analytics-received-at">
+                وقت استلام قراءة التحليلات{" "}
+                <time dateTime={snapshot.receivedAt}>{windowDate.format(new Date(snapshot.receivedAt))}</time>
               </Typography.Text>
             ) : null}
           </Space>

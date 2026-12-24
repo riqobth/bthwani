@@ -46,6 +46,27 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--analytics-freshness'){
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'التحليلات');
+   await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   const receivedAt=page.getByTestId('analytics-received-at');
+   await receivedAt.locator('time').waitFor();
+   const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='7';
+   await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   const failed=page.waitForResponse(r=>summary(new URL(r.url()))&&r.status()===503);
+   await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+   await failed;
+   await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await receivedAt.count(),0,'A failed analytics read must clear its receipt time');
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await receivedAt.locator('time').waitFor();
+   await coverage.finish(page);
+   await page.close();
+   console.log('PASS Operator analytics receipt time clears on failure and returns after retry');
+   return;
+  }
+
   if(process.argv[2]==='--arrival-escalation'){
    const page=await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'متابعة التوصيل');
@@ -70,6 +91,8 @@ async function verify() {
    const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
    await windowAt(period).waitFor();
    await page.getByTestId('platform-snapshot-time').locator('time[datetime="'+period+'"]').waitFor();
+   const receivedAt=page.getByTestId('analytics-received-at');
+   await receivedAt.locator('time').waitFor();
    for(const [count,action] of [
     [platform.unsettledOrders,'مراجعة التسويات'],
     [platform.pendingStores,'مراجعة المتاجر'],
@@ -84,9 +107,11 @@ async function verify() {
    await refresh.click();
    await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
    assert.equal(await windowAt(period).count(),0);
+   assert.equal(await receivedAt.count(),0);
    assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   await receivedAt.locator('time').waitFor();
    await openOperatorSection(page,'السياسات');
    const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
