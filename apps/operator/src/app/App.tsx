@@ -5,7 +5,7 @@ import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {matchesOperatorSearch} from '../ui/navigation-search';
-import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import {OperatorProfileMenu} from '../features/auth/OperatorProfileMenu';
@@ -108,8 +108,10 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,targetId?:number,storeId?:number)=>{
-   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&storeId!==undefined?`/ledger?storeId=${storeId}`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+  const navigate=(key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'])=>{
+   const storeOrders=key==='order-monitor'&&storeId!==undefined
+    ?new URLSearchParams({storeId:String(storeId),...(orderStatus?{status:orderStatus}:{})}):null;
+   void routerNavigate(storeOrders?`/order-monitor?${storeOrders}`:key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&storeId!==undefined?`/ledger?storeId=${storeId}`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}

@@ -19,6 +19,7 @@ import {
   formatMoney,
   type OperatorPlatformAnalytics,
   type OperatorTopStore,
+  type OperatorOrderMonitorFilters,
   type Session,
   type StorePerformanceDays,
   type productClient,
@@ -29,7 +30,7 @@ import { OperatorIcon } from "../../ui/OperatorIcon";
 type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
-  onNavigate: (key: string, targetId?: number) => void;
+  onNavigate: (key: string, targetId?: number, storeId?: number, orderStatus?: OperatorOrderMonitorFilters['status']) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
@@ -128,8 +129,8 @@ export function PlatformAnalyticsPanel({
       title: "الإجراء",
       key: "action",
       render: (_, row) => (
-        <Button size="small" onClick={() => onNavigate("stores", row.storeId)}>
-          مراجعة المتجر
+        <Button size="small" onClick={() => onNavigate("order-monitor", undefined, row.storeId, "completed")}>
+          عرض الطلبات المكتملة
         </Button>
       ),
     },
@@ -322,6 +323,7 @@ export function PlatformAnalyticsPanel({
         </Col>
         <Col xs={24} lg={14}>
           <Card title="أعلى المتاجر نشاطًا" style={{ height: "100%" }}>
+            <Typography.Paragraph type="secondary">تفتح الطلبات المكتملة للمتجر عبر جميع الفترات والعملات.</Typography.Paragraph>
             {data || loading ? <Table
               rowKey={(row) => `${row.storeId}-${row.currency}`}
               columns={topStoreColumns}

@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ReactNode } from "react";
 
 import type {
   Session,
+  OperatorOrderMonitorFilters,
   StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
@@ -104,7 +105,7 @@ type Props = {
   ledgerStoreId?: number;
   captainTarget?: number;
   supportTarget?: number;
-  onNavigate: (key:string,targetId?:number,storeId?:number)=>void;
+  onNavigate: (key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'])=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
