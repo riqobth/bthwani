@@ -5,16 +5,15 @@ import {CodCustodyPanel} from './CodCustodyPanel';
 import {settlementAttention} from './settlement-attention';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {formatProductDateTime} from '@bthwani/experience';
-import {CommissionSettings} from './CommissionSettings';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { Link } from 'react-router';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
   formatMoney,ServiceError,
-  parseIntegerInput,
   type Session,
   type StoreCommission,
   type UnsettledOrder,
@@ -73,13 +72,6 @@ export function LedgerOverviewPanel({
   const ledgerRead=useRef(0);
   const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [storeIdInput, setStoreIdInput] = useState('');
-  const [bpsInput, setBpsInput] = useState('');
-  useEffect(()=>{
-    if(!active)return;
-    setStoreIdInput(storeId===undefined?'':String(storeId));
-    setBpsInput('');
-  },[active,storeId]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -148,30 +140,6 @@ export function LedgerOverviewPanel({
     return ()=>{ledgerRead.current++};
   }, [ledgerContext,loadLedger]);
 
-  async function handleSaveCommission() {
-    if (busyKey !== null) return;
-    const storeId = parseIntegerInput(storeIdInput, 1, Number.MAX_SAFE_INTEGER);
-    const commissionBps = parseIntegerInput(bpsInput, 0, 5000);
-    if (storeId === null || commissionBps === null) {
-      setNotice({ type: 'error', text: 'أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.' });
-      return;
-    }
-    setBusyKey('commission');
-    setNotice(null);
-    try {
-      const saved = await client.setStoreCommission(session, storeId, { commissionBps });
-      await loadLedger();
-      setNotice({
-        type: 'success',
-        text: `تم حفظ عمولة المتجر رقم ${saved.storeId} (${saved.commissionBps} نقطة أساس).`,
-      });
-    } catch (err) {
-      handleServiceError(err, 'تعذر حفظ نسبة العمولة.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
   function forgetUnknown(orderId: number) {
     setUnknownSettlements(rows => rows.filter(id => id !== orderId));
   }
@@ -232,12 +200,6 @@ export function LedgerOverviewPanel({
     try { await readSettlement(orderId); }
     finally { setBusyKey(null); }
   }
-
-  const commissionColumns: ColumnsType<StoreCommission> = [
-    { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
-    { title: 'اسم المتجر', dataIndex: 'storeName', key: 'storeName' },
-    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
-  ];
 
   const unsettledColumns: ColumnsType<UnsettledOrder> = [
     { title: 'رقم الطلب', dataIndex: 'orderId', key: 'orderId', width: 110 },
@@ -301,9 +263,9 @@ export function LedgerOverviewPanel({
       </Card></div>
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-      <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
-       storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
-       onSave={handleSaveCommission}/>
+      <Link to={storeId === undefined ? '/policies' : `/policies?storeId=${storeId}`}>
+        إدارة سياسة العمولة
+      </Link>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
         client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}

@@ -23,7 +23,8 @@ import {
   type productClient,
   type Session,
 } from "@bthwani/api-client";
-import { ServiceWriteScope, ServiceRecoveryList, useServiceWriteRecovery, type Readback } from "./ServiceWriteRecovery";
+import { ServiceRecoveryList, useServiceWriteRecovery, type Readback } from "./ServiceWriteRecovery";
+import { OperatorWriteScope } from '../session/OperatorWriteScope';
 import {
   quoteCheckpoint, reconcileQuote, saveCheckpoint, type QuoteCheckpoint, type ServiceCheckpoint,
 } from "./service-write-checkpoint";
@@ -61,7 +62,7 @@ type Draft = {
 type Pending = { id: number; input: QuoteInput };
 
 export function ServiceRequestsPanel(props: Props) {
-  return <ServiceWriteScope {...props}>{scope => <RequestsWorkspace key={scope} {...props} scope={scope}/>}</ServiceWriteScope>;
+  return <OperatorWriteScope {...props}>{scope => <RequestsWorkspace key={scope} {...props} scope={scope}/>}</OperatorWriteScope>;
 }
 
 function RequestsWorkspace({

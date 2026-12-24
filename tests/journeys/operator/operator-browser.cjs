@@ -113,20 +113,21 @@ async function verify() {
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
    await receivedAt.locator('time').waitFor();
    await openOperatorSection(page,'السياسات');
-   const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
+   const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commission-policies'&&r.status()===200);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    const commissions=await (await financeRead).json();
    await page.getByText('إعدادات المالية التجريبية',{exact:true}).waitFor();
    assert.equal(await page.getByText('بيانات تجريبية',{exact:true}).count(),0);
    assert.ok(commissions.length>0,'fixture must include a configured commission');
-   const commission=commissions[0];
+   const commission=commissions.find(row=>row.canManage);
+   assert.ok(commission,'fixture must include an authorized commission publisher');
    await page.getByLabel('متجر العمولة').click();
    await page.getByText(`${commission.storeName} · #${commission.storeId}`,{exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
-   const commissionRoute=url=>url.pathname==='/operator/commissions';
+   const commissionRoute=url=>url.pathname==='/operator/commission-policies';
    await page.route(commissionRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
-   await page.getByText('تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.',{exact:true}).waitFor();
+   await page.getByText('تعذّر تحميل سياسة العمولة أو الطلبات المحفوظة. أعد التحقق قبل المتابعة.',{exact:true}).waitFor();
    assert.equal(await page.getByText(/العمولة الحالية ·/).count(),0);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
@@ -153,12 +154,13 @@ async function verify() {
    }
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
    let commissionWrites=0;
-   const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission$/.test(new URL(request.url()).pathname))commissionWrites++};
+   const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission-policy$/.test(new URL(request.url()).pathname))commissionWrites++};
    page.on('request',watchCommission);
-   await page.getByRole('button',{name:'إدارة عمولة المتجر المحدد',exact:true}).click();
-   await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-   assert.equal(await page.getByLabel('رقم المتجر',{exact:true}).inputValue(),String(commission.storeId));
-   assert.equal(await page.getByLabel('نسبة العمولة (bps)',{exact:true}).inputValue(),'');
+   await page.locator('#commission-bps').waitFor();
+   assert.equal(await page.locator('#commission-bps').inputValue(),'');
+   await openOperatorSection(page,'دفتر الأستاذ');
+   await page.getByRole('link',{name:'إدارة سياسة العمولة'}).waitFor();
+   assert.equal(await page.locator('#commission-bps').isVisible(),false);
    assert.equal(commissionWrites,0);
    page.off('request',watchCommission);
    await openOperatorSection(page,'الرئيسية');
@@ -874,38 +876,36 @@ async function verify() {
   await openOperatorSection(page,'دفتر الأستاذ');
   await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
-  await page.getByText('إعدادات العمولة التجريبية للمتاجر', { exact: true }).waitFor();
+  await page.getByRole('link',{name:'إدارة سياسة العمولة'}).waitFor();
   await page.getByText('طلبات مكتملة بانتظار التسوية', { exact: true }).waitFor();
+  await openOperatorSection(page,'السياسات');
+  await page.getByLabel('متجر العمولة').click();
+  await page.locator('.ant-select-item-option-content').filter({hasText:new RegExp('#'+pubStoreId+'$')}).click();
   const commissionWrites = [];
   page.on('request', request => {
-   if (request.method() === 'PUT' && /\/operator\/stores\/[^/]+\/commission$/.test(new URL(request.url()).pathname)) {
+   if (request.method() === 'PUT' && /\/operator\/stores\/[^/]+\/commission-policy$/.test(new URL(request.url()).pathname)) {
     commissionWrites.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
    }
   });
-  const commissionStore = page.locator('#commission-store-id');
   const commissionRate = page.locator('#commission-bps');
-  const saveCommission = page.getByRole('button', { name: 'حفظ العمولة' });
-  const invalidCommission = page.getByText('أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.', { exact: true });
-  for (const [store, rate] of [[String(pubStoreId),'500.5'],[String(pubStoreId),'5001'],[String(pubStoreId),'1e3'],[String(pubStoreId),''],[String(pubStoreId)+'.1','500'],['9007199254740992','500'],['0','500']]) {
-   await commissionStore.fill(store);
+  const saveCommission = page.getByRole('button', { name: 'حفظ العمولة',exact:true });
+  for (const rate of ['500.5','5001','1e3','']) {
    await commissionRate.fill(rate);
-   await saveCommission.click();
-   await invalidCommission.waitFor();
-   assert.equal(await commissionStore.inputValue(),store);
-   assert.equal(await commissionRate.inputValue(),rate);
+   assert.equal(await saveCommission.isDisabled(),true);
    assert.deepEqual(commissionWrites,[]);
   }
-  await commissionStore.fill(String(pubStoreId));
   for (const [input,rate] of [['٠',0],['٥٠٠',500]]) {
    await commissionRate.fill(input);
-   const saved = page.waitForResponse(response => response.url() === url+'/operator/stores/'+pubStoreId+'/commission' && response.request().method() === 'PUT');
    await saveCommission.click();
+   const saved = page.waitForResponse(response => response.url() === url+'/operator/stores/'+pubStoreId+'/commission-policy' && response.request().method() === 'PUT');
+   await page.getByRole('button',{name:'تأكيد النشر',exact:true}).click();
    assert.equal((await saved).status(),200);
-   await page.getByText(`تم حفظ عمولة المتجر رقم ${pubStoreId} (${rate} نقطة أساس).`, { exact: true }).waitFor();
+   await page.getByText('العمولة الحالية · '+(rate/100).toFixed(2)+'%',{exact:true}).waitFor();
   }
-  assert.deepEqual(commissionWrites,[0,500].map(commissionBps=>({path:'/operator/stores/'+pubStoreId+'/commission',body:{commissionBps}})));
-  console.log('PASS Operator rejects nonexact commission inputs and preserves explicit zero and Arabic digits');
-
+  assert.equal(commissionWrites.length,2);
+  assert.deepEqual(commissionWrites.map(w=>w.body.commissionBps),[0,500]);
+  assert.ok(commissionWrites.every(w=>w.path==='/operator/stores/'+pubStoreId+'/commission-policy'&&typeof w.body.requestId==='string'&&Number.isSafeInteger(w.body.revision)));
+  console.log('PASS Operator policy permission, exact rates and explicit publication');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await operatorLogout(page);
   await page.getByRole('button', { name: 'دخول' }).waitFor();

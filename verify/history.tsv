@@ -239,3 +239,8 @@ ts	id	event	commit	hash	note	result
 2026-12-24T17:58:24Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 17, survived 3, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 17 of 20
 2026-12-24T17:58:48Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 18, survived 2, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 18 of 20
 2026-12-24T17:58:48Z	operator-analytics-destinations	sync	0b8e0496	7bc9ea9478a6156a	Reviewed destination changes and route cases. Runtime mutation survivors concern erased TypeScript type unions; affected typecheck also verifies the consumers.	holds
+2026-12-24T20:27:26Z	commission-policy-checkpoint	add	8ba7bc97	e240971cc1267235	Unresolved commission commands remain bound to their account, Store and original request; archiving preserves intent and unrelated Stores remain usable.	unchecked
+2026-12-24T20:27:26Z	commission-policy-checkpoint	run	8ba7bc97	e240971cc1267235	exit 0, 0.2 s	holds
+2026-12-24T20:27:31Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 1, survived 2, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 1 of 3
+2026-12-24T20:28:14Z	commission-policy-checkpoint	run	8ba7bc97	e240971cc1267235	exit 0, 0.2 s	holds
+2026-12-24T20:28:16Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 3, survived 0, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 3 of 3

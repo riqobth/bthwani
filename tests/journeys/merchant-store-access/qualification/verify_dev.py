@@ -11,6 +11,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
+sys.path.insert(0,str(JOURNEYS/'_shared'))
+from commission_policy import configure_synthetic_commission
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry',)
@@ -1073,8 +1075,7 @@ try:
      check('Operator Store shortcut isolates the exact selected identity',True)
      check('publish synthetic commission Store',call(url,f'/operator/store-submissions/{ids[0]}/decision','POST',
       {'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
-     check('configure synthetic commission for policy readback',call(url,f'/operator/stores/{ids[0]}/commission','PUT',
-      {'commissionBps':1250},token(c[1]))[0]==200)
+     check('configure synthetic commission for policy readback',configure_synthetic_commission(call,url,sql,ids[0],c[0],token(c[1]),1250)[0]==200)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--analytics-refresh'],
       input=json.dumps([url,c[2:],None]),text=True,timeout=75,check=True)
      check('Operator analytics failed refresh discards stale data and recovers',True)
@@ -3693,7 +3694,7 @@ try:
       get(f'/orders/{oid}',b[1],{'X-BTHWANI-Order-Payment':'cash-custody-v1'})[1]['paymentStatus']=='settled')
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
-    check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
+    check('explicit synthetic zero commission fixture',configure_synthetic_commission(call,url,sql,f_store_id,c[0],token(c[1]),0)[0]==200)
     check('synthetic wallet credit fixture',credit_fixture({'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
     status,order=call(url,'/orders','POST',{'requestId':'e9900000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic Customer creates a paid pickup',status==200)
@@ -4445,7 +4446,7 @@ try:
   st,o4_done=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('o4 completes for settlement',st==200 and o4_done['status']=='completed')
   check('order captures existing preview source atomically',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500:preview_default')
-  check('changed preview policy does not change captured order terms',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200 and any(u['orderId']==o4['id'] and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('changed preview policy does not change captured order terms',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),600)[0]==200 and any(u['orderId']==o4['id'] and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
   check('conflicting first settlement rejected with original hold intact',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':600},token(d[1]))[0]==409 and get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    settle_results=list(pool.map(lambda _:call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':500},token(d[1])),range(2)))
@@ -4461,7 +4462,7 @@ try:
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
   st,replay=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('retry after policy update preserves prior order and captured terms',st==200 and replay['id']==o4['id'] and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
-  check('preview policy restored for delivery orders',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
+  check('preview policy restored for delivery orders',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),500)[0]==200)
   st,o5_pay=call(url,f"/orders/{o5['id']}/pay",'POST',{'requestId':'d5555555-5555-4555-8555-555555555555'},token(a[1]))
   check('o5 payment held',st==200 and get('/wallet',a[1])[1][0]['balanceMinor']==100)
   st,o6_big=call(url,'/orders','POST',{'requestId':'d6666666-6666-4666-8666-666666666666','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -4846,16 +4847,20 @@ try:
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   stage='commission agreements and policy settlement'
   check('runtime cannot write store commissions directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.store_commissions','INSERT,UPDATE,DELETE')")=='t')
-  check('non-operator denied commission and policy settlement',get('/operator/commissions',a[1])[0]==403 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(a[1]))[0]==403 and get('/operator/orders/unsettled',a[1])[0]==403 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(a[1]))[0]==403)
-  check('commission rejects unknown store and out-of-range bps',call(url,'/operator/stores/999999/commission','PUT',{'commissionBps':500},token(op[1]))[0]==404 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':5001},token(op[1]))[0]==400)
-  check('operator configures store commission',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[1]['commissionBps']==500 and any(c['storeId']==pub_id and c['commissionBps']==500 for c in get('/operator/commissions',op[1])[1]))
-  check('preview rate changed before policy settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200)
+  policy_body={'commissionBps':500,'revision':0,'requestId':str(uuidlib.uuid4())}
+  check('ordinary Operator cannot publish financial policy',
+    call(url,f'/operator/stores/{pub_id}/commission-policy','PUT',policy_body,token(c[1]))[0]==403 and
+    call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(c[1]))[0] in (404,405))
+  check('non-operator denied commission and policy settlement',get('/operator/commissions',a[1])[0]==403 and call(url,f'/operator/stores/{pub_id}/commission-policy','PUT',policy_body,token(a[1]))[0]==403 and get('/operator/orders/unsettled',a[1])[0]==403 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(a[1]))[0]==403)
+  check('commission rejects unknown store and out-of-range bps',call(url,'/operator/stores/999999/commission-policy','PUT',policy_body,token(op[1]))[0]==404 and call(url,f'/operator/stores/{pub_id}/commission-policy','PUT',{**policy_body,'commissionBps':5001},token(op[1]))[0]==400)
+  check('operator configures store commission',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),500)[1]['commissionBps']==500 and any(c['storeId']==pub_id and c['commissionBps']==500 for c in get('/operator/commissions',op[1])[1]))
+  check('preview rate changed before policy settlement',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),600)[0]==200)
   check('completed order visible in operator unsettled queue',any(u['orderId']==delivery_id and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
   st_pol,pol_entry=call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))
   check('operator settles order by configured policy idempotently',st_pol==200 and pol_entry['referenceType']=='order_settle' and pol_entry['referenceId']==delivery_id and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and not any(u['orderId']==delivery_id for u in get('/operator/orders/unsettled',op[1])[1]))
-  check('policy changes after settlement do not reinterpret committed input',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':700},token(op[1]))[0]==200 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':600},token(d[1]))[0]==409)
+  check('policy changes after settlement do not reinterpret committed input',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),700)[0]==200 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':600},token(d[1]))[0]==409)
   check('runtime cannot update settlement input evidence',sql("SELECT NOT has_column_privilege('scope_runtime','finance.journal_entries','settled_commission_bps','UPDATE')")=='t')
-  check('synthetic preview commission restored',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
+  check('synthetic preview commission restored',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),500)[0]==200)
   check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)
   check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
   check('all account balances equal sum of postings',sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
@@ -4970,7 +4975,7 @@ try:
   sql(f"DELETE FROM finance.order_commission_terms WHERE order_id={legacy_id}")
   check('legacy held obligation returned to Operator with explicit null',any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
   check('legacy hold cannot be reinterpreted or silently settled',call(url,f'/operator/orders/{legacy_id}/settle','POST',None,token(op[1]))[0]==409 and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held')
-  check('synthetic zero rate explicitly configured',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':0},token(op[1]))[0]==200)
+  check('synthetic zero rate explicitly configured',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),0)[0]==200)
   st,zero=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000096','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('zero rate order created and captured',st==200 and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={zero['id']}")=='0')
   zero_id=zero['id']
@@ -4978,7 +4983,7 @@ try:
   for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
    check('zero rate order '+action,call(url,f'/stores/{pub_id}/orders/{zero_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('zero and unknown remain distinct in the actual queue',any(u['orderId']==zero_id and u['commissionBps']==0 for u in get('/operator/orders/unsettled',op[1])[1]) and any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
-  check('restore synthetic preview rate before zero settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
+  check('restore synthetic preview rate before zero settlement',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),500)[0]==200)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--order-terms'],input=json.dumps([url,op[2:],legacy_id,zero_id]),text=True,timeout=90,check=True)
    check('actual Operator unknown and zero rate UI journey',True)

@@ -1,7 +1,7 @@
 import { ServiceError } from '../service-error';
 import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
-import type { SyntheticMerchantWalletChangeReceipt } from '../contracts';
+import type { SyntheticMerchantWalletChangeReceipt,StoreCommissionPolicy } from '../contracts';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle','captain_earn','order_refund']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
@@ -68,6 +68,19 @@ export function parseStoreCommissions(value:unknown):StoreCommission[]{
  if(new Set(rows.map(c=>c.storeId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
+function parseStoreCommissionPolicy(value:unknown):StoreCommissionPolicy{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !nonnegativeMinor(value.revision)||typeof value.canManage!=='boolean')throw new ServiceError(503);
+ const commission=parseStoreCommission({storeId:value.storeId,storeName:value.storeName,commissionBps:value.commissionBps});
+ return {...commission,revision:value.revision,canManage:value.canManage};
+}
+export function parseStoreCommissionPolicies(value:unknown):StoreCommissionPolicy[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreCommissionPolicy);
+ if(new Set(rows.map(row=>row.storeId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+export {parseStoreCommissionPolicy};
 function parseUnsettledOrder(value:unknown):UnsettledOrder{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.orderId)||!storeId(value.storeId)||

@@ -9,6 +9,9 @@ import sys
 import uuid
 
 
+from commission_policy import configure_synthetic_commission
+
+
 def verify_order_qualification(url, origin, merchant, customer, operator, foreign, unmapped,
                                store_id, item_id, call, sql, check, token, journeys, root, credit_fixture):
     path = '/me/order-qualification'
@@ -23,8 +26,7 @@ def verify_order_qualification(url, origin, merchant, customer, operator, foreig
         **token(customer[1]), 'X-Merchant-Context': wrong_scope
     })[0] == 403)
     check('both Customers begin with zero verified orders', read(customer, 0, False) and read(foreign, 0, False))
-    check('synthetic Store commission captured', call(url, f'/operator/stores/{store_id}/commission',
-        'PUT', {'commissionBps': 0}, token(operator[1]))[0] == 200)
+    check('synthetic Store commission captured', configure_synthetic_commission(call, url, sql, store_id, operator[0], token(operator[1]), 0)[0] == 200)
     for person, amount in ((2, 750), (4, 250)):
         check('synthetic wallet funded', credit_fixture(
             {'requestId': str(uuid.uuid4()), 'personId': person, 'amountMinor': amount, 'currency': 'YER'},

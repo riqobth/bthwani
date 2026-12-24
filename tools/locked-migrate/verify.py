@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
@@ -2345,6 +2346,15 @@ try:
         if lookup.returncode: print("Public catalogue lookup fixture:",lookup.stderr[-2500:],flush=True)
         check("Public catalogue lookup preserves publication, scope and pagination",lookup.returncode==0)
 
+        # Preserve an existing preview setting and historical order terms through
+        # the policy authority migration without inventing publication evidence.
+        result=finish(start(migrations,280))
+        if result[0]: print("Pre-policy migration diagnostic:",result[2][-2500:],flush=True)
+        check("v280 is ready for financial policy migration",result[0]==0 and version()=="280")
+        sql("INSERT INTO merchants.stores(id,name) VALUES (99520,'Legacy commission fixture'); "
+            "INSERT INTO finance.store_commissions(store_id,commission_bps) VALUES (99520,321);")
+        previous_commissions=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY store_id) FROM finance.store_commissions x")
+        previous_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
         result=finish(start(migrations))
@@ -2352,6 +2362,12 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        check("Financial policy upgrade preserves settings and historical terms without grants or invented receipts",
+              sql("SELECT jsonb_agg(to_jsonb(x)-'revision' ORDER BY store_id) FROM finance.store_commissions x")==previous_commissions
+              and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==previous_terms
+              and sql("SELECT count(*) FROM finance.store_commission_publishers")=="0"
+              and sql("SELECT count(*) FROM finance.store_commission_policy_receipts")=="0"
+              and sql("SELECT revision FROM finance.store_commissions WHERE store_id=99520")=="1")
         with (SOURCE.parent/"tests/parcel_required_endpoint_pins.sql").open() as fixture:
             parcel_pins=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                                stdin=fixture,capture_output=True,text=True,timeout=30)
@@ -2360,6 +2376,7 @@ try:
         for filename, description in (
             ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
             ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
+            ("financial_policy_authority.sql", "Financial policy requires current scoped authority and immutable receipts"),
             ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
@@ -2404,6 +2421,8 @@ try:
                            stdin=fixture,capture_output=True,text=True,timeout=30)
         if ranking.returncode: print("Operator store ranking fixture:",ranking.stderr[-2500:],flush=True)
         check("Operator store ranking does not compare amounts across currencies",ranking.returncode==0)
+
+        verify_financial_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

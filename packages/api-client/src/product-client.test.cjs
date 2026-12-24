@@ -840,16 +840,8 @@ test('operator commission agreements and settlement enforce contracts',async()=>
   }
 
   const badReqs=fixture([]);
-  await assert.rejects(client('browser').setStoreCommission(browser,0,{commissionBps:500}),rejected(400));
-  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:5001}),rejected(400));
   await assert.rejects(client('browser').settleOperatorOrder(browser,0),rejected(400));
   assert.equal(badReqs.length,0);
-
-  const cReqs=fixture(commission);
-  assert.deepEqual(await client('browser').setStoreCommission(browser,7,{commissionBps:500}),commission);
-  assert.equal(cReqs[0].method,'PUT');
-  fixture({...commission,commissionBps:400});
-  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:500}),rejected(503));
 
   const sReqs=fixture(settled);
   assert.deepEqual(await client('browser').settleOperatorOrder(browser,19),settled);
@@ -859,6 +851,34 @@ test('operator commission agreements and settlement enforce contracts',async()=>
   fixture({code:'conflict'},409);
   await assert.rejects(client('browser').settleOperatorOrder(browser,19),rejected(409));
  }finally{global.fetch=originalFetch}
+});
+
+test('commission policy writes bind the store, revision and request identity',async()=>{
+ const policy={storeId:7,storeName:'مخبز الأمل',commissionBps:500,revision:2,canManage:true};
+ const input={commissionBps:500,revision:1,requestId:'82010000-0000-4000-8000-000000000001'};
+ const api=client('browser');
+ try{
+  const reads=fixture([policy]);
+  assert.deepEqual(await api.operatorCommissionPolicies(browser),[policy]);
+  assert.equal(new URL(reads[0].url).pathname,'/operator/commission-policies');
+  for(const bad of [[policy,policy],[{...policy,revision:-1}],[{...policy,canManage:1}],[{...policy,extra:true}]]){
+   fixture(bad);
+   await assert.rejects(api.operatorCommissionPolicies(browser),rejected(503));
+  }
+  const invalid=fixture(policy);
+  for(const bad of [{...input,revision:-1},{...input,requestId:'bad'},{...input,commissionBps:5001}])
+   await assert.rejects(api.setStoreCommissionPolicy(browser,7,bad),rejected(400));
+  assert.equal(invalid.length,0);
+  const writes=fixture(policy);
+  assert.deepEqual(await api.setStoreCommissionPolicy(browser,7,input),policy);
+  assert.equal(new URL(writes[0].url).pathname,'/operator/stores/7/commission-policy');
+  assert.equal(writes[0].method,'PUT');
+  assert.deepEqual(await writes[0].json(),input);
+  for(const bad of [{...policy,storeId:8},{...policy,commissionBps:400},{...policy,revision:4},{...policy,canManage:false}]){
+   fixture(bad);
+   await assert.rejects(api.setStoreCommissionPolicy(browser,7,input),rejected(503));
+  }
+ }finally{global.fetch=originalFetch;}
 });
 
 test('synthetic agreement preview validates exact amounts and scoped versions',async()=>{

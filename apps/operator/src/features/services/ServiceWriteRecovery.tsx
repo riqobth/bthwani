@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Space, Typography } from "antd";
 import { ServiceError, type productClient, type Session, type ServicePolicy } from "@bthwani/api-client";
 import {
@@ -7,46 +7,6 @@ import {
 } from "./service-write-checkpoint";
 
 type Client = ReturnType<typeof productClient>;
-type ScopeProps = {
-  client: Client;
-  session: Session;
-  active: boolean;
-  onUnauthorized: () => void;
-  onForbidden: () => void;
-};
-
-// The verified identity response binds browser storage to the current account.
-export function ServiceWriteScope({children, ...props}: ScopeProps & {
-  children: (scope: string) => ReactNode;
-}) {
-  const {client, session, active, onUnauthorized, onForbidden} = props;
-  const [verified, setVerified] = useState<{client: Client; session: Session; scope: string; attempt: number}>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setFailed(false);
-    if (!active) return;
-    void client.me(session).then(() => {
-      const scope = client.context(session);
-      if (!scope || !/^[a-f0-9]{64}$/.test(scope)) throw new Error("Missing account scope");
-      if (live) setVerified({client, session, scope, attempt});
-    }).catch((e: unknown) => {
-      if (!live) return;
-      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-      else if (e instanceof ServiceError && e.status === 403) onForbidden();
-      else setFailed(true);
-    });
-    return () => { live = false; };
-  }, [client, session, active, onUnauthorized, onForbidden, attempt]);
-  if (!active) return null;
-  if (!verified || verified.client !== client || verified.session !== session || verified.attempt !== attempt)
-    return failed ? <Alert type="warning" title="تعذّر التحقق من الحساب"
-      action={<Button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</Button>}/>
-      : <Alert type="info" title="جارٍ التحقق من الحساب…"/>;
-  return <ScopeContent key={verified.scope}>{children(verified.scope)}</ScopeContent>;
-}
-function ScopeContent({children}: {children: ReactNode}) { return children; }
 
 // The page is bounded. Read until the requested code is found or the final page is reached.
 export async function findServicePolicy(client: Client, session: Session, code: string): Promise<ServicePolicy | undefined> {

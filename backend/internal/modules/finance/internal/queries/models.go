@@ -25,12 +25,6 @@ type FinanceOperatorAccount struct {
 	BalanceMinor int64
 }
 
-type FinanceOperatorStoreCommission struct {
-	StoreID       int64
-	StoreName     string
-	CommissionBps int32
-}
-
 type FinanceOperatorUnsettledOrder struct {
 	OrderID       int64
 	StoreID       int64

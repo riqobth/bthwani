@@ -17,7 +17,8 @@ import {
   type productClient,
   type Session,
 } from "@bthwani/api-client";
-import { ServiceWriteScope, ServiceRecoveryList, findServicePolicy, useServiceWriteRecovery, type Readback } from "./ServiceWriteRecovery";
+import { ServiceRecoveryList, findServicePolicy, useServiceWriteRecovery, type Readback } from "./ServiceWriteRecovery";
+import { OperatorWriteScope } from '../session/OperatorWriteScope';
 import {
   policyCheckpoint, reconcilePolicy, saveCheckpoint, type ServiceCheckpoint, type PolicyCheckpoint,
 } from "./service-write-checkpoint";
@@ -101,7 +102,7 @@ function inputFor(d: Draft): InputPolicy | null {
 export function ServicePolicyPanel({
   ...props
 }: Props) {
-  return <ServiceWriteScope {...props}>{scope => <PolicyWorkspace key={scope} {...props} scope={scope}/>}</ServiceWriteScope>;
+  return <OperatorWriteScope {...props}>{scope => <PolicyWorkspace key={scope} {...props} scope={scope}/>}</OperatorWriteScope>;
 }
 
 function PolicyWorkspace({

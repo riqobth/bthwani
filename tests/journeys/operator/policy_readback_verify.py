@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import time
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests/journeys/_shared"))
@@ -30,8 +31,16 @@ def main():
             f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'Policy Store','Aden','Main Street','Grocery','submitted');"
             f"SELECT merchants.review_submission('{operator.subject}',{store},2,'publish','');"
         )
+        h.sql(f"INSERT INTO finance.store_commission_publishers(person_id,store_id) VALUES (1,{store});")
+        second = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'Policy Second');"))
+        h.sql(
+            f"SELECT merchants.save_draft('{merchant.subject}',{second},1,'Policy Second','Aden','Main Street','Grocery','submitted');"
+            f"SELECT merchants.review_submission('{operator.subject}',{second},2,'publish','');"
+            f"INSERT INTO finance.store_commission_publishers(person_id,store_id) VALUES (1,{second});"
+        )
         status, commission = h.call(
-            f"/operator/stores/{store}/commission", "PUT", {"commissionBps": 100}, operator.headers,
+            f"/operator/stores/{store}/commission-policy", "PUT",
+            {"commissionBps": 100, "revision": 0, "requestId": str(uuid.uuid4())}, operator.headers,
         )
         h.check("Synthetic commission is configured", status == 200 and commission["commissionBps"] == 100)
         status, appearance = h.call("/operator/appearance/apps/merchant", headers=operator.headers)
@@ -39,7 +48,7 @@ def main():
         h.stage = "policy readback browser"
         result = subprocess.run(
             [os.environ.get("BTHWANI_NODE", "node"), str(ROOT / "tests/journeys/operator/policy-readback-browser.cjs")],
-            input=json.dumps([h.url, [operator.email, operator.password], store, appearance["published"]["personalAllowed"]]),
+            input=json.dumps([h.url, [operator.email, operator.password], store, second, appearance["published"]["personalAllowed"]]),
             text=True, capture_output=True, timeout=90, env={**os.environ, "BTHWANI_WORKTREE": str(ROOT)},
         )
         if result.returncode:
@@ -47,7 +56,8 @@ def main():
         print(result.stdout.strip(), flush=True)
         status, commissions = h.call("/operator/commissions", headers=operator.headers)
         h.check("Finance owner retained the new commission",
-                status == 200 and any(r["storeId"] == store and r["commissionBps"] == 300 for r in commissions))
+                status == 200 and any(r["storeId"] == store and r["commissionBps"] == 400 for r in commissions)
+                and any(r["storeId"] == second and r["commissionBps"] == 150 for r in commissions))
         status, updated = h.call("/operator/appearance/apps/merchant", headers=operator.headers)
         h.check("Appearance owner retained the published policy",
                 status == 200 and updated["published"]["personalAllowed"] != appearance["published"]["personalAllowed"])

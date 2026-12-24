@@ -8,7 +8,7 @@ SyntheticMerchantPayoutInput,
 SyntheticPayoutReview,
 SyntheticProvider,
 Session,
-SetStoreCommissionInput,
+SetStoreCommissionPolicyInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
 import {
@@ -29,8 +29,9 @@ parseCodCustodyRecord,
 parseCodCustodyRecords,
 parseReturnEvidenceAttestation,
 parseReturnPaymentEvidence,
-parseStoreCommission,
 parseStoreCommissions,
+parseStoreCommissionPolicy,
+parseStoreCommissionPolicies,
 parseUnsettledOrders,
 parseWallets,
 validReturnEvidenceVersion,
@@ -360,23 +361,32 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseStoreCommissions(r.data);
       }),
-    setStoreCommission: (
+    operatorCommissionPolicies: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/commission-policies", {signal, headers: writeHeaders(s)});
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreCommissionPolicies(r.data);
+      }),
+    setStoreCommissionPolicy: (
       s: Session,
       id: number,
-      body: SetStoreCommissionInput,
+      body: SetStoreCommissionPolicyInput,
     ) =>
       bounded(async (signal) => {
-        if (!storeId(id) || !isValidBps(body.commissionBps))
+        if (!storeId(id) || !body || !isValidBps(body.commissionBps) ||
+          !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+          !isNonNilUuid(body.requestId) || body.requestId !== body.requestId.toLowerCase())
           throw new ServiceError(400);
-        const r = await api.PUT("/operator/stores/{id}/commission", {
+        const r = await api.PUT("/operator/stores/{id}/commission-policy", {
           signal,
-          headers: headers(s),
+          headers: writeHeaders(s),
           params: { path: { id } },
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        const saved = parseStoreCommission(r.data);
-        if (saved.storeId !== id || saved.commissionBps !== body.commissionBps)
+        const saved = parseStoreCommissionPolicy(r.data);
+        if (saved.storeId !== id || saved.commissionBps !== body.commissionBps || !saved.canManage ||
+          (saved.revision !== body.revision && saved.revision !== body.revision + 1))
           throw new ServiceError(503);
         return saved;
       }),

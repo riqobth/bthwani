@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from sql_sources import query_sources, query_inputs, expected_outputs, verify_outputs
-from sqlc_schema import prepare_sqlc_schema
+from sqlc_schema import generate_staged_sqlc, stage_sqlc_inputs
 
 
 def install_fingerprint(root):
@@ -227,15 +227,10 @@ def ensure_sqlc_generated(state, stage, sqlc, queries):
     previous = sqlc_evidence(Path("."), inputs)
     reused = cacheable and previous is not None and previous == recorded_evidence(record)
     if not reused:
-        shutil.copytree("database/migrations", stage / "database/migrations")
-        for query in queries:
-            (stage / query.parent).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(query, stage / query)
-        shutil.copy("sqlc.yaml", stage)
+        stage_sqlc_inputs(Path("."), stage, queries)
         if sqlc_inputs(stage, sqlc) != inputs:
             raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
-        prepare_sqlc_schema(stage)
-        subprocess.run([sqlc, "generate"], cwd=stage, check=True)
+        generate_staged_sqlc(stage, sqlc)
     return {"inputs": inputs, "record": record, "cacheable": cacheable, "previous": previous, "reused": reused}
 
 

@@ -41,19 +41,12 @@ FROM finance.entry_summaries
 ORDER BY entry_id DESC
 LIMIT 100;
 
--- name: ListOperatorStoreCommissions :many
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-ORDER BY store_id;
+-- name: ListOperatorStoreCommissionPolicies :one
+SELECT finance.list_operator_store_commission_policies(sqlc.arg(subject)::uuid)::jsonb AS policies;
 
--- name: GetOperatorStoreCommission :one
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-WHERE store_id = $1;
-
--- name: SetStoreCommission :one
-SELECT finance.set_store_commission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_store)::bigint,
- sqlc.arg(bps)::integer)::bigint AS store_id;
+-- name: SetStoreCommissionPolicy :one
+SELECT finance.set_store_commission_policy(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(bps)::integer,sqlc.arg(expected_revision)::bigint,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
 
 -- name: ListUnsettledOrders :many
 SELECT order_id, store_id, currency, total_minor, commission_bps

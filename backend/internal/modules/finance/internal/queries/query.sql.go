@@ -440,19 +440,6 @@ func (q *Queries) GetOperatorLegacyCaptainPay(ctx context.Context, arg GetOperat
 	return receipt, err
 }
 
-const getOperatorStoreCommission = `-- name: GetOperatorStoreCommission :one
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-WHERE store_id = $1
-`
-
-func (q *Queries) GetOperatorStoreCommission(ctx context.Context, storeID int64) (FinanceOperatorStoreCommission, error) {
-	row := q.db.QueryRow(ctx, getOperatorStoreCommission, storeID)
-	var i FinanceOperatorStoreCommission
-	err := row.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps)
-	return i, err
-}
-
 const holdOrderPayment = `-- name: HoldOrderPayment :one
 SELECT finance.hold_order_payment($1::uuid, $2::bigint,
  $3::uuid)::bigint AS entry_id
@@ -709,30 +696,15 @@ func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntry
 	return items, nil
 }
 
-const listOperatorStoreCommissions = `-- name: ListOperatorStoreCommissions :many
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-ORDER BY store_id
+const listOperatorStoreCommissionPolicies = `-- name: ListOperatorStoreCommissionPolicies :one
+SELECT finance.list_operator_store_commission_policies($1::uuid)::jsonb AS policies
 `
 
-func (q *Queries) ListOperatorStoreCommissions(ctx context.Context) ([]FinanceOperatorStoreCommission, error) {
-	rows, err := q.db.Query(ctx, listOperatorStoreCommissions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []FinanceOperatorStoreCommission
-	for rows.Next() {
-		var i FinanceOperatorStoreCommission
-		if err := rows.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) ListOperatorStoreCommissionPolicies(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorStoreCommissionPolicies, subject)
+	var policies []byte
+	err := row.Scan(&policies)
+	return policies, err
 }
 
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
@@ -1550,22 +1522,30 @@ func (q *Queries) ReviewSyntheticWalletChange(ctx context.Context, arg ReviewSyn
 	return receipt, err
 }
 
-const setStoreCommission = `-- name: SetStoreCommission :one
-SELECT finance.set_store_commission($1::uuid, $2::bigint,
- $3::integer)::bigint AS store_id
+const setStoreCommissionPolicy = `-- name: SetStoreCommissionPolicy :one
+SELECT finance.set_store_commission_policy($1::uuid,$2::bigint,
+ $3::integer,$4::bigint,$5::uuid)::jsonb AS receipt
 `
 
-type SetStoreCommissionParams struct {
-	OperatorSubject pgtype.UUID
-	TargetStore     int64
-	Bps             int32
+type SetStoreCommissionPolicyParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	Bps              int32
+	ExpectedRevision int64
+	RequestID        pgtype.UUID
 }
 
-func (q *Queries) SetStoreCommission(ctx context.Context, arg SetStoreCommissionParams) (int64, error) {
-	row := q.db.QueryRow(ctx, setStoreCommission, arg.OperatorSubject, arg.TargetStore, arg.Bps)
-	var store_id int64
-	err := row.Scan(&store_id)
-	return store_id, err
+func (q *Queries) SetStoreCommissionPolicy(ctx context.Context, arg SetStoreCommissionPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setStoreCommissionPolicy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Bps,
+		arg.ExpectedRevision,
+		arg.RequestID,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const settleCodHandover = `-- name: SettleCodHandover :one

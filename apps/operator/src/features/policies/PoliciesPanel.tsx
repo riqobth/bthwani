@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Row, Select, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
 import {
   ServiceError,
   type ApplicationAppearanceState,
   type Session,
-  type StoreCommission,
   type productClient,
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
 import { ServicePolicyPanel } from '../services/ServicePolicyPanel';
 import { ParcelPolicyPanel } from '../logistics/ParcelPolicyPanel';
+import { CommissionPolicyPanel } from './CommissionPolicyPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 type Props = {
@@ -69,38 +69,6 @@ function ReadbackError() {
   return <Alert type="warning" showIcon title="تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا." />;
 }
 
-function CommissionPolicy({ active, client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
-  const read = useMemo(() => active ? () => client.operatorStoreCommissions(session) : null, [active, client, session]);
-  const result = usePolicyReadback<StoreCommission[]>(read, refresh, onUnauthorized, onForbidden);
-  const [storeId, setStoreId] = useState<number>();
-  const selected = result.state === 'ready' ? result.value.find(item => item.storeId === storeId) : undefined;
-  return (
-    <Card title="العمولات والاتفاقيات" extra={<Tag>المالية</Tag>}>
-      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <Typography.Text>تحدد الاتفاقيات شروط العمولة لكل متجر. إدارة الشروط والمراجعة في المالية.</Typography.Text>
-        {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل العمولات…</Typography.Text> :
-          result.state === 'error' ? <ReadbackError /> :
-          <>
-            <Tag color="processing">إعدادات المالية التجريبية</Tag>
-            <Typography.Text type="secondary">
-              {result.value.length} متجر لديه إعداد عمولة ظاهر. تُراجع تغييرات الشروط في المالية.
-            </Typography.Text>
-            {result.value.length > 0 ? <>
-              <Select aria-label="متجر العمولة" showSearch optionFilterProp="label" allowClear
-                placeholder="اختر متجرًا لعرض العمولة" value={selected?.storeId}
-                onChange={setStoreId}
-                options={result.value.map(item => ({ value: item.storeId, label: `${item.storeName} · #${item.storeId}` }))} />
-              {selected ? <Typography.Text strong>{`العمولة الحالية · ${(selected.commissionBps / 100).toFixed(2)}%`}</Typography.Text> : null}
-            </> : null}
-          </>}
-        <Button onClick={() => onNavigate('ledger', undefined, selected?.storeId)}>
-          {selected ? 'إدارة عمولة المتجر المحدد' : 'فتح إدارة العمولات'}
-        </Button>
-      </Space>
-    </Card>
-  );
-}
-
 function AppearancePolicy({ active, client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
   const read = useMemo(() => active ? () => client.operatorApplicationAppearance(session, 'merchant') : null, [active, client, session]);
   const result = usePolicyReadback<ApplicationAppearanceState>(read, refresh, onUnauthorized, onForbidden);
@@ -137,7 +105,7 @@ export function PoliciesPanel(props: Props) {
       <Typography.Title level={4} style={{ margin: 0 }}>السياسات المتاحة</Typography.Title>
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={12}><AppearancePolicy {...props} refresh={refresh} /></Col>
-        <Col xs={24} xl={12}><CommissionPolicy {...props} refresh={refresh} /></Col>
+        <Col xs={24} xl={12}><CommissionPolicyPanel {...props} refresh={refresh} /></Col>
       </Row>
       <ServicePolicyPanel client={props.client} session={props.session} active={props.active} refresh={refresh}
         onUnauthorized={props.onUnauthorized} onForbidden={props.onForbidden} />
