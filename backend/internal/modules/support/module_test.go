@@ -57,6 +57,9 @@ func TestSupportReadbackRejectsInvalidPages(t *testing.T) {
 		{"case claims another case identity", `{"case":` + validCase + `,"items":[],"more":false}`, func(s Support, w *httptest.ResponseRecorder, r *http.Request) {
 			s.ReadCustomerSupportCase(w, r, 10, httpapi.ReadCustomerSupportCaseParams{})
 		}},
+		{"nested private note", `{"case":` + strings.Replace(validCase, `{`, `{"internalNote":"secret",`, 1) + `,"items":[],"more":false}`, func(s Support, w *httptest.ResponseRecorder, r *http.Request) {
+			s.ReadCustomerSupportCase(w, r, 9, httpapi.ReadCustomerSupportCaseParams{})
+		}},
 		{"open case exposes a resolution", `{"items":[` + strings.Replace(validCase, `"state":"open"`, `"state":"open","resolution":"Private draft"`, 1) + `],"more":false}`, func(s Support, w *httptest.ResponseRecorder, r *http.Request) {
 			s.ListCustomerSupportCases(w, r, httpapi.ListCustomerSupportCasesParams{})
 		}},
@@ -164,6 +167,47 @@ func TestOperatorOrderQueueValidation(t *testing.T) {
 			s.ListOperatorSupportCases(w, r, httpapi.ListOperatorSupportCasesParams{OrderId: tc.id})
 			if w.Code != tc.want {
 				t.Fatalf("status %d, want %d", w.Code, tc.want)
+			}
+		})
+	}
+}
+
+func TestSupportWriteReceiptsMatchIntentAndExcludePrivateFields(t *testing.T) {
+	const key = "10000000-0000-4000-8000-000000000001"
+	const caseJSON = `{"id":9,"orderId":8,"latestMessageId":7,"state":"open","subject":"Title","resolution":null,"createdAt":"2026-01-01T00:00:00Z"}`
+	const resolvedJSON = `{"id":9,"orderId":8,"latestMessageId":7,"state":"resolved","subject":"Title","resolution":"Done","createdAt":"2026-01-01T00:00:00Z"}`
+	const replyJSON = `{"id":7,"role":"customer","body":"Text","createdAt":"2026-01-01T00:00:00Z"}`
+	const noteJSON = `{"id":6,"body":"Text","createdAt":"2026-01-01T00:00:00Z"}`
+	create := `{"orderId":8,"requestId":"` + key + `","subject":"Title","body":"Text"}`
+	reply := `{"requestId":"` + key + `","body":"Text"}`
+	resolve := `{"explanation":"Done"}`
+	for _, tc := range []struct {
+		name, input, result string
+		call                func(Support, http.ResponseWriter, *http.Request)
+		want                int
+	}{
+		{"create", create, caseJSON, func(s Support, w http.ResponseWriter, r *http.Request) { s.CreateCustomerSupportCase(w, r) }, 200},
+		{"wrong order", create, strings.Replace(caseJSON, `"orderId":8`, `"orderId":10`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.CreateCustomerSupportCase(w, r) }, 503},
+		{"wrong title", create, strings.Replace(caseJSON, `"Title"`, `"Other"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.CreateCustomerSupportCase(w, r) }, 503},
+		{"private field", create, strings.Replace(caseJSON, `{`, `{"privateNote":"secret",`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.CreateCustomerSupportCase(w, r) }, 503},
+		{"reply", reply, replyJSON, func(s Support, w http.ResponseWriter, r *http.Request) { s.ReplyCustomerSupportCase(w, r, 9) }, 200},
+		{"wrong reply role", reply, strings.Replace(replyJSON, `"customer"`, `"operator"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.ReplyCustomerSupportCase(w, r, 9) }, 503},
+		{"operator reply", reply, strings.Replace(replyJSON, `"customer"`, `"operator"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.ReplyOperatorSupportCase(w, r, 9) }, 200},
+		{"wrong reply body", reply, strings.Replace(replyJSON, `"Text"`, `"Other"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.ReplyCustomerSupportCase(w, r, 9) }, 503},
+		{"resolve", resolve, resolvedJSON, func(s Support, w http.ResponseWriter, r *http.Request) { s.ResolveOperatorSupportCase(w, r, 9) }, 200},
+		{"wrong resolved case", resolve, strings.Replace(resolvedJSON, `"id":9`, `"id":10`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.ResolveOperatorSupportCase(w, r, 9) }, 503},
+		{"wrong resolution", resolve, strings.Replace(resolvedJSON, `"Done"`, `"Other"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.ResolveOperatorSupportCase(w, r, 9) }, 503},
+		{"note", reply, noteJSON, func(s Support, w http.ResponseWriter, r *http.Request) { s.AddOperatorSupportNote(w, r, 9) }, 200},
+		{"wrong note body", reply, strings.Replace(noteJSON, `"Text"`, `"Other"`, 1), func(s Support, w http.ResponseWriter, r *http.Request) { s.AddOperatorSupportNote(w, r, 9) }, 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := Support{queries: queries.New(supportReadback{payload: tc.result}), customer: supportSubject, operator: supportSubject}
+			w, r := httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.input))
+			r.Header.Set("Authorization", "fixture")
+			r.Header.Set("Content-Type", "application/json")
+			tc.call(s, w, r)
+			if w.Code != tc.want || strings.Contains(w.Body.String(), "secret") {
+				t.Fatalf("status %d, want %d; body %q", w.Code, tc.want, w.Body.String())
 			}
 		})
 	}

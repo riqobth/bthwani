@@ -1,6 +1,7 @@
 package support
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 
@@ -28,7 +29,7 @@ func (s Support) subject(w http.ResponseWriter, r *http.Request, operator bool) 
 	id, ok := g(w, r)
 	return pgtype.UUID{Bytes: id, Valid: ok}, ok
 }
-func respond(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bool) {
+func respond[T any](w http.ResponseWriter, raw []byte, err error, valid func(T) bool) {
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -44,25 +45,21 @@ func respond(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bo
 		httpapi.WriteError(w, 409)
 		return
 	}
-	if !valid(raw) {
+	var result T
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if !json.Valid(raw) || decoder.Decode(&result) != nil || !valid(result) {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
+	// Serialize the validated contract projection, never the raw database JSON.
+	httpapi.WriteJSON(w, 200, result)
 }
 func validCase(c httpapi.SupportCase) bool {
 	return httpapi.ValidSafeID(c.Id) && httpapi.ValidSafeID(c.OrderId) && httpapi.ValidSafeID(c.LatestMessageId) && (c.Resolution == nil || (c.State == httpapi.SupportCaseStateResolved && httpapi.ValidTextField(*c.Resolution, 1000))) && c.State.Valid() && !c.CreatedAt.IsZero() && httpapi.ValidTextField(c.Subject, 120)
 }
 func validMessage(m httpapi.SupportMessage) bool {
 	return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && !m.CreatedAt.IsZero() && httpapi.ValidTextField(m.Body, 1000)
-}
-func caseResult(raw []byte) bool {
-	var c httpapi.SupportCase
-	return json.Unmarshal(raw, &c) == nil && validCase(c)
-}
-func messageResult(raw []byte) bool {
-	var m httpapi.SupportMessage
-	return json.Unmarshal(raw, &m) == nil && validMessage(m)
 }
 func cursor(r *http.Request, before *int64) (pgtype.Int8, bool) {
 	if len(r.URL.Query()["before"]) > 1 || (before != nil && !httpapi.ValidSafeID(*before)) {
@@ -99,9 +96,8 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 	} else {
 		raw, err = s.queries.ListCases(r.Context(), queries.ListCasesParams{Subject: subject, AsOperator: false, BeforeID: cut})
 	}
-	respond(w, raw, err, func(raw []byte) bool {
-		var p httpapi.SupportCaseList
-		if json.Unmarshal(raw, &p) != nil || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
+	respond(w, raw, err, func(p httpapi.SupportCaseList) bool {
+		if p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
 			return false
 		}
 		for i, c := range p.Items {
@@ -123,9 +119,8 @@ func (s Support) read(w http.ResponseWriter, r *http.Request, operator bool, id 
 		return
 	}
 	raw, err := s.queries.ReadCase(r.Context(), queries.ReadCaseParams{Subject: subject, AsOperator: operator, Target: id, BeforeID: cut})
-	respond(w, raw, err, func(raw []byte) bool {
-		var p httpapi.SupportCasePage
-		if json.Unmarshal(raw, &p) != nil || !validCase(p.Case) || p.Case.Id != id || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
+	respond(w, raw, err, func(p httpapi.SupportCasePage) bool {
+		if !validCase(p.Case) || p.Case.Id != id || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
 			return false
 		}
 		for i, m := range p.Items {
@@ -163,7 +158,9 @@ func (s Support) CreateCustomerSupportCase(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	raw, err := s.queries.CreateCase(r.Context(), queries.CreateCaseParams{Subject: subject, TargetOrder: order, RequestKey: key, Title: title, Message: body})
-	respond(w, raw, err, caseResult)
+	respond(w, raw, err, func(c httpapi.SupportCase) bool {
+		return validCase(c) && c.OrderId == order && c.Subject == title
+	})
 }
 func (s Support) reply(w http.ResponseWriter, r *http.Request, operator bool, id int64) {
 	subject, ok := s.subject(w, r, operator)
@@ -181,7 +178,13 @@ func (s Support) reply(w http.ResponseWriter, r *http.Request, operator bool, id
 		return
 	}
 	raw, err := s.queries.ReplyCase(r.Context(), queries.ReplyCaseParams{Subject: subject, AsOperator: operator, Target: id, RequestKey: key, Message: f["body"]})
-	respond(w, raw, err, messageResult)
+	role := httpapi.SupportMessageRoleCustomer
+	if operator {
+		role = httpapi.SupportMessageRoleOperator
+	}
+	respond(w, raw, err, func(m httpapi.SupportMessage) bool {
+		return validMessage(m) && m.Role == role && m.Body == f["body"]
+	})
 }
 func (s Support) ListCustomerSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportCasesParams) {
 	s.list(w, r, false, p.Before, "all", nil)
@@ -220,15 +223,14 @@ func (s Support) ResolveOperatorSupportCase(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	raw, err := s.queries.ResolveCase(r.Context(), queries.ResolveCaseParams{Subject: subject, Target: id, Explanation: fields["explanation"]})
-	respond(w, raw, err, caseResult)
+	respond(w, raw, err, func(c httpapi.SupportCase) bool {
+		return validCase(c) && c.Id == id && c.State == httpapi.SupportCaseStateResolved &&
+			c.Resolution != nil && *c.Resolution == fields["explanation"]
+	})
 }
 
 func validNote(n httpapi.SupportNote) bool {
 	return httpapi.ValidSafeID(n.Id) && !n.CreatedAt.IsZero() && httpapi.ValidTextField(n.Body, 1000)
-}
-func noteResult(raw []byte) bool {
-	var n httpapi.SupportNote
-	return json.Unmarshal(raw, &n) == nil && validNote(n)
 }
 func (s Support) ListOperatorSupportNotes(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListOperatorSupportNotesParams) {
 	subject, ok := s.subject(w, r, true)
@@ -241,9 +243,8 @@ func (s Support) ListOperatorSupportNotes(w http.ResponseWriter, r *http.Request
 		return
 	}
 	raw, err := s.queries.ReadNotes(r.Context(), queries.ReadNotesParams{Subject: subject, Target: id, BeforeID: cut})
-	respond(w, raw, err, func(raw []byte) bool {
-		var page httpapi.SupportNotePage
-		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+	respond(w, raw, err, func(page httpapi.SupportNotePage) bool {
+		if page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
 			return false
 		}
 		for i, n := range page.Items {
@@ -270,7 +271,9 @@ func (s Support) AddOperatorSupportNote(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	raw, err := s.queries.AddNote(r.Context(), queries.AddNoteParams{Subject: subject, Target: id, RequestKey: key, Message: f["body"]})
-	respond(w, raw, err, noteResult)
+	respond(w, raw, err, func(n httpapi.SupportNote) bool {
+		return validNote(n) && n.Body == f["body"]
+	})
 }
 
 func (s Support) ListCustomerSupportNotifications(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportNotificationsParams) {
@@ -284,9 +287,8 @@ func (s Support) ListCustomerSupportNotifications(w http.ResponseWriter, r *http
 		return
 	}
 	raw, err := s.queries.UnreadNotifications(r.Context(), queries.UnreadNotificationsParams{Subject: subject, BeforeID: cut})
-	respond(w, raw, err, func(raw []byte) bool {
-		var page httpapi.SupportNotificationPage
-		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+	respond(w, raw, err, func(page httpapi.SupportNotificationPage) bool {
+		if page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
 			return false
 		}
 		for i, n := range page.Items {
@@ -333,9 +335,8 @@ func (s Support) ListCustomerSupportNotificationHistory(w http.ResponseWriter, r
 		return
 	}
 	raw, err := s.queries.NotificationHistory(r.Context(), queries.NotificationHistoryParams{Subject: subject, BeforeID: cut})
-	respond(w, raw, err, func(raw []byte) bool {
-		var page httpapi.SupportNotificationHistoryPage
-		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+	respond(w, raw, err, func(page httpapi.SupportNotificationHistoryPage) bool {
+		if page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
 			return false
 		}
 		for i, n := range page.Items {
@@ -347,9 +348,8 @@ func (s Support) ListCustomerSupportNotificationHistory(w http.ResponseWriter, r
 	})
 }
 
-func escalationResult(raw []byte) bool {
-	var e httpapi.SupportEscalation
-	return json.Unmarshal(raw, &e) == nil && httpapi.ValidSafeID(e.CaseId) && httpapi.ValidSafeID(e.ActorId) &&
+func validEscalation(e httpapi.SupportEscalation) bool {
+	return httpapi.ValidSafeID(e.CaseId) && httpapi.ValidSafeID(e.ActorId) &&
 		!e.CreatedAt.IsZero() && httpapi.ValidTextField(e.Reason, 1000)
 }
 func (s Support) ReadOperatorSupportEscalation(w http.ResponseWriter, r *http.Request, id int64) {
@@ -362,9 +362,8 @@ func (s Support) ReadOperatorSupportEscalation(w http.ResponseWriter, r *http.Re
 		return
 	}
 	raw, err := s.queries.ReadEscalation(r.Context(), queries.ReadEscalationParams{Subject: subject, Target: id})
-	respond(w, raw, err, func(raw []byte) bool {
-		var e httpapi.SupportEscalation
-		return escalationResult(raw) && json.Unmarshal(raw, &e) == nil && e.CaseId == id
+	respond(w, raw, err, func(e httpapi.SupportEscalation) bool {
+		return validEscalation(e) && e.CaseId == id
 	})
 }
 func (s Support) EscalateOperatorSupportCase(w http.ResponseWriter, r *http.Request, id int64) {
@@ -383,8 +382,7 @@ func (s Support) EscalateOperatorSupportCase(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	raw, err := s.queries.Escalate(r.Context(), queries.EscalateParams{Subject: subject, Target: id, RequestKey: key, Reason: f["reason"]})
-	respond(w, raw, err, func(raw []byte) bool {
-		var e httpapi.SupportEscalation
-		return escalationResult(raw) && json.Unmarshal(raw, &e) == nil && e.CaseId == id && e.Reason == f["reason"]
+	respond(w, raw, err, func(e httpapi.SupportEscalation) bool {
+		return validEscalation(e) && e.CaseId == id && e.Reason == f["reason"]
 	})
 }

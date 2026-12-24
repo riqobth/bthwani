@@ -11,3 +11,6 @@ Customer support retains the selected case and draft in session memory using
 the verified person ID and client scope. Re-read the case or order after the
 foreground return before showing the draft. Fence late reads and writes with
 the lifecycle generation and retain an uncertain command for explicit retry.
+
+Decode each support response into its contract type, reject unknown fields,
+validate the write intent and serialize only that validated projection.

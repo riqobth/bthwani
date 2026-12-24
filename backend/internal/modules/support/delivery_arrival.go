@@ -1,7 +1,6 @@
 package support
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -27,8 +26,7 @@ func (s Support) ContactDeliveryArrival(w http.ResponseWriter, r *http.Request, 
 	raw, err := s.queries.ContactDeliveryArrival(r.Context(), queries.ContactDeliveryArrivalParams{
 		Subject: subject, Target: id, RequestID: pgtype.UUID{Bytes: request, Valid: true}, Message: message,
 	})
-	respond(w, raw, err, func(b []byte) bool {
-		var a httpapi.DeliveryArrival
-		return json.Unmarshal(b, &a) == nil && a.OrderId == id && a.ContactCaseId != nil && httpapi.ValidSafeID(*a.ContactCaseId)
+	respond(w, raw, err, func(a httpapi.DeliveryArrival) bool {
+		return a.OrderId == id && a.ContactCaseId != nil && httpapi.ValidSafeID(*a.ContactCaseId)
 	})
 }

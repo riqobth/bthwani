@@ -26,3 +26,8 @@ order draft recovery, denial clearing, and replay of an interrupted reply after
 resolution without duplication. The harness removed its containers and three
 anonymous volumes. Customer typecheck passed. Native lifecycle interaction
 remains unverified.
+
+## Response boundaries
+
+- [x] Validate support write receipts against the submitted intent and reject private fields.
+- [x] Verify focused Go tests and 47 isolated HTTP journey checks in 16.56 seconds.

@@ -11,3 +11,8 @@ showing a retained in-memory draft. A denied or missing resource clears its
 draft and uncertain command. A write interrupted by backgrounding retains the
 same request identity for an explicit retry. Drafts are scoped to the current
 session and person and are never stored on the device.
+
+Support responses expose only the validated public or authorized Operator
+contract. Write receipts must match the requested order, subject, reply role
+and body, resolution, or note. Invalid receipts return an unavailable response
+without exposing database fields.
