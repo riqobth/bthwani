@@ -56,7 +56,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/fulfillment/internal/queries/query.sql
+    queries: [internal/modules/fulfillment/internal/queries/query.sql, internal/modules/fulfillment/internal/queries/vehicle_assignment.sql]
     gen:
       go:
         package: queries
@@ -119,7 +119,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/logistics/internal/queries/query.sql
+    queries: [internal/modules/logistics/internal/queries/query.sql, internal/modules/logistics/internal/queries/vehicle_assignment.sql]
     gen:
       go:
         package: queries
@@ -128,7 +128,7 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
-    queries: internal/modules/mobility/internal/queries/query.sql
+    queries: [internal/modules/mobility/internal/queries/query.sql, internal/modules/mobility/internal/queries/vehicle_assignment.sql]
     gen:
       go:
         package: queries

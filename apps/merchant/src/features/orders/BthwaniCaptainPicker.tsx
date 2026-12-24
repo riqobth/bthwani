@@ -84,6 +84,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
       onUpdated();
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
+        onUpdated();
         if (await loadCandidates()) {
           setError('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.');
         }
@@ -107,6 +108,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
       onUpdated();
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
+        onUpdated();
         setError('تعذّرت إعادة التوزيع التلقائي حاليًا. حدّث حالة الطلب وحاول مجددًا.');
       } else {
         setError('تعذّرت إعادة الطلب إلى التوزيع التلقائي.');
@@ -127,7 +129,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
         >
           {open ? 'إغلاق اختيار الكابتن' : 'اختيار كابتن بثواني محدد'}
         </Button>
-        {(order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') ? (
+        {(order.deliveryStatus === 'offered' || order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') ? (
           <Button
             compact
             variant="ghost"

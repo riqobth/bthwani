@@ -156,8 +156,8 @@ BEGIN
     v_err := NULL;
     BEGIN
         PERFORM fulfillment.reserve_vehicle_assignment('ride', 902, 2, v_cap_a, v_veh_id, v_sel_rev, 1, 'economy');
-    EXCEPTION WHEN unique_violation THEN v_err := SQLSTATE; END;
-    IF v_err IS DISTINCT FROM '23505' THEN RAISE EXCEPTION 'expected 23505 for second active reservation, got %', v_err; END IF;
+    EXCEPTION WHEN serialization_failure THEN v_err := SQLSTATE; END;
+    IF v_err IS DISTINCT FROM '40001' THEN RAISE EXCEPTION 'expected 40001 for second active reservation, got %', v_err; END IF;
 
     v_err := NULL;
     BEGIN

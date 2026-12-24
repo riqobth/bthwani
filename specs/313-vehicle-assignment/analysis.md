@@ -48,3 +48,24 @@ cannot establish BTHWANI's custody or financial decisions. Adapt the separation
 and implement the shared reservation in Fulfillment. No external code is
 imported. Recheck the reference only if the decision or source assumptions
 change.
+
+## Confirmation and readback correction · 2026-12-24
+
+The earlier client fetched the selection when acceptance was pressed, so the
+Captain could accept a different vehicle than the one displayed. Targeted
+Store offers could also retain an obsolete selection after a new offer.
+The owning transitions now recheck the displayed binding, targeted reoffers
+capture the current selection, and task projections retain an immutable
+vehicle description from registry history. Historical unknown bindings stay
+unknown. Store, Ride and Parcel share the assignment fence and retain their
+own custody and recovery rules.
+
+The isolated Chrome journey covers Merchant targeting and reoffer, Captain
+selection change and explicit acceptance, and Customer and Merchant readback.
+Scoped automated WCAG 2.2 AA checks cover the changed controls. It passed in
+20.20 s, with cleanup verified. The HTTP and Operator/Captain browser suite
+passed 36 checks in 25.49 s. Targeted offer, concurrent claim and recovery
+checks passed 30, 9 and 12 checks respectively. The full locked migration
+verification passed 581 checks in 395.40 s. Both new bounded 100x properties
+caught all four planted mutations each. Native lifecycle acceptance and
+production policy, grants and activation remain owner-controlled and open.

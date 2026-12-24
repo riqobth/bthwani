@@ -2,13 +2,24 @@ package fulfillment
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+func writeCaptainOfferError(w http.ResponseWriter, err error) {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "40001" {
+		httpapi.WriteError(w, 409)
+		return
+	}
+	httpapi.WriteError(w, 503)
+}
 
 func (a Fulfillment) ListStoreBthwaniCandidates(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.linkedSubject(w, r)
@@ -64,7 +75,7 @@ func (a Fulfillment) OfferOrderToBthwaniCaptain(w http.ResponseWriter, r *http.R
 		SelectedCaptain: body.CaptainPersonId,
 	})
 	if err != nil {
-		httpapi.WriteError(w, 503)
+		writeCaptainOfferError(w, err)
 		return
 	}
 	switch rev {
@@ -101,7 +112,7 @@ func (a Fulfillment) ReofferOrderAutomatic(w http.ResponseWriter, r *http.Reques
 		Expected:    body.Revision,
 	})
 	if err != nil {
-		httpapi.WriteError(w, 503)
+		writeCaptainOfferError(w, err)
 		return
 	}
 	switch rev {

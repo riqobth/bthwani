@@ -66,7 +66,8 @@
     "apps/customer/src/features/support/support-page-search.test.cjs",
     "packages/api-client/src/gtin.test.cjs",
     "packages/api-client/src/vehicle-registry.test.cjs",
-    "packages/api-client/src/vehicle-assignment.test.cjs"
+    "packages/api-client/src/vehicle-assignment.test.cjs",
+    "packages/api-client/src/assigned-vehicle.test.cjs"
   ],
   "theme": [
     "packages/brand/src/fonts.test.cjs",

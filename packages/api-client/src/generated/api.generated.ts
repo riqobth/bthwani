@@ -6374,6 +6374,7 @@ export interface components {
             afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
             returnedItems?: components["schemas"]["ReturnInspection"][];
             appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         AppliedOrderCoupon: {
             code: string;
@@ -6478,6 +6479,7 @@ export interface components {
             selectionRevision?: number;
             /** Format: int64 */
             identityRevision?: number;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
@@ -7841,6 +7843,7 @@ export interface components {
             selectionRevision?: number;
             /** Format: int64 */
             identityRevision?: number;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         CaptainParcelOffer: {
             /** Format: int64 */
@@ -7929,6 +7932,7 @@ export interface components {
             /** Format: int64 */
             parcelPolicyVersion: number | null;
             parcelPolicyReturnReasons: components["schemas"]["ParcelExceptionReason"][] | null;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         CreateParcelRequestInput: {
             /** Format: int64 */
@@ -8030,6 +8034,7 @@ export interface components {
             dropoffLongitude?: number | null;
             fareApproved?: boolean;
             rating?: number | null;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         RequestRideInput: {
             /** Format: uuid */
@@ -10088,6 +10093,7 @@ export interface components {
             selectionRevision?: number;
             /** Format: int64 */
             identityRevision?: number;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         CaptainAssignedParcel: {
             /** Format: int64 */
@@ -10150,6 +10156,7 @@ export interface components {
             selectionRevision?: number;
             /** Format: int64 */
             identityRevision?: number;
+            assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         VehicleAssignmentContext: {
             active: boolean;
@@ -10308,6 +10315,13 @@ export interface components {
             /** Format: int64 */
             version: number;
             policy: components["schemas"]["VehicleServicePolicyRules"];
+        };
+        AssignedVehicle: {
+            /** @enum {string} */
+            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
+            plateNumber: string;
+            makeModel: string;
+            color: string;
         };
     };
     responses: never;

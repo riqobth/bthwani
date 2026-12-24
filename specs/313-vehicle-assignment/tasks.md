@@ -24,7 +24,7 @@
 
 - [x] Add typed HTTP and client contracts for explicit vehicle confirmation,
   targeted offer snapshots, safety actions, policy and recovery.
-- [ ] Verify Captain and Operator journeys, Merchant targeted offers and
+- [x] Verify Captain and Operator journeys, Merchant targeted offers and
   Customer task readback, including stale selection and accessibility.
 - [x] Test legacy inventory, ambiguous holds, existing overlapping custody,
   unknown outcomes, retry, authorization revocation and forward recovery.

@@ -6,7 +6,7 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
-       targeted, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
+       targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
          THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
@@ -221,60 +221,3 @@ SELECT fulfillment.review_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(re
  sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(decision)::text,
  sqlc.arg(note)::text,sqlc.narg(identity_namespace)::text,sqlc.narg(identity_reference)::text,
  sqlc.narg(canonical_vehicle_id)::bigint)::jsonb AS result;
-
--- name: GetCaptainVehicleAssignmentContext :one
-SELECT fulfillment.get_captain_vehicle_assignment_context(sqlc.arg(subject)::uuid)::jsonb AS result;
-
--- name: ListCaptainAssignmentDocuments :one
-SELECT fulfillment.list_captain_assignment_documents(sqlc.arg(subject)::uuid,sqlc.narg(vehicle_id)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
-
--- name: SubmitCaptainAssignmentDocument :one
-SELECT fulfillment.submit_captain_assignment_document(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.narg(vehicle_id)::bigint,sqlc.narg(identity_revision)::bigint,sqlc.arg(doc_type)::text,
- sqlc.arg(doc_number)::text,sqlc.narg(expires_on)::date,sqlc.arg(expected_revision)::bigint)::jsonb AS result;
-
--- name: ListCaptainRegisteredVehicleHolds :one
-SELECT fulfillment.list_captain_registered_vehicle_holds(sqlc.arg(subject)::uuid,sqlc.arg(vehicle_id)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
-
--- name: ListOperatorAssignmentDocuments :one
-SELECT fulfillment.list_operator_assignment_documents(sqlc.arg(subject)::uuid,sqlc.narg(captain_id)::bigint,sqlc.narg(vehicle_id)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
-
--- name: ReviewAssignmentDocument :one
-SELECT fulfillment.review_assignment_document(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(doc_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(decision)::text,sqlc.narg(note)::text)::jsonb AS result;
-
--- name: PlaceRegisteredVehicleHold :one
-SELECT fulfillment.place_registered_vehicle_hold(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(vehicle_id)::bigint,sqlc.arg(identity_revision)::bigint,sqlc.arg(reason)::text,sqlc.arg(return_conditions)::text)::jsonb AS result;
-
--- name: ListOperatorRegisteredVehicleHolds :one
-SELECT fulfillment.list_operator_registered_vehicle_holds(sqlc.arg(subject)::uuid,sqlc.arg(vehicle_id)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
-
--- name: ReleaseRegisteredVehicleHold :one
-SELECT fulfillment.release_registered_vehicle_hold(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(hold_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(note)::text)::jsonb AS result;
-
--- name: ReconcileLegacyVehicleHold :one
-SELECT fulfillment.reconcile_legacy_vehicle_hold(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(hold_id)::bigint,sqlc.arg(vehicle_id)::bigint,sqlc.arg(identity_revision)::bigint,sqlc.arg(note)::text)::jsonb AS result;
-
--- name: GetCaptainVehicleServicePolicy :one
-SELECT fulfillment.get_captain_vehicle_service_policy(sqlc.arg(subject)::uuid,sqlc.arg(service_name)::text)::jsonb AS result;
-
--- name: GetOperatorVehicleServicePolicy :one
-SELECT fulfillment.get_operator_vehicle_service_policy(sqlc.arg(subject)::uuid,sqlc.arg(service_name)::text)::jsonb AS result;
-
--- name: PublishVehicleServicePolicy :one
-SELECT fulfillment.publish_vehicle_service_policy(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(service_name)::text,sqlc.arg(expected_version)::bigint,sqlc.arg(rules)::jsonb)::jsonb AS result;
-
--- name: GetVehicleAssignmentActivation :one
-SELECT fulfillment.get_vehicle_assignment_activation(sqlc.arg(subject)::uuid)::jsonb AS result;
-
--- name: ActivateVehicleAssignment :one
-SELECT fulfillment.activate_vehicle_assignment(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(expected_revision)::bigint)::jsonb AS result;
-
--- name: DeliveryActionWithVehicle :one
-SELECT fulfillment.transition_with_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
- sqlc.arg(expected)::bigint,sqlc.arg(action)::text,NULL::bigint,
- sqlc.arg(vehicle_id)::bigint,sqlc.arg(selection_revision)::bigint,sqlc.arg(identity_revision)::bigint)::bigint AS revision;

@@ -13,9 +13,12 @@ import {
   type ParcelSizeClass,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
+  type Session,
+  type productClient,
 } from '@bthwani/api-client';
 import {useEffect,useState} from 'react';
 import {
+  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -28,7 +31,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
-import {resolveAssignmentBinding} from '../fleet/assignmentBinding';
+import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
@@ -84,6 +87,8 @@ type Props = {
   parcels: CaptainParcel[];
   busy: boolean;
   commit: Commit;
+  client: ReturnType<typeof productClient>;
+  session: Session;
 };
 
 function ParcelHandoff({code}:{code:string}) {
@@ -141,8 +146,9 @@ function ParcelExceptionForm({
   );
 }
 
-export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
+export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Props) {
   const theme = useDesignTheme();
+  const {selection,refresh}=useAssignmentSelection(client,session,parcels);
   const [now,setNow]=useState(Date.now);
   const [reportingId, setReportingId] = useState<number | null>(null);
   useEffect(()=>{
@@ -157,13 +163,14 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const history = parcels.filter(p => p.status === 'delivered' || p.status === 'returned' || p.status === 'cancelled');
 
   function transition(parcel: CaptainParcel, action: TransitionCaptainParcelInput['action']) {
+    if(action==='accept'&&!selectionReady(selection))return;
+    const binding=action==='accept'&&selection.status==='ready'?selection.binding:undefined;
     commit(async (client, session) => {
-      const binding = action === 'accept' ? await resolveAssignmentBinding(client, session) : undefined;
       const updated = await client.transitionCaptainParcel(session, parcel.id, {
         revision: parcel.revision,
         action,
         ...(binding ?? {}),
-      });
+      }).catch((error:unknown)=>{refresh();throw error;});
       return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الطرد أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
@@ -196,6 +203,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
             <Badge tone={statusMeta[parcel.status].tone}>{statusMeta[parcel.status].label}</Badge>
           </Row>
         </Row>
+        <AssignedVehicleLabel vehicle={'assignedVehicle' in parcel?parcel.assignedVehicle:undefined}/>
         {'recipientName' in parcel ? <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body> : null}
         {'parcelDescription' in parcel ? <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body> : null}
         {parcel.itemType || parcel.sizeClass || parcel.weightGrams || parcel.fragile ? (
@@ -263,7 +271,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
           <Button
             compact
             variant={step.variant}
-            disabled={busy}
+            disabled={busy||(parcel.status==='quoted'&&!selectionReady(selection))}
             onPress={() => transition(parcel, step.action)}
           >
             {step.label}
@@ -294,6 +302,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
       </Card>
       <Card>
         <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
+        {openRequests.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
         {openRequests.length === 0 ? (
           <EmptyState
             icon={<Feather name="inbox" size={24} color={theme.accent} />}

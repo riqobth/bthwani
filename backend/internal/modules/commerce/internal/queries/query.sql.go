@@ -360,7 +360,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
@@ -406,6 +406,7 @@ type ReadCustomerOrdersRow struct {
 	PickupLocation          []byte
 	DeliveryLatitude        pgtype.Float8
 	DeliveryLongitude       pgtype.Float8
+	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
@@ -447,6 +448,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.PickupLocation,
 			&i.DeliveryLatitude,
 			&i.DeliveryLongitude,
+			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
@@ -542,7 +544,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.store_orders o
@@ -587,6 +589,7 @@ type ReadStoreOrdersRow struct {
 	RecipientName           pgtype.Text
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
+	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
@@ -626,6 +629,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.RecipientName,
 			&i.DeliverySource,
 			&i.PickupLocation,
+			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,

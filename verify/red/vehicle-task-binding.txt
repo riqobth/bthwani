@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: go -C backend test ./internal/modules/fulfillment -run TestCaptainTaskBinding -count=1
+# defect: backend/internal/modules/fulfillment/delivery.go:31 edit: Permit zero vehicle IDs
+# exit: 1
+# digest: c90ccac7ac1adcc9
+FAIL  vehicle-task-binding. a planted defect made the check fail at backend/internal/modules/fulfillment/delivery.go:31: edit: Permit zero vehicle IDs (exit 1)
+--- FAIL: TestCaptainTaskBinding (0.00s)
+    delivery_test.go:123: accepted invalid binding {"vehicleId":0,"selectionRevision":2,"identityRevision":1}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/fulfillment	0.023s
+FAIL

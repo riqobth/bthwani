@@ -1,3 +1,4 @@
+import { parseAssignedVehicle } from '../validation/assigned-vehicle';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../validation/service-history";
 import type { ClientContext } from "../client-context";
 import type {
@@ -67,6 +68,8 @@ function parseRide(value: unknown): Ride {
     throw new ServiceError(503);
   }
   const r = value as Record<string, unknown>;
+  const assignedVehicle = parseAssignedVehicle(r.assignedVehicle);
+  if (assignedVehicle && r.status === 'requested') throw new ServiceError(503);
   if (
     !storeId(r.id) ||
     !storeId(r.customerPersonId) ||

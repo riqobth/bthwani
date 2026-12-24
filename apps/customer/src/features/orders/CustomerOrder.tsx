@@ -1,7 +1,7 @@
 import {orderPackLabel} from '@bthwani/experience';
 import { uuid } from 'expo';
 import { useState } from 'react';
-import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import { AssignedVehicleLabel, Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
@@ -23,6 +23,7 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
    order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
+  <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
    {showPrices?` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}

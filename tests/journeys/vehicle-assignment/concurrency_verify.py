@@ -41,7 +41,7 @@ def sql(query):
 
 def sql_result(query):
     return sp.run(
-        ["docker", "exec", name, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "stores", "-At", "-c", query],
+        ["docker", "exec", name, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-U", "postgres", "-d", "stores", "-At", "-c", query],
         capture_output=True,
         text=True,
         timeout=30,
@@ -149,7 +149,7 @@ def main():
         ok_count = (ra.returncode == 0) + (rb.returncode == 0)
         fail = rb if ra.returncode == 0 else ra
         check("Race 1: Exactly one cross-service reservation wins", ok_count == 1, f"a={ra.returncode}/{ra.stderr} b={rb.returncode}/{rb.stderr}")
-        check("Race 1: Losing session fails with duplicate key constraint", "unique" in fail.stderr.lower() or "duplicate" in fail.stderr.lower(), fail.stderr)
+        check("Race 1: Losing session receives a retryable assignment conflict", fail.returncode != 0 and "40001" in fail.stderr, fail.stderr)
 
         # Verify identity edit is blocked while reserved
         edit_res = sql_result(f"UPDATE fulfillment.registered_vehicles SET plate_number='RC-999' WHERE id={veh_id};")

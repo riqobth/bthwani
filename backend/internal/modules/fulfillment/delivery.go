@@ -18,6 +18,28 @@ import (
 
 var handoffPattern = regexp.MustCompile("^[0-9a-f]{8}$")
 
+func applyCaptainTaskBinding(row fulfillmentqueries.CaptainTasksRow, task *httpapi.CaptainTask) bool {
+	if len(row.VehicleBinding) == 0 || string(row.VehicleBinding) == "null" {
+		return true
+	}
+	var binding struct {
+		VehicleID         int64 `json:"vehicleId"`
+		SelectionRevision int64 `json:"selectionRevision"`
+		IdentityRevision  int64 `json:"identityRevision"`
+	}
+	if json.Unmarshal(row.VehicleBinding, &binding) != nil ||
+		binding.VehicleID < 1 || binding.VehicleID > 9007199254740991 ||
+		binding.SelectionRevision < 1 || binding.SelectionRevision > 9007199254740991 ||
+		binding.IdentityRevision < 1 || binding.IdentityRevision > 9007199254740991 ||
+		(row.Stage == "offered" && (!row.Targeted.Valid || !row.Targeted.Bool)) ||
+		(row.Stage != "offered" && row.Stage != "assigned" && row.Stage != "authorized" && row.Stage != "picked_up") {
+		return false
+	}
+	task.VehicleId, task.SelectionRevision, task.IdentityRevision =
+		&binding.VehicleID, &binding.SelectionRevision, &binding.IdentityRevision
+	return true
+}
+
 func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, includePickup bool) httpapi.CaptainTask {
 	task := httpapi.CaptainTask{
 		OrderId:  row.OrderID,
@@ -99,6 +121,12 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
 		task := buildCaptainTask(row, includeSource, includePickup)
+		var snapshotErr error
+		task.AssignedVehicle, snapshotErr = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
+		if snapshotErr != nil || (task.AssignedVehicle != nil && row.Stage == "offered") || !applyCaptainTaskBinding(row, &task) {
+			httpapi.WriteError(w, 503)
+			return
+		}
 		if includePin && task.DeliveryDestination != nil && len(row.DeliveryPin) > 0 && string(row.DeliveryPin) != "null" {
 			var pin struct {
 				Latitude  *float64 `json:"latitude"`
@@ -156,7 +184,7 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	if hasVehicle && (!hasVID || !hasSRev || !hasIRev || action == httpapi.DeliveryInputActionReceive) {
+	if hasVehicle && (!hasVID || !hasSRev || !hasIRev || action != httpapi.DeliveryInputActionClaim) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -174,7 +202,6 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 			Subject:           pgtype.UUID{Bytes: subject, Valid: true},
 			TargetOrder:       id,
 			Expected:          rev,
-			Action:            string(action),
 			VehicleID:         vid,
 			SelectionRevision: srev,
 			IdentityRevision:  irev,

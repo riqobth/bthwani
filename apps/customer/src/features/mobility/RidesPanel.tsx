@@ -12,6 +12,7 @@ import {
   type Session,
 } from '@bthwani/api-client';
 import {
+  AssignedVehicleLabel,
   Badge,
   Banner,
   Body,
@@ -545,6 +546,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
                   <Badge tone={statusMeta[ride.status].tone}>{statusMeta[ride.status].label}</Badge>
                 </Row>
               </Row>
+              <AssignedVehicleLabel vehicle={ride.assignedVehicle}/>
               <Body size="caption" color="muted">{`من: ${ride.pickupAddress} · إلى: ${ride.dropoffAddress}`}</Body>
               {ride.pickupAccessNote ? <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body> : null}
               {ride.pickupLatitude != null && ride.pickupLongitude != null ? (

@@ -71,7 +71,11 @@ def main():
         env = os.environ.copy()
         env["BTHWANI_MIGRATION_DSN"] = f"postgres://postgres:{password}@127.0.0.1:{port}/stores?sslmode=disable"
         cmd(str(TOOL), str(MIGRATIONS), "up", timeout=300, env=env)
-        check("Migrations applied cleanly through 00278", int(sql("SELECT max(version_id) FROM public.goose_db_version WHERE is_applied")) >= 278)
+        check("Migrations applied cleanly through 00279", int(sql("SELECT max(version_id) FROM public.goose_db_version WHERE is_applied")) >= 279)
+        check("Runtime cannot invoke the internal transition", sql(
+            "SELECT NOT has_function_privilege('scope_runtime',"
+            "'fulfillment.transition_with_vehicle(uuid,bigint,bigint,text,bigint,bigint,bigint,bigint)','EXECUTE');"
+        ) == "t")
 
         cust_sub = "99601000-0000-4000-8000-000000000001"
         merch_sub = "99602000-0000-4000-8000-000000000001"
@@ -142,6 +146,12 @@ def main():
         check("Targeted offer issued cleanly", rev > 1, f"rev={rev}")
         snap = sql("SELECT target_captain_id || ',' || target_vehicle_id || ',' || target_selection_revision || ',' || target_identity_revision FROM fulfillment.deliveries WHERE order_id=9961001;")
         check("Targeted offer snapshots selected vehicle and revisions", snap == f"99604,{v1_id},{sel1_rev},1", f"snap={snap}")
+        check("Captain board exposes the targeted binding", sql(
+            f"SELECT vehicle_binding->>'vehicleId' FROM fulfillment.captain_board WHERE provider_subject='{cap_a_sub}' AND order_id=9961001;"
+        ) == str(v1_id))
+        check("Unrelated Captain cannot see the targeted binding", sql(
+            f"SELECT count(*) FROM fulfillment.captain_board WHERE provider_subject='{cap_b_sub}' AND order_id=9961001;"
+        ) == "0")
 
         # 2. Unrelated Captain B cannot claim targeted offer.
         b_res = int(sql(f"SELECT fulfillment.transition_with_vehicle('{cap_b_sub}',9961001,{rev},'claim',NULL,{v1_id},{sel1_rev},1);"))
@@ -163,10 +173,25 @@ def main():
         check("New selection rejected against old targeted offer snapshot",
               stale_new.returncode != 0 and "targeted offer vehicle binding changed" in stale_new.stderr.lower(), stale_new.stderr)
 
+        # The Merchant can immediately issue a fresh offer for the same Captain.
+        old_rev = rev
+        rev = int(sql(f"SELECT fulfillment.offer_to_bthwani_captain('{merch_sub}',{store_id},9961001,{rev},99604);"))
+        check("Merchant replaces stale unclaimed targeted offer", rev > old_rev, f"rev={rev}")
+        check("Replacement captures the new selection", sql(
+            "SELECT target_vehicle_id || ',' || target_selection_revision || ',' || target_identity_revision "
+            "FROM fulfillment.deliveries WHERE order_id=9961001;"
+        ) == f"{v2_id},{sel2_rev},1")
+        check("Old offer revision cannot claim replacement", int(sql(
+            f"SELECT fulfillment.transition_with_vehicle('{cap_a_sub}',9961001,{old_rev},'claim',NULL,{v2_id},{sel2_rev},1);"
+        )) == -1)
+        check("Unrelated Merchant cannot replace targeted offer", int(sql(
+            f"SELECT fulfillment.offer_to_bthwani_captain('{cust_sub}',{store_id},9961001,{rev},99604);"
+        )) == 0)
+
         # 5. Expire offer and return to automatic distribution via request (clears target_* snapshot).
-        sql("UPDATE fulfillment.deliveries SET offer_expires_at=clock_timestamp()-interval '1 second' WHERE order_id=9961001;")
-        rev = int(sql(f"SELECT fulfillment.transition_with_vehicle('{cust_sub}',9961001,{rev},'request',NULL,NULL,NULL,NULL);"))
-        check("Expired targeted offer returned to automatic distribution", rev > 2, f"rev={rev}")
+        old_rev = rev
+        rev = int(sql(f"SELECT fulfillment.reoffer_automatic('{merch_sub}',{store_id},9961001,{rev});"))
+        check("Merchant returns a pending targeted offer to automatic distribution", rev > old_rev, f"rev={rev}")
         cleared = sql("SELECT COALESCE(target_captain_id::text,'NULL') || ',' || COALESCE(target_vehicle_id::text,'NULL') || ',' || COALESCE(target_selection_revision::text,'NULL') || ',' || COALESCE(target_identity_revision::text,'NULL') FROM fulfillment.deliveries WHERE order_id=9961001;")
         check("Automatic distribution clears targeted vehicle snapshot", cleared == "NULL,NULL,NULL,NULL", f"cleared={cleared}")
 
@@ -175,6 +200,31 @@ def main():
         check("Captain A claims open offer with current binding", rev > 3, f"rev={rev}")
         assigned = sql("SELECT stage || ',' || captain_id || ',' || (reservation_id IS NOT NULL)::text FROM fulfillment.deliveries WHERE order_id=9961001;")
         check("Claim creates atomic reservation on deliveries", assigned == "assigned,99604,true", f"assigned={assigned}")
+        snapshot = sql(f"SELECT assigned_vehicle::text FROM commerce.customer_orders WHERE provider_subject='{cust_sub}' AND id=9961001;")
+        check("Customer reads captured vehicle without internal identity", json.loads(snapshot) == {
+            "vehicleType": "motorcycle", "plateNumber": "TO-202", "makeModel": "Bike", "color": "black",
+        })
+        check("Merchant reads the same captured vehicle", json.loads(sql(
+            f"SELECT assigned_vehicle::text FROM commerce.store_orders WHERE provider_subject='{merch_sub}' AND id=9961001;"
+        )) == json.loads(snapshot))
+        check("Captain board reads the same captured vehicle", json.loads(sql(
+            f"SELECT assigned_vehicle::text FROM fulfillment.captain_board WHERE provider_subject='{cap_a_sub}' AND order_id=9961001;"
+        )) == json.loads(snapshot))
+        check("Unrelated Customer cannot read the vehicle snapshot", sql(
+            f"SELECT count(*) FROM commerce.customer_orders WHERE provider_subject='{cap_b_sub}' AND id=9961001;"
+        ) == "0")
+        vehicle_revision = int(sql(f"SELECT revision FROM fulfillment.registered_vehicles WHERE id={v2_id};"))
+        sql(f"SELECT fulfillment.update_registered_vehicle('{cap_a_sub}','99630000-0000-4000-8000-000000000007',"
+            f"{v2_id},{vehicle_revision},'motorcycle','TO-202','Bike','red');")
+        check("Later preference edits preserve the captured vehicle", json.loads(sql(
+            f"SELECT assigned_vehicle::text FROM commerce.customer_orders WHERE provider_subject='{cust_sub}' AND id=9961001;"
+        )) == json.loads(snapshot))
+        check("Identical claim replay is idempotent", int(sql(
+            f"SELECT fulfillment.claim_with_vehicle('{cap_a_sub}',9961001,{rev-1},{v2_id},{sel2_rev},1);"
+        )) == rev)
+        check("Different binding cannot replay the claim", int(sql(
+            f"SELECT fulfillment.claim_with_vehicle('{cap_a_sub}',9961001,{rev-1},{v1_id},{sel1_rev},1);"
+        )) == -1)
 
         # 7. Merchant reoffers assigned order -> releases reservation with 'reoffered' and opens automatic offer.
         rev = int(sql(f"SELECT fulfillment.transition_with_vehicle('{merch_sub}',9961001,{rev},'reoffer',{store_id},NULL,NULL,NULL);"))

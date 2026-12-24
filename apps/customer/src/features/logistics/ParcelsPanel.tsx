@@ -19,6 +19,7 @@ import {
   type Session,
 } from '@bthwani/api-client';
 import {
+  AssignedVehicleLabel,
   Badge,
   Banner,
   Body,
@@ -624,6 +625,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 <ItemTitle>{`طرد #${row.id}`}</ItemTitle>
                 <Badge tone={statusMeta[row.status].tone}>{statusMeta[row.status].label}</Badge>
               </Row>
+              <AssignedVehicleLabel vehicle={row.assignedVehicle}/>
               <Body>{row.parcelDescription}</Body>
               {row.itemType || row.sizeClass || row.weightGrams || row.fragile ? (
                 <Row gap="xs" flexWrap="wrap">

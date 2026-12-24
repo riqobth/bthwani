@@ -54052,6 +54052,9 @@
           },
           "appliedCoupon": {
             "$ref": "#/components/schemas/AppliedOrderCoupon"
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -54435,6 +54438,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -59846,6 +59852,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -60192,6 +60201,9 @@
             "maxItems": 5,
             "uniqueItems": true,
             "nullable": true
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -60528,6 +60540,9 @@
             "nullable": true,
             "minimum": 1,
             "maximum": 5
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -68488,6 +68503,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -68722,6 +68740,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "assignedVehicle": {
+            "$ref": "#/components/schemas/AssignedVehicle"
           }
         }
       },
@@ -69383,6 +69404,42 @@
           },
           "policy": {
             "$ref": "#/components/schemas/VehicleServicePolicyRules"
+          }
+        }
+      },
+      "AssignedVehicle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vehicleType",
+          "plateNumber",
+          "makeModel",
+          "color"
+        ],
+        "properties": {
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "bicycle",
+              "motorcycle",
+              "car",
+              "van"
+            ]
+          },
+          "plateNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "makeModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "color": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
           }
         }
       }

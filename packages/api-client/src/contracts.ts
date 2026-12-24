@@ -6,6 +6,7 @@ export type CatalogItem=components['schemas']['CatalogItem'];
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
 export type Availability=components['schemas']['CaptainAvailability'];
 export type DeliveryAreaSnapshot=components['schemas']['DeliveryAreaSnapshot'];
+export type AssignedVehicle=components['schemas']['AssignedVehicle'];
 export type CaptainTask=components['schemas']['CaptainTask'];
 export type CaptainMissionHistoryPage=operations['ListCaptainMissionHistory']['responses'][200]['content']['application/json'];
 export type DeliveryInput=components['schemas']['DeliveryInput'];

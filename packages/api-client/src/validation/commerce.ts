@@ -1,3 +1,4 @@
+import { parseAssignedVehicle } from './assigned-vehicle';
 import type { AfterDeliveryReason,AfterDeliveryReview,AppliedOrderCoupon,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReturnCondition,ReturnInspection,ReviewedCheckout,StorePerformance,StorePerformanceDays } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocation,parsePickupSelection } from './branches';
@@ -103,6 +104,8 @@ export function parseOrder(value:unknown):Order{
   typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired','withdrawn'].includes(delivery)||
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
+ const assignedVehicle=parseAssignedVehicle(value.assignedVehicle);
+ if(assignedVehicle&&(!delivery||!['assigned','authorized','picked_up','delivered'].includes(String(delivery))))throw new ServiceError(503);
  const payment=value.paymentStatus;
  if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required','cash_collected','cash_handed_over','cash_due'].includes(payment)))throw new ServiceError(503);
  const handoverMethod=value.handoverMethod;
@@ -123,7 +126,7 @@ export function parseOrder(value:unknown):Order{
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
  const appliedCoupon=value.appliedCoupon===undefined?undefined:parseAppliedOrderCoupon(value.appliedCoupon);
- if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(appliedCoupon!==undefined)||
+ if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -147,6 +150,7 @@ export function parseOrder(value:unknown):Order{
  return {
   id:value.id,
   storeId:value.storeId,
+  ...(assignedVehicle===undefined?{}:{assignedVehicle}),
   status:value.status as Order['status'],
   ...(payment===undefined?{}:{paymentStatus:payment as NonNullable<Order['paymentStatus']>}),
   ...(delivery===undefined?{}:{deliveryStatus:delivery as NonNullable<Order['deliveryStatus']>}),

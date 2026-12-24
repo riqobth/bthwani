@@ -174,7 +174,7 @@ export function VehicleRegistryPanel({ client, session }: { client: Client; sess
   if (loadedScope !== scope) return <SkeletonCard lines={3} />;
   return <Card padding="lg" gap="md" testID="captain-vehicle-registry">
     <SectionTitle>سجل المركبات</SectionTitle>
-    <Body color="muted">سجّل مركباتك وتابع مراجعة الهوية واختر مركبة مفضلة. يبقى الاختيار تفضيليًا ولا يغيّر أهلية التكليف الحالية.</Body>
+    <Body color="muted">سجّل مركباتك وتابع مراجعة الهوية. عند تفعيل ضوابط الإسناد، تُستخدم المركبة المختارة للمهام الجديدة بعد التحقق من أهليتها.</Body>
     {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
     {notice ? <Banner tone="success" role="status">{notice}</Banner> : null}
     {loading ? <SkeletonCard lines={3} /> : <>

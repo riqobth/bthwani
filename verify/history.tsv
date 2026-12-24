@@ -201,3 +201,14 @@ ts	id	event	commit	hash	note	result
 2026-12-23T15:27:52Z	operator-settlement-attention	run	09f595bc	9af2134cc6791052	exit 0, 0.2 s	holds
 2026-12-23T15:27:53Z	operator-settlement-attention	mutate	09f595bc	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
 2026-12-23T15:27:53Z	operator-settlement-attention	sync	09f595bc	9af2134cc6791052	Reviewed both seeded defects and concise failure evidence.	holds
+2026-12-24T16:18:05Z	assigned-vehicle-readback	add	a9f3bdb5	35b1c77d315efda0	Captain task projections accept only complete vehicle bindings and task-scoped vehicle snapshots	unchecked
+2026-12-24T16:18:05Z	assigned-vehicle-readback	run	a9f3bdb5	35b1c77d315efda0	exit 0, 1.2 s	holds
+2026-12-24T16:19:08Z	assigned-vehicle-readback	amend	a9f3bdb5	35b1c77d315efda0	was {"property":"Captain task projections accept only complete vehicle bindings and task-scoped vehicle snapshots","covers":"packages/api-client/src/validation/fulfillment.ts,packages/api-client/src/validation/assigned-vehicle.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/assigned-vehicle.test.cjs","level":"bounded"} evidence: The focused compiler harness depends on ignored workspace links in isolated mutation copies. The same tests now load TypeScript through Node's local resolution hooks.	unchecked
+2026-12-24T16:19:08Z	assigned-vehicle-readback	run	a9f3bdb5	35b1c77d315efda0	exit 0, 0.3 s	holds
+2026-12-24T16:19:11Z	assigned-vehicle-readback	mutate	a9f3bdb5	35b1c77d315efda0	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/assigned-vehicle-readback.txt	killed 4 of 4
+2026-12-24T16:19:23Z	vehicle-task-binding	add	a9f3bdb5	702b3d8e482d7877	Captain task vehicle bindings require a complete positive safe-integer tuple and an eligible stage	unchecked
+2026-12-24T16:19:23Z	vehicle-task-binding	run	a9f3bdb5	702b3d8e482d7877	exit 0, 0.5 s	holds
+2026-12-24T16:19:53Z	vehicle-task-binding	mutate	a9f3bdb5	702b3d8e482d7877	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/vehicle-task-binding.txt	killed 4 of 4
+2026-12-24T16:21:04Z	assigned-vehicle-readback	mutate	a9f3bdb5	35b1c77d315efda0	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/assigned-vehicle-readback.txt	killed 4 of 4
+2026-12-24T16:21:17Z	ride-rating-client	run	a9f3bdb5	df857f2028426a2f	exit 0, 0.2 s	holds
+2026-12-24T16:21:17Z	ride-rating-client	sync	a9f3bdb5	df857f2028426a2f	Reviewed the vehicle snapshot import and validation added to ride reads. Rating request and receipt checks remain unchanged; the existing focused rating test passed.	holds
