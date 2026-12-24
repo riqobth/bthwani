@@ -57,12 +57,23 @@ function validCoordPair(lat: unknown, lng: unknown): boolean {
     typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
   );
 }
+function validRequiredCoordPair(lat: unknown, lng: unknown): boolean {
+  return lat !== undefined && lat !== null && lng !== undefined && lng !== null && validCoordPair(lat, lng);
+}
 function validAccessAndPins(r: Record<string, unknown>): boolean {
   return (
     validAccessNote(r.pickupAccessNote) &&
     validAccessNote(r.dropoffAccessNote) &&
     validCoordPair(r.pickupLatitude, r.pickupLongitude) &&
     validCoordPair(r.dropoffLatitude, r.dropoffLongitude)
+  );
+}
+function validParcelCreationAccessAndPins(r: Record<string, unknown>): boolean {
+  return (
+    validAccessNote(r.pickupAccessNote) &&
+    validAccessNote(r.dropoffAccessNote) &&
+    validRequiredCoordPair(r.pickupLatitude, r.pickupLongitude) &&
+    validRequiredCoordPair(r.dropoffLatitude, r.dropoffLongitude)
   );
 }
 function validQuoteExpiry(value:unknown):boolean {
@@ -166,7 +177,7 @@ export function logisticsOperations(context: ClientContext) {
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
           !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
-          !validAccessAndPins(body as unknown as Record<string, unknown>) ||
+          !validParcelCreationAccessAndPins(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
@@ -176,7 +187,11 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.pickupLatitude !== body.pickupLatitude || receipt.pickupLongitude !== body.pickupLongitude ||
+          receipt.dropoffLatitude !== body.dropoffLatitude || receipt.dropoffLongitude !== body.dropoffLongitude)
+          throw new ServiceError(503);
+        return receipt;
       }),
     approveCustomerParcelQuote: (s: Session, id: number, revision: number) =>
       bounded(async (signal): Promise<ParcelRequest> => {

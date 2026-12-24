@@ -2549,7 +2549,10 @@ try:
     rides='/mobility/rides'
     parcels='/logistics/parcels'
     ride={**address,'vehicleClass':'economy'}
-    parcel={**address,'recipientName':'مستلم اختبار','parcelDescription':'مستندات اختبار'}
+    parcel={**address,'recipientName':'مستلم اختبار','parcelDescription':'مستندات اختبار',
+            'pickupLatitude':15.35,'pickupLongitude':44.20,'dropoffLatitude':15.36,'dropoffLongitude':44.21}
+    missing_pins={key:value for key,value in parcel.items() if key not in {
+     'pickupLatitude','pickupLongitude','dropoffLatitude','dropoffLongitude'}}
     check('unverified and foreign roles cannot read protected service queues',
           call(url,rides)[0]==401 and call(url,parcels)[0]==401 and
           get('/operator/mobility/rides',other)[0]==403 and get('/operator/logistics/parcels',other)[0]==403)
@@ -2557,6 +2560,11 @@ try:
           call(url,rides,'POST',{**ride,'vehicleClass':'unknown'},token(customer))[0]==400 and
           call(url,parcels,'POST',{**parcel,'parcelDescription':' '},token(customer))[0]==400 and
           get(rides,customer)==(200,[]) and get(parcels,customer)==(200,[]))
+    check('parcel creation rejects missing, null and partial pins without writes',
+          call(url,parcels,'POST',missing_pins,token(customer))[0]==400 and
+          call(url,parcels,'POST',{**parcel,'pickupLatitude':None},token(customer))[0]==400 and
+          call(url,parcels,'POST',{**parcel,'dropoffLongitude':None},token(customer))[0]==400 and
+          get(parcels,customer)==(200,[]))
     check('synthetic Captain admitted for ride qualification',
           call(url,'/operator/captains/3','PUT',{'active':True},token(operator))[0]==200)
     check('synthetic Captain starts receiving offers',
@@ -2635,6 +2643,8 @@ try:
           get(parcels,customer)==(200,[requested]))
     check('parcel request key cannot change the original intent',
           call(url,parcels,'POST',{**parcel,'parcelDescription':'محتوى مختلف'},token(customer))[0]==409 and
+          call(url,parcels,'POST',{**parcel,'pickupLatitude':15.351},token(customer))[0]==409 and
+          call(url,parcels,'POST',{**parcel,'pickupLatitude':None},token(customer))[0]==400 and
           get(parcels,customer)==(200,[requested]))
     check('parcel starts with an unquoted durable request',st==201 and requested['status']=='requested' and requested.get('quoteMinor') is None)
     parcel_id=requested['id']

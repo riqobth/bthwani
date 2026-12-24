@@ -7319,15 +7319,27 @@ export interface components {
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
-            /** Format: double */
-            pickupLatitude?: number | null;
-            /** Format: double */
-            pickupLongitude?: number | null;
+            /**
+             * Format: double
+             * @description Required selected pickup pin; manual entry does not require device-location permission.
+             */
+            pickupLatitude: number;
+            /**
+             * Format: double
+             * @description Required selected pickup pin; manual entry does not require device-location permission.
+             */
+            pickupLongitude: number;
             dropoffAccessNote?: string | null;
-            /** Format: double */
-            dropoffLatitude?: number | null;
-            /** Format: double */
-            dropoffLongitude?: number | null;
+            /**
+             * Format: double
+             * @description Required selected drop-off pin; manual entry does not require device-location permission.
+             */
+            dropoffLatitude: number;
+            /**
+             * Format: double
+             * @description Required selected drop-off pin; manual entry does not require device-location permission.
+             */
+            dropoffLongitude: number;
         };
         CancelParcelInput: {
             /** Format: int64 */

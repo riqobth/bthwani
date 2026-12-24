@@ -88,6 +88,13 @@ const sizeClassLabels: Record<ParcelSizeClass, string> = {
   oversized: 'كبير جدًا',
 };
 
+function requiredParcelPin(latitude: string, longitude: string): { lat: number; lng: number } | null {
+  const pair = parseCoordinatePairInput(latitude, longitude);
+  return pair === 'invalid' || pair.lat === null || pair.lng === null
+    ? null
+    : { lat: pair.lat, lng: pair.lng };
+}
+
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
   const [code,setCode]=useState('');
   const proof=parseHandoffProofInput(code);
@@ -122,6 +129,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [dropoffAccessNote, setDropoffAccessNote] = useState('');
   const [dropoffLat, setDropoffLat] = useState('');
   const [dropoffLng, setDropoffLng] = useState('');
+  const pickupPin = requiredParcelPin(pickupLat, pickupLng);
+  const dropoffPin = requiredParcelPin(dropoffLat, dropoffLng);
   function changePickupLocation(areaId: number | undefined, address: string) {
     if (areaId !== pickupAreaId || address !== pickupAddress) {
       setPickupLat('');
@@ -279,37 +288,33 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
       return;
     }
-    const parsedPickupPin = parseCoordinatePairInput(pickupLat, pickupLng);
-    if (!pending && parsedPickupPin === 'invalid') {
-      setError('أدخل خط عرض وخط طول صالحين معًا للاستلام، أو اتركهما فارغين.');
+    if (!pending && (!pickupPin || !dropoffPin)) {
+      setError('اختر نقطة الاستلام ونقطة التسليم من الخريطة أو أدخل إحداثيات كل نقطة يدويًا.');
       return;
     }
-    const parsedDropoffPin = parseCoordinatePairInput(dropoffLat, dropoffLng);
-    if (!pending && parsedDropoffPin === 'invalid') {
-      setError('أدخل خط عرض وخط طول صالحين معًا للتسليم، أو اتركهما فارغين.');
-      return;
+    let intent = pending;
+    if (!intent) {
+      if (!pickupPin || !dropoffPin) return;
+      intent = {
+        requestId: checkpointId ?? uuid.v4(),
+        pickupAreaId,
+        pickupAddress: pickupAddress.trim(),
+        pickupLatitude: pickupPin.lat,
+        pickupLongitude: pickupPin.lng,
+        dropoffAreaId,
+        dropoffAddress: dropoffAddress.trim(),
+        dropoffLatitude: dropoffPin.lat,
+        dropoffLongitude: dropoffPin.lng,
+        recipientName: recipientName.trim(),
+        parcelDescription: description.trim(),
+        ...(itemType ? { itemType } : {}),
+        ...(sizeClass ? { sizeClass } : {}),
+        ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
+        ...(fragile ? { fragile: true } : {}),
+        ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
+        ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
+      };
     }
-    const intent: PendingParcel = pending ?? {
-      requestId: checkpointId ?? uuid.v4(),
-      pickupAreaId,
-      pickupAddress: pickupAddress.trim(),
-      dropoffAreaId,
-      dropoffAddress: dropoffAddress.trim(),
-      recipientName: recipientName.trim(),
-      parcelDescription: description.trim(),
-      ...(itemType ? { itemType } : {}),
-      ...(sizeClass ? { sizeClass } : {}),
-      ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
-      ...(fragile ? { fragile: true } : {}),
-      ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
-      ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
-        ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
-        : {}),
-      ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
-      ...(parsedDropoffPin !== 'invalid' && parsedDropoffPin.lat !== null && parsedDropoffPin.lng !== null
-        ? { dropoffLatitude: parsedDropoffPin.lat, dropoffLongitude: parsedDropoffPin.lng }
-        : {}),
-    };
     try {
       const saved = readServiceCheckpoint('parcel', scope);
       if (saved && !checkpointId) {
@@ -482,7 +487,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={address => changePickupLocation(pickupAreaId, address)} maxLength={240} disabled={busy || !!pending} />
         <Field label="تفاصيل الوصول للاستلام (اختياري)" value={pickupAccessNote} onChangeText={setPickupAccessNote} maxLength={160} disabled={busy || !!pending} />
         <LocationPinPicker locationKey={JSON.stringify([pickupAreaId, pickupAddress])} label="اختيار نقطة الاستلام من الخريطة"
-          latitudeLabel="خط عرض الاستلام (اختياري)" longitudeLabel="خط طول الاستلام (اختياري)"
+          latitudeLabel="خط عرض الاستلام" longitudeLabel="خط طول الاستلام"
           disabled={busy || !!pending} latitude={pickupLat} longitude={pickupLng}
           onSelect={(lat, lng) => { setPickupLat(lat); setPickupLng(lng); }} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
@@ -509,10 +514,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={address => changeDropoffLocation(dropoffAreaId, address)} maxLength={240} disabled={busy || !!pending} />
         <Field label="تفاصيل الوصول للتسليم (اختياري)" value={dropoffAccessNote} onChangeText={setDropoffAccessNote} maxLength={160} disabled={busy || !!pending} />
         <LocationPinPicker locationKey={JSON.stringify([dropoffAreaId, dropoffAddress])} label="اختيار نقطة التسليم من الخريطة"
-          latitudeLabel="خط عرض التسليم (اختياري)" longitudeLabel="خط طول التسليم (اختياري)"
+          latitudeLabel="خط عرض التسليم" longitudeLabel="خط طول التسليم"
           disabled={busy || !!pending} latitude={dropoffLat} longitude={dropoffLng}
           onSelect={(lat, lng) => { setDropoffLat(lat); setDropoffLng(lng); }} />
-        <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
+        <Body size="caption" color="muted">اختر نقطة لكل عنوان أو أدخل إحداثياتها يدويًا. يلزم تحديد النقطتين للإرسال، ولا تحتاج إلى صلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
         <Stack gap="xs">
@@ -550,7 +555,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId || (!pending && (!pickupPin || !dropoffPin))} onPress={() => void submit()}>
           {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
         </Button>
         {checkpointId || storageBlocked ? (

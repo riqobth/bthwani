@@ -52806,7 +52806,11 @@
           "dropoffAreaId",
           "dropoffAddress",
           "recipientName",
-          "parcelDescription"
+          "parcelDescription",
+          "pickupLatitude",
+          "pickupLongitude",
+          "dropoffLatitude",
+          "dropoffLongitude"
         ],
         "properties": {
           "pickupAreaId": {
@@ -52879,14 +52883,14 @@
           "pickupLatitude": {
             "type": "number",
             "format": "double",
-            "nullable": true,
+            "description": "Required selected pickup pin; manual entry does not require device-location permission.",
             "minimum": -90,
             "maximum": 90
           },
           "pickupLongitude": {
             "type": "number",
             "format": "double",
-            "nullable": true,
+            "description": "Required selected pickup pin; manual entry does not require device-location permission.",
             "minimum": -180,
             "maximum": 180
           },
@@ -52898,14 +52902,14 @@
           "dropoffLatitude": {
             "type": "number",
             "format": "double",
-            "nullable": true,
+            "description": "Required selected drop-off pin; manual entry does not require device-location permission.",
             "minimum": -90,
             "maximum": 90
           },
           "dropoffLongitude": {
             "type": "number",
             "format": "double",
-            "nullable": true,
+            "description": "Required selected drop-off pin; manual entry does not require device-location permission.",
             "minimum": -180,
             "maximum": 180
           }

@@ -2452,25 +2452,41 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
  const fixture=(body,status=200)=>{
   global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
  };
- const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',pickupLatitude:null,pickupLongitude:null,dropoffLatitude:null,dropoffLongitude:null};
  try{
   fixture([p]);
   assert.deepEqual(await api.customerParcels(session),[p]);
+  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',pickupLatitude:15.35,pickupLongitude:44.2,dropoffLatitude:15.36,dropoffLongitude:44.21};
+  const created={...p,pickupLatitude:intent.pickupLatitude,pickupLongitude:intent.pickupLongitude,dropoffLatitude:intent.dropoffLatitude,dropoffLongitude:intent.dropoffLongitude};
+  fixture(created,201);
+  assert.deepEqual(await api.createParcelRequest(session,intent),created);
   fixture(p,201);
-  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'};
-  assert.deepEqual(await api.createParcelRequest(session,intent),p);
+  await assert.rejects(api.createParcelRequest(session,intent),rejected(503));
+  fixture({...created,dropoffLongitude:0},201);
+  await assert.rejects(api.createParcelRequest(session,intent),rejected(503));
   const requestId='13200000-0000-4000-8000-000000000001';
   let attempts=0;
   global.fetch=async request=>{
    attempts++;
    assert.deepEqual(await request.json(),{...intent,requestId});
-   return new Response(JSON.stringify(p),{status:201,headers:{'Content-Type':'application/json'}});
+   return new Response(JSON.stringify(created),{status:201,headers:{'Content-Type':'application/json'}});
   };
   for(const invalid of ['bad','00000000-0000-0000-0000-000000000000']){
    await assert.rejects(api.createParcelRequest(session,{...intent,requestId:invalid}),rejected(400));
   }
+  const {pickupLatitude,...missingPickupLatitude}=intent;
+  const {dropoffLongitude,...missingDropoffLongitude}=intent;
+  for(const invalid of [
+   missingPickupLatitude,
+   missingDropoffLongitude,
+   {...intent,pickupLatitude:null},
+   {...intent,dropoffLongitude:null},
+   {...intent,pickupLatitude:91},
+   {...intent,dropoffLongitude:181},
+   {...intent,pickupLatitude:Number.POSITIVE_INFINITY},
+  ]) await assert.rejects(api.createParcelRequest(session,invalid),rejected(400));
   assert.equal(attempts,0);
-  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),p);
+  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),created);
   assert.equal(attempts,1);
   global.fetch=async request=>{
    assert.equal(request.method,'GET');
@@ -2604,7 +2620,7 @@ test('commerce and mobility readers distinguish malformed records, absent data, 
 test('commerce and mobility mutations reject invalid keys locally and never retry a conflict', async t => {
  const api = client('browser');
  const quote = {revision:1,status:'quoted',quoteMinor:100,quoteCurrency:'YER',operatorNote:''};
- const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق'};
+ const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',pickupLatitude:15.35,pickupLongitude:44.2,dropoffLatitude:15.36,dropoffLongitude:44.21};
  const ride = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy'};
  const vehicle = {revision:1,vehicleType:'car',plateNumber:'M-12',makeModel:'Test',color:'Red'};
  const coupon = {code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,active:true};
@@ -2635,7 +2651,9 @@ test('commerce and mobility mutations reject invalid keys locally and never retr
   ]],
   ['submit parcel', () => api.createParcelRequest(browser,parcel), [
    () => api.createParcelRequest(browser,{...parcel,pickupAreaId:0}),
-   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0})
+   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0}),
+   () => api.createParcelRequest(browser,{...parcel,pickupLatitude:null}),
+   () => api.createParcelRequest(browser,{...parcel,dropoffLongitude:undefined})
   ]],
   ['quote parcel', () => api.updateOperatorParcel(browser,1,quote), [
    () => api.updateOperatorParcel(browser,0,quote),

@@ -34,26 +34,26 @@ async function verify(){
   await buyer.getByLabel('تفاصيل الوصول للتسليم (اختياري)',{exact:true}).fill('');
   assert.equal(await firstPin.getAttribute('aria-pressed'),'false');
   assert.equal(await secondPin.getAttribute('aria-pressed'),'true');
-  assert.equal(await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).inputValue(),'15.3');
+  assert.equal(await buyer.getByLabel('خط عرض الاستلام',{exact:true}).inputValue(),'15.3');
   for (const [label,field] of [['استخدام عنوان محفوظ للاستلام','عنوان الاستلام'],['استخدام عنوان محفوظ للتسليم','عنوان التسليم']]) {
    await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)}).click();
    assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
    const endpoint=field==='عنوان الاستلام'?'الاستلام':'التسليم';
-   assert.equal(await buyer.getByLabel('خط عرض '+endpoint+' (اختياري)',{exact:true}).inputValue(),'15.1234567');
-   assert.equal(await buyer.getByLabel('خط طول '+endpoint+' (اختياري)',{exact:true}).inputValue(),'44.1234567');
+   assert.equal(await buyer.getByLabel('خط عرض '+endpoint,{exact:true}).inputValue(),'15.1234567');
+   assert.equal(await buyer.getByLabel('خط طول '+endpoint,{exact:true}).inputValue(),'44.1234567');
    await buyer.getByLabel(field,{exact:true}).fill('');
   }
-  await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).fill('15.3');
-  await buyer.getByLabel('خط طول الاستلام (اختياري)',{exact:true}).fill('44.2');
-  await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).fill('15.4');
-  await buyer.getByLabel('خط طول التسليم (اختياري)',{exact:true}).fill('44.3');
+  await buyer.getByLabel('خط عرض الاستلام',{exact:true}).fill('15.3');
+  await buyer.getByLabel('خط طول الاستلام',{exact:true}).fill('44.2');
+  await buyer.getByLabel('خط عرض التسليم',{exact:true}).fill('15.4');
+  await buyer.getByLabel('خط طول التسليم',{exact:true}).fill('44.3');
   await buyer.getByLabel('عنوان الاستلام',{exact:true}).fill('عنوان استلام جديد');
-  assert.equal(await buyer.getByLabel('خط عرض الاستلام (اختياري)',{exact:true}).inputValue(),'');
-  assert.equal(await buyer.getByLabel('خط طول الاستلام (اختياري)',{exact:true}).inputValue(),'');
-  assert.equal(await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).inputValue(),'15.4');
+  assert.equal(await buyer.getByLabel('خط عرض الاستلام',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط طول الاستلام',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط عرض التسليم',{exact:true}).inputValue(),'15.4');
   await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للتسليم — عنوان اختبار المسار.*شارع محفوظ آخر$/}).click();
-  assert.equal(await buyer.getByLabel('خط عرض التسليم (اختياري)',{exact:true}).inputValue(),'');
-  assert.equal(await buyer.getByLabel('خط طول التسليم (اختياري)',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط عرض التسليم',{exact:true}).inputValue(),'');
+  assert.equal(await buyer.getByLabel('خط طول التسليم',{exact:true}).inputValue(),'');
   await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للتسليم — عنوان اختبار المسار.*شارع محفوظ للاختبار$/}).click();
   console.log('PASS Parcel location changes clear only their own coordinates');
   assert.equal(await buyer.getByLabel('اسم المستلم',{exact:true}).inputValue(),'مستلم محفوظ');
@@ -63,10 +63,18 @@ async function verify(){
   const areas=buyer.getByRole('button',{name:area,exact:true});
   await areas.nth(0).click();
   await areas.nth(1).click();
-  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
-  await buyer.getByText('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.',{exact:true}).waitFor();
   for(const [label,value] of [['عنوان الاستلام','شارع استلام اختبار'],['عنوان التسليم','شارع تسليم اختبار'],
    ['اسم المستلم','مستلم تجريبي'],['وصف الطرد','طرد واجهة اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  const sendParcel=buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true});
+  assert.ok(await sendParcel.isDisabled(),'Both endpoint pins are required before submission');
+  await buyer.getByLabel('خط عرض الاستلام',{exact:true}).fill('15.3');
+  assert.ok(await sendParcel.isDisabled(),'A partial pickup pin cannot be submitted');
+  await buyer.getByLabel('خط طول الاستلام',{exact:true}).fill('44.2');
+  assert.ok(await sendParcel.isDisabled(),'Changing the drop-off address clears its saved pin');
+  await buyer.getByLabel('خط عرض التسليم',{exact:true}).fill('15.4');
+  assert.ok(await sendParcel.isDisabled(),'A partial drop-off pin cannot be submitted');
+  await buyer.getByLabel('خط طول التسليم',{exact:true}).fill('44.3');
+  assert.ok(await sendParcel.isEnabled(),'Both complete pins enable submission');
   const attempts=[];
   let committed;
   await buyer.route(u=>u.pathname===endpoint,async route=>{
@@ -83,6 +91,10 @@ async function verify(){
   await buyer.getByText('لم يتأكد إرسال طلب الطرد. يمكنك إعادة محاولة الطلب نفسه دون تكراره.',{exact:true}).waitFor();
   assert.ok(committed?.id);
   assert.match(attempts[0].requestId,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(
+   [attempts[0].pickupLatitude,attempts[0].pickupLongitude,attempts[0].dropoffLatitude,attempts[0].dropoffLongitude],
+   [15.3,44.2,15.4,44.3]
+  );
   assert.ok(await buyer.getByLabel('وصف الطرد',{exact:true}).isDisabled());
 
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
@@ -166,6 +178,8 @@ async function verify(){
   console.log('PASS Parcel browser request, quote validation and Customer cancellation verified by Operator readback');
   for(const [label,value] of [['عنوان الاستلام','شارع استلام اختبار'],['عنوان التسليم','شارع تسليم اختبار'],
    ['اسم المستلم','مستلم تجريبي'],['وصف الطرد','طرد حيازة اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  for(const [label,value] of [['خط عرض الاستلام','15.35'],['خط طول الاستلام','44.2'],
+   ['خط عرض التسليم','15.36'],['خط طول التسليم','44.21']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   const created=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
   const second=await (await created).json();
@@ -240,7 +254,7 @@ async function verify(){
   assert.equal(await panel.getByText('من: شارع استلام اختبار',{exact:true}).count(),0);
   assert.equal(await panel.getByRole('button',{name:'الاتجاهات إلى نقطة الاستلام',exact:true}).count(),0);
   for(const action of ['قبول الطرد','تأكيد الاستلام']){
-   if(action==='تأكيد الاستلام') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة الاستلام','شارع استلام اختبار');
+   if(action==='تأكيد الاستلام') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة الاستلام','15.35,44.2');
    const control=panel.getByRole('button',{name:action,exact:true});
    await control.click();
    await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();
@@ -251,7 +265,7 @@ async function verify(){
     assert.ok(await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
    }
   }
-  await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
+  await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','15.36,44.21');
   await panel.getByRole('button',{name:'تعذّر التسليم',exact:true}).click();
   await panel.getByRole('button',{name:'المستلم غير متاح',exact:true}).click();
   await panel.getByLabel('ملاحظة (اختيارية)',{exact:true}).fill('لم يرد المستلم');
@@ -312,9 +326,9 @@ async function verify(){
 
   // Verify structured payload attributes, independent access details/pins + Operator exception resolution (409 conflict + returned closure across all 3 roles).
   for(const [label,value] of [['عنوان الاستلام','شارع استلام إرجاع'],['تفاصيل الوصول للاستلام (اختياري)','البوابة الشمالية - الدور 2'],
-   ['خط عرض الاستلام (اختياري)','١٥٫٣٥٤٧'],['خط طول الاستلام (اختياري)','٤٤٫٢٠٦٦'],
+   ['خط عرض الاستلام','١٥٫٣٥٤٧'],['خط طول الاستلام','٤٤٫٢٠٦٦'],
    ['عنوان التسليم','شارع تسليم إرجاع'],['تفاصيل الوصول للتسليم (اختياري)','مقابل الصيدلية - شقة 4'],
-   ['خط عرض التسليم (اختياري)','15.3694'],['خط طول التسليم (اختياري)','44.1910'],
+   ['خط عرض التسليم','15.3694'],['خط طول التسليم','44.1910'],
    ['اسم المستلم','مستلم إرجاع'],['وصف الطرد','طرد إرجاع اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   await buyer.getByRole('button',{name:'إلكترونيات',exact:true}).click();
   await buyer.getByRole('button',{name:'متوسط',exact:true}).click();
@@ -443,6 +457,8 @@ async function verify(){
    ?route.fulfill({status:400,json:{error:'invalid area'}}):route.continue());
   for(const [label,value] of [['عنوان الاستلام','عنوان محفوظ'],['عنوان التسليم','وجهة محفوظة'],
    ['اسم المستلم','مستلم محفوظ'],['وصف الطرد','وصف محفوظ']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  for(const [label,value] of [['خط عرض الاستلام','15.35'],['خط طول الاستلام','44.2'],
+   ['خط عرض التسليم','15.36'],['خط طول التسليم','44.21']]) await buyer.getByLabel(label,{exact:true}).fill(value);
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
   await buyer.getByText('لم يقبل الخادم بيانات الطرد. راجع البيانات ومناطق الخدمة المحدّثة ثم أعد إرسال المحاولة نفسها.',{exact:true}).waitFor();
   assert.equal(await buyer.getByLabel('عنوان الاستلام',{exact:true}).inputValue(),'عنوان محفوظ');

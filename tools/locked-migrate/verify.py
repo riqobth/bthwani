@@ -2352,6 +2352,11 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/parcel_required_endpoint_pins.sql").open() as fixture:
+            parcel_pins=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                               stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_pins.returncode: print("Required parcel pin fixture:",parcel_pins.stderr[-2500:],flush=True)
+        check("Required parcel pins preserve runtime scope, replay and historical readback",parcel_pins.returncode==0)
         with (SOURCE.parent/"tests/marketplace_barcode_discovery.sql").open() as fixture:
             barcode=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)

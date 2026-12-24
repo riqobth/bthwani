@@ -2,8 +2,10 @@ package logistics
 
 import (
 	"bytes"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -43,7 +45,7 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 		for _, id := range []string{"not-a-uuid", uuid.Nil.String()} {
 			l := Logistics{requireLinkedSubject: allow}
 			rec := httptest.NewRecorder()
-			data := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel","requestId":"` + id + `"}`
+			data := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel","requestId":"` + id + `","pickupLatitude":0,"pickupLongitude":0,"dropoffLatitude":0,"dropoffLongitude":0}`
 			l.CreateParcelRequest(rec, httptest.NewRequest(http.MethodPost, "/logistics/parcels", bytes.NewBufferString(data)))
 			if rec.Code != 400 {
 				t.Fatalf("expected 400, got %d", rec.Code)
@@ -60,7 +62,7 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 		} {
 			l := Logistics{requireLinkedSubject: allow}
 			rec := httptest.NewRecorder()
-			data := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel"` + extra + `}`
+			data := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel","pickupLatitude":15,"pickupLongitude":44,"dropoffLatitude":15,"dropoffLongitude":44` + extra + `}`
 			l.CreateParcelRequest(rec, httptest.NewRequest(http.MethodPost, "/logistics/parcels", bytes.NewBufferString(data)))
 			if rec.Code != 400 {
 				t.Fatalf("expected 400 for %s, got %d", extra, rec.Code)
@@ -110,6 +112,59 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestParcelCreationRequiresPresentNonNullPins(t *testing.T) {
+	full := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel","pickupLatitude":0,"pickupLongitude":0,"dropoffLatitude":0,"dropoffLongitude":0}`
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"explicit zero coordinates", full, true},
+		{"missing pickup latitude", strings.Replace(full, `,"pickupLatitude":0`, "", 1), false},
+		{"null pickup latitude", strings.Replace(full, `"pickupLatitude":0`, `"pickupLatitude":null`, 1), false},
+		{"missing dropoff longitude", strings.Replace(full, `,"dropoffLongitude":0`, "", 1), false},
+		{"invalid numeric field", strings.Replace(full, `"pickupLatitude":0`, `"pickupLatitude":"15"`, 1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := httptest.NewRecorder()
+			var body httpapi.CreateParcelRequestInput
+			ok := decodeParcelBodyWithRequiredPins(res, httptest.NewRequest(http.MethodPost, "/logistics/parcels", bytes.NewBufferString(tc.body)), &body)
+			if ok != tc.want {
+				t.Fatalf("decode result = %v, want %v", ok, tc.want)
+			}
+			if !ok && res.Code != http.StatusBadRequest {
+				t.Fatalf("rejected pins returned HTTP %d", res.Code)
+			}
+			if ok && (body.PickupLatitude != 0 || body.PickupLongitude != 0 || body.DropoffLatitude != 0 || body.DropoffLongitude != 0) {
+				t.Fatalf("explicit zero coordinates changed: %+v", body)
+			}
+		})
+	}
+}
+
+func TestRequiredParcelCoordinatePairBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		lat  float64
+		lng  float64
+		want bool
+	}{
+		{"valid zero", 0, 0, true},
+		{"minimum", -90, -180, true},
+		{"maximum", 90, 180, true},
+		{"latitude out of range", 90.01, 0, false},
+		{"longitude out of range", 0, 180.01, false},
+		{"infinite latitude", math.Inf(1), 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ok := validRequiredCoordPair(tc.lat, tc.lng)
+			if ok != tc.want {
+				t.Fatalf("requiredCoordPair(%v,%v) = %v, want %v", tc.lat, tc.lng, ok, tc.want)
+			}
+		})
+	}
 }
 
 func TestParcelCancellationReturnsOneErrorWithoutWritingStorage(t *testing.T) {
