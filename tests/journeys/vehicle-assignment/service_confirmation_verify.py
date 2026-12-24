@@ -38,6 +38,8 @@ def main():
         ]:
             h.sql(f"SELECT fulfillment.publish_vehicle_service_policy('{operator.subject}',gen_random_uuid(),'{service}',0,'{policy}'::jsonb);")
         h.sql(f"SELECT fulfillment.activate_vehicle_assignment('{operator.subject}',gen_random_uuid(),1);")
+        h.sql(f"SELECT logistics.publish_parcel_policy('{operator.subject}',gen_random_uuid(),0,"
+              "ARRAY['documents'],ARRAY['small'],1000,ARRAY['damaged']);")
         vehicle_ids = []
         for actor, plate in [(rider, "RIDE-101"), (courier, "PARC-101")]:
             vehicle = json.loads(h.sql(
@@ -72,6 +74,7 @@ def main():
             **address, "requestId": str(uuid.uuid4()), "recipientName": "Recipient",
             "parcelDescription": "Synthetic parcel", "pickupLatitude": 15.35, "pickupLongitude": 44.20,
             "dropoffLatitude": 15.36, "dropoffLongitude": 44.21,
+            "itemType": "documents", "sizeClass": "small", "weightGrams": 100,
         }
         status, parcel = call("/logistics/parcels", customer, "POST", parcel_input)
         h.check("Parcel request created", status == 201)
@@ -128,6 +131,14 @@ def main():
         status, exception = call(parcel_path + "/exception", courier, "POST", {"revision": 5, "reason": "recipient_unavailable"})
         h.check("Parcel exception keeps custody and the reservation", status == 200 and exception["status"] == "exception" and
                 reservation("parcel", parcel["id"])["active"])
+        status, _ = call(parcel_path + "/transition", courier, "POST", {"revision": 6, "action": "mark_returned"})
+        h.check("Captain cannot return for a reason excluded by the committed policy",
+                status == 409 and reservation("parcel", parcel["id"])["active"])
+        status, _ = call(f"/operator/parcels/{parcel['id']}/exception/resolve", operator, "POST", {
+            "revision": 6, "status": "returned", "operatorNote": "Synthetic denial",
+        })
+        h.check("Operator cannot bypass the committed return policy",
+                status == 409 and reservation("parcel", parcel["id"])["active"])
         status, _ = call(parcel_path + "/transition", rider, "POST", {"revision": 6, "action": "retry_delivery"})
         h.check("Another Captain cannot retry the parcel", status == 400 and reservation("parcel", parcel["id"])["active"])
         status, transit = call(parcel_path + "/transition", courier, "POST", {"revision": 6, "action": "retry_delivery"})
@@ -164,6 +175,31 @@ def main():
                     updated["assignedVehicle"]["plateNumber"] == "RIDE-101")
         h.check("Completed ride releases the new reservation",
                 reservation("ride", next_ride["id"]) == {"active": False, "outcome": "completed"})
+
+        status, next_parcel = call("/logistics/parcels", customer, "POST", {
+            **parcel_input, "requestId": str(uuid.uuid4()),
+        })
+        h.check("A new parcel can be requested after resolution", status == 201)
+        status, _ = call(f"/operator/logistics/parcels/{next_parcel['id']}/status", operator, "POST", {
+            "revision": 1, "status": "quoted", "quoteMinor": 1500, "quoteCurrency": "YER", "operatorNote": "Synthetic quote",
+        })
+        h.check("New parcel quote recorded", status == 200)
+        status, _ = call(f"/logistics/parcels/{next_parcel['id']}/approve-quote", customer, "POST", {"revision": 2})
+        h.check("New parcel quote approved", status == 200)
+        next_path = f"/captain/parcels/{next_parcel['id']}"
+        status, _ = call(next_path + "/transition", courier, "POST", {
+            "revision": 3, "action": "accept", "vehicleId": vehicle_ids[1],
+            "selectionRevision": 1, "identityRevision": 1,
+        })
+        h.check("Released vehicle can be assigned to the new parcel", status == 200)
+        status, _ = call(next_path + "/transition", courier, "POST", {"revision": 4, "action": "pickup"})
+        h.check("New parcel picked up", status == 200)
+        status, _ = call(next_path + "/exception", courier, "POST", {"revision": 5, "reason": "damaged"})
+        h.check("New parcel exception recorded", status == 200)
+        status, returned = call(next_path + "/transition", courier, "POST", {"revision": 6, "action": "mark_returned"})
+        h.check("Permitted return releases the reservation and preserves its vehicle",
+                status == 200 and returned["status"] == "returned" and returned["assignedVehicle"]["plateNumber"] == "PARC-101" and
+                reservation("parcel", next_parcel["id"]) == {"active": False, "outcome": "returned"})
         print(f"RESULT {h.checks} service confirmation checks in {time.monotonic()-started:.2f}s", flush=True)
 
 
