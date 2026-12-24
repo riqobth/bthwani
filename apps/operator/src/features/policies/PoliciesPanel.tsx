@@ -27,36 +27,50 @@ type Readback<T> =
   | { state: 'ready'; value: T };
 
 // Each owner loads independently. A failed refresh must never display stale
-// values as current, and a late response must not survive a session change.
+// values as current, and a late response must not survive navigation or a newer read.
 function usePolicyReadback<T>(
-  read: () => Promise<T>,
+  read: (() => Promise<T>) | null,
   refresh: number,
   onUnauthorized: () => void,
   onForbidden: () => void,
 ) {
   const [entry, setEntry] = useState<{ read: () => Promise<T>; refresh: number; result: Readback<T> }>();
   useEffect(() => {
+    if (!read) return;
     let current = true;
-    void read().then(
-      value => { if (current) setEntry({ read, refresh, result: { state: 'ready', value } }); },
-      error => {
-        if (!current) return;
-        setEntry({ read, refresh, result: { state: 'error' } });
-        if (error instanceof ServiceError && error.status === 401) onUnauthorized();
-        else if (error instanceof ServiceError && error.status === 403) onForbidden();
-      },
-    );
-    return () => { current = false; };
+    let generation = 0;
+    const load = () => {
+      const attempt = ++generation;
+      setEntry({ read, refresh, result: { state: 'loading' } });
+      void read().then(
+        value => { if (current && attempt === generation) setEntry({ read, refresh, result: { state: 'ready', value } }); },
+        error => {
+          if (!current || attempt !== generation) return;
+          setEntry({ read, refresh, result: { state: 'error' } });
+          if (error instanceof ServiceError && error.status === 401) onUnauthorized();
+          else if (error instanceof ServiceError && error.status === 403) onForbidden();
+        },
+      );
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    load();
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      current = false;
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [read, refresh, onUnauthorized, onForbidden]);
-  return entry?.read === read && entry.refresh === refresh ? entry.result : { state: 'loading' as const };
+  return read && entry?.read === read && entry.refresh === refresh ? entry.result : { state: 'loading' as const };
 }
 
 function ReadbackError() {
   return <Alert type="warning" showIcon title="تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا." />;
 }
 
-function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
-  const read = useMemo(() => () => client.operatorStoreCommissions(session), [client, session]);
+function CommissionPolicy({ active, client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
+  const read = useMemo(() => active ? () => client.operatorStoreCommissions(session) : null, [active, client, session]);
   const result = usePolicyReadback<StoreCommission[]>(read, refresh, onUnauthorized, onForbidden);
   const [storeId, setStoreId] = useState<number>();
   const selected = result.state === 'ready' ? result.value.find(item => item.storeId === storeId) : undefined;
@@ -87,8 +101,8 @@ function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbi
   );
 }
 
-function AppearancePolicy({ client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
-  const read = useMemo(() => () => client.operatorApplicationAppearance(session, 'merchant'), [client, session]);
+function AppearancePolicy({ active, client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
+  const read = useMemo(() => active ? () => client.operatorApplicationAppearance(session, 'merchant') : null, [active, client, session]);
   const result = usePolicyReadback<ApplicationAppearanceState>(read, refresh, onUnauthorized, onForbidden);
   return (
     <Card title="تخصيص تطبيق التاجر" extra={<Tag>المظهر</Tag>}>

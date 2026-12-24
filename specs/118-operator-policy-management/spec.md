@@ -29,3 +29,10 @@ The disposable HTTP qualification verifies draft isolation, publication,
 denied personal changes, stale revisions and restoration of the saved color.
 An unconfirmed Appearance write locks editing and publication until a fresh
 read succeeds. The editor retains the uncertainty message and offers reload.
+
+## Owner readback freshness
+
+- Returning to Policies after a Finance commission change or Merchant appearance publication reads the respective owner again and preserves the selected Store when available.
+- Refresh, window focus and becoming visible revalidate active readbacks independently. A failed read clears its previous value and can be retried.
+- Responses from an earlier visit or refresh cannot replace a newer read or trigger session handling after leaving the workspace.
+- Verify owner writes, fresh reads, delayed responses and partial failure recovery through the actual Operator browser and API with synthetic data.

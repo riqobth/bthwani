@@ -1,0 +1,58 @@
+"""Verify policy readback after changes in the owning workspaces."""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tests/journeys/_shared"))
+from harness import RuntimeHarness, redact_diagnostic  # noqa: E402
+
+
+def main():
+    if os.environ.get("BTHWANI_BROWSER") != "1":
+        raise SystemExit("This journey requires BTHWANI_BROWSER=1.")
+    started = time.monotonic()
+    with RuntimeHarness(ROOT, tmpfs=True) as h:
+        operator, merchant = [h.register_identity(i) for i in (1, 2)]
+        h.stage = "policy readback fixture"
+        h.sql(
+            "INSERT INTO identity.people(id) VALUES (1),(2);"
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            f"('{operator.subject}',1),('{merchant.subject}',2);"
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (1,1,'active');"
+            "INSERT INTO merchants.merchants(id,person_id,state) VALUES (2,2,'active');"
+        )
+        store = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'Policy Store');"))
+        h.sql(
+            f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'Policy Store','Aden','Main Street','Grocery','submitted');"
+            f"SELECT merchants.review_submission('{operator.subject}',{store},2,'publish','');"
+        )
+        status, commission = h.call(
+            f"/operator/stores/{store}/commission", "PUT", {"commissionBps": 100}, operator.headers,
+        )
+        h.check("Synthetic commission is configured", status == 200 and commission["commissionBps"] == 100)
+        status, appearance = h.call("/operator/appearance/apps/merchant", headers=operator.headers)
+        h.check("Published appearance is available", status == 200)
+        h.stage = "policy readback browser"
+        result = subprocess.run(
+            [os.environ.get("BTHWANI_NODE", "node"), str(ROOT / "tests/journeys/operator/policy-readback-browser.cjs")],
+            input=json.dumps([h.url, [operator.email, operator.password], store, appearance["published"]["personalAllowed"]]),
+            text=True, capture_output=True, timeout=90, env={**os.environ, "BTHWANI_WORKTREE": str(ROOT)},
+        )
+        if result.returncode:
+            raise RuntimeError(redact_diagnostic(result.stderr[-3500:]))
+        print(result.stdout.strip(), flush=True)
+        status, commissions = h.call("/operator/commissions", headers=operator.headers)
+        h.check("Finance owner retained the new commission",
+                status == 200 and any(r["storeId"] == store and r["commissionBps"] == 300 for r in commissions))
+        status, updated = h.call("/operator/appearance/apps/merchant", headers=operator.headers)
+        h.check("Appearance owner retained the published policy",
+                status == 200 and updated["published"]["personalAllowed"] != appearance["published"]["personalAllowed"])
+        print(f"RESULT {h.checks} checks in {time.monotonic()-started:.2f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
