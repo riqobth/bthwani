@@ -204,6 +204,26 @@ async function verify() {
    await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
    await page.getByText('الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية.',{exact:true}).waitFor();
    assert.equal(await queue.getByRole('cell',{name:'9021',exact:true}).count(),0,'Failed reads must clear stale ledger rows');
+   let releaseOld,startOld;
+   const oldStarted=new Promise(resolve=>{startOld=resolve});
+   const oldHeld=new Promise(resolve=>{releaseOld=resolve});
+   await page.route(unsettledRoute,async route=>{
+    startOld();await oldHeld;
+    await route.fulfill({json:[{orderId:999,storeId:1,currency:'YER',totalMinor:100,commissionBps:null}]});
+   },{times:1});
+   await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
+   await oldStarted;
+   await openOperatorSection(page,'الرئيسية');
+   await page.route(unsettledRoute,route=>route.fulfill({json:[
+    {orderId:903,storeId:2,currency:'YER',totalMinor:200,commissionBps:null}
+   ]}));
+   await openOperatorSection(page,'دفتر الأستاذ');
+   await queue.getByRole('cell',{name:'903',exact:true}).waitFor();
+   const oldResponse=page.waitForResponse(r=>unsettledRoute(new URL(r.url())));
+   releaseOld();await oldResponse;
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await queue.getByRole('cell',{name:'999',exact:true}).count(),0,'An older response must not replace the current ledger');
+   await queue.getByRole('cell',{name:'903',exact:true}).waitFor();
    await coverage.finish(page);
    await page.close();
    console.log('PASS Operator analytics failed refresh discards stale data and recovers');
