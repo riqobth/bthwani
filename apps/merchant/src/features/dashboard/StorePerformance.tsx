@@ -9,7 +9,7 @@ const labels={pending:'بانتظار القبول',accepted:'قيد التحض�
 const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
 
-type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null};
+type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null;receivedAt?:string};
 
 export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
@@ -24,7 +24,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
  useEffect(()=>{
   let live=true;
   setBusy(true);
-  const publish=(data:Performance|null)=>{if(live){setRead({client,session,storeId,days,revision,data});setBusy(false)}};
+  const publish=(data:Performance|null)=>{if(live){setRead({client,session,storeId,days,revision,data,receivedAt:data?new Date().toISOString():undefined});setBusy(false)}};
   void client.storePerformance(session,storeId,days).then(publish,()=>publish(null));
   return ()=>{live=false};
  },[client,session,storeId,days,revision]);
@@ -61,7 +61,8 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
    </Stack>
   </Stack>:data===null?
    <Banner tone="warning" role="alert">تعذّرت قراءة أداء المتجر.</Banner>:data?<>
-    {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
+   {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
+    {read?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة أداء المتجر · {formatDate(read.receivedAt)}</Body>:null}
     <Row flexWrap="wrap" gap="sm">
      <Stack testID="performance-total-orders" flex={1}>
       <MetricTile label="كل الطلبات" value={`إجمالي الطلبات ${totalOrders}`} tone="accent"/>
