@@ -867,7 +867,7 @@ try:
      input=json.dumps([url,owner[2],owner[3],store_name,store,item,alias,independent]),text=True,timeout=120,check=True)
     check('Merchant reviews replenishment before one purchase',sql(f"SELECT count(*) FROM inventory.purchase_orders WHERE stock_id='{stock}' AND quantity=1")=='1')
   def run_focused_journey(mode):
-   global active_mode,stage
+   global active_mode,stage,proc
    active_mode=mode
    stage='focused delivery/address setup'
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
@@ -1084,12 +1084,82 @@ try:
      status,restored=call(url,policy_path,'POST',{'revision':restored['revision'],'command':'publish'},token(c[1]))
     check('restoring policy restores the saved personal color',status==200 and get(personal_path,a[1])[1]['effectiveAccent']=='#176344')
     return
-   st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
-   check('focused store draft created',st==200)
-   f_store_id=f_draft['id']
-   check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
-   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
+   historical_refund=primary_mode is None and focused_journeys==[mode] and mode in (
+    'inspected-refund','partial-inspected-refund','multiline-inspected-refund')
+   historical_order=None
+   historical_extra=None
+   if historical_refund:
+    # The current HTTP API requires post-240 marketplace consent. Create the
+    # settled order with the domain functions available at the pinned version,
+    # then upgrade it before using the current API and obtaining consent.
+    stage='historical inspected refund fixture'
+    f_store_id=int(sql(f"SELECT merchants.create_draft('{a[0]}'::uuid,gen_random_uuid(),'متجر سريع')"))
+    check('historical Store draft created',f_store_id>0)
+    check('historical Store submitted',sql(f"SELECT merchants.save_draft('{a[0]}'::uuid,{f_store_id},1,'متجر سريع','عدن','شارع 1','بقالة','submitted')")=='2')
+    check('historical Store published',sql(f"SELECT merchants.review_submission('{c[0]}'::uuid,{f_store_id},2,'publish','')")=='3')
+    item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'خبز بر','رغيف',250,'YER',10,true)"))
+    check('historical item created',item>0)
+    f_item={'id':item}
+    multi=mode=='multiline-inspected-refund'
+    if multi:
+     historical_extra=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف إضافي','قطعة',125,'YER',10,true)"))
+     check('historical second item created',historical_extra>0)
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+      SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
+    check('historical Customer wallet funded',int(sql(f"SELECT finance.credit_customer_wallet('{c[0]}'::uuid,2,gen_random_uuid(),{1000 if multi else 500},'YER')"))>0)
+    items=f'ARRAY[{item},{historical_extra}]::bigint[]' if multi else f'ARRAY[{item}]::bigint[]'
+    quantities='ARRAY[2,1]' if multi else 'ARRAY[2]'
+    historical_order=int(sql(f"""SELECT commerce.create_order_with_tender('{b[0]}'::uuid,{f_store_id},
+      gen_random_uuid(),{items},{quantities},'pickup',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'wallet')"""))
+    check('historical order created',historical_order>0)
+    check('historical order cannot be reviewed before completion',
+     sql(f"SELECT commerce.request_after_delivery_review('{b[0]}'::uuid,{historical_order},'damaged_item')")=='409' and
+     sql(f"SELECT commerce.ack_after_delivery_review('{a[0]}'::uuid,{f_store_id},{historical_order})")=='404')
+    check('historical order payment held',int(sql(f"SELECT finance.hold_order_payment('{b[0]}'::uuid,{historical_order},gen_random_uuid())"))>0)
+    for action in ('accept','mark_ready','complete'):
+     revision=int(sql(f'SELECT revision FROM commerce.orders WHERE id={historical_order}'))
+     check('historical order '+action,int(sql(f"SELECT commerce.transition_store_order('{a[0]}'::uuid,{f_store_id},{historical_order},{revision},'{action}')"))>0)
+    check('historical Customer review recorded',sql(f"SELECT commerce.request_after_delivery_review('{b[0]}'::uuid,{historical_order},'damaged_item')->>'reason'")=='damaged_item')
+    check('historical Merchant acknowledgement recorded',sql(f"SELECT (commerce.ack_after_delivery_review('{a[0]}'::uuid,{f_store_id},{historical_order})->>'acknowledgedAt') IS NOT NULL")=='t')
+    units=1 if mode=='partial-inspected-refund' else 2
+    check('historical return received',sql(f"SELECT commerce.record_return_inspection('{a[0]}'::uuid,{f_store_id},{historical_order},{item},'receive',{units},NULL)->>'quantity'")==str(units))
+    check('historical return inspected',sql(f"SELECT commerce.record_return_inspection('{a[0]}'::uuid,{f_store_id},{historical_order},{item},'inspect',NULL,'apparently_intact')->>'condition'")=='apparently_intact')
+    check('historical order settled',int(sql(f"SELECT finance.settle_order_by_policy('{c[0]}'::uuid,{historical_order})"))>0)
+    def historical_evidence():
+     return sql(f"""SELECT jsonb_build_object(
+       'order',(SELECT jsonb_build_array(id,request_id,customer_person_id,store_id,status,currency,total_minor,revision,handover_method) FROM commerce.orders WHERE id={historical_order}),
+       'items',(SELECT jsonb_agg(to_jsonb(i) ORDER BY item_id) FROM commerce.order_items i WHERE order_id={historical_order}),
+       'terms',(SELECT to_jsonb(t) FROM finance.order_commission_terms t WHERE order_id={historical_order}),
+       'review',(SELECT to_jsonb(r) FROM commerce.after_delivery_reviews r WHERE order_id={historical_order}),
+       'inspection',(SELECT to_jsonb(r) FROM commerce.return_inspections r WHERE order_id={historical_order}),
+       'journal',(SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j WHERE reference_id={historical_order} AND reference_type IN ('order_hold','order_settle')),
+       'postings',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM finance.postings p JOIN finance.journal_entries j ON j.id=p.entry_id WHERE j.reference_id={historical_order} AND j.reference_type IN ('order_hold','order_settle')))""")
+    before=historical_evidence()
+    stop_api(proc);proc=None
+    upgrade=migrate()
+    check('refund migration preserves historical settled order and ledger',
+     upgrade.returncode==0 and version()==str(latest) and historical_evidence()==before)
+    proc=start_api(api_binary)
+   else:
+    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
+    check('focused store draft created',st==200)
+    f_store_id=f_draft['id']
+    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
    if mode not in ('marketplace-consent','pickup-branch'):
+    if historical_refund:
+     consent_path=f'/stores/{f_store_id}/marketplace-consent'
+     initial=get(consent_path,a[1])
+     check('historical publication remains direct only until owner consent',
+      initial[0]==200 and initial[1]['allowed'] is None and get(f'/public/stores/{f_store_id}')[0]==200 and
+      all(row['id']!=f_store_id for row in get('/public/stores')[1]))
+     check('foreign and unauthenticated accounts cannot consent for historical Store',
+      get(consent_path,b[1])[0]==404 and call(url,consent_path,'PUT',{'allowed':True,'revision':initial[1]['revision']},token(b[1]))[0]==404 and
+      call(url,consent_path,'PUT',{'allowed':True,'revision':initial[1]['revision']})[0]==401)
     consent=call(url,f'/stores/{f_store_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))
     check('synthetic Merchant explicitly consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
    if mode=='pickup-branch':
@@ -1329,8 +1399,9 @@ try:
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
      check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
     return
-   st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
-   check('focused item created',st==200)
+   if not historical_refund:
+    st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('focused item created',st==200)
    if mode=='merchant-stock-signals':
     stage='Merchant stock attention priorities'
     low=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'صنف منخفض','قطعة',100,'YER',2,true)"))
@@ -1471,7 +1542,7 @@ try:
    if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
-    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and not historical_refund:
      sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
        VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
        INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
@@ -1479,37 +1550,46 @@ try:
        INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
        SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a2400000-0000-4000-8000-000000000001';""")
     multi=mode=='multiline-inspected-refund'
-    extra_item=None
-    if multi:
+    extra_item=historical_extra
+    if multi and not historical_refund:
      status,extra=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuidlib.uuid4()),'title':'صنف إضافي','unit':'قطعة','priceMinor':125,'currency':'YER','stockQty':10,'available':True},token(a[1]))
      assert status==200
      extra_item=extra['id']
-    req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
-         'items':[{'itemId':f_item['id'],'quantity':2}]}
-    if multi:req['items'].append({'itemId':extra_item,'quantity':1})
-    st,order=call(url,'/orders','POST',req,token(b[1]))
-    assert st==200
-    order_id=order['id']
+    if historical_refund:
+     order_id=historical_order
+    else:
+     req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
+          'items':[{'itemId':f_item['id'],'quantity':2}]}
+     if multi:req['items'].append({'itemId':extra_item,'quantity':1})
+     st,order=call(url,'/orders','POST',req,token(b[1]))
+     assert st==200
+     order_id=order['id']
     order_path=f'/orders/{order_id}'
     review_path=order_path+'/after-delivery-review'
     store_orders=store+'/orders'
     ack=store_orders+f'/{order_id}/after-delivery-review'
     create=lambda who,reason='damaged_item':call(url,review_path,'PUT',{'reason':reason},token(who[1]))
     acknowledge=lambda who:call(url,ack,'PUT',{'action':'acknowledge'},token(who[1]))
-    check('incomplete order cannot be reported and has no review',create(b)[0]==409 and acknowledge(a)[0]==404)
+    if not historical_refund:
+     check('incomplete order cannot be reported and has no review',create(b)[0]==409 and acknowledge(a)[0]==404)
     if mode=='after-delivery-review':
      rating_path=f'/me/order-store-ratings/{order_id}'
      check('incomplete orders cannot receive Store ratings',
       get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
 
-    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
-    assert credit_fixture(credit,token(c[1]))[0]==200
-    assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
-    for action in ('accept','mark_ready','complete'):
-     revision=get(order_path,b[1])[1]['revision']
-     st,done=call(url,store_orders+f'/{order_id}/transition','POST',{'action':action,'revision':revision},token(a[1]))
-     assert st==200
-    assert done['status']=='completed'
+    if not historical_refund:
+     # The provider survives database resets between batched journeys.
+     credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
+     assert credit_fixture(credit,token(c[1]))[0]==200
+     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
+     for action in ('accept','mark_ready','complete'):
+      revision=get(order_path,b[1])[1]['revision']
+      st,done=call(url,store_orders+f'/{order_id}/transition','POST',{'action':action,'revision':revision},token(a[1]))
+      assert st==200
+     assert done['status']=='completed'
+    else:
+     check('upgraded historical order remains readable by Customer',
+      get(order_path,b[1])[1]['status']=='completed' and get(order_path,a[1])[0]==404)
     if mode=='after-delivery-review':
      rating=f'/me/order-store-ratings/{order_id}'
      public=f'/public/stores/{f_store_id}/rating'
@@ -1574,10 +1654,6 @@ try:
      assert record_return({'action':'receive','quantity':1 if mode=='partial-inspected-refund' else 2})[0]==200
      assert record_return({'action':'inspect','condition':'apparently_intact'})[0]==200
      assert call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))[0]==200
-     if focused_journeys in (['inspected-refund'],['partial-inspected-refund'],['multiline-inspected-refund']) and primary_mode is None:
-      before=sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')
-      check('refund migration upgrades settled historical orders',migrate().returncode==0 and version()==str(latest) and
-       sql('SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j')==before)
      sql('INSERT INTO finance.synthetic_refund_approvers(person_id,enabled) VALUES (3,true)')
      current=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]
      attestation_version=current['attestation']['version']
@@ -1637,7 +1713,6 @@ try:
        sql(f"""SELECT count(*) FROM finance.journal_entries j JOIN
          (SELECT entry_id,sum(amount_minor) total FROM finance.postings GROUP BY entry_id) p ON p.entry_id=j.id
          WHERE j.reference_id={order_id} AND j.reference_type LIKE '%refund%' AND p.total=0""")=='1')
-     global proc
      stop_api(proc)
      proc=start_api(api_binary)
      check('refund receipt and exact replay survive API restart',
