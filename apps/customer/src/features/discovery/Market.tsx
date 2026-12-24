@@ -1,6 +1,7 @@
 import {applyBudgetPlan} from '../cart/budget-plan';
 import {StoreMetadata} from './StoreMetadata';
 import {PublicBannerBrowser} from './PublicBannerBrowser';
+import {usePublicContentPage} from './usePublicContentFeed';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
 import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
@@ -34,10 +35,12 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
- const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
  const [query,setQuery]=useState('');
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
+ const readBanners=useCallback(async()=>({items:shop===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop]);
+ const bannerFeed=usePublicContentPage(readBanners,refresh);
+ const banners=bannerFeed.state==='ready'?bannerFeed.page.items:[];
  const campaigns=useFeaturedCampaigns(api,refresh);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
@@ -112,7 +115,6 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
   if(shop===undefined){
    void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
-   void api.publishedBanners().then(rows=>{if(active)setBanners(rows)},()=>{if(active)setBanners([])});
   }
   return ()=>{active=false};
  },[api,shop,refresh]);

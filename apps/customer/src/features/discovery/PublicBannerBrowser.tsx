@@ -1,22 +1,17 @@
-import type {MerchandisingBanner,productClient} from '@bthwani/api-client';
+import type {productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {router} from 'expo-router';
-import {useEffect,useState} from 'react';
+import {useCallback,useState} from 'react';
 import {MarketplaceBanner,openMarketplaceBanner} from './MarketplaceBanner';
+import {usePublicContentPage} from './usePublicContentFeed';
 
 export function PublicBannerBrowser({api,cursor,onOpen}:{api:ReturnType<typeof productClient>;cursor?:number;onOpen:(id:number)=>void}){
- const [rows,setRows]=useState<MerchandisingBanner[]>([]);
- const [next,setNext]=useState<number|null>(null);
- const [state,setState]=useState<'loading'|'ready'|'failed'>('loading');
  const [attempt,setAttempt]=useState(0);
- useEffect(()=>{
-  void attempt;
-  let active=true;setState('loading');setRows([]);setNext(null);
-  void api.publicBannerPage(cursor).then(page=>{
-   if(active){setRows(page.items);setNext(page.nextBefore);setState('ready');}
-  },()=>{if(active)setState('failed');});
-  return()=>{active=false;};
- },[api,cursor,attempt]);
+ const read=useCallback(()=>api.publicBannerPage(cursor),[api,cursor]);
+ const result=usePublicContentPage(read,attempt);
+ const state=result.state;
+ const rows=result.state==='ready'?result.page.items:[];
+ const next=result.state==='ready'?result.page.nextBefore:null;
  return <Stack gap="md">
   <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى السوق</Button>
   <SectionTitle>جميع اللافتات المصوّرة</SectionTitle>

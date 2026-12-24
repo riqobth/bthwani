@@ -212,3 +212,16 @@ ts	id	event	commit	hash	note	result
 2026-12-24T16:21:04Z	assigned-vehicle-readback	mutate	a9f3bdb5	35b1c77d315efda0	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/assigned-vehicle-readback.txt	killed 4 of 4
 2026-12-24T16:21:17Z	ride-rating-client	run	a9f3bdb5	df857f2028426a2f	exit 0, 0.2 s	holds
 2026-12-24T16:21:17Z	ride-rating-client	sync	a9f3bdb5	df857f2028426a2f	Reviewed the vehicle snapshot import and validation added to ride reads. Rating request and receipt checks remain unchanged; the existing focused rating test passed.	holds
+2026-12-24T16:54:46Z	public-content-window	add	75cfd2d5	b4a961f466a56e3a	Public content with invalid or elapsed expiry is hidden and refresh is bounded by its earliest future expiry.	unchecked
+2026-12-24T16:54:46Z	public-content-window	run	75cfd2d5	b4a961f466a56e3a	exit 0, 0.2 s	holds
+2026-12-24T16:54:49Z	public-content-window	mutate	75cfd2d5	b4a961f466a56e3a	killed 9, survived 1, invalid 0. 10 planted of 18 possible, seed 1. Report in verify/mutation/public-content-window.txt	killed 9 of 10
+2026-12-24T16:55:20Z	public-content-window	run	75cfd2d5	9d2794f8228c7472	exit 0, 0.2 s	holds
+2026-12-24T16:55:26Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 10, survived 0, invalid 0. 10 planted of 17 possible, seed 1. Report in verify/mutation/public-content-window.txt	killed 10 of 10
+2026-12-24T16:55:26Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed expiry and bounded refresh logic with boundary tests and sampled mutation checks.	holds
+2026-12-24T16:58:07Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T16:58:07Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Verified five behavioral mutations covering exclusive expiry, invalid timestamps and bounded revalidation.	holds
+2026-12-24T17:04:55Z	public-content-window	run	75cfd2d5	9d2794f8228c7472	exit 0, 0.2 s	holds
+2026-12-24T17:04:57Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T17:04:57Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed behavioral boundary assertions and five targeted mutations.	holds
+2026-12-24T17:05:20Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T17:05:20Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed expiry boundaries and five reproducible behavioral mutations in verify/edits/public-content-window.json.	holds
