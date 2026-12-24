@@ -70,7 +70,10 @@ verification passed 581 checks in 395.40 s. Both new bounded 100x properties
 caught all four planted mutations each. Native lifecycle acceptance and
 production policy, grants and activation remain owner-controlled and open.
 
-The Ride and Parcel confirmation journey also passed 15 isolated checks in
-17.31 s. Chrome confirmed the displayed vehicle in each Captain workflow and
-verified the same immutable snapshot in Customer readback. HTTP readback
-verified both participants. Cleanup was verified.
+The Ride and Parcel confirmation and recovery journey passed 31 isolated
+checks in 19.26 s. Chrome confirmed the displayed vehicle in each Captain
+workflow and verified the same immutable snapshot in Customer readback.
+HTTP checks covered stale and successful ride cancellation, vehicle reuse,
+ride completion, parcel exception and retry, unauthorized retry, and authorized
+parcel resolution. Reservations remained active during exceptions and were
+released at the original owner's terminal transition. Cleanup was verified.

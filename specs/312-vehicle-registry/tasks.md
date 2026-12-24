@@ -8,5 +8,5 @@
 - [x] Add PostgreSQL fixture, migration checksum and locked verification coverage.
 - [x] Complete integrated HTTP and browser verification.
 - [ ] Record native interaction verification at a qualified native checkpoint.
-- [ ] Record verified evidence and remaining acceptance in #55, #56 and #57.
-- [ ] In slice 313, integrate holds, reservations, assignment and service policy.
+- [x] Record verified evidence and remaining acceptance in #55, #56 and #57.
+- [x] In slice 313, integrate holds, reservations, assignment and service policy.

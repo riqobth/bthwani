@@ -103,6 +103,67 @@ def main():
             status, rows = call(cap_path, actor)
             h.check("Captain retains confirmed vehicle for " + endpoint,
                     status == 200 and len(rows) == 1 and rows[0]["assignedVehicle"]["plateNumber"] == plate)
+
+        h.stage = "service reservation recovery and completion"
+
+        def reservation(kind, task):
+            return json.loads(h.sql(
+                "SELECT jsonb_build_object('active',released_at IS NULL,'outcome',release_outcome) "
+                f"FROM fulfillment.vehicle_assignment_reservations WHERE kind='{kind}' AND task_id={task};"
+            ))
+
+        ride_path = f"/mobility/rides/{ride['id']}"
+        status, _ = call(ride_path + "/cancel", customer, "POST", {"revision": 3})
+        h.check("Stale ride cancellation preserves its reservation", status == 409 and reservation("ride", ride["id"])["active"])
+        status, cancelled = call(ride_path + "/cancel", customer, "POST", {"revision": 4})
+        h.check("Assigned ride cancellation releases its reservation and retains the vehicle",
+                status == 200 and cancelled["status"] == "cancelled" and
+                cancelled["assignedVehicle"]["plateNumber"] == "RIDE-101" and
+                reservation("ride", ride["id"]) == {"active": False, "outcome": "cancelled"})
+
+        parcel_path = f"/captain/parcels/{parcel['id']}"
+        status, transit = call(parcel_path + "/transition", courier, "POST", {"revision": 4, "action": "pickup"})
+        h.check("Parcel pickup retains the confirmed vehicle", status == 200 and transit["status"] == "in_transit" and
+                transit["assignedVehicle"]["plateNumber"] == "PARC-101")
+        status, exception = call(parcel_path + "/exception", courier, "POST", {"revision": 5, "reason": "recipient_unavailable"})
+        h.check("Parcel exception keeps custody and the reservation", status == 200 and exception["status"] == "exception" and
+                reservation("parcel", parcel["id"])["active"])
+        status, _ = call(parcel_path + "/transition", rider, "POST", {"revision": 6, "action": "retry_delivery"})
+        h.check("Another Captain cannot retry the parcel", status == 400 and reservation("parcel", parcel["id"])["active"])
+        status, transit = call(parcel_path + "/transition", courier, "POST", {"revision": 6, "action": "retry_delivery"})
+        h.check("Original Captain can retry without a new reservation", status == 200 and transit["status"] == "in_transit" and
+                reservation("parcel", parcel["id"])["active"])
+        status, _ = call(parcel_path + "/exception", courier, "POST", {"revision": 7, "reason": "recipient_unavailable"})
+        h.check("Second exception retains the reservation", status == 200 and reservation("parcel", parcel["id"])["active"])
+        status, resolved = call(f"/operator/parcels/{parcel['id']}/exception/resolve", operator, "POST", {
+            "revision": 8, "status": "cancelled", "operatorNote": "Synthetic resolution",
+        })
+        h.check("Authorized parcel resolution releases custody with the original vehicle retained",
+                status == 200 and resolved["status"] == "cancelled" and
+                resolved["assignedVehicle"]["plateNumber"] == "PARC-101" and
+                reservation("parcel", parcel["id"]) == {"active": False, "outcome": "cancelled"})
+
+        status, next_ride = call("/mobility/rides", customer, "POST", {
+            **address, "vehicleClass": "economy", "requestId": str(uuid.uuid4()),
+        })
+        h.check("A new ride can be requested after cancellation", status == 201)
+        status, _ = call(f"/operator/mobility/rides/{next_ride['id']}/quote", operator, "POST",
+                         {"revision": 1, "fareMinor": 1500, "fareCurrency": "YER"})
+        h.check("New ride quote recorded", status == 200)
+        status, _ = call(f"/mobility/rides/{next_ride['id']}/approve-fare", customer, "POST", {"revision": 2})
+        h.check("New ride fare approved", status == 200)
+        transition = f"/captain/rides/{next_ride['id']}/transition"
+        status, assigned = call(transition, rider, "POST", {
+            "revision": 3, "action": "accept", "vehicleId": vehicle_ids[0],
+            "selectionRevision": 1, "identityRevision": 1,
+        })
+        h.check("Released vehicle can be assigned to the new ride", status == 200 and assigned["status"] == "assigned")
+        for revision, action, expected in [(4, "arrive", "arrived"), (5, "start", "in_progress"), (6, "complete", "completed")]:
+            status, updated = call(transition, rider, "POST", {"revision": revision, "action": action})
+            h.check("Ride transition " + action, status == 200 and updated["status"] == expected and
+                    updated["assignedVehicle"]["plateNumber"] == "RIDE-101")
+        h.check("Completed ride releases the new reservation",
+                reservation("ride", next_ride["id"]) == {"active": False, "outcome": "completed"})
         print(f"RESULT {h.checks} service confirmation checks in {time.monotonic()-started:.2f}s", flush=True)
 
 
