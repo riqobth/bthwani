@@ -25,6 +25,8 @@ test('payment recovery confirms only the same order and exact amount',()=>{
  assert.equal(classifyOrderAction(action,order),'retry');
  assert.equal(classifyOrderAction(action,{...order,revision:'4'}),'review');
  assert.equal(classifyOrderAction(action,{...order,status:'cancelled',paymentStatus:'released'}),'stopped');
+ assert.equal(classifyOrderAction(action,{...order,status:'rejected',paymentStatus:'held'}),'stopped');
+ assert.equal(classifyOrderAction(action,{...order,status:'ready',paymentStatus:'held'}),'confirmed');
 });
 
 test('cancellation recovery fences changed revisions and recognizes durable cancellation',()=>{
@@ -38,6 +40,7 @@ test('cancellation recovery fences changed revisions and recognizes durable canc
 test('checkpoints are account and environment scoped and cannot be overwritten by a new intent',()=>{
  const storage=slot(),action=makeOrderAction(order,'pay',request);
  saveOrderAction(storage,scope,partition,action);
+ assert.deepEqual([...storage.keys()],[`bthwani.customer.order-actions.v1.${scope}.0074006500730074`]);
  assert.deepEqual(readOrderActions(storage,scope,partition),[action]);
  assert.deepEqual(readOrderActions(storage,other,partition),[]);
  assert.deepEqual(readOrderActions(storage,scope,'different'),[]);
@@ -52,9 +55,22 @@ test('checkpoints are account and environment scoped and cannot be overwritten b
  assert.deepEqual(readOrderActions(storage,scope,partition),[]);
 });
 
+test('checkpoint capacity preserves existing commands and rejects the next one',()=>{
+ const storage=slot();
+ for(let i=1;i<=8;i++){
+  const id=`11111111-1111-4111-8111-${String(i).padStart(12,'0')}`;
+  saveOrderAction(storage,scope,partition,makeOrderAction({...order,id:i},'pay',id));
+ }
+ assert.throws(()=>saveOrderAction(storage,scope,partition,
+  makeOrderAction({...order,id:9},'pay','11111111-1111-4111-8111-000000000009')));
+ assert.equal(readOrderActions(storage,scope,partition).length,8);
+});
+
 test('invalid checkpoint storage fails closed',()=>{
  const storage=slot();
  assert.throws(()=>makeOrderAction(order,'pay','00000000-0000-0000-0000-000000000000'));
+ assert.throws(()=>makeOrderAction({...order,status:'accepted'},'cancel',request));
+ assert.throws(()=>makeOrderAction({...order,status:'ready',handoverMethod:'pickup'},'cancel',request));
  assert.throws(()=>readOrderActions(storage,'invalid',partition));
  saveOrderAction(storage,scope,partition,makeOrderAction(order,'pay',request));
  const key=[...storage.keys()][0];
