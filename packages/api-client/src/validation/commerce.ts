@@ -326,21 +326,35 @@ export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerforman
   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
  }
  if(!Array.isArray(value.completedSales))throw new ServiceError(503);
- const currencies=new Set<string>();
+ const sales=new Map<string,{orders:bigint;minor:bigint}>();
+ let completed=0n;
  for(const row of value.completedSales){
   if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||
-     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||currencies.has(row.currency)||
+     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||sales.has(row.currency)||
      typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1||
      !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
-  currencies.add(row.currency);
+  const orders=BigInt(row.orderCount),minor=BigInt(row.totalMinor);
+  sales.set(row.currency,{orders,minor});
+  completed+=orders;
  }
+ if(completed!==BigInt(Number(value.counts.completed)))throw new ServiceError(503);
  if(!Array.isArray(value.topStores)||value.topStores.length>5)throw new ServiceError(503);
+ const ranked=new Set<string>();
+ const rankedTotals=new Map<string,{orders:bigint;minor:bigint}>();
  for(const row of value.topStores){
   if(!record(row)||Array.isArray(row)||Object.keys(row).length!==5||!storeId(row.storeId)||
      typeof row.completedOrders!=='number'||!Number.isSafeInteger(row.completedOrders)||row.completedOrders<1||
      typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||
      !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
   trimmedText(row.storeName,160,503);
+  const key=row.storeId+':'+row.currency;
+  const sale=sales.get(row.currency);
+  if(ranked.has(key)||!sale)throw new ServiceError(503);
+  ranked.add(key);
+  const previous=rankedTotals.get(row.currency)??{orders:0n,minor:0n};
+  const total={orders:previous.orders+BigInt(row.completedOrders),minor:previous.minor+BigInt(row.totalMinor)};
+  if(total.orders>sale.orders||total.minor>sale.minor)throw new ServiceError(503);
+  rankedTotals.set(row.currency,total);
  }
  if(!record(value.platform)||Array.isArray(value.platform)||Object.keys(value.platform).length!==platformSnapshotKeys.length)throw new ServiceError(503);
  for(const key of platformSnapshotKeys){

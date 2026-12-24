@@ -2267,6 +2267,14 @@ test('operatorPlatformAnalytics validates periods, payload shape, and auth error
   calls=fixture(summary30);
   assert.deepEqual(await api.operatorPlatformAnalytics(session,30),summary30);
   assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const mixed={...summary,counts:{...counts,completed:3},
+   completedSales:[{currency:'USD',orderCount:1,totalMinor:12},{currency:'YER',orderCount:2,totalMinor:500}],
+   topStores:[...summary.topStores,{storeId:5,storeName:'متجر النور',completedOrders:1,currency:'USD',totalMinor:12}]};
+  fixture(mixed);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),mixed);
+  const empty={...summary,counts:{...counts,completed:0},completedSales:[],topStores:[]};
+  fixture(empty);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),empty);
   const invalidResponses=[
    {...summary,days:30},
    {...summary,from:'invalid'},
@@ -2278,6 +2286,13 @@ test('operatorPlatformAnalytics validates periods, payload shape, and auth error
    {...summary,topStores:[{storeId:1,storeName:'',completedOrders:1,currency:'YER',totalMinor:10}]},
    {...summary,topStores:Array.from({length:6},(_,i)=>({storeId:i+1,storeName:'متجر',completedOrders:1,currency:'YER',totalMinor:10}))},
    {...summary,completedSales:[{currency:'YER',orderCount:2,totalMinor:500},{currency:'YER',orderCount:1,totalMinor:10}]},
+   {...summary,counts:{...counts,completed:3}},
+   {...summary,completedSales:[]},
+   {...summary,topStores:[...summary.topStores,...summary.topStores]},
+   {...summary,topStores:[{...summary.topStores[0],currency:'USD'}]},
+   {...summary,topStores:[{...summary.topStores[0],totalMinor:501}]},
+   {...summary,topStores:[{...summary.topStores[0],completedOrders:1,totalMinor:250},
+    {...summary.topStores[0],storeId:6,completedOrders:2,totalMinor:250}]},
    {...summary,extra:true},
   ];
   for(const invalid of invalidResponses){

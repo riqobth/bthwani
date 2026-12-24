@@ -31,3 +31,9 @@ snapshot of a creation cohort and can change on refresh.
 The platform counts describe the snapshot at `until`, regardless of the
 selected creation window. Display its timestamp separately. Pending settlement,
 Store review and open support counts link to their named operational sections.
+
+### Aggregate consistency
+
+The client rejects a response when completed sales counts disagree with the
+completed cohort, or when duplicate Store/currency rows or ranked totals exceed
+the corresponding currency's sales. A Store may appear in multiple currencies.
