@@ -88,13 +88,48 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         client.operatorVehicleServicePolicy(session, "ride"),
         client.operatorVehicleServicePolicy(session, "parcel"),
       ]);
-      if (actRes.status === "fulfilled") setActivation(actRes.value);
-      if (docsRes.status === "fulfilled") setDocs(docsRes.value.items);
+      if (actRes.status === "rejected") {
+        if (handleAuthError(actRes.reason)) {
+          setActivation(null);
+          setDocs([]);
+          setPolicies({});
+          setHolds([]);
+          return;
+        }
+        setActivation(null);
+      } else {
+        setActivation(actRes.value);
+      }
+      if (docsRes.status === "rejected") {
+        if (handleAuthError(docsRes.reason)) {
+          setActivation(null);
+          setDocs([]);
+          setPolicies({});
+          setHolds([]);
+          return;
+        }
+        setDocs([]);
+      } else {
+        setDocs(docsRes.value.items);
+      }
       const nextPolicies: Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>> = {};
       if (storeP.status === "fulfilled") nextPolicies.store = storeP.value;
       if (rideP.status === "fulfilled") nextPolicies.ride = rideP.value;
       if (parcelP.status === "fulfilled") nextPolicies.parcel = parcelP.value;
       setPolicies(nextPolicies);
+      const authFailed = [storeP, rideP, parcelP].find(
+        (res) => res.status === "rejected" && handleAuthError(res.reason),
+      );
+      if (authFailed) {
+        setActivation(null);
+        setDocs([]);
+        setPolicies({});
+        setHolds([]);
+        return;
+      }
+      if (actRes.status === "rejected" && docsRes.status === "rejected" && Object.keys(nextPolicies).length === 0) {
+        setError("تعذر تحميل حالة تعيين المركبات.");
+      }
     } catch (err) {
       if (!handleAuthError(err)) setError("تعذر تحميل حالة تعيين المركبات.");
     } finally {
@@ -299,6 +334,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   ];
 
   return (
+    <div data-testid="operator-vehicle-assignment">
     <Card
       title="تعيين المركبات والسياسات وإيقافات السلامة"
       extra={<Button onClick={() => void load()} loading={busy}>تحديث</Button>}
@@ -416,5 +452,6 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         </Card>
       </Space>
     </Card>
+    </div>
   );
 }

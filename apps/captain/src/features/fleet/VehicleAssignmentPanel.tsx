@@ -84,6 +84,10 @@ export function VehicleAssignmentPanel({ client, session }: Props) {
         setHolds([]);
       }
     } catch {
+      setContext(null);
+      setDocs([]);
+      setHolds([]);
+      setPolicies({});
       setError('تعذّر تحميل سياق تعيين المركبة ومستنداته.');
     } finally {
       setLoading(false);
@@ -133,7 +137,7 @@ export function VehicleAssignmentPanel({ client, session }: Props) {
   }
 
   return (
-    <Card>
+    <Card testID="captain-vehicle-assignment">
       <Stack gap="sm">
         <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
           <SectionTitle>ربط المركبة بالتعيين والسلامة</SectionTitle>
