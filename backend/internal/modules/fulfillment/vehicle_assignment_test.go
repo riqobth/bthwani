@@ -93,3 +93,46 @@ func TestVehicleAssignmentValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestTransitionDeliveryVehicleBindingValidation(t *testing.T) {
+	subject := uuid.MustParse("00000000-0000-4000-8000-000000031366")
+	f := Fulfillment{
+		subject: func(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+			return subject, true
+		},
+	}
+
+	cases := []struct {
+		name string
+		body string
+		want int
+	}{
+		{
+			name: "rejects partial vehicle binding",
+			body: `{"action":"claim","revision":"2","vehicleId":1}`,
+			want: 400,
+		},
+		{
+			name: "rejects vehicle binding on receive",
+			body: `{"action":"receive","revision":"2","handoffCode":"abcdef12","vehicleId":1,"selectionRevision":1,"identityRevision":1}`,
+			want: 400,
+		},
+		{
+			name: "rejects non-positive selectionRevision",
+			body: `{"action":"claim","revision":"2","vehicleId":1,"selectionRevision":0,"identityRevision":1}`,
+			want: 400,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/orders/10/delivery", bytes.NewBufferString(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			f.TransitionDelivery(rec, req, 10)
+			if rec.Code != tc.want {
+				t.Fatalf("got status %d, want %d (body: %s)", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
+}
