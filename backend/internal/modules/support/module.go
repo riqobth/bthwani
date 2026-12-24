@@ -123,8 +123,13 @@ func (s Support) read(w http.ResponseWriter, r *http.Request, operator bool, id 
 		if !validCase(p.Case) || p.Case.Id != id || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
 			return false
 		}
+		// The latest message must appear whenever the cursor includes it.
+		if (before == nil || *before > p.Case.LatestMessageId) &&
+			(len(p.Items) == 0 || p.Items[0].Id != p.Case.LatestMessageId) {
+			return false
+		}
 		for i, m := range p.Items {
-			if !validMessage(m) || (before != nil && m.Id >= *before) || (i > 0 && p.Items[i-1].Id <= m.Id) {
+			if !validMessage(m) || m.Id > p.Case.LatestMessageId || (before != nil && m.Id >= *before) || (i > 0 && p.Items[i-1].Id <= m.Id) {
 				return false
 			}
 		}
