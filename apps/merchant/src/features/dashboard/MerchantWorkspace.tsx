@@ -387,7 +387,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{await readOrderStock(client,session,selected.id)}
   finally{setBusy(false)}
  }
- async function openCatalogStock(itemId:number|StockReviewFilter){
+ async function openCatalog(itemId:number|StockReviewFilter|null){
   if(!client||!session||!selected||busy||logoutPending)return false;
   const scope=client.context(session);
   if(!scope)return false;
@@ -396,7 +396,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.items(session,selected.id);
    // Browser navigation may have moved away while the catalogue was loading.
    if(rawSectionRef.current&&rawSectionRef.current!=='overview')return false;
-   setItems(current);setCatalogStockRequest({scope,storeId:selected.id,itemId});setSection('catalog');
+   setItems(current);setCatalogStockRequest(itemId===null?null:{scope,storeId:selected.id,itemId});setSection('catalog');
    return true;
   }catch(error){
    if(error instanceof ServiceError&&[401,403,404].includes(error.status))clearCatalogAccess();
@@ -406,17 +406,28 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refreshIntake(){
-  if(!client||!session||!selected||busy||logoutPending)return;
+  if(!client||!session||!selected||busy||logoutPending)return false;
   setBusy(true);setError('');
   try{
    const [savedProfile,savedAvailability]=await Promise.all([
     client.profile(session,selected.id),client.storeAvailability(session,selected.id)
    ]);
-   if(!edit)setProfile(savedProfile);
+   if(edit?.id===selected.id&&edit.scope===client.context(session)&&savedProfile.stage==='draft'&&edit.profile.revision===savedProfile.revision){
+    setProfile(edit.profile);
+   }else{
+    if(edit?.id===selected.id&&edit.scope===client.context(session)){
+     rememberEdit(null);setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+    }
+    setProfile(savedProfile);
+   }
    setAvailability(savedAvailability);
-  }catch{
-   setAvailability(null);
+   return true;
+  }catch(error){
+   if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
+    setProfile(null);setAvailability(null);clearCatalogAccess();
+   }
    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
+   return false;
   }finally{setBusy(false)}
  }
  async function saveProfile(input:DraftProfile){
@@ -538,10 +549,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>{walletScope.view==='wallet'?'إغلاق تغيير المحفظة':'إغلاق السحب'}</Button>
         {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
-        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
-         profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
-         onOpenStock={openCatalogStock} onCatalogDenied={clearCatalogAccess}
-         onSettings={next=>{setSettingsSection(next);setSection('store')}}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
+         onOpenCatalog={openCatalog} onCatalogDenied={clearCatalogAccess}
+         onSettings={async next=>{
+          const refreshed=await refreshIntake();
+          if(refreshed&&(!rawSectionRef.current||rawSectionRef.current==='overview')){setSettingsSection(next);setSection('store');return true}
+          return false;
+         }}
          busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
          onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
