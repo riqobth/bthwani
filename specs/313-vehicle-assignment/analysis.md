@@ -69,3 +69,8 @@ checks passed 30, 9 and 12 checks respectively. The full locked migration
 verification passed 581 checks in 395.40 s. Both new bounded 100x properties
 caught all four planted mutations each. Native lifecycle acceptance and
 production policy, grants and activation remain owner-controlled and open.
+
+The Ride and Parcel confirmation journey also passed 15 isolated checks in
+17.31 s. Chrome confirmed the displayed vehicle in each Captain workflow and
+verified the same immutable snapshot in Customer readback. HTTP readback
+verified both participants. Cleanup was verified.
