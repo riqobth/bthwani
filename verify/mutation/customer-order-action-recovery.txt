@@ -1,0 +1,32 @@
+$ node --experimental-transform-types --test apps/customer/src/features/orders/order-action.test.cjs
+mutate customer-order-action-recovery
+files apps/customer/src/features/orders/order-action.ts (lines 17 to 105)
+planted 12 of 371 possible edits (sampled, seed 1, at most 12).
+killed    11. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     11 of 12 caught of the defects that ran, 91.7%.
+
+survivors. Each is a defect the check did not notice.
+  apps/customer/src/features/orders/order-action.ts:78  operand: delete || Array.isArray(data)
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    apps/customer/src/features/orders/order-action.ts:31  word: 'pay' becomes 'expired'. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:41  condition: !validAction(action) || (kind === 'pay' && (!activeOrder(order) || order.paymentStatus !==... becomes false. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:42  operand: delete || (kind === 'cancel' && !canCancelOrder(order)). exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:51  condition: order.id !== action.orderId || order.currency !== action.currency || order.totalMinor !==... becomes true. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:51  compare: !== becomes ===. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:54  word: 'cancel' becomes 'object'. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:55  compare: === becomes !==. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:55  word: 'cancelled' becomes 'expired'. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:58  compare: !== becomes ===. exit 1
+  killed    apps/customer/src/features/orders/order-action.ts:58  word: 'rejected' becomes 'ready'. exit 1
+  survived  apps/customer/src/features/orders/order-action.ts:78  operand: delete || Array.isArray(data)
+  killed    apps/customer/src/features/orders/order-action.ts:78  word: 'object' becomes 'expired'. exit 1

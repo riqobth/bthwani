@@ -6,7 +6,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 
 async function verify(){
- const [origin,merchant,customer,operator,storeId,itemId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,merchant,customer,operator,storeId,itemId,control]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const coverage=new BrowserCoverage();
  const open=async(role,credentials,route,observe=()=>{})=>{
@@ -178,6 +178,76 @@ async function verify(){
   assert.equal((await stale).status(),409);
   await seller.getByText('تغيّرت حالة الكوبون. تم تحديث القائمة.',{exact:true}).waitFor({timeout:5000});
   await seller.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
+
+  // Hold a response already authorized by the server, revoke its grant, and
+  // reopen the section. Neither that response nor a committed command's late
+  // response may restore private data after the subsequent denial.
+  assert.ok(control,'Scoped Store grant fixture is required');
+  const grant=async action=>assert.equal((await fetch(control+'/'+action,{method:'POST'})).status,204);
+  const frame=()=>seller.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};
+  const readStarted=deferred(),releaseRead=deferred(),readFinished=deferred();
+  await seller.route(couponPath,async route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   const response=await route.fetch();assert.equal(response.status(),200);
+   readStarted.resolve();await releaseRead.promise;
+   await route.fulfill({response});readFinished.resolve();
+  },{times:1});
+  await click(seller,'تحديث الكوبونات');await readStarted.promise;
+  await grant('revoke');
+  await openMerchantSection(seller,'الموظفون');
+  const deniedRead=seller.waitForResponse(r=>r.request().method()==='GET'&&couponPath.test(new URL(r.url()).pathname)&&r.status()===404);
+  await openMerchantSection(seller,'التسويق');await deniedRead;
+  await seller.getByText('تعذّر تحميل كوبونات المتجر.',{exact:true}).waitFor();
+  await seller.getByTestId('merchant-coupon-BROWSER10').waitFor({state:'hidden'});
+  await seller.getByRole('button',{name:'إنشاء الكوبون',exact:true}).waitFor({state:'hidden'});
+  releaseRead.resolve();await readFinished.promise;await frame();
+  await seller.getByTestId('merchant-coupon-BROWSER10').waitFor({state:'hidden'});
+  await grant('restore');await click(seller,'تحديث الكوبونات');
+  await seller.getByTestId('merchant-coupon-FUTURE10').waitFor();
+
+  const writeStarted=deferred(),releaseWrite=deferred(),writeFinished=deferred();
+  let stateWrites=0;
+  await seller.route(/\/stores\/\d+\/coupons\/\d+\/state$/,async route=>{
+   stateWrites++;const response=await route.fetch();assert.equal(response.status(),200);
+   writeStarted.resolve();await releaseWrite.promise;
+   await route.fulfill({response});writeFinished.resolve();
+  },{times:1});
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByRole('button',{name:'إيقاف',exact:true}).click();
+  await writeStarted.promise;await grant('revoke');
+  await openMerchantSection(seller,'الموظفون');
+  const deniedAfterWrite=seller.waitForResponse(r=>r.request().method()==='GET'&&couponPath.test(new URL(r.url()).pathname)&&r.status()===404);
+  await openMerchantSection(seller,'التسويق');await deniedAfterWrite;
+  await seller.getByText('تعذّر تحميل كوبونات المتجر.',{exact:true}).waitFor();
+  releaseWrite.resolve();await writeFinished.promise;await frame();
+  await seller.getByTestId('merchant-coupon-FUTURE10').waitFor({state:'hidden'});
+  assert.equal(stateWrites,1,'A delayed committed command must never be resubmitted');
+  await grant('restore');await click(seller,'تحديث الكوبونات');
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByText('متوقف',{exact:true}).waitFor();
+  let lostWrites=0;
+  await seller.route(/\/stores\/\d+\/coupons\/\d+\/state$/,async route=>{
+   lostWrites++;const response=await route.fetch();assert.equal(response.status(),200);await route.abort();
+  },{times:1});
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByRole('button',{name:'تفعيل',exact:true}).click();
+  await seller.getByText('تمت قراءة حالة الكوبون الحالية. لم نرسل طلب تغيير آخر.',{exact:true}).waitFor();
+  assert.equal(lostWrites,1,'A lost state response must be read back without resubmission');
+  const dispatchStarted=deferred(),releaseDispatch=deferred(),dispatchFinished=deferred();
+  let delayedWrites=0;
+  await seller.route(/\/stores\/\d+\/coupons\/\d+\/state$/,async route=>{
+   delayedWrites++;dispatchStarted.resolve();await releaseDispatch.promise;
+   const response=await route.fetch();assert.equal(response.status(),200);
+   await route.fulfill({response});dispatchFinished.resolve();
+  },{times:1});
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByRole('button',{name:'إيقاف',exact:true}).click();
+  await dispatchStarted.promise;
+  await click(seller,'الحملات');
+  const reentered=seller.waitForResponse(r=>r.request().method()==='GET'&&couponPath.test(new URL(r.url()).pathname)&&r.status()===200);
+  await click(seller,'العروض والكوبونات');await reentered;
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByRole('button',{name:'إيقاف',exact:true}).waitFor();
+  releaseDispatch.resolve();await dispatchFinished.promise;
+  await seller.getByTestId('merchant-coupon-FUTURE10').getByText('متوقف',{exact:true}).waitFor();
+  assert.equal(delayedWrites,1,'Reopening must read back a late command without resubmitting');
+  console.log('PASS revoked Store access hides stale coupon reads and committed writes; regrant reads current state');
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('هذا الكوبون متوقف حاليًا.',{exact:true}).waitFor();
   assert.equal(orderWrites,0);
@@ -208,9 +278,17 @@ async function verify(){
   await captain.getByLabel('رقم اللوحة',{exact:true}).fill('FLEET77');
   await click(captain,'تحديث بيانات المركبة');
   await captain.getByText('تم حفظ بيانات المركبة وإرسالها للمراجعة.',{exact:true}).waitFor();
-  const review=await open('operator',operator,'/#/fleet');
+  const reviewFailures=[];
+  const review=await open('operator',operator,'/#/fleet',page=>page.on('response',response=>{
+   if(response.status()>=400) reviewFailures.push([response.status(),new URL(response.url()).pathname]);
+  }));
   const vehicle=review.getByRole('row').filter({has:review.getByText(/FLEET77/)});
-  await vehicle.getByRole('button',{name:'رفض',exact:true}).click();
+  try {
+   await vehicle.getByRole('button',{name:'رفض',exact:true}).click({timeout:15000});
+  } catch (error) {
+   console.error('Fleet review diagnostics',reviewFailures,await review.evaluate(()=>document.body.innerText.slice(0,12000)));
+   throw error;
+  }
   const dialog=review.getByRole('dialog');
   await dialog.getByPlaceholder('اذكر سبب رفض المركبة بوضوح').fill('اللوحة تحتاج مراجعة');
   await captain.getByLabel('اللون',{exact:true}).fill('أزرق');

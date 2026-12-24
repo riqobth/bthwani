@@ -244,3 +244,29 @@ ts	id	event	commit	hash	note	result
 2026-12-24T20:27:31Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 1, survived 2, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 1 of 3
 2026-12-24T20:28:14Z	commission-policy-checkpoint	run	8ba7bc97	e240971cc1267235	exit 0, 0.2 s	holds
 2026-12-24T20:28:16Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 3, survived 0, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 3 of 3
+2026-12-24T20:49:59Z	merchant-coupon-full-refund	add	1ff3dbb4	23e548347629d6dc	A full synthetic credit refund reverses only the captured merchant-funded coupon net and original settlement shares, with scoped replay and funds checks.	unchecked
+2026-12-24T20:50:01Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 17.1 s	holds
+2026-12-24T20:50:54Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 17.1 s	holds
+2026-12-24T20:52:18Z	merchant-coupon-full-refund	mutate	1ff3dbb4	23e548347629d6dc	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 5 of 5
+2026-12-24T20:53:34Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 20.9 s	holds
+2026-12-24T20:54:50Z	merchant-coupon-full-refund	mutate	1ff3dbb4	23e548347629d6dc	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 5 of 5
+2026-12-24T20:55:39Z	merchant-coupon-full-refund	run	1ff3dbb4	e4170023799604cf	exit 0, 18 s	holds
+2026-12-24T20:56:55Z	merchant-coupon-full-refund	mutate	1ff3dbb4	e4170023799604cf	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 6 of 6
+2026-12-24T20:56:55Z	merchant-coupon-full-refund	sync	1ff3dbb4	e4170023799604cf	Reviewed Store ownership of the captured coupon identity and reran historical, concurrency and mutation checks.	holds
+2026-12-24T21:01:37Z	merchant-coupon-full-refund	run	b3ad7dc2	b8b32c2e900a80b3	exit 0, 23.1 s	holds
+2026-12-24T21:03:00Z	merchant-coupon-full-refund	mutate	b3ad7dc2	b8b32c2e900a80b3	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 8 of 8
+2026-12-24T21:03:00Z	merchant-coupon-full-refund	sync	b3ad7dc2	b8b32c2e900a80b3	Reviewed coupon identity, zero-rounded redemptions, original Store beneficiary and locks. Historical upgrades, concurrent sessions and mutation checks passed.	holds
+2026-12-24T21:07:45Z	catalogue-fixed-pack-import	add	b3ad7dc2	19f39743ee9243c6	Explicit fixed pack imports require a canonical unit, exact price, and whole-pack quantity.	unchecked
+2026-12-24T21:07:45Z	catalogue-fixed-pack-import	run	b3ad7dc2	19f39743ee9243c6	exit 0, 0.3 s	holds
+2026-12-24T21:07:49Z	catalogue-fixed-pack-import	mutate	b3ad7dc2	19f39743ee9243c6	killed 10, survived 0, invalid 0. 10 planted of 221 possible, seed 1. Report in verify/mutation/catalogue-fixed-pack-import.txt	killed 10 of 10
+2026-12-24T21:07:49Z	catalogue-fixed-pack-import	run	b3ad7dc2	19f39743ee9243c6	exit 0, 0.3 s	holds
+2026-12-24T21:07:50Z	fixed-sale-pack-conversion	run	b3ad7dc2	f3c8a9902e5efc07	exit 0, 0.2 s	holds
+2026-12-24T21:07:50Z	fixed-sale-pack-conversion	sync	b3ad7dc2	f3c8a9902e5efc07	Read the current fixed-pack.ts and corrected the standalone source resolver. The original exact arithmetic property passes with the real API exports.	holds
+2026-12-24T21:12:04Z	customer-order-action-recovery	add	b3ad7dc2	463a838860d484d5	Order action recovery preserves the original intent, account and environment scope, and refuses conflicting or excessive checkpoints.	unchecked
+2026-12-24T21:12:05Z	customer-order-action-recovery	run	b3ad7dc2	463a838860d484d5	exit 0, 0.2 s	holds
+2026-12-24T21:12:08Z	customer-order-action-recovery	mutate	b3ad7dc2	463a838860d484d5	killed 9, survived 3, invalid 0. 12 planted of 371 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 9 of 12
+2026-12-24T21:12:28Z	customer-order-action-recovery	run	b3ad7dc2	463a838860d484d5	exit 0, 0.2 s	holds
+2026-12-24T21:12:31Z	customer-order-action-recovery	mutate	b3ad7dc2	463a838860d484d5	killed 11, survived 1, invalid 0. 12 planted of 371 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 11 of 12
+2026-12-24T21:25:35Z	return-coupon-evidence	add	cd538f84	644e9ddb122c04a9	Coupon return attestations bind the captured coupon and all exact lines; legacy writes and unsupported partial refunds fail closed.	unchecked
+2026-12-24T21:25:35Z	return-coupon-evidence	run	cd538f84	644e9ddb122c04a9	exit 0, 24.2 s	holds
+2026-12-24T21:26:00Z	return-coupon-evidence	sync	cd538f84	644e9ddb122c04a9	Reviewed the frozen coupon evidence owner, legacy write denial, full line binding and partial-refund exclusion. Isolated 100x SQL mutations caught 9 of 9; the fixture uses a distinct synthetic identity namespace.	holds

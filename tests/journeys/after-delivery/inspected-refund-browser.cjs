@@ -8,6 +8,7 @@ const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 
 let phase='startup';
 const partial=process.argv.includes('--partial');
+const coupon=process.argv.includes('--coupon');
 const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
 (async()=>{
  const [origins,customer,merchant,operator,order,storeName,item,extraItem]=JSON.parse(readFileSync(0,'utf8'));
@@ -31,9 +32,20 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
   await openOperatorSection(op,'أدلة دفع المرتجعات');
   const row=op.getByRole('row').filter({hasText:`طلب ${order.id} · متجر`})
    .filter({hasText:'خبز بر'});
-  await row.getByRole('button',{name:'مراجعة الاسترداد',exact:true}).click();
+  try{await row.getByRole('button',{name:'مراجعة الاسترداد',exact:true}).click();}
+  catch(error){
+   console.error('Synthetic refund evidence rows:',await op.getByRole('row').allTextContents());
+   throw error;
+  }
   await op.getByText('مصدر الاسترداد من رصيد التاجر',{exact:true}).waitFor();
   await op.getByText('مصدر الاسترداد من إيراد المنصة',{exact:true}).waitFor();
+  if(coupon){
+   for(const [label,amount] of [
+    ['المبلغ إلى رصيد العميل','4.00 YER'],
+    ['مصدر الاسترداد من رصيد التاجر','3.84 YER'],
+    ['مصدر الاسترداد من إيراد المنصة','0.16 YER']
+   ])await op.getByText(label,{exact:true}).locator('..').getByText(amount,{exact:true}).waitFor();
+  }
   if(partial){
    await op.getByText('الكمية المفحوصة للإرجاع',{exact:true}).waitFor();
    await op.getByText(process.argv.includes('--multiline')?'2 من 2':'1 من 2',{exact:true}).waitFor();
@@ -67,6 +79,7 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
   const buyer=await open('customer',customer,'/?order='+order.id);
   await buyer.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).first().waitFor();
   await buyer.getByText('مسجّل',{exact:true}).first().waitFor();
+  if(coupon)await buyer.getByText('المبلغ 4.00 YER',{exact:true}).waitFor();
   await buyer.route(url=>url.pathname===`/customer/orders/${order.id}/items/${item}/${refundPath}`,
    route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
   await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).first().click();
@@ -87,6 +100,7 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
   await lookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
   await seller.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).first().waitFor();
   await seller.getByText('مسجّل',{exact:true}).first().waitFor();
+  if(coupon)await seller.getByText('المبلغ 4.00 YER',{exact:true}).waitFor();
   await seller.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).first().click();
   await seller.getByText('مسجّل',{exact:true}).first().waitFor();
   if(process.argv.includes('--multiline')){

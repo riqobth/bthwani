@@ -19,10 +19,12 @@ type evidenceQuery struct {
 	data  string
 	err   error
 	calls int
+	query string
 }
 
-func (q *evidenceQuery) QueryRow(context.Context, string, ...any) pgx.Row {
+func (q *evidenceQuery) QueryRow(_ context.Context, query string, _ ...any) pgx.Row {
 	q.calls++
+	q.query = query
 	return q
 }
 
@@ -49,7 +51,7 @@ func TestReturnEvidenceRejectsAmbiguousCursorBeforeReading(t *testing.T) {
 	for _, query := range []string{
 		"?beforeOrder=2", "?beforeItem=2", "?beforeOrder=02&beforeItem=3",
 		"?beforeOrder=2&beforeOrder=3&beforeItem=4", "?beforeOrder=0&beforeItem=1",
-		"?includeAttestation=true&includeAttestation=false",
+		"?includeAttestation=true&includeAttestation=false", "?includeCoupon=true&includeCoupon=false",
 	} {
 		w := httptest.NewRecorder()
 		api.ListReturnPaymentEvidence(w, httptest.NewRequest(http.MethodGet, "/operator/returns/payment-evidence"+query, nil), httpapi.ListReturnPaymentEvidenceParams{})
@@ -111,5 +113,40 @@ func TestEvidenceAttestationDoesNotAcceptWrongOrMissingReceipt(t *testing.T) {
 				t.Fatalf("invalid acknowledgement: %d (%d calls)", w.Code, q.calls)
 			}
 		})
+	}
+}
+
+func TestReturnCouponProjectionAndExplicitAttestation(t *testing.T) {
+	q := &evidenceQuery{data: `{"items":[],"more":false,"couponEvidenceIncluded":true}`}
+	api := evidenceFinance(q)
+	include := true
+	w := httptest.NewRecorder()
+	api.ListReturnPaymentEvidence(w, httptest.NewRequest(http.MethodGet, "/operator/returns/payment-evidence?includeCoupon=true", nil),
+		httpapi.ListReturnPaymentEvidenceParams{IncludeCoupon: &include})
+	if w.Code != 200 || !strings.Contains(q.query, "read_return_payment_evidence_with_coupons") ||
+		!strings.Contains(w.Body.String(), `"couponEvidenceIncluded":true`) {
+		t.Fatalf("coupon projection missing: %d %s", w.Code, q.query)
+	}
+	version := strings.Repeat("a", 64)
+	receipt := `{"version":"` + version + `","state":"recorded","recordedAt":"2026-12-17T01:00:00Z"}`
+	for _, tc := range []struct {
+		body, query string
+		want        int
+	}{
+		{`{"version":"` + version + `"}`, "attest_return_evidence(", 200},
+		{`{"version":"` + version + `","couponReviewed":true}`, "attest_return_coupon_evidence(", 200},
+		{`{"version":"` + version + `","couponReviewed":false}`, "", 400},
+		{`{"version":"` + version + `","couponReviewed":"true"}`, "", 400},
+		{`{"version":"` + version + `","couponReviewed":null}`, "", 400},
+		{`{"version":"` + version + `","couponReviewed":true,"couponReviewed":true}`, "", 400},
+	} {
+		q := &evidenceQuery{data: receipt}
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPut, "/operator/returns/19/items/3/evidence-attestation", strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/json")
+		evidenceFinance(q).AttestReturnPaymentEvidence(w, r, 19, 3)
+		if w.Code != tc.want || (tc.want == 200 && !strings.Contains(q.query, tc.query)) || (tc.want == 400 && q.calls != 0) {
+			t.Fatalf("unexpected attestation result: %d %s", w.Code, q.query)
+		}
 	}
 }

@@ -8,6 +8,61 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_coupon_refund_selects_its_own_journey(self):
+        for path in (
+            "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+            "backend/database/tests/merchant_coupon_full_refund.sql",
+            "backend/database/tests/return_coupon_evidence.sql",
+            "tests/journeys/after-delivery/merchant_coupon_refund.py",
+            "tests/journeys/after-delivery/inspected-refund-browser.cjs",
+            "tests/journeys/contract/inspected-refund/Exact replay.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("coupon-inspected-refund", select([path]))
+        selected = select(["backend/database/migrations/00284_return_coupon_evidence.sql"])
+        self.assertIn("coupon-inspected-refund", selected)
+        self.assertIn("return-payment-evidence", selected)
+
+    def test_fixed_pack_import_selects_catalogue_journey(self):
+        for path in (
+            "backend/database/migrations/00283_catalogue_import_fixed_packs.sql",
+            "backend/database/tests/catalogue_import_fixed_packs.sql",
+            "apps/merchant/src/features/catalog/CatalogImportPanel.tsx",
+            "tests/journeys/catalogue/shared-catalogue-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("shared-catalogue", select([path]))
+
+    def test_commission_policy_selects_its_own_journey(self):
+        for path in (
+            "apps/operator/src/features/policies/CommissionPolicyPanel.tsx",
+            "apps/operator/src/features/policies/commission-checkpoint.test.cjs",
+            "backend/database/migrations/00281_store_commission_authority.sql",
+            "backend/database/tests/financial_policy_authority.sql",
+            "tests/journeys/operator/policy-readback-browser.cjs",
+            "tests/journeys/operator/policy_readback_verify.py",
+            "postman/collections/commission-policy/collection.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("commission-policy", select([path]))
+        for section in ("/operator/commission-policies", "/operator/stores/{id}/commission-policy",
+                        "StoreCommissionPolicy", "SetStoreCommissionPolicyInput"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), ("commission-policy",))
+
+    def test_customer_order_recovery_selects_its_journey(self):
+        for path in (
+            "apps/customer/src/features/orders/OrderActionRecovery.tsx",
+            "apps/customer/src/features/orders/order-action.ts",
+            "apps/customer/src/features/orders/order-action.test.cjs",
+            "apps/customer/src/features/orders/useOrderActions.ts",
+            "tests/journeys/delivery/customer-order-action-recovery-browser.cjs",
+            "tests/journeys/delivery/customer_order_action_recovery.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("customer-order-action-recovery", select([path]))
+
     def test_enterprise_services_selects_its_own_journey(self):
         for path in (
             "apps/customer/src/app/enterprise-services.tsx",
@@ -429,7 +484,8 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
+                    "customer-order-action-recovery", "commission-policy", "coupon-inspected-refund"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",

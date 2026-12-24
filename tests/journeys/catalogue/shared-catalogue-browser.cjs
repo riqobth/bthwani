@@ -724,6 +724,77 @@ async function main(){
   assert.equal(updated.find(x=>x.title==='سكر الاستيراد · كيس').priceMinor,200);
   await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
   await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // Explicit fixed packs use the same durable import, while an existing
+  // unmeasured offer cannot be converted by an import.
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+  await op.getByLabel('اسم المنتج',{exact:true}).fill('عدس عبوات القياس');
+  await op.getByLabel('اسم المتغير',{exact:true}).fill('كيس');
+  await op.getByRole('button',{name:'حفظ',exact:true}).click();
+  await op.getByRole('row').filter({hasText:'عدس عبوات القياس'}).waitFor();
+  await op.getByRole('dialog').waitFor({state:'hidden'});
+  const packChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await packChooser).setFiles({name:'fixed-packs.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,available,packKind,baseAmount,rateMinor\n'+
+   'عدس عبوات القياس,عبوة 250 غ,300,YER,8,true,mass,250,1200\n'+
+   'أرز الاستيراد,عبوة 250 غ,300,YER,8,true,mass,250,1200\n')});
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByText(/عبوة ثابتة · 250 غ/).first().waitFor();
+  await m.getByRole('button',{name:'اقتراح مطابقات بالأسماء',exact:true}).click();
+  await m.getByRole('button',{name:/^عدس عبوات القياس.*كيس/}).click();
+  await m.getByRole('button',{name:/^أرز الاستيراد.*كيس/}).click();
+  await m.getByText('لا يمكن تحويل عرض موجود إلى عبوة مقاسة عبر الاستيراد. استخدم تعديل العرض أو اختر مطابقة جديدة.').waitFor();
+  await m.getByRole('button',{name:/اعتماد إنشاء 1 عرضًا/}).click();
+  let packRequest;
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   packRequest=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.').waitFor();
+  await coverage.checkpoint(m);await m.reload();await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByText('تم تأكيد 1 من 1 عرضًا.').waitFor();
+  assert.equal(packRequest.index,0);
+  const packItems=await request(m,'/stores/'+storeId+'/items');
+  const pack=packItems.filter(x=>x.title==='عدس عبوات القياس · كيس');
+  assert.equal(pack.length,1);
+  assert.equal(pack[0].unit,'عبوة 250 غ');assert.equal(pack[0].priceMinor,300);assert.equal(pack[0].stockQty,8);
+  const publicPacks=await request(m,'/public/stores/'+storeId+'/items');
+  assert.deepEqual(publicPacks.find(x=>x.id===pack[0].id)?.comparisonPrice,{kind:'mass',priceMinor:1200});
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
+  // A workbook uses the same measured review and durable recovery.
+  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+  await op.getByLabel('اسم المنتج',{exact:true}).fill('زيت عبوات القياس');
+  await op.getByLabel('اسم المتغير',{exact:true}).fill('زجاجة');
+  await op.getByRole('button',{name:'حفظ',exact:true}).click();
+  await op.getByRole('row').filter({hasText:'زيت عبوات القياس'}).waitFor();
+  await op.getByRole('dialog').waitFor({state:'hidden'});
+  const workbookChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();
+  await (await workbookChooser).setFiles(path.join(__dirname,'fixtures/fixed-packs.xlsx'));
+  await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).click();
+  await m.getByText(/عبوة ثابتة · 500 مل/).waitFor();
+  await m.getByRole('button',{name:'اقتراح مطابقات بالأسماء',exact:true}).click();
+  await m.getByRole('button',{name:/^زيت عبوات القياس.*زجاجة/}).click();
+  await m.getByRole('button',{name:/اعتماد إنشاء 1 عرضًا/}).click();
+  await m.route('**/stores/'+storeId+'/catalogue-import/advance',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
+  await m.getByText('لم تتأكد نتيجة الصف الحالي. حدّث الحالة أو أعد الاستئناف بالمرجع نفسه.').waitFor();
+  await coverage.checkpoint(m);await m.reload();await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByText('تم تأكيد 1 من 1 عرضًا.').waitFor();
+  const workbookItems=await request(m,'/stores/'+storeId+'/items');
+  const oil=workbookItems.filter(x=>x.title==='زيت عبوات القياس · زجاجة');
+  assert.equal(oil.length,1);
+  assert.equal(oil[0].unit,'عبوة 500 مل');assert.equal(oil[0].priceMinor,250);assert.equal(oil[0].stockQty,3);
+  const publicWorkbook=await request(m,'/public/stores/'+storeId+'/items');
+  assert.deepEqual(publicWorkbook.find(x=>x.id===oil[0].id)?.comparisonPrice,{kind:'volume',priceMinor:500});
+  await m.getByRole('button',{name:'إغلاق الدفعة',exact:true}).click();
+  await m.getByText('تم إغلاق الدفعة.',{exact:true}).waitFor();
   // Name suggestions require a separate selection and update approval.
   const nameChooser=m.waitForEvent('filechooser');
   await m.getByRole('button',{name:'اختيار ملف CSV أو Excel',exact:true}).click();

@@ -30,3 +30,6 @@
   checks suspension denies read, publication and replay while preserving the
   setting and receipts. The run verified cleanup of its container and volumes.
   Operator browser acceptance is tracked in T005.
+- The registered `commission-policy` qualification passed 13 checks with
+  Chrome and pinned local Postman. The collection passed 8 requests and 29
+  assertions. The CI shard selects and provisions Postman for this journey.

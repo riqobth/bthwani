@@ -69,6 +69,13 @@ SELECT finance.read_order_settlement(sqlc.arg(operator_subject)::uuid,sqlc.arg(t
 SELECT finance.read_return_payment_evidence_page(sqlc.arg(subject)::uuid,
  sqlc.narg(before_order)::bigint,sqlc.narg(before_item)::bigint,sqlc.arg(include_attestation)::boolean)::jsonb AS page;
 
+-- name: ReadReturnPaymentEvidenceWithCoupons :one
+SELECT finance.read_return_payment_evidence_with_coupons(sqlc.arg(subject)::uuid,
+ sqlc.narg(before_order)::bigint,sqlc.narg(before_item)::bigint,sqlc.arg(include_attestation)::boolean)::jsonb AS page;
+
+-- name: AttestReturnCouponEvidence :one
+SELECT finance.attest_return_coupon_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,true)::jsonb AS receipt;
 
 -- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,

@@ -5951,6 +5951,7 @@ export interface components {
             /** Format: int32 */
             stockQty: number;
             available: boolean;
+            measurement?: components["schemas"]["FixedSalePackMeasurement"];
         };
         SharedCatalogueOfferReceipt: {
             /** Format: int64 */
@@ -7080,10 +7081,13 @@ export interface components {
             /** Format: int64 */
             settlementEntryId: number | null;
             attestation?: components["schemas"]["ReturnEvidenceAttestation"];
+            coupon?: components["schemas"]["ReturnCapturedCoupon"];
         };
         ReturnPaymentEvidencePage: {
             items: components["schemas"]["ReturnPaymentEvidence"][];
             more: boolean;
+            /** @description True when the requested captured-coupon projection was evaluated. */
+            couponEvidenceIncluded?: boolean;
         };
         ReturnEvidenceAttestation: {
             version: string;
@@ -7094,6 +7098,11 @@ export interface components {
         };
         AttestReturnEvidenceInput: {
             version: string;
+            /**
+             * @description Explicitly acknowledge the displayed captured coupon and all order lines.
+             * @enum {boolean}
+             */
+            couponReviewed?: true;
         };
         RideHistoryPage: {
             active: components["schemas"]["Ride"][];
@@ -10375,6 +10384,46 @@ export interface components {
              * @description Stable identity of this exact policy publication request
              */
             requestId: string;
+        };
+        ReturnCapturedCoupon: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            couponId: number;
+            code: string;
+            /** @enum {string} */
+            fundingSource: "merchant";
+            currency: string;
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            /** Format: int64 */
+            subtotalMinor: number;
+            /** Format: int64 */
+            discountMinor: number;
+            /** Format: int64 */
+            finalTotalMinor: number;
+            /** Format: int64 */
+            lineCount: number;
+            title: string;
+            /** Format: date-time */
+            redeemedAt: string;
+            lines: components["schemas"]["ReturnCapturedCouponLine"][];
+        };
+        ReturnCapturedCouponLine: {
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            unitPriceMinor: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int64 */
+            lineTotalMinor: number;
         };
     };
     responses: never;
@@ -16317,6 +16366,8 @@ export interface operations {
                 beforeItem?: number;
                 /** @description Include the exact evidence version and any prior review status. */
                 includeAttestation?: boolean;
+                /** @description Include validated captured coupon evidence and an explicit projection marker. */
+                includeCoupon?: boolean;
             };
             header?: never;
             path?: never;

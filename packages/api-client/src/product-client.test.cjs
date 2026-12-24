@@ -1543,20 +1543,22 @@ test('return evidence preserves missing, conflicting and settled payment distinc
  const load=before=>client('browser').operatorReturnPaymentEvidence(browser,before);
  try{
   const page={items:[item],more:false};
-  const calls=fixture(page);
+  const calls=fixture({...page,couponEvidenceIncluded:true});
   assert.deepEqual(await load({orderId:24,itemId:3}),page);
   assert.equal(new URL(calls[0].url).searchParams.get('beforeOrder'),'24');
   assert.equal(new URL(calls[0].url).searchParams.get('beforeItem'),'3');
+  assert.equal(new URL(calls[0].url).searchParams.get('includeCoupon'),'true');
+  fixture(page);await assert.rejects(load(),rejected(503));
   assert.equal(calls[0].method,'GET');
   for(const wrong of [{...item,returnedQuantity:3},{...item,lineTotalMinor:901},{...item,holdEntryId:null},
    {...item,paymentState:'held'},{...item,paymentState:'no_evidence'}]){
-   fixture({items:[wrong],more:false});
+   fixture({items:[wrong],more:false,couponEvidenceIncluded:true});
    await assert.rejects(load(),rejected(503));
   }
-  fixture({...page,more:true});await assert.rejects(load(),rejected(503));
-  fixture(page);await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
+  fixture({...page,more:true,couponEvidenceIncluded:true});await assert.rejects(load(),rejected(503));
+  fixture({...page,couponEvidenceIncluded:true});await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
   const conflict={...item,paymentState:'evidence_conflict',settlementEntryId:null};
-  fixture({items:[conflict],more:false});
+  fixture({items:[conflict],more:false,couponEvidenceIncluded:true});
   assert.equal((await load()).items[0].paymentState,'evidence_conflict');
   fixture({error:'unavailable'},503);await assert.rejects(load(),rejected(503));
  }finally{global.fetch=originalFetch}
@@ -1571,6 +1573,9 @@ test('return evidence attestation binds exact requested version and rejects diff
   assert.deepEqual(await attest(),receipt);
   assert.equal(new URL(requests[0].url).pathname,'/operator/returns/19/items/3/evidence-attestation');
   assert.equal(requests[0].method,'PUT');
+  await client('browser').attestReturnPaymentEvidence(browser,19,3,version,true);
+  assert.equal((await requests[1].clone().json()).couponReviewed,true);
+
   for(const bad of [{...receipt,version:'b'.repeat(64)},{...receipt,state:'pending',recordedAt:null},{...receipt,recordedAt:null}]){
    fixture(bad);await assert.rejects(attest(),rejected(503));
   }
@@ -1775,7 +1780,7 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
  const absent={...item,paymentState:'no_evidence',holdEntryId:null};
  try{
   for(const known of [item,released,free,absent]){
-   fixture({items:[known],more:false});
+   fixture({items:[known],more:false,couponEvidenceIncluded:true});
    assert.deepEqual((await read()).items,[known]);
   }
   for(const bad of [
@@ -1789,10 +1794,10 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
    {...item,currency:'yer'},{...item,holdEntryId:0},{...item,soldQuantity:10001},
    {...item,attestation:{version:'a'.repeat(64),state:'changed',recordedAt:item.inspectedAt}},
   ]){
-   fixture({items:[bad],more:false});
+   fixture({items:[bad],more:false,couponEvidenceIncluded:true});
    await assert.rejects(read(),rejected(503));
   }
-  fixture({items:[item,released],more:false});
+  fixture({items:[item,released],more:false,couponEvidenceIncluded:true});
   await assert.rejects(read(),rejected(503));
  }finally{global.fetch=originalFetch}
 });
@@ -3354,7 +3359,22 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   ]){
    const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,bad),rejected(400));assert.equal(calls.length,0);
   }
-  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[{title:'Milk',input:measured}]}),rejected(400));
+  const measuredJob={requestId:rid,commands:[{title:'Milk',input:measured}],next:0,rejection:null,closed:false};
+  fixture(measuredJob);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:measuredJob.commands}),measuredJob);
+  fixture([measuredJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),measuredJob);
+  for(const bad of [
+   {title:'Milk',input:measured,update:{itemId:12,title:'Milk',revision:'1'}},
+   {title:'Milk',input:{...measured,measurement:{...measured.measurement,extra:true}}},
+   {title:'Milk',input:{...measured,stockQty:7}},
+   {title:'Milk',input:{...measured,priceMinor:301}}
+  ]){
+   const calls=fixture(measuredJob);
+   await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[bad]}),rejected(400));
+   assert.equal(calls.length,0);
+   fixture([{...measuredJob,commands:[bad]}]);await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture({...measuredJob,commands:[{title:'Milk',input:{...measured,measurement:{...measured.measurement,rateMinor:2400},priceMinor:600}}]});
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:measuredJob.commands}),rejected(503));
   const importJob={requestId:rid,commands:[{title:'Milk',input:offer}],next:0,rejection:null,closed:false};
   fixture([importJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),importJob);
   fixture([]);assert.equal(await api.getStoreCatalogueImport(browser,7),null);

@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/returns/{{orderId}}/items/{{itemId}}/evidence-attestation"
+method: PUT
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{returnAttestationInput}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+      pm.test("exact attestation receipt", () => {
+        const expected=JSON.parse(pm.variables.get("returnAttestationInput"));
+        const receipt=pm.response.json();
+        pm.expect(receipt.state).to.eql("recorded");
+        pm.expect(receipt.version).to.eql(expected.version);
+      });
+    language: text/javascript
+order: 11000

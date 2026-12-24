@@ -101,6 +101,30 @@ func (q *Queries) ApproveCaptainPayPolicy(ctx context.Context, arg ApproveCaptai
 	return receipt, err
 }
 
+const attestReturnCouponEvidence = `-- name: AttestReturnCouponEvidence :one
+SELECT finance.attest_return_coupon_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text,true)::jsonb AS receipt
+`
+
+type AttestReturnCouponEvidenceParams struct {
+	Subject         pgtype.UUID
+	TargetOrder     int64
+	TargetItem      int64
+	ExpectedVersion string
+}
+
+func (q *Queries) AttestReturnCouponEvidence(ctx context.Context, arg AttestReturnCouponEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attestReturnCouponEvidence,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.ExpectedVersion,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const attestReturnEvidence = `-- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence($1::uuid,$2::bigint,
  $3::bigint,$4::text)::jsonb AS receipt
@@ -1075,6 +1099,30 @@ type ReadReturnPaymentEvidenceParams struct {
 
 func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnPaymentEvidenceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readReturnPaymentEvidence,
+		arg.Subject,
+		arg.BeforeOrder,
+		arg.BeforeItem,
+		arg.IncludeAttestation,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
+const readReturnPaymentEvidenceWithCoupons = `-- name: ReadReturnPaymentEvidenceWithCoupons :one
+SELECT finance.read_return_payment_evidence_with_coupons($1::uuid,
+ $2::bigint,$3::bigint,$4::boolean)::jsonb AS page
+`
+
+type ReadReturnPaymentEvidenceWithCouponsParams struct {
+	Subject            pgtype.UUID
+	BeforeOrder        pgtype.Int8
+	BeforeItem         pgtype.Int8
+	IncludeAttestation bool
+}
+
+func (q *Queries) ReadReturnPaymentEvidenceWithCoupons(ctx context.Context, arg ReadReturnPaymentEvidenceWithCouponsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReturnPaymentEvidenceWithCoupons,
 		arg.Subject,
 		arg.BeforeOrder,
 		arg.BeforeItem,

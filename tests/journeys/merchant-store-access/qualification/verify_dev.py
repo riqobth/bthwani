@@ -15,7 +15,7 @@ sys.path.insert(0,str(JOURNEYS/'_shared'))
 from commission_policy import configure_synthetic_commission
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry',)
+BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry','customer-order-action-recovery','commission-policy','coupon-inspected-refund',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -270,7 +270,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund')):
+  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -872,9 +872,23 @@ try:
    global active_mode,stage,proc
    active_mode=mode
    stage='focused delivery/address setup'
-   if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
+   if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='commission-policy':
+    stage='commission policy contract and browser'
+    if os.environ.get('BTHWANI_BROWSER')!='1' and not os.environ.get('BTHWANI_POSTMAN'):
+     raise RuntimeError('commission-policy requires browser or Postman qualification')
+    from types import SimpleNamespace
+    from harness import SyntheticIdentity
+    import runpy
+    actors=[SyntheticIdentity(*register(i)) for i in (101,102,103)]
+    fixture=SimpleNamespace(url=url,stage=stage,sql=sql,check=check,
+     call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
+    runpy.run_path(str(JOURNEYS/'operator/policy_readback_verify.py'))['verify'](
+     fixture,*actors,people=(1001,1002,1003),browser=os.environ.get('BTHWANI_BROWSER')=='1',
+     postman=os.environ.get('BTHWANI_POSTMAN'))
+    return
    if mode=='vehicle-registry':
     stage='vehicle registry authorization and browser journey'
     from types import SimpleNamespace
@@ -1563,10 +1577,15 @@ try:
      check('old browser password rejected',verify_password(b,new)[0] in (400,401))
     return
 
-   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
+   if mode in ('after-delivery-review','return-review-upgrade','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund'):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
-    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and not historical_refund:
+    coupon=mode=='coupon-inspected-refund'
+    if coupon:
+     sys.path.insert(0,str(JOURNEYS/'after-delivery'))
+     import merchant_coupon_refund as coupon_refund
+     coupon_refund.create_coupon(call,url,f_store_id,token(a[1]),check)
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund') and not historical_refund:
      sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
        VALUES ('a2400000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
        INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a2400000-0000-4000-8000-000000000001',1,gen_random_uuid());
@@ -1585,8 +1604,10 @@ try:
      req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
           'items':[{'itemId':f_item['id'],'quantity':2}]}
      if multi:req['items'].append({'itemId':extra_item,'quantity':1})
+     if coupon:req=coupon_refund.order_with_coupon(req)
      st,order=call(url,'/orders','POST',req,token(b[1]))
      assert st==200
+     if coupon:coupon_refund.check_order(order,check)
      order_id=order['id']
     order_path=f'/orders/{order_id}'
     review_path=order_path+'/after-delivery-review'
@@ -1671,7 +1692,7 @@ try:
        (SELECT jsonb_agg(to_jsonb(r) ORDER BY stock_id,order_id) FROM inventory.reservations r)))""")
     return_path=store_orders+f"/{order_id}/returns/{f_item['id']}"
     def record_return(body,who=a,path=return_path):return call(url,path,'PUT',body,token(who[1]))
-    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund'):
+    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund'):
      stage='synthetic inspected refund'
      evidence='/operator/returns/payment-evidence'
      assert create(b)[0]==200 and acknowledge(a)[0]==200
@@ -1679,11 +1700,12 @@ try:
      assert record_return({'action':'inspect','condition':'apparently_intact'})[0]==200
      assert call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))[0]==200
      sql('INSERT INTO finance.synthetic_refund_approvers(person_id,enabled) VALUES (3,true)')
-     current=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]
+     evidence_query=evidence+'?includeAttestation=true'+('&includeCoupon=true' if coupon else '')
+     current=get(evidence_query,c[1])[1]['items'][0]
      attestation_version=current['attestation']['version']
      item=f_item['id']
      att_path=f'/operator/returns/{order_id}/items/{item}/evidence-attestation'
-     attest=lambda v:call(url,att_path,'PUT',{'version':v},token(c[1]))
+     attest=lambda v:call(url,att_path,'PUT',{'version':v,**({'couponReviewed':True} if coupon else {})},token(c[1]))
      partial=mode in ('partial-inspected-refund','multiline-inspected-refund')
      check('settled inspected order is available',current['paymentState']=='settled' and (current['returnedQuantity']<current['soldQuantity'] if partial and not multi else current['returnedQuantity']==current['soldQuantity']))
      assert attest(attestation_version)[0]==200
@@ -1693,6 +1715,7 @@ try:
      merchant_path=f'/merchant/orders/{order_id}/items/{item}/{suffix}'
      st,preview=get(op_path,c[1])
      check('authorized Operator reviews exact eligible refund',st==200 and preview['status']=='eligible')
+     if coupon:coupon_refund.check_refund(preview,check)
      refund_version=preview['evidenceVersion']
      key=str(uuidlib.uuid4())
      command={'requestId':key,'version':refund_version,'reason':'partial_return_verified' if partial else 'full_return_verified'}
@@ -1747,13 +1770,15 @@ try:
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
        JOURNEYS/('contract/multiline-inspected-refund' if multi else 'contract/inspected-refund'),P/'contracts/http/openapi.json',
        {'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1],'tokenMerchant':a[1],
-        'orderId':order_id,'itemId':item,'requestId':contenders[winner]['requestId'],'version':refund_version},check)
+        'orderId':order_id,'itemId':item,'requestId':contenders[winner]['requestId'],'version':refund_version,
+        'amountMinor':coupon_refund.NET if coupon else 500},check)
      if os.environ.get('BTHWANI_BROWSER')=='1':
       credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
       assert credit_fixture(credit,token(c[1]))[0]==200
       request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup',
        'items':[{'itemId':item,'quantity':2}]}
       if multi:request['items'].append({'itemId':extra_item,'quantity':1})
+      if coupon:request=coupon_refund.order_with_coupon(request)
       status,browser_order=call(url,'/orders','POST',request,token(b[1]))
       assert status==200
       bid=browser_order['id']
@@ -1768,9 +1793,15 @@ try:
       assert call(url,breturn,'PUT',{'action':'receive','quantity':1 if partial and not multi else 2},token(a[1]))[0]==200
       assert call(url,breturn,'PUT',{'action':'inspect','condition':'apparently_intact'},token(a[1]))[0]==200
       assert call(url,f'/operator/orders/{bid}/settle','POST',None,token(c[1]))[0]==200
-      page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
+      page=get(evidence_query,c[1])[1]['items']
       reviewed=next(row for row in page if row['orderId']==bid)['attestation']['version']
-      assert call(url,f'/operator/returns/{bid}/items/{item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
+      assert call(url,f'/operator/returns/{bid}/items/{item}/evidence-attestation','PUT',
+       {'version':reviewed,**({'couponReviewed':True} if coupon else {})},token(c[1]))[0]==200
+      if coupon:
+       observed=next(row for row in get(evidence_query,c[1])[1]['items']
+                     if row['orderId']==bid and row['itemId']==item)
+       check('Browser coupon refund has settled, currently attested evidence',
+        observed['paymentState']=='settled' and observed['attestation']['state']=='recorded')
       if multi:
        extra_return=store_orders+f'/{bid}/returns/{extra_item}'
        assert call(url,extra_return,'PUT',{'action':'receive','quantity':1},token(a[1]))[0]==200
@@ -1778,7 +1809,7 @@ try:
        page=get(evidence+'?includeAttestation=true',c[1])[1]['items']
        reviewed=next(row for row in page if row['orderId']==bid and row['itemId']==extra_item)['attestation']['version']
        assert call(url,f'/operator/returns/{bid}/items/{extra_item}/evidence-attestation','PUT',{'version':reviewed},token(c[1]))[0]==200
-      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/inspected-refund-browser.cjs',*(['--partial'] if partial else []),*(['--multiline'] if multi else [])],
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/inspected-refund-browser.cjs',*(['--partial'] if partial else []),*(['--multiline'] if multi else []),*(['--coupon'] if coupon else [])],
        input=json.dumps([role_origins,b[2:],a[2:],c[2:],{'id':bid},'متجر سريع',item,extra_item]),text=True,timeout=160,check=True)
       check('Browser confirmation recovery and role readback record one refund',
        sql(f"SELECT count(*) FROM finance.{'partial_inspected_wallet_refunds' if partial else 'inspected_wallet_refunds'} WHERE order_id={bid}")==('2' if multi else '1'))
@@ -2109,6 +2140,12 @@ try:
      get(item_path+'/stock',a[1])[1]['availableQty']==before_central)
     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
+    return
+   if mode=='customer-order-action-recovery':
+    stage='Customer order action recovery'
+    sys.path.insert(0,str(JOURNEYS/'delivery'))
+    from customer_order_action_recovery import verify
+    verify(url,b,c,f_store_id,f_item['id'],call,sql,check,token,credit_fixture,JOURNEYS)
     return
    if mode in ('order-readback','support','favorites','order-history-browser'):
     stage='focused order readback/history setup'
@@ -2693,8 +2730,11 @@ try:
           get('/operator/fleet/vehicle-inspections?before='+str(captain_page[-1]['id']),other)[0]==403 and
           get(inspections+'?before=0',operator)[0]==400)
     if os.environ.get('BTHWANI_BROWSER')=='1':
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
-            input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)
+     sys.path.insert(0,str(JOURNEYS/'commerce-admin'))
+     from store_grant_fixture import scoped_store_grant_control
+     with scoped_store_grant_control(sql,1,f_store_id) as control:
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
+             input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id'],control]),text=True,timeout=150,check=True)
      check('coupon preview, staff revocation and fleet review verified through the actual workspaces',True)
     return
    if mode=='mobility-logistics':

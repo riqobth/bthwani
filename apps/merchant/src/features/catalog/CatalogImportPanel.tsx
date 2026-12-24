@@ -11,7 +11,8 @@ import {webImportPreferenceStorage} from './import-preferences-storage';
 import type {GTINAccess} from './GTINLookup';
 
 const labels:Record<ImportField,string>={title:'اسم المنتج',unit:'وحدة البيع',priceMinor:'السعر بالوحدة الصغرى',
- currency:'العملة',stockQty:'المخزون الأولي',available:'التوفر',gtin:'الباركود'};
+ currency:'العملة',stockQty:'عدد وحدات البيع',available:'التوفر',gtin:'الباركود',
+ packKind:'نوع قياس العبوة',baseAmount:'مقدار العبوة',rateMinor:'سعر الوحدة المرجعية'};
 function createStore(access:GTINAccess){
  try{
   const scope=access.client.context(access.session);
@@ -53,7 +54,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const counts=new Map<number,number>();
  Object.values(matches).forEach(v=>{counts.set(v.variantId,(counts.get(v.variantId)??0)+1)});
  const existing=new Map(items.filter(i=>i.sharedVariantId).map(i=>[i.sharedVariantId!,i]));
- const eligible=(i:number)=>!!rows[i]&&!rows[i]!.error&&!!matches[i]&&(!rows[i]!.gtin||matches[i]!.gtin===rows[i]!.gtin)&&counts.get(matches[i]!.variantId)===1&&(!existing.has(matches[i]!.variantId)||changesExistingOffer(rows[i]!,existing.get(matches[i]!.variantId)!));
+ const eligible=(i:number)=>!!rows[i]&&!rows[i]!.error&&!!matches[i]&&(!rows[i]!.gtin||matches[i]!.gtin===rows[i]!.gtin)&&counts.get(matches[i]!.variantId)===1&&(!existing.has(matches[i]!.variantId)||!rows[i]!.measurement&&changesExistingOffer(rows[i]!,existing.get(matches[i]!.variantId)!));
  const chosen=rows.map((_,i)=>i).filter(i=>selected[i]&&eligible(i));
  const disabled=busy||working||!access.active||loadingJob||jobUnavailable;
  async function loadJob(){
@@ -195,7 +196,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
    const commands:CatalogueImportCommand[]=chosen.map(i=>{
     const row=rows[i]!,v=matches[i]!;
     const input={requestId:merchantRequestId(),variantId:v.variantId,unit:row.unit,priceMinor:row.priceMinor,
-     currency:row.currency,stockQty:row.stockQty,available:row.available};
+     currency:row.currency,stockQty:row.stockQty,available:row.available,...(row.measurement?{measurement:row.measurement}:{})};
     if(!validSharedCatalogueOffer(input))throw Error('بيانات غير صالحة.');
     const old=existing.get(v.variantId);
     return {title:v.title+' · '+v.label,input,...(old?{update:{itemId:old.id,title:old.title,revision:old.revision}}:{})};
@@ -227,6 +228,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  return <Card gap="sm">
   <ItemTitle>استيراد عروض CSV وExcel</ItemTitle>
   <Body color="muted">حتى 100 صف. حد CSV ‏64 KiB وExcel ‏1 MiB. يُرسل ملف Excel إلى خادم BTHWANI للمعاينة. احفظ الباركود كنص واستخدم قيمًا دون صيغ.</Body>
+  <Body color="muted">للعبوات الثابتة الجديدة، أضف packKind ‏(mass أو volume أو length) وbaseAmount بوحدة غ/مل/مم وrateMinor لكل كغ/لتر/متر. يجب أن تطابق وحدة البيع وسعر العبوة وعددها القياس المحدد.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {legacy==='unavailable'||!store?<Banner tone="warning">تعذر فتح سياق الاستعادة. تحقق من الحساب والمتجر قبل الاستيراد.</Banner>:null}
   <Button variant="secondary" disabled={busy||working||loadingJob||!access.active} onPress={()=>void loadJob()}>تحديث حالة الدفعة</Button>
@@ -274,6 +276,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
      return <Stack key={r.line} gap="xs">
       <Body emphasis="strong">صف {r.line} · {r.title}</Body>
       <Body>{r.unit} · {formatMoney(r.priceMinor,r.currency)} ({r.priceMinor} وحدة صغرى) · المخزون {r.stockQty} · {r.available?'متاح':'متوقف'}</Body>
+      {r.measurement?<Body color="muted">عبوة ثابتة · {r.measurement.baseAmount} {r.measurement.kind==='mass'?'غ':r.measurement.kind==='volume'?'مل':'مم'} · السعر المرجعي {formatMoney(r.measurement.rateMinor,r.currency)}</Body>:null}
       {categorySuggestions[i]?.length?<Body color="muted">تصنيفات مقترحة · {categorySuggestions[i]!.map(c=>c.nameAr).join('، ')}</Body>:null}
       {r.error?<Banner tone="warning">{r.error}</Banner>:<>
        {!v&&suggestions[i]?.length?<Stack gap="xs">
@@ -284,6 +287,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
        {v?<><Body>المطابقة · {v.title} · {v.brand} · {v.label}</Body>
         <Button variant="ghost" disabled={disabled} onPress={()=>{setMatches(old=>{const next={...old};delete next[i];return next});setSelected(old=>({...old,[i]:false}))}}>إزالة المطابقة</Button></>:null}
        {old?<><Body>العرض الحالي · {old.unit} · {formatMoney(old.priceMinor,old.currency)} · المخزون {old.stockQty} · {old.available?'متاح':'متوقف'}</Body>
+        {r.measurement?<Banner tone="warning">لا يمكن تحويل عرض موجود إلى عبوة مقاسة عبر الاستيراد. استخدم تعديل العرض أو اختر مطابقة جديدة.</Banner>:null}
         <Body color="muted">{changesExistingOffer(r,old)?'يتطلب التحديث موافقتك. قد تتطلب الكميات المتتبعة جردًا منفصلًا.':'لا توجد تغييرات على العرض.'}</Body>
         <Button variant="secondary" disabled={disabled} onPress={()=>onEdit(old.id)}>تحرير العرض الموجود</Button></>:null}
        {v&&counts.get(v.variantId)!>1?<Banner tone="warning">المتغير مكرر في الملف.</Banner>:null}

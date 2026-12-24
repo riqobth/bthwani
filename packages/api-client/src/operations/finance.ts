@@ -401,24 +401,16 @@ export function financeOperations(context: ClientContext) {
         const r = await api.GET("/operator/returns/payment-evidence", {
           signal,
           headers: headers(s),
-          ...(before || includeAttestation
-            ? {
-                params: {
-                  query: {
-                    ...(before
-                      ? {
-                          beforeOrder: before.orderId,
-                          beforeItem: before.itemId,
-                        }
-                      : {}),
-                    ...(includeAttestation ? { includeAttestation: true } : {}),
-                  },
-                },
-              }
-            : {}),
+          params: {
+            query: {
+              ...(before ? { beforeOrder: before.orderId, beforeItem: before.itemId } : {}),
+              ...(includeAttestation ? { includeAttestation: true } : {}),
+              includeCoupon: true,
+            },
+          },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        const page = parseReturnPaymentEvidence(r.data);
+        const page = parseReturnPaymentEvidence(r.data, true);
         if (
           before &&
           page.items.some(
@@ -434,6 +426,7 @@ export function financeOperations(context: ClientContext) {
       id: number,
       itemId: number,
       version: string,
+      couponReviewed = false,
     ) =>
       bounded(async (signal) => {
         if (
@@ -448,7 +441,7 @@ export function financeOperations(context: ClientContext) {
             signal,
             headers: writeHeaders(s),
             params: { path: { id, itemId } },
-            body: { version },
+            body: { version, ...(couponReviewed ? { couponReviewed: true as const } : {}) },
           },
         );
         if (!r.response.ok) throw new ServiceError(r.response.status);

@@ -11326,6 +11326,14 @@
               "type": "boolean"
             },
             "description": "Include the exact evidence version and any prior review status."
+          },
+          {
+            "name": "includeCoupon",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include validated captured coupon evidence and an explicit projection marker."
           }
         ]
       }
@@ -52529,6 +52537,9 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "measurement": {
+            "$ref": "#/components/schemas/FixedSalePackMeasurement"
           }
         }
       },
@@ -56877,6 +56888,9 @@
           },
           "attestation": {
             "$ref": "#/components/schemas/ReturnEvidenceAttestation"
+          },
+          "coupon": {
+            "$ref": "#/components/schemas/ReturnCapturedCoupon"
           }
         }
       },
@@ -56897,6 +56911,10 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "couponEvidenceIncluded": {
+            "type": "boolean",
+            "description": "True when the requested captured-coupon projection was evaluated."
           }
         }
       },
@@ -56942,6 +56960,13 @@
             "pattern": "^[a-f0-9]{64}$",
             "minLength": 64,
             "maxLength": 64
+          },
+          "couponReviewed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Explicitly acknowledge the displayed captured coupon and all order lines."
           }
         }
       },
@@ -69695,6 +69720,163 @@
             "type": "string",
             "format": "uuid",
             "description": "Stable identity of this exact policy publication request"
+          }
+        }
+      },
+      "ReturnCapturedCoupon": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "storeId",
+          "couponId",
+          "code",
+          "fundingSource",
+          "currency",
+          "discountType",
+          "discountValue",
+          "subtotalMinor",
+          "discountMinor",
+          "finalTotalMinor",
+          "lineCount",
+          "title",
+          "redeemedAt",
+          "lines"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "couponId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_-]{3,32}$"
+          },
+          "fundingSource": {
+            "type": "string",
+            "enum": [
+              "merchant"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "fixed_minor",
+              "percent_bps"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "finalTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "redeemedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ReturnCapturedCouponLine"
+            }
+          }
+        }
+      },
+      "ReturnCapturedCouponLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "title",
+          "unit",
+          "unitPriceMinor",
+          "quantity",
+          "lineTotalMinor"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "lineTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

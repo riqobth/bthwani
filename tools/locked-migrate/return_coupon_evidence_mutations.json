@@ -1,0 +1,56 @@
+[
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "coalesce(finance.return_captured_coupon_snapshot(o.id)-'projection','{}'::jsonb)",
+    "replace": "'{}'::jsonb",
+    "why": "Omit captured coupon and all order lines from the attestation"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "coupon.store_id IS DISTINCT FROM o.store_id",
+    "replace": "false",
+    "why": "Accept a coupon captured for a different Store"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "coupon.currency IS DISTINCT FROM o.currency",
+    "replace": "false",
+    "why": "Accept a coupon in a different currency"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "NOT EXISTS (SELECT FROM promotions.coupons c WHERE c.id=coupon.coupon_id\n            AND c.store_id=o.store_id AND c.code=coupon.code)",
+    "replace": "false",
+    "why": "Accept a coupon with a mismatched identity or code"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "coupon.discount_minor IS DISTINCT FROM expected_discount",
+    "replace": "false",
+    "why": "Trust captured discount arithmetic without recalculating"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "coupon.released_at IS NOT NULL",
+    "replace": "false",
+    "why": "Accept a released coupon"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "IF n<1 OR n>50 OR exact_lines IS DISTINCT FROM true",
+    "replace": "IF n<1 OR n>50 OR false",
+    "why": "Accept inconsistent order unit and line amounts"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "OR EXISTS (SELECT FROM promotions.order_redemptions WHERE order_id=target_order)",
+    "replace": "OR false",
+    "why": "Allow rounded-zero coupons in partial refunds"
+  },
+  {
+    "file": "backend/database/migrations/00284_return_coupon_evidence.sql",
+    "find": "IF (EXISTS (SELECT FROM promotions.order_redemptions WHERE order_id=target_order))\n       IS DISTINCT FROM coupon_reviewed THEN",
+    "replace": "IF false THEN",
+    "why": "Allow legacy clients to attest coupon evidence without explicit review"
+  }
+]

@@ -1,0 +1,73 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test apps/customer/src/features/orders/order-action.test.cjs
+# defect: apps/customer/src/features/orders/order-action.ts:31 word: 'pay' becomes 'expired'
+# exit: 1
+# digest: 56250259448c3bf1
+FAIL  customer-order-action-recovery. a planted defect made the check fail at apps/customer/src/features/orders/order-action.ts:31: word: 'pay' becomes 'expired' (exit 1)
+(node:2338937) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ payment recovery confirms only the same order and exact amount (1.66315ms)
+✔ cancellation recovery fences changed revisions and recognizes durable cancellation (0.671507ms)
+✖ checkpoints are account and environment scoped and cannot be overwritten by a new intent (0.354097ms)
+✖ checkpoint capacity preserves existing commands and rejects the next one (0.264747ms)
+✖ invalid checkpoint storage fails closed (0.619174ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.664153
+
+✖ failing tests:
+
+test at apps/customer/src/features/orders/order-action.test.cjs:17:1
+✖ payment recovery confirms only the same order and exact amount (1.66315ms)
+  Error: Invalid order action
+      at makeOrderAction (<project>/apps/customer/src/features/orders/order-action.ts:43:11)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:18:15)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+test at apps/customer/src/features/orders/order-action.test.cjs:40:1
+✖ checkpoints are account and environment scoped and cannot be overwritten by a new intent (0.354097ms)
+  Error: Invalid order action
+      at makeOrderAction (<project>/apps/customer/src/features/orders/order-action.ts:43:11)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:41:30)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
+
+test at apps/customer/src/features/orders/order-action.test.cjs:58:1
+✖ checkpoint capacity preserves existing commands and rejects the next one (0.264747ms)
+  Error: Invalid order action
+      at makeOrderAction (<project>/apps/customer/src/features/orders/order-action.ts:43:11)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:62:43)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
+
+test at apps/customer/src/features/orders/order-action.test.cjs:69:1
+✖ invalid checkpoint storage fails closed (0.619174ms)
+  Error: Invalid order action
+      at makeOrderAction (<project>/apps/customer/src/features/orders/order-action.ts:43:11)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:75:42)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
