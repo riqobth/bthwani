@@ -15,6 +15,8 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/identity"
 	"github.com/riqobth/bthwani/backend/internal/modules/inventory"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics"
+	"github.com/riqobth/bthwani/backend/internal/modules/logistics/parcelpolicy"
+	"github.com/riqobth/bthwani/backend/internal/modules/logistics/services"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
 	"github.com/riqobth/bthwani/backend/internal/modules/mobility"
 	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
@@ -37,6 +39,8 @@ type api struct {
 	*fulfillment.Fulfillment
 	*geography.Geography
 	*logistics.Logistics
+	*parcelpolicy.Policy
+	*services.Services
 	*mobility.Mobility
 	*promotions.Promotions
 	*support.Support
@@ -57,6 +61,8 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
 		Logistics:   logistics.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Policy:      parcelpolicy.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Services:    services.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Mobility:    mobility.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Promotions:  promotions.New(db, i.RequireLinkedSubject, i.RequireOperator),
 	}

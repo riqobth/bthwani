@@ -6,6 +6,7 @@ import {
   parcelQuoteExpired,
   formatParcelWeight,
   parcelQuoteTimeLabel,
+  parcelReturnAllowed,
   type CaptainParcel,
   type ParcelExceptionReason,
   type ParcelItemType,
@@ -245,9 +246,11 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
             <Button compact variant="primary" disabled={busy} onPress={() => transition(parcel, 'retry_delivery')}>
               إعادة المحاولة
             </Button>
-            <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
-              تم الإرجاع للمرسل
-            </Button>
+            {('parcelPolicyReturnReasons' in parcel && parcelReturnAllowed(parcel.exceptionReason, parcel.parcelPolicyReturnReasons)) ?
+              <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
+                تم الإرجاع للمرسل
+              </Button> :
+              <Body size="caption" color="muted">الإرجاع غير متاح لهذا السبب وفق سياسة الطرد. أعد المحاولة أو راجع المشغّل.</Body>}
           </Row>
         ) : null}
         {step ? (

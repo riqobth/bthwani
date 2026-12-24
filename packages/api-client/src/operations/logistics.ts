@@ -79,6 +79,12 @@ function validParcelCreationAccessAndPins(r: Record<string, unknown>): boolean {
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
 }
+function validCommittedPolicy(r:Record<string,unknown>):boolean {
+  const reasons=r.parcelPolicyReturnReasons;
+  if(r.parcelPolicyVersion===null)return reasons===null;
+  return storeId(r.parcelPolicyVersion)&&Array.isArray(reasons)&&reasons.length<=exceptionReasons.size&&
+    reasons.every(reason=>typeof reason==="string"&&exceptionReasons.has(reason))&&new Set(reasons).size===reasons.length;
+}
 
 function parseCaptainParcel(value: unknown): CaptainParcel {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
@@ -127,6 +133,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validPayloadAttributes(r) ||
+    !validCommittedPolicy(r) ||
     !validAccessAndPins(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
     !validQuoteExpiry(r.quoteExpiresAt) ||

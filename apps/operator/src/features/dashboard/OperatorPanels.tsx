@@ -19,6 +19,7 @@ const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => 
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
+const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
@@ -83,6 +84,7 @@ export const sectionDescriptions: Record<string,string> = {
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
  logistics:"إدارة طلبات توصيل الطرود المستقلة وتسعيرها ومتابعة حالتها.",
  mobility:"متابعة رحلات نقل الركاب المستقلة للقراءة فقط.",
+ "service-requests":"راجع طلبات الخدمات والوثائق الخاصة وأصدر عروض الأسعار.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -249,6 +251,11 @@ export function OperatorPanels({
             ),
           },
           {
+            key: "service-requests",
+            label: "طلبات الخدمات",
+            children: <ServiceRequestsPanel active={activeKey === "service-requests"} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
             key: "mobility",
             label: "نقل الركاب",
             children: (
@@ -305,6 +312,7 @@ export function OperatorPanels({
             label: "السياسات",
             children: (
               <PoliciesPanel
+                active={activeKey === "policies"}
                 client={client}
                 session={session}
                 onNavigate={onNavigate}

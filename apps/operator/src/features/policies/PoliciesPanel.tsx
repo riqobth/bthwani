@@ -8,11 +8,14 @@ import {
   type productClient,
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
+import { ServicePolicyPanel } from '../services/ServicePolicyPanel';
+import { ParcelPolicyPanel } from '../logistics/ParcelPolicyPanel';
 
 type OperatorClient = ReturnType<typeof productClient>;
 type Props = {
   client: OperatorClient;
   session: Session;
+  active: boolean;
   onNavigate: (key: string, targetId?: number, storeId?: number) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -122,6 +125,10 @@ export function PoliciesPanel(props: Props) {
         <Col xs={24} xl={12}><AppearancePolicy {...props} refresh={refresh} /></Col>
         <Col xs={24} xl={12}><CommissionPolicy {...props} refresh={refresh} /></Col>
       </Row>
+      <ServicePolicyPanel client={props.client} session={props.session} active={props.active} refresh={refresh}
+        onUnauthorized={props.onUnauthorized} onForbidden={props.onForbidden} />
+      {props.active ? <ParcelPolicyPanel client={props.client} session={props.session}
+        onUnauthorized={props.onUnauthorized} onForbidden={props.onForbidden} /> : null}
       <Card title="قرارات لم تُعتمد بعد">
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <div>

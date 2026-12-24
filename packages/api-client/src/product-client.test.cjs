@@ -2452,7 +2452,7 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
  const fixture=(body,status=200)=>{
   global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
  };
- const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',pickupLatitude:null,pickupLongitude:null,dropoffLatitude:null,dropoffLongitude:null};
+ const p={parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',pickupLatitude:null,pickupLongitude:null,dropoffLatitude:null,dropoffLongitude:null};
  try{
   fixture([p]);
   assert.deepEqual(await api.customerParcels(session),[p]);
@@ -2562,7 +2562,7 @@ test('commerce and mobility readers distinguish malformed records, absent data, 
  const stamp = '2026-12-19T00:00:00Z';
  const coupon = {id:1,storeId:5,code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,redeemedCount:0,maxRedemptions:null,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:stamp,updatedAt:stamp,storeName:'متجر تجريبي'};
  const ride = {id:1,customerPersonId:7,captainPersonId:9,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'assigned',fareMinor:null,fareCurrency:null,revision:2,createdAt:stamp,updatedAt:stamp};
- const parcel = {id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
+ const parcel = {parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
  const vehicle = {captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Test',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:stamp,captainActive:true};
  const staff = {storeId:5,personId:42,grantedBy:7,role:'catalog',active:true,revision:1,createdAt:stamp,updatedAt:stamp,revokedAt:null};
  const cases = [
@@ -2688,7 +2688,7 @@ test('parcel and ride receipts reject incomplete or imprecise prices without dis
  const api = client('browser');
  const at = '2026-12-19T00:00:00Z';
  const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
- const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'requested'};
+ const parcel = {...base,parcelPolicyVersion:null,parcelPolicyReturnReasons:null,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'requested'};
  const ride = {...base,vehicleClass:'economy',status:'requested'};
  const readbacks = [
   ['parcel quote', parcel, 'quoteMinor', 'quoteCurrency', api.customerParcels],
@@ -2724,7 +2724,7 @@ test('parcel and ride commands reject successful replies about the wrong record'
  const api = client('browser');
  const at = '2026-12-19T00:00:00Z';
  const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
- const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'cancelled'};
+ const parcel = {...base,parcelPolicyVersion:null,parcelPolicyReturnReasons:null,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'cancelled'};
  const ride = {...base,vehicleClass:'economy',status:'cancelled'};
  const cases = [
   ['Customer cancels parcel', parcel, () => api.cancelCustomerParcel(browser,7,{revision:1})],
@@ -3789,7 +3789,7 @@ test('service history validates page order, ownership queries and active separat
 
 test('Parcel handoff codes are limited to assigned transit and confirmation binds the receipt', async () => {
  const api=client('browser'), stamp='2026-12-19T00:00:00Z';
- const parcel={id:7,customerPersonId:3,captainPersonId:9,pickupAreaId:1,pickupAddress:'A',
+ const parcel={parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:7,customerPersonId:3,captainPersonId:9,pickupAreaId:1,pickupAddress:'A',
   dropoffAreaId:2,dropoffAddress:'B',recipientName:'Synthetic',parcelDescription:'Fixture',
   operatorNote:'',status:'in_transit',revision:5,createdAt:stamp,updatedAt:stamp};
  const proof='abcdef12', delivered={...parcel,status:'delivered',revision:6};
@@ -4229,5 +4229,67 @@ test('Merchant pending page rejects orders that no longer await acceptance',asyn
   await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
   fixture({items:[{...row,storeId:8}],more:false});
   await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('enterprise services validate scoped pages, exact receipts and private PDF responses',async()=>{
+ const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
+ const policy={code:'test_service',revision:1,name:'خدمة',active:true,requiresLocations:false,
+  requiredDocumentKinds:['permit'],quoteTerms:'عرض',cancellationTerms:'إلغاء'};
+ const request={id:7,customerPersonId:3,revision:1,status:'requested',description:'وصف',
+  pickupAddress:null,pickupLatitude:null,pickupLongitude:null,dropoffAddress:null,dropoffLatitude:null,
+  dropoffLongitude:null,policy,documents:[],quote:null,acceptedQuoteRevision:null,acceptedAt:null,createdAt:at,updatedAt:at};
+ try{
+  let calls=fixture({items:[policy],more:false});
+  assert.deepEqual(await api.customerServicePolicies(native),{items:[policy],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-policies');
+  calls=fixture({items:[policy],more:false});
+  await assert.rejects(api.operatorServicePolicies(native,'!'),rejected(400));
+  assert.equal(calls.length,0);
+  await assert.rejects(api.operatorServicePolicies(native,'z_service'),rejected(503));
+  fixture({items:[{...policy,active:false}],more:false});
+  await assert.rejects(api.customerServicePolicies(native),rejected(503));
+  fixture({items:[policy],more:true});
+  await assert.rejects(api.operatorServicePolicies(native),rejected(503));
+  const input={requestId:key,policyCode:policy.code,policyRevision:1,description:'وصف'};
+  fixture(request);assert.deepEqual(await api.createCustomerServiceRequest(native,input),request);
+  fixture({...request,description:'تغيير'});
+  await assert.rejects(api.createCustomerServiceRequest(native,input),rejected(503));
+  fixture({...request,id:8});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  fixture({...request,internalNote:'private'});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  fixture({...request,pickupAddress:'partial'});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  global.fetch=async()=>new Response('%PDF-1.7 synthetic %%EOF',{headers:{'Content-Type':'application/pdf'}});
+  const pdf=await api.readCustomerServiceDocument(native,7,8);
+  assert.equal(pdf.type,'application/pdf');assert.equal(await pdf.text(),'%PDF-1.7 synthetic %%EOF');
+  global.fetch=async()=>new Response('not a PDF payload',{headers:{'Content-Type':'text/plain'}});
+  await assert.rejects(api.readOperatorServiceDocument(native,7,8),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('parcel policies preserve committed restrictions and verify publication receipts',async()=>{
+ const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
+ const rules={allowedItemTypes:['documents','food'],allowedSizeClasses:['small'],maxWeightGrams:1500,returnReasons:[]};
+ const policy={version:3,...rules,publishedAt:at};
+ const input={requestId:key,expectedVersion:2,...rules};
+ try{
+  fixture(null);assert.equal(await api.customerParcelPolicy(native),null);
+  fixture(policy);
+  assert.deepEqual(await api.publishOperatorParcelPolicy(native,{...input,allowedItemTypes:['food','documents']}),policy);
+  const calls=fixture(policy);
+  await assert.rejects(api.publishOperatorParcelPolicy(native,{...input,allowedItemTypes:[]}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({...policy,maxWeightGrams:2000});
+  await assert.rejects(api.publishOperatorParcelPolicy(native,input),rejected(503));
+  const parcel={id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',
+   recipientName:'Test',parcelDescription:'Test',operatorNote:'',status:'requested',revision:1,createdAt:at,updatedAt:at,
+   parcelPolicyVersion:3,parcelPolicyReturnReasons:[]};
+  fixture([parcel]);assert.deepEqual(await api.customerParcels(native),[parcel]);
+  for(const invalid of [{parcelPolicyVersion:null},{parcelPolicyReturnReasons:null},
+   {parcelPolicyReturnReasons:['unknown']},{parcelPolicyReturnReasons:['other','other']}]) {
+   fixture([{...parcel,...invalid}]);await assert.rejects(api.customerParcels(native),rejected(503));
+  }
  }finally{global.fetch=originalFetch}
 });

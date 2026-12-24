@@ -13,6 +13,7 @@ TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
+BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -872,6 +873,56 @@ try:
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='enterprise-services':
+    stage='enterprise service contracts and browser journeys'
+    sys.path.insert(0,str(JOURNEYS/'enterprise-services'))
+    from contract import verify_enterprise_services
+    verify_enterprise_services(url,b[1],a[1],c[1],call,token,check)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     from postman_fixture import qualify_enterprise_postman
+     qualify_enterprise_postman(pathlib.Path(os.environ['BTHWANI_WORKTREE']),
+      pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),url,b[1],a[1],c[1],call,token,check)
+    else:
+     print('NOT RUN optional enterprise service Postman checks (BTHWANI_POSTMAN unset)',flush=True)
+    st,policy=call(url,'/operator/logistics/service-policies','PUT',{
+     'code':'synthetic_service','revision':0,'name':'خدمة الاختبار','active':True,
+     'requiresLocations':True,'requiredDocumentKinds':['manifest'],
+     'quoteTerms':'شروط عرض اصطناعية','cancellationTerms':'شروط إلغاء اصطناعية'},token(c[1]))
+    check('synthetic service policy published',st==200)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/customer-browser.cjs'],
+     input=json.dumps([url,b[2:],c[2:],policy]),text=True,timeout=180,check=True)
+    check('Customer enterprise request, document, quote and cancellation browser',True)
+    st,request=call(url,'/logistics/service-requests','POST',{
+     'requestId':str(uuidlib.uuid4()),'policyCode':policy['code'],'policyRevision':policy['revision'],
+     'description':'طلب اختبار المشغّل','pickupAddress':'شارع الاستلام','pickupLatitude':15.3,'pickupLongitude':44.2,
+     'dropoffAddress':'شارع التسليم','dropoffLatitude':15.4,'dropoffLongitude':44.3},token(b[1]))
+    check('Operator browser request created',st==200)
+    import base64
+    st,uploaded=call(url,f"/logistics/service-requests/{request['id']}/documents",'POST',{
+     'requestId':str(uuidlib.uuid4()),'revision':request['revision'],'kind':'manifest',
+     'base64':base64.b64encode(b'%PDF-1.7 synthetic manifest %%EOF').decode()},token(b[1]))
+    check('Operator browser private document seeded',st==200 and len(uploaded['documents'])==1)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/enterprise-service-browser.cjs'],
+     input=json.dumps([url,c[2:],request['id']]),text=True,timeout=180,check=True)
+    status,quoted=get(f"/logistics/service-requests/{request['id']}",b[1])
+    check('Operator quote is durable and visible to Customer',status==200 and quoted['status']=='quoted' and quoted['quote']['amountMinor']==1750)
+    return
+   if mode=='parcel-policy':
+    stage='parcel policy authorization and browser journey'
+    st,city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
+    check('Parcel policy city created',st==200)
+    st,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'خورمكسر'},token(c[1]))
+    check('Parcel policy area created',st==200)
+    check('Parcel policy Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
+    check('Parcel policy Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    import runpy
+    runpy.run_path(str(JOURNEYS/'parcel-policy/contract.py'))['verify_parcel_policy'](
+     url,b[1],a[1],c[1],area['id'],call,token,check)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-policy-browser.cjs'],
+     input=json.dumps([url,b[2:],c[2:],f"{city['name']} — {area['name']}"]),text=True,timeout=180,check=True)
+    check('Parcel policy committed and original policy retained through return',sql(
+     "SELECT count(*) FROM logistics.parcel_requests WHERE status='returned' AND parcel_policy_version IS NOT NULL")== '1')
+    return
    if mode=='store-staff-scope':
     stage='Merchant Store staff scope'
     if os.environ.get('BTHWANI_BROWSER')!='1':

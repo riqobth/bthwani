@@ -13,6 +13,6 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func WriteError(w http.ResponseWriter, status int) {
-	codes := map[int]ErrorCode{400: "invalid_input", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "captain_pay_unavailable", 503: "unavailable"}
+	codes := map[int]ErrorCode{400: "invalid_input", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "captain_pay_unavailable", 429: "rate_limited", 503: "unavailable"}
 	WriteJSON(w, status, Error{Code: codes[status]})
 }

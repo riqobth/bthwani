@@ -4,6 +4,17 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const CLIENT_TESTS = new Set(require('./client-tests.json').client);
+const OPERATOR_POLICY_TEST = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
+const OPERATOR_SERVICE_TEST = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
+// These sources have bounded, independently executable state tests.
+const OPERATOR_SOURCE_TESTS = new Map([
+  ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', OPERATOR_POLICY_TEST],
+  ['apps/operator/src/features/logistics/parcel-policy-state.ts', OPERATOR_POLICY_TEST],
+  ['apps/operator/src/features/services/ServicePolicyPanel.tsx', OPERATOR_SERVICE_TEST],
+  ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', OPERATOR_SERVICE_TEST],
+  ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', OPERATOR_SERVICE_TEST],
+  ['apps/operator/src/features/services/service-write-checkpoint.ts', OPERATOR_SERVICE_TEST],
+]);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
   'pnpm-lock.yaml',
@@ -220,7 +231,10 @@ function planChecks(files, options = {}) {
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
-    /^(?:packages\/(?:api-client|ui-expo|experience)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores)\/)/.test(
+    /^apps\/operator\/src\/features\/services\//.test(file) ||
+    OPERATOR_SOURCE_TESTS.has(file) ||
+    file === OPERATOR_POLICY_TEST ||
+    /^(?:packages\/(?:api-client|ui-expo|experience)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores|service-requests)\/)/.test(
       file,
     ) ||
     file ===
@@ -258,11 +272,12 @@ function planChecks(files, options = {}) {
       !isSafeNonCode(file),
   );
 
-  // A test-only edit cannot change another test's production dependencies.
-  // Keep source edits on the full client suite until their consumers are known.
+  // Restrict known Operator sources to their owner tests. Other source edits
+  // retain the full suite until their consumers are known.
+  const testsOnly = files.length > 0 && files.every(file => CLIENT_TESTS.has(file));
   const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
-    files.every(file => CLIENT_TESTS.has(file))
-    ? files : null;
+    files.every(file => CLIENT_TESTS.has(file) || OPERATOR_SOURCE_TESTS.has(file))
+    ? [...new Set(files.map(file => OPERATOR_SOURCE_TESTS.get(file) || file))] : null;
   const steps = [];
   if (lintFiles.length) {
     steps.push({
@@ -280,7 +295,7 @@ function planChecks(files, options = {}) {
       args: ['check:docs'],
     });
   }
-  if (unknownChanged || (!focusedClientTests && files.some(workspaceFile))) {
+  if (unknownChanged || (!testsOnly && files.some(workspaceFile))) {
     steps.push({
       id: 'workspace',
       label: 'Workspace guard',
@@ -351,7 +366,7 @@ function planChecks(files, options = {}) {
         : suite === 'all' ? ['test:client'] : ['test:client', suite],
     });
   }
-  if (unknownChanged || (!focusedClientTests && files.some(jsWorkspaceFile))) {
+  if (unknownChanged || (!testsOnly && files.some(jsWorkspaceFile))) {
     steps.push({
       id: 'typecheck',
       label: 'Nx affected typecheck',

@@ -12,6 +12,7 @@ import {
   type ActiveServiceArea,
   type CreateParcelRequestInput,
   type ParcelItemType,
+  type ParcelPolicy,
   type ParcelRequest,
   type ParcelSizeClass,
   type ParcelStatus,
@@ -118,6 +119,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
 
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
+  const [parcelPolicy, setParcelPolicy] = useState<ParcelPolicy | null>();
   const savedAddresses = useServiceAddresses(client, session);
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
@@ -191,14 +193,21 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const load = useCallback(async (message = '') => {
     resetPolling();
     setLoading(true);
+    setParcelPolicy(undefined);
     setError('');
     try {
-      const [parcels, serviceAreas] = await Promise.all([
+      const [parcels, serviceAreas, policy] = await Promise.all([
         fetchPage(),
         client.listActiveServiceAreas(),
+        client.customerParcelPolicy(session),
       ]);
       history.firstPage(parcels);
       setAreas(serviceAreas);
+      setParcelPolicy(policy);
+      if (policy) {
+        setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
+        setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+      }
       const firstArea = serviceAreas[0];
       const initialize = !areaDefaultsInitialized.current;
       if (firstArea) areaDefaultsInitialized.current = true;
@@ -213,7 +222,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } finally {
       setLoading(false);
     }
-  }, [client, resetPolling, fetchPage, history.firstPage]);
+  }, [client, session, resetPolling, fetchPage, history.firstPage]);
 
   useEffect(() => {
     void load();
@@ -284,6 +293,16 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       return;
     }
     const parsedWeight = parseParcelWeightInput(weightKg);
+    if (!pending && parcelPolicy === undefined) {
+      setError('تعذّر التحقق من سياسة الطرود. حدّث البيانات قبل الإرسال.');
+      return;
+    }
+    if (!pending && parcelPolicy && (!itemType || !parcelPolicy.allowedItemTypes.includes(itemType) ||
+        !sizeClass || !parcelPolicy.allowedSizeClasses.includes(sizeClass) ||
+        parsedWeight === null || parsedWeight === 'invalid' || parsedWeight > parcelPolicy.maxWeightGrams)) {
+      setError('اختر النوع والحجم المسموحين وأدخل وزنًا ضمن الحد المحدد.');
+      return;
+    }
     if (!pending && parsedWeight === 'invalid') {
       setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
       return;
@@ -520,10 +539,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body size="caption" color="muted">اختر نقطة لكل عنوان أو أدخل إحداثياتها يدويًا. يلزم تحديد النقطتين للإرسال، ولا تحتاج إلى صلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
-        <Stack gap="xs">
-          <Body size="caption" color="muted">نوع الشحنة (اختياري)</Body>
+        {parcelPolicy !== undefined ? <Stack gap="xs">
+          <Body size="caption" color="muted">{parcelPolicy ? 'نوع الشحنة' : 'نوع الشحنة (اختياري)'}</Body>
           <Row gap="xs" flexWrap="wrap">
-            {itemTypeOptions.map(opt => (
+            {itemTypeOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedItemTypes.includes(opt.value)).map(opt => (
               <Button key={opt.value} compact selected={itemType === opt.value}
                 variant={itemType === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
                 onPress={() => setItemType(prev => prev === opt.value ? null : opt.value)}>
@@ -531,11 +550,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
               </Button>
             ))}
           </Row>
-        </Stack>
-        <Stack gap="xs">
-          <Body size="caption" color="muted">الحجم التقريبي (اختياري)</Body>
+        </Stack> : null}
+        {parcelPolicy !== undefined ? <Stack gap="xs">
+          <Body size="caption" color="muted">{parcelPolicy ? 'الحجم التقريبي' : 'الحجم التقريبي (اختياري)'}</Body>
           <Row gap="xs" flexWrap="wrap">
-            {sizeClassOptions.map(opt => (
+            {sizeClassOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedSizeClasses.includes(opt.value)).map(opt => (
               <Button key={opt.value} compact selected={sizeClass === opt.value}
                 variant={sizeClass === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
                 onPress={() => setSizeClass(prev => prev === opt.value ? null : opt.value)}>
@@ -543,19 +562,25 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
               </Button>
             ))}
           </Row>
-        </Stack>
+        </Stack> : null}
         <Row gap="sm" alignItems="flex-end" flexWrap="wrap">
-          <Field label="الوزن بالكيلوجرام (اختياري)" value={weightKg} onChangeText={setWeightKg}
+          <Field label={parcelPolicy ? 'الوزن بالكيلوجرام' : 'الوزن بالكيلوجرام (اختياري)'} value={weightKg} onChangeText={setWeightKg}
             keyboardType="decimal-pad" maxLength={8} disabled={busy || !!pending} />
           <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={busy || !!pending}
             onPress={() => setFragile(prev => !prev)}>
             {fragile ? 'قابل للكسر ✓' : 'قابل للكسر'}
           </Button>
         </Row>
+        {parcelPolicy ? <Body size="caption" color="muted">
+          {`الحد الأقصى للوزن · ${formatParcelWeight(parcelPolicy.maxWeightGrams)}`}
+        </Body> : null}
+        {parcelPolicy === undefined && !loading ? <Button variant="secondary" disabled={busy} onPress={() => void load()}>
+          إعادة تحميل سياسة الطرود
+        </Button> : null}
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId || (!pending && (!pickupPin || !dropoffPin))} onPress={() => void submit()}>
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId || (!pending && (!pickupPin || !dropoffPin || parcelPolicy === undefined))} onPress={() => void submit()}>
           {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
         </Button>
         {checkpointId || storageBlocked ? (

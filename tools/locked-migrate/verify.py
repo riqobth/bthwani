@@ -2357,6 +2357,15 @@ try:
                                stdin=fixture,capture_output=True,text=True,timeout=30)
         if parcel_pins.returncode: print("Required parcel pin fixture:",parcel_pins.stderr[-2500:],flush=True)
         check("Required parcel pins preserve runtime scope, replay and historical readback",parcel_pins.returncode==0)
+        for filename, description in (
+            ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
+            ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
+        ):
+            with (SOURCE.parent/"tests"/filename).open() as fixture:
+                result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                              stdin=fixture,capture_output=True,text=True,timeout=30)
+            if result.returncode: print(filename+" fixture:",result.stderr[-2500:],flush=True)
+            check(description,result.returncode==0)
         with (SOURCE.parent/"tests/marketplace_barcode_discovery.sql").open() as fixture:
             barcode=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)

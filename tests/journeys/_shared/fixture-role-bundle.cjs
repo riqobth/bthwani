@@ -7,6 +7,8 @@ function newestMtime(dir) {
   if (!fs.existsSync(dir)) return latest;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'coverage') continue;
+    // Test files are not inputs to the Web export.
+    if (/\.(?:test|spec|checks)\.[cm]?[jt]sx?$/.test(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       latest = Math.max(latest, newestMtime(full));
@@ -56,4 +58,4 @@ async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
     return route.continue();
   });
 }
-module.exports = { serveFixtureRole };
+module.exports = { newestMtime, serveFixtureRole };

@@ -8,6 +8,73 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_enterprise_services_selects_its_own_journey(self):
+        for path in (
+            "apps/customer/src/app/enterprise-services.tsx",
+            "apps/customer/src/features/service-requests/CustomerEnterpriseRequests.tsx",
+            "apps/customer/src/features/service-requests/enterprise-request-checkpoint.ts",
+            "apps/customer/src/features/service-requests/EnterpriseRequestDetail.checks.cjs",
+            "apps/operator/src/features/services/ServicePolicyPanel.tsx",
+            "apps/operator/src/features/services/ServiceRequestsPanel.tsx",
+            "backend/internal/modules/logistics/services/service_requests.go",
+            "backend/internal/modules/logistics/services/service_requests_test.go",
+            "backend/database/migrations/00273_enterprise_service_requests.sql",
+            "backend/database/tests/enterprise_service_requests.sql",
+            "packages/api-client/src/operations/enterprise-services.ts",
+            "tests/journeys/enterprise-services/postman_fixture.py",
+            "tests/journeys/contract/enterprise-services/Quote.request.yaml",
+            "tests/journeys/operator/enterprise-service-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("enterprise-services",))
+
+    def test_parcel_policy_selects_its_own_journey(self):
+        for path in (
+            "apps/operator/src/features/logistics/ParcelPolicyPanel.tsx",
+            "apps/operator/src/features/logistics/parcel-policy-state.ts",
+            "apps/operator/src/features/logistics/parcel-policy-state.test.cjs",
+            "backend/internal/modules/logistics/parcelpolicy/policy.go",
+            "backend/internal/modules/logistics/parcelpolicy/policy_test.go",
+            "backend/database/migrations/00274_parcel_policy.sql",
+            "backend/database/tests/parcel_policy.sql",
+            "packages/api-client/src/operations/parcel-policy.ts",
+            "tests/journeys/parcel-policy/contract.py",
+            "tests/journeys/mobility/parcel-policy-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("parcel-policy",))
+        for path in (
+            "apps/customer/src/features/logistics/ParcelsPanel.tsx",
+            "apps/captain/src/features/logistics/CaptainParcelsPanel.tsx",
+            "apps/operator/src/features/logistics/LogisticsPanel.tsx",
+        ):
+            with self.subTest(shared=path):
+                self.assertEqual(select([path]), ("mobility-logistics", "parcel-policy"))
+        self.assertEqual(select(["apps/operator/src/features/policies/PoliciesPanel.tsx"]),
+                         ("enterprise-services", "parcel-policy"))
+        for path in ("backend/cmd/api/composition.go", "backend/cmd/api/browser_write.go",
+                     "backend/cmd/api/browser_write_test.go"):
+            with self.subTest(shared_api=path):
+                self.assertEqual(select([path]), ("enterprise-services", "parcel-policy"))
+
+    def test_enterprise_and_parcel_openapi_changes_keep_distinct_owners(self):
+        cases = (
+            ("/logistics/service-policies", "enterprise-services"),
+            ("/operator/logistics/service-requests/{id}/quote", "enterprise-services"),
+            ("/logistics/parcel-policy", "parcel-policy"),
+            ("/operator/logistics/parcel-policy", "parcel-policy"),
+            ("ServiceRequest", "enterprise-services"),
+            ("ServicePolicyPage", "enterprise-services"),
+            ("PublishParcelPolicyInput", "parcel-policy"),
+            ("ParcelPolicy", "parcel-policy"),
+            ("/logistics/parcels", "mobility-logistics"),
+            ("ParcelRequest", "mobility-logistics"),
+        )
+        for section, owner in cases:
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), (owner,))
+
     def test_branch_pickup_preview_selects_merchant_journey(self):
         for path in ("backend/database/migrations/00245_branch_pickup_preview.sql",
                      "backend/internal/modules/merchants/branch_pickup_preview.go",
@@ -318,7 +385,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",
@@ -331,7 +398,6 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("backend/internal/modules/mobility/rides.go",
                      "apps/customer/src/features/addresses/ServiceAddressChoices.tsx",
                      "apps/captain/src/features/delivery/transport-directions.ts",
-                     "apps/customer/src/features/logistics/ParcelsPanel.tsx",
                      "backend/database/migrations/00113_parcel_request_identity.sql",
                      "backend/database/migrations/00114_parcel_submission_readback.sql",
                      "backend/database/migrations/00192_parcel_delivery_proof.sql",
