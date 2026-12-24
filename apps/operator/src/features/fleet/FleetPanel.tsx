@@ -14,6 +14,7 @@ import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { VehicleSafetyHoldsPanel } from "./VehicleSafetyHoldsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
 import { VehicleRegistryPanel } from "./VehicleRegistryPanel";
+import { VehicleAssignmentPanel } from "./VehicleAssignmentPanel";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
   verified: { label: "موثقة", color: "success" },
@@ -215,6 +216,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       {showSafetyHolds ? <VehicleSafetyHoldsPanel client={client} session={session} vehicles={rows}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
     </Card>
+    <VehicleAssignmentPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
     <Card title="تقارير وقود المركبات" extra={
       <Button onClick={() => setShowFuel(value => !value)}>{showFuel ? "إخفاء الوقود" : "عرض الوقود"}</Button>
     }>

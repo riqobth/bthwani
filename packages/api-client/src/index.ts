@@ -28,6 +28,8 @@ export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,Captai
 import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
 import { vehicleRegistryOperations } from "./operations/vehicle-registry";
 export type {RegisteredVehicle,VehicleRegistrySelection,CaptainVehicleRegistryPage,OperatorVehicleRegistryPage,VehicleIdentityAuthority,RegisterVehicleInput,UpdateRegisteredVehicleInput,SelectRegisteredVehicleInput,ReviewRegisteredVehicleInput} from "./operations/vehicle-registry";
+import { vehicleAssignmentOperations } from "./operations/vehicle-assignment";
+export type {VehicleAssignmentContext,VehicleAssignmentActivation,ActivateVehicleAssignmentInput,AssignmentDocumentType,AssignmentDocument,AssignmentDocumentPage,SubmitAssignmentDocumentInput,ReviewAssignmentDocumentInput,RegisteredVehicleHold,RegisteredVehicleHoldPage,PlaceRegisteredVehicleHoldInput,ReleaseRegisteredVehicleHoldInput,ReconcileLegacyVehicleHoldInput,LegacyVehicleHoldBinding,VehicleServicePolicyService,VehicleAssignmentDocumentRule,VehicleServicePolicyRules,VehicleServicePolicy,PublishVehicleServicePolicyInput} from "./operations/vehicle-assignment";
 import { merchantCaptainSelectionOperations } from "./operations/merchant-captain-selection";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
@@ -128,6 +130,7 @@ export function productClient(
     ...partialInspectedWalletRefundOperations(context),
     ...fleetOperations(context),
     ...vehicleRegistryOperations(context),
+    ...vehicleAssignmentOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),
