@@ -22,3 +22,14 @@ textual read state using existing BTHWANI components.
 The migration verifier passed 184 checks and the focused API journey passed
 38 checks. Authenticated Chrome reopened a read notification. Customer web
 export and repository live checks passed.
+
+- [x] Reauthorize open notifications and clear prior metadata on denial.
+- [x] Fence notification navigation against newer selections and pending writes.
+- [x] Verify delayed responses, denial, retry and readback in authenticated Chrome.
+- [x] Clear private support details and drafts on scope denial, then reverify identity.
+
+The isolated Customer and Merchant notification journey passed 10 harness
+checks in 69.10 seconds. It also verified actual Store-grant revocation.
+The scoped 100x notification failure policy check caught 4 of 4 planted defects.
+Customer and Merchant Web builds and Android and iOS Metro exports passed.
+Physical-device lifecycle behavior remains unverified.

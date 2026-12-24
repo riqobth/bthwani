@@ -10,3 +10,7 @@ paging, revocation and acknowledgement in both applications.
 
 Checked tasks refer to the historical verification recorded above. Recheck affected behavior when source or acceptance changes.
 - [x] Verify conversation visibility and draft recovery after returning to the application.
+- [x] Verify Customer and Merchant notification histories clear on denial and recover on retry.
+
+The shared notification lifecycle is qualified with the support journey in
+`specs/061-support-notification-history/tasks.md`.

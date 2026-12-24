@@ -11,6 +11,13 @@ A Customer opens support notification history, distinguishes read and unread ent
 - History includes read and unread entries without changing their state.
 - Other Customers cannot see entries.
 - Older pages use an exclusive cursor and remain bounded.
+- Open notification lists reauthorize on foreground and while visible.
+  A denied case read immediately hides prior notification metadata.
+- Opening a notification cannot override newer support navigation or
+  acknowledge an obsolete selection. A pending support write prevents a
+  notification from switching the selected case.
+- Scope denial clears the visible case and retained account drafts. Recovery
+  requires a fresh read of the same person.
 
 ## Requirements
 

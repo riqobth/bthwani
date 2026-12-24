@@ -1,7 +1,7 @@
 import {uuid} from 'expo';
 import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
@@ -51,12 +51,17 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const [createReady,setCreateReady]=useState(false);
+ const [scopeDenied,setScopeDenied]=useState(false);
+ const [scopeRetryBusy,setScopeRetryBusy]=useState(false);
  const [lifecycle,setLifecycle]=useState(0);
  const generation=useRef(0);
+ const navigation=useRef(0);
+ const navigationRevision=useCallback(()=>navigation.current,[]);
+ function refreshView(){navigation.current++;setVersion(v=>v+1)}
  const active=useRef(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const mounted=useRef(true);
  const writing=useRef(false);
- const draftKey=(id:number|undefined,create:boolean)=>`${viewKey}:${create?'create':'reply:'+String(id??'none')}`;
+ const draftKey=(id:number|undefined,create:boolean)=>`${viewKey}:${create?'create':`reply:${String(id??'none')}`}`;
  const key=draftKey(selected,creating);
  const [command,setCommand]=useState<Command|null>(()=>pending.get(session)?.get(key)??null);
  const initialDraft=command??drafts.get(session)?.get(key);
@@ -70,11 +75,35 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   save(pending,session,key,null);save(drafts,session,key,null);
   setCommand(null);setSubject('');setBody('');
  },[session,key]);
+ const denyScope=useCallback(()=>{
+  // A changed identity invalidates every retained draft for this account.
+  const prefix=`${scopeId(client)}:${personId}:`;
+  for(const owners of [pending,drafts]){
+   const entries=owners.get(session);
+   if(entries)for(const entry of entries.keys())if(entry.startsWith(prefix))entries.delete(entry);
+  }
+  navigation.current++;generation.current++;
+  setCommand(null);setSubject('');setBody('');setLookup('');setQuery('');
+  setDetail(undefined);setList(undefined);setCreateReady(false);setNotice('');setError('');setScopeDenied(true);
+ },[client,session,personId]);
+ async function retryScope(){
+  if(scopeRetryBusy||!active.current)return;
+  const attempt=generation.current;
+  setScopeRetryBusy(true);
+  try{
+   const profile=await client.me(session);
+   if(mounted.current&&active.current&&attempt===generation.current&&profile.personId===personId){
+    setScopeDenied(false);refreshView();
+   }
+  }catch{/* Keep private content hidden until the identity is verified. */}
+  finally{if(mounted.current)setScopeRetryBusy(false)}
+ }
  const remember=useCallback((value:Command|null)=>{
   save(pending,session,key,value);
   setCommand(value);
  },[session,key]);
  function reset(id?:number,create=false){
+  navigation.current++;
   const next=draftKey(id,create);
   const saved=pending.get(session)?.get(next)??null;
   const draft=saved??drafts.get(session)?.get(next);
@@ -83,6 +112,7 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   setCreateReady(false);
   setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
  }
+ useLayoutEffect(()=>()=>{navigation.current++},[]);
  useEffect(()=>{
   mounted.current=true;
   const sub=AppState.addEventListener('change',state=>{
@@ -94,6 +124,7 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  },[]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: version explicitly requests a fresh server read.
  useEffect(()=>{
+  if(scopeDenied)return;
   let live=true;const attempt=generation.current;
   setError('');setDetail(undefined);setList(undefined);setCreateReady(false);
   const current=()=>live&&active.current&&attempt===generation.current;
@@ -109,13 +140,14 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
     }
    }catch(e){
     if(!current())return;
-    if(e instanceof ServiceError&&[401,403,404].includes(e.status))clearPrivate();
+    if(e instanceof ServiceError&&[401,403].includes(e.status)){denyScope();return}
+    if(e instanceof ServiceError&&e.status===404)clearPrivate();
     setError('تعذّر تحميل حالات الدعم. أعد المحاولة.');
    }
   }
   if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,orderId,before,version,lifecycle,clearPrivate]);
+ },[client,session,selected,creating,orderId,before,version,lifecycle,clearPrivate,scopeDenied,denyScope]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
@@ -123,6 +155,7 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   const title=subject.trim(),message=body.trim();
   if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||!orderId))return;
   const intent=command??{requestId:uuid.v4(),subject:title,body:message};
+  navigation.current++;
   const attempt=generation.current;
   const current=()=>mounted.current&&active.current&&attempt===generation.current;
   remember(intent);writing.current=true;setBusy(true);setNotice('');
@@ -134,12 +167,13 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
    }else if(selected){
     await client.replySupportCase(session,selected,false,intent.requestId,intent.body);
     if(!current())return;
-    clearPrivate();setBefore(undefined);setBack([]);setVersion(v=>v+1);setNotice('سُجّل الرد.');
+    clearPrivate();setBefore(undefined);setBack([]);refreshView();setNotice('سُجّل الرد.');
    }
   }catch(e){
    if(!current())return;
    if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
-    if([401,403,404].includes(e.status))clearPrivate();else remember(null);
+    if([401,403].includes(e.status)){denyScope();return}
+    if(e.status===404)clearPrivate();else remember(null);
     setNotice('تعذّر الإرسال. تحقق من حالة الطلب والدعم.');
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');
   }finally{writing.current=false;if(mounted.current)setBusy(false)}
@@ -148,24 +182,30 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  const page=detail??list;
  const visible=list?searchSupportPage(list.items,query):[];
  const tail=page?.items.at(-1);
+ if(scopeDenied)return <Card gap="md" padding="lg" testID="customer-support">
+  <Banner tone="warning" role="alert">تعذّر التحقق من صلاحية الدعم لهذا الحساب.</Banner>
+  <Button variant="secondary" disabled={scopeRetryBusy} onPress={()=>void retryScope()}>إعادة التحقق</Button>
+  {orderId?<Button variant="ghost" onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
+ </Card>;
  return <Card gap="md" padding="lg" testID="customer-support">
   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
    <ItemTitle>دعم الطلبات</ItemTitle>
    <Row gap="xs" flexWrap="wrap">
     <Button compact variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
-    {!creating?<Button compact variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
-    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى الصفحة الرئيسية</Button>:null}
+    {!creating?<Button compact variant="ghost" disabled={busy} onPress={refreshView}>تحديث حالات الدعم</Button>:null}
+    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
     {orderId&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true)}>فتح حالة للطلب {orderId}</Button>:null}
    </Row>
   </Row>
-  {!creating?<SupportNotifications client={client} session={session} onOpen={id=>reset(id)} refresh={version}/>:null}
+  {!creating?<SupportNotifications client={client} session={session} parentBusy={busy} navigationRevision={navigationRevision}
+   onOpen={id=>{if(writing.current)return false;reset(id);return true}} onScopeDenied={denyScope} refresh={version}/>:null}
   {!creating&&!selected?<Stack gap="xs">
    <Field label="رقم حالة الدعم" value={lookup} onChangeText={setLookup} keyboardType="number-pad" disabled={busy}/>
    {lookup.trim()&&lookupId===null?<Banner tone="warning" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Banner>:null}
    <Button variant="secondary" disabled={busy||lookupId===null} onPress={()=>{if(lookupId!==null)reset(lookupId)}}>فتح الحالة بالرقم</Button>
   </Stack>:null}
   {notice?<Banner tone="info" role="status">{notice}</Banner>:null}
-  {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></Stack>:null}
+  {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={refreshView}>إعادة القراءة</Button></Stack>:null}
   {creating?createReady?<Body emphasis="strong">حالة دعم للطلب {orderId}</Body>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected?
    detail?<Stack gap="sm">
     <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
@@ -191,8 +231,8 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
     </Row>)}
    </Stack>:<EmptyState title="لا توجد حالات دعم." description="يمكنك فتح حالة دعم جديدة من صفحة أي طلب."/>:!error?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:null}
   {!creating&&page&&(back.length>0||(page.more&&tail))?<Row gap="xs" flexWrap="wrap">
-   {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
-   {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
+   {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{refreshView();setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
+   {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{refreshView();setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
   </Row>:null}
   {creating&&createReady||detail&&(detail.case.state==='open'||!!command)?<Stack gap="sm">
    {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={value=>changeDraft({subject:value,body})} disabled={!!command||busy}/>:null}

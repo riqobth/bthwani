@@ -225,3 +225,9 @@ ts	id	event	commit	hash	note	result
 2026-12-24T17:04:57Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed behavioral boundary assertions and five targeted mutations.	holds
 2026-12-24T17:05:20Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
 2026-12-24T17:05:20Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed expiry boundaries and five reproducible behavioral mutations in verify/edits/public-content-window.json.	holds
+2026-12-24T17:25:54Z	notification-read-failure	add	f53e99eb	d53058f0d011b984	Private notification reads stop automatic retries on scope denial and missing resources, while transient failures remain retryable	unchecked
+2026-12-24T17:25:54Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:25:56Z	notification-read-failure	mutate	f53e99eb	d53058f0d011b984	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/notification-read-failure.txt	killed 4 of 4
+2026-12-24T17:26:08Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:29:40Z	notification-read-failure	mutate	f53e99eb	d53058f0d011b984	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/notification-read-failure.txt	killed 4 of 4
+2026-12-24T17:29:41Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds

@@ -15,3 +15,6 @@ an empty inbox. No push, email, contact data or financial action is involved.
 An open conversation clears its displayed messages when the application
 leaves the foreground. Returning requires a fresh authorized read. A draft
 may remain in the current session and is cleared when access is denied.
+
+Open notification histories recheck current authorization while visible.
+Failed reads hide prior entries, and foreground recovery requires a fresh read.

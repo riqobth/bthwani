@@ -1,0 +1,6 @@
+[
+  {"file":"packages/ui-expo/src/features/notifications/notification-read-failure.ts","find":"status===401||status===403","replace":"status===401","why":"Retry a forbidden scope"},
+  {"file":"packages/ui-expo/src/features/notifications/notification-read-failure.ts","find":"status===401||status===403","replace":"status===403","why":"Retry an unauthenticated scope"},
+  {"file":"packages/ui-expo/src/features/notifications/notification-read-failure.ts","find":"status===404","replace":"status===405","why":"Retry a missing resource"},
+  {"file":"packages/ui-expo/src/features/notifications/notification-read-failure.ts","find":"return 'retry';","replace":"return 'missing';","why":"Stop retrying transient failures"}
+]

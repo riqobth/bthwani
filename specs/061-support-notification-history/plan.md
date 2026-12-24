@@ -25,3 +25,10 @@ Support migration and handler, HTTP contract, API client and Customer notificati
 ## Complexity Tracking
 
 No new service or UI framework is needed.
+
+Reuse the shared notification read lifecycle for scoped reauthorization,
+foreground recovery and stale-response fencing. Bind notification opening to
+the support navigation revision and the parent write state. Refresh the list
+immediately on a denied case read.
+An identity denial also locks the support view until the same account is
+verified again. Keep missing resources and transient failures distinct.

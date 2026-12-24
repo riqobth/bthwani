@@ -42,6 +42,7 @@
     "./feedback": "./src/features/feedback/confirmation.ts",
     "./dev-session": "./src/features/dev-session.ts",
     "./order-conversation": "./src/features/order-conversation/index.ts",
+    "./notification-read": "./src/features/notifications/useNotificationRead.ts",
     "./date-time": "./src/date-time/provider.tsx",
     "./foreground-alerts": "./src/features/foreground-alerts/ForegroundAlerts.tsx",
     "./push-devices": "./src/features/push-devices/index.ts",
