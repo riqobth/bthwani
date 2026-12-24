@@ -6,6 +6,7 @@ import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {Badge,Banner,Button,EmptyState,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {EnterpriseCreateForm} from './EnterpriseCreateForm';
 import {EnterpriseRequestDetail} from './EnterpriseRequestDetail';
+import {ServiceCorrespondence} from './ServiceCorrespondence';
 import {
  clearEnterpriseCheckpoint,clearEnterpriseUpload,readEnterpriseCheckpoint,readEnterpriseUpload,
  saveEnterpriseCheckpoint,saveEnterpriseUpload,type UploadCheckpoint,
@@ -378,9 +379,11 @@ export function CustomerEnterpriseRequests({client,session,scope,person}:{
   </Stack>:creating&&policies?<EnterpriseCreateForm key={checkpoint??'new'} client={client} session={session}
    policies={policies} initialDraft={recoveredDraft} busy={busy} recovering={!!checkpoint}
    onSubmit={draft=>void create(draft)} onBack={back}/>:
-   selected!==undefined?detail?<EnterpriseRequestDetail key={detail.id} row={detail} busy={busy} blocked={!!upload}
+   selected!==undefined?detail?<><EnterpriseRequestDetail key={detail.id} row={detail} busy={busy} blocked={!!upload}
     onUpload={kind=>void pick(kind)} onRead={id=>void readDocument(id)}
-    onAccept={rev=>void transition('accept',rev)} onCancel={rev=>void transition('cancel',rev)} onBack={back}/>:
+    onAccept={rev=>void transition('accept',rev)} onCancel={rev=>void transition('cancel',rev)} onBack={back}/>
+    <ServiceCorrespondence client={client} session={session} scope={scope} person={person} id={detail.id} status={detail.status}
+     onChanged={()=>{setNotice('تعذّر إرسال الرسالة. راجع حالة الطلب المحدّثة.');refresh()}}/></>:
     !error&&!readError?<SkeletonCard/>:null:
    <>
     <Row gap="sm" flexWrap="wrap" alignItems="center">

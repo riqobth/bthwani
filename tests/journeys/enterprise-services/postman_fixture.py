@@ -30,12 +30,15 @@ def qualify_enterprise_postman(root, postman, url, customer, other, operator, ca
           status == 200 and uploaded['revision'] == 2 and len(uploaded['documents']) == 1)
     status, cancel = send(base, 'POST', {**intent, 'requestId': uid()}, customer)
     check('Postman synthetic cancellation request created', status == 200 and cancel['revision'] == 1)
+    status, correspondence = send(base, 'POST', {**intent, 'requestId': uid()}, customer)
+    check('Postman synthetic correspondence request created', status == 200 and correspondence['revision'] == 1)
     fixture = {
         'baseUrl': url, 'tokenCustomer': customer, 'tokenOther': other, 'tokenOperator': operator,
         'requestId': intent['requestId'], 'requestIdPath': str(request['id']),
         'documentId': str(uploaded['documents'][0]['id']), 'cancelId': str(cancel['id']),
         'uploadId': upload['requestId'], 'pdf': pdf, 'quoteId': uid(),
         'executionStartId': uid(), 'executionCompleteId': uid(),
+        'correspondenceId': str(correspondence['id']), 'correspondenceKey': uid(), 'correspondenceNewKey': uid(),
         'expiresAt': (datetime.datetime.now(datetime.timezone.utc) +
                       datetime.timedelta(hours=1)).isoformat(),
     }

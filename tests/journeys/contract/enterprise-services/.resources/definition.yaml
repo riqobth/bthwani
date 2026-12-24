@@ -1,6 +1,6 @@
 $kind: collection
 name: BTHWANI synthetic enterprise services
-description: Isolated service policy, private document, quote, consent, execution and recovery contracts.
+description: Isolated service policy, private document, quote, consent, execution, correspondence and recovery contracts.
 variables:
   baseUrl: ""
   tokenCustomer: ""
@@ -14,5 +14,8 @@ variables:
   pdf: ""
   quoteId: ""
   expiresAt: ""
-executionStartId: ""
-executionCompleteId: ""
+  executionStartId: ""
+  executionCompleteId: ""
+  correspondenceId: ""
+  correspondenceKey: ""
+  correspondenceNewKey: ""

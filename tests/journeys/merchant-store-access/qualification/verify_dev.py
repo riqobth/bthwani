@@ -912,6 +912,9 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/execution-customer-browser.cjs'],
      input=json.dumps([url,b[2:],a[2:],request['id']]),text=True,timeout=180,check=True)
     check('Customer sees scoped completed enterprise execution',True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/correspondence-browser.cjs'],
+     input=json.dumps([url,b[2:],a[2:],c[2:]]),text=True,timeout=180,check=True)
+    check('Customer and Operator recover private service correspondence',True)
     return
    if mode=='parcel-policy':
     stage='parcel policy authorization and browser journey'

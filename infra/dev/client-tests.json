@@ -46,6 +46,7 @@
     "apps/customer/src/features/checkout/cash-confirmation.test.cjs",
     "apps/customer/src/features/service-requests/service-history-search.test.cjs",
     "apps/customer/src/features/service-requests/enterprise-request-state.test.cjs",
+    "apps/customer/src/features/service-requests/service-correspondence.checks.cjs",
     "apps/customer/src/features/cart/cart-checkpoint.test.cjs",
     "apps/customer/src/features/checkout/basket-review.test.cjs",
     "apps/customer/src/features/checkout/basket-review-flow.test.cjs",

@@ -4325,3 +4325,51 @@ test('parcel policies preserve committed restrictions and verify publication rec
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('service correspondence binds private pages and exact send receipts to the request',async()=>{
+ const api=client('native'),key='12345678-1234-4234-8234-123456789abc';
+ const message={id:12,serviceRequestId:7,role:'customer',body:'مرحبا',sentAt:'2026-12-24T10:00:00Z'};
+ const older={...message,id:11,role:'operator',body:'رد'};
+ try{
+  let calls=fixture({items:[message,older],more:false});
+  assert.deepEqual(await api.listCustomerServiceCorrespondence(native,7,13),{items:[message,older],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-requests/7/correspondence/messages');
+  assert.equal(new URL(calls[0].url).searchParams.get('before'),'13');
+  calls=fixture({items:[message],more:false});
+  assert.deepEqual(await api.listOperatorServiceCorrespondence(native,7),{items:[message],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/operator/logistics/service-requests/7/correspondence/messages');
+  fixture(message);
+  assert.deepEqual(await api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),message);
+  fixture({...message,role:'operator'});
+  assert.equal((await api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'})).role,'operator');
+  for(const value of [
+   {...message,serviceRequestId:8},{...message,role:'operator'},{...message,body:'changed'},
+   {...message,internalPersonId:9},{...message,id:0},{...message,sentAt:'invalid'},
+   {...message,body:'\ud800'},{...message,body:'a\nb'},
+  ]){
+   fixture(value);
+   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(503));
+  }
+  for(const value of [
+   {items:[{...message,serviceRequestId:8}],more:false},{items:[older,message],more:false},
+   {items:[message,message],more:false},{items:[message],more:true},{items:[],more:false,private:true},
+   {items:[{...message,body:"a\nb"}],more:false},{items:[{...message,body:"\ud800"}],more:false},
+  ]){
+   fixture(value);
+   await assert.rejects(api.listCustomerServiceCorrespondence(native,7),rejected(503));
+  }
+  fixture({items:[message],more:false});
+  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,12),rejected(503));
+  fixture({...message,role:"operator",body:"changed"});
+  await assert.rejects(api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:"مرحبا"}),rejected(503));
+  calls=fixture(message);
+  for(const body of ['', ' text','a\nb','\ud800','x'.repeat(1001)]){
+   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body}),rejected(400));
+  }
+  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:'00000000-0000-0000-0000-000000000000',body:'x'}),rejected(400));
+  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,0),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({},429);
+  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(429));
+ }finally{global.fetch=originalFetch}
+});

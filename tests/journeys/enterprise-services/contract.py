@@ -124,6 +124,37 @@ def verify_enterprise_services(url, customer, other, operator, call, token, chec
       (SELECT count(*) FROM support.notifications), (SELECT count(*) FROM notifications.order_push_queue))"""
     effects_before = sql(effects_query)
     committed = accepted[0][1]
+    correspondence = path + '/correspondence/messages'
+    op_correspondence = op_path + '/correspondence/messages'
+    message = {'requestId': uid(), 'body': 'رسالة خاصة للطلب'}
+    check('correspondence is restricted to the request owner and active Operator',
+          read(correspondence, other)[0] == 404 and read(op_correspondence, customer)[0] == 403 and
+          send(correspondence, 'POST', message, other)[0] == 404 and
+          send(op_correspondence, 'POST', message, customer)[0] == 403 and
+          call(url, correspondence)[0] == 401)
+    check('correspondence rejects invalid content and cursors',
+          send(correspondence, 'POST', {**message, 'body': 'x' * 1001}, customer)[0] == 400 and
+          send(correspondence, 'POST', {**message, 'requestId': '00000000-0000-0000-0000-000000000000'}, customer)[0] == 400 and
+          read(correspondence + '?before=0', customer)[0] == 400 and
+          read(correspondence + '?before=1&before=2', customer)[0] == 400)
+    messages = parallel(lambda body: send(correspondence, 'POST', body, customer), [message] * 4)
+    check('concurrent correspondence retries bind one private message',
+          all(result == messages[0] for result in messages) and messages[0][0] == 200 and
+          set(messages[0][1]) == {'id', 'serviceRequestId', 'role', 'body', 'sentAt'} and
+          messages[0][1]['serviceRequestId'] == rid and messages[0][1]['role'] == 'customer' and
+          messages[0][1]['body'] == message['body'])
+    check('correspondence replay rejects changed text and Operator role is separate',
+          send(correspondence, 'POST', {**message, 'body': 'تغيير'}, customer)[0] == 409 and
+          send(op_correspondence, 'POST', message, operator)[1]['role'] == 'operator')
+    extra = parallel(lambda n: send(correspondence, 'POST',
+                     {'requestId': uid(), 'body': f'رسالة {n}'}, customer), range(49))
+    page = read(correspondence, customer)[1]
+    older = read(correspondence + '?before=' + str(page['items'][-1]['id']), customer)[1]
+    check('correspondence pages are bounded, descending and exclusive',
+          all(status == 200 for status, _ in extra) and len(page['items']) == 50 and page['more'] and
+          len(older['items']) == 1 and not older['more'] and
+          all(a['id'] > b['id'] for a, b in zip(page['items'] + older['items'], (page['items'] + older['items'])[1:])) and
+          read(op_correspondence, operator)[1] == page)
     execute = op_path + '/execution'
     start = {'commandId': uid(), 'revision': committed['revision'], 'action': 'start'}
     check('execution rejects unauthorized actors and invalid commands',
@@ -151,6 +182,11 @@ def verify_enterprise_services(url, customer, other, operator, call, token, chec
           len(successful) == 1 and sorted(result[0] for result in completions) == [200, 409, 409, 409] and
           successful[0]['request']['status'] == 'completed')
     finished = successful[0]['request']
+    check('closed correspondence remains readable and permits only identical authorized replay',
+          send(correspondence, 'POST', message, customer) == messages[0] and
+          send(correspondence, 'POST', {**message, 'requestId': uid()}, customer)[0] == 409 and
+          send(op_correspondence, 'POST', {**message, 'requestId': uid()}, operator)[0] == 409 and
+          read(correspondence, customer)[0] == 200 and read(correspondence, other)[0] == 404)
     check('lost start response replays original event with current authorized request',
           send(execute, 'POST', start, operator) == (200, {'request': finished, 'event': running['event']}) and
           read(path, customer) == (200, finished) and

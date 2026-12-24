@@ -39,6 +39,8 @@ import { parcelPolicyOperations } from "./operations/parcel-policy";
 export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./operations/parcel-policy";
 export {parcelReturnAllowed} from "./operations/parcel-policy";
 import { enterpriseServiceOperations } from "./operations/enterprise-services";
+import { serviceCorrespondenceOperations } from "./operations/service-correspondence";
+export type {ServiceCorrespondenceMessage,ServiceCorrespondencePage,SendServiceCorrespondenceInput} from "./operations/service-correspondence";
 export type {ServicePolicy,ServicePolicyPage,SaveServicePolicyInput,ServiceRequest,ServiceRequestPage,CreateServiceRequestInput,UploadServiceDocumentInput,QuoteServiceRequestInput,ServiceRequestTransitionInput,ServiceExecutionInput,ServiceExecutionEvent,ServiceExecutionReceipt} from "./operations/enterprise-services";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { accountRecoveryOperations } from "./operations/account-recovery";
@@ -107,6 +109,7 @@ export function productClient(
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
     ...enterpriseServiceOperations(context),
+    ...serviceCorrespondenceOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),

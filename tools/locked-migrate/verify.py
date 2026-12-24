@@ -2361,6 +2361,7 @@ try:
             ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
             ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
             ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
+            ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],

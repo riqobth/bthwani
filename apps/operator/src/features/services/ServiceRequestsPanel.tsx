@@ -30,6 +30,7 @@ import {
 import { executionAction } from "./service-execution-checkpoint";
 import { createServiceRequestNavigation } from "./service-request-navigation";
 import { useServiceExecution } from "./use-service-execution";
+import { ServiceCorrespondence } from "./ServiceCorrespondence";
 
 type Client = ReturnType<typeof productClient>;
 type Request = Awaited<ReturnType<Client["operatorServiceRequest"]>>;
@@ -610,6 +611,12 @@ function RequestsWorkspace({
                   {detail.quote ? "إصدار عرض جديد" : "إصدار عرض سعر"}
                 </Button>
               ) : null}
+              <ServiceCorrespondence client={client} session={session} scope={scope} id={detail.id}
+                status={detail.status} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+                onChanged={() => {
+                  setNotice("تعذّر إرسال الرسالة. راجع حالة الطلب المحدّثة.");
+                  setRefresh(n => n + 1);
+                }}/>
               {executionAction(detail.status) ? (
                 <Button type="primary"
                   disabled={!execution.ready || execution.busy || execution.saved.length > 0 ||

@@ -355,11 +355,14 @@ test('Operator parcel policy and service recovery select their owner tests', () 
   const policy = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
   const service = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
   const execution = 'apps/operator/src/features/services/service-execution-checkpoint.test.cjs';
+  const correspondence = 'apps/customer/src/features/service-requests/service-correspondence.checks.cjs';
   for (const [source, expected] of [
     ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', policy],
     ['apps/operator/src/features/logistics/parcel-policy-state.ts', policy],
     ['apps/operator/src/features/services/ServicePolicyPanel.tsx', service],
-    ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [service, execution]],
+    ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [service, execution, correspondence]],
+    ['apps/operator/src/features/services/ServiceCorrespondence.tsx', correspondence],
+    ['apps/customer/src/features/service-requests/ServiceCorrespondence.tsx', correspondence],
     ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', service],
     ['apps/operator/src/features/services/service-write-checkpoint.ts', service],
     ['apps/operator/src/features/services/service-execution-checkpoint.ts', execution],
