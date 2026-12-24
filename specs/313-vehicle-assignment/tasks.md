@@ -26,7 +26,7 @@
   targeted offer snapshots, safety actions, policy and recovery.
 - [ ] Verify Captain and Operator journeys, Merchant targeted offers and
   Customer task readback, including stale selection and accessibility.
-- [ ] Test legacy inventory, ambiguous holds, existing overlapping custody,
+- [x] Test legacy inventory, ambiguous holds, existing overlapping custody,
   unknown outcomes, retry, authorization revocation and forward recovery.
 - [ ] Record reference decision and integrated evidence in #55, #56 and #57.
   Keep activation and outstanding policy decisions open until authorized.
