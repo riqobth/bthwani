@@ -13,6 +13,7 @@ import { VehicleFuelPanel } from "./VehicleFuelPanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { VehicleSafetyHoldsPanel } from "./VehicleSafetyHoldsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
+import { VehicleRegistryPanel } from "./VehicleRegistryPanel";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
   verified: { label: "موثقة", color: "success" },
@@ -156,8 +157,9 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
 
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%" }}>
+    <VehicleRegistryPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
     <Card
-      title="الأسطول ومركبات الكباتن"
+      title="الملف التشغيلي الحالي لمركبات الكباتن"
       extra={
         <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
           تحديث الأسطول

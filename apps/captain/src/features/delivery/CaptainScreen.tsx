@@ -20,6 +20,7 @@ import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui-expo/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
+import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
@@ -125,8 +126,8 @@ export default function Captain(){
    page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
    page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit}/>:null):
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
-   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}
-    initialOpenReminder={openReminder}/>:null):
+   <Stack key="vehicle" gap="lg"><VehicleRegistryPanel client={reader.client} session={reader.session}/><VehiclePanel client={reader.client} session={reader.session} initialVehicle={board.vehicle}
+    initialOpenReminder={openReminder}/></Stack>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
     <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
      onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;

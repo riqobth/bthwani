@@ -13,7 +13,7 @@ TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy',)
+BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -873,6 +873,26 @@ try:
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='vehicle-registry':
+    stage='vehicle registry authorization and browser journey'
+    from types import SimpleNamespace
+    sys.path.insert(0,str(JOURNEYS/'_shared'))
+    from harness import SyntheticIdentity
+    import runpy
+    actors=[SyntheticIdentity(*register(i)) for i in range(101,106)]
+    op,ungranted,cap_a,cap_b,customer=actors
+    sql("INSERT INTO identity.people(id) VALUES (101),(102),(103),(104),(105);"
+        f"INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+        f"('{op.subject}',101),('{ungranted.subject}',102),('{cap_a.subject}',103),('{cap_b.subject}',104),('{customer.subject}',105);"
+        "INSERT INTO operators.operators(id,person_id,state) VALUES (101,101,'active'),(102,102,'active');"
+        "INSERT INTO fulfillment.captains(person_id,active) VALUES (103,true),(104,true);"
+        "INSERT INTO fulfillment.vehicle_registry_reviewers(person_id) VALUES (101);"
+        "INSERT INTO fulfillment.vehicle_identity_authorities(namespace,label) VALUES ('synthetic_registry','Synthetic registry');")
+    fixture=SimpleNamespace(url=url,stage=stage,sql=sql,check=check,
+     register_identity=lambda i:SyntheticIdentity(*register(i)),
+     call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
+    runpy.run_path(str(JOURNEYS/'vehicle-registry/verify.py'))['verify'](fixture,*actors)
+    return
    if mode=='enterprise-services':
     stage='enterprise service contracts and browser journeys'
     sys.path.insert(0,str(JOURNEYS/'enterprise-services'))

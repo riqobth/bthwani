@@ -38,6 +38,30 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("enterprise-services",))
 
+    def test_vehicle_registry_selects_its_own_journey(self):
+        for path in (
+            "apps/captain/src/features/fleet/VehicleRegistryPanel.tsx",
+            "apps/operator/src/features/fleet/VehicleRegistryPanel.tsx",
+            "backend/internal/modules/fulfillment/vehicle_registry.go",
+            "backend/database/migrations/00277_service_vehicle_registry.sql",
+            "backend/database/tests/service_vehicle_registry.sql",
+            "packages/api-client/src/operations/vehicle-registry.ts",
+            "packages/api-client/src/vehicle-registry.test.cjs",
+            "tests/journeys/vehicle-registry/browser.cjs",
+            "tests/journeys/vehicle-registry/verify.py",
+            "tests/journeys/contract/vehicle-registry/Review.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("vehicle-registry",))
+        for section in ("/captain/vehicle-registry/selection", "/operator/fleet/vehicle-identity-authorities",
+                        "RegisteredVehicle", "ReviewRegisteredVehicleInput"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), ("vehicle-registry",))
+        for path in ("apps/captain/src/features/delivery/CaptainScreen.tsx",
+                     "apps/operator/src/features/fleet/FleetPanel.tsx"):
+            self.assertIn("vehicle-registry", select([path]))
+
     def test_parcel_policy_selects_its_own_journey(self):
         for path in (
             "apps/operator/src/features/logistics/ParcelPolicyPanel.tsx",
@@ -404,7 +428,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy"))
 
     def test_account_recovery_owners_select_recovery(self):

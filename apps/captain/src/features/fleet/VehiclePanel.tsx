@@ -120,7 +120,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
     <Stack gap="lg" testID="captain-vehicle-panel">
       <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <SectionTitle>ملف المركبة</SectionTitle>
+          <SectionTitle>الملف التشغيلي الحالي للمركبة</SectionTitle>
           {vehicle ? (
             <Badge tone={stateLabels[vehicle.verificationState].tone}>
               {stateLabels[vehicle.verificationState].label}
@@ -129,6 +129,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
             <Badge tone="neutral">غير مسجلة</Badge>
           )}
         </Row>
+        <Body color="muted">يستمر استخدام هذا الملف في الإجراءات التشغيلية الحالية إلى حين تفعيل سجل المركبات.</Body>
         {vehicle?.reviewNote ? (
           <Banner tone={vehicle.verificationState === 'rejected' ? 'warning' : 'info'}>
             {`ملاحظة المشغل: ${vehicle.reviewNote}`}
