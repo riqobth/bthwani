@@ -66,7 +66,7 @@ export { ServiceError } from "./service-error";
 export {rememberRecoveryFlow,consumeRecoveryFlow} from "./recovery-binding";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
-export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
+export { normalizeDecimalDigits, parseIntegerInput, trimTrailingZeros } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
 export { validStockTransferInput,validStockCountInput,validStockReceiptInput,validCountReason } from "./validation/stock";
 export {

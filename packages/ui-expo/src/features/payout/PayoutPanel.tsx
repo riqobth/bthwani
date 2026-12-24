@@ -59,7 +59,7 @@ function readFirstCheckpoint(base:string,tabId:string):Checkpoint|undefined{
   const key=localStorage.key(i);
   if(key?.startsWith(prefix))keys.push(key);
  }
- for(const key of keys.sort()){
+ for(const key of keys.sort((a,b)=>a<b?-1:a>b?1:0)){
   const intent=readIntent(key);
   if(!intent)continue;
   if(key!==requestKey(base,intent.requestId,tabId))throw new Error('Invalid payout checkpoint key');
@@ -93,7 +93,7 @@ async function recoverAbandonedCheckpoint(base:string,tabId:string):Promise<bool
   const key=localStorage.key(i);
   if(key?.startsWith(prefix))keys.push(key);
  }
- for(const key of keys.sort()){
+ for(const key of keys.sort((a,b)=>a<b?-1:a>b?1:0)){
   const suffix=key.slice(prefix.length),match=/^([a-f0-9-]{36})\.request\.([a-f0-9-]{36})$/.exec(suffix);
   if(!match||match[1]===tabId||!isNonNilUuid(match[1])||!isNonNilUuid(match[2]))continue;
   const recovered=await withAbandonedPayoutTab(match[1],()=>{

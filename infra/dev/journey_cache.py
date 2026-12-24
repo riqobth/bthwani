@@ -14,7 +14,6 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
 from runtime_journeys import JOURNEYS
@@ -144,7 +143,7 @@ def compute_all(journeys: list[str], root: Path = ROOT, env_key: str = "") -> di
     return {name: fingerprint_inputs(name, files, hash_rel, env_key) for name in journeys}
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -165,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     if not selected:
         if args.cmd == "plan":
             print(json.dumps({"run": [], "reused": []}) if args.format == "json" else "")
-        return 0
+        return
     current = compute_all(selected, ROOT, args.env_key)
     if args.cmd == "plan":
         cached = load_records(cache_file)
@@ -174,13 +173,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"run": run_now, "reused": reused}, separators=(",", ":")))
         else:
             print(",".join(run_now))
-        return 0
+        return
     existing = load_records(cache_file)
     existing.update(current)
     save_records(cache_file, existing)
     print(f"Recorded {len(selected)} passing journey fingerprint(s)")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

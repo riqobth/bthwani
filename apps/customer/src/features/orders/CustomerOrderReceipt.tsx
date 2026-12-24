@@ -39,7 +39,7 @@ function ReceiptDownload({order}:{order:Order}){
 }
 
 export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean;book:CartDraftBook}){
- const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
+ const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):Number.NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
    return [await api.customerOrderByID(session,id,true,true)??'missing'] satisfies Receipt[];

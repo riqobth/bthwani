@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { parseCoordinatePairInput, type ActiveServiceArea, type CustomerAddress, type Session } from '@bthwani/api-client';
+import { parseCoordinatePairInput, trimTrailingZeros, type ActiveServiceArea, type CustomerAddress, type Session } from '@bthwani/api-client';
 import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 
@@ -7,7 +7,11 @@ export function savedAddressPin(address:CustomerAddress):[string,string] {
   const {latitude,longitude}=address;
   if(typeof latitude!=='number'||typeof longitude!=='number'||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
     Math.abs(latitude)>90||Math.abs(longitude)>180)return ['',''];
-  const coordinate=(value:number)=>value.toFixed(7).replace(/\.?0+$/,'');
+  const coordinate=(value:number)=>{
+    const [whole,raw='']=value.toFixed(7).split('.');
+    const fraction=trimTrailingZeros(raw);
+    return whole+(fraction?'.'+fraction:'');
+  };
   return [coordinate(latitude),coordinate(longitude)];
 }
 
