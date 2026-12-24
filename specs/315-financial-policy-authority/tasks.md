@@ -7,7 +7,7 @@
   operations and generated bindings.
 - [x] T004 Verify database authorization, concurrency, replay and migration.
 - [x] T005 Verify affected Operator and HTTP recovery journeys.
-- [ ] T006 Record measured evidence and remaining acceptance in the owning
+- [x] T006 Record measured evidence and remaining acceptance in the owning
   issues.
 
 ## Evidence

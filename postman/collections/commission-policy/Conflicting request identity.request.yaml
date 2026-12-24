@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/stores/{{storeId}}/commission-policy"
+method: PUT
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"commissionBps":101,"revision":1,"requestId":"{{requestId}}"}
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(409));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+    language: text/javascript
+order: 6000

@@ -79,6 +79,13 @@ permission hint was simulated for this browser case. PostgreSQL tests separately
 exercise actual revocation. The browser verified archive, restore and replay.
 The typed client and focused Operator checkpoint tests also passed.
 
+The local Postman CLI 1.83.0 ran the saved
+`postman/collections/commission-policy` requests against isolated HTTP,
+PostgreSQL and identity services. Eight requests and 29 named assertions passed.
+The collection covers scoped authority, denial, exact replay, conflicting
+identity reuse, stale revisions and the legacy response shape. The runner
+checks the requests against OpenAPI and disables report events.
+
 An independent source review found the cross-Store recovery block and an
 unscoped legacy read. Both were corrected and covered by the tests. The 100x
 bounded checkpoint property caught 3 of 3 sampled mutations with seed 23.
@@ -86,8 +93,8 @@ The source review and local tests cover the changed scope. Existing unrelated
 100x ledger entries still report stale or unproven evidence. CodeRabbit was
 not sent unpublished source because external disclosure is not authorized.
 The earlier 14-check HTTP probe was temporary and preceded the final legacy
-read change. The persistent browser and migration checks are the evidence
-for the current candidate.
+read change. The saved Postman collection, browser and migration checks are
+the reproducible evidence for the current candidate.
 
 See the [specification](spec.md), [plan](plan.md) and [tasks](tasks.md) for
 acceptance and measured evidence.
