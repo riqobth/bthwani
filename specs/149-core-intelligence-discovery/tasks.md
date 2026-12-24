@@ -92,3 +92,11 @@ remains unverified.
 Live and fast checks and the Operator Web build passed. The focused settlement
 qualification passed 32 checks, including read-only attention and settlement
 recovery. 100x detected both seeded ordering and filtering defects.
+
+## Stock-review handoff freshness
+
+- [x] Revalidate the owner catalogue on overview entry and before opening stock.
+- [x] Verify delayed reads, newly added offers, denied access and recovery in the Merchant browser.
+
+Merchant Web and live checks passed. The focused Chrome/runtime journey passed
+7 checks in 13.51s, including failed handoff, grant revocation and recovery.

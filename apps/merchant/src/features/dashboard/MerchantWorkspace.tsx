@@ -26,7 +26,7 @@ import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
-import {stockReviewCounts,type StockReviewFilter} from '../catalog/catalog-list';
+import type {StockReviewFilter} from '../catalog/catalog-list';
 import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/StockDetailPanel';
@@ -123,11 +123,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
- const [catalogRead,setCatalogRead]=useState<{items:CatalogItem[];receivedAt:string}|null>(null);
- const items=catalogRead?.items??null;
- const setItems=useCallback((value:CatalogItem[]|null)=>{
-  setCatalogRead(value===null?null:{items:value,receivedAt:new Date().toISOString()});
- },[]);
+ const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
@@ -200,6 +196,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const rawSectionRef=useRef(rawSection);
  rawSectionRef.current=rawSection;
  const [catalogStockRequest,setCatalogStockRequest]=useState<{scope:string;storeId:number;itemId:number|StockReviewFilter}|null>(null);
+ const clearCatalogAccess=useCallback(()=>{
+  setItems(null);setStockDetail(null);setCatalogStockRequest(null);
+ },[]);
  const setSection=useCallback((next:WorkspaceSection)=>{
   if(next!=='catalog')setCatalogStockRequest(null);
   if((next==='overview'&&rawSectionRef.current===undefined)||rawSectionRef.current===next)return;
@@ -388,6 +387,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{await readOrderStock(client,session,selected.id)}
   finally{setBusy(false)}
  }
+ async function openCatalogStock(itemId:number|StockReviewFilter){
+  if(!client||!session||!selected||busy||logoutPending)return false;
+  const scope=client.context(session);
+  if(!scope)return false;
+  setBusy(true);setError('');
+  try{
+   const current=await client.items(session,selected.id);
+   // Browser navigation may have moved away while the catalogue was loading.
+   if(rawSectionRef.current&&rawSectionRef.current!=='overview')return false;
+   setItems(current);setCatalogStockRequest({scope,storeId:selected.id,itemId});setSection('catalog');
+   return true;
+  }catch(error){
+   if(error instanceof ServiceError&&[401,403,404].includes(error.status))clearCatalogAccess();
+   if(!rawSectionRef.current||rawSectionRef.current==='overview')setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
+   return false;
+  }
+  finally{setBusy(false)}
+ }
  async function refreshIntake(){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');
@@ -523,19 +540,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        </Stack>:selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          profile={profile} availability={availability} onRefreshIntake={()=>void refreshIntake()}
-         stockReview={items===null?null:stockReviewCounts(items)}
-         stockReadAt={catalogRead?.receivedAt}
-         onRefreshStock={()=>void refreshOrderStock()}
-         onReviewStock={filter=>{
-          const scope=client.context(session);
-          if(!scope)return;
-          setCatalogStockRequest({scope,storeId:selected.id,itemId:filter});setSection('catalog');
-         }}
-         onOpenStock={itemId=>{
-          const scope=client.context(session);
-          if(!scope)return;
-          setCatalogStockRequest({scope,storeId:selected.id,itemId});setSection('catalog');
-         }}
+         onOpenStock={openCatalogStock} onCatalogDenied={clearCatalogAccess}
          onSettings={next=>{setSettingsSection(next);setSection('store')}}
          busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
          onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}} onOrder={id=>{

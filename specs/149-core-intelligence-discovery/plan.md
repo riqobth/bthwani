@@ -65,3 +65,10 @@ rule is added to the application.
 Reuse the authorized Finance unsettled-order projection. Sort missing terms
 first with order ID as the tie breaker, and provide a reversible local filter.
 Keep all settlement writes and receipt recovery at the existing Finance owner.
+
+## Stock-review handoff freshness
+
+Read the existing owner-provided catalogue on overview entry and explicit
+refresh. Keep its count snapshot independent of the editing workspace. Before
+opening the filtered catalogue or an item's stock, refresh the workspace's
+catalogue and respect intervening navigation.

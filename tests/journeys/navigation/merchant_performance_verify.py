@@ -2,7 +2,6 @@
 import json
 import os
 import pathlib
-import select
 import subprocess
 import sys
 import time
@@ -10,21 +9,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests/journeys/_shared"))
 from harness import RuntimeHarness, redact_diagnostic  # noqa: E402
-
-
-def wait_for_signal(process, expected, timeout=50):
-    readable, _, _ = select.select([process.stdout], [], [], timeout)
-    if not readable:
-        raise RuntimeError(f"Timed out waiting for {expected}")
-    line = process.stdout.readline().strip()
-    if line != expected:
-        diagnostic = redact_diagnostic(process.stderr.read()[-2000:]) if not line else ""
-        raise RuntimeError(f"Unexpected browser signal {line!r} while waiting for {expected}. {diagnostic}")
-
-
-def send_signal(process, signal):
-    process.stdin.write(signal + "\n")
-    process.stdin.flush()
+from browser_process import send_signal, wait_for_signal  # noqa: E402
 
 
 def main():

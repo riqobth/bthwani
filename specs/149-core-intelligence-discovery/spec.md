@@ -159,3 +159,8 @@ order context. Navigation and filtering never settle an order.
 Re-entering the ledger or changing the referred order reloads its authorized
 data. Failed reads clear stale rows and receipt times, and delayed responses
 cannot replace a later read.
+
+The Merchant overview reads the authorized catalogue again on each visit.
+Opening a stock-review filter or a ranked item's stock first refreshes the
+catalogue used by the destination. A late read from an earlier visit cannot
+replace the current counts. A failed handoff remains on the overview for retry.
