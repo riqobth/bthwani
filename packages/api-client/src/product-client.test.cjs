@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {productClient:merchantClient,ServiceError,isValidWeeklyHours,isValidServiceAreaIds}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const {productClient:merchantClient,ServiceError,isValidWeeklyHours,isValidServiceAreaIds,validStoreAvailabilityInput,matchesStoreAvailabilityInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 const native={mode:'native',token:'synthetic-session'};
 const browser={mode:'browser'};
 const valid={id:7,name:'Synthetic Store'};
@@ -1200,6 +1200,40 @@ test('reviewed mixed and free pickup orders preserve exact prices and payment se
   result={...freeOrder,status:'ready',deliveryStatus:'offered'};await assert.rejects(api.checkout(browser,freeBody),rejected(503));
   await assert.rejects(api.pay(browser,freeOrder,body.requestId),rejected(400));
  }finally{global.fetch=originalFetch}
+});
+
+test('retained availability commands validate the same input as the write contract',async()=>{
+ const base={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:false,revision:'7'};
+ assert.equal(validStoreAvailabilityInput(base),true);
+ const week=Array.from({length:7},()=>[]);
+ assert.equal(validStoreAvailabilityInput({...base,scheduleEnabled:true,weeklyHours:week,closedDates:[],serviceAreaIds:[]}),true);
+ for(const value of [null,[],{...base,extra:true},{...base,revision:'0'},{...base,pauseReason:' bad'},
+  {...base,acceptingOrders:true},{...base,pickupEnabled:false},{...base,scheduleEnabled:true},
+  {...base,weeklyHours:week},{...base,closedDates:['2027-02-30']},{...base,serviceAreaIds:[1,1]},
+  {...base,storeDeliveryEnabled:'true'}])assert.equal(validStoreAvailabilityInput(value),false);
+ const api=client('browser');
+ try{
+  const calls=fixture([]);await assert.rejects(api.setStoreAvailability(browser,7,{...base,revision:'0'}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('availability reconciliation compares each requested setting and ignores omitted settings',()=>{
+ const week=[[{opensAt:'09:00',closesAt:'10:00'}],[],[],[],[],[],[]];
+ const current={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,
+  storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:true,weeklyHours:week,
+  closedDates:['2027-01-01','2027-02-01'],serviceAreas:[{serviceAreaId:2},{serviceAreaId:9}],revision:'8'};
+ const input={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'7'};
+ assert.equal(matchesStoreAvailabilityInput(input,current),true);
+ const full={...input,storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:true,
+  weeklyHours:[[{closesAt:'10:00',opensAt:'09:00'}],[],[],[],[],[],[]],
+  closedDates:['2027-02-01','2027-01-01'],serviceAreaIds:[9,2]};
+ assert.equal(matchesStoreAvailabilityInput(full,current),true);
+ for(const changed of [{acceptingOrders:true},{pauseReason:'سبب آخر'},{pickupEnabled:false},{deliveryEnabled:false},
+  {storeDeliveryEnabled:false},{platformDeliveryEnabled:true},{scheduleEnabled:false},
+  {weeklyHours:Array.from({length:7},()=>[])},{closedDates:[]},{serviceAreaIds:[2]}]){
+  assert.equal(matchesStoreAvailabilityInput({...full,...changed},current),false,JSON.stringify(changed));
+ }
 });
 
 test('store operating availability and published store eligibility enforce contracts',async()=>{

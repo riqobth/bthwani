@@ -84,6 +84,7 @@ export {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,
 isValidWeeklyHours,
+validStoreAvailabilityInput,matchesStoreAvailabilityInput,
 MAX_STORE_SERVICE_AREAS
 } from "./validation/stores";
 export function productClient(

@@ -23,7 +23,6 @@ validateStoreBranchInput,
 } from "../validation/branches";
 import {
 isNonNilUuid,
-optionalTrimmedText,
 storeId,
 validDraftText,
 } from "../validation/primitives";
@@ -31,6 +30,7 @@ import {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,
 isValidWeeklyHours,
+validStoreAvailabilityInput,
 parseProfile,
 parseStore,
 parseStoreAvailability,
@@ -264,43 +264,20 @@ export function storesOperations(context: ClientContext) {
       body: SetStoreAvailabilityInput,
     ): Promise<StoreAvailability> =>
       bounded(async (signal) => {
+        if (!storeId(id) || !validStoreAvailabilityInput(body)) throw new ServiceError(400);
         const hasWeeklySettings =
           body.scheduleEnabled !== undefined || body.weeklyHours !== undefined;
         const hasClosureSettings = body.closedDates !== undefined;
         const hasServiceAreas = body.serviceAreaIds !== undefined;
         const hasStoreDelivery = body.storeDeliveryEnabled !== undefined;
         const hasPlatformDelivery = body.platformDeliveryEnabled !== undefined;
-        if (
-          !storeId(id) ||
-          typeof body.acceptingOrders !== "boolean" ||
-          typeof body.pickupEnabled !== "boolean" ||
-          typeof body.deliveryEnabled !== "boolean" ||
-          (!body.pickupEnabled && !body.deliveryEnabled) ||
-          (hasStoreDelivery &&
-            typeof body.storeDeliveryEnabled !== "boolean") ||
-          (hasPlatformDelivery &&
-            typeof body.platformDeliveryEnabled !== "boolean") ||
-          (body.deliveryEnabled &&
-            body.storeDeliveryEnabled === false &&
-            body.platformDeliveryEnabled === false) ||
-          (hasWeeklySettings &&
-            (typeof body.scheduleEnabled !== "boolean" ||
-              !isValidWeeklyHours(body.weeklyHours))) ||
-          (hasClosureSettings &&
-            !isValidScheduleClosureDates(body.closedDates)) ||
-          (hasServiceAreas && !isValidServiceAreaIds(body.serviceAreaIds)) ||
-          typeof body.revision !== "string" ||
-          !/^[1-9][0-9]{0,18}$/.test(body.revision)
-        )
-          throw new ServiceError(400);
         const closedDates = body.closedDates
           ?.slice()
           .sort((left, right) => left.localeCompare(right, "en"));
         const serviceAreaIds = body.serviceAreaIds
           ?.slice()
           .sort((left, right) => left - right);
-        const reason = optionalTrimmedText(body.pauseReason, 200, false, 400);
-        if (body.acceptingOrders && reason !== "") throw new ServiceError(400);
+        const reason = body.pauseReason;
         const r = await api.PUT("/stores/{id}/availability", {
           signal,
           headers: writeHeaders(s),

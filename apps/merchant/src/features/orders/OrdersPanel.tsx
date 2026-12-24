@@ -204,8 +204,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
           ) : null}
          </Stack>
         ) :
-        order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
-        <Body color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
+        order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled !== true ?
+        <Body color="warning">{pickupEnabled===false?'الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.':'تعذّر التحقق من الاستلام. حدّث الطلبات قبل الإكمال.'}</Body> :
         <Button
          variant="primary"
          disabled={busy}
