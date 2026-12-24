@@ -36,6 +36,6 @@
     "nx": "24.1.1",
     "playwright": "1.66.0",
     "playwright-core": "1.66.0",
-    "typescript-legacy": "npm:typescript@6.0.3"
+    "typescript": "6.0.3"
   }
 }

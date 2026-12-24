@@ -210,9 +210,9 @@ importers:
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0
-      typescript-legacy:
-        specifier: npm:typescript@6.0.3
-        version: typescript@6.0.3
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   apps/captain:
     dependencies:

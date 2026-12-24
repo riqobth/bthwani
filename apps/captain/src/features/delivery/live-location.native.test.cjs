@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const Module=require('node:module');
-const ts=require('typescript-legacy');
+const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript');
 
 function device(){
  const storage=new Map(),events=[],revoked=new Set(),sessions=new Map();
