@@ -15,6 +15,9 @@ export type CreateServiceRequestInput=Schemas['CreateServiceRequestInput'];
 export type UploadServiceDocumentInput=Schemas['UploadServiceDocumentInput'];
 export type QuoteServiceRequestInput=Schemas['QuoteServiceRequestInput'];
 export type ServiceRequestTransitionInput=Schemas['ServiceRequestTransitionInput'];
+export type ServiceExecutionInput=Schemas['ServiceExecutionInput'];
+export type ServiceExecutionEvent=Schemas['ServiceExecutionEvent'];
+export type ServiceExecutionReceipt=Schemas['ServiceExecutionReceipt'];
 
 const invalid=():never=>{throw new ServiceError(503)};
 const bad=():never=>{throw new ServiceError(400)};
@@ -40,8 +43,8 @@ function policy(v:unknown):ServicePolicy{
  return v as ServicePolicy;
 }
 function request(v:unknown):ServiceRequest{
- if(!obj(v,18)||!storeId(v.id)||!storeId(v.customerPersonId)||!storeId(v.revision)||
-  typeof v.status!=='string'||!['requested','quoted','accepted','cancelled'].includes(v.status)||
+ if(!obj(v,20)||!storeId(v.id)||!storeId(v.customerPersonId)||!storeId(v.revision)||
+  typeof v.status!=='string'||!['requested','quoted','accepted','cancelled','in_progress','completed'].includes(v.status)||
   !Array.isArray(v.documents)||v.documents.length>8||!isTimestamp(v.createdAt)||!isTimestamp(v.updatedAt))return invalid();
  trimmedText(v.description,1000,503);
  const p=policy(v.policy),hasLocations=location(v,503);
@@ -58,9 +61,16 @@ function request(v:unknown):ServiceRequest{
   trimmedText(q.scope,1000,503);
  }
  if(v.status==='quoted'&&v.quote===null)return invalid();
- if(v.status==='accepted'){
+ const committed=['accepted','in_progress','completed'].includes(v.status);
+ if(committed){
   if(!record(v.quote)||!storeId(v.acceptedQuoteRevision)||v.quote.revision!==v.acceptedQuoteRevision||!isTimestamp(v.acceptedAt))return invalid();
  }else if(v.acceptedQuoteRevision!==null||v.acceptedAt!==null)return invalid();
+ if(v.status==='in_progress'||v.status==='completed'){
+  if(!isTimestamp(v.executionStartedAt))return invalid();
+ }else if(v.executionStartedAt!==null)return invalid();
+ if(v.status==='completed'){
+  if(!isTimestamp(v.executionCompletedAt))return invalid();
+ }else if(v.executionCompletedAt!==null)return invalid();
  if((v.status==='requested'||v.status==='cancelled')&&v.quote!==null)return invalid();
  if(record(v.quote)&&(v.quote.revision as number)>v.revision)return invalid();
  return v as ServiceRequest;
@@ -97,6 +107,8 @@ function validCreate(b:CreateServiceRequestInput){
 }
 function validTransition(b:ServiceRequestTransitionInput){if(!obj(b,1)||!storeId(b.revision)||b.revision>=Number.MAX_SAFE_INTEGER)bad()}
 export function enterpriseServiceOperations({api,headers,writeHeaders,bounded}:ClientContext){
+ const serviceHeaders=(s:Session)=>({...headers(s),'X-BTHWANI-Service-Projection':'2'});
+ const serviceWriteHeaders=(s:Session)=>({...writeHeaders(s),'X-BTHWANI-Service-Projection':'2'});
  const result=(r:{response:Response;data?:unknown}):unknown=>{
   if(!r.response.ok)throw new ServiceError(r.response.status);
   return r.data;
@@ -124,26 +136,26 @@ export function enterpriseServiceOperations({api,headers,writeHeaders,bounded}:C
    return p;
   }),
   customerServiceRequests:(s:Session,before?:number)=>bounded(async signal=>{
-   cursor(before);return page(result(await api.GET('/logistics/service-requests',{signal,headers:headers(s),params:{query:before===undefined?{}:{before}}})),before);
+   cursor(before);return page(result(await api.GET('/logistics/service-requests',{signal,headers:serviceHeaders(s),params:{query:before===undefined?{}:{before}}})),before);
   }),
   operatorServiceRequests:(s:Session,before?:number)=>bounded(async signal=>{
-   cursor(before);return page(result(await api.GET('/operator/logistics/service-requests',{signal,headers:writeHeaders(s),params:{query:before===undefined?{}:{before}}})),before);
+   cursor(before);return page(result(await api.GET('/operator/logistics/service-requests',{signal,headers:serviceWriteHeaders(s),params:{query:before===undefined?{}:{before}}})),before);
   }),
   customerServiceRequest:(s:Session,idValue:number)=>bounded(async signal=>{
-   id(idValue);const r=request(result(await api.GET('/logistics/service-requests/{id}',{signal,headers:headers(s),params:{path:{id:idValue}}})));
+   id(idValue);const r=request(result(await api.GET('/logistics/service-requests/{id}',{signal,headers:serviceHeaders(s),params:{path:{id:idValue}}})));
    if(r.id!==idValue)return invalid();return r;
   }),
   operatorServiceRequest:(s:Session,idValue:number)=>bounded(async signal=>{
-   id(idValue);const r=request(result(await api.GET('/operator/logistics/service-requests/{id}',{signal,headers:writeHeaders(s),params:{path:{id:idValue}}})));
+   id(idValue);const r=request(result(await api.GET('/operator/logistics/service-requests/{id}',{signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}}})));
    if(r.id!==idValue)return invalid();return r;
   }),
   getCustomerServiceRequestByRequestId:(s:Session,requestId:string)=>bounded(async signal=>{
    if(!uuid(requestId))bad();
-   return request(result(await api.GET('/logistics/service-requests/by-request/{requestId}',{signal,headers:headers(s),params:{path:{requestId}}})));
+   return request(result(await api.GET('/logistics/service-requests/by-request/{requestId}',{signal,headers:serviceHeaders(s),params:{path:{requestId}}})));
   }),
   createCustomerServiceRequest:(s:Session,b:CreateServiceRequestInput)=>bounded(async signal=>{
    validCreate(b);
-   const r=request(result(await api.POST('/logistics/service-requests',{signal,headers:writeHeaders(s),body:b})));
+   const r=request(result(await api.POST('/logistics/service-requests',{signal,headers:serviceWriteHeaders(s),body:b})));
    if(r.policy.code!==b.policyCode||r.policy.revision!==b.policyRevision||r.description!==b.description||
     (['pickupAddress','pickupLatitude','pickupLongitude','dropoffAddress','dropoffLatitude','dropoffLongitude'] as const).some(k=>(r[k]??null)!==(b[k]??null)))return invalid();
    return r;
@@ -152,7 +164,7 @@ export function enterpriseServiceOperations({api,headers,writeHeaders,bounded}:C
    id(idValue);
    if(!obj(b,4)||!storeId(b.revision)||b.revision>=Number.MAX_SAFE_INTEGER||!uuid(b.requestId)||!code(b.kind)||
     !validOrderDocument({base64:b.base64}))bad();
-   const r=request(result(await api.POST('/logistics/service-requests/{id}/documents',{signal,headers:writeHeaders(s),params:{path:{id:idValue}},body:b})));
+   const r=request(result(await api.POST('/logistics/service-requests/{id}/documents',{signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}},body:b})));
    if(r.id!==idValue||!r.documents.some(d=>d.kind===b.kind))return invalid();
    return r;
   }),
@@ -169,19 +181,37 @@ export function enterpriseServiceOperations({api,headers,writeHeaders,bounded}:C
    if(!obj(b,6)||!storeId(b.revision)||b.revision>=Number.MAX_SAFE_INTEGER||!uuid(b.requestId)||
     !nonnegativeMinor(b.amountMinor)||!validCurrencyCode(b.currency)||!isTimestamp(b.expiresAt))bad();
    trimmedText(b.scope,1000,400);
-   const r=request(result(await api.POST('/operator/logistics/service-requests/{id}/quote',{signal,headers:writeHeaders(s),params:{path:{id:idValue}},body:b})));
+   const r=request(result(await api.POST('/operator/logistics/service-requests/{id}/quote',{signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}},body:b})));
    if(r.id!==idValue||!r.quote||r.quote.revision!==b.revision+1||r.quote.amountMinor!==b.amountMinor||
     r.quote.currency!==b.currency||r.quote.scope!==b.scope||Date.parse(r.quote.expiresAt)!==Date.parse(b.expiresAt))return invalid();
    return r;
   }),
   acceptCustomerServiceQuote:(s:Session,idValue:number,b:ServiceRequestTransitionInput)=>bounded(async signal=>{
    id(idValue);validTransition(b);
-   const r=request(result(await api.POST('/logistics/service-requests/{id}/accept-quote',{signal,headers:writeHeaders(s),params:{path:{id:idValue}},body:b})));
-   if(r.id!==idValue||r.status!=='accepted'||r.acceptedQuoteRevision!==b.revision)return invalid();return r;
+   const r=request(result(await api.POST('/logistics/service-requests/{id}/accept-quote',{signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}},body:b})));
+   if(r.id!==idValue||!['accepted','in_progress','completed'].includes(r.status)||r.acceptedQuoteRevision!==b.revision)return invalid();return r;
+  }),
+  recordOperatorServiceExecution:(s:Session,idValue:number,b:ServiceExecutionInput)=>bounded(async signal=>{
+   id(idValue);
+   if(!obj(b,3)||!uuid(b.commandId)||!storeId(b.revision)||b.revision>=Number.MAX_SAFE_INTEGER||
+    !['start','complete'].includes(b.action))bad();
+   const value=result(await api.POST('/operator/logistics/service-requests/{id}/execution',{
+    signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}},body:b,
+   }));
+   if(!obj(value,2)||!obj(value.event,4))return invalid();
+   const r=request(value.request),e=value.event;
+   if(r.id!==idValue||e.action!==b.action||e.revision!==b.revision+1||
+    e.acceptedQuoteRevision!==r.acceptedQuoteRevision||!isTimestamp(e.occurredAt)||
+    (b.action==='start'&&!['in_progress','completed'].includes(r.status))||
+    (b.action==='complete'&&r.status!=='completed')||
+    r.revision!==b.revision+(b.action==='start'&&r.status==='completed'?2:1)||
+    Date.parse(e.occurredAt)!==Date.parse((b.action==='start'?r.executionStartedAt:r.executionCompletedAt)??''))
+    return invalid();
+   return {request:r,event:e as ServiceExecutionEvent} as ServiceExecutionReceipt;
   }),
   cancelCustomerServiceRequest:(s:Session,idValue:number,b:ServiceRequestTransitionInput)=>bounded(async signal=>{
    id(idValue);validTransition(b);
-   const r=request(result(await api.POST('/logistics/service-requests/{id}/cancel',{signal,headers:writeHeaders(s),params:{path:{id:idValue}},body:b})));
+   const r=request(result(await api.POST('/logistics/service-requests/{id}/cancel',{signal,headers:serviceWriteHeaders(s),params:{path:{id:idValue}},body:b})));
    if(r.id!==idValue||r.status!=='cancelled')return invalid();return r;
   }),
  };

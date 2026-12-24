@@ -39,7 +39,7 @@ import { parcelPolicyOperations } from "./operations/parcel-policy";
 export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./operations/parcel-policy";
 export {parcelReturnAllowed} from "./operations/parcel-policy";
 import { enterpriseServiceOperations } from "./operations/enterprise-services";
-export type {ServicePolicy,ServicePolicyPage,SaveServicePolicyInput,ServiceRequest,ServiceRequestPage,CreateServiceRequestInput,UploadServiceDocumentInput,QuoteServiceRequestInput,ServiceRequestTransitionInput} from "./operations/enterprise-services";
+export type {ServicePolicy,ServicePolicyPage,SaveServicePolicyInput,ServiceRequest,ServiceRequestPage,CreateServiceRequestInput,UploadServiceDocumentInput,QuoteServiceRequestInput,ServiceRequestTransitionInput,ServiceExecutionInput,ServiceExecutionEvent,ServiceExecutionReceipt} from "./operations/enterprise-services";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { accountRecoveryOperations } from "./operations/account-recovery";
 export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";

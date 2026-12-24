@@ -14,6 +14,7 @@ import {
  assertEnterpriseFingerprint,createFingerprint,EnterpriseFingerprintMismatch,uploadFingerprint,
 } from './enterprise-request-fingerprint';
 import type {EnterpriseDraft,EnterprisePolicyPage,EnterpriseRequest} from './enterprise-types';
+import {serviceQuoteAccepted,serviceRequestStatusText} from './enterprise-request-state';
 
 type CreateIntent=EnterpriseDraft&{requestId:string};
 type UploadIntent=Omit<UploadCheckpoint,'fingerprint'>;
@@ -52,8 +53,6 @@ async function documentForSharing(blob:Blob):Promise<{base64:string}> {
  if(!validOrderDocument(doc))throw new Error('Invalid document');
  return doc;
 }
-const statusText={requested:'بانتظار عرض السعر',quoted:'عرض السعر جاهز',accepted:'تم قبول العرض',cancelled:'ملغي'};
-
 export function CustomerEnterpriseRequests({client,session,scope,person}:{
  client:Client;session:Session;scope:string;person:number;
 }){
@@ -340,7 +339,7 @@ export function CustomerEnterpriseRequests({client,session,scope,person}:{
     const result=current(await (kind==='accept'?
      client.acceptCustomerServiceQuote(session,id,{revision}):client.cancelCustomerServiceRequest(session,id,{revision})));
     if(!alive.current)return;
-    if(result.id!==id||(kind==='accept'?result.status!=='accepted'||result.acceptedQuoteRevision!==revision:result.status!=='cancelled'))
+    if(result.id!==id||(kind==='accept'?!serviceQuoteAccepted(result,revision):result.status!=='cancelled'))
      throw new ServiceError(503);
     setDetail(result);setNotice(kind==='accept'?'تم قبول العرض.':'أُلغي الطلب.');
    }catch{
@@ -348,7 +347,7 @@ export function CustomerEnterpriseRequests({client,session,scope,person}:{
      const result=current(await client.customerServiceRequest(session,id));
      if(!alive.current)return;
      setDetail(result);
-     if(kind==='accept'&&result.status==='accepted'&&result.acceptedQuoteRevision===revision||kind==='cancel'&&result.status==='cancelled')
+     if(kind==='accept'&&serviceQuoteAccepted(result,revision)||kind==='cancel'&&result.status==='cancelled')
       setNotice(kind==='accept'?'تم قبول العرض.':'أُلغي الطلب.');
      else setError('تغيّر الطلب أو لم تتأكد العملية. راجع الحالة والشروط قبل المحاولة.');
     }catch{if(alive.current){setDetail(null);setError('لم تتأكد العملية. أعد قراءة الطلب للتحقق.')}}
@@ -390,7 +389,8 @@ export function CustomerEnterpriseRequests({client,session,scope,person}:{
     </Row>
     {page?page.items.length?page.items.map(row=><Row key={row.id} gap="sm" flexWrap="wrap" alignItems="center">
      <Button flex={1} variant="secondary" disabled={busy} onPress={()=>open(row.id)}>{`#${row.id} · ${row.policy.name}`}</Button>
-     <Badge tone={row.status==='accepted'?'success':'neutral'}>{statusText[row.status]}</Badge>
+      <Badge tone={row.status==='accepted'||row.status==='completed'?'success':
+       row.status==='in_progress'?'accent':'neutral'}>{serviceRequestStatusText[row.status]}</Badge>
     </Row>):<EmptyState title="لا توجد طلبات خدمة بعد." description="اختر خدمة متاحة لإنشاء طلب جديد."/>:!error&&!readError?<SkeletonCard/>:null}
     {page?<Row gap="xs" flexWrap="wrap">
      {previous.length?<Button disabled={busy} onPress={()=>{setBefore(previous.at(-1));setPrevious(p=>p.slice(0,-1));setPage(null)}}>الصفحة السابقة</Button>:null}

@@ -7,11 +7,13 @@ import urllib.request
 import uuid
 
 
-def verify_enterprise_services(url, customer, other, operator, call, token, check):
+def verify_enterprise_services(url, customer, other, operator, call, token, check, sql):
     base = '/logistics/service-requests'
     ops = '/operator/logistics/service-requests'
     policies = '/operator/logistics/service-policies'
     uid = lambda: str(uuid.uuid4())
+    def projected(actor):
+        return {**token(actor), 'X-BTHWANI-Service-Projection': '2'}
     policy = {
         'code': 'contract_service', 'revision': 0, 'name': 'خدمة اختبار العقد',
         'active': True, 'requiresLocations': False, 'requiredDocumentKinds': ['permit'],
@@ -19,10 +21,10 @@ def verify_enterprise_services(url, customer, other, operator, call, token, chec
     }
 
     def send(path, method, body, actor):
-        return call(url, path, method, body, token(actor))
+        return call(url, path, method, body, projected(actor))
 
     def read(path, actor):
-        return call(url, path, headers=token(actor))
+        return call(url, path, headers=projected(actor))
 
     def parallel(fn, values):
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
@@ -113,3 +115,57 @@ def verify_enterprise_services(url, customer, other, operator, call, token, chec
           send(base, 'POST', intent, customer) == accepted[0] and
           send(base, 'POST', {**intent, 'requestId': uid()}, customer)[0] == 409 and
           read(path, customer)[1]['policy']['active'])
+
+    # These authorities must remain untouched by execution recording.
+    effects_query = """SELECT json_build_array(
+      (SELECT count(*) FROM finance.journal_entries), (SELECT count(*) FROM finance.postings),
+      (SELECT count(*) FROM fulfillment.deliveries), (SELECT count(*) FROM fulfillment.events),
+      (SELECT count(*) FROM logistics.parcel_requests), (SELECT count(*) FROM mobility.rides),
+      (SELECT count(*) FROM support.notifications), (SELECT count(*) FROM notifications.order_push_queue))"""
+    effects_before = sql(effects_query)
+    committed = accepted[0][1]
+    execute = op_path + '/execution'
+    start = {'commandId': uid(), 'revision': committed['revision'], 'action': 'start'}
+    check('execution rejects unauthorized actors and invalid commands',
+          send(execute, 'POST', start, customer)[0] == 403 and
+          send(execute, 'POST', {**start, 'commandId': '00000000-0000-0000-0000-000000000000'}, operator)[0] == 400 and
+          send(execute, 'POST', {**start, 'action': 'complete'}, operator)[0] == 409 and
+          send(execute, 'POST', {**start, 'revision': start['revision'] - 1}, operator)[0] == 409)
+    starts = parallel(lambda body: send(execute, 'POST', body, operator), [start] * 4)
+    running = starts[0][1]
+    check('execution concurrent retries record one start with the accepted quote',
+          all(result == starts[0] for result in starts) and starts[0][0] == 200 and
+          running['request']['status'] == 'in_progress' and
+          running['event']['revision'] == committed['revision'] + 1 and
+          running['request']['quote'] == committed['quote'] and
+          running['request']['documents'] == committed['documents'])
+    check('execution command cannot change intent and a new stale command conflicts',
+          send(execute, 'POST', {**start, 'action': 'complete'}, operator)[0] == 409 and
+          send(execute, 'POST', {**start, 'commandId': uid()}, operator)[0] == 409 and
+          read(path, other)[0] == 404)
+    complete = {'commandId': uid(), 'revision': running['request']['revision'], 'action': 'complete'}
+    completions = parallel(lambda body: send(execute, 'POST', body, operator),
+                           [{**complete, 'commandId': uid()} for _ in range(4)])
+    successful = [result[1] for result in completions if result[0] == 200]
+    check('competing completion commands commit one transition',
+          len(successful) == 1 and sorted(result[0] for result in completions) == [200, 409, 409, 409] and
+          successful[0]['request']['status'] == 'completed')
+    finished = successful[0]['request']
+    check('lost start response replays original event with current authorized request',
+          send(execute, 'POST', start, operator) == (200, {'request': finished, 'event': running['event']}) and
+          read(path, customer) == (200, finished) and
+          send(path + '/accept-quote', 'POST', acceptance, customer) == (200, finished) and
+          finished['acceptedQuoteRevision'] == committed['acceptedQuoteRevision'] and
+          finished['executionStartedAt'] == running['event']['occurredAt'] and
+          finished['executionCompletedAt'] == successful[0]['event']['occurredAt'] and
+          set(running['event']) == {'action', 'revision', 'acceptedQuoteRevision', 'occurredAt'})
+    check('execution creates no ledger, dispatch or notification records', sql(effects_query) == effects_before)
+    legacy = call(url, path, headers=token(customer))
+    check('legacy service clients retain the original exact projection after execution',
+          legacy[0] == 200 and legacy[1]['status'] == 'accepted' and
+          set(legacy[1]) == set(finished) - {'executionStartedAt', 'executionCompletedAt'} and
+          legacy[1]['acceptedQuoteRevision'] == finished['acceptedQuoteRevision'] and
+          legacy[1]['quote'] == finished['quote'])
+    invalid = {**token(operator), 'X-BTHWANI-Service-Projection': '3'}
+    check('invalid projection is rejected before a quote write',
+          call(url, op_path + '/quote', 'POST', quote, invalid)[0] == 400 and read(path, customer)[1] == finished)

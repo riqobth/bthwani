@@ -15,7 +15,7 @@ def qualify_enterprise_postman(root, postman, url, customer, other, operator, ca
     }
     base = '/logistics/service-requests'
     def send(path, method, body, actor):
-        return call(url, path, method, body, token(actor))
+        return call(url, path, method, body, {**token(actor), 'X-BTHWANI-Service-Projection': '2'})
 
     status, published = send('/operator/logistics/service-policies', 'PUT', policy, operator)
     check('Postman synthetic service policy published', status == 200 and published['revision'] == 1)
@@ -35,6 +35,7 @@ def qualify_enterprise_postman(root, postman, url, customer, other, operator, ca
         'requestId': intent['requestId'], 'requestIdPath': str(request['id']),
         'documentId': str(uploaded['documents'][0]['id']), 'cancelId': str(cancel['id']),
         'uploadId': upload['requestId'], 'pdf': pdf, 'quoteId': uid(),
+        'executionStartId': uid(), 'executionCompleteId': uid(),
         'expiresAt': (datetime.datetime.now(datetime.timezone.utc) +
                       datetime.timedelta(hours=1)).isoformat(),
     }

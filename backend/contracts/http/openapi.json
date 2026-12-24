@@ -44942,6 +44942,17 @@
               "maximum": 9007199254740991
             },
             "description": "Exclusive request ID cursor"
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "responses": {
@@ -44950,7 +44961,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequestPage"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestPageLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestPage"
+                    }
+                  ]
                 }
               }
             },
@@ -44961,6 +44979,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45106,7 +45130,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -45117,6 +45148,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45241,7 +45278,20 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
+          }
+        ]
       }
     },
     "/operator/logistics/service-requests": {
@@ -45259,6 +45309,17 @@
               "maximum": 9007199254740991
             },
             "description": "Exclusive request ID cursor"
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "responses": {
@@ -45267,7 +45328,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequestPage"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestPageLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestPage"
+                    }
+                  ]
                 }
               }
             },
@@ -45278,6 +45346,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45418,6 +45492,17 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "responses": {
@@ -45426,7 +45511,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -45437,6 +45529,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45579,6 +45677,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "responses": {
@@ -45587,7 +45696,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -45598,6 +45714,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45740,6 +45862,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "responses": {
@@ -45748,7 +45881,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -45759,6 +45899,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -45901,6 +46047,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -45919,7 +46076,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -45930,6 +46094,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -46438,6 +46608,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -46456,7 +46637,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -46467,6 +46655,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -46609,6 +46803,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -46627,7 +46832,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -46638,6 +46850,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -46780,6 +46998,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "X-BTHWANI-Service-Projection",
+            "in": "header",
+            "description": "Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -46798,7 +47027,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceRequest"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestLegacy"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequest"
+                    }
+                  ]
                 }
               }
             },
@@ -46809,6 +47045,12 @@
                   "enum": [
                     "no-store"
                   ]
+                }
+              },
+              "Vary": {
+                "description": "The service projection depends on this request header.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -47261,6 +47503,177 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParcelPolicy"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or intent conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/logistics/service-requests/{id}/execution": {
+      "post": {
+        "operationId": "RecordOperatorServiceExecution",
+        "description": "Record an authorized start or completion of an accepted service. Identical commands replay the original event with the current request.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceExecutionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceExecutionReceipt"
                 }
               }
             },
@@ -62841,7 +63254,9 @@
           "acceptedQuoteRevision",
           "acceptedAt",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "executionStartedAt",
+          "executionCompletedAt"
         ],
         "properties": {
           "id": {
@@ -62868,7 +63283,9 @@
               "requested",
               "quoted",
               "accepted",
-              "cancelled"
+              "cancelled",
+              "in_progress",
+              "completed"
             ]
           },
           "description": {
@@ -62953,6 +63370,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "executionStartedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "executionCompletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -63187,6 +63614,241 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ServicePolicy"
+            },
+            "maxItems": 50
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ServiceExecutionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "revision",
+          "action"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740990
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "complete"
+            ]
+          }
+        }
+      },
+      "ServiceExecutionEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "revision",
+          "acceptedQuoteRevision",
+          "occurredAt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "complete"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "acceptedQuoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ServiceExecutionReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request",
+          "event"
+        ],
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/ServiceRequest"
+          },
+          "event": {
+            "$ref": "#/components/schemas/ServiceExecutionEvent"
+          }
+        }
+      },
+      "ServiceRequestLegacy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "customerPersonId",
+          "revision",
+          "status",
+          "description",
+          "pickupAddress",
+          "pickupLatitude",
+          "pickupLongitude",
+          "dropoffAddress",
+          "dropoffLatitude",
+          "dropoffLongitude",
+          "policy",
+          "documents",
+          "quote",
+          "acceptedQuoteRevision",
+          "acceptedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "customerPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "quoted",
+              "accepted",
+              "cancelled"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "pickupAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "nullable": true
+          },
+          "pickupLatitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90,
+            "nullable": true
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180,
+            "nullable": true
+          },
+          "dropoffAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "nullable": true
+          },
+          "dropoffLatitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90,
+            "nullable": true
+          },
+          "dropoffLongitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180,
+            "nullable": true
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ServicePolicy"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceDocument"
+            },
+            "maxItems": 8
+          },
+          "quote": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServiceQuote"
+              }
+            ],
+            "nullable": true
+          },
+          "acceptedQuoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ServiceRequestPageLegacy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "more"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceRequestLegacy"
             },
             "maxItems": 50
           },

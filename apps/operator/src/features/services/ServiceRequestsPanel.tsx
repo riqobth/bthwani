@@ -27,6 +27,9 @@ import { ServiceWriteScope, ServiceRecoveryList, useServiceWriteRecovery, type R
 import {
   quoteCheckpoint, reconcileQuote, saveCheckpoint, type QuoteCheckpoint, type ServiceCheckpoint,
 } from "./service-write-checkpoint";
+import { executionAction } from "./service-execution-checkpoint";
+import { createServiceRequestNavigation } from "./service-request-navigation";
+import { useServiceExecution } from "./use-service-execution";
 
 type Client = ReturnType<typeof productClient>;
 type Request = Awaited<ReturnType<Client["operatorServiceRequest"]>>;
@@ -42,6 +45,8 @@ const statusLabels = {
   requested: "بانتظار العرض",
   quoted: "عرض بانتظار العميل",
   accepted: "عرض مقبول",
+  in_progress: "قيد التنفيذ",
+  completed: "مكتمل",
   cancelled: "ملغي",
 } as const;
 type Draft = {
@@ -98,8 +103,23 @@ function RequestsWorkspace({
     [submitted, setSubmitted] = useState(false),
     [notice, setNotice] = useState(""),
     [downloading, setDownloading] = useState<number>();
-  const context = useRef({ session, active, selected });
-  context.current = { session, active, selected };
+  const [navigation] = useState(createServiceRequestNavigation);
+  const context = useRef({ session, active, selected, quoteOpen: !!draft || !!pending });
+  context.current = { session, active, selected, quoteOpen: !!draft || !!pending };
+  const execution = useServiceExecution({
+    client, session, scope, onUnauthorized, onForbidden, captureNavigation: navigation.capture,
+    onCommitted: (request, visit) => {
+      if (!context.current.active || context.current.session !== session) return;
+      setRefresh(n => n + 1);
+      // A later selection, page change or open quote owns the workspace.
+      if (context.current.quoteOpen) return;
+      navigation.applyIfCurrent(visit, () => {
+        setSelected(request.id);
+        setDetailRead({session, data: request});
+        setNotice("سُجّل أمر تنفيذ الخدمة وتأكدت نتيجته.");
+      });
+    },
+  });
   const same = (s: Session, id: number) =>
     context.current.session === s &&
     context.current.active &&
@@ -117,6 +137,7 @@ function RequestsWorkspace({
   const recovery = useServiceWriteRecovery(scope, "quote", active, inspect, onUnauthorized, onForbidden);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Clear private state whenever the session changes.
   useEffect(() => {
+    navigation.advance();
     setBefore(undefined);
     setHistory([]);
     setSelected(undefined);
@@ -128,7 +149,8 @@ function RequestsWorkspace({
     setBusy(false);
     setDownloading(undefined);
     setNotice("");
-  }, [session]);
+  }, [session, navigation]);
+  useEffect(() => () => { navigation.advance(); }, [navigation]);
   const readError = useCallback(
     (e: unknown, fail: (s: string) => void, message: string) => {
       if (e instanceof ServiceError && e.status === 401) onUnauthorized();
@@ -175,6 +197,7 @@ function RequestsWorkspace({
   }, [client, session, active, selected, refresh, readError]);
   function open(id: number) {
     if (pending) return;
+    navigation.advance();
     setSelected(id);
     setDraft(null);
     setReview(false);
@@ -182,6 +205,7 @@ function RequestsWorkspace({
   }
   function beginQuote(r: Request) {
     if (pending || !recovery.ready || recovery.items.length) return;
+    navigation.advance();
     setRecovering(null);
     const q = r.quote;
     setDraft({
@@ -197,9 +221,10 @@ function RequestsWorkspace({
   }
   async function resume(c: ServiceCheckpoint) {
     if (c.kind !== "quote") return;
+    const visit = navigation.advance();
     try {
       const r = await client.operatorServiceRequest(session, c.id);
-      if (context.current.session !== session || !context.current.active) return;
+      if (context.current.session !== session || !context.current.active || !navigation.isCurrent(visit)) return;
       if (r.revision !== c.revision) { await recovery.check(); return; }
       setSelected(r.id);
       setDetailRead({session, data: r});
@@ -207,16 +232,18 @@ function RequestsWorkspace({
       setDraft({session, request: r, amount: "", currency: "", scope: "", expiry: ""});
       setReview(false);
       setNotice("");
-    } catch { await recovery.check(); }
+    } catch { if (navigation.isCurrent(visit)) await recovery.check(); }
   }
   function update(
     key: "amount" | "currency" | "scope" | "expiry",
     value: string,
   ) {
+    navigation.advance();
     setDraft((d) => (d ? { ...d, [key]: value } : d));
   }
   async function prepare() {
     if (!draft) return;
+    const visit = navigation.advance();
     const currency = draft.currency.trim().toUpperCase(),
       amountMinor = parseMoneyInput(draft.amount, currency);
     const expiresAt = parcelQuoteTimeInstant(draft.expiry),
@@ -241,11 +268,17 @@ function RequestsWorkspace({
       expiresAt,
     };
     try {
-      if (recovering && (await quoteCheckpoint(draft.request.id, input)).digest !== recovering.digest) {
+      const checkpoint = recovering ? await quoteCheckpoint(draft.request.id, input) : null;
+      if (!navigation.isCurrent(visit) || context.current.session !== session || !context.current.active) return;
+      if (recovering && checkpoint?.digest !== recovering.digest) {
         setNotice("القيم لا تطابق العرض السابق. أعد إدخال القيم الأصلية تمامًا.");
         return;
       }
-    } catch { setNotice("تعذّر التحقق الآمن من العرض."); return; }
+    } catch {
+      if (navigation.isCurrent(visit) && context.current.session === session && context.current.active)
+        setNotice("تعذّر التحقق الآمن من العرض.");
+      return;
+    }
     setPending({
       id: draft.request.id,
       input,
@@ -256,6 +289,7 @@ function RequestsWorkspace({
   }
   function backToDraft() {
     if (busy || submitted) return;
+    navigation.advance();
     setPending(null);
     setReview(false);
     setNotice("");
@@ -353,6 +387,19 @@ function RequestsWorkspace({
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%" }}>
       <ServiceRecoveryList {...recovery} onRetry={c => void resume(c)}/>
+      {execution.error ? <Alert type="warning" showIcon title={execution.error}
+        action={!execution.ready ? <Button onClick={execution.reload}>إعادة التحقق</Button> : undefined}/> : null}
+      {execution.saved.map(command => {
+        const conflict = execution.conflict?.command.commandId === command.commandId ? execution.conflict : null;
+        return <Alert key={command.commandId} type="warning" showIcon
+          title={`أمر تنفيذ غير محسوم للطلب #${command.id}`}
+          description={conflict
+            ? `الإصدار الحالي ${conflict.request.revision} · ${statusLabels[conflict.request.status]}`
+            : "أعد إرسال الأمر نفسه للتحقق من إيصال التنفيذ."}
+          action={conflict
+            ? <Button loading={execution.busy} onClick={() => void execution.acknowledge()}>تأكيد مراجعة الإصدار الحالي</Button>
+            : <Button loading={execution.busy} onClick={() => void execution.send(command)}>إعادة إرسال أمر التنفيذ نفسه</Button>}/>;
+      })}
       <Card
         title="طلبات الخدمات"
         extra={
@@ -399,6 +446,7 @@ function RequestsWorkspace({
           <Button
             disabled={!history.length || !!pending}
             onClick={() => {
+              navigation.advance();
               setBefore(history.at(-1));
               setHistory((h) => h.slice(0, -1));
             }}
@@ -410,6 +458,7 @@ function RequestsWorkspace({
             onClick={() => {
               const last = page?.items.at(-1);
               if (last) {
+                navigation.advance();
                 setHistory((h) => [...h, before]);
                 setBefore(last.id);
               }
@@ -424,7 +473,10 @@ function RequestsWorkspace({
         <Card
           title={`طلب الخدمة #${selected}`}
           extra={
-            <Button disabled={!!pending} onClick={() => setSelected(undefined)}>
+            <Button disabled={!!pending} onClick={() => {
+              navigation.advance();
+              setSelected(undefined);
+            }}>
               إغلاق التفاصيل
             </Button>
           }
@@ -499,6 +551,15 @@ function RequestsWorkspace({
                     label: "شروط الإلغاء",
                     children: detail.policy.cancellationTerms,
                   },
+                  ...(detail.acceptedQuoteRevision === null ? [] : [{
+                    key: "accepted", label: "إصدار العرض المقبول", children: detail.acceptedQuoteRevision,
+                  }]),
+                  ...(detail.executionStartedAt ? [{
+                    key: "started", label: "بدء التنفيذ", children: parcelQuoteTimeLabel(detail.executionStartedAt),
+                  }] : []),
+                  ...(detail.executionCompletedAt ? [{
+                    key: "completed", label: "اكتمال التنفيذ", children: parcelQuoteTimeLabel(detail.executionCompletedAt),
+                  }] : []),
                 ]}
               />
               <Typography.Text strong>الوثائق الخاصة</Typography.Text>
@@ -549,21 +610,60 @@ function RequestsWorkspace({
                   {detail.quote ? "إصدار عرض جديد" : "إصدار عرض سعر"}
                 </Button>
               ) : null}
+              {executionAction(detail.status) ? (
+                <Button type="primary"
+                  disabled={!execution.ready || execution.busy || execution.saved.length > 0 ||
+                    !recovery.ready || recovery.items.length > 0}
+                  onClick={() => {
+                    const action = executionAction(detail.status);
+                    if (action) {
+                      navigation.advance();
+                      execution.begin(detail, action);
+                    }
+                  }}>
+                  {detail.status === "accepted" ? "تسجيل بدء التنفيذ" : "تسجيل اكتمال التنفيذ"}
+                </Button>
+              ) : null}
             </Space>
           )}
         </Card>
       ) : null}
       <Modal
+        title="تأكيد أمر تنفيذ الخدمة"
+        open={!!execution.review}
+        closable={!execution.busy}
+        mask={{closable: false}}
+        onCancel={() => { if (!execution.busy) execution.setReview(null); }}
+        okText="تأكيد أمر التنفيذ"
+        cancelText="إلغاء"
+        confirmLoading={execution.busy}
+        onOk={execution.confirm}
+      >
+        {execution.review ? <Space orientation="vertical">
+          <Typography.Text>
+            {execution.review.action === "start" ? "تأكيد بدء تنفيذ الخدمة" : "تأكيد اكتمال تنفيذ الخدمة"}
+          </Typography.Text>
+          <Typography.Text>
+            طلب الخدمة #{execution.review.id} · الإصدار {execution.review.revision}
+          </Typography.Text>
+          <Typography.Text type="secondary">يسجّل هذا الإجراء إقرار المشغل على العرض المقبول.</Typography.Text>
+        </Space> : null}
+      </Modal>
+      <Modal
         title="إعداد عرض الخدمة"
         open={active && draft?.session === session && !review}
         onCancel={() => {
+          navigation.advance();
           setDraft(null);
           setRecovering(null);
           setNotice("");
         }}
         footer={
           <Space>
-            <Button onClick={() => { setDraft(null); setRecovering(null); }}>إلغاء</Button>
+            <Button onClick={() => {
+              navigation.advance();
+              setDraft(null); setRecovering(null);
+            }}>إلغاء</Button>
             <Button type="primary" onClick={prepare}>
               مراجعة العرض
             </Button>

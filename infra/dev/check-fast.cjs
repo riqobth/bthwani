@@ -6,14 +6,18 @@ const ROOT = path.resolve(__dirname, '../..');
 const CLIENT_TESTS = new Set(require('./client-tests.json').client);
 const OPERATOR_POLICY_TEST = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
 const OPERATOR_SERVICE_TEST = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
+const OPERATOR_EXECUTION_TEST = 'apps/operator/src/features/services/service-execution-checkpoint.test.cjs';
 // These sources have bounded, independently executable state tests.
 const OPERATOR_SOURCE_TESTS = new Map([
   ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', OPERATOR_POLICY_TEST],
   ['apps/operator/src/features/logistics/parcel-policy-state.ts', OPERATOR_POLICY_TEST],
   ['apps/operator/src/features/services/ServicePolicyPanel.tsx', OPERATOR_SERVICE_TEST],
-  ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', OPERATOR_SERVICE_TEST],
+  ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [OPERATOR_SERVICE_TEST, OPERATOR_EXECUTION_TEST]],
   ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', OPERATOR_SERVICE_TEST],
   ['apps/operator/src/features/services/service-write-checkpoint.ts', OPERATOR_SERVICE_TEST],
+  ['apps/operator/src/features/services/service-execution-checkpoint.ts', OPERATOR_EXECUTION_TEST],
+  ['apps/operator/src/features/services/service-request-navigation.ts', OPERATOR_EXECUTION_TEST],
+  ['apps/operator/src/features/services/use-service-execution.ts', OPERATOR_EXECUTION_TEST],
 ]);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
@@ -277,7 +281,7 @@ function planChecks(files, options = {}) {
   const testsOnly = files.length > 0 && files.every(file => CLIENT_TESTS.has(file));
   const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
     files.every(file => CLIENT_TESTS.has(file) || OPERATOR_SOURCE_TESTS.has(file))
-    ? [...new Set(files.map(file => OPERATOR_SOURCE_TESTS.get(file) || file))] : null;
+    ? [...new Set(files.flatMap(file => OPERATOR_SOURCE_TESTS.get(file) || file))] : null;
   const steps = [];
   if (lintFiles.length) {
     steps.push({

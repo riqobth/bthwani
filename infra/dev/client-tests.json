@@ -32,6 +32,7 @@
     "apps/operator/src/features/catalog/catalogue-import.test.cjs",
     "apps/operator/src/features/logistics/parcel-policy-state.test.cjs",
     "apps/operator/src/features/services/service-write-checkpoint.test.cjs",
+    "apps/operator/src/features/services/service-execution-checkpoint.test.cjs",
     "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/promotions/coupon-schedule.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",

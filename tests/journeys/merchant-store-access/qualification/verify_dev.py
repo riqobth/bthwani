@@ -877,7 +877,7 @@ try:
     stage='enterprise service contracts and browser journeys'
     sys.path.insert(0,str(JOURNEYS/'enterprise-services'))
     from contract import verify_enterprise_services
-    verify_enterprise_services(url,b[1],a[1],c[1],call,token,check)
+    verify_enterprise_services(url,b[1],a[1],c[1],call,token,check,sql)
     if os.environ.get('BTHWANI_POSTMAN'):
      from postman_fixture import qualify_enterprise_postman
      qualify_enterprise_postman(pathlib.Path(os.environ['BTHWANI_WORKTREE']),
@@ -903,9 +903,15 @@ try:
      'base64':base64.b64encode(b'%PDF-1.7 synthetic manifest %%EOF').decode()},token(b[1]))
     check('Operator browser private document seeded',st==200 and len(uploaded['documents'])==1)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/enterprise-service-browser.cjs'],
-     input=json.dumps([url,c[2:],request['id']]),text=True,timeout=180,check=True)
-    status,quoted=get(f"/logistics/service-requests/{request['id']}",b[1])
-    check('Operator quote is durable and visible to Customer',status==200 and quoted['status']=='quoted' and quoted['quote']['amountMinor']==1750)
+     input=json.dumps([url,c[2:],request['id'],b[1]]),text=True,timeout=180,check=True)
+    status,quoted=call(url,f"/logistics/service-requests/{request['id']}",
+     headers={**token(b[1]),'X-BTHWANI-Service-Projection':'2'})
+    check('Operator execution is durable and visible to Customer',status==200 and
+     quoted['status']=='completed' and quoted['quote']['amountMinor']==1750 and
+     quoted['executionStartedAt'] is not None and quoted['executionCompletedAt'] is not None)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/execution-customer-browser.cjs'],
+     input=json.dumps([url,b[2:],a[2:],request['id']]),text=True,timeout=180,check=True)
+    check('Customer sees scoped completed enterprise execution',True)
     return
    if mode=='parcel-policy':
     stage='parcel policy authorization and browser journey'

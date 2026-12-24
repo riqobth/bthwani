@@ -85,6 +85,20 @@ func fields(w http.ResponseWriter, r *http.Request, required, optional, nullable
 func subjectID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func (a *Services) invoke(w http.ResponseWriter, r *http.Request, subject uuid.UUID, missing int, query string, args ...any) {
+	a.invokeWithProjection(w, r, subject, missing, noServiceProjection, query, args...)
+}
+
+// invokeWithProjection negotiates request responses before executing a write.
+// Policy and other responses use noServiceProjection.
+func (a *Services) invokeWithProjection(w http.ResponseWriter, r *http.Request, subject uuid.UUID, missing int, projection serviceProjection, query string, args ...any) {
+	legacy := false
+	if projection != noServiceProjection {
+		var ok bool
+		legacy, ok = negotiateServiceProjection(w, r)
+		if !ok {
+			return
+		}
+	}
 	values := append([]any{subjectID(subject)}, args...)
 	var raw []byte
 	if err := a.db.QueryRow(r.Context(), query, values...).Scan(&raw); err != nil {
@@ -112,6 +126,14 @@ func (a *Services) invoke(w http.ResponseWriter, r *http.Request, subject uuid.U
 	if !json.Valid(raw) {
 		httpapi.WriteError(w, 503)
 		return
+	}
+	if legacy {
+		var err error
+		raw, err = legacyServiceProjection(raw, projection)
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
@@ -207,7 +229,7 @@ func locations(f map[string]any) ([]any, bool) {
 	return []any{p, pl, pn, d, dl, dn}, pOK && plOK && pnOK && dOK && dlOK && dnOK
 }
 
-func (a *Services) CreateCustomerServiceRequest(w http.ResponseWriter, r *http.Request) {
+func (a *Services) CreateCustomerServiceRequest(w http.ResponseWriter, r *http.Request, _ httpapi.CreateCustomerServiceRequestParams) {
 	subject, ok := a.customer(w, r)
 	if !ok {
 		return
@@ -227,7 +249,7 @@ func (a *Services) CreateCustomerServiceRequest(w http.ResponseWriter, r *http.R
 		return
 	}
 	args := append([]any{id, code, rev, desc}, loc...)
-	a.invoke(w, r, subject, 403, "SELECT logistics.create_service_request($1::uuid,$2::uuid,$3::text,$4::bigint,$5::text,$6::text,$7::double precision,$8::double precision,$9::text,$10::double precision,$11::double precision)", args...)
+	a.invokeWithProjection(w, r, subject, 403, singleServiceProjection, "SELECT logistics.create_service_request($1::uuid,$2::uuid,$3::text,$4::bigint,$5::text,$6::text,$7::double precision,$8::double precision,$9::text,$10::double precision,$11::double precision)", args...)
 }
 
 func pageBefore(r *http.Request) (any, bool) {
@@ -260,7 +282,7 @@ func (a *Services) listRequests(w http.ResponseWriter, r *http.Request, operator
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 403, "SELECT logistics.list_service_requests($1::uuid,$2::boolean,$3::bigint)", operator, before)
+	a.invokeWithProjection(w, r, subject, 403, pageServiceProjection, "SELECT logistics.list_service_requests($1::uuid,$2::boolean,$3::bigint)", operator, before)
 }
 func (a *Services) ListCustomerServiceRequests(w http.ResponseWriter, r *http.Request, _ httpapi.ListCustomerServiceRequestsParams) {
 	a.listRequests(w, r, false)
@@ -282,15 +304,15 @@ func (a *Services) getRequest(w http.ResponseWriter, r *http.Request, id int64, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 404, "SELECT logistics.service_request_for_actor($1::uuid,$2::bigint,$3::boolean)", id, operator)
+	a.invokeWithProjection(w, r, subject, 404, singleServiceProjection, "SELECT logistics.service_request_for_actor($1::uuid,$2::bigint,$3::boolean)", id, operator)
 }
-func (a *Services) GetCustomerServiceRequest(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) GetCustomerServiceRequest(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.GetCustomerServiceRequestParams) {
 	a.getRequest(w, r, id, false)
 }
 
 // GetCustomerServiceRequestByRequestId recovers the result of an uncertain
 // creation using the same key and the authenticated customer's identity.
-func (a *Services) GetCustomerServiceRequestByRequestId(w http.ResponseWriter, r *http.Request, requestID uuid.UUID) {
+func (a *Services) GetCustomerServiceRequestByRequestId(w http.ResponseWriter, r *http.Request, requestID uuid.UUID, _ httpapi.GetCustomerServiceRequestByRequestIdParams) {
 	subject, ok := a.customer(w, r)
 	if !ok {
 		return
@@ -299,9 +321,9 @@ func (a *Services) GetCustomerServiceRequestByRequestId(w http.ResponseWriter, r
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 404, "SELECT logistics.service_request_for_customer_key($1::uuid,$2::uuid)", subjectID(requestID))
+	a.invokeWithProjection(w, r, subject, 404, singleServiceProjection, "SELECT logistics.service_request_for_customer_key($1::uuid,$2::uuid)", subjectID(requestID))
 }
-func (a *Services) GetOperatorServiceRequest(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) GetOperatorServiceRequest(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.GetOperatorServiceRequestParams) {
 	a.getRequest(w, r, id, true)
 }
 
@@ -310,7 +332,7 @@ func validPDF(data []byte) bool {
 		strings.Contains(string(data[max(0, len(data)-1024):]), "%%EOF")
 }
 
-func (a *Services) UploadCustomerServiceDocument(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) UploadCustomerServiceDocument(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.UploadCustomerServiceDocumentParams) {
 	subject, ok := a.customer(w, r)
 	if !ok {
 		return
@@ -332,11 +354,11 @@ func (a *Services) UploadCustomerServiceDocument(w http.ResponseWriter, r *http.
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 404, "SELECT logistics.upload_service_document($1::uuid,$2::bigint,$3::bigint,$4::uuid,$5::text,$6::bytea)",
+	a.invokeWithProjection(w, r, subject, 404, singleServiceProjection, "SELECT logistics.upload_service_document($1::uuid,$2::bigint,$3::bigint,$4::uuid,$5::text,$6::bytea)",
 		id, rev, upload, kind, content)
 }
 
-func (a *Services) QuoteOperatorServiceRequest(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) QuoteOperatorServiceRequest(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.QuoteOperatorServiceRequestParams) {
 	subject, ok := a.operator(w, r)
 	if !ok {
 		return
@@ -360,7 +382,7 @@ func (a *Services) QuoteOperatorServiceRequest(w http.ResponseWriter, r *http.Re
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 404, "SELECT logistics.quote_service_request($1::uuid,$2::bigint,$3::bigint,$4::uuid,$5::bigint,$6::text,$7::text,$8::timestamptz)",
+	a.invokeWithProjection(w, r, subject, 404, singleServiceProjection, "SELECT logistics.quote_service_request($1::uuid,$2::bigint,$3::bigint,$4::uuid,$5::bigint,$6::text,$7::text,$8::timestamptz)",
 		id, rev, quote, amount, currency, scope, expires)
 }
 
@@ -382,12 +404,12 @@ func (a *Services) customerTransition(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 400)
 		return
 	}
-	a.invoke(w, r, subject, 404, query, id, rev)
+	a.invokeWithProjection(w, r, subject, 404, singleServiceProjection, query, id, rev)
 }
-func (a *Services) AcceptCustomerServiceQuote(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) AcceptCustomerServiceQuote(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.AcceptCustomerServiceQuoteParams) {
 	a.customerTransition(w, r, id, "SELECT logistics.accept_service_quote($1::uuid,$2::bigint,$3::bigint)")
 }
-func (a *Services) CancelCustomerServiceRequest(w http.ResponseWriter, r *http.Request, id int64) {
+func (a *Services) CancelCustomerServiceRequest(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.CancelCustomerServiceRequestParams) {
 	a.customerTransition(w, r, id, "SELECT logistics.cancel_service_request($1::uuid,$2::bigint,$3::bigint)")
 }
 

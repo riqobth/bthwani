@@ -354,17 +354,21 @@ test('Customer service request changes run their client checks', () => {
 test('Operator parcel policy and service recovery select their owner tests', () => {
   const policy = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
   const service = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
+  const execution = 'apps/operator/src/features/services/service-execution-checkpoint.test.cjs';
   for (const [source, expected] of [
     ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', policy],
     ['apps/operator/src/features/logistics/parcel-policy-state.ts', policy],
     ['apps/operator/src/features/services/ServicePolicyPanel.tsx', service],
-    ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', service],
+    ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [service, execution]],
     ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', service],
     ['apps/operator/src/features/services/service-write-checkpoint.ts', service],
+    ['apps/operator/src/features/services/service-execution-checkpoint.ts', execution],
+    ['apps/operator/src/features/services/service-request-navigation.ts', execution],
+    ['apps/operator/src/features/services/use-service-execution.ts', execution],
   ]) {
     const steps = planChecks([source]);
     assert.deepEqual(steps.map(s => s.id), ['biome', 'workspace', 'client', 'typecheck']);
-    assert.deepEqual(steps.find(s => s.id === 'client').args, ['test:client', 'focused', expected]);
+    assert.deepEqual(steps.find(s => s.id === 'client').args, ['test:client', 'focused', ...[expected].flat()]);
   }
   const mixed = planChecks([
     'apps/operator/src/features/services/ServicePolicyPanel.tsx',

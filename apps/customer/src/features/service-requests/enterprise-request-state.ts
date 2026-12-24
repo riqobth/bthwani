@@ -1,4 +1,9 @@
-import {parseCoordinatePairInput,validDraftText} from '@bthwani/api-client';
+import {parseCoordinatePairInput,validDraftText,type ServiceRequest} from '@bthwani/api-client';
+
+export const serviceRequestStatusText:Record<ServiceRequest['status'],string>={
+ requested:'بانتظار عرض السعر',quoted:'عرض السعر جاهز',accepted:'تم قبول العرض',cancelled:'ملغي',
+ in_progress:'قيد التنفيذ',completed:'اكتمل التنفيذ',
+};
 
 export function validServiceText(value:string,limit:number):boolean {
  return value.length>0&&value===value.trim()&&Array.from(value).length<=limit&&validDraftText(value);
@@ -21,4 +26,11 @@ export function serviceLocations(
 export function serviceQuoteExpired(expiresAt:string,now=Date.now()):boolean {
  const expires=Date.parse(expiresAt);
  return !Number.isFinite(expires)||expires<=now;
+}
+
+export function serviceQuoteAccepted(
+ row:Pick<ServiceRequest,'status'|'acceptedQuoteRevision'>,revision:number,
+):boolean {
+ return (row.status==='accepted'||row.status==='in_progress'||row.status==='completed')&&
+  row.acceptedQuoteRevision===revision;
 }

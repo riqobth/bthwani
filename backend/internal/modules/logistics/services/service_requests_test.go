@@ -49,6 +49,8 @@ func denied(w http.ResponseWriter, _ *http.Request) (uuid.UUID, bool) {
 func requestBody(body string) *http.Request {
 	r := httptest.NewRequest("POST", "/service-requests", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
+	// Existing adapter tests exercise the current projection.
+	r.Header.Set(serviceProjectionHeader, "2")
 	return r
 }
 
@@ -74,7 +76,7 @@ func TestServiceRequestValidationAndOwnership(t *testing.T) {
 			db := &testDB{result: []byte(`{"id":1}`)}
 			a := New(db, authorized, denied)
 			w := httptest.NewRecorder()
-			a.CreateCustomerServiceRequest(w, requestBody(tt.body))
+			a.CreateCustomerServiceRequest(w, requestBody(tt.body), httpapi.CreateCustomerServiceRequestParams{})
 			if w.Code != tt.status || db.calls != tt.calls {
 				t.Fatalf("status=%d calls=%d", w.Code, db.calls)
 			}
@@ -86,7 +88,7 @@ func TestServiceRequestValidationAndOwnership(t *testing.T) {
 	db := &testDB{result: []byte(`{}`)}
 	a := New(db, authorized, denied)
 	w := httptest.NewRecorder()
-	a.QuoteOperatorServiceRequest(w, requestBody(`{}`), 1)
+	a.QuoteOperatorServiceRequest(w, requestBody(`{}`), 1, httpapi.QuoteOperatorServiceRequestParams{})
 	if w.Code != 403 || db.calls != 0 {
 		t.Fatal("operator authorization must precede work")
 	}
@@ -108,23 +110,23 @@ func TestPolicyQuoteAndDocumentBoundaries(t *testing.T) {
 	}
 	quote := `{"revision":1,"requestId":"12345678-1234-4234-8234-123456789abc","amountMinor":0,"currency":"YER","scope":"نطاق","expiresAt":"2027-01-01T00:00:00Z"}`
 	w = httptest.NewRecorder()
-	a.QuoteOperatorServiceRequest(w, requestBody(quote), 1)
+	a.QuoteOperatorServiceRequest(w, requestBody(quote), 1, httpapi.QuoteOperatorServiceRequestParams{})
 	if w.Code != 200 || db.calls != 2 {
 		t.Fatalf("quote: %d", w.Code)
 	}
 	w = httptest.NewRecorder()
-	a.QuoteOperatorServiceRequest(w, requestBody(strings.Replace(quote, `"amountMinor":0`, `"amountMinor":-1`, 1)), 1)
+	a.QuoteOperatorServiceRequest(w, requestBody(strings.Replace(quote, `"amountMinor":0`, `"amountMinor":-1`, 1)), 1, httpapi.QuoteOperatorServiceRequestParams{})
 	if w.Code != 400 || db.calls != 2 {
 		t.Fatal("negative quote must not reach storage")
 	}
 	doc := `{"revision":1,"requestId":"12345678-1234-4234-8234-123456789abc","kind":"permit","base64":"JVBERi0xLjcgc3ludGhldGljICUlRU9G"}`
 	w = httptest.NewRecorder()
-	a.UploadCustomerServiceDocument(w, requestBody(doc), 1)
+	a.UploadCustomerServiceDocument(w, requestBody(doc), 1, httpapi.UploadCustomerServiceDocumentParams{})
 	if w.Code != 200 || db.calls != 3 {
 		t.Fatalf("document: %d", w.Code)
 	}
 	w = httptest.NewRecorder()
-	a.UploadCustomerServiceDocument(w, requestBody(strings.Replace(doc, "JVBERi0xLjcgc3ludGhldGljICUlRU9G", "YQ==", 1)), 1)
+	a.UploadCustomerServiceDocument(w, requestBody(strings.Replace(doc, "JVBERi0xLjcgc3ludGhldGljICUlRU9G", "YQ==", 1)), 1, httpapi.UploadCustomerServiceDocumentParams{})
 	if w.Code != 400 || db.calls != 3 {
 		t.Fatal("invalid PDF must not reach storage")
 	}
@@ -175,7 +177,7 @@ func TestServiceOutcomesAndPrivateDocuments(t *testing.T) {
 	db := &testDB{}
 	a := New(db, authorized, authorized)
 	w := httptest.NewRecorder()
-	a.GetCustomerServiceRequest(w, requestBody(""), 1)
+	a.GetCustomerServiceRequest(w, requestBody(""), 1, httpapi.GetCustomerServiceRequestParams{})
 	if w.Code != 404 {
 		t.Fatalf("missing request: %d", w.Code)
 	}
@@ -189,7 +191,7 @@ func TestServiceOutcomesAndPrivateDocuments(t *testing.T) {
 	} {
 		db.err = tt.err
 		w = httptest.NewRecorder()
-		a.AcceptCustomerServiceQuote(w, requestBody(`{"revision":1}`), 1)
+		a.AcceptCustomerServiceQuote(w, requestBody(`{"revision":1}`), 1, httpapi.AcceptCustomerServiceQuoteParams{})
 		if w.Code != tt.status {
 			t.Fatalf("error %v: %d", tt.err, w.Code)
 		}
@@ -217,7 +219,7 @@ func TestServiceOutcomesAndPrivateDocuments(t *testing.T) {
 	}
 	db.result = []byte("invalid json")
 	w = httptest.NewRecorder()
-	a.GetOperatorServiceRequest(w, requestBody(""), 1)
+	a.GetOperatorServiceRequest(w, requestBody(""), 1, httpapi.GetOperatorServiceRequestParams{})
 	if w.Code != 503 || json.Valid(w.Body.Bytes()) == false {
 		t.Fatal("invalid stored response must fail closed")
 	}
@@ -228,25 +230,25 @@ func TestRecoverServiceRequestByCustomerKey(t *testing.T) {
 	a := New(db, authorized, denied)
 	w := httptest.NewRecorder()
 	requestID := uuid.MustParse("12345678-1234-4234-8234-123456789abc")
-	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID)
+	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID, httpapi.GetCustomerServiceRequestByRequestIdParams{})
 	if w.Code != 200 || db.calls != 1 || db.query != "SELECT logistics.service_request_for_customer_key($1::uuid,$2::uuid)" || len(db.args) != 2 {
 		t.Fatalf("lookup failed: status=%d calls=%d query=%q", w.Code, db.calls, db.query)
 	}
 	w = httptest.NewRecorder()
-	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), uuid.Nil)
+	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), uuid.Nil, httpapi.GetCustomerServiceRequestByRequestIdParams{})
 	if w.Code != 400 || db.calls != 1 {
 		t.Fatal("nil key reached storage")
 	}
 	a = New(db, denied, authorized)
 	w = httptest.NewRecorder()
-	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID)
+	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID, httpapi.GetCustomerServiceRequestByRequestIdParams{})
 	if w.Code != 403 || db.calls != 1 {
 		t.Fatal("lookup must authenticate the customer before accessing storage")
 	}
 	db.result = nil
 	a = New(db, authorized, denied)
 	w = httptest.NewRecorder()
-	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID)
+	a.GetCustomerServiceRequestByRequestId(w, requestBody(""), requestID, httpapi.GetCustomerServiceRequestByRequestIdParams{})
 	if w.Code != 404 {
 		t.Fatalf("unknown key: %d", w.Code)
 	}

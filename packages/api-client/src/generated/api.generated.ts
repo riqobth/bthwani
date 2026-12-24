@@ -5437,6 +5437,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/logistics/service-requests/{id}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record an authorized start or completion of an accepted service. Identical commands replay the original event with the current request. */
+        post: operations["RecordOperatorServiceExecution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9421,7 +9438,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
-            status: "requested" | "quoted" | "accepted" | "cancelled";
+            status: "requested" | "quoted" | "accepted" | "cancelled" | "in_progress" | "completed";
             description: string;
             pickupAddress: string | null;
             /** Format: double */
@@ -9444,6 +9461,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: date-time */
+            executionStartedAt: string | null;
+            /** Format: date-time */
+            executionCompletedAt: string | null;
         };
         ServiceRequestPage: {
             items: components["schemas"]["ServiceRequest"][];
@@ -9495,6 +9516,64 @@ export interface components {
         };
         ServicePolicyPage: {
             items: components["schemas"]["ServicePolicy"][];
+            more: boolean;
+        };
+        ServiceExecutionInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            action: "start" | "complete";
+        };
+        ServiceExecutionEvent: {
+            /** @enum {string} */
+            action: "start" | "complete";
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            acceptedQuoteRevision: number;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        ServiceExecutionReceipt: {
+            request: components["schemas"]["ServiceRequest"];
+            event: components["schemas"]["ServiceExecutionEvent"];
+        };
+        ServiceRequestLegacy: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            customerPersonId: number;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            status: "requested" | "quoted" | "accepted" | "cancelled";
+            description: string;
+            pickupAddress: string | null;
+            /** Format: double */
+            pickupLatitude: number | null;
+            /** Format: double */
+            pickupLongitude: number | null;
+            dropoffAddress: string | null;
+            /** Format: double */
+            dropoffLatitude: number | null;
+            /** Format: double */
+            dropoffLongitude: number | null;
+            policy: components["schemas"]["ServicePolicy"];
+            documents: components["schemas"]["ServiceDocument"][];
+            quote: components["schemas"]["ServiceQuote"] | null;
+            /** Format: int64 */
+            acceptedQuoteRevision: number | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ServiceRequestPageLegacy: {
+            items: components["schemas"]["ServiceRequestLegacy"][];
             more: boolean;
         };
     };
@@ -36707,7 +36786,10 @@ export interface operations {
                 /** @description Exclusive request ID cursor */
                 before?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path?: never;
             cookie?: never;
         };
@@ -36717,10 +36799,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequestPage"];
+                    "application/json": components["schemas"]["ServiceRequestPageLegacy"] | components["schemas"]["ServiceRequestPage"];
                 };
             };
             /** @description Invalid input */
@@ -36788,7 +36872,10 @@ export interface operations {
     CreateCustomerServiceRequest: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path?: never;
             cookie?: never;
         };
@@ -36802,10 +36889,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -36876,7 +36965,10 @@ export interface operations {
                 /** @description Exclusive request ID cursor */
                 before?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path?: never;
             cookie?: never;
         };
@@ -36886,10 +36978,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequestPage"];
+                    "application/json": components["schemas"]["ServiceRequestPageLegacy"] | components["schemas"]["ServiceRequestPage"];
                 };
             };
             /** @description Invalid input */
@@ -36957,7 +37051,10 @@ export interface operations {
     GetCustomerServiceRequestByRequestId: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 requestId: string;
             };
@@ -36969,10 +37066,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37040,7 +37139,10 @@ export interface operations {
     GetCustomerServiceRequest: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37052,10 +37154,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37123,7 +37227,10 @@ export interface operations {
     GetOperatorServiceRequest: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37135,10 +37242,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37206,7 +37315,10 @@ export interface operations {
     UploadCustomerServiceDocument: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37222,10 +37334,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37471,7 +37585,10 @@ export interface operations {
     QuoteOperatorServiceRequest: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37487,10 +37604,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37558,7 +37677,10 @@ export interface operations {
     AcceptCustomerServiceQuote: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37574,10 +37696,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37645,7 +37769,10 @@ export interface operations {
     CancelCustomerServiceRequest: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Omit for the original 18-field projection. Send 2 for execution states and timestamps. Invalid or repeated values return 400. */
+                "X-BTHWANI-Service-Projection"?: "2";
+            };
             path: {
                 id: number;
             };
@@ -37661,10 +37788,12 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    /** @description The service projection depends on this request header. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceRequest"];
+                    "application/json": components["schemas"]["ServiceRequestLegacy"] | components["schemas"]["ServiceRequest"];
                 };
             };
             /** @description Invalid input */
@@ -37912,6 +38041,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParcelPolicy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found in the authenticated scope */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision or intent conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordOperatorServiceExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceExecutionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceExecutionReceipt"];
                 };
             };
             /** @description Invalid input */

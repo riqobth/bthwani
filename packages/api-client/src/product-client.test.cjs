@@ -4238,7 +4238,8 @@ test('enterprise services validate scoped pages, exact receipts and private PDF 
   requiredDocumentKinds:['permit'],quoteTerms:'عرض',cancellationTerms:'إلغاء'};
  const request={id:7,customerPersonId:3,revision:1,status:'requested',description:'وصف',
   pickupAddress:null,pickupLatitude:null,pickupLongitude:null,dropoffAddress:null,dropoffLatitude:null,
-  dropoffLongitude:null,policy,documents:[],quote:null,acceptedQuoteRevision:null,acceptedAt:null,createdAt:at,updatedAt:at};
+  dropoffLongitude:null,policy,documents:[],quote:null,acceptedQuoteRevision:null,acceptedAt:null,
+  executionStartedAt:null,executionCompletedAt:null,createdAt:at,updatedAt:at};
  try{
   let calls=fixture({items:[policy],more:false});
   assert.deepEqual(await api.customerServicePolicies(native),{items:[policy],more:false});
@@ -4252,15 +4253,46 @@ test('enterprise services validate scoped pages, exact receipts and private PDF 
   fixture({items:[policy],more:true});
   await assert.rejects(api.operatorServicePolicies(native),rejected(503));
   const input={requestId:key,policyCode:policy.code,policyRevision:1,description:'وصف'};
-  fixture(request);assert.deepEqual(await api.createCustomerServiceRequest(native,input),request);
+  calls=fixture(request);assert.deepEqual(await api.createCustomerServiceRequest(native,input),request);
+  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
   fixture({...request,description:'تغيير'});
   await assert.rejects(api.createCustomerServiceRequest(native,input),rejected(503));
-  fixture({...request,id:8});
+  calls=fixture({...request,id:8});
   await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
   fixture({...request,internalNote:'private'});
   await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
   fixture({...request,pickupAddress:'partial'});
   await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  const quote={revision:2,amountMinor:100,currency:'YER',scope:'نطاق',expiresAt:'2099-01-01T00:00:00Z',createdAt:at};
+  const accepted={...request,revision:3,status:'accepted',quote,acceptedQuoteRevision:2,acceptedAt:at};
+  const started={...accepted,revision:4,status:'in_progress',executionStartedAt:at};
+  const completed={...started,revision:5,status:'completed',executionCompletedAt:at};
+  const start={commandId:key,revision:3,action:'start'};
+  const event={action:'start',revision:4,acceptedQuoteRevision:2,occurredAt:at};
+  fixture({request:started,event});
+  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:started,event});
+  fixture({request:completed,event});
+  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:completed,event});
+  fixture(completed);
+  assert.deepEqual(await api.acceptCustomerServiceQuote(native,7,{revision:2}),completed);
+  for(const receipt of [
+   {request:started,event:{...event,action:'complete'}},
+   {request:started,event:{...event,revision:5}},
+   {request:started,event:{...event,acceptedQuoteRevision:1}},
+   {request:started,event:{...event,occurredAt:'2026-12-25T00:00:00Z'}},
+   {request:{...started,revision:6},event},
+   {request:{...completed,revision:9},event},
+   {request:{...started,executionStartedAt:null},event},
+   {request:{...started,executionCompletedAt:at},event},
+   {request:started,event:{...event,operatorPersonId:9}},
+  ]){
+   fixture(receipt);
+   await assert.rejects(api.recordOperatorServiceExecution(native,7,start),rejected(503));
+  }
+  calls=fixture({request:started,event});
+  await assert.rejects(api.recordOperatorServiceExecution(native,7,{...start,commandId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
+  assert.equal(calls.length,0);
   global.fetch=async()=>new Response('%PDF-1.7 synthetic %%EOF',{headers:{'Content-Type':'application/pdf'}});
   const pdf=await api.readCustomerServiceDocument(native,7,8);
   assert.equal(pdf.type,'application/pdf');assert.equal(await pdf.text(),'%PDF-1.7 synthetic %%EOF');

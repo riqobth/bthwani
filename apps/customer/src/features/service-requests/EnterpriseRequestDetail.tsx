@@ -2,12 +2,9 @@ import {useEffect,useState} from 'react';
 import {formatMoney} from '@bthwani/api-client';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {Badge,Banner,Body,Button,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import {serviceQuoteExpired} from './enterprise-request-state';
+import {serviceQuoteExpired,serviceRequestStatusText} from './enterprise-request-state';
 import type {EnterpriseRequest} from './enterprise-types';
 
-const statuses={
- requested:'بانتظار عرض السعر',quoted:'عرض السعر جاهز',accepted:'تم قبول العرض',cancelled:'ملغي',
-} as const;
 type Review={kind:'quote'|'cancel';id:number;revision:number};
 type UploadReview={kind:string;id:number;revision:number};
 
@@ -47,7 +44,8 @@ export function EnterpriseRequestDetail({row,busy,blocked,onUpload,onRead,onAcce
   <Button compact variant="ghost" disabled={busy} onPress={onBack}>العودة إلى الطلبات</Button>
   <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
    <ItemTitle>{`طلب الخدمة #${row.id}`}</ItemTitle>
-   <Badge tone={row.status==='accepted'?'success':row.status==='quoted'?'accent':'neutral'}>{statuses[row.status]}</Badge>
+   <Badge tone={row.status==='accepted'||row.status==='completed'?'success':
+    row.status==='quoted'||row.status==='in_progress'?'accent':'neutral'}>{serviceRequestStatusText[row.status]}</Badge>
   </Row>
   <Body emphasis="strong">{row.policy.name}</Body>
   <Body>{row.description}</Body>
@@ -100,7 +98,13 @@ export function EnterpriseRequestDetail({row,busy,blocked,onUpload,onRead,onAcce
     </Row>
    </>:<Button variant="primary" disabled={busy||blocked} onPress={()=>openReview('quote')}>مراجعة قبول العرض</Button>):null}
   </Stack>:null}
-  {row.status==='accepted'?<Banner tone="success">قُبل العرض. لا يعني ذلك بدء تنفيذ الخدمة أو دفع أي مبلغ.</Banner>:null}
+  {row.status==='accepted'||row.status==='in_progress'||row.status==='completed'?<Stack
+   background="surface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+   <Body emphasis="strong">تقدم الخدمة</Body>
+   {row.status==='accepted'?<Banner tone="success">قُبل العرض، ولم يُسجّل بدء التنفيذ بعد. لا يعني القبول دفع أي مبلغ.</Banner>:null}
+   {row.executionStartedAt?<Body>{`بدء التنفيذ · ${date(row.executionStartedAt)}`}</Body>:null}
+   {row.executionCompletedAt?<Body>{`اكتمال التنفيذ · ${date(row.executionCompletedAt)}`}</Body>:null}
+  </Stack>:null}
   {review&&!activeReview?<Banner tone="warning">تغيّر الطلب. راجع الإصدار الحالي قبل التأكيد.</Banner>:null}
   {canChange?(activeReview?.kind==='cancel'?<Stack gap="xs">
    <Banner tone="warning">{`تأكيد إلغاء الطلب؟ ${row.policy.cancellationTerms}`}</Banner>

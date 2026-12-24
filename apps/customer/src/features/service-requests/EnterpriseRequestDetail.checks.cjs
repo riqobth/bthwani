@@ -29,7 +29,9 @@ function fixture(){
   '@bthwani/ui-expo/date-time':{useProductDateTime:()=>value=>value},
   '@bthwani/ui-expo/components':Object.fromEntries(
    ['Badge','Banner','Body','Button','ItemTitle','Row','Stack'].map(name=>[name,name])),
-  './enterprise-request-state':{serviceQuoteExpired:(expiry,now)=>Date.parse(expiry)<=now},
+  './enterprise-request-state':{serviceQuoteExpired:(expiry,now)=>Date.parse(expiry)<=now,
+   serviceRequestStatusText:{quoted:'عرض السعر جاهز',accepted:'تم قبول العرض',
+    in_progress:'قيد التنفيذ',completed:'اكتمل التنفيذ'}},
  };
  mod.require=id=>mocks[id]??require(id);
  mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{
@@ -76,4 +78,24 @@ test('cancellation review is bound to the request and revision shown',()=>{
  tree=f.render({...props,row:row(4,13)});
  assert.equal(button(tree,'تأكيد إلغاء الطلب'),undefined);
  assert.deepEqual(cancelled,[]);
+});
+
+test('accepted service shows recorded progress and never offers cancellation or reacceptance',()=>{
+ const f=fixture(),base={...row(),acceptedQuoteRevision:4,
+  executionStartedAt:null,executionCompletedAt:null};
+ const props={busy:false,blocked:false};
+ let tree=f.render({...props,row:{...base,status:'accepted'}});
+ assert.ok(JSON.stringify(tree).includes('لم يُسجّل بدء التنفيذ بعد'));
+ assert.equal(button(tree,'إلغاء الطلب'),undefined);
+ assert.equal(button(tree,'مراجعة قبول العرض'),undefined);
+ const started='2026-01-01T10:00:00Z',completed='2026-01-01T11:00:00Z';
+ tree=f.render({...props,row:{...base,status:'in_progress',executionStartedAt:started}});
+ let view=JSON.stringify(tree);
+ assert.ok(view.includes('قيد التنفيذ')&&view.includes(`بدء التنفيذ · ${started}`));
+ assert.ok(!view.includes('اكتمال التنفيذ ·'));
+ tree=f.render({...props,row:{...base,status:'completed',executionStartedAt:started,executionCompletedAt:completed}});
+ view=JSON.stringify(tree);
+ assert.ok(view.includes('اكتمل التنفيذ')&&view.includes(`اكتمال التنفيذ · ${completed}`));
+ assert.equal(button(tree,'إلغاء الطلب'),undefined);
+ assert.equal(button(tree,'مراجعة قبول العرض'),undefined);
 });

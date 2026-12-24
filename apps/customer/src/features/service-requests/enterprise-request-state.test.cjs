@@ -21,7 +21,7 @@ const coordinates=load(path.join(root,'packages/api-client/src/coordinate-input.
 const primitives=load(path.join(root,'packages/api-client/src/validation/primitives.ts'),{
  '../service-error':{ServiceError:Error},
 });
-const {validServiceText,serviceLocations,serviceQuoteExpired}=load('enterprise-request-state.ts',{
+const {validServiceText,serviceLocations,serviceQuoteExpired,serviceQuoteAccepted}=load('enterprise-request-state.ts',{
  '@bthwani/api-client':{...coordinates,...primitives},
 });
 test('service details reject control characters, incomplete pins and invalid coordinates',()=>{
@@ -42,6 +42,15 @@ test('quote expiry is inclusive and rejects invalid dates',()=>{
  assert.equal(serviceQuoteExpired('2026-01-01T00:00:00Z',Date.parse('2026-01-01T00:00:00Z')),true);
  assert.equal(serviceQuoteExpired('bad',0),true);
  assert.equal(serviceQuoteExpired('2026-01-01T00:00:00Z',0),false);
+});
+
+test('quote acceptance recovery recognizes only the original commitment after progress',()=>{
+ for(const status of ['accepted','in_progress','completed']){
+  assert.equal(serviceQuoteAccepted({status,acceptedQuoteRevision:4},4),true);
+  assert.equal(serviceQuoteAccepted({status,acceptedQuoteRevision:4},5),false);
+ }
+ for(const status of ['requested','quoted','cancelled'])
+  assert.equal(serviceQuoteAccepted({status,acceptedQuoteRevision:4},4),false);
 });
 
 test('checkpoints isolate people and preserve only opaque create and upload metadata',()=>{
