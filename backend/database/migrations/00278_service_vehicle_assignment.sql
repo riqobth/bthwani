@@ -1845,8 +1845,8 @@ BEGIN
     WHERE c.person_id = selected_captain AND c.active AND c.available_until > clock_timestamp()
     FOR SHARE OF c;
     IF NOT FOUND THEN RETURN -1; END IF;
-    PERFORM 1 FROM fulfillment.captain_vehicles v
-    WHERE v.captain_person_id = selected_captain FOR SHARE;
+    PERFORM 1 FROM fulfillment.captain_vehicles cv
+    WHERE cv.captain_person_id = selected_captain FOR SHARE;
     IF EXISTS (
         SELECT 1 FROM fulfillment.vehicle_safety_holds h
         WHERE h.captain_person_id = selected_captain AND h.released_at IS NULL
