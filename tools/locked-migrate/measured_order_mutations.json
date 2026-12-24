@@ -1,0 +1,50 @@
+[
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "AND m.kind=req_kind AND m.requested_base=quantities[1]",
+    "replace": "AND m.kind=req_kind AND true",
+    "why": "A changed physical quantity must conflict on replay"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "ELSE quantities[1] END)::integer AS quantity",
+    "replace": "ELSE oi.quantity END)::integer AS quantity",
+    "why": "Reservation must use physical units"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "t.revision=expected_revision",
+    "replace": "true",
+    "why": "Stale offer revision must fail"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "IF req_kind IS NULL AND EXISTS (\n      SELECT FROM catalog.store_items i JOIN inventory.variable_sale_units m",
+    "replace": "IF false AND EXISTS (\n      SELECT FROM catalog.store_items i JOIN inventory.variable_sale_units m",
+    "why": "Legacy checkout cannot purchase measured stock"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "IF EXISTS(SELECT FROM commerce.order_measured_quantities WHERE order_id=target_order AND item_id=target_item)",
+    "replace": "IF false AND EXISTS(SELECT FROM commerce.order_measured_quantities WHERE order_id=target_order AND item_id=target_item)",
+    "why": "Legacy return inspection cannot authorize measured return"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "IF reviewed_quantity IS NULL OR reviewed_quantity IS DISTINCT FROM",
+    "replace": "IF false AND reviewed_quantity IS NULL OR false AND reviewed_quantity IS DISTINCT FROM",
+    "why": "Operator must review the exact measurement"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "a.reviewed_body#>>'{items,0,expected,title}' IS DISTINCT FROM",
+    "replace": "a.reviewed_body#>>'{items,0,expected,title}' =",
+    "why": "Saved title must match captured title"
+  },
+  {
+    "file": "backend/database/migrations/00287_measured_sale_quantities.sql",
+    "find": "WHERE l.provider_subject=subject FOR SHARE OF l,op;\n IF NOT FOUND THEN RETURN '403'::jsonb; END IF;\n IF EXISTS(SELECT FROM commerce.order_measured_quantities",
+    "replace": "WHERE l.provider_subject=subject FOR SHARE OF l,op;\n IF false THEN RETURN '403'::jsonb; END IF;\n IF EXISTS(SELECT FROM commerce.order_measured_quantities",
+    "why": "Non-operators cannot probe whether an order is measured"
+  }
+]

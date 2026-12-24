@@ -59,3 +59,26 @@ class SqlcSchemaTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "generator failed"):
                     generate_staged_sqlc(stage, "fixture-sqlc")
             self.assertEqual(migration.read_text(), original)
+
+    def test_measured_renames_are_normalized_only_in_staging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            migration = root / "database/migrations/00287_measured_sale_quantities.sql"
+            migration.parent.mkdir(parents=True)
+            source = ("ALTER FUNCTION inventory.receive_stock(uuid, bigint)\n RENAME TO receive_stock_legacy;\n"
+                      "CREATE FUNCTION inventory.receive_stock(subject uuid, item bigint) RETURNS jsonb;\n")
+            migration.write_text(source)
+            prepare_sqlc_schema(root)
+            self.assertIn("CREATE OR REPLACE FUNCTION inventory.receive_stock", migration.read_text())
+            self.assertIn("ALTER FUNCTION inventory.receive_stock", migration.read_text())
+            with self.assertRaises(ValueError):
+                prepare_sqlc_schema(root)
+
+    def test_missing_measured_wrapper_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            migration = root / "database/migrations/00287_measured_sale_quantities.sql"
+            migration.parent.mkdir(parents=True)
+            migration.write_text("ALTER FUNCTION inventory.receive_stock(uuid) RENAME TO old;\n")
+            with self.assertRaisesRegex(ValueError, "inventory.receive_stock"):
+                prepare_sqlc_schema(root)

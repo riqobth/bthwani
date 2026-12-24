@@ -17,6 +17,10 @@ export function ReorderButton(props:Props){
 function ScopedReorderButton(props:Props){
  const [open,setOpen]=useState(false);
  if(['pending','accepted','ready'].includes(props.order.status))return null;
+ const measured=props.order.items.find(item=>item.measuredQuantity);
+ if(measured)return <Button variant="secondary" disabled={props.busy} onPress={()=>router.replace({
+  pathname:'/store/[id]',params:{id:String(props.order.storeId),measuredItem:String(measured.itemId)}
+ })}>تحديد مقدار جديد في المتجر</Button>;
  return <>
   <Button variant="secondary" disabled={props.busy||!props.order.items.length} onPress={()=>setOpen(true)}>مراجعة إعادة الطلب</Button>
   {open?<ReorderReview {...props} onClose={()=>setOpen(false)}/>:null}

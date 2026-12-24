@@ -10,6 +10,7 @@ type Store,
 type StoreAvailability,
 } from "@bthwani/api-client";
 import { useState } from "react";
+import {matchesReturnInspection} from "./return-recovery";
 
 type Client = ReturnType<typeof merchantClient>;
 type OrderWorkspaceOptions = {
@@ -267,15 +268,7 @@ export function useMerchantOrders({
           storeId,
           orderId,
         );
-        const row = current?.returnedItems?.find(
-          (item) => item.itemId === itemId,
-        );
-        if (
-          row &&
-          (input.action === "receive"
-            ? row.quantity === input.quantity
-            : row.condition === input.condition)
-        )
+        if (matchesReturnInspection(current ?? undefined, itemId, input))
           setNotice("تم التحقق من السجل بعد إعادة القراءة.");
         else
           setError("تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.");

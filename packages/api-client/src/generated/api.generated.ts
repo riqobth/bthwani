@@ -5865,6 +5865,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/variable-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicVariableOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOwnerVariableOffers"];
+        put?: never;
+        post: operations["CreateVariableOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateVariableOffer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/marketplace/variable-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchMarketplaceVariableBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read authorized measured stock locations and the selected location's lot count basis. */
+        get: operations["GetStoreVariableOfferStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}/stock-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record or replay an authorized measured stock command in base units. */
+        post: operations["CommandStoreVariableOfferStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6352,6 +6450,8 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected?: components["schemas"]["ExpectedOffer"];
+            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         /** @enum {string} */
         HandoverMethod: "pickup" | "delivery";
@@ -6378,6 +6478,12 @@ export interface components {
             latitude?: number;
             /** Format: double */
             longitude?: number;
+        };
+        /** @description The reviewed central Store pickup destination for a measured order. */
+        CentralPickup: {
+            name: string;
+            city: string;
+            address: string;
         };
         PickupSelection: {
             /** Format: uuid */
@@ -6410,6 +6516,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            centralPickup?: components["schemas"]["CentralPickup"];
             pickupSelection?: components["schemas"]["PickupSelection"];
             couponCode?: string;
             /**
@@ -6435,6 +6542,8 @@ export interface components {
                 /** Format: int64 */
                 baseAmount: number;
             };
+            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         Order: {
             /** Format: int64 */
@@ -6458,6 +6567,7 @@ export interface components {
              * @enum {string}
              */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over" | "cash_due";
+            centralPickup?: components["schemas"]["CentralPickup"];
             pickupLocation?: components["schemas"]["PickupLocation"];
             afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
             returnedItems?: components["schemas"]["ReturnInspection"][];
@@ -6885,6 +6995,8 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected: components["schemas"]["ExpectedOffer"];
+            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         ReviewedCheckoutInput: {
             /** @description Explicit confirmation of the reviewed cash order. */
@@ -6900,6 +7012,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            centralPickup?: components["schemas"]["CentralPickup"];
             pickupSelection?: components["schemas"]["PickupSelection"];
             couponCode?: string;
             /**
@@ -7129,6 +7242,7 @@ export interface components {
             /** Format: date-time */
             inspectedAt: string | null;
         };
+        /** @description Receive with quantity for discrete items or measurement for measured items. Inspect with condition and, for measured items, the same measurement. A measured receipt must equal the complete reviewed quantity. */
         RecordReturnInspectionInput: {
             /** @enum {string} */
             action: "receive" | "inspect";
@@ -7136,6 +7250,7 @@ export interface components {
             quantity?: number;
             /** @enum {string} */
             condition?: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
+            measurement?: components["schemas"]["MeasuredReturnReceiptInput"];
         };
         ReturnPaymentEvidence: {
             /** Format: int64 */
@@ -7171,6 +7286,7 @@ export interface components {
             settlementEntryId: number | null;
             attestation?: components["schemas"]["ReturnEvidenceAttestation"];
             coupon?: components["schemas"]["ReturnCapturedCoupon"];
+            measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         ReturnPaymentEvidencePage: {
             items: components["schemas"]["ReturnPaymentEvidence"][];
@@ -7192,6 +7308,8 @@ export interface components {
              * @enum {boolean}
              */
             couponReviewed?: true;
+            /** @description The complete reviewed measured quantity and price. Mutually exclusive with couponReviewed. */
+            measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         RideHistoryPage: {
             active: components["schemas"]["Ride"][];
@@ -7629,6 +7747,8 @@ export interface components {
                 itemId: number;
                 title: string;
                 unit: string;
+                /** @enum {string} */
+                measurementKind?: "mass" | "volume" | "length";
                 /** Format: int64 */
                 quantity: number;
                 /** Format: int64 */
@@ -10513,6 +10633,322 @@ export interface components {
             quantity: number;
             /** Format: int64 */
             lineTotalMinor: number;
+        };
+        /** @enum {string} */
+        MeasurementKind: "mass" | "volume" | "length";
+        MeasuredQuantity: {
+            kind: components["schemas"]["MeasurementKind"];
+            baseUnit: string;
+            /** Format: int32 */
+            requestedBase: number;
+            /** Format: int32 */
+            basisBase: number;
+            /** Format: int64 */
+            rateMinor: number;
+            currency: string;
+            offerRevision: string;
+            /** Format: int64 */
+            amountMinor: number;
+        };
+        VariableOffer: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            kind: components["schemas"]["MeasurementKind"];
+            baseUnit: string;
+            /** Format: int32 */
+            basisBase: number;
+            /** Format: int64 */
+            rateMinor: number;
+            currency: string;
+            revision: string;
+            /** Format: int32 */
+            availableBase: number;
+            /** Format: int32 */
+            centralAvailableBase: number;
+            pickupStock: {
+                /** Format: uuid */
+                branchId: string;
+                /** Format: int32 */
+                availableBase: number;
+            }[];
+        };
+        OwnerVariableOffer: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            kind: components["schemas"]["MeasurementKind"];
+            baseUnit: string;
+            /** Format: int32 */
+            basisBase: number;
+            /** Format: int64 */
+            rateMinor: number;
+            currency: string;
+            revision: string;
+            /** Format: int32 */
+            availableBase: number;
+            /** Format: int32 */
+            centralAvailableBase: number;
+            pickupStock: {
+                /** Format: uuid */
+                branchId: string;
+                /** Format: int32 */
+                availableBase: number;
+            }[];
+            /** Format: uuid */
+            stockId: string;
+            available: boolean;
+        };
+        VariableOfferPage: components["schemas"]["VariableOffer"][];
+        OwnerVariableOfferPage: components["schemas"]["OwnerVariableOffer"][];
+        CreateVariableOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            variantId: number;
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: int64 */
+            rateMinor: number;
+            currency: string;
+            /** Format: int32 */
+            availableBase: number;
+            available: boolean;
+        };
+        UpdateVariableOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            revision: string;
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: int64 */
+            rateMinor: number;
+            currency: string;
+            available: boolean;
+        };
+        CreateVariableOfferReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            variantId: number;
+            /** Format: uuid */
+            requestId: string;
+        };
+        UpdateVariableOfferReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            requestId: string;
+            revision: string;
+        };
+        MeasuredStockLocations: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            unit: string;
+            /** Format: int32 */
+            availableQty: number;
+            revision: string;
+            branches: components["schemas"]["StockBranchBalance"][];
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+            kind: components["schemas"]["MeasurementKind"];
+            baseUnit: string;
+            /** @enum {integer} */
+            basisBase: 1000;
+        };
+        MeasuredStockView: {
+            locations: components["schemas"]["MeasuredStockLocations"];
+            countPage: components["schemas"]["StockLotCountPage"];
+        };
+        MeasuredLotReceipt: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            code: string;
+            /** Format: date */
+            expiresOn: string | null;
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+        };
+        MeasuredLotReceivingReceipt: {
+            receipt: components["schemas"]["StockReceipt"];
+            lot: components["schemas"]["MeasuredLotReceipt"];
+        };
+        MeasuredStockReceiveInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+        };
+        MeasuredStockReceiveResponse: {
+            /** @enum {string} */
+            action: "receive";
+            receipt: components["schemas"]["StockReceipt"];
+        };
+        MeasuredStockReceiveLotInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive_lot";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            code: string;
+            /** Format: date */
+            expiresOn: string | null;
+        };
+        MeasuredStockReceiveLotResponse: {
+            /** @enum {string} */
+            action: "receive_lot";
+            receipt: components["schemas"]["MeasuredLotReceivingReceipt"];
+        };
+        MeasuredStockTransferInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "transfer";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** @enum {string} */
+            direction: "to_branch" | "from_branch";
+            /** Format: int32 */
+            quantity: number;
+            revision: string;
+        };
+        MeasuredStockTransferResponse: {
+            /** @enum {string} */
+            action: "transfer";
+            receipt: components["schemas"]["StockTransferReceipt"];
+        };
+        MeasuredStockCountCentralInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "count_central";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            expectedMovement: string;
+            /** Format: int32 */
+            physicalQty: number;
+            reason: string;
+        };
+        MeasuredStockCountCentralResponse: {
+            /** @enum {string} */
+            action: "count_central";
+            receipt: components["schemas"]["StockCountReceipt"];
+        };
+        MeasuredStockCountBranchInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "count_branch";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            branchId: string;
+            expectedMovement: string;
+            /** Format: int32 */
+            physicalQty: number;
+            reason: string;
+        };
+        MeasuredStockCountBranchResponse: {
+            /** @enum {string} */
+            action: "count_branch";
+            receipt: components["schemas"]["StockCountReceipt"];
+        };
+        MeasuredStockAdjustLotInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "adjust_lot";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            lotId: string;
+            /** Format: int32 */
+            expectedQuantity: number;
+            /** Format: int32 */
+            quantity: number;
+            /** @enum {string} */
+            reason: "expired" | "damaged" | "count_difference";
+        };
+        MeasuredStockAdjustLotResponse: {
+            /** @enum {string} */
+            action: "adjust_lot";
+            receipt: components["schemas"]["StockLotAdjustmentReceipt"];
+        };
+        MeasuredStockCountLotInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "count_lot";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            lotId: string | null;
+            expectedMovement: string;
+            /** Format: int32 */
+            physicalQty: number;
+            reason: string;
+        };
+        MeasuredStockCountLotResponse: {
+            /** @enum {string} */
+            action: "count_lot";
+            receipt: components["schemas"]["StockLotCountReceipt"];
+        };
+        MeasuredStockCommand: components["schemas"]["MeasuredStockReceiveInput"] | components["schemas"]["MeasuredStockReceiveLotInput"] | components["schemas"]["MeasuredStockTransferInput"] | components["schemas"]["MeasuredStockCountCentralInput"] | components["schemas"]["MeasuredStockCountBranchInput"] | components["schemas"]["MeasuredStockAdjustLotInput"] | components["schemas"]["MeasuredStockCountLotInput"];
+        MeasuredStockCommandResponse: components["schemas"]["MeasuredStockReceiveResponse"] | components["schemas"]["MeasuredStockReceiveLotResponse"] | components["schemas"]["MeasuredStockTransferResponse"] | components["schemas"]["MeasuredStockCountCentralResponse"] | components["schemas"]["MeasuredStockCountBranchResponse"] | components["schemas"]["MeasuredStockAdjustLotResponse"] | components["schemas"]["MeasuredStockCountLotResponse"];
+        /** @description Observed physical quantity in the base unit for the entire reviewed measured line. */
+        MeasuredReturnReceiptInput: {
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: int32 */
+            receivedBase: number;
         };
     };
     responses: never;
@@ -16653,6 +17089,8 @@ export interface operations {
                 includeAttestation?: boolean;
                 /** @description Include validated captured coupon evidence and an explicit projection marker. */
                 includeCoupon?: boolean;
+                /** @description Include measured lines with their complete physical and price snapshot. Legacy readers omit measured lines. */
+                includeMeasured?: boolean;
             };
             header?: never;
             path?: never;
@@ -41488,6 +41926,561 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListPublicVariableOffers: {
+        parameters: {
+            query: {
+                after: number;
+                gtin?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariableOfferPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOwnerVariableOffers: {
+        parameters: {
+            query: {
+                after: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerVariableOfferPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateVariableOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVariableOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateVariableOfferReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpdateVariableOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariableOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateVariableOfferReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SearchMarketplaceVariableBarcode: {
+        parameters: {
+            query: {
+                gtin: string;
+                after: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariableOfferPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreVariableOfferStock: {
+        parameters: {
+            query?: {
+                stockId?: string;
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized location balances */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredStockView"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CommandStoreVariableOfferStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasuredStockCommand"];
+            };
+        };
+        responses: {
+            /** @description Measured offer result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredStockCommandResponse"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";

@@ -1,4 +1,15 @@
+import {measuredStockOperations} from './operations/measured-stock';
+export {validMeasuredStockCommand,parseMeasuredStockView,parseMeasuredStockResponse} from './operations/measured-stock';
+export type {MeasuredStockCommand,MeasuredStockCommandResponse,MeasuredStockView} from './operations/measured-stock';
 export {measuredPriceMinor} from './measurement-price';
+export {measurementBase,measurementInput,type MeasureUnit} from './measurement-input';
+export {
+ measurementUnit,validMeasurementKind,validOfferRevision,validBaseAmount,reviewedMeasurement,
+ type MeasurementKind,type MeasuredBaseUnit,type MeasuredQuantity,type VariableOffer,type OwnerVariableOffer,
+ type CreateVariableOfferInput,type UpdateVariableOfferInput,
+} from './measured-quantity';
+export {validVariableOfferInput} from './operations/variable-offers';
+import {variableOfferOperations} from './operations/variable-offers';
 export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
 export {
@@ -121,6 +132,8 @@ export function productClient(
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),
+    ...variableOfferOperations(context),
+    ...measuredStockOperations(context),
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),

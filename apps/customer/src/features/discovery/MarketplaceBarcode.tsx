@@ -2,6 +2,7 @@ import {canonicalGtin,formatMoney,parseIntegerInput,parseMoneyInput,type Offer,t
 import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useState} from 'react';
 import {lowestBarcodePrices} from './barcode-comparison';
+import {MeasuredBarcodeResults} from './MeasuredBarcodeResults';
 
 export function MarketplaceBarcode({api,stores,onOpen,busy}:{
  api:ReturnType<typeof productClient>;stores:PublishedStore[];onOpen:(id:number,gtin?:string,quantity?:number)=>void;busy:boolean
@@ -43,6 +44,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
   {search&&!rows&&failed!==key?<Body role="status">جارٍ البحث عن العروض…</Body>:null}
   {failed===key&&key?<Stack gap="sm"><Body role="alert" color="warning">تعذر البحث عن العروض.</Body>
    <Button variant="secondary" onPress={()=>{setFailed(null);setRetry(n=>n+1)}}>إعادة المحاولة</Button></Stack>:null}
+  {search?<MeasuredBarcodeResults key={search.code} api={api} code={search.code} stores={stores} busy={busy} onOpen={onOpen}/>:null}
   {rows?.length===0?<Body role="status">لا توجد عروض متاحة لهذا الباركود.</Body>:null}
   {rows&&rows.length>0?<Stack gap="sm">
    <Field aria-label="الكمية للمقارنة" keyboardType="numeric" value={quantity} onChangeText={setQuantity}/>

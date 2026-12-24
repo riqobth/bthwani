@@ -68,6 +68,19 @@ func attachPickup(order *httpapi.Order, raw []byte) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil
 	}
+	var fields map[string]any
+	if json.Unmarshal(raw, &fields) != nil || order.HandoverMethod == nil ||
+		*order.HandoverMethod != httpapi.HandoverMethodPickup {
+		return errors.New("invalid pickup snapshot")
+	}
+	if _, branch := fields["branchId"]; !branch {
+		central, valid := parseCentralPickup(fields)
+		if !valid {
+			return errors.New("invalid central pickup snapshot")
+		}
+		order.CentralPickup = &central
+		return nil
+	}
 	var snap httpapi.PickupLocation
 	if json.Unmarshal(raw, &snap) != nil || snap.BranchId == uuid.Nil || snap.Address == "" || snap.Name == "" ||
 		order.HandoverMethod == nil || *order.HandoverMethod != httpapi.HandoverMethodPickup {

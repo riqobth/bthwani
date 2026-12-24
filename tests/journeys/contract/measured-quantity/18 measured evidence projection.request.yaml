@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/returns/payment-evidence?includeAttestation=true&includeCoupon=true&includeMeasured=true"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+      pm.test("response evidence", () => {
+        const page=pm.response.json();pm.expect(page.couponEvidenceIncluded).to.eql(true);
+        const r=page.items.find(x=>x.orderId===Number(pm.variables.get("orderId"))&&x.itemId===Number(pm.variables.get("itemId")));
+        pm.expect(r).to.exist;pm.expect(r.measuredQuantity).to.eql(JSON.parse(pm.variables.get("quantity")));
+        pm.expect(r.lineTotalMinor).to.eql(r.measuredQuantity.amountMinor);pm.expect(r.orderTotalMinor).to.eql(r.measuredQuantity.amountMinor);
+        pm.expect(r.paymentState).to.eql("settled");pm.expect(r.attestation.state).to.eql("pending");
+        const input={version:r.attestation.version,measuredQuantity:r.measuredQuantity};
+        pm.variables.set("attestation",JSON.stringify(input));
+        pm.variables.set("legacyAttestation",JSON.stringify({version:input.version}));
+        pm.variables.set("changedAttestation",JSON.stringify({...input,measuredQuantity:{...input.measuredQuantity,offerRevision:"9223372036854775807"}}));
+      });
+    language: text/javascript
+order: 18000

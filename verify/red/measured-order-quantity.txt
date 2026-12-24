@@ -1,0 +1,16 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-measured-order.py --fixture-only
+# defect: backend/database/migrations/00287_measured_sale_quantities.sql:220 edit: A changed physical quantity must conflict on replay
+# exit: 1
+# digest: 12c9787695953a3e
+FAIL  measured-order-quantity. a planted defect made the check fail at backend/database/migrations/00287_measured_sale_quantities.sql:220: edit: A changed physical quantity must conflict on replay (exit 1)
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-measured-order.py", line 110, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-measured-order.py", line 95, in main
+    run("docker", "exec", "-i", NAME, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "<project>/tools/locked-migrate/verify-measured-order.py", line 23, in run
+    raise RuntimeError(f"{args[0]} failed with {result.returncode}\n{result.stderr[-3000:]}")
+RuntimeError: docker failed with 3
+ERROR:  assertion failed
+CONTEXT:  PL/pgSQL function inline_code_block line 56 at ASSERT

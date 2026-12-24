@@ -7,6 +7,7 @@ SyntheticWalletChangeReview,
 SyntheticMerchantPayoutInput,
 SyntheticPayoutReview,
 SyntheticProvider,
+ReturnPaymentEvidence,
 Session,
 SetStoreCommissionPolicyInput,
 } from "../contracts";
@@ -36,6 +37,7 @@ parseUnsettledOrders,
 parseWallets,
 validReturnEvidenceVersion,
 } from "../validation/finance";
+import { parseMeasuredQuantity } from "../measured-quantity";
 import { isNonNilUuid,storeId } from "../validation/primitives";
 import { parseMerchantStoreAgreementReadiness } from "../validation/payment-readiness";
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
@@ -416,6 +418,7 @@ export function financeOperations(context: ClientContext) {
               ...(before ? { beforeOrder: before.orderId, beforeItem: before.itemId } : {}),
               ...(includeAttestation ? { includeAttestation: true } : {}),
               includeCoupon: true,
+              includeMeasured: true,
             },
           },
         });
@@ -437,11 +440,13 @@ export function financeOperations(context: ClientContext) {
       itemId: number,
       version: string,
       couponReviewed = false,
+      measuredQuantity?: NonNullable<ReturnPaymentEvidence["measuredQuantity"]>,
     ) =>
       bounded(async (signal) => {
         if (
           !storeId(id) ||
           !storeId(itemId) ||
+          (couponReviewed && measuredQuantity !== undefined) ||
           !validReturnEvidenceVersion(version)
         )
           throw new ServiceError(400);
@@ -451,7 +456,8 @@ export function financeOperations(context: ClientContext) {
             signal,
             headers: writeHeaders(s),
             params: { path: { id, itemId } },
-            body: { version, ...(couponReviewed ? { couponReviewed: true as const } : {}) },
+            body: { version, ...(couponReviewed ? { couponReviewed: true as const } : {}),
+              ...(measuredQuantity === undefined ? {} : { measuredQuantity: parseMeasuredQuantity(measuredQuantity,400) }) },
           },
         );
         if (!r.response.ok) throw new ServiceError(r.response.status);

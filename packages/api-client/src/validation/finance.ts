@@ -1,4 +1,5 @@
 import { ServiceError } from '../service-error';
+import { parseMeasuredQuantity } from '../measured-quantity';
 import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 import type { SyntheticMerchantWalletChangeReceipt,StoreCommissionPolicy } from '../contracts';
@@ -203,7 +204,7 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||
@@ -211,6 +212,11 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
    typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
    typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
    typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
+  if(item.measuredQuantity!==undefined){
+   const m=parseMeasuredQuantity(item.measuredQuantity);
+   if(item.soldQuantity!==1||item.returnedQuantity!==1||item.coupon!==undefined||
+    item.currency!==m.currency||item.lineTotalMinor!==m.amountMinor||item.orderTotalMinor!==m.amountMinor)throw new ServiceError(503);
+  }
   if(item.coupon!==undefined){
    if(value.couponEvidenceIncluded!==true)throw new ServiceError(503);
    validateReturnCapturedCoupon(item.coupon,item);

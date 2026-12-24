@@ -292,3 +292,13 @@ ts	id	event	commit	hash	note	result
 2026-12-24T22:15:14Z	store-agreement-gap	run	f55f4e2a	0eb1170b3a66a8af	exit 0, 10.8 s	holds
 2026-12-24T22:16:30Z	store-agreement-gap	mutate	f55f4e2a	0eb1170b3a66a8af	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/store-agreement-gap.txt	killed 8 of 8
 2026-12-24T22:16:30Z	store-agreement-gap	sync	f55f4e2a	0eb1170b3a66a8af	Read the effective-time and scoped permission decisions. A second active Store grant verifies cross-Store denial; all eight seeded defects were caught.	holds
+2026-12-24T22:54:01Z	measured-order-quantity	add	018d186c	6e77f7fee8cbc533	Measured checkout preserves exact physical quantity, stock and reviewed financial evidence across retries and denies legacy bypasses.	unchecked
+2026-12-24T22:54:01Z	measured-order-quantity	run	018d186c	6e77f7fee8cbc533	exit 0, 7.1 s	holds
+2026-12-24T22:55:12Z	measured-order-quantity	mutate	018d186c	6e77f7fee8cbc533	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/measured-order-quantity.txt	killed 7 of 7
+2026-12-24T22:55:28Z	measured-order-quantity	sync	018d186c	6e77f7fee8cbc533	Read migration 00287 and seven SQL mutants covering request replay, reservation units, revision fencing, legacy checkout and returns, operator measurement and title binding. Fresh isolated PostgreSQL passed both fixtures and the separate competing-stock and replay check. All seven mutations failed without timeouts.	holds
+2026-12-24T23:01:45Z	measured-order-quantity	run	018d186c	a8685751bc11693f	exit 0, 6.5 s	holds
+2026-12-24T23:02:52Z	measured-order-quantity	mutate	018d186c	a8685751bc11693f	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/measured-order-quantity.txt	killed 8 of 8
+2026-12-24T23:02:52Z	measured-order-quantity	sync	018d186c	a8685751bc11693f	Read the Operator authorization fence in migration 00287 and regression for measured and unknown orders. Fresh PostgreSQL fixtures and all eight seeded defects passed qualification, including the new authorization mutation.	holds
+2026-12-24T23:37:35Z	measured-order-quantity	run	018d186c	eeac70e1fb071a67	exit 0, 6.9 s	holds
+2026-12-24T23:37:42Z	measured-order-quantity	sync	018d186c	eeac70e1fb071a67	Separated commercial terms from stock revisions and pinned reviewed pickup destinations.	holds
+2026-12-24T23:39:23Z	measured-order-quantity	mutate	018d186c	eeac70e1fb071a67	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/measured-order-quantity.txt	killed 8 of 8

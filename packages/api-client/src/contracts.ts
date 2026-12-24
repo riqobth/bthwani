@@ -27,7 +27,11 @@ export type Checkout=components['schemas']['CreateOrderInput'];
 export type ReviewedCheckout=components['schemas']['ReviewedCheckoutInput'];
 export type ReturnInspection=components['schemas']['ReturnInspection'];
 export type ReturnCondition=NonNullable<ReturnInspection['condition']>;
-export type ReturnInspectionInput={action:'receive';quantity:number}|{action:'inspect';condition:ReturnCondition};
+export type MeasuredReturnReceiptInput=components['schemas']['MeasuredReturnReceiptInput'];
+export type ReturnInspectionInput=
+ | {action:'receive';quantity:number;measurement?:never}
+ | {action:'receive';quantity?:never;measurement:MeasuredReturnReceiptInput}
+ | {action:'inspect';condition:ReturnCondition;measurement?:MeasuredReturnReceiptInput};
 export type AfterDeliveryReview=components['schemas']['AfterDeliveryReview'];
 export type AfterDeliveryReason=components['schemas']['ReportAfterDeliveryInput']['reason'];
 export type OrderPage=components['schemas']['OrderPage'];
@@ -106,6 +110,7 @@ export type UpdateCustomerAddressInput=components['schemas']['UpdateCustomerAddr
 export type StoreBranch=components['schemas']['StoreBranch'];
 export type StoreBranchInput=components['schemas']['StoreBranchInput'];
 export type PickupSelection=components['schemas']['PickupSelection'];
+export type CentralPickup=components['schemas']['CentralPickup'];
 export type PickupLocation=components['schemas']['PickupLocation'];
 export type StoreCoupon=components['schemas']['StoreCoupon'];
 export type OperatorStoreCoupon=components['schemas']['OperatorStoreCoupon'];

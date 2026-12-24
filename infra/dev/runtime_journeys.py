@@ -52,6 +52,7 @@ JOURNEYS = (
     ("vehicle-assignment", r"apps/operator/src/features/fleet/(?:VehicleAssignmentPanel\.tsx|fleet-scoped-access(?:\.ts|\.test\.cjs)|useFleetScopedAccess\.ts)$|tests/journeys/vehicle-assignment/"),
     ("commission-policy", r"apps/operator/src/features/policies/(?:CommissionPolicyPanel\.tsx|commission-checkpoint(?:\.ts|\.test\.cjs))$|backend/internal/modules/finance/commissions(?:_test)?\.go$|backend/database/(?:migrations/00281_|tests/financial_policy_authority\.sql$)|tests/journeys/operator/policy-(?:readback-browser\.cjs)$|tests/journeys/operator/policy_readback_verify\.py$|postman/collections/commission-policy/"),
     ("coupon-inspected-refund", r"backend/database/(?:migrations/0028[24]_|tests/(?:merchant_coupon_full_refund|return_coupon_evidence)\.sql$)|tests/journeys/(?:after-delivery/(?:merchant_coupon_refund\.py|inspected-refund-browser\.cjs)$|contract/inspected-refund/)"),
+    ("measured-quantity", r"backend/database/(?:migrations/0028[78]_|tests/(?:measured_sale_|store_performance_measured\.sql))|backend/internal/modules/(?:catalog/variable_offers\.go|inventory/measured_stock|commerce/measured_quantity)|backend/internal/transport/httpapi/measured_quantity|apps/customer/src/features/(?:stores/(?:MeasuredOffers|RecoveryPickup)|discovery/MeasuredBarcodeResults)\.tsx|apps/merchant/src/features/(?:catalog/Measured(?:Offer|Stock)Manager\.tsx|catalog/measured-stock-summary|orders/return-recovery)|apps/merchant/src/features/dashboard/(?:StorePerformance\.tsx|measured-performance)|packages/api-client/src/validation/commerce\.ts|packages/api-client/src/(?:measured-quantity|measurement-input|operations/(?:variable-offers|measured-stock))\.ts|tools/locked-migrate/(?:measured_order_|verify-measured-order)|tests/journeys/measured-quantity/"),
     ("store-agreement-gap", r"backend/database/(?:migrations/00286_|tests/store_agreement_gap_readiness\.sql$)|backend/internal/modules/finance/store_payment_readiness(?:_test)?\.go$|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx$|packages/api-client/src/(?:validation/payment-readiness\.ts|payment-readiness\.test\.cjs)$|tools/locked-migrate/(?:store_agreement_gap_mutations\.json|verify-store-agreement-gap\.py)$|tests/journeys/(?:store-agreement-gap/|contract/store-agreement-gap/)"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
@@ -63,6 +64,7 @@ SHARED = re.compile(
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("measured-quantity", re.compile(r"^/(?:public/(?:stores/[^/]+/variable-offers|marketplace/variable-offers)|stores/[^/]+/variable-offers)(?:/|$)")),
     ("store-agreement-gap", re.compile(r"^/(?:public/)?stores/[^/]+/(?:checkout-payment-readiness|agreement-readiness)$")),
     ("customer-order-action-recovery", re.compile(r"^/orders/[^/]+/(?:pay|payment-attempts/[^/]+)$")),
     ("commission-policy", re.compile(r"^/operator/(?:commissions|commission-policies|stores/[^/]+/commission-policy)$")),
@@ -80,6 +82,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("measured-quantity", re.compile(r"^(?:MeasurementKind|Measured(?:Quantity|Stock|Lot|Return)|(?:Owner|Create|Update)?VariableOffer)")),
     ("store-agreement-gap", re.compile(r"^(?:StoreCheckoutPaymentReadiness|MerchantStoreAgreementReadiness)$")),
     ("customer-order-action-recovery", re.compile(r"^(?:OrderPayInput|OrderPaymentTerms|OrderPaymentAttempt)$")),
     ("commission-policy", re.compile(r"^(?:StoreCommission|StoreCommissionPolicy|SetStoreCommissionPolicyInput)$")),

@@ -3,6 +3,7 @@ package commerce
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
@@ -28,9 +29,9 @@ func validCouponCodeSyntax(code string) bool {
 
 func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
 	var out httpapi.CreateOrderInput
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode", "riskConfirmed", "savedAddressId"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "riskConfirmed", "savedAddressId"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -135,6 +136,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		}
 		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
 	}
+	if raw, found := fields["centralPickup"]; found {
+		central, valid := parseCentralPickup(raw)
+		if !valid || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup || out.PickupSelection != nil {
+			return out, nil, nil, false
+		}
+		out.CentralPickup = &central
+	}
 
 	if couponRaw, hasCoupon := fields["couponCode"]; hasCoupon {
 		rawCode, okC := couponRaw.(string)
@@ -153,7 +161,15 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	for _, entry := range rawItems {
 		obj, ok := entry.(map[string]any)
 		_, reviewed := obj["expected"]
-		if !ok || (!reviewed && len(obj) != 2) || (reviewed && len(obj) != 3) || (len(items) > 0 && reviewed != (items[0].Expected != nil)) {
+		rawMeasurement, measured := obj["measuredQuantity"]
+		fields := 2
+		if reviewed {
+			fields++
+		}
+		if measured {
+			fields++
+		}
+		if !ok || len(obj) != fields || (len(items) > 0 && reviewed != (items[0].Expected != nil)) {
 			return out, nil, nil, false
 		}
 		var expected *httpapi.ExpectedOffer
@@ -176,16 +192,35 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		if !okID || !okQ {
 			return out, nil, nil, false
 		}
+		var measurement *httpapi.MeasuredQuantity
+		if measured {
+			m, valid := httpapi.ParseMeasuredQuantity(rawMeasurement)
+			if !valid || len(rawItems) != 1 || qty != 1 || expected == nil ||
+				expected.Unit != fmt.Sprintf("%d %s", m.RequestedBase, m.BaseUnit) ||
+				expected.PriceMinor != m.AmountMinor || expected.Currency != m.Currency {
+				return out, nil, nil, false
+			}
+			measurement = &m
+		}
 		if _, dup := seen[itemID]; dup {
 			return out, nil, nil, false
 		}
 		seen[itemID] = struct{}{}
-		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected})
+		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected, MeasuredQuantity: measurement})
 		itemIDs = append(itemIDs, itemID)
 		quantities = append(quantities, qty)
 	}
 
 	if out.RiskConfirmed != nil && *out.RiskConfirmed && items[0].Expected == nil {
+		return out, nil, nil, false
+	}
+	if items[0].MeasuredQuantity != nil && (out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup ||
+		out.CouponCode != nil || out.DeliverySource != nil || out.DeliveryDestination != nil || out.SavedAddressId != nil ||
+		out.RiskConfirmed != nil || out.PaymentMode != nil && *out.PaymentMode != httpapi.CreateOrderInputPaymentModeWallet ||
+		(out.PickupSelection == nil) == (out.CentralPickup == nil)) {
+		return out, nil, nil, false
+	}
+	if out.CentralPickup != nil && items[0].MeasuredQuantity == nil {
 		return out, nil, nil, false
 	}
 
@@ -200,8 +235,24 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,
 		PickupSelection:     out.PickupSelection,
+		CentralPickup:       out.CentralPickup,
 		CouponCode:          out.CouponCode,
 	}, itemIDs, quantities, true
+}
+
+func parseCentralPickup(raw any) (httpapi.CentralPickup, bool) {
+	fields, ok := raw.(map[string]any)
+	if !ok || len(fields) != 3 {
+		return httpapi.CentralPickup{}, false
+	}
+	name, n := fields["name"].(string)
+	city, c := fields["city"].(string)
+	address, a := fields["address"].(string)
+	if !n || !c || !a || name == "" || city == "" || address == "" ||
+		!httpapi.ValidTextField(name, 100) || !httpapi.ValidTextField(city, 80) || !httpapi.ValidTextField(address, 240) {
+		return httpapi.CentralPickup{}, false
+	}
+	return httpapi.CentralPickup{Name: name, City: city, Address: address}, true
 }
 
 func decodeOrderCancel(body io.Reader) (int64, bool) {

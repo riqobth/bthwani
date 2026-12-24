@@ -25,8 +25,8 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
-   {showPrices?` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
+  {order.items.map(item=><Body key={item.itemId}>{item.title} · {item.measuredQuantity?item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit:item.quantity+' × '+item.unit}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
+   {showPrices?item.measuredQuantity?" · "+formatMoney(item.lineTotalMinor,order.currency):` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
   {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}

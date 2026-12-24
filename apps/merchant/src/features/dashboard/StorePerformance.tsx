@@ -8,6 +8,7 @@ const labels={pending:'بانتظار القبول',accepted:'قيد التحض�
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
 const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
+const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'} as const;
 
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null;receivedAt?:string};
 
@@ -114,7 +115,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
      <Body size="caption" color="muted">أفضل 5 أصناف حسب عدد الطلبات المكتملة التي شملتها خلال الفترة. تظهر الكمية بوحدة كل صنف، قبل أي مرتجعات.</Body>
      {data.topItems.length===0?<Body color="muted">لا توجد أصناف في الطلبات المكتملة خلال الفترة.</Body>:
       data.topItems.map((item,index)=>
-       <Stack key={`${item.itemId}|${item.title}|${item.unit}`} testID={`performance-top-item-${index}`}
+       <Stack key={`${item.itemId}|${item.title}|${item.unit}|${item.measurementKind??'count'}`} testID={`performance-top-item-${index}`}
         flexDirection="row" alignItems="center" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
@@ -123,7 +124,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>
-         <Body size="caption" color="muted">الكمية</Body>
+         <Body size="caption" color="muted">{item.measurementKind?measuredLabels[item.measurementKind]:'الكمية'}</Body>
         </Stack>
        </Stack>)}
     </Stack>

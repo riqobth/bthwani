@@ -8,6 +8,28 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_measured_quantity_selects_its_owners(self):
+        for path in ("backend/database/migrations/00287_measured_sale_quantities.sql",
+                     "backend/database/tests/measured_sale_lifecycle.sql",
+                     "backend/database/migrations/00288_measured_store_performance.sql",
+                     "backend/database/tests/store_performance_measured.sql",
+                     "apps/customer/src/features/stores/RecoveryPickup.tsx",
+                     "apps/merchant/src/features/orders/return-recovery.ts",
+                     "apps/merchant/src/features/catalog/measured-stock-summary.ts",
+                     "backend/internal/modules/catalog/variable_offers.go",
+                     "backend/internal/modules/inventory/measured_stock.go",
+                     "apps/customer/src/features/stores/MeasuredOffers.tsx",
+                     "apps/merchant/src/features/catalog/MeasuredStockManager.tsx",
+                     "tests/journeys/measured-quantity/browser.cjs"):
+            with self.subTest(path=path):
+                self.assertIn("measured-quantity", select([path]))
+        for section in ("/public/stores/{id}/variable-offers",
+                        "/stores/{id}/variable-offers/{itemId}/stock",
+                        "MeasuredStockCommand"):
+            diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+            self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                             ("measured-quantity",))
+
     def test_store_agreement_gap_selects_its_owners(self):
         for path in (
             "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
@@ -464,7 +486,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
         self.assertEqual(select(["backend/internal/modules/commerce/store_performance.go"]), ("order-history-browser",))
-        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser", "measured-quantity"))
         self.assertEqual(select(["backend/database/migrations/00106_store_performance.sql"]), ("order-history-browser",))
         self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
@@ -525,7 +547,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "store-agreement-gap"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "store-agreement-gap"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",

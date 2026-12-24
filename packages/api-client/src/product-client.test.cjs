@@ -2284,6 +2284,11 @@ test('Store performance validates period, currencies, ranking and preserves deni
   calls=fixture(performance30);
   assert.deepEqual(await api.storePerformance(native,7,30),performance30);
   assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const measuredPerformance={...performance,topItems:[
+   {itemId:9,title:'أرز',unit:'غ',measurementKind:'mass',quantity:1200,orderCount:2}
+  ]};
+  fixture(measuredPerformance);
+  assert.deepEqual(await api.storePerformance(native,7,7),measuredPerformance);
   const invalidResponses=[
    {...performance,storeId:8},
    {...performance,days:30},
@@ -2301,6 +2306,9 @@ test('Store performance validates period, currencies, ranking and preserves deni
    {...performance,topItems:[{itemId:0,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]},
    {...performance,topItems:[{itemId:8,title:'',unit:'رغيف',quantity:3,orderCount:2}]},
    {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:0,orderCount:2}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],measurementKind:'unknown'}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],unit:'مل'}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],measurementKind:null}]},
    {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:1,extra:true}]},
    {...performance,extra:true},
   ];

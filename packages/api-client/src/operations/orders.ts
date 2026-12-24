@@ -22,16 +22,16 @@ parseOrders,
 parseOperatorPlatformAnalytics,
 parseReturnInspection,
 parseStorePerformance,
-validReturnCondition,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import { validReturnInspectionInput } from "../validation/return-inspection";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
 export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "../validation/operator-order-monitor";
 export function ordersOperations(context: ClientContext) {
   const { api, headers: sessionHeaders, contexts, writeHeaders: sessionWriteHeaders, customerOrderHeaders: sessionCustomerHeaders, bounded } = context;
-  const packHeader={"X-BTHWANI-Pack-Measurement":"v1","X-BTHWANI-Delivery-Pin":"v1"};
+  const packHeader={"X-BTHWANI-Pack-Measurement":"v1","X-BTHWANI-Delivery-Pin":"v1","X-BTHWANI-Measured-Quantity":"v1"};
   const headers=(s:Session)=>({...sessionHeaders(s),...packHeader});
   const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
   const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
@@ -301,11 +301,7 @@ export function ordersOperations(context: ClientContext) {
           !storeId(id) ||
           !storeId(orderId) ||
           !storeId(itemId) ||
-          (body.action === "receive"
-            ? !Number.isInteger(body.quantity) ||
-              body.quantity < 1 ||
-              body.quantity > 10000
-            : !validReturnCondition(body.condition))
+          !validReturnInspectionInput(body)
         )
           throw new ServiceError(400);
         const r = await api.PUT(
@@ -322,8 +318,9 @@ export function ordersOperations(context: ClientContext) {
         if (
           row.orderId !== orderId ||
           row.itemId !== itemId ||
+          (body.measurement !== undefined && row.quantity !== 1) ||
           (body.action === "receive"
-            ? row.quantity !== body.quantity
+            ? row.quantity !== (body.measurement ? 1 : body.quantity)
             : row.condition !== body.condition)
         )
           throw new ServiceError(503);

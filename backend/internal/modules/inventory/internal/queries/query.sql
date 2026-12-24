@@ -171,3 +171,35 @@ SELECT inventory.owner_count_approval_history(sqlc.arg(subject)::uuid,sqlc.arg(t
 -- name: PurchaseReceiptPage :one
 SELECT inventory.purchase_receipt_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS receipts;
+
+-- name: MeasuredStockLocations :one
+SELECT inventory.measured_stock_locations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint)::jsonb AS result;
+
+-- name: ReceiveMeasuredStock :one
+SELECT inventory.receive_measured_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(stock)::uuid,sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS result;
+
+-- name: ReceiveMeasuredLot :one
+SELECT inventory.receive_measured_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(stock)::uuid,sqlc.arg(units)::integer,sqlc.arg(reference)::text,
+ sqlc.arg(code)::text,sqlc.narg(expiry)::date)::jsonb AS result;
+
+-- name: TransferMeasuredBranchStock :one
+SELECT inventory.transfer_measured_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(branch)::uuid,sqlc.arg(flow)::text,sqlc.arg(units)::integer,sqlc.arg(expected)::bigint)::jsonb AS result;
+
+-- name: AdjustMeasuredStockLot :one
+SELECT inventory.adjust_measured_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(stock)::uuid,sqlc.arg(lot)::uuid,sqlc.arg(expected)::integer,
+ sqlc.arg(units)::integer,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: ApproveMeasuredStockCount :one
+SELECT inventory.approve_measured_stock_count(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.narg(lot)::uuid,sqlc.arg(lot_count)::boolean,
+ sqlc.arg(expected)::bigint,sqlc.arg(physical)::integer,sqlc.arg(reason)::text)::jsonb AS result;

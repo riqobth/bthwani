@@ -62,7 +62,7 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 		return
 	}
 	input, _, _, ok := decodeCreateOrder(r.Body)
-	if !ok || !validReviewedCheckout(input) {
+	if !ok || !validReviewedCheckout(input) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -122,15 +122,40 @@ func hasDeliveryPin(value any) bool {
 	}
 	return false
 }
+func hasMeasuredQuantity(value any) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if _, ok := v["measuredQuantity"]; ok {
+			return true
+		}
+		for _, child := range v {
+			if hasMeasuredQuantity(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if hasMeasuredQuantity(child) {
+				return true
+			}
+		}
+	}
+	return false
+}
 func allowPinnedCheckout(w http.ResponseWriter, r *http.Request, raw []byte) bool {
 	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
-	if deliveryPinRequested(r) {
-		return true
-	}
+	w.Header().Add("Vary", "X-BTHWANI-Measured-Quantity")
 	var value any
 	if json.Unmarshal(raw, &value) != nil {
 		httpapi.WriteError(w, 503)
 		return false
+	}
+	if hasMeasuredQuantity(value) && !measuredQuantityRequested(r) {
+		httpapi.WriteError(w, 409)
+		return false
+	}
+	if deliveryPinRequested(r) {
+		return true
 	}
 	if hasDeliveryPin(value) {
 		httpapi.WriteError(w, 409)

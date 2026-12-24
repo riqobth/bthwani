@@ -54,7 +54,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
   const active=sequence.current;
   writing.current=true;setAttesting(true);setFeedback('');
   try{
-   const receipt=await client.attestReturnPaymentEvidence(session,row.orderId,row.itemId,version,!!row.coupon);
+   const receipt=await client.attestReturnPaymentEvidence(session,row.orderId,row.itemId,version,!!row.coupon,row.measuredQuantity);
    if(active!==sequence.current)return;
    setPage(current=>current&&({...current,items:current.items.map(item=>
     item.orderId===row.orderId&&item.itemId===row.itemId?{...item,attestation:receipt}:item)}));
@@ -88,10 +88,14 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
     pagination={false} size="small" scroll={{x:'max-content'}} locale={{emptyText:'لا توجد مرتجعات مفحوصة في هذه الصفحة.'}}
     columns={[
      {title:'الطلب والمتجر',render:(_,row)=>`طلب ${row.orderId} · متجر ${row.storeId}`},
-     {title:'الصنف والكمية',render:(_,row)=>`${row.title} · ${row.returnedQuantity} من ${row.soldQuantity} ${row.unit}`},
+     {title:'الصنف والكمية',render:(_,row)=>row.measuredQuantity?
+      `${row.title} · ${row.measuredQuantity.requestedBase} ${row.measuredQuantity.baseUnit} مستلمة بالكامل`:
+      `${row.title} · ${row.returnedQuantity} من ${row.soldQuantity} ${row.unit}`},
      {title:'الفحص',render:(_,row)=>`${inspectedLabels[row.condition]} · ${row.reason==='wrong_item'?'بلاغ صنف مختلف':'بلاغ صنف تالف'}`},
      {title:'المبالغ الأصلية',render:(_,row)=><Space orientation="vertical" size={0}>
       <span>البند قبل الخصم {formatMoney(row.lineTotalMinor,row.currency)}</span>
+      {row.measuredQuantity?<><span>السعر لكل {row.measuredQuantity.basisBase} {row.measuredQuantity.baseUnit} · {formatMoney(row.measuredQuantity.rateMinor,row.currency)}</span>
+       <span>إصدار العرض {row.measuredQuantity.offerRevision}</span></>:null}
       {row.coupon?<><span>إجمالي الطلب قبل الخصم {formatMoney(row.coupon.subtotalMinor,row.currency)}</span>
        <span>قسيمة التاجر {row.coupon.code} · {row.coupon.title}</span>
        <span>{row.coupon.discountType==='fixed_minor'?formatMoney(row.coupon.discountValue,row.currency):
@@ -108,7 +112,8 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
       if(!state)return <Typography.Text type="secondary">المراجعة غير متاحة</Typography.Text>;
       return <Space wrap>
        {state==='changed'?<Tag color="warning">تغيّرت الأدلة منذ المراجعة</Tag>:null}
-       <Popconfirm title="توثيق مراجعة هذه الأدلة؟" description={row.coupon?"أؤكد مراجعة القسيمة وبنود الطلب ومبالغ الدفع. لا يوافق هذا الإجراء على الاسترداد.":"لا يوافق هذا الإجراء على الاسترداد ولا يغيّر أي مبلغ."}
+       <Popconfirm title="توثيق مراجعة هذه الأدلة؟" description={row.measuredQuantity?`أؤكد مراجعة استلام ${row.measuredQuantity.requestedBase} ${row.measuredQuantity.baseUnit} بالكامل وسعر ${formatMoney(row.measuredQuantity.rateMinor,row.currency)} لكل ${row.measuredQuantity.basisBase} ${row.measuredQuantity.baseUnit} وإجمالي ${formatMoney(row.measuredQuantity.amountMinor,row.currency)}. لا يوافق التوثيق على الاسترداد.`:
+        row.coupon?"أؤكد مراجعة القسيمة وبنود الطلب ومبالغ الدفع. لا يوافق هذا الإجراء على الاسترداد.":"لا يوافق هذا الإجراء على الاسترداد ولا يغيّر أي مبلغ."}
         okText="تأكيد التوثيق" cancelText="رجوع" onConfirm={()=>attest(row)}>
         <Button disabled={loading||attesting}>توثيق المراجعة</Button>
        </Popconfirm>

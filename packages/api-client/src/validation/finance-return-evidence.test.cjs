@@ -81,3 +81,15 @@ test('rejects conflicting, unbound, old and malformed coupon projections',()=>{
  bad(enriched({...couponRow,coupon:null}));
  bad(enriched({...couponRow,coupon:undefined}));
 });
+
+test('requires exact full physical and price evidence for measured returns',()=>{
+ const measuredQuantity={kind:'mass',baseUnit:'غ',requestedBase:400,basisBase:1000,rateMinor:1250,
+  currency:'YER',offerRevision:'9',amountMinor:500};
+ const measured={...row,soldQuantity:1,returnedQuantity:1,orderTotalMinor:500,lineTotalMinor:500,measuredQuantity};
+ assert.deepEqual(parse(enriched(measured),true).items[0].measuredQuantity,measuredQuantity);
+ for(const wrong of [{...measured,soldQuantity:2},{...measured,returnedQuantity:2},
+  {...measured,orderTotalMinor:501},{...measured,lineTotalMinor:499},{...measured,currency:'USD'},
+  {...measured,measuredQuantity:null},{...measured,measuredQuantity:{...measuredQuantity,amountMinor:501}},
+  {...measured,measuredQuantity:{...measuredQuantity,baseUnit:'مل'}},
+  {...measured,measuredQuantity:{...measuredQuantity,extra:true}},{...measured,coupon}])bad(enriched(wrong));
+});
