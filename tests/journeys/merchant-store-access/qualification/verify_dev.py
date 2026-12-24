@@ -3543,6 +3543,11 @@ try:
     check('exact authorized receipt reads committed order and original currency',status==200 and receipt['referenceId']==oid and receipt['referenceType']=='order_settle' and receipt['currency']=='YER')
     check('repeated read does not create a second posting',get(path,c[1])==(200,receipt) and sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={oid}")=='1')
     check('wallet state and synthetic ledger remain balanced after settlement',get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    before_pay_replay=sql("SELECT count(*) FROM finance.journal_entries")
+    check('settled payment cannot be reported as held again',
+          call(url,f'/orders/{oid}/pay','POST',{'requestId':'e9900000-0000-4000-8000-000000000003'},token(b[1]))[0]==409 and
+          get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and
+          sql("SELECT count(*) FROM finance.journal_entries")==before_pay_replay)
     # A disposable historical COD fixture exercises both HTTP representations.
     # It does not enable COD checkout or create commercial terms.
     cash_id=int(sql(f"WITH fixture AS (INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor) VALUES (9000001,'e9900000-0000-4000-8000-000000000004',2,{f_store_id},'completed','YER',250) RETURNING id) SELECT id FROM fixture"))

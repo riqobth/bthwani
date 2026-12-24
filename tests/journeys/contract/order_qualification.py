@@ -1,5 +1,6 @@
 """Real isolated checkout, settlement and Customer qualification evidence."""
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import json
@@ -28,6 +29,31 @@ def verify_order_qualification(url, origin, merchant, customer, operator, foreig
         check('synthetic wallet funded', credit_fixture(
             {'requestId': str(uuid.uuid4()), 'personId': person, 'amountMinor': amount, 'currency': 'YER'},
             token(operator[1]))[0] == 200)
+
+    status, cancelled = call(url, '/orders', 'POST', {
+        'requestId': str(uuid.uuid4()), 'storeId': store_id, 'handoverMethod': 'pickup',
+        'items': [{'itemId': item_id, 'quantity': 1}]
+    }, token(customer[1]))
+    check('Customer creates cancellation fixture', status == 200)
+    cancelled_id = cancelled['id']
+    pay = {'requestId': str(uuid.uuid4())}
+    status, hold = call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))
+    check('active payment replay retains the original hold', status == 200 and
+          call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1])) == (200, hold))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        cancel = pool.submit(call, url, f'/orders/{cancelled_id}/cancel',
+                             'POST', {'revision': '1'}, token(customer[1]))
+        replay = pool.submit(call, url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))
+        cancel_result, replay_result = cancel.result(), replay.result()
+    check('concurrent cancellation and payment replay serialize',
+          cancel_result[0] == 200 and replay_result[0] in (200, 409) and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_hold:{cancelled_id}'") == '1' and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_release:{cancelled_id}'") == '1')
+    before = sql("SELECT count(*) FROM finance.journal_entries")
+    check('released payment cannot be reported as held again',
+          call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))[0] == 409 and
+          call(url, f'/orders/{cancelled_id}', headers=token(customer[1]))[1]['paymentStatus'] == 'released' and
+          sql("SELECT count(*) FROM finance.journal_entries") == before)
 
     def complete(account, prior_count, prior_review):
         request = {'requestId': str(uuid.uuid4()), 'storeId': store_id, 'handoverMethod': 'pickup',

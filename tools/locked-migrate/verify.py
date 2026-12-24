@@ -2376,6 +2376,11 @@ try:
         with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
             performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
+        with (SOURCE.parent/"tests/payment_hold_replay.sql").open() as fixture:
+            hold=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                        stdin=fixture,capture_output=True,text=True,timeout=30)
+        if hold.returncode: print("Payment hold replay fixture:",hold.stderr[-2500:],flush=True)
+        check("Payment hold replay rejects released and settled holds",hold.returncode==0)
         with (SOURCE.parent/"tests/operator_store_ranking.sql").open() as fixture:
             ranking=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)
