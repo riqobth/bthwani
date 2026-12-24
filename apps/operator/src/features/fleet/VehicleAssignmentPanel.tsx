@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Input, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Input, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
@@ -22,6 +22,13 @@ const docStateColors: Record<AssignmentDocument["state"], string> = {
   verified: "success",
   rejected: "error",
 };
+const vehicleTypeOptions = [
+  { label: "دراجة هوائية", value: "bicycle" },
+  { label: "دراجة نارية", value: "motorcycle" },
+  { label: "سيارة", value: "car" },
+  { label: "فان", value: "van" },
+];
+type VehicleTypeValue = "bicycle" | "motorcycle" | "car" | "van";
 
 function newRequestId(): string {
   return crypto.randomUUID().toLowerCase();
@@ -40,6 +47,24 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const [policies, setPolicies] = useState<Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>>>({});
   const [vehicleIdInput, setVehicleIdInput] = useState("");
   const [holds, setHolds] = useState<RegisteredVehicleHold[]>([]);
+
+  // Hold placement & release state
+  const [holdIdentityRev, setHoldIdentityRev] = useState("1");
+  const [holdReason, setHoldReason] = useState("");
+  const [holdConditions, setHoldConditions] = useState("");
+  const [releaseNote, setReleaseNote] = useState("");
+
+  // Legacy hold reconciliation state
+  const [legacyHoldId, setLegacyHoldId] = useState("");
+  const [legacyVehicleId, setLegacyVehicleId] = useState("");
+  const [legacyIdentityRev, setLegacyIdentityRev] = useState("1");
+  const [legacyNote, setLegacyNote] = useState("");
+
+  // Policy publication state
+  const [policyService, setPolicyService] = useState<VehicleServicePolicyService>("store");
+  const [policyTypes, setPolicyTypes] = useState<VehicleTypeValue[]>(["car", "motorcycle"]);
+  const [policyTimeZone, setPolicyTimeZone] = useState("UTC");
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -119,6 +144,122 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     }
   }
 
+  async function placeHold() {
+    const vehicleId = Number(vehicleIdInput);
+    const identityRevision = Number(holdIdentityRev);
+    if (!Number.isSafeInteger(vehicleId) || vehicleId < 1 || !Number.isSafeInteger(identityRevision) || identityRevision < 1) {
+      setError("أدخل معرّف مركبة وإصدار هوية صالحين.");
+      return;
+    }
+    if (!holdReason.trim() || !holdConditions.trim()) {
+      setError("أدخل سبب الإيقاف وشروط الإرجاع.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await client.placeRegisteredVehicleHold(session, {
+        requestId: newRequestId(),
+        vehicleId,
+        identityRevision,
+        reason: holdReason.trim(),
+        returnConditions: holdConditions.trim(),
+      });
+      setHoldReason("");
+      setHoldConditions("");
+      setNotice("تم وضع إيقاف سلامة على المركبة.");
+      await lookupHolds();
+    } catch (err) {
+      if (!handleAuthError(err)) setError("تعذر وضع إيقاف السلامة على المركبة.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function releaseHold(hold: RegisteredVehicleHold) {
+    if (!releaseNote.trim()) {
+      setError("أدخل ملاحظة الإفراج قبل فك الإيقاف.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await client.releaseRegisteredVehicleHold(session, hold.id, {
+        requestId: newRequestId(),
+        revision: hold.revision,
+        note: releaseNote.trim(),
+      });
+      setReleaseNote("");
+      setNotice("تم الإفراج عن إيقاف السلامة.");
+      await lookupHolds();
+    } catch (err) {
+      if (!handleAuthError(err)) setError("تعذر الإفراج عن إيقاف السلامة.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reconcileLegacy() {
+    const holdId = Number(legacyHoldId);
+    const vehicleId = Number(legacyVehicleId);
+    const identityRevision = Number(legacyIdentityRev);
+    if (!Number.isSafeInteger(holdId) || holdId < 1 || !Number.isSafeInteger(vehicleId) || vehicleId < 1 ||
+        !Number.isSafeInteger(identityRevision) || identityRevision < 1 || !legacyNote.trim()) {
+      setError("أكمل حقول مصالحة الإيقاف القديم.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await client.reconcileLegacyVehicleHold(session, holdId, {
+        requestId: newRequestId(),
+        vehicleId,
+        identityRevision,
+        note: legacyNote.trim(),
+      });
+      setLegacyHoldId("");
+      setLegacyVehicleId("");
+      setLegacyNote("");
+      setNotice("تم ربط مصالحة الإيقاف القديم بالمركبة.");
+    } catch (err) {
+      if (!handleAuthError(err)) setError("تعذر مصالحة الإيقاف القديم.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishPolicy() {
+    const current = policies[policyService]?.version ?? 0;
+    if (!policyTimeZone.trim()) {
+      setError("أدخل المنطقة الزمنية للسياسة.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await client.publishVehicleServicePolicy(session, policyService, {
+        requestId: newRequestId(),
+        version: current,
+        policy: {
+          vehicleTypes: policyTypes,
+          documents: [],
+          timeZone: policyTimeZone.trim(),
+          ...(policyService === "ride" ? { rideClasses: { economy: policyTypes } } : {}),
+        },
+      });
+      setPolicies((prev) => ({ ...prev, [policyService]: next }));
+      setNotice(`تم نشر سياسة ${serviceLabels[policyService]} بإصدار v${next.version}.`);
+    } catch (err) {
+      if (!handleAuthError(err)) setError("تعذر نشر سياسة الخدمة. تحقق من الصلاحية والإصدار.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function activate() {
     if (!activation || activation.active) return;
     setBusy(true);
@@ -181,24 +322,98 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
             </Tag>
           ))}
         </Space>
+
+        <Card type="inner" size="small" title="نشر سياسة خدمة (إصدار ثابت)">
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Space wrap>
+              <Select
+                value={policyService}
+                onChange={(v) => setPolicyService(v)}
+                style={{ width: 160 }}
+                options={(["store", "ride", "parcel"] as VehicleServicePolicyService[]).map((s) => ({
+                  value: s,
+                  label: serviceLabels[s],
+                }))}
+              />
+              <Input
+                placeholder="المنطقة الزمنية (مثال: UTC)"
+                value={policyTimeZone}
+                onChange={(e) => setPolicyTimeZone(e.target.value)}
+                style={{ width: 200 }}
+              />
+              <Button type="primary" disabled={busy} onClick={() => void publishPolicy()}>نشر إصدار جديد</Button>
+            </Space>
+            <Checkbox.Group
+              options={vehicleTypeOptions}
+              value={policyTypes}
+              onChange={(vals) => setPolicyTypes(vals as VehicleTypeValue[])}
+            />
+          </Space>
+        </Card>
+
         <Table rowKey="id" size="small" loading={busy} dataSource={docs} columns={columns} pagination={false} />
-        <Space wrap>
-          <Input
-            placeholder="معرّف المركبة لعرض الإيقافات"
-            value={vehicleIdInput}
-            onChange={(e) => setVehicleIdInput(e.target.value)}
-            style={{ width: 240 }}
-          />
-          <Button disabled={busy} onClick={() => void lookupHolds()}>عرض إيقافات المركبة</Button>
-        </Space>
-        {holds.map((h) => (
-          <Alert
-            key={h.id}
-            type={h.active ? "error" : "success"}
-            message={`إيقاف #${h.id} — مركبة #${h.vehicleId} (هوية ${h.identityRevision}): ${h.reason}`}
-            description={`شروط الإرجاع: ${h.returnConditions}${h.releaseNote ? ` — ملاحظة الإفراج: ${h.releaseNote}` : ""}`}
-          />
-        ))}
+
+        <Card type="inner" size="small" title="إيقافات سلامة المركبة المسجلة">
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Space wrap>
+              <Input
+                placeholder="معرّف المركبة"
+                value={vehicleIdInput}
+                onChange={(e) => setVehicleIdInput(e.target.value)}
+                style={{ width: 160 }}
+              />
+              <Input
+                placeholder="إصدار الهوية"
+                value={holdIdentityRev}
+                onChange={(e) => setHoldIdentityRev(e.target.value)}
+                style={{ width: 120 }}
+              />
+              <Button disabled={busy} onClick={() => void lookupHolds()}>عرض الإيقافات</Button>
+            </Space>
+            <Space wrap>
+              <Input
+                placeholder="سبب الإيقاف"
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+                style={{ width: 220 }}
+              />
+              <Input
+                placeholder="شروط الإرجاع"
+                value={holdConditions}
+                onChange={(e) => setHoldConditions(e.target.value)}
+                style={{ width: 220 }}
+              />
+              <Button danger disabled={busy} onClick={() => void placeHold()}>وضع إيقاف</Button>
+            </Space>
+            <Input
+              placeholder="ملاحظة الإفراج (تُستخدم عند فك إيقاف نشط)"
+              value={releaseNote}
+              onChange={(e) => setReleaseNote(e.target.value)}
+              style={{ maxWidth: 460 }}
+            />
+            {holds.map((h) => (
+              <Alert
+                key={h.id}
+                type={h.active ? "error" : "success"}
+                message={`إيقاف #${h.id} — مركبة #${h.vehicleId} (هوية ${h.identityRevision}): ${h.reason}`}
+                description={`شروط الإرجاع: ${h.returnConditions}${h.releaseNote ? ` — ملاحظة الإفراج: ${h.releaseNote}` : ""}`}
+                action={h.active ? (
+                  <Button size="small" disabled={busy} onClick={() => void releaseHold(h)}>الإفراج</Button>
+                ) : undefined}
+              />
+            ))}
+          </Space>
+        </Card>
+
+        <Card type="inner" size="small" title="مصالحة إيقاف قديم بمركبة مسجلة">
+          <Space wrap>
+            <Input placeholder="معرّف الإيقاف القديم" value={legacyHoldId} onChange={(e) => setLegacyHoldId(e.target.value)} style={{ width: 160 }} />
+            <Input placeholder="معرّف المركبة" value={legacyVehicleId} onChange={(e) => setLegacyVehicleId(e.target.value)} style={{ width: 140 }} />
+            <Input placeholder="إصدار الهوية" value={legacyIdentityRev} onChange={(e) => setLegacyIdentityRev(e.target.value)} style={{ width: 120 }} />
+            <Input placeholder="ملاحظة المصالحة" value={legacyNote} onChange={(e) => setLegacyNote(e.target.value)} style={{ width: 220 }} />
+            <Button disabled={busy} onClick={() => void reconcileLegacy()}>ربط المصالحة</Button>
+          </Space>
+        </Card>
       </Space>
     </Card>
   );
