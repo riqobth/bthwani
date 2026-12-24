@@ -21,7 +21,8 @@ import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
-import { searchPublishedStores,type StoreFilters } from './store-search';
+import { acceptsOrders,searchPublishedStores,type StoreFilters } from './store-search';
+import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 
 type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
@@ -56,6 +57,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
  const scopedRead=read?.shop===shop&&read?.api===api?read:undefined;
  const data=scopedRead?.refresh===refresh?scopedRead.data:undefined;
+ const acceptStore=useCallback((store:PublishedStore)=>{
+  setRead(value=>{
+   if(value?.api!==api||value.shop!==shop||value.refresh!==refresh||!value.data||typeof value.data!=='object'||Array.isArray(value.data)||value.data.store.id!==store.id)return value;
+   return {...value,data:{...value.data,store}};
+  });
+ },[api,shop,refresh]);
+ const failStore=useCallback((notFound:boolean)=>{
+  setRead(value=>value?.api===api&&value.shop===shop&&value.refresh===refresh?
+   {...value,data:notFound?'not-found':null}:value);
+ },[api,shop,refresh]);
+ const checkingStore=usePublishedStoreRefresh(api,shop,refresh,
+  !!data&&typeof data==='object'&&!Array.isArray(data),acceptStore,failStore);
  // Keep the same Store mounted during its refresh so the draft isn't reset.
  // This snapshot can never authorize checkout and is discarded on failure.
  const displayed=data===undefined?scopedRead?.data:data;
@@ -413,10 +426,11 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
-    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
+    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
+     checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
     <StoreExperience initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id+':'+(gtin??'')+':'+(requestedQuantity??'')} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
-    busy={busy||loading||missingCart} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;
      const next=addBundleToCart(cart,bundle);
@@ -439,7 +453,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      },true);
      return applied&&saved;
     }}
-    onCheckout={choice=>{if(!loading&&!missingCart&&review.valid)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+    onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
  </Stack>;
 }

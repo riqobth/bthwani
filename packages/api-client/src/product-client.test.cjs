@@ -1216,6 +1216,14 @@ test('store operating availability and published store eligibility enforce contr
   let detail=scheduled;
   global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  assert.equal((await client('browser').publicStore(7)).nextOpeningAt,scheduled.nextOpeningAt);
+  detail={...scheduled,id:8};
+  await assert.rejects(client('browser').publicStore(7),rejected(503));
+  detail=scheduled;
+  await assert.rejects(client('browser').publicStore(0),rejected(400));
+  global.fetch=async()=>Response.json({}, {status:404});
+  await assert.rejects(client('browser').publicStore(7),rejected(404));
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   const seen=[],offer={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
   global.fetch=async request=>{
    const url=new URL(request.url);seen.push(url);
