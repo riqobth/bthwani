@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {useWindowDimensions} from 'react-native';
+import {AppState,useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StorePerformance as Performance,type StorePerformanceDays} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
@@ -22,13 +22,28 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
  const [busy,setBusy]=useState(true);
  const [read,setRead]=useState<Read>();
  useEffect(()=>{
-  let live=true;
-  setBusy(true);
-  const publish=(data:Performance|null)=>{if(live){setRead({client,session,storeId,days,revision,data,receivedAt:data?new Date().toISOString():undefined});setBusy(false)}};
-  void client.storePerformance(session,storeId,days).then(publish,()=>publish(null));
-  return ()=>{live=false};
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  function cancel(){clearTimeout(timer);timer=undefined;generation++}
+  async function load(){
+   cancel();
+   const current=generation;
+   setBusy(true);
+   let data:Performance|null;
+   try{data=await client.storePerformance(session,storeId,days)}catch{data=null}
+   if(!live||!active||current!==generation)return;
+   setRead({client,session,storeId,days,revision,data,receivedAt:data?new Date().toISOString():undefined});
+   setBusy(false);
+   timer=setTimeout(()=>void load(),30000);
+  }
+  const subscription=AppState.addEventListener('change',state=>{
+   active=state==='active';cancel();setRead(undefined);setBusy(true);
+   if(active)void load();
+  });
+  if(active)void load();
+  return ()=>{live=false;cancel();subscription.remove()};
  },[client,session,storeId,days,revision]);
- const loaded=read?.client===client&&read.session===session&&read.storeId===storeId&&read.days===days;
+ const loaded=read?.client===client&&read.session===session&&read.storeId===storeId&&read.days===days&&read.revision===revision;
  const data=loaded?read.data:undefined;
  const statusColumns=available<300?1:2;
  const statusRows=Array.from({length:Math.ceil(statuses.length/statusColumns)},(_,index)=>
@@ -62,7 +77,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
   </Stack>:data===null?
    <Banner tone="warning" role="alert">تعذّرت قراءة أداء المتجر.</Banner>:data?<>
    {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
-    {read?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة أداء المتجر · {formatDate(read.receivedAt)}</Body>:null}
+    {read?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة أداء المتجر · {formatDate(read.receivedAt)} · تُراجع تلقائيًا أثناء فتح الصفحة</Body>:null}
     <Row flexWrap="wrap" gap="sm">
      <Stack testID="performance-total-orders" flex={1}>
       <MetricTile label="كل الطلبات" value={`إجمالي الطلبات ${totalOrders}`} tone="accent"/>

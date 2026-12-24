@@ -1,0 +1,4 @@
+[
+  {"file":"apps/merchant/src/features/dashboard/StorePerformance.tsx","find":"timer=setTimeout(()=>void load(),30000);","replace":"timer=setTimeout(()=>void load(),300000);","why":"An open overview no longer revalidates within the expected interval."},
+  {"file":"apps/merchant/src/features/dashboard/StorePerformance.tsx","find":"if(!live||!active||current!==generation)return;","replace":"if(!active)return;","why":"An obsolete period response can replace the current read."}
+]
