@@ -37,6 +37,7 @@ parseWallets,
 validReturnEvidenceVersion,
 } from "../validation/finance";
 import { isNonNilUuid,storeId } from "../validation/primitives";
+import { parseMerchantStoreAgreementReadiness } from "../validation/payment-readiness";
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
   return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
 }
@@ -82,6 +83,15 @@ export function financeOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseWallets(r.data);
+      }),
+    merchantStoreAgreementReadiness: (s: Session, id: number) =>
+      bounded(async signal => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/agreement-readiness", {
+          signal, cache: "no-store", headers: writeHeaders(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMerchantStoreAgreementReadiness(r.data, id);
       }),
     merchantAgreementVersions: (s: Session, id: number) =>
       bounded(async (signal) => {

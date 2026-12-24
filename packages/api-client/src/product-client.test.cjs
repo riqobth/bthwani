@@ -4470,3 +4470,54 @@ test('service correspondence binds private pages and exact send receipts to the 
   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(429));
  }finally{global.fetch=originalFetch}
 });
+
+test('order payment sends reviewed terms and reads only the exact durable attempt',async()=>{
+ const api=client('browser'),scope='a'.repeat(64);
+ const requestId='11111111-1111-4111-8111-111111111111';
+ const order={id:8,revision:'3',status:'pending',paymentStatus:'unpaid',totalMinor:125,currency:'YER'};
+ const absent={orderId:8,requestId,state:'absent',terms:null,holdEntryId:null,releaseEntryId:null,settlementEntryId:null};
+ const terms={revision:'3',totalMinor:125,currency:'YER'};
+ const held={...absent,state:'held',terms,holdEntryId:11};
+ const receipt={entryId:11,referenceType:'order_hold',referenceId:8,amountMinor:125,currency:'YER'};
+ const calls=[];
+ let result=absent,status=200;
+ try{
+  global.fetch=async request=>{
+   calls.push(request);
+   const path=new URL(request.url).pathname;
+   if(path==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   if(request.method==='POST'){
+    assert.equal(path,'/orders/8/pay');
+    assert.deepEqual(await request.json(),{requestId,terms});
+    return Response.json(receipt);
+   }
+   assert.equal(path,'/orders/8/payment-attempts/'+requestId);
+   return Response.json(result,{status});
+  };
+  await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(400));
+  await api.list(browser);
+  await api.pay(browser,order,requestId);
+  assert.deepEqual(await api.customerOrderPaymentAttempt(browser,8,requestId),absent);
+  for(result of [held,{...held,state:'released',releaseEntryId:12},{...held,state:'settled',settlementEntryId:12}]){
+   assert.deepEqual(await api.customerOrderPaymentAttempt(browser,8,requestId),result);
+  }
+  for(result of [{...absent,orderId:9},{...absent,requestId:'22222222-2222-4222-8222-222222222222'},
+   {...absent,terms}, {...held,terms:{...terms,revision:'01'}},{...held,terms:{...terms,totalMinor:0}},
+   {...held,terms:{...terms,extra:true}},{...held,releaseEntryId:12},
+   {...held,state:'released',releaseEntryId:11},{...held,state:'settled',settlementEntryId:null},
+   {...held,extra:true},{...absent,holdEntryId:undefined}]){
+   await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(503));
+  }
+  for(status of [401,403,404,503]){
+   await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(status));
+  }
+  const count=calls.length;
+  for(const invalid of [{...order,revision:'9223372036854775808'},{...order,totalMinor:0},{...order,currency:'yer'}]){
+   await assert.rejects(api.pay(browser,invalid,requestId),rejected(400));
+  }
+  await assert.rejects(api.pay(browser,order,'00000000-0000-0000-0000-000000000000'),rejected(400));
+  await assert.rejects(api.customerOrderPaymentAttempt(browser,8,'invalid'),rejected(400));
+  assert.equal(calls.length,count);
+ }finally{global.fetch=originalFetch}
+});

@@ -5,8 +5,9 @@ import { uuid } from 'expo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
-  classifyOrderAction, makeOrderAction, readOrderActions, removeOrderAction, saveOrderAction,
-  type OrderAction, type OrderActionKind, type OrderActionResult,
+  canCancelPendingPayment, canDismissPaymentReview, classifyOrderAction, classifyOrderPaymentAttempt,
+  makeOrderAction, readOrderActions, removeOrderAction, saveOrderAction, supersedePaymentWithCancellation,
+  type OrderAction, type OrderActionKind, type OrderActionResult, type PaymentAttempt,
 } from './order-action';
 
 const web = Platform.OS === 'web';
@@ -22,7 +23,7 @@ const slot = {
     } else SecureStore.setItem(key, value ?? '', keychain);
   },
 };
-type Readback = { result: OrderActionResult; order: Order | null };
+type Readback = { result: OrderActionResult; order: Order | null; attempt?: PaymentAttempt };
 type Notice = { text: string; warning: boolean };
 const confirmed = (a: OrderAction) => a.kind === 'cancel'
   ? `حالة الطلب رقم ${a.orderId} ملغاة.` : `حالة دفع الطلب رقم ${a.orderId} مؤكدة.`;
@@ -60,15 +61,20 @@ export function useOrderActions(client: Client, session: Session, scope: string)
       const next: Record<string, Readback> = {};
       for (const command of saved) {
         let order: Order | null = null;
+        let payment: PaymentAttempt | undefined;
         try { order = await client.customerOrderByID(session, command.orderId, true, true); } catch {}
+        if (order && command.kind === 'pay') {
+          try { payment = await client.customerOrderPaymentAttempt(session, command.orderId, command.requestId); } catch {}
+        }
         if (!valid()) return;
-        const result = classifyOrderAction(command, order);
+        const result = command.kind === 'pay' ? classifyOrderPaymentAttempt(command, order, payment) :
+          classifyOrderAction(command, order);
         if (result === 'confirmed' || result === 'stopped') {
           removeOrderAction(slot, scope, partition, command);
           setNotice(result === 'confirmed' ? { text: confirmed(command), warning: false } :
             { text: `تغيّرت حالة الطلب رقم ${command.orderId} ولم يعد الإجراء الأصلي متاحًا. راجع الإيصال.`, warning: true });
         } else {
-          next[command.requestId] = { result, order };
+          next[command.requestId] = { result, order, attempt: payment };
         }
       }
       if (!valid()) return;
@@ -100,7 +106,11 @@ export function useOrderActions(client: Client, session: Session, scope: string)
       // Check the exact order again before a retry or initial write.
       const latest = await client.customerOrderByID(session, command.orderId, true, true);
       if (!current()) return;
-      const result = classifyOrderAction(command, latest);
+      const payment = command.kind === 'pay' ?
+        await client.customerOrderPaymentAttempt(session, command.orderId, command.requestId) : undefined;
+      if (!current()) return;
+      const result = command.kind === 'pay' ? classifyOrderPaymentAttempt(command, latest, payment) :
+        classifyOrderAction(command, latest);
       // A changed projection needs a fresh review. The saved command remains
       // available for explicit recovery when its original terms still apply.
       if (result !== 'retry' || !latest || order.revision !== latest.revision) return;
@@ -149,7 +159,65 @@ export function useOrderActions(client: Client, session: Session, scope: string)
     void send(command, readback.order, true);
   }
 
-  return { commands, readbacks, notice, ready, reading, busy, version, refresh, start, retry };
+  function canDismiss(command: OrderAction) {
+    const readback = readbacks[command.requestId];
+    return !!readback && canDismissPaymentReview(command, readback.order, readback.attempt);
+  }
+
+  function canCancelPayment(command: OrderAction) {
+    const readback = readbacks[command.requestId];
+    return !!readback && canCancelPendingPayment(command, readback.order, readback.attempt);
+  }
+
+  async function cancelPendingPayment(command: OrderAction) {
+    if (!current() || writing.current || !canCancelPayment(command)) return;
+    writing.current = true;
+    ++generation.current;
+    setBusy(true); setReading(false); setNotice(undefined);
+    let replacement: OrderAction | undefined;
+    let latest: Order | null = null;
+    try {
+      latest = await client.customerOrderByID(session, command.orderId, true, true);
+      const payment = await client.customerOrderPaymentAttempt(session, command.orderId, command.requestId);
+      if (!current() || !canCancelPendingPayment(command, latest, payment)) return;
+      const cancellation = makeOrderAction(latest, 'cancel', uuid.v4());
+      // Persist the confirmed cancellation before sending it. A delayed payment
+      // either wins the order lock and is released, or loses to cancellation.
+      supersedePaymentWithCancellation(slot, scope, partition, command, cancellation);
+      replacement = cancellation;
+      setCommands(saved => saved.map(a => a.orderId === command.orderId && a.requestId === command.requestId ? cancellation : a));
+    } catch {
+      if (current()) setNotice({ text: 'تعذّر حفظ الإلغاء. احتفظنا بمتابعة الدفع الأصلية وأعدنا التحقق.', warning: true });
+      replacement = undefined;
+    } finally {
+      writing.current = false;
+      if (current()) { setBusy(false); if (!replacement) void refresh(); }
+    }
+    if (current() && replacement && latest) void send(replacement, latest, true);
+  }
+
+  async function dismiss(command: OrderAction) {
+    if (!current() || writing.current || !canDismiss(command)) return;
+    writing.current = true;
+    ++generation.current;
+    setBusy(true);
+    try {
+      const order = await client.customerOrderByID(session, command.orderId, true, true);
+      const payment = await client.customerOrderPaymentAttempt(session, command.orderId, command.requestId);
+      if (current() && canDismissPaymentReview(command, order, payment)) {
+        removeOrderAction(slot, scope, partition, command);
+        setNotice({ text: 'أُغلقت متابعة الدفع بعد مراجعة حالة الطلب.', warning: false });
+      }
+    } catch {
+      if (current()) setNotice({ text: 'تعذّر التحقق من متابعة الدفع. أعد المحاولة.', warning: true });
+    } finally {
+      writing.current = false;
+      if (current()) { setBusy(false); void refresh(); }
+    }
+  }
+
+  return { commands, readbacks, notice, ready, reading, busy, version, refresh, start, retry,
+    canDismiss, dismiss, canCancelPayment, cancelPendingPayment };
 }
 
 export type OrderActions = ReturnType<typeof useOrderActions>;

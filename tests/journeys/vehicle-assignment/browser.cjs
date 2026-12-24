@@ -53,6 +53,11 @@ async function verify() {
 
     // Place safety hold
     await panel.getByPlaceholder('معرّف المركبة').first().fill(String(vehicleId));
+    const holdLookup = op.waitForResponse(
+      r => new URL(r.url()).pathname === `/operator/fleet/registered-vehicle-holds/${vehicleId}` && r.request().method() === 'GET',
+    );
+    await button(panel, 'عرض الإيقافات').click();
+    assert.equal((await holdLookup).status(), 200);
     await panel.getByPlaceholder('إصدار الهوية').first().fill('1');
     await panel.getByPlaceholder('سبب الإيقاف').fill('فحص فرامل دوري');
     await panel.getByPlaceholder('شروط الإرجاع').fill('تقرير ميكانيكي معتمد');

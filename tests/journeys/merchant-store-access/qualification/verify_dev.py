@@ -13,9 +13,10 @@ TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 sys.path.insert(0,str(JOURNEYS/'_shared'))
 from commission_policy import configure_synthetic_commission
+from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry','customer-order-action-recovery','commission-policy','coupon-inspected-refund',)
+BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -909,6 +910,42 @@ try:
      call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
     runpy.run_path(str(JOURNEYS/'vehicle-registry/verify.py'))['verify'](fixture,*actors)
     return
+   if mode=='vehicle-assignment':
+    stage='vehicle assignment authorization and browser journey'
+    from types import SimpleNamespace
+    from harness import SyntheticIdentity
+    import runpy
+    actors=[SyntheticIdentity(*register(i)) for i in range(201,210)]
+    op_admin,op_safety,op_policy,op_assign,op_doc,ungranted,cap_a,cap_b,customer=actors
+    people=tuple(range(201,210))
+    sql("INSERT INTO identity.people(id) VALUES "+",".join(f"({p})" for p in people)+";"
+        "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "+
+        ",".join(f"('{actor.subject}',{person})" for actor,person in zip(actors,people))+";"
+        "INSERT INTO operators.operators(id,person_id,state) VALUES "+
+        ",".join(f"({p},{p},'active')" for p in people[:6])+";"
+        "INSERT INTO fulfillment.captains(person_id,active) VALUES (207,true),(208,true);"
+        "INSERT INTO fulfillment.vehicle_identity_authorities(namespace,label) VALUES ('synthetic_registry','Synthetic registry');"
+        "INSERT INTO fulfillment.vehicle_safety_officers(person_id) VALUES (201),(202);"
+        "INSERT INTO fulfillment.vehicle_policy_publishers(person_id) VALUES (201),(203);"
+        "INSERT INTO fulfillment.vehicle_assignment_operators(person_id) VALUES (201),(204);"
+        "INSERT INTO fulfillment.vehicle_registry_reviewers(person_id) VALUES (201),(205);"
+        "INSERT INTO fulfillment.vehicle_assignment_document_reviewers(person_id) VALUES (201),(205);")
+    def assignment_sql(query):
+     # The standalone fixture uses person 7 for the legacy Captain and 2
+     # for the safety officer. Bind those fixture rows to this runner's identities.
+     if "INSERT INTO fulfillment.captain_vehicles(" in query:
+      old="VALUES (7, "
+      if query.count(old)!=1: raise ValueError('Unexpected legacy Captain fixture')
+      query=query.replace(old,"VALUES (207, ")
+     elif "INSERT INTO fulfillment.vehicle_safety_holds(" in query:
+      old=") VALUES (7, '10000000-0000-4000-8000-000000099901', 2, 1,"
+      if query.count(old)!=1: raise ValueError('Unexpected legacy safety hold fixture')
+      query=query.replace(old,") VALUES (207, '10000000-0000-4000-8000-000000099901', 202, 1,")
+     return sql(query)
+    fixture=SimpleNamespace(url=url,stage=stage,sql=assignment_sql,check=check,
+     call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
+    runpy.run_path(str(JOURNEYS/'vehicle-assignment/verify.py'))['verify'](fixture,*actors)
+    return
    if mode=='enterprise-services':
     stage='enterprise service contracts and browser journeys'
     sys.path.insert(0,str(JOURNEYS/'enterprise-services'))
@@ -1320,7 +1357,7 @@ try:
      all(v['id']!=f_store_id for v in get('/public/stores')[1]))
     check('original order replay survives withdrawal',call(url,'/orders','POST',request,token(b[1]))==(200,order))
     check('existing order can be paid after withdrawal',
-     call(url,order_path+'/pay','POST',{'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200)
+     pay_order(call,url,order['id'],str(uuidlib.uuid4()),token(b[1]))[0]==200)
     direct_request={**request,'requestId':str(uuidlib.uuid4())}
     status,direct=call(url,'/orders','POST',direct_request,token(b[1]))
     check('direct Store uses the same offer and price after withdrawal',status==200 and
@@ -1626,7 +1663,7 @@ try:
      # The provider survives database resets between batched journeys.
      credit={'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000 if multi else 500,'currency':'YER'}
      assert credit_fixture(credit,token(c[1]))[0]==200
-     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
+     assert pay_order(call,url,order_id,'d9730000-0000-4000-8000-000000000003',token(b[1]))[0]==200
      for action in ('accept','mark_ready','complete'):
       revision=get(order_path,b[1])[1]['revision']
       st,done=call(url,store_orders+f'/{order_id}/transition','POST',{'action':action,'revision':revision},token(a[1]))
@@ -1783,7 +1820,7 @@ try:
       assert status==200
       bid=browser_order['id']
       bpath=f'/orders/{bid}'
-      assert call(url,bpath+'/pay','POST',{'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200
+      assert pay_order(call,url,bid,str(uuidlib.uuid4()),token(b[1]))[0]==200
       for action in ('accept','mark_ready','complete'):
        revision=get(bpath,b[1])[1]['revision']
        assert call(url,store_orders+f'/{bid}/transition','POST',{'action':action,'revision':revision},token(a[1]))[0]==200
@@ -2633,6 +2670,19 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
+   if mode=='store-agreement-gap':
+    stage='Store agreement gap qualification'
+    from types import SimpleNamespace
+    from harness import SyntheticIdentity
+    import runpy
+    foreign=register(4)
+    sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{foreign[0]}',4); "
+        "INSERT INTO merchants.merchants VALUES (104,4,'active')")
+    fixture=SimpleNamespace(url=url,stage=stage,sql=sql,check=check,
+     call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
+    runpy.run_path(str(JOURNEYS/'store-agreement-gap/verify.py'))['verify'](
+     fixture,*(SyntheticIdentity(*actor) for actor in (a,b,c,foreign)),f_store_id,f_item['id'],f_zone['id'])
+    return
    if mode=='commerce-admin-foundations':
     stage='coupon preview, Store staff and fleet HTTP boundaries'
     owner, other, operator = a[1], b[1], c[1]
@@ -3421,7 +3471,7 @@ try:
     status,order=call(url,'/orders','POST',{'requestId':'b1020000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic delivery created',status==200)
     oid=order['id']
-    check('synthetic delivery paid',call(url,f'/orders/{oid}/pay','POST',{'requestId':'b1020000-0000-4000-8000-000000000003'},token(b[1]))[0]==200)
+    check('synthetic delivery paid',pay_order(call,url,oid,'b1020000-0000-4000-8000-000000000003',token(b[1]))[0]==200)
     def step(action,rev):
      return call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))
     def delivery(who,action,rev):
@@ -3448,7 +3498,7 @@ try:
       status,extra=call(url,'/orders','POST',{'requestId':request_id(2+i*2),'storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
       assert status==200
       extra_id=extra['id']
-      assert call(url,f'/orders/{extra_id}/pay','POST',{'requestId':request_id(3+i*2)},token(b[1]))[0]==200
+      assert pay_order(call,url,extra_id,request_id(3+i*2),token(b[1]))[0]==200
       def extra_step(action,rev):
        return call(url,f'/stores/{f_store_id}/orders/{extra_id}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))[0]
       def extra_delivery(who,action,rev):
@@ -3739,7 +3789,8 @@ try:
     status,order=call(url,'/orders','POST',{'requestId':'e9900000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic Customer creates a paid pickup',status==200)
     oid=order['id']
-    check('synthetic Customer funds the order hold',call(url,f'/orders/{oid}/pay','POST',{'requestId':'e9900000-0000-4000-8000-000000000003'},token(b[1]))[0]==200)
+    payment=reviewed_payment(call,url,oid,'e9900000-0000-4000-8000-000000000003',token(b[1]))
+    check('synthetic Customer funds the order hold',call(url,f'/orders/{oid}/pay','POST',payment,token(b[1]))[0]==200)
     for action,revision in [('accept','1'),('mark_ready','2'),('complete','3')]:
      check('synthetic Merchant '+action,call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':revision},token(a[1]))[0]==200)
     path=f'/operator/orders/{oid}/settle'
@@ -3751,7 +3802,7 @@ try:
     check('wallet state and synthetic ledger remain balanced after settlement',get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
     before_pay_replay=sql("SELECT count(*) FROM finance.journal_entries")
     check('settled payment cannot be reported as held again',
-          call(url,f'/orders/{oid}/pay','POST',{'requestId':'e9900000-0000-4000-8000-000000000003'},token(b[1]))[0]==409 and
+          call(url,f'/orders/{oid}/pay','POST',payment,token(b[1]))[0]==409 and
           get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and
           sql("SELECT count(*) FROM finance.journal_entries")==before_pay_replay)
     # A disposable historical COD fixture exercises both HTTP representations.
@@ -4437,7 +4488,7 @@ try:
   st,o4=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o4 for payment and settlement',st==200 and o4['totalMinor']==450)
   check('settle without escrow hold rejected',call(url,f"/stores/{pub_id}/orders/{o3['id']}/settle",'POST',{'commissionBps':500},token(d[1]))[0]==409)
-  pay_req={'requestId':'d3333333-3333-4333-8333-333333333333'}
+  pay_req=reviewed_payment(call,url,o4['id'],'d3333333-3333-4333-8333-333333333333',token(a[1]))
   with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
    pay_results=list(pool.map(lambda _:call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(a[1])),range(3)))
   check('concurrent order pay holds escrow once',all(r==pay_results[0] and r[0]==200 for r in pay_results))
@@ -4503,10 +4554,10 @@ try:
   st,replay=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('retry after policy update preserves prior order and captured terms',st==200 and replay['id']==o4['id'] and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
   check('preview policy restored for delivery orders',configure_synthetic_commission(call,url,sql,pub_id,op[0],token(op[1]),500)[0]==200)
-  st,o5_pay=call(url,f"/orders/{o5['id']}/pay",'POST',{'requestId':'d5555555-5555-4555-8555-555555555555'},token(a[1]))
+  st,o5_pay=pay_order(call,url,o5['id'],'d5555555-5555-4555-8555-555555555555',token(a[1]))
   check('o5 payment held',st==200 and get('/wallet',a[1])[1][0]['balanceMinor']==100)
   st,o6_big=call(url,'/orders','POST',{'requestId':'d6666666-6666-4666-8666-666666666666','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
-  check('insufficient balance payment rejected',st==200 and call(url,f"/orders/{o6_big['id']}/pay",'POST',{'requestId':'d7777777-7777-4777-8777-777777777777'},token(a[1]))[0]==409)
+  check('insufficient balance payment rejected',st==200 and pay_order(call,url,o6_big['id'],'d7777777-7777-4777-8777-777777777777',token(a[1]))[0]==409)
   call(url,f"/orders/{o6_big['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   st,o5_can=call(url,f"/orders/{o5['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   check('o5 cancellation immediately restores wallet',st==200 and o5_can['status']=='cancelled' and o5_can['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==550)
@@ -4540,7 +4591,7 @@ try:
    return call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':500},token(d[1]))
   check('delivery preparation',merchant_step('accept',1)[0]==200 and merchant_step('mark_ready',2)[0]==200)
   check('no unpaid dispatch',delivery(a,'request',3)[0]==409)
-  check('delivery payment held',call(url,f'/orders/{delivery_id}/pay','POST',{'requestId':'d9999999-9999-4999-8999-999999999999'},token(a[1]))[0]==200)
+  check('delivery payment held',pay_order(call,url,delivery_id,'d9999999-9999-4999-8999-999999999999',token(a[1]))[0]==200)
   availability='/captain/availability'
   def set_window(who,revision,minutes):
    return call(url,availability,'PUT',{'revision':str(revision),'minutes':minutes},token(who[1]))
@@ -4980,13 +5031,13 @@ try:
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
-  check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
+  check('historical readback fixture held',pay_order(call,url,legacy_id,'81010000-0000-4000-8000-000000000098',token(a[1]))[0]==200)
   check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
   check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
   st,committed_pickup=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000094','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}],'handoverMethod':'pickup'},token(a[1]))
   check('explicit pickup fixture reserved',st==200 and committed_pickup['handoverMethod']=='pickup')
   committed_id=committed_pickup['id']
-  check('explicit pickup payment held',call(url,f'/orders/{committed_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000093'},token(a[1]))[0]==200)
+  check('explicit pickup payment held',pay_order(call,url,committed_id,'81010000-0000-4000-8000-000000000093',token(a[1]))[0]==200)
   for action,revision in [('accept',1),('mark_ready',2)]:
    check('explicit pickup order '+action,call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   def set_pickup(enabled):
@@ -5019,7 +5070,7 @@ try:
   st,zero=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000096','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('zero rate order created and captured',st==200 and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={zero['id']}")=='0')
   zero_id=zero['id']
-  check('zero rate order held',call(url,f'/orders/{zero_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000095'},token(a[1]))[0]==200)
+  check('zero rate order held',pay_order(call,url,zero_id,'81010000-0000-4000-8000-000000000095',token(a[1]))[0]==200)
   for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
    check('zero rate order '+action,call(url,f'/stores/{pub_id}/orders/{zero_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('zero and unknown remain distinct in the actual queue',any(u['orderId']==zero_id and u['commissionBps']==0 for u in get('/operator/orders/unsettled',op[1])[1]) and any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
@@ -5196,7 +5247,7 @@ try:
   check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
   expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
   check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
-  check('versioned order holds funds',call(url,f'/orders/{vid}/pay','POST',{'requestId':'82010000-0000-4000-8000-000000000006'},token(a[1]))[0]==200)
+  check('versioned order holds funds',pay_order(call,url,vid,'82010000-0000-4000-8000-000000000006',token(a[1]))[0]==200)
   for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
    check('versioned order '+action,call(url,f'/stores/{pub_id}/orders/{vid}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('versioned rate visible in unsettled consumer',any(u['orderId']==vid and u['commissionBps']==400 for u in get('/operator/orders/unsettled',op[1])[1]))
@@ -5271,7 +5322,11 @@ try:
   set_pickup(False)
   check('committed free pickup replays after pickup disabled',call(url,'/orders','POST',free_order_req,token(a[1]))==attempts[0])
   check('free order preserves terms and exact reservation without any ledger effect',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={fid}")=='held:1' and sql(f"SELECT count(*) FROM finance.order_commission_terms WHERE order_id={fid}")=='1' and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
-  check('free order refuses wallet payment and foreign cancellation',call(url,f'/orders/{fid}/pay','POST',{'requestId':'b3500000-0000-4000-8000-000000000001'},token(a[1]))[0]==409 and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(b[1]))[0]==404 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
+  # A syntactically valid positive amount is deliberately incompatible with the free order.
+  free_projection=get(f'/orders/{fid}',a[1])[1]
+  free_pay={'requestId':'b3500000-0000-4000-8000-000000000001','terms':{
+   'revision':free_projection['revision'],'totalMinor':1,'currency':free_projection['currency']}}
+  check('free order refuses wallet payment and foreign cancellation',call(url,f'/orders/{fid}/pay','POST',free_pay,token(a[1]))[0]==409 and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(b[1]))[0]==404 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   status,free_cancel=call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('free cancellation restores stock once without refund or journal',status==200 and free_cancel['paymentStatus']=='not_required' and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,free_cancel) and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   before_zero=zero_state()
@@ -5300,7 +5355,7 @@ try:
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
   check('synthetic credit for exact mixed-order payment',credit_fixture({'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
   wallet_before=get('/wallet',a[1])[1]
-  status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
+  status,hold=pay_order(call,url,mid,'b3400000-0000-4000-8000-000000000016',token(a[1]))
   check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
   held_order=get(f'/orders/{mid}',a[1])
   held_wallet=get('/wallet',a[1])

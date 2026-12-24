@@ -10,6 +10,15 @@ export type OrderAction = {
   requestId: string;
 };
 export type OrderActionResult = 'confirmed' | 'retry' | 'stopped' | 'review' | 'unavailable';
+export type PaymentAttempt = {
+  orderId: number;
+  requestId: string;
+  state: 'absent' | 'held' | 'released' | 'settled';
+  terms: { revision: string; totalMinor: number; currency: string } | null;
+  holdEntryId: number | null;
+  releaseEntryId: number | null;
+  settlementEntryId: number | null;
+};
 type OrderFacts = Pick<Order, 'id' | 'revision' | 'status' | 'paymentStatus' | 'totalMinor' | 'currency' |
   'handoverMethod' | 'deliveryStatus'>;
 type Slot = { read: (key: string) => string | null; write: (key: string, value: string | null) => void };
@@ -48,17 +57,62 @@ export function makeOrderAction(order: OrderFacts, kind: OrderActionKind, reques
 // A missing or different projection cannot establish the original outcome.
 export function classifyOrderAction(action: OrderAction, order: OrderFacts | null): OrderActionResult {
   if (!order) return 'unavailable';
+  if (action.kind !== 'cancel') return 'review';
   if (order.id !== action.orderId || order.currency !== action.currency || order.totalMinor !== action.totalMinor) {
     return 'review';
   }
-  if (action.kind === 'cancel') {
-    if (order.status === 'cancelled') return 'confirmed';
-    return order.revision === action.revision && canCancelOrder(order) ? 'retry' : 'stopped';
+  if (order.status === 'cancelled') return 'confirmed';
+  return order.revision === action.revision && canCancelOrder(order) ? 'retry' : 'stopped';
+}
+
+// Payment identity comes from the Finance attempt, including after release or
+// settlement. An order's payment state alone cannot identify this request.
+export function classifyOrderPaymentAttempt(
+  action: OrderAction, order: OrderFacts | null, attempt: PaymentAttempt | undefined,
+): OrderActionResult {
+  if (!order || !attempt) return 'unavailable';
+  if (action.kind !== 'pay' || order.id !== action.orderId ||
+      attempt.orderId !== action.orderId || attempt.requestId !== action.requestId) return 'review';
+  if (attempt.state !== 'absent' && (!attempt.terms ||
+      attempt.terms.revision !== action.revision || attempt.terms.totalMinor !== action.totalMinor ||
+      attempt.terms.currency !== action.currency || !safeId(attempt.holdEntryId))) return 'review';
+  if (order.totalMinor !== action.totalMinor || order.currency !== action.currency) return 'review';
+  if (attempt.state === 'released') {
+    return safeId(attempt.releaseEntryId) && order.paymentStatus === 'released' ? 'stopped' : 'review';
   }
-  if (order.status !== 'cancelled' && order.status !== 'rejected' &&
-      (order.paymentStatus === 'held' || order.paymentStatus === 'settled')) return 'confirmed';
-  if (!activeOrder(order)) return 'stopped';
-  return order.paymentStatus === 'unpaid' && order.revision === action.revision ? 'retry' : 'review';
+  if (attempt.state === 'held' || attempt.state === 'settled') {
+    const expected = attempt.state === 'held' ? 'held' : 'settled';
+    return order.paymentStatus === expected && (expected !== 'settled' || safeId(attempt.settlementEntryId)) &&
+      order.status !== 'cancelled' && order.status !== 'rejected' ? 'confirmed' : 'review';
+  }
+  return activeOrder(order) && order.paymentStatus === 'unpaid' && order.revision === action.revision
+    ? 'retry' : 'review';
+}
+
+// Closing a reviewed checkpoint never submits a payment. An absent attempt or
+// an exact recorded attempt can be acknowledged after a conflicting projection.
+export function canDismissPaymentReview(
+  action: OrderAction, order: OrderFacts | null, attempt: PaymentAttempt | undefined,
+): boolean {
+  if (!order || !attempt || action.kind !== 'pay' || order.id !== action.orderId ||
+      attempt.orderId !== action.orderId || attempt.requestId !== action.requestId) return false;
+  if (attempt.state === 'absent' && order.status === 'pending' && order.paymentStatus === 'unpaid') return false;
+  if (attempt.state !== 'absent' && (!attempt.terms || attempt.terms.revision !== action.revision ||
+      attempt.terms.totalMinor !== action.totalMinor || attempt.terms.currency !== action.currency ||
+      !safeId(attempt.holdEntryId))) return false;
+  return classifyOrderPaymentAttempt(action, order, attempt) === 'review';
+}
+
+// A pending cancellation can safely fence an unresolved payment. The server
+// serializes both writes on the order and releases a hold that committed first.
+export function canCancelPendingPayment(
+  action: OrderAction, order: OrderFacts | null, attempt: PaymentAttempt | undefined,
+): order is OrderFacts {
+  return action.kind === 'pay' && !!order && !!attempt && order.id === action.orderId &&
+    order.status === 'pending' && order.paymentStatus === 'unpaid' &&
+    attempt.orderId === action.orderId && attempt.requestId === action.requestId && attempt.state === 'absent' &&
+    attempt.terms === null && attempt.holdEntryId === null && attempt.releaseEntryId === null &&
+    attempt.settlementEntryId === null;
 }
 
 function storageKey(scope: string, partition: string): string {
@@ -96,6 +150,21 @@ export function saveOrderAction(slot: Slot, scope: string, partition: string, ac
     throw new Error('An order action is already pending');
   }
   writeActions(slot, scope, partition, [...commands, action]);
+}
+
+export function supersedePaymentWithCancellation(
+  slot: Slot, scope: string, partition: string, original: OrderAction, cancellation: OrderAction,
+): void {
+  if (!validAction(original) || !validAction(cancellation) || original.kind !== 'pay' ||
+      cancellation.kind !== 'cancel' || cancellation.orderId !== original.orderId ||
+      cancellation.requestId === original.requestId) throw new Error('Invalid replacement action');
+  const commands = readOrderActions(slot, scope, partition);
+  const index = commands.findIndex(a => a.orderId === original.orderId && a.requestId === original.requestId &&
+    a.kind === original.kind && a.revision === original.revision && a.totalMinor === original.totalMinor &&
+    a.currency === original.currency);
+  if (index < 0) throw new Error('The original payment checkpoint changed');
+  commands[index] = cancellation;
+  writeActions(slot, scope, partition, commands);
 }
 
 export function removeOrderAction(slot: Slot, scope: string, partition: string, action: OrderAction): void {

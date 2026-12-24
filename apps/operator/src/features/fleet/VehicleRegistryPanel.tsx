@@ -3,6 +3,7 @@ import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Sp
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type productClient } from "@bthwani/api-client";
 import { vehicleTypeLabels } from "./vehicleLabels";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 
 type Client = ReturnType<typeof productClient>;
 type Vehicle = Awaited<ReturnType<Client["operatorVehicleRegistry"]>>["items"][number];
@@ -42,6 +43,7 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
   const [authorities, setAuthorities] = useState<Authority[]>([]);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -67,16 +69,16 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     setItems([]); setAuthorities([]); setMore(false); setTarget(null); setPending(null);
     setStorageKey(""); setReference(""); setNamespace(undefined); setNote(""); setCanonical(undefined);
   }, []);
-  const handleAuth = useCallback((err: unknown) => {
-    if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return true; }
-    if (err instanceof ServiceError && err.status === 403) { onForbidden(); return true; }
-    return false;
-  }, [onUnauthorized, onForbidden]);
+  const { handle: handleAuth } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
+  const handleRegistryError = useCallback((err: unknown) => {
+    if (err instanceof ServiceError && err.status === 403) setDenied(true);
+    return handleAuth(err);
+  }, [handleAuth]);
 
   const load = useCallback(async () => {
     if (scopeRef.current !== scope || !scope.active) return;
     const request = ++reads.current;
-    clear(); setLoading(true); setError("");
+    clear(); setDenied(false); setLoading(true); setError("");
     try {
       const [page, scopes, profile] = await Promise.all([client.operatorVehicleRegistry(session), client.vehicleIdentityAuthorities(session), client.me(session)]);
       if (!profile.isOperator) throw new ServiceError(403);
@@ -88,13 +90,13 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     } catch (err) {
       if (scopeRef.current !== scope || !scope.active || request !== reads.current) return;
       clear();
-      if (!handleAuth(err)) setError("تعذر تحميل سجل المركبات وصلاحيات المراجعة.");
+      if (!handleRegistryError(err)) setError("تعذر تحميل سجل المركبات وصلاحيات المراجعة.");
     } finally {
       if (scopeRef.current === scope && scope.active && request === reads.current) {
         setLoadedScope(scope); setLoading(false);
       }
     }
-  }, [client, session, scope, clear, handleAuth]);
+  }, [client, session, scope, clear, handleRegistryError]);
   useEffect(() => {
     scope.active = true; clear(); setBusy(false); setNotice(""); lock.current = false;
     void load();
@@ -113,7 +115,7 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     } catch (err) {
       if (!current() || request !== reads.current) return;
       if (err instanceof ServiceError && [401, 403].includes(err.status)) clear();
-      if (!handleAuth(err)) setError("تعذر تحميل المركبات الأقدم.");
+      if (!handleRegistryError(err)) setError("تعذر تحميل المركبات الأقدم.");
     } finally { if (current() && request === reads.current) { lock.current = false; setBusy(false); } }
   }
   function open(row: Vehicle) {
@@ -158,7 +160,7 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     } catch (err) {
       if (!current()) return;
       if (err instanceof ServiceError && [401, 403].includes(err.status)) clear();
-      if (handleAuth(err)) return;
+      if (handleRegistryError(err)) return;
       if (submitted && err instanceof ServiceError && [400, 409].includes(err.status)) {
         sessionStorage.removeItem(storageKey); setPending(null); setTarget(null); setReference("");
         await load(); setError("لم يُقبل الطلب. راجع أحدث بيانات المركبة.");
@@ -180,7 +182,11 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     { title: "الإجراء", key: "action", render: (_, row) => <Button disabled={busy || !!pending} onClick={() => open(row)}>مراجعة الهوية</Button> },
   ];
   if (loadedScope !== scope) return <Card loading />;
-  return <Card data-testid="operator-vehicle-registry" title="سجل هويات المركبات" extra={<Button loading={loading} disabled={busy} onClick={() => void load()}>تحديث السجل</Button>}>
+  if (denied) return <Card data-testid="operator-vehicle-registry" title="سجل هويات المركبات"
+    extra={<Button aria-label="تحديث السجل" loading={loading} onClick={() => void load()}>تحديث السجل</Button>}>
+    <Alert type="info" showIcon title="لا تملك صلاحية مراجعة هويات المركبات." />
+  </Card>;
+  return <Card data-testid="operator-vehicle-registry" title="سجل هويات المركبات" extra={<Button aria-label="تحديث السجل" loading={loading} disabled={busy} onClick={() => void load()}>تحديث السجل</Button>}>
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
       <Typography.Text type="secondary">تتطلب مراجعة الهوية دليلًا من مصدر موثوق مخوّل. لا يغيّر السجل أهلية التكليف الحالية.</Typography.Text>
       {error ? <Alert type="warning" showIcon title={error} /> : null}

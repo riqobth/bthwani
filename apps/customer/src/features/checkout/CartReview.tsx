@@ -6,10 +6,10 @@ import { formatMoney,validDraftText,type CustomerAddress,type DeliveryDestinatio
 import { motion } from '@bthwani/design-tokens';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
-import { reviewCart,shortageAtLocation } from '../cart/cart';
+import { type reviewCart,shortageAtLocation } from '../cart/cart';
 import { acceptsOrders } from "../discovery/store-search";
 import {storeFulfillment} from "../stores/store-fulfillment";
 import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
@@ -89,14 +89,24 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
  const payableTotal=appliedCoupon?.finalSubtotalMinor??review.total;
- const eligibilityScope=signedIn&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
-  ? `${store.id}:${review.currency}` : null;
- const [availability,setAvailability]=useState<{scope:string;cash:boolean}|{scope:string;failed:true}|null>(null);
+ const eligibilityScope=signedIn&&scope&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
+  ? `${scope}:${store.id}:${review.currency}` : null;
  const [attempt,setAttempt]=useState(0);
+ const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
+ const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
  const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'
   ? `${eligibilityScope}:${payableTotal}` : null;
- const requestScope=eligibilityScope?`${eligibilityScope}:${attempt}`:null;
  const [cashSelection,setCashSelection]=useState<string|null>(null);
+ const previousBusy=useRef(busy);
+ const recheckAvailability=()=>{
+  setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
+ };
+ useEffect(()=>{
+  if(previousBusy.current&&!busy){
+   setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
+  }
+  previousBusy.current=busy;
+ },[busy]);
  useEffect(()=>{
   setCashSelection(value=>value===selectionScope?value:null);
  },[selectionScope]);
@@ -104,14 +114,15 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   if(!requestScope||!api||!review.currency)return;
   let active=true;
   const currency=review.currency;
-  void api.checkoutCashAvailability(store.id,currency).then(cash=>{
-   if(active)setAvailability({scope:requestScope,cash});
+  void api.checkoutPaymentReadiness(store.id,currency).then(result=>{
+   if(active)setAvailability({scope:requestScope,state:result.state});
   }).catch(()=>{if(active)setAvailability({scope:requestScope,failed:true})});
   return ()=>{active=false};
  },[api,requestScope,store.id,review.currency]);
  const currentAvailability=availability?.scope===requestScope?availability:null;
- const cashRequired=payableTotal!==null&&payableTotal>0&&currentAvailability&&'cash' in currentAvailability&&currentAvailability.cash;
- const eligibilityBlocked=!!eligibilityScope&&(!currentAvailability||'failed' in currentAvailability||
+ const agreementGap=!!currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='agreement_gap';
+ const cashRequired=payableTotal!==null&&payableTotal>0&&!!currentAvailability&&'state' in currentAvailability&&currentAvailability.state==='cash';
+ const eligibilityBlocked=signedIn&&review.valid&&(!eligibilityScope||!currentAvailability||'failed' in currentAvailability||agreementGap||
   (cashRequired&&(!selectionScope||cashSelection!==selectionScope)));
 
  useEffect(()=>{
@@ -259,7 +270,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
     'failed' in currentAvailability?<Stack gap="xs">
      <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>
-     <Button compact variant="secondary" disabled={busy} onPress={()=>{setAvailability(null);setAttempt(n=>n+1)}}>إعادة التحقق</Button>
+     <Button compact variant="secondary" disabled={busy} onPress={recheckAvailability}>إعادة التحقق</Button>
+    </Stack>:agreementGap?<Stack gap="xs" testID="checkout-agreement-gap">
+     <Body role="alert" color="warning">ترتيب الدفع لهذا المتجر غير متاح حاليًا بهذه العملة. احتفظنا بسلتك وعنوانك.</Body>
+     <Button compact variant="secondary" disabled={busy} onPress={recheckAvailability}>إعادة التحقق</Button>
     </Stack>:cashRequired?<Stack gap="sm" testID="checkout-payment-choice">
      <Body emphasis="strong">طريقة الدفع</Body>
      {selectionScope?<><Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}

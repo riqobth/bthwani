@@ -282,11 +282,19 @@ async function verify(){
   const review=await open('operator',operator,'/#/fleet',page=>page.on('response',response=>{
    if(response.status()>=400) reviewFailures.push([response.status(),new URL(response.url()).pathname]);
   }));
+  const registry=review.getByTestId('operator-vehicle-registry');
+  await registry.getByText('لا تملك صلاحية مراجعة هويات المركبات.',{exact:true}).waitFor();
+  assert.equal(await registry.getByRole('button',{name:'مراجعة الهوية',exact:true}).count(),0,
+   'A scoped registry denial must hide its actions');
+  const assignment=review.getByTestId('operator-vehicle-assignment');
+  await assignment.getByText('غير مصرح/غير محمّل',{exact:true}).waitFor();
+  assert.equal(await assignment.getByRole('button',{name:'تفعيل بوابة التعيين',exact:true}).count(),0,
+   'A scoped assignment denial must hide its actions');
   const vehicle=review.getByRole('row').filter({has:review.getByText(/FLEET77/)});
   try {
    await vehicle.getByRole('button',{name:'رفض',exact:true}).click({timeout:15000});
   } catch (error) {
-   console.error('Fleet review diagnostics',reviewFailures,await review.evaluate(()=>document.body.innerText.slice(0,12000)));
+   console.error('Fleet review diagnostics',reviewFailures,await review.evaluate(()=>document.body.textContent.slice(0,12000)));
    throw error;
   }
   const dialog=review.getByRole('dialog');

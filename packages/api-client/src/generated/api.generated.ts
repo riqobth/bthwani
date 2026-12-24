@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/checkout-payment-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreCheckoutPaymentReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/basket-budget-preview": {
         parameters: {
             query?: never;
@@ -525,6 +541,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{id}/payment-attempts/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerOrderPaymentAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{id}/pay": {
         parameters: {
             query?: never;
@@ -904,6 +936,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListMerchantAgreementVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/agreement-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMerchantStoreAgreementReadiness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6064,6 +6112,13 @@ export interface components {
             currency: string;
             cashAvailable: boolean;
         };
+        StoreCheckoutPaymentReadiness: {
+            /** Format: int64 */
+            storeId: number;
+            currency: string;
+            /** @enum {string} */
+            state: "wallet" | "cash" | "agreement_gap";
+        };
         BudgetPreviewLine: {
             /** Format: int64 */
             itemId: number;
@@ -6451,9 +6506,38 @@ export interface components {
             /** Format: int64 */
             amountMinor: number;
         };
+        OrderPaymentTerms: {
+            /** @description Canonical positive signed 64-bit order revision */
+            revision: string;
+            /** Format: int64 */
+            totalMinor: number;
+            currency: string;
+        };
+        OrderPaymentAttempt: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            state: "absent" | "held" | "released" | "settled";
+            terms: {
+                /** @description Canonical positive signed 64-bit order revision */
+                revision: string;
+                /** Format: int64 */
+                totalMinor: number;
+                currency: string;
+            } | null;
+            /** Format: int64 */
+            holdEntryId: number | null;
+            /** Format: int64 */
+            releaseEntryId: number | null;
+            /** Format: int64 */
+            settlementEntryId: number | null;
+        };
         OrderPayInput: {
             /** Format: uuid */
             requestId: string;
+            terms?: components["schemas"]["OrderPaymentTerms"];
         };
         OrderSettleInput: {
             /** Format: int32 */
@@ -6641,6 +6725,11 @@ export interface components {
             consented: boolean;
             reviewed: boolean;
             scheduled: boolean;
+        };
+        MerchantStoreAgreementReadiness: {
+            /** Format: int64 */
+            storeId: number;
+            gapCurrencies: string[];
         };
         AgreementConsentReceipt: {
             /** Format: uuid */
@@ -10644,6 +10733,55 @@ export interface operations {
             };
         };
     };
+    GetStoreCheckoutPaymentReadiness: {
+        parameters: {
+            query: {
+                currency: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current public checkout payment choice or agreement gap */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCheckoutPaymentReadiness"];
+                };
+            };
+            /** @description Invalid store or currency */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store or current checkout terms unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PreviewStoreBasketBudget: {
         parameters: {
             query?: never;
@@ -13037,6 +13175,80 @@ export interface operations {
             };
         };
     };
+    GetCustomerOrderPaymentAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original Customer payment attempt, or explicit absence */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentAttempt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order is unknown or not owned by the Customer */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payment evidence is unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     PayCustomerOrder: {
         parameters: {
             query?: never;
@@ -14742,6 +14954,79 @@ export interface operations {
             };
             /** @description Authenticated identity has no local mapping or invalid browser origin */
             403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetMerchantStoreAgreementReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current scoped agreement gaps for the owned Store */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantStoreAgreementReadiness"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store is unpublished, missing, or unavailable to this owner */
+            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

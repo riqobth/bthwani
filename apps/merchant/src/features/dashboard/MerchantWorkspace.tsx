@@ -1,3 +1,4 @@
+import {StoreAgreementReadiness} from '../agreements/StoreAgreementReadiness';
 import {useStoreOrderSummary} from './useStoreOrderSummary';
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {MerchantAccountModals} from './MerchantAccountModals';
@@ -141,6 +142,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
  const [walletState,setWalletState]=useState<'ready'|'unavailable'>('unavailable');
  const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
+ const agreementReads=useRef(0);
+ const clearAgreementAccess=useCallback(()=>{agreementReads.current++;setAgreements(null)},[]);
  const [notice,setNotice]=useState('');
 
  const [draftName,setDraftName]=useState('');
@@ -244,7 +247,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  });
  const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
- function clearSelection(preserveSection=false){setCatalogStockRequest(null);if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setAvailabilityVerified(true);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
+ function clearSelection(preserveSection=false){setCatalogStockRequest(null);if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setAvailabilityVerified(true);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);setWalletScope(undefined);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -283,7 +286,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;autoSelected.current=null;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;autoSelected.current=null;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('');
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number,preserveSection=false){
@@ -335,20 +338,28 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function loadAgreements(){
   if(!client||!session||!selected||busy||logoutPending)return;
+  const read=++agreementReads.current;
   setBusy(true);setError('');setAgreements(null);
-  try{setAgreements({storeId:selected.id,versions:await client.merchantAgreementVersions(session,selected.id)})}
-  catch(e){setError(explain(e))}
+  try{
+   const versions=await client.merchantAgreementVersions(session,selected.id);
+   if(read===agreementReads.current)setAgreements({storeId:selected.id,versions});
+  }
+  catch(e){if(read===agreementReads.current)setError(explain(e))}
   finally{setBusy(false)}
  }
  async function consentAgreement(versionId:string){
   if(!client||!session||!selected||busy||logoutPending)return;
+  const read=++agreementReads.current;
   setBusy(true);setError('');setNotice('');setAgreements(null);
   try{
    await client.consentMerchantAgreementVersion(session,selected.id,versionId);
+   if(read!==agreementReads.current)return;
    const rows=await client.merchantAgreementVersions(session,selected.id);
+   if(read!==agreementReads.current)return;
    if(!rows.some(v=>v.versionId===versionId&&v.consented))throw new ServiceError(503);
    setAgreements({storeId:selected.id,versions:rows});setNotice('تم تسجيل الموافقة التجريبية؛ تحقق من حالة المراجعة والتفعيل المعروضة.');
   }catch(e){
+   if(read!==agreementReads.current)return;
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
    else if(e instanceof ServiceError&&e.status===409)setError('النسخة منتهية أو الموافقة متعارضة. حدّث الاتفاقيات.');
    else setError('لم يتم تأكيد نتيجة الموافقة. حدّث الاتفاقيات للتحقق قبل إعادة المحاولة.');
@@ -632,6 +643,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>{walletScope.view==='wallet'?'إغلاق تغيير المحفظة':'إغلاق السحب'}</Button>
         {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
+        {section==='overview'&&client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
+         client={client} session={session} storeId={selected.id} active onDenied={clearAgreementAccess}
+         onOpen={()=>{setSection('finance');void loadAgreements()}}/>:null}
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
          onOpenCatalog={openCatalog} onCatalogDenied={clearCatalogAccess}
          onSettings={async next=>{
@@ -679,6 +693,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} storeName={selected.name} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
+         {client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
+          client={client} session={session} storeId={selected.id} active={section==='finance'} onDenied={clearAgreementAccess}/>:null}
          <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}
           versions={agreements?.storeId===selected.id?agreements.versions:null} onLoad={loadAgreements} onConsent={consentAgreement}/>
         </SectionContent>

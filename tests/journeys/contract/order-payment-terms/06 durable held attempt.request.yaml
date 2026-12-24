@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/orders/{{orderId}}/payment-attempts/{{requestId}}"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+      pm.test("response evidence", () => { const r=pm.response.json(); pm.expect(r.state).to.eql("held"); pm.expect(String(r.holdEntryId)).to.eql(pm.variables.get("holdId")); pm.expect(r.terms).to.eql({revision:"1",totalMinor:250,currency:"YER"}); });
+    language: text/javascript
+order: 6000

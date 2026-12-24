@@ -6,6 +6,7 @@ import uuid
 import json
 import os
 from postman_evidence import run_collection
+from order_payment import pay_order
 
 
 def qualify_captain_earnings(url, origins, merchant, customer, operator, store, zone, item,
@@ -38,7 +39,7 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
     check('Customer wallet funded', credit_fixture(
         {'requestId': uid(), 'personId': 2, 'amountMinor': 500, 'currency': 'YER'}, token(operator[1]))[0] == 200)
 
-    def create_delivery(store_id, item_id, cash=False, claim=True):
+    def create_delivery(store_id, item_id, cash=False, claim=True, legacy=False):
         body = {'requestId': uid(), 'storeId': store_id, 'handoverMethod': 'delivery',
                 'deliverySource': 'bthwani', 'deliveryDestination': {
                     'serviceAreaId': zone['id'], 'address': 'شارع الاختبار', 'recipientName': 'اختبار'},
@@ -50,7 +51,15 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
         check(f'delivery order created ({status})', status == 200)
         oid = order['id']
         if not cash:
-            check('wallet order funded', call(url, f'/orders/{oid}/pay', 'POST', {'requestId': uid()}, token(customer[1]))[0] == 200)
+            if legacy:
+                # The pre-cutover schema has the historical three-argument writer.
+                # The current HTTP handler requires the later payment-fence migration.
+                subject = str(uuid.UUID(customer[0]))
+                entry = sql(f"SELECT finance.hold_order_payment('{subject}'::uuid,{int(oid)},'{uid()}'::uuid)")
+                check('legacy wallet order funded before migration', int(entry) > 0 and
+                      get(f'/orders/{oid}', customer[1])[1]['paymentStatus'] == 'held')
+            else:
+                check('wallet order funded', pay_order(call, url, oid, uid(), token(customer[1]))[0] == 200)
         def merchant_step(action, revision):
             return call(url, f'/stores/{store_id}/orders/{oid}/transition', 'POST',
                         {'action': action, 'revision': str(revision)}, token(merchant[1]))[0]
@@ -66,7 +75,7 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
 
     legacy_order = None
     if upgrade:
-        legacy_order, legacy_step, legacy_delivery = create_delivery(store, item['id'])
+        legacy_order, legacy_step, legacy_delivery = create_delivery(store, item['id'], legacy=True)
         check('pre-cutover delivery completes under the earlier schema',
               legacy_step('authorize', 5) == legacy_delivery(captain, 'pickup', 6) == 200)
         proof = get('/orders/deliveries', captain[1])[1][0]['handoffCode']

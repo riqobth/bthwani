@@ -11,6 +11,7 @@ import {
   type VehicleServicePolicyService,
   type productClient,
 } from "@bthwani/api-client";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 
 const serviceLabels: Record<VehicleServicePolicyService, string> = {
   store: "توصيل المتاجر",
@@ -44,6 +45,9 @@ type Props = {
 export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const [activation, setActivation] = useState<VehicleAssignmentActivation | null>(null);
   const [docs, setDocs] = useState<AssignmentDocument[]>([]);
+  const [canReviewDocs, setCanReviewDocs] = useState(false);
+  const [safetyAccess, setSafetyAccess] = useState(false);
+  const [holdVehicleId, setHoldVehicleId] = useState<number | null>(null);
   const [policies, setPolicies] = useState<Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>>>({});
   const [vehicleIdInput, setVehicleIdInput] = useState("");
   const [holds, setHolds] = useState<RegisteredVehicleHold[]>([]);
@@ -69,79 +73,66 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const handleAuthError = useCallback((err: unknown): boolean => {
-    if (err instanceof ServiceError) {
-      if (err.status === 401) { onUnauthorized(); return true; }
-      if (err.status === 403) { onForbidden(); return true; }
+  const { capture, handle: handleScopedError } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
+  type Area = "activation" | "documents" | "safety" | VehicleServicePolicyService;
+  const clearSafety = useCallback(() => {
+    setSafetyAccess(false); setHoldVehicleId(null); setHolds([]);
+    setHoldReason(""); setHoldConditions(""); setReleaseNote("");
+    setLegacyHoldId(""); setLegacyVehicleId(""); setLegacyNote("");
+  }, []);
+  const clearAccess = useCallback(() => {
+    setActivation(null); setDocs([]); setCanReviewDocs(false); setPolicies({});
+    clearSafety();
+  }, [clearSafety]);
+  const handleAuthError = useCallback((err: unknown, area: Area): boolean => {
+    if (!(err instanceof ServiceError) || ![401, 403].includes(err.status)) return false;
+    if (err.status === 401) clearAccess();
+    else if (area === "activation") setActivation(null);
+    else if (area === "documents") { setDocs([]); setCanReviewDocs(false); }
+    else if (area === "safety") clearSafety();
+    else setPolicies(prev => { const next = { ...prev }; delete next[area]; return next; });
+    if (err.status === 403) {
+      setNotice(null);
+      setError("لا تملك صلاحية هذا الإجراء أو تغيّرت صلاحيتك. يمكنك تحديث البيانات.");
     }
-    return false;
-  }, [onUnauthorized, onForbidden]);
+    return handleScopedError(err);
+  }, [clearAccess, clearSafety, handleScopedError]);
 
   const load = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const [actRes, docsRes, storeP, rideP, parcelP] = await Promise.allSettled([
-        client.vehicleAssignmentActivation(session),
-        client.operatorAssignmentDocuments(session),
-        client.operatorVehicleServicePolicy(session, "store"),
-        client.operatorVehicleServicePolicy(session, "ride"),
-        client.operatorVehicleServicePolicy(session, "parcel"),
-      ]);
-      if (actRes.status === "rejected") {
-        if (handleAuthError(actRes.reason)) {
-          setActivation(null);
-          setDocs([]);
-          setPolicies({});
-          setHolds([]);
-          return;
-        }
-        setActivation(null);
-      } else {
-        setActivation(actRes.value);
+    const current = capture();
+    clearAccess(); setBusy(true); setError(null);
+    const results = await Promise.allSettled([
+      client.vehicleAssignmentActivation(session),
+      client.operatorAssignmentDocuments(session),
+      client.operatorVehicleServicePolicy(session, "store"),
+      client.operatorVehicleServicePolicy(session, "ride"),
+      client.operatorVehicleServicePolicy(session, "parcel"),
+    ] as const);
+    if (!current()) return;
+    const [actRes, docsRes, storeP, rideP, parcelP] = results;
+    if (actRes.status === "fulfilled") setActivation(actRes.value);
+    if (docsRes.status === "fulfilled") { setDocs(docsRes.value.items); setCanReviewDocs(true); }
+    const nextPolicies: Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>> = {};
+    if (storeP.status === "fulfilled") nextPolicies.store = storeP.value;
+    if (rideP.status === "fulfilled") nextPolicies.ride = rideP.value;
+    if (parcelP.status === "fulfilled") nextPolicies.parcel = parcelP.value;
+    setPolicies(nextPolicies);
+    const areas: Area[] = ["activation", "documents", "store", "ride", "parcel"];
+    results.forEach((result, i) => {
+      if (result.status === "rejected" && !handleAuthError(result.reason, areas[i]!)) {
+        setError("تعذر تحميل بعض بيانات تعيين المركبات. حدّث البيانات للمحاولة مجددًا.");
       }
-      if (docsRes.status === "rejected") {
-        if (handleAuthError(docsRes.reason)) {
-          setActivation(null);
-          setDocs([]);
-          setPolicies({});
-          setHolds([]);
-          return;
-        }
-        setDocs([]);
-      } else {
-        setDocs(docsRes.value.items);
-      }
-      const nextPolicies: Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>> = {};
-      if (storeP.status === "fulfilled") nextPolicies.store = storeP.value;
-      if (rideP.status === "fulfilled") nextPolicies.ride = rideP.value;
-      if (parcelP.status === "fulfilled") nextPolicies.parcel = parcelP.value;
-      setPolicies(nextPolicies);
-      const authFailed = [storeP, rideP, parcelP].find(
-        (res) => res.status === "rejected" && handleAuthError(res.reason),
-      );
-      if (authFailed) {
-        setActivation(null);
-        setDocs([]);
-        setPolicies({});
-        setHolds([]);
-        return;
-      }
-      if (actRes.status === "rejected" && docsRes.status === "rejected" && Object.keys(nextPolicies).length === 0) {
-        setError("تعذر تحميل حالة تعيين المركبات.");
-      }
-    } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر تحميل حالة تعيين المركبات.");
-    } finally {
-      setBusy(false);
-    }
-  }, [client, session, handleAuthError]);
+    });
+    setBusy(false);
+  }, [client, session, capture, clearAccess, handleAuthError]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function reviewDoc(doc: AssignmentDocument, decision: "verified" | "rejected") {
+    const current = capture();
+    if (!canReviewDocs) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -152,34 +143,42 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         decision,
         note: decision === "verified" ? "تم التحقق" : "مرفوض ويحتاج تحديث",
       });
+      if (!current()) return;
       setNotice("تم تحديث قرار مراجعة المستند.");
       await load();
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر تحديث مراجعة المستند.");
+      if (!current()) return;
+      if (!handleAuthError(err, "documents")) setError("تعذر تحديث مراجعة المستند.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function lookupHolds() {
+    const current = capture();
     const id = Number(vehicleIdInput);
     if (!Number.isSafeInteger(id) || id < 1) {
       setError("أدخل معرّف مركبة صالح.");
       return;
     }
+    setHolds([]); setHoldVehicleId(null);
     setBusy(true);
     setError(null);
     try {
       const page = await client.operatorRegisteredVehicleHolds(session, id);
-      setHolds(page.items);
+      if (!current()) return;
+      setHolds(page.items); setHoldVehicleId(id); setSafetyAccess(true);
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر تحميل إيقافات المركبة.");
+      if (!current()) return;
+      if (!handleAuthError(err, "safety")) setError("تعذر تحميل إيقافات المركبة.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function placeHold() {
+    const current = capture();
+    if (!safetyAccess || holdVehicleId !== Number(vehicleIdInput)) return;
     const vehicleId = Number(vehicleIdInput);
     const identityRevision = Number(holdIdentityRev);
     if (!Number.isSafeInteger(vehicleId) || vehicleId < 1 || !Number.isSafeInteger(identityRevision) || identityRevision < 1) {
@@ -201,18 +200,22 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         reason: holdReason.trim(),
         returnConditions: holdConditions.trim(),
       });
+      if (!current()) return;
       setHoldReason("");
       setHoldConditions("");
       setNotice("تم وضع إيقاف سلامة على المركبة.");
       await lookupHolds();
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر وضع إيقاف السلامة على المركبة.");
+      if (!current()) return;
+      if (!handleAuthError(err, "safety")) setError("تعذر وضع إيقاف السلامة على المركبة.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function releaseHold(hold: RegisteredVehicleHold) {
+    const current = capture();
+    if (!safetyAccess || holdVehicleId !== hold.vehicleId) return;
     if (!releaseNote.trim()) {
       setError("أدخل ملاحظة الإفراج قبل فك الإيقاف.");
       return;
@@ -226,17 +229,21 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         revision: hold.revision,
         note: releaseNote.trim(),
       });
+      if (!current()) return;
       setReleaseNote("");
       setNotice("تم الإفراج عن إيقاف السلامة.");
       await lookupHolds();
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر الإفراج عن إيقاف السلامة.");
+      if (!current()) return;
+      if (!handleAuthError(err, "safety")) setError("تعذر الإفراج عن إيقاف السلامة.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function reconcileLegacy() {
+    const current = capture();
+    if (!safetyAccess) return;
     const holdId = Number(legacyHoldId);
     const vehicleId = Number(legacyVehicleId);
     const identityRevision = Number(legacyIdentityRev);
@@ -255,19 +262,23 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         identityRevision,
         note: legacyNote.trim(),
       });
+      if (!current()) return;
       setLegacyHoldId("");
       setLegacyVehicleId("");
       setLegacyNote("");
       setNotice("تم ربط مصالحة الإيقاف القديم بالمركبة.");
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر مصالحة الإيقاف القديم.");
+      if (!current()) return;
+      if (!handleAuthError(err, "safety")) setError("تعذر مصالحة الإيقاف القديم.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function publishPolicy() {
-    const current = policies[policyService]?.version ?? 0;
+    const current = capture();
+    if (!selectedPolicyService) return;
+    const version = policies[selectedPolicyService]!.version;
     if (!policyTimeZone.trim()) {
       setError("أدخل المنطقة الزمنية للسياسة.");
       return;
@@ -276,26 +287,29 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     setError(null);
     setNotice(null);
     try {
-      const next = await client.publishVehicleServicePolicy(session, policyService, {
+      const next = await client.publishVehicleServicePolicy(session, selectedPolicyService, {
         requestId: newRequestId(),
-        version: current,
+        version,
         policy: {
           vehicleTypes: policyTypes,
           documents: [],
           timeZone: policyTimeZone.trim(),
-          ...(policyService === "ride" ? { rideClasses: { economy: policyTypes } } : {}),
+          ...(selectedPolicyService === "ride" ? { rideClasses: { economy: policyTypes } } : {}),
         },
       });
-      setPolicies((prev) => ({ ...prev, [policyService]: next }));
-      setNotice(`تم نشر سياسة ${serviceLabels[policyService]} بإصدار v${next.version}.`);
+      if (!current()) return;
+      setPolicies((prev) => ({ ...prev, [selectedPolicyService]: next }));
+      setNotice(`تم نشر سياسة ${serviceLabels[selectedPolicyService]} بإصدار v${next.version}.`);
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر نشر سياسة الخدمة. تحقق من الصلاحية والإصدار.");
+      if (!current()) return;
+      if (!handleAuthError(err, selectedPolicyService)) setError("تعذر نشر سياسة الخدمة. تحقق من الصلاحية والإصدار.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
   async function activate() {
+    const current = capture();
     if (!activation || activation.active) return;
     setBusy(true);
     setError(null);
@@ -305,15 +319,20 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
         requestId: newRequestId(),
         revision: activation.revision,
       });
+      if (!current()) return;
       setActivation(next);
       setNotice("تم تفعيل بوابة تعيين المركبات.");
     } catch (err) {
-      if (!handleAuthError(err)) setError("تعذر التفعيل. تأكد من نشر جميع سياسات الخدمات الثلاث ومن توفر الصلاحية.");
+      if (!current()) return;
+      if (!handleAuthError(err, "activation")) setError("تعذر التفعيل. تأكد من نشر جميع سياسات الخدمات الثلاث ومن توفر الصلاحية.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
+  const availablePolicies = (["store", "ride", "parcel"] as VehicleServicePolicyService[]).filter(svc => !!policies[svc]);
+  const selectedPolicyService = availablePolicies.includes(policyService) ? policyService : availablePolicies[0];
+  const currentHoldVehicle = Number(vehicleIdInput);
   const columns: ColumnsType<AssignmentDocument> = [
     { title: "المعرّف", dataIndex: "id", key: "id", width: 80 },
     { title: "الكابتن", dataIndex: "captainPersonId", key: "captainPersonId", width: 90 },
@@ -351,22 +370,22 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
             <Button type="primary" disabled={busy} onClick={() => void activate()}>تفعيل البوابة</Button>
           ) : null}
         </Space>
-        <Space wrap>
-          {(["store", "ride", "parcel"] as VehicleServicePolicyService[]).map((svc) => (
+        {availablePolicies.length ? <Space wrap>
+          {availablePolicies.map((svc) => (
             <Tag key={svc} color={policies[svc]?.version ? "success" : "default"}>
               {serviceLabels[svc]}: {policies[svc]?.version ? `v${policies[svc]?.version}` : "غير منشورة"}
             </Tag>
           ))}
-        </Space>
+        </Space> : null}
 
-        <Card type="inner" size="small" title="نشر سياسة خدمة (إصدار ثابت)">
+        {selectedPolicyService ? <Card type="inner" size="small" title="نشر سياسة خدمة (إصدار ثابت)">
           <Space direction="vertical" style={{ width: "100%" }}>
             <Space wrap>
               <Select
-                value={policyService}
+                value={selectedPolicyService}
                 onChange={(v) => setPolicyService(v)}
                 style={{ width: 160 }}
-                options={(["store", "ride", "parcel"] as VehicleServicePolicyService[]).map((s) => ({
+                options={availablePolicies.map((s) => ({
                   value: s,
                   label: serviceLabels[s],
                 }))}
@@ -385,9 +404,9 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
               onChange={(vals) => setPolicyTypes(vals as VehicleTypeValue[])}
             />
           </Space>
-        </Card>
+        </Card> : null}
 
-        <Table rowKey="id" size="small" loading={busy} dataSource={docs} columns={columns} pagination={false} />
+        {canReviewDocs ? <Table rowKey="id" size="small" loading={busy} dataSource={docs} columns={columns} pagination={false} /> : null}
 
         <Card type="inner" size="small" title="إيقافات سلامة المركبة المسجلة">
           <Space direction="vertical" style={{ width: "100%" }}>
@@ -395,18 +414,19 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
               <Input
                 placeholder="معرّف المركبة"
                 value={vehicleIdInput}
-                onChange={(e) => setVehicleIdInput(e.target.value)}
+                disabled={busy}
+                onChange={(e) => { setVehicleIdInput(e.target.value); setHoldVehicleId(null); setHolds([]); }}
                 style={{ width: 160 }}
               />
+              <Button disabled={busy} onClick={() => void lookupHolds()}>عرض الإيقافات</Button>
+            </Space>
+            {safetyAccess && holdVehicleId === currentHoldVehicle ? <Space wrap>
               <Input
                 placeholder="إصدار الهوية"
                 value={holdIdentityRev}
                 onChange={(e) => setHoldIdentityRev(e.target.value)}
                 style={{ width: 120 }}
               />
-              <Button disabled={busy} onClick={() => void lookupHolds()}>عرض الإيقافات</Button>
-            </Space>
-            <Space wrap>
               <Input
                 placeholder="سبب الإيقاف"
                 value={holdReason}
@@ -420,13 +440,13 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
                 style={{ width: 220 }}
               />
               <Button danger disabled={busy} onClick={() => void placeHold()}>وضع إيقاف</Button>
-            </Space>
-            <Input
+            </Space> : null}
+            {safetyAccess && holds.some(h => h.active) ? <Input
               placeholder="ملاحظة الإفراج (تُستخدم عند فك إيقاف نشط)"
               value={releaseNote}
               onChange={(e) => setReleaseNote(e.target.value)}
               style={{ maxWidth: 460 }}
-            />
+            /> : null}
             {holds.map((h) => (
               <Alert
                 key={h.id}
@@ -441,7 +461,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
           </Space>
         </Card>
 
-        <Card type="inner" size="small" title="مصالحة إيقاف قديم بمركبة مسجلة">
+        {safetyAccess ? <Card type="inner" size="small" title="مصالحة إيقاف قديم بمركبة مسجلة">
           <Space wrap>
             <Input placeholder="معرّف الإيقاف القديم" value={legacyHoldId} onChange={(e) => setLegacyHoldId(e.target.value)} style={{ width: 160 }} />
             <Input placeholder="معرّف المركبة" value={legacyVehicleId} onChange={(e) => setLegacyVehicleId(e.target.value)} style={{ width: 140 }} />
@@ -449,7 +469,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
             <Input placeholder="ملاحظة المصالحة" value={legacyNote} onChange={(e) => setLegacyNote(e.target.value)} style={{ width: 220 }} />
             <Button disabled={busy} onClick={() => void reconcileLegacy()}>ربط المصالحة</Button>
           </Space>
-        </Card>
+        </Card> : null}
       </Space>
     </Card>
     </div>

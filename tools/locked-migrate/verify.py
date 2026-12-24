@@ -11,6 +11,7 @@ import tempfile
 import time
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
+from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
@@ -2381,6 +2382,8 @@ try:
             ("merchant_coupon_full_refund.sql", "Full coupon refunds preserve captured net, settlement, scope and replay"),
             ("catalogue_import_fixed_packs.sql", "Catalogue imports preserve explicit fixed packs, replay and order snapshots"),
             ("return_coupon_evidence.sql", "Coupon return attestations bind captured terms and reject unsupported partial refunds"),
+            ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
+            ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
             ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
@@ -2434,6 +2437,7 @@ try:
         if coupon_setup.returncode: print("Coupon refund concurrency fixture:",coupon_setup.stderr[-2500:],flush=True)
         check("Coupon refund concurrency fixture committed in disposable database",coupon_setup.returncode==0)
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

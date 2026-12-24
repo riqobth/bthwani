@@ -8,6 +8,26 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_store_agreement_gap_selects_its_owners(self):
+        for path in (
+            "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+            "backend/database/tests/store_agreement_gap_readiness.sql",
+            "backend/internal/modules/finance/store_payment_readiness.go",
+            "apps/merchant/src/features/agreements/StoreAgreementReadiness.tsx",
+            "packages/api-client/src/validation/payment-readiness.ts",
+            "tests/journeys/store-agreement-gap/browser.cjs",
+            "tests/journeys/contract/store-agreement-gap/01 public checkout decision.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("store-agreement-gap", select([path]))
+        for section in ("/public/stores/{id}/checkout-payment-readiness",
+                        "/stores/{id}/agreement-readiness", "StoreCheckoutPaymentReadiness",
+                        "MerchantStoreAgreementReadiness"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                                 ("store-agreement-gap",))
+
     def test_coupon_refund_selects_its_own_journey(self):
         for path in (
             "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
@@ -59,9 +79,29 @@ class RuntimeJourneysTest(unittest.TestCase):
             "apps/customer/src/features/orders/useOrderActions.ts",
             "tests/journeys/delivery/customer-order-action-recovery-browser.cjs",
             "tests/journeys/delivery/customer_order_action_recovery.py",
+            "backend/internal/modules/finance/order_payments.go",
+            "backend/database/migrations/00285_order_payment_terms_fence.sql",
+            "backend/database/tests/order_payment_terms_fence.sql",
+            "tools/locked-migrate/order_payment_terms_concurrency.py",
+            "tests/journeys/contract/order-payment-terms/04 reviewed payment.request.yaml",
         ):
             with self.subTest(path=path):
                 self.assertIn("customer-order-action-recovery", select([path]))
+
+    def test_payment_contract_and_scoped_fleet_select_affected_journeys(self):
+        for section in ("/orders/{id}/pay", "/orders/{id}/payment-attempts/{requestId}",
+                        "OrderPayInput", "OrderPaymentTerms", "OrderPaymentAttempt"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                                 ("customer-order-action-recovery",))
+        for path in ("apps/operator/src/features/fleet/fleet-scoped-access.ts",
+                     "apps/operator/src/features/fleet/useFleetScopedAccess.ts"):
+            with self.subTest(path=path):
+                self.assertIn("vehicle-registry", select([path]))
+                self.assertIn("vehicle-assignment", select([path]))
+                self.assertIn("commerce-admin-foundations", select([path]))
+        self.assertIn("vehicle-assignment", select(["tests/journeys/vehicle-assignment/browser.cjs"]))
 
     def test_enterprise_services_selects_its_own_journey(self):
         for path in (
@@ -485,7 +525,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "commission-policy", "coupon-inspected-refund"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "store-agreement-gap"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",

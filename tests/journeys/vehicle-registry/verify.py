@@ -34,18 +34,29 @@ def verify(h, op, ungranted, cap_a, cap_b, customer):
     h.check("empty Captain selection has no authority",
             call(cpath, cap_a) == (200, {"items": [], "more": False, "selection": {"vehicleId": None, "revision": 0}}))
 
+    # The registry and assignment grants belong to independent authorities.
+    operator_id = int(h.sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{op.subject}'"))
+    h.sql(f"INSERT INTO fulfillment.vehicle_assignment_operators(person_id) VALUES ({operator_id})")
+    h.check("independent assignment grant resolves for the registry Operator",
+            h.sql(f"SELECT fulfillment.vehicle_assignment_actor('{op.subject}', 'operator')") == str(operator_id))
+    activation_status, _ = call("/operator/fleet/vehicle-assignment/activation", op)
+    h.check(f"independent assignment read is authorized ({activation_status})", activation_status == 200)
     if os.environ.get("BTHWANI_BROWSER") == "1":
         h.stage = "vehicle registry browser"
-        result = subprocess.run(
-            [os.environ.get("BTHWANI_NODE", "node"), str(ROOT / "tests/journeys/vehicle-registry/browser.cjs")],
-            input=json.dumps([h.url, [cap_a.email, cap_a.password], [op.email, op.password]]),
-            text=True, timeout=150, capture_output=True, check=False,
-            env={**os.environ, "BTHWANI_WORKTREE": str(pathlib.Path(os.environ.get("BTHWANI_WORKTREE", ROOT)).resolve())},
-        )
+        sys.path.insert(0, str(ROOT / "tests/journeys/vehicle-registry"))
+        from fixture_control import registry_controls
+        with registry_controls(h, operator_id) as control:
+            result = subprocess.run(
+                [os.environ.get("BTHWANI_NODE", "node"), str(ROOT / "tests/journeys/vehicle-registry/browser.cjs")],
+                input=json.dumps([h.url, [cap_a.email, cap_a.password], [op.email, op.password], control]),
+                text=True, timeout=210, capture_output=True, check=False,
+                env={**os.environ, "BTHWANI_WORKTREE": str(pathlib.Path(os.environ.get("BTHWANI_WORKTREE", ROOT)).resolve())},
+            )
         if result.returncode:
             raise RuntimeError(redact_diagnostic(result.stderr[-3000:]))
         receipts = [line for line in result.stdout.splitlines() if line.startswith("{")]
-        h.check("browser registration, review, preference and exact replay", bool(receipts))
+        h.check("browser registration, review, preference, exact replay and scoped authorization recovery",
+                bool(receipts) and json.loads(receipts[-1]).get("accessRecoveryVerified") is True)
         first_id = json.loads(receipts[-1])["vehicleId"]
     else:
         status, vehicle = call(cpath, cap_a, "POST", details("REGISTRY-1"))

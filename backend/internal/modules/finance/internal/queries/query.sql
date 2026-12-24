@@ -7,9 +7,18 @@ SELECT finance.reconcile_synthetic_topup(sqlc.arg(operator_subject)::uuid,sqlc.a
 SELECT finance.customer_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
  sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
 
--- name: HoldOrderPayment :one
-SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+-- name: HoldOrderPaymentFenced :one
+SELECT finance.hold_order_payment_fenced(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(expected_revision)::bigint, sqlc.arg(expected_amount)::bigint,
+ sqlc.arg(expected_currency)::text)::bigint AS entry_id;
+
+-- name: ReadActiveOrderPayment :one
+SELECT finance.read_active_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(request_key)::uuid)::bigint AS entry_id;
+
+-- name: ReadOrderPaymentAttempt :one
+SELECT finance.read_order_payment_attempt(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS receipt;
 
 -- name: ReleaseOrderHold :one
 SELECT finance.release_order_hold(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
@@ -308,3 +317,9 @@ SELECT finance.customer_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,
 -- name: MerchantPartialInspectedWalletRefund :one
 SELECT finance.merchant_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: CustomerCheckoutPaymentReadiness :one
+SELECT coalesce(finance.customer_checkout_payment_readiness(sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text),'unavailable')::text AS state;
+
+-- name: MerchantStorePaymentReadiness :one
+SELECT finance.merchant_store_payment_readiness(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS readiness;

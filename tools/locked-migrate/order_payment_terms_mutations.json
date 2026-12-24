@@ -1,0 +1,74 @@
+[
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "o.revision<>expected_revision",
+    "replace": "false",
+    "why": "Accept a changed order revision before a debit"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "o.total_minor<>expected_amount",
+    "replace": "false",
+    "why": "Accept an altered order amount before a debit"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "o.currency<>expected_currency",
+    "replace": "false",
+    "why": "Accept an altered currency before a debit"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "a.order_revision<>expected_revision",
+    "replace": "false",
+    "why": "Replay a request with changed revision"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "a.amount_minor<>expected_amount OR a.currency<>expected_currency",
+    "replace": "false",
+    "why": "Replay a request with changed amount or currency"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "OR EXISTS (SELECT FROM finance.journal_entries WHERE idempotency_key IN\n      ('order_hold:'||o.id::text,'order_release:'||o.id::text,'order_settle:'||o.id::text))",
+    "replace": "OR false",
+    "why": "Bind a new request to an existing legacy hold"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)\n    VALUES (request_key,o.id,o.customer_person_id,expected_revision,expected_amount,expected_currency,entry_id);",
+    "replace": "NULL;",
+    "why": "Commit a debit without its request evidence"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "REVOKE ALL ON FUNCTION finance.hold_order_payment(uuid,bigint,uuid) FROM PUBLIC,scope_runtime;",
+    "replace": "GRANT EXECUTE ON FUNCTION finance.hold_order_payment(uuid,bigint,uuid) TO scope_runtime;",
+    "why": "Expose the unfenced writer to the runtime role"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "ON l.person_id=x0.customer_person_id AND l.provider_subject=subject WHERE",
+    "replace": "ON l.person_id=x0.customer_person_id WHERE",
+    "why": "Expose another Customer payment attempt"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "request_id=request_key AND order_id<>o.id",
+    "replace": "false",
+    "why": "Allow a legacy request ID already bound to another order"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "OR EXISTS (\n        SELECT FROM finance.journal_entries WHERE idempotency_key IN ('order_release:'||o.id::text,'order_settle:'||o.id::text))",
+    "replace": "OR false",
+    "why": "Replay a settled hold as active"
+  },
+  {
+    "file": "backend/database/migrations/00285_order_payment_terms_fence.sql",
+    "find": "OR EXISTS (SELECT FROM finance.order_payment_attempts WHERE order_id=o.id AND request_id<>request_key)",
+    "replace": "OR false",
+    "why": "Attribute a different legacy request to a fenced hold"
+  }
+]

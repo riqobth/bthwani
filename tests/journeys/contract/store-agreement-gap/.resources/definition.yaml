@@ -1,0 +1,11 @@
+$kind: collection
+name: BTHWANI Store agreement gap
+description: Synthetic Store checkout readiness and owner-only agreement recovery.
+variables:
+  baseUrl: ""
+  storeId: ""
+  draftId: ""
+  tokenMerchant: ""
+  tokenForeign: ""
+  expectedState: ""
+  expectedGaps: ""

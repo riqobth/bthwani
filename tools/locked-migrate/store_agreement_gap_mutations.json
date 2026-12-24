@@ -1,0 +1,50 @@
+[
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "WHEN s.scheduled THEN NULL ELSE 'wallet'::text",
+    "replace": "WHEN s.scheduled THEN 'wallet'::text ELSE 'wallet'::text",
+    "why": "Allow checkout in a scheduled agreement gap"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "a.effective @> at_time",
+    "replace": "true",
+    "why": "Capture a future or expired agreement"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "AND selected.payment_mode IS NOT NULL",
+    "replace": "AND true",
+    "why": "Capture terms for a blocked order"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "WHEN curr IS NULL OR curr !~ '^[A-Z]{3}$' OR NOT EXISTS (\n        SELECT FROM merchants.direct_stores WHERE id=target_store",
+    "replace": "WHEN curr IS NULL OR curr !~ '^[A-Z]{3}$' OR NOT EXISTS (\n        SELECT FROM merchants.direct_stores WHERE true",
+    "why": "Expose public readiness for a missing or unpublished Store"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "AND l.provider_subject=subject",
+    "replace": "AND true",
+    "why": "Allow another identity to read owner readiness"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "AND g.store_id=o.store_id AND g.revoked_at IS NULL",
+    "replace": "AND g.store_id=o.store_id",
+    "why": "Allow a revoked Store grant to read readiness"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "AND g.store_id=o.store_id AND g.revoked_at IS NULL",
+    "replace": "AND g.revoked_at IS NULL",
+    "why": "Use an active grant for a different Store after revocation"
+  },
+  {
+    "file": "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+    "find": "WHERE finance.customer_checkout_payment_readiness(target_store,s.currency)='agreement_gap'",
+    "replace": "WHERE true",
+    "why": "Expose currencies without a current agreement gap"
+  }
+]
