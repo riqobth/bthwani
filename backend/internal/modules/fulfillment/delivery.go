@@ -127,18 +127,65 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, valid := httpapi.DecodeAllowedStringFields(r.Body, 4096, "action", "revision", "handoffCode")
-	action, rev, ok := httpapi.ParseRevisionAction[httpapi.DeliveryInputAction](fields)
-	code, present := fields["handoffCode"]
-	if !valid || !ok || present != (action == httpapi.DeliveryInputActionReceive) || (present && !handoffPattern.MatchString(code)) {
+	fields, valid := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096,
+		[]string{"action", "revision"},
+		[]string{"handoffCode", "vehicleId", "selectionRevision", "identityRevision"},
+	)
+	if !valid {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	next, err := a.queries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
-	})
-	var stockConflict *pgconn.PgError
-	if errors.As(err, &stockConflict) && stockConflict.Code == "P0421" {
+	strFields := map[string]string{}
+	for _, k := range []string{"action", "revision", "handoffCode"} {
+		if raw, exists := fields[k]; exists {
+			s, ok := raw.(string)
+			if !ok {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			strFields[k] = s
+		}
+	}
+	action, rev, ok := httpapi.ParseRevisionAction[httpapi.DeliveryInputAction](strFields)
+	code, present := strFields["handoffCode"]
+	_, hasVID := fields["vehicleId"]
+	_, hasSRev := fields["selectionRevision"]
+	_, hasIRev := fields["identityRevision"]
+	hasVehicle := hasVID || hasSRev || hasIRev
+	if !ok || present != (action == httpapi.DeliveryInputActionReceive) || (present && !handoffPattern.MatchString(code)) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if hasVehicle && (!hasVID || !hasSRev || !hasIRev || action == httpapi.DeliveryInputActionReceive) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var next int64
+	var err error
+	if hasVehicle {
+		vid, okV := httpapi.ParseStrictInt64(fields["vehicleId"], 1, 9007199254740991)
+		srev, okS := httpapi.ParseStrictInt64(fields["selectionRevision"], 1, 9007199254740991)
+		irev, okI := httpapi.ParseStrictInt64(fields["identityRevision"], 1, 9007199254740991)
+		if !okV || !okS || !okI {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		next, err = a.queries.DeliveryActionWithVehicle(r.Context(), fulfillmentqueries.DeliveryActionWithVehicleParams{
+			Subject:           pgtype.UUID{Bytes: subject, Valid: true},
+			TargetOrder:       id,
+			Expected:          rev,
+			Action:            string(action),
+			VehicleID:         vid,
+			SelectionRevision: srev,
+			IdentityRevision:  irev,
+		})
+	} else {
+		next, err = a.queries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
+		})
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && (pgErr.Code == "P0421" || pgErr.Code == "40001") {
 		httpapi.WriteError(w, 409)
 		return
 	}

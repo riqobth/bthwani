@@ -432,12 +432,32 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.CaptainTransitionParcel(r.Context(), queries.CaptainTransitionParcelParams{
-		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
-		TargetID:         id,
-		ExpectedRevision: body.Revision,
-		Action:           string(body.Action),
-	})
+	hasVehicle := body.VehicleId != nil || body.SelectionRevision != nil || body.IdentityRevision != nil
+	var raw []byte
+	var err error
+	if hasVehicle {
+		if body.VehicleId == nil || body.SelectionRevision == nil || body.IdentityRevision == nil ||
+			!httpapi.ValidSafeID(*body.VehicleId) || !httpapi.ValidSafeID(*body.SelectionRevision) || !httpapi.ValidSafeID(*body.IdentityRevision) {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.CaptainTransitionParcelWithVehicle(r.Context(), queries.CaptainTransitionParcelWithVehicleParams{
+			Subject:           pgtype.UUID{Bytes: subject, Valid: true},
+			TargetID:          id,
+			ExpectedRevision:  body.Revision,
+			Action:            string(body.Action),
+			VehicleID:         pgtype.Int8{Int64: *body.VehicleId, Valid: true},
+			SelectionRevision: pgtype.Int8{Int64: *body.SelectionRevision, Valid: true},
+			IdentityRevision:  pgtype.Int8{Int64: *body.IdentityRevision, Valid: true},
+		})
+	} else {
+		raw, err = a.queries.CaptainTransitionParcel(r.Context(), queries.CaptainTransitionParcelParams{
+			Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+			TargetID:         id,
+			ExpectedRevision: body.Revision,
+			Action:           string(body.Action),
+		})
+	}
 	if err != nil {
 		switch parcelPgCode(err) {
 		case "42501":
@@ -455,7 +475,7 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 404)
 		return
 	}
-	var updated httpapi.ParcelRequest
+	var updated httpapi.CaptainAssignedParcel
 	if json.Unmarshal(raw, &updated) != nil {
 		httpapi.WriteError(w, 503)
 		return
