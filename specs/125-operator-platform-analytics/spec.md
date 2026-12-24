@@ -50,3 +50,11 @@ Reference review used Fleetbase Storefront
 analytics by Store. BTHWANI reuses its existing authorized order monitor and
 validated Store and status filters for the action. No source was imported
 from the AGPL-3.0 reference.
+
+### Platform actions
+
+Each live count opens its matching operational view. Published Stores include
+direct-only publication and exclude pending reviews. The authorized directory
+is read-only for publication decisions and links to the existing appearance
+editor. Active Captains, open support cases and unsettled orders open their
+corresponding filtered sections. Preserve unsent support drafts when navigating.

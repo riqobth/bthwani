@@ -371,6 +371,17 @@ export function storesOperations(context: ClientContext) {
           throw new ServiceError(503);
         return saved;
       }),
+    operatorPublishedStores: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/published-stores", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const rows = parseStoreSubmissions(r.data);
+        if (rows.some((row) => row.stage !== "published")) throw new ServiceError(503);
+        return rows;
+      }),
     storeSubmissions: (s: Session) =>
       bounded(async (signal) => {
         const r = await api.GET("/operator/store-submissions", {

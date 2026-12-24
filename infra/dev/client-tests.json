@@ -28,6 +28,7 @@
     "apps/operator/src/ui/navigation-search.test.cjs",
     "apps/operator/src/features/finance/settlement-attention.test.cjs",
     "apps/operator/src/ui/navigation-groups.test.cjs",
+    "apps/operator/src/ui/operator-destination.test.cjs",
     "apps/operator/src/features/captains/captain-update-recovery.test.cjs",
     "apps/operator/src/features/catalog/catalogue-import.test.cjs",
     "apps/operator/src/features/logistics/parcel-policy-state.test.cjs",

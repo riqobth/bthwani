@@ -649,6 +649,21 @@ test('Captain availability checks window bounds and revision acknowledgement',as
  }finally{global.fetch=originalFetch}
 });
 
+test('Operator published directory accepts only unique published Stores',async()=>{
+ const published={id:12,name:'متجر',city:'عدن',address:'شارع',activity:'بقالة',stage:'published',revision:'3',reviewNote:''};
+ try{
+  const requests=fixture([published]);
+  assert.deepEqual(await client('browser').operatorPublishedStores(browser),[published]);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/published-stores');
+  for(const bad of [[published,published],[{...published,stage:'submitted'}],[{...published,stage:'draft'}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorPublishedStores(browser),rejected(503));
+  }
+  fixture({},403);
+  await assert.rejects(client('browser').operatorPublishedStores(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
+
 test('operator store submission queue, review decisions, and wallet credits enforce contracts',async()=>{
  const submission={id:12,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'submitted',revision:'2',reviewNote:''};
  const published={...submission,stage:'published',revision:'3'};

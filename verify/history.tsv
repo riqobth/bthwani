@@ -231,3 +231,11 @@ ts	id	event	commit	hash	note	result
 2026-12-24T17:26:08Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
 2026-12-24T17:29:40Z	notification-read-failure	mutate	f53e99eb	d53058f0d011b984	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/notification-read-failure.txt	killed 4 of 4
 2026-12-24T17:29:41Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:53:33Z	operator-analytics-destinations	add	0b8e0496	30015668f373f3fa	Platform analytics destinations select only their matching authorized workspace views and preserve order filters.	unchecked
+2026-12-24T17:53:36Z	operator-analytics-destinations	run	0b8e0496	30015668f373f3fa	exit 0, 0.2 s	holds
+2026-12-24T17:53:38Z	operator-analytics-destinations	mutate	0b8e0496	30015668f373f3fa	killed 2, survived 3, invalid 0. 5 planted of 231 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 2 of 5
+2026-12-24T17:53:59Z	operator-analytics-destinations	mutate	0b8e0496	30015668f373f3fa	killed 19, survived 1, invalid 0. 20 planted of 231 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 19 of 20
+2026-12-24T17:58:20Z	operator-analytics-destinations	run	0b8e0496	7bc9ea9478a6156a	exit 0, 0.2 s	holds
+2026-12-24T17:58:24Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 17, survived 3, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 17 of 20
+2026-12-24T17:58:48Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 18, survived 2, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 18 of 20
+2026-12-24T17:58:48Z	operator-analytics-destinations	sync	0b8e0496	7bc9ea9478a6156a	Reviewed destination changes and route cases. Runtime mutation survivors concern erased TypeScript type unions; affected typecheck also verifies the consumers.	holds

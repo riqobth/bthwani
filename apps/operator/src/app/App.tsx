@@ -4,6 +4,7 @@ import {useEffect,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
+import {operatorDestination,type OperatorSectionView} from '../ui/operator-destination';
 import {matchesOperatorSearch} from '../ui/navigation-search';
 import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
@@ -108,12 +109,11 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'])=>{
-   const storeOrders=key==='order-monitor'&&storeId!==undefined
-    ?new URLSearchParams({storeId:String(storeId),...(orderStatus?{status:orderStatus}:{})}):null;
-   void routerNavigate(storeOrders?`/order-monitor?${storeOrders}`:key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&storeId!==undefined?`/ledger?storeId=${storeId}`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+  const navigate=(key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>{
+   void routerNavigate(operatorDestination(key,targetId,storeId,orderStatus,view));
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
+  const requestedView=new URLSearchParams(location.search).get('view');
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
    openSupportCount={openSupportCount} openSupportMore={openSupportMore} supportCountReady={supportCountReady} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
@@ -175,7 +175,7 @@ export function App() {
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} session={session} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
-          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} sectionView={requestedView} sectionNavigationKey={location.key} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

@@ -221,3 +221,21 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		PlatformDeliveryEnabled: platformDelivery,
 	})
 }
+
+// ListOperatorPublishedStores reads the same published Store population counted
+// by platform analytics, including Stores outside marketplace discovery.
+func (a Merchants) ListOperatorPublishedStores(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.queries.ListOperatorPublishedStores(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	out := make([]httpapi.StoreSubmission, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, submissionFromReviewable(row))
+	}
+	httpapi.WriteJSON(w, 200, out)
+}

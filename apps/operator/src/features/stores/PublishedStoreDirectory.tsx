@@ -1,0 +1,58 @@
+import {useEffect,useState} from 'react';
+import {Alert,Button,Input,Modal,Space,Table,Typography} from 'antd';
+import type {ColumnsType} from 'antd/es/table';
+import {ServiceError,type productClient,type Session,type StoreSubmission} from '@bthwani/api-client';
+import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {StoreAppearanceEditor} from './StoreAppearanceEditor';
+
+export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidden}:{
+ client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
+}){
+ const [revision,setRevision]=useState(0);
+ const [read,setRead]=useState<{client:typeof client;session:Session;revision:number;rows:StoreSubmission[]|null}>();
+ const [query,setQuery]=useState('');
+ const [appearance,setAppearance]=useState<{client:typeof client;session:Session;row:StoreSubmission}|null>(null);
+ const selected=appearance?.client===client&&appearance.session===session?appearance.row:null;
+ const current=read?.client===client&&read.session===session&&read.revision===revision?read:undefined;
+ useEffect(()=>{
+  let live=true;
+  void client.operatorPublishedStores(session).then(rows=>{
+   if(live)setRead({client,session,revision,rows});
+  },error=>{
+   if(!live)return;
+   setRead({client,session,revision,rows:null});
+   setAppearance(null);
+   if(error instanceof ServiceError&&error.status===401)onUnauthorized();
+   else if(error instanceof ServiceError&&error.status===403)onForbidden();
+  });
+  return ()=>{live=false};
+ },[client,session,revision,onUnauthorized,onForbidden]);
+ const columns:ColumnsType<StoreSubmission>=[
+  {title:'رقم المتجر',dataIndex:'id'},
+  {title:'الاسم',dataIndex:'name'},
+  {title:'المدينة',dataIndex:'city'},
+  {title:'النشاط',dataIndex:'activity'},
+  {title:'العنوان',dataIndex:'address'},
+  {title:'الإجراء',render:(_,row)=><Button size="small" onClick={()=>setAppearance({client,session,row})}>مراجعة مظهر المتجر</Button>},
+ ];
+ const rows=current?.rows;
+ return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <Typography.Title level={4}>المتاجر المنشورة</Typography.Title>
+  <Typography.Text type="secondary">تشمل القائمة المتاجر المنشورة عبر روابطها المباشرة، بما فيها غير المعروضة في السوق.</Typography.Text>
+  <Space wrap>
+   <Input aria-label="البحث في المتاجر المنشورة" placeholder="ابحث بالاسم أو المدينة أو الرقم" allowClear value={query}
+    onChange={e=>setQuery(e.target.value)}/>
+   <Button loading={!current} onClick={()=>{setAppearance(null);setRevision(n=>n+1)}}>تحديث المتاجر المنشورة</Button>
+  </Space>
+  {rows===null?<Alert type="warning" showIcon title="تعذّر تحميل المتاجر المنشورة."
+   action={<Button onClick={()=>setRevision(n=>n+1)}>إعادة المحاولة</Button>}/>:null}
+  <Table<StoreSubmission> rowKey="id" columns={columns} loading={!current} scroll={{x:'max-content'}}
+   dataSource={(rows??[]).filter(row=>!query.trim()||matchesOperatorSearch(query,[row.id,row.name,row.city,row.activity,row.address]))}
+   locale={{emptyText:'لا توجد متاجر منشورة مطابقة.'}}/>
+  <Modal open={selected!==null&&!!rows} title="مراجعة مظهر المتجر" footer={null} width={720} destroyOnHidden
+   onCancel={()=>setAppearance(null)}>
+   {selected&&rows?<StoreAppearanceEditor key={selected.id} id={selected.id} name={selected.name}
+    client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+  </Modal>
+ </Space>;
+}

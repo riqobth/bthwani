@@ -26,11 +26,12 @@ import {
 } from "@bthwani/api-client";
 import { spacing } from "@bthwani/design-tokens";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import type {OperatorSectionView} from "../../ui/operator-destination";
 
 type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
-  onNavigate: (key: string, targetId?: number, storeId?: number, orderStatus?: OperatorOrderMonitorFilters['status']) => void;
+  onNavigate: (key: string, targetId?: number, storeId?: number, orderStatus?: OperatorOrderMonitorFilters['status'],view?:OperatorSectionView) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
@@ -136,13 +137,13 @@ export function PlatformAnalyticsPanel({
     },
   ];
 
-  const platformCards = data
+  const platformCards: {label:string;value:number;target:string;view?:OperatorSectionView;action:string}[] = data
     ? [
-        { label: "المتاجر المنشورة", value: data.platform.publishedStores, target: "stores", icon: "stores" },
-        { label: "متاجر بانتظار المراجعة", value: data.platform.pendingStores, target: "stores", icon: "stores" },
-        { label: "كباتن نشطون", value: data.platform.activeCaptains, target: "captains", icon: "captains" },
-        { label: "حالات دعم مفتوحة", value: data.platform.openSupportCases, target: "support", icon: "support" },
-        { label: "طلبات بانتظار التسوية", value: data.platform.unsettledOrders, target: "ledger", icon: "ledger" },
+        { label: "المتاجر المنشورة", value: data.platform.publishedStores, target: "stores", view:"published", action:"عرض المتاجر المنشورة" },
+        { label: "متاجر بانتظار المراجعة", value: data.platform.pendingStores, target: "stores", action:"عرض طلبات النشر" },
+        { label: "كباتن نشطون", value: data.platform.activeCaptains, target: "captains", view:"active", action:"عرض الكباتن النشطين" },
+        { label: "حالات دعم مفتوحة", value: data.platform.openSupportCases, target: "support", view:"open", action:"عرض الحالات المفتوحة" },
+        { label: "طلبات بانتظار التسوية", value: data.platform.unsettledOrders, target: "ledger", view:"unsettled", action:"عرض طلبات التسوية" },
       ]
     : [];
 
@@ -205,13 +206,13 @@ export function PlatformAnalyticsPanel({
         <Card title="أعمال تحتاج مراجعة">
           <Space orientation="vertical" size="small" style={{ width: "100%" }}>
             {[
-              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", action: "مراجعة التسويات", target: "ledger" },
-              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", action: "مراجعة المتاجر", target: "stores" },
-              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", action: "مراجعة حالات الدعم", target: "support" },
+              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", action: "مراجعة التسويات", target: "ledger", view:"unsettled" as const },
+              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", action: "مراجعة المتاجر", target: "stores", view:undefined },
+              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", action: "مراجعة حالات الدعم", target: "support", view:"open" as const },
             ].filter(item => item.count > 0).map(item => (
               <Space key={item.target} style={{ width: "100%", justifyContent: "space-between" }}>
                 <Typography.Text>{item.label} · {item.count}</Typography.Text>
-                <Button size="small" onClick={() => onNavigate(item.target)}>{item.action}</Button>
+                <Button size="small" onClick={() => onNavigate(item.target,undefined,undefined,undefined,item.view)}>{item.action}</Button>
               </Space>
             ))}
             {data.platform.pendingStores + data.platform.openSupportCases + data.platform.unsettledOrders === 0
@@ -243,9 +244,9 @@ export function PlatformAnalyticsPanel({
                       type="link"
                       size="small"
                       style={{ paddingInline: 0 }}
-                      onClick={() => onNavigate(card.target)}
+                      onClick={() => onNavigate(card.target,undefined,undefined,undefined,card.view)}
                     >
-                      عرض القسم
+                      {card.action}
                     </Button>
                   </Space>
                 </Card>

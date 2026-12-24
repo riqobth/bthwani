@@ -108,3 +108,9 @@ SELECT merchants.preview_store_area(sqlc.arg(subject)::uuid,sqlc.arg(target)::bi
 -- name: PreviewBranchPickup :one
 SELECT merchants.preview_branch_pickup(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(branch)::uuid,sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.arg(public_address)::boolean)::jsonb AS result;
+
+-- name: ListOperatorPublishedStores :many
+SELECT r.id, r.name, r.city, r.address, r.activity, r.stage, r.revision, r.review_note
+FROM operators.reviewable_stores r
+WHERE r.stage = 'published'
+ORDER BY r.id;

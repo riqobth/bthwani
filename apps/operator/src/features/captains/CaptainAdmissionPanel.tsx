@@ -27,6 +27,8 @@ interface CaptainAdmissionPanelProps {
   client: OperatorClient;
   session: Session;
   personId?: number;
+  activeOnly?: boolean;
+  onShowAll: () => void;
   onClearTarget: () => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -36,6 +38,8 @@ export function CaptainAdmissionPanel({
   client,
   session,
   personId,
+  activeOnly=false,
+  onShowAll,
   onClearTarget,
   onUnauthorized,
   onForbidden,
@@ -160,6 +164,11 @@ export function CaptainAdmissionPanel({
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      {activeOnly?<Card size="small" title="الكباتن النشطون"
+        extra={<Button onClick={onShowAll}>عرض جميع الكباتن</Button>}>
+        <Typography.Text type="secondary">تعرض القائمة حسابات الكباتن النشطة حسب آخر قراءة.</Typography.Text>
+        <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
+      </Card>:null}
       {personId!==undefined?<Card size="small" title={`حساب الكابتن #${personId}`}
         extra={<Button onClick={onClearTarget}>عرض جميع الكباتن</Button>}>
         <Space orientation="vertical">
@@ -167,7 +176,7 @@ export function CaptainAdmissionPanel({
           <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
         </Space>
       </Card>:null}
-      {personId===undefined?<>
+      {personId===undefined&&!activeOnly?<>
       <Card size="small" title="قبول أو تحديث كابتن">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
@@ -206,7 +215,7 @@ export function CaptainAdmissionPanel({
       <Table<CaptainAccount>
         rowKey="personId"
         columns={columns}
-        dataSource={loaded?rows.filter(row=>personId===undefined||row.personId===personId):[]}
+        dataSource={loaded?rows.filter(row=>(personId===undefined||row.personId===personId)&&(!activeOnly||row.active)):[]}
         loading={loading}
         pagination={false}
         scroll={{ x: 'max-content' }}

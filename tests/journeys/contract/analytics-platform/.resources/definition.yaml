@@ -1,0 +1,8 @@
+$kind: collection
+name: BTHWANI platform analytics directory
+description: Authorized direct publication and denied Operator directory access.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenCustomer: ""
+  storeId: ""

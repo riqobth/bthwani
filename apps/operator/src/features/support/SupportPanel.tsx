@@ -9,7 +9,7 @@ import {InternalNotes} from './InternalNotes';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
-export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
+export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,openViewKey,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;openViewKey?:string;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('open');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
@@ -49,6 +49,19 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   const saved=id?pending.current.get(id):undefined;
   setSelected(id);setExplanation('');setResolutionLocked(false);setBefore(undefined);setBack([]);setBody(saved?.body??'');setLocked(!!saved);setNotice('');setError('');
  }
+ const appliedOpenView=useRef<string|undefined>(undefined);
+ useEffect(()=>{
+  if(!openViewKey){appliedOpenView.current=undefined;return}
+  if(appliedOpenView.current===openViewKey||busy)return;
+  // Keep an in-progress reply or resolution until the Operator leaves it.
+  if(selected&&(locked||resolutionLocked||body.trim()||explanation.trim())){
+   setNotice('احفظ الرد أو ارجع إلى الحالات لعرض القائمة المفتوحة.');
+   return;
+  }
+  appliedOpenView.current=openViewKey;
+  setSelected(undefined);setFilter('open');setBefore(undefined);setBack([]);
+  setBody('');setExplanation('');setNotice('');setError('');
+ },[openViewKey,busy,selected,locked,resolutionLocked,body,explanation]);
  const appliedTarget=useRef<number|undefined>(undefined);
  // biome-ignore lint/correctness/useExhaustiveDependencies: select restores the pending command for the requested case.
  useEffect(()=>{

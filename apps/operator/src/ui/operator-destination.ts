@@ -1,0 +1,25 @@
+import type {OperatorOrderMonitorFilters} from '@bthwani/api-client';
+
+export type OperatorSectionView='published'|'active'|'unsettled'|'open';
+
+export function operatorDestination(
+ key:string,targetId?:number,storeId?:number,
+ status?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView,
+):string{
+ if(key==='order-monitor'&&storeId!==undefined){
+  const query=new URLSearchParams({storeId:String(storeId),...(status?{status}:{})});
+  return `/order-monitor?${query}`;
+ }
+ if((key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined)
+  return `/${key}?orderId=${targetId}&open=1`;
+ if(key==='ledger'&&storeId!==undefined)return `/ledger?storeId=${storeId}`;
+ if(key==='ledger'&&targetId!==undefined)return `/ledger?orderId=${targetId}`;
+ if(key==='captains'&&targetId!==undefined)return `/captains?personId=${targetId}`;
+ if(key==='marketing-campaigns'&&targetId!==undefined)return `/marketing-campaigns?campaign=${targetId}`;
+ if((key==='support'||key==='stores')&&targetId!==undefined)return `/${key}/${targetId}`;
+ if(key==='appearance-merchant')return '/appearance/merchant';
+ if((key==='stores'&&view==='published')||(key==='captains'&&view==='active')||
+    (key==='ledger'&&view==='unsettled')||(key==='support'&&view==='open'))
+  return `/${key}?view=${view}`;
+ return `/${key}`;
+}

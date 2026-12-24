@@ -27,6 +27,7 @@ interface LedgerOverviewPanelProps {
   client: OperatorClient;
   session: Session;
   active: boolean;
+  focusUnsettled?: string;
   orderId?: number;
   storeId?: number;
   onUnauthorized: () => void;
@@ -37,11 +38,21 @@ export function LedgerOverviewPanel({
   client,
   session,
   active,
+  focusUnsettled,
   orderId,
   storeId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
+  const unsettledSection=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!active||!focusUnsettled)return;
+    const frame=requestAnimationFrame(()=>{
+      unsettledSection.current?.scrollIntoView({block:'start'});
+      unsettledSection.current?.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[active,focusUnsettled]);
   const [reconciliationId,setReconciliationId]=useState<number|null>(null);
   const [entryReconciliationId,setEntryReconciliationId]=useState<number|null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
@@ -264,7 +275,7 @@ export function LedgerOverviewPanel({
           تحديث الدفتر
         </Button>
       </div>
-      <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
+      <div ref={unsettledSection} tabIndex={-1}><Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
         {ledgerReady&&queueReadAt?<Typography.Text type="secondary">
           آخر قراءة للقائمة · {formatProductDateTime(queueReadAt.toISOString())}
         </Typography.Text>:null}
@@ -287,7 +298,7 @@ export function LedgerOverviewPanel({
             emptyText: <Typography.Text type="secondary">{queueQuery||missingOnly?'لا توجد طلبات مطابقة للبحث.':'لا توجد طلبات بانتظار التسوية حاليًا.'}</Typography.Text>,
           }}
         />
-      </Card>
+      </Card></div>
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
