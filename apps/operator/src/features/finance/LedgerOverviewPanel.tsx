@@ -7,8 +7,8 @@ import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {formatProductDateTime} from '@bthwani/experience';
 import {CommissionSettings} from './CommissionSettings';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   type LedgerAccount,
@@ -49,15 +49,17 @@ export function LedgerOverviewPanel({
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [queueQuery,setQueueQuery]=useState('');
+  const [exactOrderId,setExactOrderId]=useState<number>();
   const [missingOnly,setMissingOnly]=useState(false);
   const [queueReadAt,setQueueReadAt]=useState<Date|null>(null);
   useEffect(()=>{
-    if(active){setQueueQuery(orderId===undefined?'':String(orderId));setMissingOnly(false)}
+    if(active){setQueueQuery(orderId===undefined?'':String(orderId));setExactOrderId(orderId);setMissingOnly(false)}
   },[active,orderId]);
-  const {missing,visible}=settlementAttention(unsettled,missingOnly);
+  const {missing,visible}=settlementAttention(unsettled,missingOnly,exactOrderId);
   const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
+  const ledgerRead=useRef(0);
   const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [storeIdInput, setStoreIdInput] = useState('');
@@ -99,7 +101,10 @@ export function LedgerOverviewPanel({
   );
 
   const loadLedger = useCallback(async () => {
+    const read=++ledgerRead.current;
     setLoading(true);
+    setLedgerReady(false);
+    setQueueReadAt(null);
     try {
       const [accRows, entryRows, commRows, unsettledRows] = await Promise.all([
         client.operatorLedgerAccounts(session),
@@ -107,6 +112,7 @@ export function LedgerOverviewPanel({
         client.operatorStoreCommissions(session),
         client.operatorUnsettledOrders(session),
       ]);
+      if(read!==ledgerRead.current)return;
       setAccounts(accRows);
       setEntries(entryRows);
       setCommissions(commRows);
@@ -115,16 +121,21 @@ export function LedgerOverviewPanel({
       setLedgerReady(true);
       return unsettledRows;
     } catch (err) {
+      if(read!==ledgerRead.current)return;
       setLedgerReady(false);
+      setAccounts([]);setEntries([]);setCommissions([]);setUnsettled([]);
       handleServiceError(err, 'تعذر تحميل بيانات دفتر الأستاذ.');
     } finally {
-      setLoading(false);
+      if(read===ledgerRead.current)setLoading(false);
     }
   }, [client, handleServiceError, session]);
 
+  const ledgerContext=active?orderId??null:undefined;
   useEffect(() => {
+    if(ledgerContext===undefined)return;
     void loadLedger();
-  }, [loadLedger]);
+    return ()=>{ledgerRead.current++};
+  }, [ledgerContext,loadLedger]);
 
   async function handleSaveCommission() {
     if (busyKey !== null) return;
@@ -260,11 +271,11 @@ export function LedgerOverviewPanel({
         {ledgerReady&&(missing>0||missingOnly)?<Alert type="warning" showIcon
           title={missing>0?`طلبات تحتاج مطابقة شروط العمولة · ${missing}`:"لا توجد طلبات تحتاج مطابقة شروط العمولة"}
           description={missing>0?"التسوية متوقفة لهذه الطلبات حتى تتوفر شروط مثبتة. تظهر أولًا في القائمة.":"حدّث الدفتر للتحقق من القائمة الحالية."}
-          action={<Button size="small" onClick={()=>{setMissingOnly(v=>!v);setQueueQuery('')}}>
+          action={<Button size="small" onClick={()=>{setMissingOnly(v=>!v);setExactOrderId(undefined);setQueueQuery('')}}>
             {missingOnly?'عرض جميع طلبات التسوية':'عرض الطلبات التي تحتاج مطابقة'}
           </Button>}/> : null}
         <Input aria-label="البحث في طلبات التسوية المحمّلة" placeholder="رقم الطلب أو المتجر أو العملة" allowClear
-          value={queueQuery} onChange={e=>setQueueQuery(e.target.value)}/>
+          value={queueQuery} onChange={e=>{setExactOrderId(undefined);setQueueQuery(e.target.value)}}/>
         <Table<UnsettledOrder>
           rowKey="orderId"
           columns={unsettledColumns}

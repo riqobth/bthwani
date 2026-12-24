@@ -150,3 +150,12 @@ The ledger shows unsettled orders lacking captured commission terms first.
 Operators can filter to these blocked orders and refresh the queue. The
 interface identifies the last successful read and keeps settlement disabled
 when terms are absent. No historical terms are inferred.
+
+Opening the ledger from a specific order selects that exact order number.
+Manual queue searches continue to match partial order, Store and currency text.
+Changing the search or selecting the missing-terms filter clears the referred
+order context. Navigation and filtering never settle an order.
+
+Re-entering the ledger or changing the referred order reloads its authorized
+data. Failed reads clear stale rows and receipt times, and delayed responses
+cannot replace a later read.

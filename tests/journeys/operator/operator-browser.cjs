@@ -180,17 +180,30 @@ async function verify() {
    const recovered=page.waitForResponse(r=>supportRoute(new URL(r.url()))&&r.status()===200);
    await refreshOverview.click();
    await recovered;
-   await page.route(url=>url.pathname==='/operator/orders/unsettled',route=>route.fulfill({json:[
+   const unsettledRoute=url=>url.pathname==='/operator/orders/unsettled';
+   await page.route(unsettledRoute,route=>route.fulfill({json:[
     {orderId:901,storeId:1,currency:'YER',totalMinor:100,commissionBps:100},
-    {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null}
-   ]}),{times:1});
+    {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null},
+    {orderId:9021,storeId:3,currency:'USD',totalMinor:300,commissionBps:null}
+   ]}));
    await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
-   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 1',{exact:true}).waitFor();
+   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 2',{exact:true}).waitFor();
    const rows=page.getByRole('row').filter({has:page.getByRole('button',{name:'عرض الدفتر',exact:true})});
    assert.match(await rows.first().innerText(),/902/);
    await rows.first().getByRole('button',{name:'عرض الدفتر',exact:true}).click();
    await page.getByLabel('البحث في طلبات التسوية المحمّلة').waitFor();
    assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'902');
+   const queue=page.getByRole('region',{name:'طلبات مكتملة بانتظار التسوية'});
+   await queue.getByRole('cell',{name:'902',exact:true}).waitFor();
+   assert.equal(await queue.getByRole('cell',{name:'9021',exact:true}).count(),0,'A referred order must match its exact ID');
+   const searchQueue=page.getByLabel('البحث في طلبات التسوية المحمّلة');
+   await searchQueue.fill('');await searchQueue.fill('902');
+   await queue.getByRole('cell',{name:'9021',exact:true}).waitFor();
+   await page.unroute(unsettledRoute);
+   await page.route(unsettledRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
+   await page.getByText('الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية.',{exact:true}).waitFor();
+   assert.equal(await queue.getByRole('cell',{name:'9021',exact:true}).count(),0,'Failed reads must clear stale ledger rows');
    await coverage.finish(page);
    await page.close();
    console.log('PASS Operator analytics failed refresh discards stale data and recovers');
