@@ -40,7 +40,8 @@ def verify(sql, writer, finish, wait, sleeping, check):
     revoke = writer("/* coupon-refund-revoke */ UPDATE finance.synthetic_refund_approvers SET enabled=false WHERE person_id=19998001;")
     wait(lambda: blocked("coupon-refund-revoke"))
     a, b = finish(active), finish(revoke)
-    replay = sql("SET ROLE scope_runtime; " + refund(order, key, version))
+    # Some callers include psql's SET command tag and some use quiet mode.
+    replay = sql("SET ROLE scope_runtime; " + refund(order, key, version)).splitlines()[-1]
     check("Coupon refund authority revocation serializes and denies receipt replay",
           a[0] == b[0] == 0 and replay == "403")
     sql("UPDATE finance.synthetic_refund_approvers SET enabled=true WHERE person_id=19998001;")

@@ -26,7 +26,7 @@ def run(*args, env=None, stdin=None, timeout=120):
 
 
 def sql(query):
-    return run("docker", "exec", NAME, "psql", "-XAtq", "-v", "ON_ERROR_STOP=1",
+    return run("docker", "exec", NAME, "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
                "-U", "postgres", "-d", "stores", "-c", query)
 
 
