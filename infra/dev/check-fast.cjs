@@ -410,7 +410,7 @@ async function runSteps(steps, runner, concurrency = 3) {
     const ms = Date.now() - start;
     const ok = res.status === 0;
     results.push({ id: step.id, label: step.label, ok, ms, output: res.output });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${step.label} (${ms}ms)`);
+    if (!ok) console.error(`FAIL ${step.label} (${ms}ms)`);
     if (!ok && res.output) console.error(res.output.trimEnd());
     return ok;
   };
@@ -534,6 +534,7 @@ async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   const { ok } = await runSteps(steps, spawnStep);
+  if (ok) console.log(`PASS ${steps.length} affected checks`);
   return ok ? 0 : 1;
 }
 

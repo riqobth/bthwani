@@ -4,10 +4,18 @@ import json
 import unittest
 from unittest.mock import patch
 
-from runtime_journeys import ci_plan, main, select, shard
+from runtime_journeys import ci_plan, main, product_scope, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_local_feedback_tools_select_focused_checks(self):
+        watcher = product_scope("pull_request", "", ["infra/dev/watch-quality.cjs"], "base")
+        self.assertTrue(watcher["run_frontend"] and watcher["run_fast_check_only"])
+        self.assertFalse(watcher["run_runtime"] or watcher["run_browser"])
+        smoke = product_scope("pull_request", "", ["infra/dev/runtime_check.py"], "base")
+        self.assertTrue(smoke["run_tooling"])
+        self.assertFalse(smoke["run_runtime"] or smoke["run_browser"])
+
     def test_measured_quantity_selects_its_owners(self):
         for path in ("backend/database/migrations/00287_measured_sale_quantities.sql",
                      "backend/database/tests/measured_sale_lifecycle.sql",

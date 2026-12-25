@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { isSource, watchFiles } = require("./watch-quality.cjs");
+const { isSource, sourceRoots, watchFiles } = require("./watch-quality.cjs");
 const { planChecks } = require("./check-fast.cjs");
 
 test("generated and dependency files are never formatted", () => {
@@ -17,6 +17,33 @@ test("generated and dependency files are never formatted", () => {
     "src/style.css",
   ]) {
     assert.equal(isSource(file), false, file);
+  }
+});
+
+test("only the selected app and its workspace dependencies are watched", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bthwani-roots-test-"));
+  try {
+    for (const [dir, manifest] of Object.entries({
+      "apps/merchant": { dependencies: { first: "workspace:*" } },
+      "packages/first": {
+        name: "first",
+        dependencies: { second: "workspace:*" },
+      },
+      "packages/second": { name: "second" },
+      "packages/unrelated": { name: "unrelated" },
+    })) {
+      fs.mkdirSync(path.join(root, dir), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, dir, "package.json"),
+        JSON.stringify(manifest),
+      );
+    }
+    assert.deepEqual(
+      sourceRoots(root, "merchant").map((dir) => path.relative(root, dir)),
+      ["apps/merchant/src", "packages/first/src", "packages/second/src"],
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

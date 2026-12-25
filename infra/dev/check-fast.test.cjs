@@ -33,6 +33,17 @@ const SAMPLE_GO_DEPS = [
   },
 ];
 
+test('successful checks stay quiet and failures retain diagnostics', async (t) => {
+  const log = t.mock.method(console, 'log', () => {});
+  const error = t.mock.method(console, 'error', () => {});
+  const step = { id: 'test', label: 'Test' };
+  assert.equal((await runSteps([step], async () => ({ status: 0 }))).ok, true);
+  assert.equal(log.mock.callCount() + error.mock.callCount(), 0);
+  assert.equal((await runSteps([step], async () => ({ status: 1, output: 'problem' }))).ok, false);
+  assert.match(error.mock.calls[0].arguments[0], /FAIL Test/);
+  assert.equal(error.mock.calls[1].arguments[0], 'problem');
+});
+
 test('parseArgs parses flags and explicit base', () => {
   assert.deepEqual(
     parseArgs(['--lint-only', '--fetch', '--base=origin/main', '--dry-run']),

@@ -653,7 +653,8 @@ if args.action == "check" and not state.is_dir():
 base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
-print("Local synthetic profile:", profile, flush=True)
+if args.action != "check":
+    print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
 with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
@@ -700,12 +701,15 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         if not {"db", "identity"}.issubset(running):
             raise SystemExit("The selected local database or identity service is stopped.")
         failures = 0
-        for probe in smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0]):
+        probes = smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0])
+        for probe in probes:
             error = check_probe(probe)
-            print(f"FAIL {probe.name} — {error}" if error else f"PASS {probe.name}")
+            if error:
+                print(f"FAIL {probe.name} — {error}")
             failures += error is not None
         if failures:
             raise SystemExit(1)
+        print(f"PASS local runtime ({len(probes)} checks)")
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")

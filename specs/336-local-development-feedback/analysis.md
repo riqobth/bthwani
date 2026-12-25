@@ -10,7 +10,8 @@ No new dependency, service, persistent data change or deployment is needed.
 ## Evidence
 
 - The watcher formatted a saved file and completed incremental type checking in an
-  isolated fixture. Its unit tests also cover generated files and check selection.
+  isolated fixture. Separate fixtures verified TypeScript errors and Go vet errors
+  appear without successful-check output. Tests cover dependency scope and generated files.
 - A disposable Operator profile passed identity, payments, database-backed API,
   private API denial and page checks. Checking a stopped app failed as expected.
 - Focused Python and Node tests, Biome lint, documentation checks and cached Go
