@@ -17,6 +17,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
  const [needsReload,setNeedsReload]=useState(false);
  const [reload,setReload]=useState(0);
  const [restore,setRestore]=useState<string>();
+ const [reorderAnnouncement,setReorderAnnouncement]=useState('');
  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly retries the appearance read.
  useEffect(()=>{
   let live=true;setData(undefined);setMessage('');
@@ -58,11 +59,22 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
      options={[{value:'classic',label:'تقليدي'},{value:'featured',label:'بارز'}]}/>
    </Space>
    <Typography.Text strong>ترتيب الأقسام الاختيارية</Typography.Text>
-   {storeSections(draft).map((section,index)=><Space key={section} wrap>
-    <Typography.Text>{section==='campaigns'?'العروض المروّجة':'حزم المتجر'}</Typography.Text>
-    <Button disabled={busy||needsReload||index===0} onClick={()=>setDraft(moveStoreSection(draft,section,-1))}>تقديم {section==='campaigns'?'العروض':'الحزم'}</Button>
-    <Button disabled={busy||needsReload||index===1} onClick={()=>setDraft(moveStoreSection(draft,section,1))}>تأخير {section==='campaigns'?'العروض':'الحزم'}</Button>
-   </Space>)}
+   <output aria-live="polite" style={{position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)'}}>{reorderAnnouncement}</output>
+   {(()=>{const sections=storeSections(draft);return sections.map((section,index)=>{
+    const label=section==='campaigns'?'العروض المروّجة':'حزم المتجر';
+    const short=section==='campaigns'?'العروض':'الحزم';
+    const move=(offset:-1|1)=>{
+     const next=moveStoreSection(draft,section,offset);
+     setDraft(next);
+     const pos=storeSections(next).indexOf(section)+1;
+     setReorderAnnouncement(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
+    };
+    return <Space key={section} wrap>
+     <Typography.Text>{label}</Typography.Text>
+     <Button disabled={busy||needsReload||index===0} onClick={()=>move(-1)}>تقديم {short}</Button>
+     <Button disabled={busy||needsReload||index===sections.length-1} onClick={()=>move(1)}>تأخير {short}</Button>
+    </Space>;
+   });})()}
    <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy||needsReload}
     onChange={accent=>setDraft({...draft,accent})}/>
    {!valid?<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>:null}

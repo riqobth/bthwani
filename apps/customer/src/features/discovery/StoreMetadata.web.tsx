@@ -5,21 +5,35 @@ export function StoreMetadata({store}:{store?:{id:number;name:string;indexable?:
  const name=store?.name;
  const indexable=store?.indexable;
  useEffect(()=>{
-  const robots=document.createElement('meta');
-  robots.name='robots';
-  robots.content=indexable===true?'index,follow':'noindex,follow';
-  document.head.appendChild(robots);
-  const canonical=id===undefined?undefined:document.createElement('link');
-  if(canonical&&id!==undefined){
+  const added:HTMLElement[]=[];
+  const addMeta=(attr:'name'|'property',key:string,content:string)=>{
+   const el=document.createElement('meta');
+   el.setAttribute(attr,key);
+   el.content=content;
+   document.head.appendChild(el);
+   added.push(el);
+  };
+  addMeta('name','robots',indexable===true?'index,follow':'noindex,follow');
+  const url=id===undefined?undefined:new URL(`/store/${id}`,window.location.origin).href;
+  if(url){
+   const canonical=document.createElement('link');
    canonical.rel='canonical';
-   canonical.href=new URL(`/store/${id}`,window.location.origin).href;
+   canonical.href=url;
    document.head.appendChild(canonical);
+   added.push(canonical);
+   addMeta('property','og:url',url);
   }
   const previousTitle=document.title;
-  if(name!==undefined)document.title=`${name} | بثواني`;
+  if(name!==undefined){
+   const title=`${name} | بثواني`;
+   document.title=title;
+   addMeta('name','description',`تصفح منتجات وعروض ${name} على بثواني.`);
+   addMeta('property','og:title',title);
+   addMeta('property','og:type','website');
+   addMeta('property','og:site_name','بثواني');
+  }
   return ()=>{
-   robots.remove();
-   canonical?.remove();
+   for(const el of added)el.remove();
    if(name!==undefined)document.title=previousTitle;
   };
  },[id,name,indexable]);
