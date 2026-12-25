@@ -277,3 +277,5 @@ export type ProductCategorySuggestion=components['schemas']['ProductCategorySugg
 export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence'];
 
 export type PurchaseReceiptHistoryEntry=components['schemas']['PurchaseReceiptHistoryEntry'];
+
+export type OperatorExpiredOfferAttention=components['schemas']['OperatorExpiredOfferAttention'];

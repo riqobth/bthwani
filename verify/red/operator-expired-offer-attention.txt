@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test -count=1 ./internal/modules/commerce -run '^TestOperatorExpiredOfferAttention$'
+# defect: backend/internal/modules/commerce/operator_expired_offer_attention.go:36 edit: Accept an incomplete page marked as having more
+# exit: 1
+# digest: 8e753869b85deb1e
+FAIL  operator-expired-offer-attention. a planted defect made the check fail at backend/internal/modules/commerce/operator_expired_offer_attention.go:36: edit: Accept an incomplete page marked as having more (exit 1)
+--- FAIL: TestOperatorExpiredOfferAttention (0.00s)
+    operator_expired_offer_attention_test.go:29: invalid attention accepted: {"asOf":"2026-12-25T12:00:00Z","more":true,"items":[]}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/commerce	0.015s
+FAIL

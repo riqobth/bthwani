@@ -8,6 +8,18 @@ from runtime_journeys import ci_plan, main, product_scope, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_expired_offer_attention_selects_its_owners(self):
+        for path in ("apps/operator/src/features/dashboard/OrderAttention.tsx",
+                     "backend/internal/modules/commerce/operator_expired_offer_attention.go",
+                     "packages/api-client/src/validation/operator-expired-offer-attention.ts",
+                     "tests/journeys/operator-expired-offer-attention/browser.cjs",
+                     "tests/journeys/contract/operator-expired-offer-attention/Operator.request.yaml"):
+            self.assertIn("operator-expired-offer-attention", select([path]))
+        for section in ("/operator/orders/expired-offer-attention", "OperatorExpiredOfferAttentionItem"):
+            diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+            self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                             ("operator-expired-offer-attention",))
+
     def test_local_feedback_tools_select_focused_checks(self):
         watcher = product_scope("pull_request", "", ["infra/dev/watch-quality.cjs"], "base")
         self.assertTrue(watcher["run_frontend"] and watcher["run_fast_check_only"])
@@ -577,7 +589,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention"))
 
     def test_shopping_attention_selects_its_browser_and_contract(self):
         for path in ("apps/operator/src/features/dashboard/ShoppingAttention.tsx",

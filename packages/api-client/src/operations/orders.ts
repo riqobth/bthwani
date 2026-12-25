@@ -27,6 +27,7 @@ parseStoreStockPriorities,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import {parseOperatorExpiredOfferAttention,type OperatorExpiredOfferAttention} from '../validation/operator-expired-offer-attention';
 import {parseStoreOrderAttention} from "../validation/store-order-attention";
 import { validReturnInspectionInput } from "../validation/return-inspection";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
@@ -39,6 +40,11 @@ export function ordersOperations(context: ClientContext) {
   const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
   const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
   return {
+    operatorExpiredOfferAttention:(s:Session)=>bounded(async(signal):Promise<OperatorExpiredOfferAttention>=>{
+      const r=await api.GET("/operator/orders/expired-offer-attention",{signal,headers:headers(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseOperatorExpiredOfferAttention(r.data);
+    }),
     operatorOrderItems:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET("/operator/orders/{id}/items",{signal,headers:headers(s),params:{path:{id}}});

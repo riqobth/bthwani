@@ -3723,6 +3723,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/orders/expired-offer-attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Oldest ready orders with recorded expired delivery offers. Read only. */
+        get: operations["GetOperatorExpiredOfferAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/orders/monitor": {
         parameters: {
             query?: never;
@@ -12297,6 +12314,21 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             items: components["schemas"]["StoreOrderAttentionItem"][];
+            more: boolean;
+        };
+        OperatorExpiredOfferAttentionItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OperatorExpiredOfferAttention: {
+            /** Format: date-time */
+            asOf: string;
+            items: components["schemas"]["OperatorExpiredOfferAttentionItem"][];
             more: boolean;
         };
     };
@@ -31953,6 +31985,62 @@ export interface operations {
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOperatorExpiredOfferAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded expired offer attention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorExpiredOfferAttention"];
+                };
+            };
+            /** @description Unexpected query parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

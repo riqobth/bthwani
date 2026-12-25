@@ -1,0 +1,5 @@
+[
+ {"file":"backend/internal/modules/commerce/operator_expired_offer_attention.go","find":"(result.More && len(result.Items) != 5)","replace":"false","why":"Accept an incomplete page marked as having more"},
+ {"file":"backend/internal/modules/commerce/operator_expired_offer_attention.go","find":"(item.CreatedAt.Equal(previous.CreatedAt) && item.Id <= previous.Id)","replace":"false","why":"Accept incorrect ordering for equal creation times"},
+ {"file":"backend/internal/modules/commerce/operator_expired_offer_attention.go","find":" || seen[item.Id]","replace":"","why":"Accept repeated order identities"}
+]

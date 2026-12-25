@@ -16,7 +16,7 @@ from commission_policy import configure_synthetic_commission
 from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention',)
+BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2501,6 +2501,43 @@ try:
      status==200 and page=={'items':list(reversed(merchant_orders)),'more':False} and order_stat('store')-before==1)
     check('Customer cannot read another account order or Merchant order list',
           get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    return
+   if mode=='operator-expired-offer-attention':
+    stage='Operator expired offer attention'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('operator-expired-offer-attention requires BTHWANI_BROWSER=1')
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة متابعة العروض')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة متابعة العروض')")
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
+     handover_method,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name,delivery_source,created_at)
+     SELECT n,gen_random_uuid(),2,{f_store_id},CASE WHEN n=9291 THEN 'pending' ELSE 'ready' END,'YER',250,
+     'delivery',{area},'مدينة متابعة العروض','منطقة متابعة العروض','عنوان تجريبي','مستلم تجريبي','bthwani',
+     CASE WHEN n=9290 THEN '2020-01-01T00:00:00Z'::timestamptz
+      WHEN n IN (9291,9292) THEN '2019-01-01T00:00:00Z'::timestamptz
+      ELSE '2025-01-01T00:00:00Z'::timestamptz+n*interval '1 second' END
+     FROM (SELECT 9290 AS n UNION ALL SELECT 9291 UNION ALL SELECT 9292 UNION ALL SELECT generate_series(9300,9324)) x;
+     INSERT INTO fulfillment.deliveries(order_id,stage,offer_expires_at)
+     SELECT id,'offered',CASE WHEN id=9292 THEN now()+interval '1 hour' ELSE now()-interval '1 hour' END
+     FROM commerce.orders WHERE id BETWEEN 9290 AND 9324;""")
+    try:
+     path='/operator/orders/expired-offer-attention'
+     status,attention=get(path,c[1])
+     monitor_status,monitor=get('/operator/orders/monitor?status=ready&stage=expired',c[1])
+     check('Operator attention finds oldest ready expired offers beyond the monitor page',
+      status==monitor_status==200 and attention['more'] and len(attention['items'])==5 and
+      attention['items'][0]['id']==9290 and all(x['id'] not in (9291,9292) for x in attention['items']) and
+      all(x['id']!=9290 for x in monitor['items']))
+     check('Expired offer attention rejects anonymous, Customer, Merchant and unexpected filters',
+      call(url,path)[0]==401 and get(path,b[1])[0]==403 and get(path,a[1])[0]==403 and
+      get(path+'?storeId=1',c[1])[0]==400)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator-expired-offer-attention/browser.cjs'],
+      input=json.dumps([url,*c[2:]]),text=True,timeout=100,check=True)
+     check('Operator opens exact and filtered dispatch views and recovers failed and stale reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/operator-expired-offer-attention',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1]},check)
+    finally:
+     sql('DELETE FROM fulfillment.pickup_locations WHERE order_id BETWEEN 9290 AND 9324; DELETE FROM fulfillment.deliveries WHERE order_id BETWEEN 9290 AND 9324; DELETE FROM commerce.orders WHERE id BETWEEN 9290 AND 9324')
     return
    if mode=='shopping-attention':
     stage='Operator shopping attention'

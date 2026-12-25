@@ -103,7 +103,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
-  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
+  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <div className="operator-overview-grid">

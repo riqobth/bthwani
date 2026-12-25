@@ -332,6 +332,28 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorExpiredOfferAttention = `-- name: OperatorExpiredOfferAttention :one
+WITH candidates AS (
+ SELECT m.id,m.store_id,m.store_name,m.created_at
+ FROM commerce.operator_order_monitor m
+ WHERE m.status='ready' AND m.handover_method='delivery' AND m.delivery_stage='expired'
+ ORDER BY m.created_at,m.id LIMIT 6
+), ranked AS (
+ SELECT id, store_id, store_name, created_at,row_number() OVER (ORDER BY created_at,id) AS n FROM candidates
+)
+SELECT jsonb_build_object('asOf',statement_timestamp(),
+ 'items',coalesce(jsonb_agg(jsonb_build_object('id',id,'storeId',store_id,
+  'storeName',store_name,'createdAt',created_at) ORDER BY created_at,id) FILTER (WHERE n<=5),'[]'::jsonb),
+ 'more',count(*)>5)::jsonb AS attention FROM ranked
+`
+
+func (q *Queries) OperatorExpiredOfferAttention(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorExpiredOfferAttention)
+	var attention []byte
+	err := row.Scan(&attention)
+	return attention, err
+}
+
 const operatorOrderItems = `-- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,

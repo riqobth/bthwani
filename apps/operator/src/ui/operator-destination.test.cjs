@@ -38,3 +38,9 @@ test('shopping evidence referrals use an evidence identity rather than a Store o
   '/ledger?view=shopping-evidence');
  assert.equal(operatorDestination('ledger',42),'/ledger?orderId=42');
 });
+
+test('expired offer attention opens the matching dispatch filters',()=>{
+ assert.equal(operatorDestination('dispatch-monitor',undefined,undefined,undefined,'expired-offers'),
+  '/dispatch-monitor?status=ready&stage=expired');
+ assert.equal(operatorDestination('dispatch-monitor',42),'/dispatch-monitor?orderId=42&open=1');
+});
