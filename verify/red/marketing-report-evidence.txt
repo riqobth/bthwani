@@ -1,0 +1,33 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test tests/journeys/marketing/report-evidence.test.cjs
+# defect: packages/api-client/src/operations/marketing.ts:36 word: 'number' becomes 'string'
+# exit: 1
+# digest: a4b5c314688d8a6d
+FAIL  marketing-report-evidence. a planted defect made the check fail at packages/api-client/src/operations/marketing.ts:36: word: 'number' becomes 'string' (exit 1)
+(node:737560) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:737560) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/operations/marketing.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+✖ campaign reports distinguish links, coupons and private platform revenue (85.620207ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.145648
+
+✖ failing tests:
+
+test at tests/journeys/marketing/report-evidence.test.cjs:15:1
+✖ campaign reports distinguish links, coupons and private platform revenue (85.620207ms)
+  Error: request failed
+      at results (<project>/packages/api-client/src/operations/marketing.ts:48:102)
+      at <anonymous> (<project>/packages/api-client/src/operations/marketing.ts:89:71)
+      at async TestContext.<anonymous> (<project>/tests/journeys/marketing/report-evidence.test.cjs:26:19)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    status: 503
+  }

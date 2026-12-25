@@ -2480,6 +2480,12 @@ try:
 
         verify_financial_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         with (SOURCE.parent/"tests/merchant_coupon_full_refund.sql").open() as fixture:
+            marketing_sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                                     "-v","marketing_sources=1","-U","postgres","-d","stores"],
+                                    stdin=fixture,capture_output=True,text=True,timeout=30)
+        if marketing_sources.returncode: print("Marketing evidence fixture:",marketing_sources.stderr[-2500:],flush=True)
+        check("Campaign links, return customers and platform revenue preserve scoped evidence",marketing_sources.returncode==0)
+        with (SOURCE.parent/"tests/merchant_coupon_full_refund.sql").open() as fixture:
             coupon_setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
                                  "-v","coupon_refund_concurrency=1","-U","postgres","-d","stores"],
                                 stdin=fixture,capture_output=True,text=True,timeout=30)

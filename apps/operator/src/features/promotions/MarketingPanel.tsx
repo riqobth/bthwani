@@ -59,23 +59,27 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
  return <Card title={resultsOnly?'نتائج التسويق':'حملات المنصة'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text type="secondary">{resultsOnly?
-    'الطلبات المكتملة المرتبطة بالكوبونات حسب تاريخ إنشاء الطلب. لا تثبت النتائج أن الحملة سببت الطلب.':
+    'الطلبات المكتملة حسب تاريخ إنشائها. ربط الرابط اختيار من العميل، ولا يثبت سبب الشراء.':
     'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
    {error?<Alert type="warning" showIcon title={error}/>:null}
    {notice?<Alert type="info" showIcon title={notice}/>:null}
    {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
    {!error&&(resultsOnly?<>
     <Segmented value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
-    <Typography.Text type="secondary">التسوية إجمالي الطلب المطابق قبل الاسترداد. الخصم على المتجر عند الطلب. مصدر الرابط والربح غير متاحين.</Typography.Text>
+    <Typography.Text type="secondary">التسوية إجمالي الطلب المطابق قبل الاسترداد. إيراد المنصة صافي قيود العمولة والاسترداد لطلبات الكوبون. العميل العائد له طلب مكتمل سابق في المتجر.</Typography.Text>
     <Table scroll={{x:900}} loading={loading} rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results?.rows??[]} pagination={false}
      columns={[
       {title:'الحملة',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId},
       {title:'المتجر',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.storeName??'—'},
-      {title:'طلبات مكتملة',dataIndex:'completedOrders'},
+      {title:'طلبات بالكوبون',dataIndex:'completedOrders'},
+      {title:'طلبات مرتبطة بالرابط',dataIndex:'linkedOrders'},
+      {title:'عملاء عائدون',dataIndex:'returningCustomers'},
       {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
       {title:'خصم المتجر',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
       {title:'تسويات مطابقة',render:(_,r)=>r.settledOrders+' طلب · '+formatMoney(r.settledMinor,r.currency)},
       {title:'استردادات مسجلة',render:(_,r)=>r.refundedOrders+' طلب · '+formatMoney(r.refundMinor,r.currency)},
+      {title:'طلبات بلا تسوية',render:(_,r)=>r.completedOrders-r.settledOrders},
+      {title:'صافي إيراد المنصة',render:(_,r)=>r.platformRevenueMinor===null?'غير متاح':formatMoney(r.platformRevenueMinor,r.currency)},
      ]}/>
    </>:<Table<OperatorMarketingCampaign> loading={loading} rowKey="id" dataSource={(rows??[]).filter(c=>{
     if(target&&String(c.id)!==target)return false;

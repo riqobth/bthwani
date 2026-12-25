@@ -4,6 +4,9 @@
 
 The three apps use Expo SDK 58. Select native modules by BTHWANI responsibility,
 using the installed SDK's bundled native module versions and the workspace lock.
+Keep the shared Expo runtime and TypeScript versions aligned across the three
+apps and ui-expo. Native module changes require a compatible development client
+to be rebuilt before device verification.
 The historical Samrim archive is an ideas reference only. Its package list is
 not a requirement for this product.
 
@@ -19,9 +22,9 @@ not a requirement for this product.
 | `expo-notifications` | `~58.1.12` | Yes | Yes | Yes | Device notifications |
 | `expo-haptics` | `~58.0.8` | Yes | Yes | Yes | Optional tactile feedback |
 | `expo-camera` | `~58.0.15` | Yes | Yes | Yes | Customer delivery QR, Merchant GTIN; Captain capture remains unimplemented |
-| `expo-task-manager` | `~58.0.16` | No | No | Yes | Background location tasks |
+| `expo-task-manager` | `~58.0.17` | No | No | Yes | Background location tasks |
 | `expo-video` | `~58.0.14` | Yes | Yes | No | Approved short media and previews |
-| `expo-sharing` | `~58.0.24` | Yes | Yes | No | User-initiated document sharing |
+| `expo-sharing` | `~58.0.25` | Yes | Yes | No | User-initiated document sharing |
 | `expo-image-manipulator` | `~58.0.16` | No | Yes | No | Catalogue image resizing |
 
 These modules are installed and linked. They do not yet provide complete

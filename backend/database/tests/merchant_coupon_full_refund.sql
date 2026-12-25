@@ -1,6 +1,9 @@
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL plpgsql.check_asserts=on;
+\if :{?marketing_sources}
+SET LOCAL bthwani.marketing_sources='on';
+\endif
 \if :{?coupon_refund_concurrency}
 SET LOCAL bthwani.coupon_refund_setup='on';
 \endif
@@ -24,7 +27,7 @@ DECLARE
  customer uuid:='19998003-0000-4000-8000-000000000001';
  store bigint; item bigint; other_item bigint; o bigint; partial_order bigint; multi_order bigint;
  percent_order bigint; zero_discount_order bigint; free_order bigint; loop_order bigint;
- report jsonb; campaign bigint; coupon bigint;
+ report jsonb; campaign bigint; coupon bigint; intent jsonb; intent_id uuid;
  version text; preview jsonb; receipt jsonb; account bigint; other_account bigint; balance bigint; entry bigint; snapshot jsonb;
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Coupon refund store');
@@ -249,7 +252,27 @@ BEGIN
  ASSERT report @> '{"currency":"YER","completedOrders":3,"salesMinor":5903,"discountMinor":606,
    "settledOrders":3,"settledMinor":5903,"refundedOrders":1,"refundMinor":1800}'::jsonb,report::text;
  ASSERT EXISTS (SELECT FROM jsonb_array_elements(promotions.operator_campaign_results(op,30)->'rows') v
-   WHERE (v->>'campaignId')::bigint=campaign AND v=report);
+   WHERE (v->>'campaignId')::bigint=campaign AND v-'platformRevenueMinor'=report-'platformRevenueMinor');
+ IF current_setting('bthwani.marketing_sources',true)='on' THEN
+  INSERT INTO commerce.checkout_attempts(request_id,customer_person_id,reviewed_body,closed)
+  SELECT request_id,customer_person_id,jsonb_build_object('requestId',request_id,'storeId',store_id,'campaignId',campaign),true
+  FROM commerce.orders WHERE id IN(o,percent_order);
+  -- A foreign or nonexistent campaign cannot contribute to a report.
+  INSERT INTO commerce.checkout_attempts(request_id,customer_person_id,reviewed_body,closed)
+  SELECT request_id,customer_person_id,jsonb_build_object('requestId',request_id,'storeId',store_id,'campaignId',9007199254740991),true
+  FROM commerce.orders WHERE id=multi_order;
+  report:=promotions.campaign_results(merchant,store,30)->'rows'->0;
+  ASSERT report @> '{"linkedOrders":2,"returningCustomers":1,"platformRevenueMinor":null}'::jsonb,report::text;
+  ASSERT EXISTS (SELECT FROM jsonb_array_elements(promotions.operator_campaign_results(op,30)->'rows') v
+   WHERE (v->>'campaignId')::bigint=campaign AND (v->>'platformRevenueMinor')::bigint=205),
+   'operator revenue must match posted commission less the refund';
+  intent_id:=gen_random_uuid();
+  intent:=jsonb_build_object('requestId',intent_id,'storeId',store,'campaignId',campaign);
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent)=-1;
+  ASSERT commerce.save_checkout_attempt(customer,intent_id,intent)=1;
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent)=1;
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent-'campaignId')=-1;
+ END IF;
  ASSERT finance.customer_inspected_wallet_refund(customer,o,item)->>'amountMinor'='1800';
  ASSERT finance.merchant_inspected_wallet_refund(merchant,o,item)=finance.customer_inspected_wallet_refund(customer,o,item);
  ASSERT finance.customer_inspected_wallet_refund(merchant,o,item)='404'::jsonb;

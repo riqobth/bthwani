@@ -34,12 +34,15 @@ function publicDetail(v:unknown):PublicCampaignDetail {
  return v as PublicCampaignDetail;
 }
 const amount=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
-function results(v:unknown,days:MarketingDays):MarketingResults {
+function results(v:unknown,days:MarketingDays,operator:boolean):MarketingResults {
  if(!record(v)||v.days!==days||!validTime(v.from)||!validTime(v.until)||
   Date.parse(String(v.until))-Date.parse(String(v.from))!==days*86400000||!Array.isArray(v.rows)||
   !v.rows.every(r=>record(r)&&storeId(r.campaignId)&&typeof r.currency==='string'&&/^[A-Z]{3}$/.test(r.currency)&&
    amount(r.completedOrders)&&amount(r.salesMinor)&&amount(r.discountMinor)&&amount(r.settledOrders)&&
    amount(r.settledMinor)&&amount(r.refundedOrders)&&amount(r.refundMinor)&&
+   amount(r.linkedOrders)&&amount(r.returningCustomers)&&
+   (operator?amount(r.platformRevenueMinor)&&r.platformRevenueMinor<=r.settledMinor:r.platformRevenueMinor===null)&&
+   r.returningCustomers<=r.completedOrders&&
    r.refundedOrders<=r.settledOrders&&r.settledOrders<=r.completedOrders&&
    r.refundMinor<=r.settledMinor&&r.settledMinor<=r.salesMinor&&
    (r.settledOrders===0)===(r.settledMinor===0)&&(r.refundedOrders===0)===(r.refundMinor===0)))throw new ServiceError(503);
@@ -83,11 +86,11 @@ export function marketingOperations({api,headers,bounded}:ClientContext) {
   storeMarketingResults:(s:Session,n:number,days:MarketingDays)=>bounded(async signal=>{
    id(n);period(days);
    const r=await api.GET('/stores/{id}/marketing/results',{signal,headers:headers(s),params:{path:{id:n},query:{days}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days,false);
   }),
   operatorMarketingResults:(s:Session,days:MarketingDays)=>bounded(async signal=>{
    period(days);const r=await api.GET('/operator/marketing/results',{signal,headers:headers(s),params:{query:{days}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days,true);
   }),
   publicCampaignPage:(before?:number)=>bounded(async signal=>{
    if(before!==undefined&&!storeId(before))throw new ServiceError(400);

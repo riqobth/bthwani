@@ -58,10 +58,12 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
     ]}/>:<Typography.Text type="secondary">بيانات الحملات غير متاحة.</Typography.Text>}
    </Card>
    <Card title="نتائج آخر 7 أيام" extra={<Button onClick={()=>onNavigate('marketing-results')}>كل النتائج</Button>}>
-    <Typography.Paragraph type="secondary">طلبات مكتملة مرتبطة بالكوبونات. لا تثبت النتائج أن الحملة سببت الطلب.</Typography.Paragraph>
+    <Typography.Paragraph type="secondary">تُحسب الكوبونات وروابط الحملات المختارة من العميل بصورة مستقلة. لا تثبت النتائج أن الحملة سببت الطلب.</Typography.Paragraph>
     {results?<Table rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results.rows} pagination={{pageSize:5,hideOnSinglePage:true}} columns={[
      {title:'الحملة',render:(_,r)=>campaigns?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId},
-     {title:'طلبات مكتملة',dataIndex:'completedOrders'},
+     {title:'طلبات بالكوبون',dataIndex:'completedOrders'},
+     {title:'طلبات مرتبطة بالرابط',dataIndex:'linkedOrders'},
+     {title:'صافي إيراد المنصة',render:(_,r)=>r.platformRevenueMinor===null?'غير متاح':formatMoney(r.platformRevenueMinor,r.currency)},
      {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
      {title:'قيمة الخصومات',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
     ]}/>:<Typography.Text type="secondary">النتائج غير متاحة.</Typography.Text>}

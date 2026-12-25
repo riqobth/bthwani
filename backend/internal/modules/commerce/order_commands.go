@@ -88,7 +88,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}

@@ -139,6 +139,8 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      <Body color="muted">بداية العرض {couponScheduleLabel(c.startsAt)}</Body>
      <Body color="muted">نهاية العرض {couponScheduleLabel(c.endsAt)}</Body>
      <Body color="muted">{!c.enabled?'متوقفة':Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
+     {c.enabled&&Date.parse(c.startsAt)<=Date.now()&&Date.now()<Date.parse(c.endsAt)?
+      <CampaignShare key={c.id+':'+c.revision} client={client} storeId={storeId} campaignId={c.id}/>:null}
      <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
       {c.enabled?'إيقاف ظهور الحملة':'استئناف ظهور الحملة'}
      </Button>
@@ -156,6 +158,30 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   </>}
   <Button compact variant="ghost" disabled={busy} onPress={()=>void load()}>تحديث الحملات</Button>
  </Card>;
+}
+
+function CampaignShare({client,storeId,campaignId}:{client:Client;storeId:number;campaignId:number}){
+ const [state,setState]=useState<'closed'|'loading'|'ready'|'unavailable'|'failed'>('closed');
+ useEffect(()=>{
+  if(state!=='loading')return;
+  let live=true;
+  void client.publicCampaignDetail(storeId,campaignId,false).then(
+   ()=>{if(live)setState('ready')},
+   error=>{if(live)setState(error instanceof ServiceError&&error.status===404?'unavailable':'failed')});
+  return ()=>{live=false};
+ },[client,storeId,campaignId,state]);
+ return <Stack gap="xs">
+  {state==='ready'?<>
+   <Body color="muted">شارك رابط الحملة مع العميل. يمكنه اختيار ربط طلبه بها عند الدفع.</Body>
+   <StoreShare merchant storeId={storeId} campaignId={campaignId}/>
+   <Button compact variant="ghost" onPress={()=>setState('closed')}>إخفاء الرابط</Button>
+  </>:<>
+   {state==='unavailable'||state==='failed'?<Body role="status" color="muted">{state==='unavailable'?'الحملة غير متاحة للمشاركة حاليًا.':'تعذر التحقق من الحملة.'}</Body>:null}
+   <Button compact variant="secondary" disabled={state==='loading'} onPress={()=>setState('loading')}>
+    {state==='loading'?'جارٍ التحقق…':state==='closed'?'عرض رابط الحملة':'إعادة التحقق'}
+   </Button>
+  </>}
+ </Stack>;
 }
 
 function GrowthTip({client,session,storeId,days}:Pick<Props,'client'|'session'|'storeId'>&{days:MarketingDays}){
@@ -189,7 +215,7 @@ function Results({client,session,storeId,active}:Props){
  },[client,session,storeId,days,active,revision]);
  return <Card gap="md">
   <SectionTitle>نتائج الكوبونات المرتبطة بالحملات</SectionTitle>
-  <Body color="muted">طلبات مكتملة حسب تاريخ إنشائها. قد يُستخدم الرمز مباشرة. لا نعرف أي الطلبات جاء من رابط مشاركة، ولا تقيس هذه الأرقام الربح.</Body>
+  <Body color="muted">طلبات مكتملة حسب تاريخ إنشائها. يختار العميل ربط الطلب بالحملة عند الدفع. قد يستخدم الكوبون مباشرة، وربط الرابط لا يثبت سبب الشراء.</Body>
   <Stack flexDirection="row" gap="sm">
    {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'ghost'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
   </Stack>
@@ -198,9 +224,13 @@ function Results({client,session,storeId,active}:Props){
    data.rows.length===0?<Body color="muted">لا توجد طلبات مكتملة مرتبطة في الفترة.</Body>:
    data.rows.map(r=><Stack key={r.campaignId+'-'+r.currency} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
     <Body emphasis="strong">{names.find(c=>c.id===r.campaignId)?.title??'حملة'}</Body>
-    <Body>{r.completedOrders} طلب مكتمل</Body><Body>قيمة الطلبات {formatMoney(r.salesMinor,r.currency)}</Body>
+    <Body>{r.completedOrders} طلب مكتمل بالكوبون</Body>
+    <Body>طلبات اختار أصحابها ربطها بالحملة · {r.linkedOrders}</Body>
+    <Body color="muted">عملاء عائدون استخدموا الكوبون · {r.returningCustomers}</Body>
+    <Body>قيمة الطلبات {formatMoney(r.salesMinor,r.currency)}</Body>
     <Body color="muted">خصم المتجر عند الطلب {formatMoney(r.discountMinor,r.currency)}</Body>
     <Body>تسويات مطابقة قبل الاسترداد · {r.settledOrders} طلب · {formatMoney(r.settledMinor,r.currency)}</Body>
+    {r.completedOrders>r.settledOrders?<Body color="muted">طلبات بلا تسوية مطابقة · {r.completedOrders-r.settledOrders}</Body>:null}
     <Body>استردادات مسجلة · {r.refundedOrders} طلب · {formatMoney(r.refundMinor,r.currency)}</Body>
     {r.refundedOrders>0?<Body color="muted">راجع أسباب الاسترداد قبل تكرار العرض.</Body>:r.completedOrders>r.settledOrders?<Body color="muted">بعض الطلبات بلا تسوية مطابقة. راجعها قبل تقييم العرض.</Body>:null}
    </Stack>)}

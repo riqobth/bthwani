@@ -3260,14 +3260,18 @@ test('marketing validates store scope, consent and result periods',async()=>{
   fixture({from:'2026-12-20T00:00:00Z',until:'2026-12-27T00:00:00Z',days:7,rows:[]});
   assert.equal((await api.storeMarketingResults(browser,7,7)).days,7);
   await assert.rejects(api.storeMarketingResults(browser,7,30),rejected(503));
-  const row={campaignId:4,currency:'YER',completedOrders:2,salesMinor:800,discountMinor:200,settledOrders:1,settledMinor:400,refundedOrders:1,refundMinor:100};
+  const row={campaignId:4,currency:'YER',completedOrders:2,salesMinor:800,discountMinor:200,settledOrders:1,settledMinor:400,refundedOrders:1,refundMinor:100,linkedOrders:3,returningCustomers:1,platformRevenueMinor:null};
   const report={from:'2026-12-20T00:00:00Z',until:'2026-12-27T00:00:00Z',days:7,rows:[row]};
   fixture(report);
   assert.deepEqual(await api.storeMarketingResults(browser,7,7),report);
-  for(const invalid of [{refundMinor:401},{settledMinor:801},{settledOrders:3},{refundedOrders:2},{refundMinor:undefined},{refundedOrders:0}]){
+  for(const invalid of [{refundMinor:401},{settledMinor:801},{settledOrders:3},{refundedOrders:2},{refundMinor:undefined},{refundedOrders:0},{linkedOrders:-1},{returningCustomers:3},{platformRevenueMinor:1}]){
    fixture({...report,rows:[{...row,...invalid}]});
-   await assert.rejects(api.operatorMarketingResults(browser,7),rejected(503));
+   await assert.rejects(api.storeMarketingResults(browser,7,7),rejected(503));
   }
+  fixture({...report,rows:[{...row,platformRevenueMinor:15}]});
+  assert.equal((await api.operatorMarketingResults(browser,7)).rows[0].platformRevenueMinor,15);
+  fixture({...report,rows:[{...row,platformRevenueMinor:401}]});
+  await assert.rejects(api.operatorMarketingResults(browser,7),rejected(503));
   fixture([{...campaign,storeName:'متجر',eligibleNow:true,platformOptIn:false}]);
   await assert.rejects(api.operatorCampaigns(browser),rejected(503));
   const card={id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10',endsAt:'2026-12-27T00:00:00Z'};

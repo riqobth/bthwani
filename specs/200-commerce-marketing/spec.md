@@ -13,8 +13,8 @@ unavailable. Authorization failures follow the existing session handling.
 
 Merchant Marketing verifies the public Store before offering its Customer URL
 and QR. Customers may share the Store or an available catalogue item's details.
-A link carries only the Store and optional item ID. Opening it never changes a
-cart. Show unavailable items and allow retry after failed reads. Operator
+A link carries the Store and an optional item or campaign ID. Opening it never
+changes a cart. Show unavailable items and allow retry after failed reads. Operator
 overview shows featuring consent and coupon discounts by currency.
 
 Campaign review shows Store funding, available uses and the intersection of
@@ -24,3 +24,14 @@ use coupon availability or reconciled results. Suggestions never write.
 For each completed coupon cohort report matched settlement count and gross
 amount, refunded order count and recorded refund amount in the same currency.
 No inference of source, incrementality, profit or cash payout.
+
+An explicitly shared campaign link may be attached to a checkout by the
+Customer. The Customer can remove the link before submitting. Record the
+selected campaign ID in the existing reviewed checkout attempt only. No
+background tracking, customer lists or financial incentives are introduced.
+An order without a saved selection has an unknown source. A supplied ID is
+not proof of a visit or of causal impact. Results count attached links
+separately from coupon use. Report returning Customers as distinct people
+with an earlier completed order at the same Store. Platform revenue is
+the net posted platform revenue for the coupon cohort, including recorded
+refund reversals. Unsettled counts are derived from unmatched completed orders.

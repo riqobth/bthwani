@@ -28,3 +28,7 @@ readback. No duplicate writes were sent. Chrome/API qualification passed
 - [x] Review current opted-in marketplace opportunities and show Store stock,
   demand, cancellation and refund guidance without writes.
 - [x] Keep platform funding closed under owner decision 05 after evaluation.
+
+- [x] Verify optional campaign link selection through durable checkout and
+  distinguish attached links from coupon use in reports.
+- [x] Verify posted platform revenue, returning Customers and unsettled orders.

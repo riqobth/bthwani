@@ -47,3 +47,31 @@ Native sharing, physical QR scanning and production origin configuration
 remain unverified. Platform funding remains disabled pending an owner
 decision on budget and financial policy. No link attribution or incremental
 sales measurement is claimed.
+
+The next increment records a Customer's explicit link selection in the
+existing reviewed checkout. An order can use a coupon without selecting a
+link, or select a link without using the coupon. Reports keep these counts
+separate. A link is self-reported context and does not establish a visit or
+incremental sales. Return counts use distinct Customers with an earlier
+completed order at the same Store. The Operator sees net posted platform
+revenue for the coupon cohort, including recorded refund reversals. Store
+responses redact platform revenue. Unsettled counts are derived from the
+completed and matched settlement counts.
+
+The implementation reuses the existing Store link and QR, checkout attempt,
+coupon redemption and Finance journal authorities. Direct review covered
+legacy-client replay, ownership, foreign campaign IDs, currency, refund
+reversal and uncertain writes. No new financial writer or external tracking
+service is used. The full isolated migration qualification passed 669 checks.
+Chrome and the real API passed 38 focused checks, including a settled
+link-only order and report readback after closing its attempt. The live and
+fast checks passed 9 and 11 affected checks. Expo Web exports and SDK package
+checks passed for all three apps. Native device verification remains open.
+Independent Goldfish review and hosted CodeRabbit review were unavailable
+under the current authorization. The focused review used direct source,
+PostgreSQL, Go, client and browser evidence.
+The 100x sampled report check caught 29 of 30 planted changes in the selected
+validation lines. One combined timestamp guard change survived. The separate
+public campaign test covers public terms and pagination, with 4 of 12 sampled
+changes caught across the wider module. These samples do not establish complete
+mutation coverage.

@@ -31,7 +31,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -41,6 +41,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	rawItems, okI := fields["items"].([]any)
 	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["campaignId"]; found {
+		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+		if !valid {
+			return out, nil, nil, false
+		}
+		out.CampaignId = &id
 	}
 
 	if handoverRaw, hasHandover := fields["handoverMethod"]; hasHandover {
@@ -235,6 +242,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
+		CampaignId:          out.CampaignId,
 		RequestId:           reqID,
 		SavedAddressId:      out.SavedAddressId,
 		StoreId:             storeID,

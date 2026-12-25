@@ -30,8 +30,8 @@ import { NextOpening } from './NextOpening';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({sharedId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
- sharedId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
+ sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
  onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>void;
@@ -90,7 +90,36 @@ export function StoreExperience({sharedId,initialQuery,initialQuantity,initialMe
  const wide=width>=1100;
  const [cartExpanded,setCartExpanded]=useState(true);
  const theme=useDesignTheme();
- const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
+ const [source,setSource]=useState<{id:number;title:string}|'unavailable'|'failed'>();
+ const [sourceRetry,setSourceRetry]=useState(0);
+ const [attachedSource,setAttachedSource]=useState<number>();
+ useEffect(()=>{
+  void sourceRetry;
+  if(sharedCampaignId===undefined)return;
+  let live=true;
+  void api.publicCampaignDetail(store.id,sharedCampaignId,false).then(
+   c=>{if(live)setSource({id:c.id,title:c.title})},
+   error=>{if(live)setSource(error instanceof Error&&'status' in error&&error.status===404?'unavailable':'failed')});
+  return ()=>{live=false};
+ },[api,store.id,sharedCampaignId,sourceRetry]);
+ const selectedSource=typeof source==='object'&&source.id===sharedCampaignId&&attachedSource===source.id?source.id:undefined;
+ const cartPanel=review.lines.length?<Stack gap="md">
+  {sharedCampaignId!==undefined?<Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+   {typeof source==='object'&&source.id===sharedCampaignId?<>
+    <Body emphasis="strong">{source.title}</Body>
+    <Body color="muted">يمكنك إخبار المتجر أن رابط الحملة ساعدك في الوصول إلى الطلب. الاختيار لا يغيّر السعر أو يفعّل الكوبون.</Body>
+    <Button compact variant="secondary" disabled={busy||locked} selected={selectedSource!==undefined}
+     onPress={()=>setAttachedSource(selectedSource===undefined?source.id:undefined)}>
+     {selectedSource===undefined?'ربط الطلب بالحملة':'إلغاء ربط الطلب بالحملة'}
+    </Button>
+   </>:<>
+    <Body role="status" color="muted">{source==='unavailable'?'الحملة غير متاحة حاليًا. يمكنك متابعة الطلب.':source==='failed'?'تعذر التحقق من الحملة. يمكنك متابعة الطلب.':'جارٍ التحقق من الحملة…'}</Body>
+    {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
+   </>}
+  </Stack>:null}
+  <CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+   onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
+ </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();

@@ -3670,6 +3670,60 @@ try:
     from coupon_concurrency import verify
     verify(db,P,check)
    elif mode=='marketing-campaigns':
+    stage='campaign source reviewed checkout'
+    source_coupon=int(sql(f"SELECT (promotions.create_store_coupon('{a[0]}'::uuid,{f_store_id},'SOURCE10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')"))
+    source_campaign=int(sql(f"SELECT (promotions.create_campaign('{a[0]}'::uuid,{f_store_id},{source_coupon},'حملة المصدر',now()-interval '1 day',now()+interval '1 day',false)->>'id')"))
+    source_item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'خبز بر','رغيف',250,'YER',10,true)"))
+    request_id=str(uuidlib.uuid4())
+    reviewed={'requestId':request_id,'storeId':f_store_id,'campaignId':source_campaign,
+      'items':[{'itemId':source_item,'quantity':1,'expected':{'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER'}}]}
+    source_headers={**token(b[1]),'X-BTHWANI-Campaign-Source':'v1'}
+    attempt='/orders/checkout-attempt'
+    check('campaign source requires compatible client',
+      call(url,attempt,'PUT',reviewed,token(b[1]))[0]==400)
+    saved=call(url,attempt,'PUT',reviewed,source_headers)
+    check('campaign source is saved in reviewed intent',saved[0]==200 and saved[1]['campaignId']==source_campaign)
+    check('legacy client cannot discard saved campaign source',call(url,attempt+'?includeHandover=true','GET',None,token(b[1]))[0]==409)
+    restored=call(url,attempt+'?includeHandover=true','GET',None,source_headers)
+    check('campaign source survives readback and prevents changed replay',
+      restored==saved and call(url,attempt,'PUT',{**reviewed,'campaignId':source_campaign+1},source_headers)[0]==409)
+    check('campaign source attempt closes without creating an order',
+      call(url,attempt+'/'+request_id+'/close','POST',None,source_headers)[0]==200)
+    # Complete a real synthetic order without applying the coupon. The link
+    # must survive creation and settlement independently of coupon use.
+    agreement=str(uuidlib.uuid4())
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('{agreement}',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('{agreement}',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('{agreement}',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+      SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='{agreement}';""")
+    check('synthetic customer funds the campaign order',
+      credit_fixture({'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200)
+    order_review={**reviewed,'requestId':str(uuidlib.uuid4())}
+    check('campaign order saves its original review',call(url,attempt,'PUT',order_review,source_headers)==(200,order_review))
+    status,source_order=call(url,'/orders','POST',order_review,source_headers)
+    check('campaign order creation and replay preserve one order',status==200 and
+      call(url,'/orders','POST',order_review,source_headers)==(200,source_order) and
+      call(url,'/orders','POST',{**order_review,'campaignId':source_campaign+1},source_headers)[0]==409)
+    source_order_id=source_order['id']
+    check('campaign order holds synthetic wallet funds',
+      pay_order(call,url,source_order_id,str(uuidlib.uuid4()),token(b[1]))[0]==200)
+    for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
+     check('campaign order '+action,call(url,f'/stores/{f_store_id}/orders/{source_order_id}/transition',
+       'POST',{'action':action,'revision':str(revision)},token(a[1]))[0]==200)
+    check('campaign order settles',call(url,f'/operator/orders/{source_order_id}/settle','POST',None,token(c[1]))[0]==200)
+    source_report=get(f'/stores/{f_store_id}/marketing/results?days=30',a[1])
+    operator_report=get('/operator/marketing/results?days=30',c[1])
+    store_row=next((r for r in source_report[1]['rows'] if r['campaignId']==source_campaign),None)
+    operator_row=next((r for r in operator_report[1]['rows'] if r['campaignId']==source_campaign),None)
+    check('settled link-only order is separate from coupon use and private revenue',
+      store_row is not None and store_row['linkedOrders']==1 and store_row['completedOrders']==0 and
+      store_row['platformRevenueMinor'] is None and operator_row is not None and operator_row['linkedOrders']==1)
+    check('completed campaign attempt closes without losing report evidence',
+      call(url,attempt+'/'+order_review['requestId']+'/close','POST',None,source_headers)[0]==200 and
+      any(r['campaignId']==source_campaign and r['linkedOrders']==1 for r in
+        get(f'/stores/{f_store_id}/marketing/results?days=30',a[1])[1]['rows']))
     migration=(P/'database/migrations/00270_campaign_card_expiry.sql').read_text()
     up,down=migration.split('-- +goose Down',1)
     up=up.split('-- +goose Up',1)[1]

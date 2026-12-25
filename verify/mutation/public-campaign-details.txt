@@ -1,11 +1,23 @@
 $ node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/public-campaign-details.test.cjs
 mutate public-campaign-details
 files packages/api-client/src/operations/marketing.ts
-planted 6 edits from the list you wrote.
-killed    6. The check failed on a planted defect.
-survived  0. The check passed with the defect in place.
+planted 12 of 455 possible edits (sampled, seed 1, at most 12).
+killed    4. The check failed on a planted defect.
+survived  8. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     6 of 6 caught of the defects that ran, 100%.
+score     4 of 12 caught of the defects that ran, 33.3%.
+
+survivors. Each is a defect the check did not notice.
+  packages/api-client/src/operations/marketing.ts:11  word: 'boolean' becomes 'percent_bps'
+  packages/api-client/src/operations/marketing.ts:16  word: 'boolean' becomes 'number'
+  packages/api-client/src/operations/marketing.ts:16  throw: delete throw new ServiceError(503);
+  packages/api-client/src/operations/marketing.ts:20  word: 'string' becomes 'fixed_minor'
+  packages/api-client/src/operations/marketing.ts:21  logic: || becomes &&
+  packages/api-client/src/operations/marketing.ts:83  condition: !r.response.ok becomes false
+  packages/api-client/src/operations/marketing.ts:96  operand: delete before!==undefined&&
+  packages/api-client/src/operations/marketing.ts:98  throw: throw new ServiceError(r.response.status); becomes return signal;
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
 What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
 A count is about the defects planted and says nothing about the ones that were not.
@@ -13,9 +25,15 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    packages/api-client/src/operations/marketing.ts:103  edit: identity. exit 1
-  killed    packages/api-client/src/operations/marketing.ts:29  edit: percentage. exit 1
-  killed    packages/api-client/src/operations/marketing.ts:30  edit: minimum. exit 1
-  killed    packages/api-client/src/operations/marketing.ts:93  edit: order. exit 1
-  killed    packages/api-client/src/operations/marketing.ts:93  edit: cursor. exit 1
-  killed    packages/api-client/src/operations/marketing.ts:94  edit: next cursor. exit 1
+  survived  packages/api-client/src/operations/marketing.ts:11  word: 'boolean' becomes 'percent_bps'
+  survived  packages/api-client/src/operations/marketing.ts:16  word: 'boolean' becomes 'number'
+  survived  packages/api-client/src/operations/marketing.ts:16  throw: delete throw new ServiceError(503);
+  survived  packages/api-client/src/operations/marketing.ts:20  word: 'string' becomes 'fixed_minor'
+  survived  packages/api-client/src/operations/marketing.ts:21  logic: || becomes &&
+  killed    packages/api-client/src/operations/marketing.ts:28  logic: || becomes &&. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:31  logic: || becomes &&. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:33  throw: delete throw new ServiceError(503);. exit 1
+  survived  packages/api-client/src/operations/marketing.ts:83  condition: !r.response.ok becomes false
+  survived  packages/api-client/src/operations/marketing.ts:96  operand: delete before!==undefined&&
+  survived  packages/api-client/src/operations/marketing.ts:98  throw: throw new ServiceError(r.response.status); becomes return signal;
+  killed    packages/api-client/src/operations/marketing.ts:102  operand: delete || (v.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==v.nextBefore)). exit 1

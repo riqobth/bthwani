@@ -5,11 +5,11 @@ import {useDesignTheme} from './theme/provider';
 import {storeLink} from './store-link';
 import {QR} from './qr';
 
-export function StoreShare({storeId,itemId,merchant=false}:{storeId:number;itemId?:number;merchant?:boolean}){
+export function StoreShare({storeId,itemId,campaignId,merchant=false}:{storeId:number;itemId?:number;campaignId?:number;merchant?:boolean}){
  const theme=useDesignTheme();
  const [status,setStatus]=useState<'copied'|'manual'>();
  const web=Platform.OS==='web';
- const url=storeLink(web&&!merchant&&typeof window!=='undefined'?window.location.origin:process.env.EXPO_PUBLIC_CUSTOMER_ORIGIN,storeId,itemId);
+ const url=storeLink(web&&!merchant&&typeof window!=='undefined'?window.location.origin:process.env.EXPO_PUBLIC_CUSTOMER_ORIGIN,storeId,itemId,campaignId);
  if(!url)return merchant?<Body role="alert">رابط تطبيق العميل غير متاح حاليًا.</Body>:null;
  const link=url;
  async function share(){
@@ -26,7 +26,7 @@ export function StoreShare({storeId,itemId,merchant=false}:{storeId:number;itemI
   {merchant?<QR payload={link}/>:null}
   {merchant||status==='manual'?<Text selectable style={{color:theme.text}}>{link}</Text>:null}
   <Button compact variant="secondary" onPress={()=>void share()}>
-   {(web&&typeof navigator!=='undefined'&&!navigator.share?'نسخ رابط ':'مشاركة ')+(itemId?'المنتج':'المتجر')}
+   {(web&&typeof navigator!=='undefined'&&!navigator.share?'نسخ رابط ':'مشاركة ')+(campaignId?'الحملة':itemId?'المنتج':'المتجر')}
   </Button>
   {status?<Body role="status">{status==='copied'?'تم نسخ الرابط':'يمكنك تحديد الرابط ونسخه يدويًا.'}</Body>:null}
  </Stack>;

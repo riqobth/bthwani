@@ -7205,6 +7205,8 @@ export interface components {
              * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
              */
             walletMinor?: number;
+            /** Format: int64 */
+            campaignId?: number;
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -7709,6 +7711,8 @@ export interface components {
              * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
              */
             walletMinor?: number;
+            /** Format: int64 */
+            campaignId?: number;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -9716,6 +9720,12 @@ export interface components {
             refundedOrders: number;
             /** Format: int64 */
             refundMinor: number;
+            /** Format: int64 */
+            linkedOrders: number;
+            /** Format: int64 */
+            returningCustomers: number;
+            /** Format: int64 */
+            platformRevenueMinor: number | null;
         };
         MarketingResults: {
             /** Format: date-time */

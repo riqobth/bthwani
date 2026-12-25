@@ -1,19 +1,19 @@
 # made by 100x verify mutate
 # command: node --experimental-transform-types --test --test-reporter=tap tests/journeys/stores/public-campaign-details.test.cjs
-# defect: packages/api-client/src/operations/marketing.ts:103 edit: identity
+# defect: packages/api-client/src/operations/marketing.ts:28 logic: || becomes &&
 # exit: 1
-# digest: 6c5b37cf948608fa
-FAIL  public-campaign-details. a planted defect made the check fail at packages/api-client/src/operations/marketing.ts:103: edit: identity (exit 1)
+# digest: aaa52dddf1b6eeed
+FAIL  public-campaign-details. a planted defect made the check fail at packages/api-client/src/operations/marketing.ts:28: logic: || becomes && (exit 1)
 TAP version 13
-# (node:1792418) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+# (node:723926) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
-# (node:1792418) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/operations/marketing.ts is not specified and it doesn't parse as CommonJS.
+# (node:723926) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/operations/marketing.ts is not specified and it doesn't parse as CommonJS.
 # Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 # To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
 # Subtest: public campaigns validate terms, identity, eligibility failures and page cursors
 not ok 1 - public campaigns validate terms, identity, eligibility failures and page cursors
   ---
-  duration_ms: 136.688321
+  duration_ms: 84.37999
   type: 'test'
   location: '<project>/tests/journeys/stores/public-campaign-details.test.cjs:10:1'
   failureType: 'testCodeFailure'
@@ -33,4 +33,4 @@ not ok 1 - public campaigns validate terms, identity, eligibility failures and p
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 257.849672
+# duration_ms 162.44485

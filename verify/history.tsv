@@ -417,3 +417,21 @@ ts	id	event	commit	hash	note	result
 2026-12-25T20:40:03Z	inspected-refund-line	add	e69922aa	c4400ad7e9b87b5f	Readbacks match the order, inspected item, currency and quantity and cannot exceed the original line.	unchecked
 2026-12-25T20:40:03Z	inspected-refund-line	run	e69922aa	c4400ad7e9b87b5f	exit 0, 0.2 s	holds
 2026-12-25T20:40:06Z	inspected-refund-line	mutate	e69922aa	c4400ad7e9b87b5f	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/inspected-refund-line.txt	killed 7 of 7
+2026-12-25T22:41:41Z	public-campaign-details	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:41:51Z	public-campaign-details	sync	71ac7d9f	c7afc1e49130fa15	Reviewed unchanged public campaign parsing and pagination; marketing results now validate separate link and finance fields. Public campaign tests passed.	holds
+2026-12-25T22:41:55Z	public-campaign-details	mutate	71ac7d9f	c7afc1e49130fa15	killed 4, survived 8, invalid 0. 12 planted of 455 possible, seed 1. Report in verify/mutation/public-campaign-details.txt	killed 4 of 12
+2026-12-25T22:42:17Z	marketing-report-evidence	add	71ac7d9f	c7afc1e49130fa15	Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.	unchecked
+2026-12-25T22:42:18Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 1, 0.2 s	broken
+2026-12-25T22:42:33Z	marketing-report-evidence	amend	71ac7d9f	c7afc1e49130fa15	was {"property":"Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.","covers":"packages/api-client/src/operations/marketing.ts","command":"node --experimental-transform-types --test --test-name-pattern='marketing validates store scope' packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: Use the repository client compilation harness to provide the required compiled client and run the actual report assertions.	unchecked
+2026-12-25T22:42:34Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 2 s	holds
+2026-12-25T22:43:12Z	marketing-report-evidence	amend	71ac7d9f	c7afc1e49130fa15	was {"property":"Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.","covers":"packages/api-client/src/operations/marketing.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: Use a standalone report contract test that loads the TypeScript source directly and can run in isolated mutation copies.	unchecked
+2026-12-25T22:43:12Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.3 s	holds
+2026-12-25T22:43:19Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 8, survived 4, invalid 0. 12 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 8 of 12
+2026-12-25T22:43:55Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:03Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 27, survived 3, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 27 of 30
+2026-12-25T22:44:21Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:29Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30
+2026-12-25T22:44:48Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:55Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30
+2026-12-25T22:45:25Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:45:36Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30

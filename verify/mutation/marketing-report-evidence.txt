@@ -1,0 +1,50 @@
+$ node --experimental-transform-types --test tests/journeys/marketing/report-evidence.test.cjs
+mutate marketing-report-evidence
+files packages/api-client/src/operations/marketing.ts (lines 35 to 57)
+planted 30 of 91 possible edits (sampled, seed 1, at most 30).
+killed    29. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     29 of 30 caught of the defects that ran, 96.7%.
+
+survivors. Each is a defect the check did not notice.
+  packages/api-client/src/operations/marketing.ts:38  logic: || becomes &&
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    packages/api-client/src/operations/marketing.ts:36  word: 'number' becomes 'string'. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:36  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:38  condition: !record(v)||v.days!==days||!validTime(v.from)||!validTime(v.until)||... becomes true. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:39  operand: delete || !v.rows.every(r=>record(r)&&storeId(r.campaignId)&&typeof.... exit 1
+  killed    packages/api-client/src/operations/marketing.ts:38  logic: || becomes &&. exit 1
+  survived  packages/api-client/src/operations/marketing.ts:38  logic: || becomes &&
+  killed    packages/api-client/src/operations/marketing.ts:39  number: 86400000 becomes 86400001. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:40  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:41  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:42  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:42  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:45  compare: <= becomes <. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:46  compare: <= becomes <. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:46  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:46  compare: <= becomes <. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:46  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:47  compare: <= becomes <. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:47  compare: <= becomes <. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:47  logic: && becomes ||. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:48  number: 0 becomes 1. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:48  compare: === becomes !==. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:48  number: 0 becomes 1. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:48  compare: === becomes !==. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:48  number: 0 becomes 1. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:52  condition: !Array.isArray(v) becomes true. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:52  number: 503 becomes 504. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:56  number: 400 becomes 401. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:57  operand: delete &&d!==30. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:57  compare: !== becomes ===. exit 1
+  killed    packages/api-client/src/operations/marketing.ts:57  throw: throw new ServiceError(400) becomes return d;. exit 1
