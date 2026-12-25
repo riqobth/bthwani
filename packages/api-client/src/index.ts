@@ -101,6 +101,7 @@ export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput, trimTrailingZeros } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
+export {validCustomerOrderSearch} from "./validation/customer-order-search";
 export { validStockTransferInput,validStockCountInput,validStockReceiptInput,validCountReason } from "./validation/stock";
 export {
 isValidScheduleClosureDates,

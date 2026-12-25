@@ -16,7 +16,7 @@ from commission_policy import configure_synthetic_commission
 from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention',)
+BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2501,6 +2501,50 @@ try:
      status==200 and page=={'items':list(reversed(merchant_orders)),'more':False} and order_stat('store')-before==1)
     check('Customer cannot read another account order or Merchant order list',
           get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    return
+   if mode=='customer-order-history-search':
+    stage='Customer order history search'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('customer-order-history-search requires BTHWANI_BROWSER=1')
+    from urllib.parse import urlencode
+    st,second_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000009','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('A second catalogue item is available for multi-line history search',st==200)
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+     SELECT n,gen_random_uuid(),CASE WHEN n=9425 THEN 1 ELSE 2 END,{f_store_id},'pending','YER',CASE WHEN n=9400 THEN 500 ELSE 250 END,'pickup'
+     FROM generate_series(9400,9425) n;
+     INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+     SELECT o.id,i.id,i.stock_id,i.stock_id,CASE WHEN o.id=9400 THEN 'أَرُز أبيض'
+      WHEN o.id=9401 THEN 'خبز بُرّ' WHEN o.id=9425 THEN 'أرز أبيض سري' ELSE 'صنف معتاد' END,
+      'قطعة',250,1,250 FROM commerce.orders o CROSS JOIN catalog.store_items i
+     WHERE o.id BETWEEN 9400 AND 9425 AND i.id={f_item['id']};
+     INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+     SELECT 9400,i.id,i.stock_id,i.stock_id,'خبز بُرّ','رغيف',250,1,250 FROM catalog.store_items i WHERE i.id={second_item['id']};""")
+    try:
+     route='/orders/page'
+     def search(text,**params):
+      return get(route+'?'+urlencode({'state':'all','search':text,**params}),b[1])
+     ids=lambda result:[o['id'] for o in result[1]['items']]
+     check('Arabic variants and digits find the owned order beyond the first page',
+      ids(search('ارز ابيض'))==[9400] and ids(search('٩٤٠٠'))==[9400] and ids(search('ارز خبز'))==[9400] and
+      9400 not in ids(get(route+'?state=all',b[1])))
+     check('Search respects state, store identity and private customer ownership',
+      ids(search('ارز ابيض',state='past'))==[] and len(ids(search(str(f_store_id))))==20 and
+      ids(search('سري'))==[] and ids(get(route+'?state=all&search=%D8%B3%D8%B1%D9%8A',a[1]))==[9425])
+     first=search('صنف معتاد'); second=search('صنف معتاد',before=ids(first)[-1])
+     check('Search paginates newest first with an exclusive cursor',
+      first[0]==second[0]==200 and first[1]['more'] and not second[1]['more'] and
+      ids(first)==list(range(9424,9404,-1)) and ids(second)==[9404,9403,9402])
+     check('Search rejects duplicates, excess words, controls and anonymous callers',
+      get(route+'?state=all&search=one&search=two',b[1])[0]==400 and search('a'*81)[0]==400 and
+      search('1 2 3 4 5 6 7 8 9')[0]==400 and search('a\nb')[0]==400 and call(url,route+'?state=all')[0]==401)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'customer-order-history-search/browser.cjs'],
+      input=json.dumps([url,*b[2:]]),text=True,timeout=100,check=True)
+     check('Customer browser searches across pages and recovers unavailable reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/customer-order-history-search',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenCustomer':b[1]},check)
+    finally:
+     sql('DELETE FROM commerce.order_items WHERE order_id BETWEEN 9400 AND 9425; DELETE FROM commerce.orders WHERE id BETWEEN 9400 AND 9425')
     return
    if mode=='operator-expired-offer-attention':
     stage='Operator expired offer attention'

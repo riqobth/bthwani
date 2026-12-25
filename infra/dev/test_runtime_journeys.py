@@ -8,6 +8,18 @@ from runtime_journeys import ci_plan, main, product_scope, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_customer_history_search_selects_its_owners(self):
+        for path in ("apps/customer/src/features/orders/CustomerOrders.tsx",
+                     "backend/internal/modules/commerce/order_page.go",
+                     "packages/api-client/src/validation/customer-order-search.ts",
+                     "tests/journeys/customer-order-history-search/browser.cjs",
+                     "tests/journeys/contract/customer-order-history-search/Customer.request.yaml"):
+            self.assertIn("customer-order-history-search", select([path]))
+        diff = '@@ -1,0 +1,1 @@ "/orders/page": {\n+ "changed": true\n'
+        self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                         ("customer-order-history-search",))
+        self.assertTrue(ci_plan(("customer-order-history-search",), 1, False)["journey_shards"][0]["postman"])
+
     def test_expired_offer_attention_selects_its_owners(self):
         for path in ("apps/operator/src/features/dashboard/OrderAttention.tsx",
                      "backend/internal/modules/commerce/operator_expired_offer_attention.go",
@@ -526,7 +538,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
-        self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
+        self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser", "customer-order-history-search"))
         self.assertEqual(select(["backend/internal/modules/commerce/store_performance.go"]), ("order-history-browser",))
         self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser", "measured-quantity"))
         self.assertEqual(select(["backend/database/migrations/00106_store_performance.sql"]), ("order-history-browser",))
@@ -589,7 +601,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention", "customer-order-history-search"))
 
     def test_shopping_attention_selects_its_browser_and_contract(self):
         for path in ("apps/operator/src/features/dashboard/ShoppingAttention.tsx",

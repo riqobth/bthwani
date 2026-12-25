@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test -count=1 ./internal/modules/commerce -run '^TestCustomerOrderSearch$'
+# defect: backend/internal/modules/commerce/order_page.go:33 edit: Accept searches beyond the request bound
+# exit: 1
+# digest: 489bde005da75ce3
+FAIL  customer-order-history-search. a planted defect made the check fail at backend/internal/modules/commerce/order_page.go:33: edit: Accept searches beyond the request bound (exit 1)
+--- FAIL: TestCustomerOrderSearch (0.00s)
+    order_page_test.go:106: query "state=active&search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" returned "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/commerce	0.018s
+FAIL

@@ -480,9 +480,33 @@ func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourn
 }
 
 const readCustomerOrders = `-- name: ReadCustomerOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.customer_order_page_ids($3::uuid,$5::text,
-           $6::bigint)::bigint[] AS order_ids
+WITH search AS MATERIALIZED (
+    SELECT nullif(btrim(translate(lower(normalize($6::text,NFC)),
+      'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
+), page AS MATERIALIZED (
+    SELECT CASE WHEN $6::text='' THEN
+      commerce.customer_order_page_ids($3::uuid,$5::text,
+        $7::bigint)
+    ELSE ARRAY(
+      SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
+      WHERE candidate.provider_subject=$3::uuid AND s.value IS NOT NULL
+        AND ($7::bigint IS NULL OR candidate.id<$7::bigint)
+        AND CASE $5::text
+          WHEN 'all' THEN true
+          WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
+          WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
+          ELSE false END
+        AND (candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+          SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM commerce.customer_order_items i
+            WHERE i.provider_subject=candidate.provider_subject AND i.order_id=candidate.id
+              AND strpos(translate(lower(normalize(i.title,NFC)),
+                'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789'),term.value)>0
+          )
+        ))
+      ORDER BY candidate.id DESC LIMIT 21
+    ) END::bigint[] AS order_ids
     WHERE $5::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
@@ -512,6 +536,7 @@ type ReadCustomerOrdersParams struct {
 	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	PageState       string
+	SearchText      string
 	BeforeID        pgtype.Int8
 }
 
@@ -549,6 +574,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 		arg.ProviderSubject,
 		arg.OrderID,
 		arg.PageState,
+		arg.SearchText,
 		arg.BeforeID,
 	)
 	if err != nil {

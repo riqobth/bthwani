@@ -59,6 +59,7 @@ JOURNEYS = (
     ("store-agreement-gap", r"backend/database/(?:migrations/00286_|tests/store_agreement_gap_readiness\.sql$)|backend/internal/modules/finance/store_payment_readiness(?:_test)?\.go$|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx$|packages/api-client/src/(?:validation/payment-readiness\.ts|payment-readiness\.test\.cjs)$|tools/locked-migrate/(?:store_agreement_gap_mutations\.json|verify-store-agreement-gap\.py)$|tests/journeys/(?:store-agreement-gap/|contract/store-agreement-gap/)"),
     ("shopping-attention", r"apps/operator/src/features/dashboard/(?:ShoppingAttention\.tsx|shopping-attention(?:\.ts|\.test\.cjs))$|backend/internal/modules/finance/shopping_evidence(?:_test)?\.go$|backend/database/(?:migrations/00310_|tests/shopping_groups\.sql$)|packages/api-client/src/(?:validation/shopping-finance\.ts|shopping\.test\.cjs)|tests/journeys/(?:shopping-groups/|contract/shopping-groups/)"),
     ("operator-expired-offer-attention", r"apps/operator/src/features/dashboard/OrderAttention\.tsx$|backend/internal/modules/commerce/operator_expired_offer_attention(?:_test)?\.go$|packages/api-client/src/validation/operator-expired-offer-attention(?:\.ts|\.test\.cjs)$|tests/journeys/(?:operator-expired-offer-attention/|contract/operator-expired-offer-attention/)"),
+    ("customer-order-history-search", r"apps/customer/src/features/orders/CustomerOrders\.tsx$|backend/internal/modules/commerce/order_page(?:_test)?\.go$|packages/api-client/src/validation/customer-order-search(?:\.ts|\.test\.cjs)$|tests/journeys/(?:customer-order-history-search/|contract/customer-order-history-search/|delivery/customer-order-search-browser\.cjs$)"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(
@@ -69,6 +70,7 @@ SHARED = re.compile(
 # Narrow leaf files inside shared directories that belong solely to specific journeys.
 SCOPED_LEAF_OWNERS = re.compile(
     r"^apps/operator/src/features/dashboard/(?:ShoppingAttention|OrderAttention)\.tsx$"
+    r"|^packages/api-client/src/validation/customer-order-search(?:\.ts|\.test\.cjs)$"
     r"|^(?:apps/customer/src/features/stores/(?:MeasuredOffers|RecoveryPickup|NextOpening|StoreRating|StoreReviews)\.tsx"
     r"|apps/customer/src/features/stores/measured-pickup\.ts"
     r"|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx"
@@ -78,6 +80,7 @@ UNIT_TEST_FILE = re.compile(r"(?:_test\.go|\.test\.cjs)$")
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("customer-order-history-search", re.compile(r"^/orders/page$")),
     ("operator-expired-offer-attention", re.compile(r"^/operator/orders/expired-offer-attention$")),
     ("shopping-attention", re.compile(r"^/operator/finance/shopping-evidence$")),
     ("merchant-order-attention", re.compile(r"^/stores/[^/]+/orders/attention$")),
@@ -197,7 +200,7 @@ def shard(journeys, max_shards=3):
 
 # Some focused journeys couple their browser outcome to contract verification.
 # Keep the prerequisite at the journey planner, not repeated in each CI step.
-FOCUSED_POSTMAN = frozenset(("operator-expired-offer-attention", "shopping-attention", "merchant-order-attention", "customer-order-qualification", "commission-policy", "coupon-inspected-refund", "measured-procurement"))
+FOCUSED_POSTMAN = frozenset(("customer-order-history-search", "operator-expired-offer-attention", "shopping-attention", "merchant-order-attention", "customer-order-qualification", "commission-policy", "coupon-inspected-refund", "measured-procurement"))
 
 
 def ci_plan(journeys, max_shards, run_postman):

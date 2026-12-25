@@ -7,9 +7,33 @@ SELECT commerce.create_order_with_saved_address(sqlc.arg(subject)::uuid, sqlc.ar
  sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,sqlc.narg(saved_address_id)::bigint)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.customer_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(page_state)::text,
-           sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
+WITH search AS MATERIALIZED (
+    SELECT nullif(btrim(translate(lower(normalize(sqlc.arg(search_text)::text,NFC)),
+      'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
+), page AS MATERIALIZED (
+    SELECT CASE WHEN sqlc.arg(search_text)::text='' THEN
+      commerce.customer_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(page_state)::text,
+        sqlc.narg(before_id)::bigint)
+    ELSE ARRAY(
+      SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
+      WHERE candidate.provider_subject=sqlc.arg(provider_subject)::uuid AND s.value IS NOT NULL
+        AND (sqlc.narg(before_id)::bigint IS NULL OR candidate.id<sqlc.narg(before_id)::bigint)
+        AND CASE sqlc.arg(page_state)::text
+          WHEN 'all' THEN true
+          WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
+          WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
+          ELSE false END
+        AND (candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+          SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM commerce.customer_order_items i
+            WHERE i.provider_subject=candidate.provider_subject AND i.order_id=candidate.id
+              AND strpos(translate(lower(normalize(i.title,NFC)),
+                'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789'),term.value)>0
+          )
+        ))
+      ORDER BY candidate.id DESC LIMIT 21
+    ) END::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,

@@ -1367,7 +1367,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Bounded, newest-first owned order page. Use the last displayed order ID as the exclusive older-page cutoff. */
+        /** @description Bounded, newest-first owned order page. Optional search matches order or Store IDs and purchased item names before pagination. Use the last displayed order ID as the exclusive older-page cutoff. */
         get: operations["ListCustomerOrderPage"];
         put?: never;
         post?: never;
@@ -18762,6 +18762,7 @@ export interface operations {
             query: {
                 state: "all" | "active" | "past";
                 before?: number;
+                search?: string;
             };
             header?: never;
             path?: never;

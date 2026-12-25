@@ -27,6 +27,7 @@ parseStoreStockPriorities,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import {validCustomerOrderSearch} from "../validation/customer-order-search";
 import {parseOperatorExpiredOfferAttention,type OperatorExpiredOfferAttention} from '../validation/operator-expired-offer-attention';
 import {parseStoreOrderAttention} from "../validation/store-order-attention";
 import { validReturnInspectionInput } from "../validation/return-inspection";
@@ -226,19 +227,21 @@ export function ordersOperations(context: ClientContext) {
       s: Session,
       state: CustomerOrderFilter,
       before?: number,
+      search?: string,
     ) =>
       bounded(async (signal): Promise<OrderPage> => {
         if (
           !contexts.has(s) ||
           !["all", "active", "past"].includes(state) ||
-          (before !== undefined && !storeId(before))
+          (before !== undefined && !storeId(before)) ||
+          (search !== undefined && !validCustomerOrderSearch(search))
         )
           throw new ServiceError(400);
         const r = await api.GET("/orders/page", {
           signal,
           headers: customerOrderHeaders(s),
           params: {
-            query: { state, ...(before === undefined ? {} : { before }) },
+            query: { state, ...(before === undefined ? {} : { before }), ...(search === undefined ? {} : { search }) },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);

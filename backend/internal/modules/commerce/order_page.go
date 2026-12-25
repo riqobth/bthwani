@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -14,6 +17,30 @@ import (
 
 const orderPageSize = 20
 
+// Search is bounded before it reaches the scoped order projection.
+func customerOrderSearch(r *http.Request, value *string) (string, bool) {
+	query := r.URL.Query()
+	for key, entries := range query {
+		if (key != "state" && key != "before" && key != "search") || len(entries) != 1 {
+			return "", false
+		}
+	}
+	if value == nil {
+		return "", len(query["search"]) == 0
+	}
+	text := *value
+	if len(query["search"]) != 1 || query.Get("search") != text || !utf8.ValidString(text) ||
+		utf8.RuneCountInString(text) > 80 || strings.TrimSpace(text) != text ||
+		strings.IndexFunc(text, unicode.IsControl) >= 0 {
+		return "", false
+	}
+	terms := strings.Fields(text)
+	if len(terms) == 0 || len(terms) > 8 {
+		return "", false
+	}
+	return strings.Join(terms, " "), true
+}
+
 func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, params httpapi.ListCustomerOrderPageParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -21,12 +48,13 @@ func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, 
 	}
 	filter := string(params.State)
 	before, ok := parseOrderPage(r, params.Before)
-	if !ok || !standardOrderPageFilter(filter) {
+	search, validSearch := customerOrderSearch(r, params.Search)
+	if !ok || !validSearch || !standardOrderPageFilter(filter) {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	rows, err := a.readCustomerOrderRows(r.Context(), commercequeries.ReadCustomerOrdersParams{
-		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before,
+		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before, SearchText: search,
 	}, customerPaymentCapabilities(r))
 	if err != nil {
 		httpapi.WriteError(w, 503)

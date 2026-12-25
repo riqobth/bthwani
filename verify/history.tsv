@@ -411,3 +411,6 @@ ts	id	event	commit	hash	note	result
 2026-12-25T19:59:37Z	operator-expired-offer-attention	run	b175d45a	1b1f0250fab1e056	exit 0, 0.6 s	holds
 2026-12-25T19:59:44Z	operator-expired-offer-attention	mutate	b175d45a	1b1f0250fab1e056	killed 2, survived 1, invalid 0. 3 planted. Report in verify/mutation/operator-expired-offer-attention.txt	killed 2 of 3
 2026-12-25T19:59:59Z	operator-expired-offer-attention	mutate	b175d45a	1b1f0250fab1e056	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/operator-expired-offer-attention.txt	killed 3 of 3
+2026-12-25T20:12:16Z	customer-order-history-search	add	d1678fa3	80f109737acf85af	Customer order searches reject invalid input and remain bounded to 80 characters and eight words.	unchecked
+2026-12-25T20:12:21Z	customer-order-history-search	run	d1678fa3	80f109737acf85af	exit 0, 2.7 s	holds
+2026-12-25T20:12:33Z	customer-order-history-search	mutate	d1678fa3	80f109737acf85af	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/customer-order-history-search.txt	killed 3 of 3
