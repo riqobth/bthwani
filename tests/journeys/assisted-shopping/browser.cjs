@@ -106,6 +106,17 @@ async function verify(){
   await card.getByRole('checkbox',{name:'راجعت دليل النتيجة'}).check();
   await card.getByRole('button',{name:'تسجيل النتيجة',exact:true}).click();
   await card.getByText('تم الشراء',{exact:true}).waitFor();
+  stage='hub receipt after lost response';
+  const hubCard=op.locator('.ant-card').filter({has:op.getByText('شحنة الطلب #'+created.id,{exact:true})}).first();
+  await hubCard.getByLabel('حالة الطرد عند الاستلام',{exact:true}).fill('sealed browser box');
+  await hubCard.getByRole('checkbox',{name:'تحققت من مرجع الشراء وحالة الطرد'}).check();
+  await op.route(u=>u.pathname==='/operator/shopping/requests/'+created.id+'/hub-receipt',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await hubCard.getByRole('button',{name:'تسجيل الاستلام',exact:true}).click();
+  await hubCard.getByText('تم الاستلام',{exact:true}).waitFor();
+  await c.reload();
+  await c.getByText('طلب رقم '+created.id+' · وصل إلى المركز',{exact:true}).waitFor();
   stage='one-time destination';
   await button(c,'طلب تسوق جديد').click();
   await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/manual-browser');

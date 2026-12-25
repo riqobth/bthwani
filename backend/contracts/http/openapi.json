@@ -54246,6 +54246,105 @@
           }
         }
       }
+    },
+    "/operator/shopping/hub-requests": {
+      "get": {
+        "operationId": "ListOperatorShoppingHubRequests",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingHubRequestList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Revision or receipt conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/hub-receipt": {
+      "post": {
+        "operationId": "RecordOperatorShoppingHubReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingHubReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Revision or receipt conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -74375,6 +74474,126 @@
           },
           "destination": {
             "$ref": "#/components/schemas/ShoppingDestinationInput"
+          }
+        }
+      },
+      "ShoppingHubReceiptInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "conditionNote"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "conditionNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "ShoppingHubReceipt": {
+        "type": "object",
+        "required": [
+          "conditionNote",
+          "receivedAt",
+          "fromRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "conditionNote": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fromRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingHubRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "productUrl",
+          "optionsText",
+          "quantity",
+          "state",
+          "revision",
+          "purchaseRef",
+          "purchaseVerified"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "optionsText": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "purchased",
+              "received_hub",
+              "grouped_assigned",
+              "delivered"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "purchaseRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/ShoppingHubReceipt"
+          },
+          "purchaseVerified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ShoppingHubRequestList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingHubRequest"
+            }
           }
         }
       }

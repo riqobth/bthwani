@@ -88,3 +88,23 @@ creation response, saved and one-time addresses, and a lost attachment response.
 Customer and Operator Web builds and `check:live` passed. The 100x verification
 check detected a seeded invalid latitude in a disposable backend copy.
 Native devices, hub receipt, grouped custody and financial settlement remain open.
+
+### Hub receipt
+
+Migration 300 binds a receipt to the confirmed purchase attempt and its
+confirmation event. A dedicated hub grant controls the queue and write.
+The write locks the grant and request, replays identical input, and rejects
+changed evidence or another actor. Historical receipts remain readable without
+claiming a verified purchase. The hub queue exposes the reference and verification
+status without the Customer's address. Operator Web recovers a lost response
+from the durable receipt; Customer tracking shows the stage.
+
+The current migration chain and runtime-role fixture passed in isolated
+PostgreSQL. Concurrent sessions verified identical replay, conflicting evidence,
+and grant revocation waiting for the receipt transaction. Authenticated HTTP,
+22 Postman cases with 71 assertions, and Chrome passed 48 journey checks.
+The Chrome run interrupted the receipt response after commit. The journey log
+spanned 31.02 seconds. Customer and Operator Web builds and `check:live` passed.
+The 100x check caught a seeded empty condition in a disposable backend copy.
+No external purchase was executed. Grouped custody, settlement and native
+device acceptance remain open.

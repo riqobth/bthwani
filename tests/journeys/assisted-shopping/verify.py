@@ -17,7 +17,7 @@ def verify(h,operator,customer,other):
           "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
           f"('{op}',19832801),('{buyer}',19832802),('{foreign}',19832803);"
           "INSERT INTO operators.operators(id,person_id,state) VALUES(19832801,19832801,'active');"
-          "INSERT INTO shopping.grants(person_id,capability) VALUES(19832801,'sourcing_manage');"
+          "INSERT INTO shopping.grants(person_id,capability) VALUES(19832801,'sourcing_manage'),(19832801,'hub_receive');"
           "INSERT INTO geography.cities(id,country_code,name,created_by) VALUES(19832811,'YE','Synthetic city',19832801);"
           "INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES(19832811,19832811,'Synthetic area',19832801);"
           "INSERT INTO geography.customer_addresses(id,person_id,label,service_area_id,address,recipient_name,is_default) "
@@ -84,6 +84,23 @@ def verify(h,operator,customer,other):
     h.check("Private purchase evidence reads back",status==200 and record["commandId"]==command and record["externalRef"]=="SYNTH-API-1")
     status,public=call("/shopping/requests/by-key/"+payload["requestId"],customer)
     h.check("Customer projection excludes private purchase evidence",status==200 and "SYNTH-API-1" not in json.dumps(public))
+    h.check("Hub queue requires its own grant",call("/operator/shopping/hub-requests",customer)[0]==403)
+    status,hub=call("/operator/shopping/hub-requests",operator)
+    h.check("Hub sees the purchase reference without the private address",status==200 and
+            hub["items"][0]["purchaseRef"]=="SYNTH-API-1" and "Synthetic street" not in json.dumps(hub))
+    receipt_body={"revision":6,"conditionNote":"sealed"}
+    h.check("Customer cannot receive a shipment",call(purchase+"/hub-receipt",customer,"POST",receipt_body)[0]==403)
+    status,received=call(purchase+"/hub-receipt",operator,"POST",receipt_body)
+    h.check("Hub receipt records physical intake",status==200 and received["state"]=="received_hub" and received["revision"]==7)
+    h.check("Receipt replays without a second intake",call(purchase+"/hub-receipt",operator,"POST",receipt_body)==(200,received))
+    h.check("Conflicting receipt is rejected",call(purchase+"/hub-receipt",operator,"POST",
+            {**receipt_body,"conditionNote":"damaged"})[0]==409)
+    status,hub=call("/operator/shopping/hub-requests",operator)
+    h.check("Receipt readback retains condition and source revision",status==200 and
+            hub["items"][0]["receipt"]["conditionNote"]=="sealed" and hub["items"][0]["receipt"]["fromRevision"]==6)
+    status,public=call("/shopping/requests/by-key/"+payload["requestId"],customer)
+    h.check("Customer sees intake without private evidence",status==200 and public["state"]=="received_hub"
+            and "SYNTH-API-1" not in json.dumps(public) and "sealed" not in json.dumps(public))
     if os.environ.get("BTHWANI_POSTMAN"):
         sys.path.insert(0,str(ROOT/"tests/journeys/merchant-store-access/qualification"))
         from postman_evidence import run_collection
@@ -100,12 +117,15 @@ def verify(h,operator,customer,other):
         fixture.update(intentBody=json.dumps({"revision":3,"commandId":pm_command}),
             unknownBody=json.dumps({"revision":4,"commandId":pm_command,"outcome":"unknown","diagnosticCode":"timeout"}),
             retryBody=json.dumps({"revision":5,"commandId":str(uuid.uuid4())}),
-            confirmedBody=json.dumps({"revision":5,"commandId":pm_command,"outcome":"confirmed","externalRef":"SYNTH-POSTMAN-1"}))
+            confirmedBody=json.dumps({"revision":5,"commandId":pm_command,"outcome":"confirmed","externalRef":"SYNTH-POSTMAN-1"}),
+            hubBody=json.dumps({"revision":6,"conditionNote":"sealed"}),
+            hubConflictBody=json.dumps({"revision":6,"conditionNote":"damaged"}))
         run_collection(Path(os.environ["BTHWANI_POSTMAN"]).resolve(),
                        ROOT/"tests/journeys/contract/assisted-shopping",
                        ROOT/"backend/contracts/http/openapi.json",fixture,h.check)
-        h.check("Postman shopping replay retained one reconciled request",h.sql(
-            f"SELECT count(*) FROM shopping.requests WHERE creation_key='{key}' AND state='purchased'")=="1")
+        h.check("Postman shopping replay retained one reconciled and received request",h.sql(
+            f"SELECT count(*) FROM shopping.requests r JOIN shopping.hub_receipts h ON h.request_id=r.id "
+            f"WHERE r.creation_key='{key}' AND r.state='received_hub' AND h.condition_note='sealed'")=="1")
     if os.environ.get("BTHWANI_BROWSER")=="1":
         h.stage="assisted shopping browser"
         h.sql("INSERT INTO shopping.requests(customer_person_id,creation_key,product_url,quantity) VALUES "
@@ -117,7 +137,8 @@ def verify(h,operator,customer,other):
         if result.returncode:raise RuntimeError(redact_diagnostic(result.stderr[-5000:]))
         receipt=json.loads([x for x in result.stdout.splitlines() if x.startswith("{")][-1])
         h.check("Browser journey persisted and reconciled one purchase",h.sql(
-            f"SELECT count(*) FROM shopping.requests WHERE id={int(receipt['id'])} AND state='purchased'")=="1")
+            f"SELECT count(*) FROM shopping.requests r JOIN shopping.hub_receipts h ON h.request_id=r.id "
+            f"WHERE r.id={int(receipt['id'])} AND r.state='received_hub' AND h.condition_note='sealed browser box'")=="1")
         h.check("Browser saved the one-time destination",h.sql(
             f"SELECT address FROM shopping.delivery_destinations WHERE request_id={int(receipt['manualId'])}")=="Browser street")
         h.check("Browser recovered the historical destination attachment",h.sql(

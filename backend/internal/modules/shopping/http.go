@@ -22,6 +22,7 @@ type Reader interface {
 	ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error)
 	CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID) (CustomerRequestRecord, error)
 	OperatorPurchase(ctx context.Context, subject uuid.UUID, id int64) (PurchaseRecord, error)
+	ListHubRequests(ctx context.Context, subject uuid.UUID, before *int64) ([]HubRequest, error)
 }
 
 func (h *Handler) HandleCustomerRequestByKey(w http.ResponseWriter, r *http.Request, key uuid.UUID) {
@@ -56,6 +57,7 @@ type Writer interface {
 	AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error)
 	BeginPurchase(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID) (int64, error)
 	RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID, outcome PurchaseOutcome, ref, diagnostic *string) (int64, error)
+	RecordHubReceipt(ctx context.Context, subject uuid.UUID, id, revision int64, note string) (int64, error)
 }
 
 // Handler serves Customer assisted global shopping read and write endpoints.

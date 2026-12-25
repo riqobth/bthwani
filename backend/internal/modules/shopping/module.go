@@ -61,3 +61,11 @@ func (s *Shopping) BeginOperatorShoppingPurchase(w http.ResponseWriter, r *http.
 func (s *Shopping) RecordOperatorShoppingPurchaseOutcome(w http.ResponseWriter, r *http.Request, id int64) {
 	s.handler.HandlePurchaseOutcome(w, r, id)
 }
+
+func (s *Shopping) ListOperatorShoppingHubRequests(w http.ResponseWriter, r *http.Request, _ httpapi.ListOperatorShoppingHubRequestsParams) {
+	s.handler.HandleHubRequests(w, r)
+}
+
+func (s *Shopping) RecordOperatorShoppingHubReceipt(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleHubReceipt(w, r, id)
+}

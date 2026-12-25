@@ -63,6 +63,25 @@ type PurchaseRecord struct {
 	DiagnosticCode *string   `json:"diagnosticCode"`
 }
 
+// HubRequest contains only the information needed to identify and receive a parcel.
+type HubRequest struct {
+	ID               int64       `json:"id"`
+	ProductURL       string      `json:"productUrl"`
+	OptionsText      string      `json:"optionsText"`
+	Quantity         int64       `json:"quantity"`
+	State            State       `json:"state"`
+	Revision         int64       `json:"revision"`
+	PurchaseRef      *string     `json:"purchaseRef"`
+	PurchaseVerified bool        `json:"purchaseVerified"`
+	Receipt          *HubReceipt `json:"receipt,omitempty"`
+}
+
+type HubReceipt struct {
+	ConditionNote string    `json:"conditionNote"`
+	ReceivedAt    time.Time `json:"receivedAt"`
+	FromRevision  *int64    `json:"fromRevision"`
+}
+
 func (s *Store) OperatorPurchase(ctx context.Context, subject uuid.UUID, id int64) (PurchaseRecord, error) {
 	var p PurchaseRecord
 	err := s.db.QueryRow(ctx, `SELECT command_id,status,external_ref,diagnostic_code
@@ -191,4 +210,29 @@ func (s *Store) RecordHubReceipt(ctx context.Context, subject uuid.UUID, request
 		SELECT shopping.record_hub_receipt($1, $2, $3, $4)
 	`, subject, requestID, expectedRevision, note).Scan(&nextRev)
 	return nextRev, err
+}
+
+func (s *Store) ListHubRequests(ctx context.Context, subject uuid.UUID, before *int64) ([]HubRequest, error) {
+	rows, err := s.db.Query(ctx, `SELECT id,product_url,options_text,quantity,state,revision,purchase_ref,
+		condition_note,received_at,from_revision,purchase_verified FROM shopping.list_hub_requests($1,$2)`, subject, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]HubRequest, 0)
+	for rows.Next() {
+		var r HubRequest
+		var note *string
+		var received *time.Time
+		var revision *int64
+		if err := rows.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.Revision, &r.PurchaseRef,
+			&note, &received, &revision, &r.PurchaseVerified); err != nil {
+			return nil, err
+		}
+		if received != nil && note != nil {
+			r.Receipt = &HubReceipt{*note, *received, revision}
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

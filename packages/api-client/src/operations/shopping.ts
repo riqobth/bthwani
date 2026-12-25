@@ -17,6 +17,8 @@ export type ShoppingPurchaseOutcomeInput=Schemas['ShoppingPurchaseOutcomeInput']
 export type ShoppingDestinationInput=Schemas['ShoppingDestinationInput'];
 export type ShoppingDestination=Schemas['ShoppingDestination'];
 export type AttachShoppingDestinationInput=Schemas['AttachShoppingDestinationInput'];
+export type ShoppingHubRequest=Schemas['ShoppingHubRequest'];
+export type ShoppingHubReceiptInput=Schemas['ShoppingHubReceiptInput'];
 const states=['draft','quoted','accepted','purchasing','purchase_unknown','purchased','received_hub','grouped_assigned','delivered','cancelled'];
 const fail=():never=>{throw new ServiceError(503)};
 const bad=():never=>{throw new ServiceError(400)};
@@ -85,6 +87,23 @@ function purchase(v:unknown):ShoppingPurchaseRecord {
   (['failed','unknown'].includes(v.status)&&v.diagnosticCode===null)||(v.status==='pending'&&v.diagnosticCode!==null))return fail();
  return v as ShoppingPurchaseRecord;
 }
+function hubRequest(v:unknown):ShoppingHubRequest {
+ if(!record(v)||!storeId(v.id)||!storeId(v.quantity)||!storeId(v.revision)||
+  typeof v.productUrl!=='string'||!/^https?:\/\//.test(v.productUrl)||v.productUrl.length>2048||
+  typeof v.optionsText!=='string'||Array.from(v.optionsText).length>500||
+  typeof v.state!=='string'||!['purchased','received_hub','grouped_assigned','delivered'].includes(v.state)||
+  typeof v.purchaseVerified!=='boolean'||(v.purchaseVerified&&v.purchaseRef===null)||
+  (v.purchaseRef!==null&&(typeof v.purchaseRef!=='string'||!v.purchaseRef.trim()||Array.from(v.purchaseRef).length>128)))return fail();
+ const hasReceipt='receipt' in v;
+ if(!keys(v,['id','productUrl','optionsText','quantity','state','revision','purchaseRef','purchaseVerified',...(hasReceipt?['receipt']:[])]))return fail();
+ if((v.state==='purchased')===hasReceipt)return fail();
+ if(hasReceipt){
+  const r=v.receipt;
+  if(!record(r)||!keys(r,['conditionNote','receivedAt','fromRevision'])||typeof r.conditionNote!=='string'||
+   Array.from(r.conditionNote).length>500||!isTimestamp(r.receivedAt)||(r.fromRevision!==null&&!storeId(r.fromRevision)))return fail();
+ }
+ return v as ShoppingHubRequest;
+}
 function outcomeInput(b:ShoppingPurchaseOutcomeInput){
  if(!record(b)||!isNonNilUuid(b.commandId)||!storeId(b.revision)||!['confirmed','failed','unknown'].includes(b.outcome))bad();
  const text=(v:unknown,max:number)=>typeof v==='string'&&!!v.trim()&&Array.from(v).length<=max;
@@ -94,7 +113,7 @@ function outcomeInput(b:ShoppingPurchaseOutcomeInput){
 function page(v:unknown,customer:boolean,before?:number):ShoppingRequest[] {
  if(!record(v)||!keys(v,['items'])||!Array.isArray(v.items)||v.items.length>50)return fail();
  const items=v.items.map(v=>request(v,customer));
- if(items.some((r,i)=>(before!==undefined&&r.id>=before)||(i>0&&r.id>=items[i-1]!.id)))return fail();
+ if(items.some((r,i)=>(before!==undefined&&r.id>=before)||(i>0&&r.id>=(items[i-1]?.id??0))))return fail();
  return items;
 }
 function result(r:{response:Response;data?:unknown}):unknown {
@@ -105,6 +124,20 @@ function id(v:unknown){if(!storeId(v))bad()}
 function cursor(v?:number){if(v!==undefined)id(v)}
 export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  operatorShoppingHubRequests:(s:Session,before?:number)=>bounded(async signal=>{
+   cursor(before);
+   const v=result(await api.GET('/operator/shopping/hub-requests',{signal,headers:headers(s),params:{query:before===undefined?{}:{before}}}));
+   if(!record(v)||!keys(v,['items'])||!Array.isArray(v.items)||v.items.length>50)return fail();
+   const items=v.items.map(hubRequest);
+   if(items.some((r,i)=>(before!==undefined&&r.id>=before)||(i>0&&r.id>=(items[i-1]?.id??0))))return fail();
+   return items;
+  }),
+  recordShoppingHubReceipt:(s:Session,key:number,b:ShoppingHubReceiptInput)=>bounded(async signal=>{
+   id(key);if(!record(b))bad();id(b.revision);
+   if(typeof b.conditionNote!=='string'||!b.conditionNote.trim()||Array.from(b.conditionNote).length>500||
+    Array.from(b.conditionNote,c=>c.codePointAt(0)??0).some(n=>n<32||(n>=127&&n<=159)))bad();
+   return mutation(result(await api.POST('/operator/shopping/requests/{id}/hub-receipt',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b})),key,'received_hub',b.revision+1);
+  }),
   operatorShoppingPurchase:(s:Session,key:number)=>bounded(async signal=>{
    id(key);return purchase(result(await api.GET('/operator/shopping/requests/{id}/purchase',{signal,headers:headers(s),params:{path:{id:key}}})));
   }),

@@ -5,6 +5,7 @@ import {
  type productClient,type Session,type ShoppingRequest,type IssueShoppingQuoteInput,
 } from '@bthwani/api-client';
 import {ShoppingPurchaseActions} from './ShoppingPurchaseActions';
+import {ShoppingHubReceipts} from './ShoppingHubReceipts';
 import {OperatorWriteScope} from '../session/OperatorWriteScope';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -98,6 +99,8 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
  }
  function next(cursor:number|undefined,trail:(number|undefined)[]){setHistory(trail);setBefore(cursor)}
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <ShoppingHubReceipts {...{client,session,scope,active,capture,handle}} changeToken={rows.map(r=>`${r.id}:${r.revision}`).join(',')}
+   onChanged={()=>refresh(before)}/>
   <Alert type="info" showIcon title="التسوق العالمي المساعد"
    description="راجع توفر المنتج وأصدر عرضًا مفصلًا. الشراء الخارجي الفعلي غير مفعل."/>
   {notice?<Alert type="info" showIcon title={notice}/>:null}
@@ -108,13 +111,13 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
    <Space orientation="vertical" style={{width:'100%'}}>
     <Typography.Text copyable>{row.productUrl}</Typography.Text>
     <Typography.Text>{`الكمية ${row.quantity} · ${row.optionsText}`}</Typography.Text>
-    {row.destination?<Typography.Text>{'منطقة التسليم · '+row.destination.cityName+' — '+row.destination.serviceAreaName}</Typography.Text>:
+    {row.destination?<Typography.Text>{`منطقة التسليم · ${row.destination.cityName} — ${row.destination.serviceAreaName}`}</Typography.Text>:
      <Alert type="warning" title="يلزم أن يحدد العميل وجهة التسليم قبل إصدار العرض"/>}
-    {row.quote?<Typography.Text>{'العرض الحالي · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+
-     row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}</Typography.Text>:null}
+    {row.quote?<Typography.Text>{`العرض الحالي · ${formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+
+     row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}`}</Typography.Text>:null}
     {row.destination&&['draft','quoted','accepted'].includes(row.state)&&draft?.row.id!==row.id?
      <Button disabled={busy||!!pending} onClick={()=>{setDraft(initial(row));setNotice('')}}>مراجعة وإصدار عرض</Button>:null}
-    <ShoppingPurchaseActions key={row.id+":"+row.revision} {...{client,session,scope,row,capture,handle}}
+    <ShoppingPurchaseActions key={`${row.id}:${row.revision}`} {...{client,session,scope,row,capture,handle}}
      disabled={busy||!!draft||!!pending} refresh={()=>refresh(before)}/>
     {draft?.row.id===row.id?<Form layout="vertical" onFinish={prepare} disabled={busy||!!pending}>
      <Row gutter={16}>{([['currency','العملة'],['product','تكلفة المنتج'],['shipping','الشحن الدولي'],['fees','الرسوم والضرائب'],['local','التوصيل المحلي'],['expiry','انتهاء العرض بتوقيت اليمن'],['estimate','التسليم المتوقع بتوقيت اليمن']] as const).map(([key,label])=>

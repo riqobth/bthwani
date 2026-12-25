@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/shopping/hub-requests"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("hub evidence", () => {const r=pm.response.json().items[0];pm.expect(r.purchaseRef).to.eql("SYNTH-POSTMAN-1");pm.expect(r.state).to.eql("purchased");});
+    language: text/javascript
+order: 18000

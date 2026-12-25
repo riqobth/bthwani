@@ -103,3 +103,12 @@ own detailed access through its future assignment and custody contract.
   validate assignment and current service eligibility before reading the full
   snapshot. The existing Store delivery foreign key cannot serve as that map.
   No Captain access or grouped assignment is enabled by this change.
+
+### Hub intake
+
+Migration 300 binds a new receipt to the confirmed purchase attempt for the
+same request. Lock the active operator and grant during the write, then lock
+the request. Keep historical receipts without fabricating a purchase binding.
+The hub queue requires the hub grant and returns the purchase reference without
+the delivery address. The Operator records the condition after reviewing the
+reference. A tab scoped checkpoint and the durable receipt support recovery.

@@ -68,3 +68,21 @@ test('shopping destinations keep private details out of the operator projection'
    destination:{kind:'saved',addressId:1,addressRevision:'1'}})).revision,3);
  }finally{global.fetch=original}
 });
+test('hub receipt validates scoped readback and replays the original revision',async()=>{
+ const api=client(),original=global.fetch;
+ const hub={id:7,productUrl:row.productUrl,optionsText:'blue',quantity:2,state:'purchased',revision:6,purchaseRef:'PO-7',purchaseVerified:true};
+ try{
+  global.fetch=async()=>Response.json({items:[hub]});
+  assert.deepEqual(await api.operatorShoppingHubRequests(session),[hub]);
+  global.fetch=async()=>Response.json({items:[{...hub,recipientName:'Private'}]});
+  await assert.rejects(api.operatorShoppingHubRequests(session),failure(503));
+  global.fetch=async()=>Response.json({items:[{...hub,state:'received_hub'}]});
+  await assert.rejects(api.operatorShoppingHubRequests(session),failure(503));
+  global.fetch=async()=>Response.json({items:[{...hub,state:'received_hub',revision:7,
+   receipt:{conditionNote:'sealed',receivedAt:'2026-12-25T00:00:00Z',fromRevision:6}}]});
+  assert.equal((await api.operatorShoppingHubRequests(session))[0].receipt.fromRevision,6);
+  await assert.rejects(api.recordShoppingHubReceipt(session,7,{revision:6,conditionNote:'a\nb'}),failure(400));
+  global.fetch=async()=>Response.json({id:7,state:'received_hub',revision:7});
+  assert.equal((await api.recordShoppingHubReceipt(session,7,{revision:6,conditionNote:'sealed'})).revision,7);
+ }finally{global.fetch=original}
+});

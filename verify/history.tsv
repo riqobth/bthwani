@@ -335,3 +335,11 @@ ts	id	event	commit	hash	note	result
 2026-12-25T10:13:19Z	shopping-destination-validation	sync	627dce5a	bbce282af75bb82c	Verified strict saved and manual destination input, including paired coordinate bounds.	holds
 2026-12-25T10:15:04Z	shopping-json-contract	run	627dce5a	5326421e9d263abe	exit 0, 0.6 s	holds
 2026-12-25T10:15:05Z	shopping-json-contract	sync	627dce5a	5326421e9d263abe	Reviewed the normalized URL adapter and removed the unused duplicate lifecycle; customer JSON contract still passes.	holds
+2026-12-25T10:37:05Z	shopping-hub-receipt-input	add	f2ffd763	ceccca84aa58a7b7	Hub receipt requires a bounded condition and a safe revision without extra or duplicate fields.	unchecked
+2026-12-25T10:37:05Z	shopping-hub-receipt-input	run	f2ffd763	ceccca84aa58a7b7	exit 0, 0.6 s	holds
+2026-12-25T10:37:06Z	shopping-json-contract	run	f2ffd763	8d237025935de66f	exit 0, 0.7 s	holds
+2026-12-25T10:37:07Z	shopping-json-contract	sync	f2ffd763	8d237025935de66f	Read HubRequest additions; existing customer projection field names remain unchanged.	holds
+2026-12-25T10:37:07Z	shopping-quote-readback	run	f2ffd763	b246cd3a21a8e889	exit 0, 1.7 s	holds
+2026-12-25T10:37:09Z	shopping-quote-readback	sync	f2ffd763	b246cd3a21a8e889	Read hub projection and strict receipt input validation alongside existing quote readback.	holds
+2026-12-25T10:37:27Z	shopping-hub-receipt-input	run	f2ffd763	ceccca84aa58a7b7	exit 0, 0.5 s	holds
+2026-12-25T10:37:27Z	shopping-hub-receipt-input	sync	f2ffd763	ceccca84aa58a7b7	Read strict JSON, revision and condition validation; the seeded empty condition failed the Go test.	holds

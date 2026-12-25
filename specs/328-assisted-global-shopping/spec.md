@@ -86,3 +86,12 @@ automatic backfill is performed. The Customer can attach a destination before
 purchase and accept a new quote. If the captured area becomes inactive, the
 request cannot advance. The Customer can cancel and create a new request while
 no purchase is in progress. Later cases require authorized recovery review.
+
+## Hub intake
+
+An operator with the independent hub receipt grant can record the condition of
+a purchased shipment against its verified purchase reference. The intake is
+bound to the confirmed purchase attempt. Repeating the same receipt returns its
+original result; a different condition or actor cannot replace it. Customers
+see the stage without the internal reference or condition. Historical purchases
+without verified evidence require authorized recovery.

@@ -11,3 +11,5 @@ Owners: [#91](https://github.com/riqobth/bthwani/issues/91), [#23](https://githu
 - [ ] T007 Record reference evidence, limits and remaining scope in #91.
 - [x] T008 Capture a scoped immutable delivery destination, bind new quotes to it, and recover historical requests before purchase. Verify runtime permissions, concurrent edits and attachment, HTTP, Postman and Chrome.
 - [x] T009 Remove the unused Go lifecycle state machine. The database owns transitions, and Go validates request and quote values.
+- [x] T010 Bind physical hub intake to verified purchase evidence and an active hub grant. Add scoped readback, replay, Operator actions and Customer stage tracking.
+- [ ] T011 Integrate grouped local assignment with Fulfillment reservations, per-request custody and Captain delivery.
