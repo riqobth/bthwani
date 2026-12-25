@@ -18,8 +18,8 @@ type stubWriter struct {
 	err     error
 }
 
-func (s stubWriter) CreateRequest(context.Context, uuid.UUID, string, string, int64) (int64, error) {
-	return s.id, s.err
+func (s stubWriter) CreateRequest(context.Context, uuid.UUID, uuid.UUID, string, string, int64) (RequestResult, error) {
+	return RequestResult{ID: s.id, State: StateDraft, Revision: 1}, s.err
 }
 func (s stubWriter) CancelRequest(context.Context, uuid.UUID, int64, int64) (int64, error) {
 	return s.nextRev, s.err
@@ -75,7 +75,7 @@ func TestHandleShoppingWrites(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
-		strings.NewReader(`{"productUrl":"https://store.example/item/5","optionsText":"M","quantity":2}`)))
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","optionsText":"M","quantity":2}`)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d %s", rec.Code, rec.Body.String())
 	}
@@ -86,8 +86,20 @@ func TestHandleShoppingWrites(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 on invalid url, got %d", rec.Code)
 	}
+	rec = httptest.NewRecorder()
+	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
+		strings.NewReader(`{"productUrl":"https://store.example/item/5","quantity":1}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on missing key, got %d", rec.Code)
+	}
 
 	conflict := NewHandler(stubReader{}, allow).WithWriter(stubWriter{err: ErrConflict})
+	rec = httptest.NewRecorder()
+	conflict.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","quantity":1}`)))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 on creation conflict, got %d", rec.Code)
+	}
 	rec = httptest.NewRecorder()
 	conflict.HandleCancelRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests/21/cancel",
 		strings.NewReader(`{"revision":1}`)), 21)

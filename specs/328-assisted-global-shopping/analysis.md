@@ -24,3 +24,15 @@ replaced quotes and stale cancellation. Customer response contract tests cover
 the list projection. Purchase intent reconciliation, idempotent creation,
 fulfillment-owned grouped custody, financial settlement and integrated role
 journeys remain open. No external purchases are activated.
+
+### Request creation recovery
+
+Migration 296 requires a nonzero customer-scoped creation key. Repeating the
+same command returns the current durable request state, including after a
+state transition. Reusing the key with changed input conflicts. The unkeyed
+runtime write is revoked and historical requests remain unchanged.
+
+The isolated PostgreSQL runtime-role fixture and concurrent-session checks
+passed for identical and conflicting retries. Go handler tests cover missing
+keys and conflicts. The Customer checkpoint and the complete quote,
+purchasing, distribution and settlement journeys remain pending.

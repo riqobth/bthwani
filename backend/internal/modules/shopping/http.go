@@ -21,7 +21,7 @@ type Reader interface {
 
 // Writer abstracts authorized Customer shopping writes for HTTP handlers.
 type Writer interface {
-	CreateRequest(ctx context.Context, subject uuid.UUID, productURL, optionsText string, quantity int64) (int64, error)
+	CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64) (RequestResult, error)
 	CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error)
 }
 
@@ -80,26 +80,32 @@ func (h *Handler) HandleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ProductURL  string `json:"productUrl"`
-		OptionsText string `json:"optionsText"`
-		Quantity    int64  `json:"quantity"`
+		RequestID   uuid.UUID `json:"requestId"`
+		ProductURL  string    `json:"productUrl"`
+		OptionsText string    `json:"optionsText"`
+		Quantity    int64     `json:"quantity"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
-	if _, err := NewRequest(0, 0, req.ProductURL, req.Quantity); err != nil {
+	if _, err := validateCreation(req.ProductURL, req.OptionsText, req.Quantity); err != nil || req.RequestID == uuid.Nil {
 		http.Error(w, "invalid shopping request", http.StatusBadRequest)
 		return
 	}
-	id, err := h.writer.CreateRequest(r.Context(), subject, req.ProductURL, req.OptionsText, req.Quantity)
+	result, err := h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && pgErr.Code == "PT409") {
+			http.Error(w, "conflict", http.StatusConflict)
+			return
+		}
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "state": StateDraft, "revision": 1})
+	_ = json.NewEncoder(w).Encode(result)
 }
 
 func (h *Handler) HandleCancelRequest(w http.ResponseWriter, r *http.Request, requestID int64) {

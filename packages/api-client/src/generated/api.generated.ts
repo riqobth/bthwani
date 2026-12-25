@@ -11140,6 +11140,8 @@ export interface components {
             items: components["schemas"]["ShoppingRequest"][];
         };
         CreateShoppingRequestInput: {
+            /** Format: uuid */
+            requestId: string;
             productUrl: string;
             optionsText?: string;
             /** Format: int64 */
@@ -43034,6 +43036,13 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request key is already bound to different input */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

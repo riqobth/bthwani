@@ -53782,6 +53782,9 @@
           "401": {
             "description": "Unauthorized"
           },
+          "409": {
+            "description": "Request key is already bound to different input"
+          },
           "503": {
             "description": "Service unavailable"
           }
@@ -73539,11 +73542,16 @@
       "CreateShoppingRequestInput": {
         "type": "object",
         "required": [
+          "requestId",
           "productUrl",
           "quantity"
         ],
         "additionalProperties": false,
         "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "productUrl": {
             "type": "string",
             "minLength": 8,

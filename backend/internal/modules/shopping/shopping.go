@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type State string
@@ -43,17 +44,18 @@ var (
 	ErrMissingHubReceipt = errors.New("shopping: hub receipt required before local assignment")
 	ErrUnknownPurchase   = errors.New("shopping: unknown purchase outcome requires reconciliation")
 	ErrCurrencyMismatch  = errors.New("shopping: invalid currency code")
+	ErrInvalidRequest    = errors.New("shopping: invalid creation request")
 )
 
 // Quote captures an immutable itemized price offer for a shopping request.
 type Quote struct {
-	Revision              int64
-	Currency              string
-	ProductMinor          int64
+	Revision               int64
+	Currency               string
+	ProductMinor           int64
 	InternationalShipMinor int64
-	DutiesFeesMinor       int64
-	LocalDeliveryMinor    int64
-	ExpiresAt             time.Time
+	DutiesFeesMinor        int64
+	LocalDeliveryMinor     int64
+	ExpiresAt              time.Time
 }
 
 // TotalMinor returns the exact sum of all itemized components.
@@ -76,18 +78,18 @@ func (q Quote) TotalMinor() (int64, error) {
 
 // Request models an assisted global shopping lifecycle record.
 type Request struct {
-	ID                 int64
-	CustomerID         int64
-	ProductURL         string
-	Quantity           int64
-	State              State
-	Revision           int64
-	Quote              *Quote
-	AcceptedQuoteRev   int64
-	PurchaseRef        string
-	HubReceiptID       int64
-	LocalGroupID       string
-	AssignedCaptainID  int64
+	ID                int64
+	CustomerID        int64
+	ProductURL        string
+	Quantity          int64
+	State             State
+	Revision          int64
+	Quote             *Quote
+	AcceptedQuoteRev  int64
+	PurchaseRef       string
+	HubReceiptID      int64
+	LocalGroupID      string
+	AssignedCaptainID int64
 }
 
 // NewRequest validates and creates a draft global shopping request.
@@ -107,6 +109,15 @@ func NewRequest(id, customerID int64, productURL string, quantity int64) (Reques
 		State:      StateDraft,
 		Revision:   1,
 	}, nil
+}
+
+func validateCreation(productURL, options string, quantity int64) (Request, error) {
+	req, err := NewRequest(0, 0, productURL, quantity)
+	if err != nil || utf8.RuneCountInString(req.ProductURL) > 2048 ||
+		utf8.RuneCountInString(options) > 500 || quantity > 9007199254740991 {
+		return Request{}, ErrInvalidRequest
+	}
+	return req, nil
 }
 
 // IssueQuote attaches a new itemized quote revision and moves draft/quoted -> quoted.

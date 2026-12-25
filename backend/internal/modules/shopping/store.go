@@ -21,6 +21,13 @@ type CustomerRequestRecord struct {
 	UpdatedAt        time.Time `json:"updatedAt"`
 }
 
+// RequestResult is the durable state returned by creation and its replays.
+type RequestResult struct {
+	ID       int64 `json:"id"`
+	State    State `json:"state"`
+	Revision int64 `json:"revision"`
+}
+
 // Store reads authorized assisted global shopping projections from PostgreSQL.
 type Store struct {
 	db *pgxpool.Pool
@@ -51,15 +58,16 @@ func (s *Store) ListCustomerRequests(ctx context.Context, subject uuid.UUID, bef
 	return out, rows.Err()
 }
 
-func (s *Store) CreateRequest(ctx context.Context, subject uuid.UUID, productURL, optionsText string, quantity int64) (int64, error) {
-	if _, err := NewRequest(0, 0, productURL, quantity); err != nil {
-		return 0, err
+func (s *Store) CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64) (RequestResult, error) {
+	req, err := validateCreation(productURL, optionsText, quantity)
+	if err != nil || key == uuid.Nil {
+		return RequestResult{}, ErrInvalidRequest
 	}
-	var id int64
-	err := s.db.QueryRow(ctx, `
-		SELECT shopping.create_request($1, $2, $3, $4)
-	`, subject, productURL, optionsText, quantity).Scan(&id)
-	return id, err
+	var result RequestResult
+	err = s.db.QueryRow(ctx, `
+		SELECT id, state, revision FROM shopping.create_request_once($1, $2, $3, $4, $5)
+	`, subject, key, req.ProductURL, optionsText, quantity).Scan(&result.ID, &result.State, &result.Revision)
+	return result, err
 }
 
 func (s *Store) CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error) {

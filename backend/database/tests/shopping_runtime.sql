@@ -15,7 +15,9 @@ DECLARE
  op uuid := 'a0000000-0000-4000-8000-000000000001';
  customer uuid := 'a0000000-0000-4000-8000-000000000002';
  other_customer uuid := 'a0000000-0000-4000-8000-000000000003';
+ creation_key uuid := 'b0000000-0000-4000-8000-000000000001';
  request_id bigint;
+ replay_id bigint;
 BEGIN
  PERFORM * FROM developer.list_credentials(op,NULL);
  BEGIN
@@ -34,11 +36,34 @@ BEGIN
   RAISE EXCEPTION 'foreign credential created';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- request_id := shopping.create_request(customer,'https://example.com/item','blue',1);
+ SELECT id INTO request_id FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1);
+ SELECT id INTO replay_id FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1);
+ IF request_id <> replay_id THEN RAISE EXCEPTION 'request replay duplicated'; END IF;
+ BEGIN
+  PERFORM * FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','red',1);
+  RAISE EXCEPTION 'changed request replay succeeded';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+ END;
+ BEGIN
+  PERFORM * FROM shopping.create_request_once(customer,'00000000-0000-0000-0000-000000000000','https://example.com/item','blue',1);
+  RAISE EXCEPTION 'empty request key succeeded';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+ BEGIN
+  PERFORM shopping.create_request(customer,'https://example.com/item','blue',1);
+  RAISE EXCEPTION 'legacy creation bypass succeeded';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
  IF (SELECT count(*) FROM shopping.list_customer_requests(other_customer,NULL)) <> 0 THEN
   RAISE EXCEPTION 'foreign customer read succeeded';
  END IF;
  PERFORM shopping.issue_quote(op,request_id,1,1,'USD',5000,0,0,0,clock_timestamp()+interval '1 hour');
+ IF NOT EXISTS (SELECT FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1)
+                WHERE id=request_id AND state='quoted' AND revision=2) THEN
+  RAISE EXCEPTION 'replay did not return current state';
+ END IF;
+ SELECT id INTO replay_id FROM shopping.create_request_once(other_customer,creation_key,'https://example.com/item','blue',1);
+ IF replay_id=request_id THEN RAISE EXCEPTION 'creation key escaped customer scope'; END IF;
  PERFORM shopping.issue_quote(op,request_id,2,2,'USD',7000,0,0,0,clock_timestamp()+interval '1 hour');
  BEGIN
   PERFORM shopping.accept_quote(customer,request_id,3,1);

@@ -12,6 +12,7 @@ import time
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
 from measured_order_concurrency import verify as verify_measured_order_concurrency
+from shopping_replay_concurrency import verify as verify_shopping_replay_concurrency
 from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
@@ -2392,7 +2393,7 @@ try:
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
-            ("shopping_runtime.sql", "Shopping and developer runtime access and current quote consent"),
+            ("shopping_runtime.sql", "Shopping replay, runtime access and current quote consent"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
@@ -2444,6 +2445,7 @@ try:
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_replay_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2
