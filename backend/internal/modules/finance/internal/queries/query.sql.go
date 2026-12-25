@@ -748,16 +748,18 @@ func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntry
 }
 
 const listOperatorShoppingEvidence = `-- name: ListOperatorShoppingEvidence :one
-SELECT finance.list_operator_shopping_evidence($1::uuid,$2::bigint)::jsonb AS evidence
+SELECT finance.list_operator_shopping_evidence_filtered($1::uuid,$2::bigint,
+ $3::boolean)::jsonb AS evidence
 `
 
 type ListOperatorShoppingEvidenceParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
+	Subject    pgtype.UUID
+	BeforeID   pgtype.Int8
+	PolicyOnly bool
 }
 
 func (q *Queries) ListOperatorShoppingEvidence(ctx context.Context, arg ListOperatorShoppingEvidenceParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listOperatorShoppingEvidence, arg.Subject, arg.BeforeID)
+	row := q.db.QueryRow(ctx, listOperatorShoppingEvidence, arg.Subject, arg.BeforeID, arg.PolicyOnly)
 	var evidence []byte
 	err := row.Scan(&evidence)
 	return evidence, err

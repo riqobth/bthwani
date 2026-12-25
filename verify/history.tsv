@@ -403,3 +403,7 @@ ts	id	event	commit	hash	note	result
 2026-12-25T19:09:30Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 6, survived 2, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 6 of 8
 2026-12-25T19:09:54Z	store-order-attention-read	run	69bbd6b8	d409670dd588d620	exit 0, 0.5 s	holds
 2026-12-25T19:12:51Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 8 of 8
+2026-12-25T19:32:23Z	shopping-policy-evidence	add	f66f50d2	e50871122061ed29	Policy attention accepts only valid delivered evidence in descending cursor order	unchecked
+2026-12-25T19:32:23Z	shopping-policy-evidence	run	f66f50d2	e50871122061ed29	exit 1, 2.1 s	broken
+2026-12-25T19:32:58Z	shopping-policy-evidence	run	f66f50d2	e50871122061ed29	exit 0, 5.8 s	holds
+2026-12-25T19:33:21Z	shopping-policy-evidence	mutate	f66f50d2	e50871122061ed29	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/shopping-policy-evidence.txt	killed 3 of 3

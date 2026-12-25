@@ -325,4 +325,5 @@ SELECT coalesce(finance.customer_checkout_payment_readiness(sqlc.arg(target_stor
 SELECT finance.merchant_store_payment_readiness(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS readiness;
 
 -- name: ListOperatorShoppingEvidence :one
-SELECT finance.list_operator_shopping_evidence(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS evidence;
+SELECT finance.list_operator_shopping_evidence_filtered(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
+ sqlc.arg(policy_only)::boolean)::jsonb AS evidence;

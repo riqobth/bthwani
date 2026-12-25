@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/finance/shopping-evidence?state=policy_required"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("only policy-required evidence", () => {const rows=pm.response.json().items;pm.expect(rows.some(x=>x.requestId===Number(pm.iterationData.get("requestOne")))).to.eql(true);pm.expect(rows.every(x=>x.outcome==="delivered"&&x.settlementState==="policy_required")).to.eql(true);});
+    language: text/javascript
+order: 13000

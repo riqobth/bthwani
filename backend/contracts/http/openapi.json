@@ -55692,6 +55692,14 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^policy_required$"
+            }
           }
         ],
         "responses": {
@@ -55706,7 +55714,7 @@
             }
           },
           "400": {
-            "description": "Invalid cursor"
+            "description": "Invalid cursor or state"
           },
           "401": {
             "description": "Unauthorized"

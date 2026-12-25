@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test -count=1 ./internal/modules/finance -run '^TestShoppingEvidenceValidation$'
+# defect: backend/internal/modules/finance/shopping_evidence.go:51 edit: Accept returned evidence in policy attention
+# exit: 1
+# digest: da38ad7f05a7cb15
+FAIL  shopping-policy-evidence. a planted defect made the check fail at backend/internal/modules/finance/shopping_evidence.go:51: edit: Accept returned evidence in policy attention (exit 1)
+--- FAIL: TestShoppingEvidenceValidation (0.00s)
+    shopping_evidence_test.go:65: returned evidence accepted in policy-required results
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/finance	0.014s
+FAIL

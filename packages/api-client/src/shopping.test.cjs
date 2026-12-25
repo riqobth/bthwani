@@ -131,3 +131,19 @@ test('finance keeps delivered and returned evidence distinct',async()=>{
   await assert.rejects(api.operatorShoppingFinanceEvidence(session,0),failure(400));
  }finally{global.fetch=original}
 });
+
+test('policy attention requests only actionable evidence and rejects a returned row',async()=>{
+ const api=client(),original=global.fetch,calls=[];
+ const delivered={evidenceId:10,requestId:7,groupId:4,itemRevision:5,outcome:'delivered',occurredAt:'2026-12-25T00:00:00Z',
+  quoteRevision:1,currency:'USD',productMinor:100,internationalShipMinor:20,dutiesFeesMinor:0,
+  localDeliveryMinor:5,purchaseAttemptId:3,hubReceiptId:2,settlementState:'policy_required'};
+ const returned={...delivered,evidenceId:9,requestId:6,outcome:'returned',settlementState:'not_delivered'};
+ try{
+  global.fetch=async req=>{calls.push(req);return Response.json({items:[delivered],next:null})};
+  assert.deepEqual((await api.operatorShoppingFinanceEvidence(session,undefined,'policy_required')).items,[delivered]);
+  assert.equal(new URL(calls[0].url).searchParams.get('state'),'policy_required');
+  global.fetch=async()=>Response.json({items:[returned],next:null});
+  await assert.rejects(api.operatorShoppingFinanceEvidence(session,undefined,'policy_required'),failure(503));
+  await assert.rejects(api.operatorShoppingFinanceEvidence(session,undefined,'returned'),failure(400));
+ }finally{global.fetch=original}
+});

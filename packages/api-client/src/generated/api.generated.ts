@@ -46307,6 +46307,7 @@ export interface operations {
         parameters: {
             query?: {
                 before?: number;
+                state?: string;
             };
             header?: never;
             path?: never;
@@ -46323,7 +46324,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShoppingFinanceEvidencePage"];
                 };
             };
-            /** @description Invalid cursor */
+            /** @description Invalid cursor or state */
             400: {
                 headers: {
                     [name: string]: unknown;

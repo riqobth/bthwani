@@ -52,13 +52,13 @@ function validWalletReview(body:SyntheticWalletChangeReview & {requestId:string}
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
-    operatorShoppingFinanceEvidence:(s:Session,before?:number)=>bounded(async signal=>{
-      if(before!==undefined&&!storeId(before))throw new ServiceError(400);
+    operatorShoppingFinanceEvidence:(s:Session,before?:number,state?:'policy_required')=>bounded(async signal=>{
+      if((before!==undefined&&!storeId(before))||(state!==undefined&&state!=='policy_required'))throw new ServiceError(400);
       const r=await api.GET('/operator/finance/shopping-evidence',{
-        signal,headers:headers(s),params:{query:before===undefined?{}:{before}},
+        signal,headers:headers(s),params:{query:{...(before===undefined?{}:{before}),...(state===undefined?{}:{state})}},
       });
       if(!r.response.ok)throw new ServiceError(r.response.status);
-      return parseShoppingFinanceEvidence(r.data,before);
+      return parseShoppingFinanceEvidence(r.data,before,state);
     }),
     operatorLedgerEntryReconciliation:(s:Session,id:number)=>bounded(async signal=>{
       if(!storeId(id))throw new ServiceError(400);

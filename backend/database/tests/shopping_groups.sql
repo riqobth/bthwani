@@ -192,6 +192,32 @@ BEGIN
  OR NOT EXISTS (SELECT FROM fulfillment.shopping_group_events e WHERE e.group_id=g AND e.request_id=r2
    AND e.action='receive_return' AND shopping.finance_custody_evidence(e.id) IS NOT NULL) THEN
   RAISE EXCEPTION 'Finance lost verified custody or quote evidence'; END IF;
+ -- Synthetic newer return events exercise pagination without creating purchases.
+ INSERT INTO fulfillment.shopping_group_events(group_id,request_id,actor_id,action,condition_note)
+  SELECT g,r2,994103,'receive_return','Pagination fixture' FROM generate_series(1,51);
+ result:=finance.list_operator_shopping_evidence(op);
+ IF jsonb_array_length(result->'items')<>50 OR result->'next'='null'::jsonb OR
+  EXISTS (SELECT FROM jsonb_array_elements(result->'items') e WHERE (e->>'requestId')::bigint=r1) THEN
+  RAISE EXCEPTION 'Pagination fixture did not hide the older delivery'; END IF;
+ result:=finance.list_operator_shopping_evidence_filtered(op,NULL,true);
+ IF jsonb_array_length(result->'items')<>1 OR result->'next'<>'null'::jsonb OR
+  (result->'items'->0->>'requestId')::bigint<>r1 OR
+  result->'items'->0->>'settlementState'<>'policy_required' THEN
+  RAISE EXCEPTION 'Policy attention failed to find the older delivery'; END IF;
+ IF finance.list_operator_shopping_evidence_filtered(op,NULL,false)<>
+    finance.list_operator_shopping_evidence(op) OR
+  jsonb_array_length(finance.list_operator_shopping_evidence_filtered(op,
+    (result->'items'->0->>'evidenceId')::bigint,true)->'items')<>0 THEN
+  RAISE EXCEPTION 'Policy attention changed unfiltered history or cursor'; END IF;
+ BEGIN
+  PERFORM finance.list_operator_shopping_evidence_filtered(customer,NULL,true);
+  RAISE EXCEPTION 'Customer read policy attention';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM finance.list_operator_shopping_evidence_filtered(op,NULL,NULL);
+  RAISE EXCEPTION 'Null filter accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ DELETE FROM fulfillment.shopping_group_events WHERE group_id=g AND condition_note='Pagination fixture';
  BEGIN
   PERFORM finance.list_operator_shopping_evidence(customer);
   RAISE EXCEPTION 'Customer read finance evidence';
