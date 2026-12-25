@@ -76,10 +76,9 @@ with `node infra/dev/generate-native-brand.cjs` and check them with the same
 command plus `--check`. `check:expo-native`, `check:eas-archive` and
 `check:expo-prebuild` verify their configuration, inclusion and generation.
 
-Customer uses `expo-crypto` for SHA-256 request fingerprints. Captain uses
-its secure UUID generator for vehicle assignment requests. Merchant and other
-Captain flows use Expo's built-in UUID export. Prefer that export when only a
-UUID is required. Add `expo-crypto` for other apps when they use its APIs.
+Customer uses `expo-crypto` for SHA-256 request fingerprints. Captain and
+Merchant use Expo's built-in UUID export for request IDs. Add `expo-crypto`
+only when an app uses its hashing or encryption APIs.
 `expo-secure-store` remains responsible for the existing protected local data.
 
 Push requires a qualified APNs/FCM or push-service configuration, device

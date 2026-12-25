@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { randomUUID } from 'expo-crypto';
+import { uuid } from 'expo';
 import {
   ServiceError,
   type AssignmentDocument,
@@ -43,7 +43,7 @@ const docTypes: AssignmentDocumentType[] = ['driver_license', 'vehicle_registrat
 const services: VehicleServicePolicyService[] = ['store', 'ride', 'parcel', 'shopping'];
 
 function newRequestId(): string {
-  return randomUUID().toLowerCase();
+  return uuid.v4();
 }
 
 type Props = {
