@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const Module=require('node:module');
-const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript');
+const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript-legacy');
 
 // Render the actual component while deliberately leaving passive effects
 // unflushed. This exercises the interval between a new render and its effect.

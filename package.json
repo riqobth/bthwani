@@ -18,7 +18,7 @@
     "lint:changed": "biome lint --changed --since=main --no-errors-on-unmatched",
     "typecheck": "nx run-many -t typecheck",
     "typecheck:affected": "node infra/dev/check-fast.cjs --typecheck-only",
-    "check:workspace": "node infra/dev/check-workspace.cjs && node --test infra/dev/check-workspace.test.cjs",
+    "check:workspace": "node infra/dev/check-workspace.cjs && node --test infra/dev/check-workspace.test.cjs infra/dev/check-typescript-toolchain.test.cjs",
     "check:docs": "python3 -B tools/check-docs.py && python3 -B -m unittest discover -s tools -p 'test_check_docs.py'",
     "test:client": "sh tests/journeys/merchant-store-access/qualification/verify-client.sh",
     "check:expo-native": "node infra/dev/check-expo-native.cjs && node --test infra/dev/address-location.test.cjs infra/dev/expo-native-config.test.cjs",
@@ -35,11 +35,12 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@bthwani/nx-tools": "workspace:*",
     "@jridgewell/trace-mapping": "0.3.31",
     "monocart-coverage-reports": "3.3.1",
-    "nx": "24.1.1",
     "playwright": "1.66.0",
     "playwright-core": "1.66.0",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2",
+    "typescript-legacy": "npm:typescript@6.0.3"
   }
 }

@@ -5,7 +5,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const root = path.resolve(__dirname, "../../../../..");
 const { confirmOperatorAccount } = require("../../../../operator/src/features/session/operator-scoped-access.ts");
-const ts = Module.createRequire(path.join(root, "package.json"))("typescript");
+const ts = Module.createRequire(path.join(root, "package.json"))('typescript-legacy');
 
 class ServiceError extends Error {
   constructor(status) {

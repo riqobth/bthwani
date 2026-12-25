@@ -6,7 +6,7 @@ require('./EnterpriseRequestDetail.checks.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const Module=require('node:module');
-const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript');
+const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript-legacy');
 function load(file,mocks={}){
  const filename=path.resolve(__dirname,file),mod=new Module(filename,module);
  mod.filename=filename;

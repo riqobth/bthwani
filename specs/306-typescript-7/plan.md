@@ -1,13 +1,15 @@
 # Plan
 
-Pin TypeScript 7 at each application build owner. Pin TypeScript 6 at the
-workspace root for Nx and the three consumers of its compiler API. Resolve
-those API consumers explicitly from the root.
+Pin TypeScript 7.1.2 at the root and each application and Expo UI build owner.
+Install the TypeScript 6 API under the `typescript-legacy` alias for AST
+consumers. Keep Nx 24.1.1 in the private `@bthwani/nx-tools` workspace with
+its supported TypeScript 6 peer. Its executable forwards to the installed Nx
+CLI so existing root commands remain available.
 
-Nx 24.1.1 declares a TypeScript 5/6 peer. The native compiler does not expose
-the old AST and transpile API. Keep strict peer resolution and run application
-type checks through their package scripts.
+Expo SDK 58.1.5 recommends TypeScript ~6.0.3. Exclude only TypeScript from
+Expo's version recommendation in the three Expo applications. Independently
+check the qualified versions and exception with the workspace tests. Requalify
+on SDK or compiler upgrades, and remove the exception when Expo supports 7.1.
 
-Verify the lockfile, workspace checks, native test fixtures, client compilation
-and application exports. Revert the dependency and consumer changes together
-if qualification fails.
+Verify strict peer resolution, the lockfile, all application type checks,
+workspace checks, legacy fixtures, client compilation and web exports.
