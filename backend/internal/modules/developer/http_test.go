@@ -114,16 +114,9 @@ func TestHandleDeveloperWrites(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	h.HandleCreateWebhookEndpoint(rec, httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks",
-		strings.NewReader(`{"ownerScope":"tenant-a","url":"http://127.0.0.1/hook","events":["order.completed"]}`)))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 on SSRF loopback destination, got %d", rec.Code)
-	}
-
-	rec = httptest.NewRecorder()
-	h.HandleCreateWebhookEndpoint(rec, httptest.NewRequest(http.MethodPost, "/operator/developer/webhooks",
 		strings.NewReader(`{"ownerScope":"tenant-a","url":"https://hooks.example.com/bthwani","events":["order.completed"]}`)))
-	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"signingSecret":"whsec_`) {
-		t.Fatalf("expected 201 with one-time signing secret, got %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "whsec_") {
+		t.Fatalf("registration without a signing provider must be unavailable, got %d", rec.Code)
 	}
 
 	conflict := NewHandler(stubReader{}, allow).WithWriter(stubWriter{err: ErrConflict})
@@ -132,5 +125,35 @@ func TestHandleDeveloperWrites(t *testing.T) {
 		strings.NewReader(`{"revision":1}`)), 15)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on revoke conflict, got %d", rec.Code)
+	}
+}
+
+func TestDeveloperListJSONUsesContractFieldNames(t *testing.T) {
+	sub := uuid.New()
+	h := NewHandler(stubReader{creds: []CredentialRecord{{ID: 1, KeyPrefix: "btw_abcdef12"}}, deliveries: []DeliveryRecord{{ID: 2, EndpointID: 3}}}, func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return sub, true })
+	for _, tc := range []struct {
+		path    string
+		handler http.HandlerFunc
+		fields  []string
+	}{
+		{"/operator/developer/credentials", h.HandleListCredentials, []string{"id", "ownerScope", "keyPrefix", "scopes", "state", "revision", "createdAt", "expiresAt", "revokedAt"}},
+		{"/operator/developer/deliveries", h.HandleListDeliveries, []string{"id", "endpointId", "eventId", "eventType", "attempt", "status", "httpStatus", "diagnosticCode", "nextRetryAt", "createdAt", "updatedAt"}},
+	} {
+		rec := httptest.NewRecorder()
+		tc.handler(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		var body struct {
+			Items []map[string]any `json:"items"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+			t.Fatalf("invalid response %s: %v", rec.Body.String(), err)
+		}
+		if len(body.Items[0]) != len(tc.fields) {
+			t.Errorf("unexpected fields: %s", rec.Body.String())
+		}
+		for _, key := range tc.fields {
+			if _, ok := body.Items[0][key]; !ok {
+				t.Errorf("missing %s in %s", key, rec.Body.String())
+			}
+		}
 	}
 }

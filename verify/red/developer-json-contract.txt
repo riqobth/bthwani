@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: go -C backend test ./internal/modules/developer -run TestDeveloperListJSONUsesContractFieldNames -count=1
+# defect: backend/internal/modules/developer/store.go:19 edit: Response must use documented field names
+# exit: 1
+# digest: c19cbfcea6fc1aff
+FAIL  developer-json-contract. a planted defect made the check fail at backend/internal/modules/developer/store.go:19: edit: Response must use documented field names (exit 1)
+--- FAIL: TestDeveloperListJSONUsesContractFieldNames (0.00s)
+    http_test.go:155: missing keyPrefix in {"items":[{"id":1,"ownerScope":"","KeyPrefix":"btw_abcdef12","scopes":null,"state":"","expiresAt":null,"revision":0,"createdAt":"0001-01-01T00:00:00Z","revokedAt":null}]}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/developer	0.013s
+FAIL

@@ -5,13 +5,16 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"time"
 )
 
 const (
-	MaxDeliveryAttempts   = 5
-	MaxResponseReadBytes  = 4096
+	MaxDeliveryAttempts    = 5
+	MaxResponseReadBytes   = 4096
+	MaxWebhookPayloadBytes = 64 << 10
 	DefaultDeliveryTimeout = 5 * time.Second
 )
 
@@ -50,7 +53,6 @@ func NextRetryDelay(attempt int) (time.Duration, bool) {
 // bounded timeout, SSRF validation and redacted diagnostics.
 func DeliverWebhook(
 	ctx context.Context,
-	client *http.Client,
 	destinationURL string,
 	signingSecret string,
 	eventID string,
@@ -59,6 +61,9 @@ func DeliverWebhook(
 	now time.Time,
 	allowLoopbackHTTP bool,
 ) (DeliveryResult, error) {
+	if len(body) > MaxWebhookPayloadBytes || attempt < 1 || attempt > MaxDeliveryAttempts {
+		return DeliveryResult{EventID: eventID, Attempt: attempt, Status: DeliveryFailed, DiagnosticCode: "invalid_delivery"}, ErrInvalidDestination
+	}
 	u, err := ValidateWebhookDestination(destinationURL, allowLoopbackHTTP)
 	if err != nil {
 		return DeliveryResult{EventID: eventID, Attempt: attempt, Status: DeliveryFailed, DiagnosticCode: "invalid_destination"}, err
@@ -76,12 +81,18 @@ func DeliverWebhook(
 	req.Header.Set(TimestampHeader, ts)
 	req.Header.Set(SignatureHeader, sig)
 
-	httpClient := http.Client{Timeout: DefaultDeliveryTimeout}
-	if client != nil {
-		httpClient = *client
+	// Resolve and connect to the same validated addresses. TLS still verifies
+	// the original URL hostname. No environment proxy or redirect is allowed.
+	transport := &http.Transport{
+		Proxy:                 nil,
+		DialContext:           webhookDialContext(allowLoopbackHTTP && u.Scheme == "http" && net.ParseIP(u.Hostname()) != nil && net.ParseIP(u.Hostname()).IsLoopback()),
+		TLSHandshakeTimeout:   DefaultDeliveryTimeout,
+		ResponseHeaderTimeout: DefaultDeliveryTimeout,
+		DisableKeepAlives:     true,
 	}
-	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
+	defer transport.CloseIdleConnections()
+	httpClient := http.Client{Transport: transport, Timeout: DefaultDeliveryTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 
 	resp, err := httpClient.Do(req)
@@ -102,7 +113,18 @@ func DeliverWebhook(
 		return res, nil
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, MaxResponseReadBytes))
+	response, readErr := io.ReadAll(io.LimitReader(resp.Body, MaxResponseReadBytes+1))
+	if readErr != nil {
+		result := DeliveryResult{EventID: eventID, Attempt: attempt, Status: DeliveryUnknown, HTTPStatus: resp.StatusCode, DiagnosticCode: "response_unknown"}
+		if delay, ok := NextRetryDelay(attempt); ok {
+			next := now.UTC().Add(delay)
+			result.NextRetryAt = &next
+		}
+		return result, nil
+	}
+	if len(response) > MaxResponseReadBytes {
+		return DeliveryResult{EventID: eventID, Attempt: attempt, Status: DeliveryFailed, HTTPStatus: resp.StatusCode, DiagnosticCode: "response_too_large"}, nil
+	}
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return DeliveryResult{
@@ -135,4 +157,46 @@ func DeliverWebhook(
 		}
 	}
 	return res, nil
+}
+
+// webhookDialContext never resolves a hostname again after validating its IPs.
+func webhookDialContext(allowLoopback bool) func(context.Context, string, string) (net.Conn, error) {
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, ErrInvalidDestination
+		}
+		addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if err != nil || len(addresses) == 0 {
+			return nil, ErrInvalidDestination
+		}
+		if err := validateWebhookIPs(addresses, allowLoopback); err != nil {
+			return nil, err
+		}
+		dialer := net.Dialer{Timeout: DefaultDeliveryTimeout}
+		for _, ip := range addresses {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.Unmap().String(), port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			err = dialErr
+		}
+		return nil, err
+	}
+}
+
+func validateWebhookIPs(addresses []netip.Addr, allowLoopback bool) error {
+	if len(addresses) == 0 {
+		return ErrInvalidDestination
+	}
+	for _, addr := range addresses {
+		addr = addr.Unmap()
+		if allowLoopback && addr.IsLoopback() {
+			continue
+		}
+		if isDisallowedIP(net.IP(addr.AsSlice())) {
+			return ErrInvalidDestination
+		}
+	}
+	return nil
 }

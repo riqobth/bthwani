@@ -24,3 +24,13 @@ Operator surface. No reference code is imported.
 
 Specification, plan and task decomposition created. Implementation tasks T002–T007
 remain pending. No production credentials or external consumers are configured.
+
+## Current verification
+
+The SQL runtime role is qualified for scoped credential reads and writes by
+`backend/database/tests/shopping_runtime.sql`. Scope grants must be explicitly
+provisioned by the protected owner. JSON contract tests cover redacted list
+projections. The outbound transport rejects unsafe resolved addresses and
+bounds responses. Webhook registration remains unavailable pending recoverable
+protected signing keys and durable delivery processing. Credential authentication,
+rotation, and independent consumer acceptance remain open.

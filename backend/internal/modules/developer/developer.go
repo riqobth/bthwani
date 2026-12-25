@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -160,15 +161,35 @@ func ValidateWebhookDestination(rawURL string, allowLoopbackHTTP bool) (*url.URL
 	return u, nil
 }
 
-// IsDisallowedIP reports whether ip falls into any non-public range that must
-// never be contacted by outbound webhook delivery.
+// Disallow special-use networks as well as local and private addresses.
+var webhookDeniedNetworks = func() []netip.Prefix {
+	var result []netip.Prefix
+	for _, value := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24",
+		"192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+		"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"} {
+		result = append(result, netip.MustParsePrefix(value))
+	}
+	return result
+}()
+
 func isDisallowedIP(ip net.IP) bool {
-	return ip.IsUnspecified() ||
-		ip.IsLoopback() ||
-		ip.IsPrivate() ||
-		ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() ||
-		ip.IsMulticast()
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return true
+	}
+	addr = addr.Unmap()
+	if !addr.IsGlobalUnicast() || addr.IsPrivate() {
+		return true
+	}
+	if addr.Is6() && !netip.MustParsePrefix("2000::/3").Contains(addr) {
+		return true
+	}
+	for _, network := range webhookDeniedNetworks {
+		if network.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // SignWebhook computes the HMAC-SHA256 signature over "<timestamp>.<eventID>.<body>".

@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: go -C backend test ./internal/modules/shopping -run TestCustomerRequestJSONUsesContractFieldNames -count=1
+# defect: backend/internal/modules/shopping/store.go:14 edit: Response must use documented field names
+# exit: 1
+# digest: 95b66d7d096d570a
+FAIL  shopping-json-contract. a planted defect made the check fail at backend/internal/modules/shopping/store.go:14: edit: Response must use documented field names (exit 1)
+--- FAIL: TestCustomerRequestJSONUsesContractFieldNames (0.00s)
+    http_test.go:112: missing productUrl in {"items":[{"id":7,"ProductURL":"https://example.com/item","optionsText":"","quantity":0,"state":"draft","acceptedQuoteRevision":null,"revision":2,"createdAt":"0001-01-01T00:00:00Z","updatedAt":"0001-01-01T00:00:00Z"}]}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/shopping	0.012s
+FAIL

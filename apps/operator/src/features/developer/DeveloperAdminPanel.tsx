@@ -59,27 +59,26 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
   const [error, setError] = useState("");
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
   const [credForm] = Form.useForm<{ ownerScope: string; scopes: string }>();
-  const [hookForm] = Form.useForm<{ ownerScope: string; url: string; events: string }>();
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [c, d] = await Promise.all([
+      const [c, d] = await Promise.allSettled([
         apiJson<{ items: CredentialItem[] }>("/operator/developer/credentials", session),
         apiJson<{ items: DeliveryItem[] }>("/operator/developer/deliveries", session),
       ]);
-      setCredentials(c.items ?? []);
-      setDeliveries(d.items ?? []);
-    } catch (err) {
-      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
-        setCredentials([]);
-        setDeliveries([]);
-        handleScopedError(err);
-        if (err.status === 403) setError("لا تتوفر صلاحية إدارة المطورين أو التشخيصات لهذا الحساب.");
-        return;
+      if (c.status === "fulfilled") setCredentials(c.value.items ?? []);
+      else setCredentials([]);
+      if (d.status === "fulfilled") setDeliveries(d.value.items ?? []);
+      else setDeliveries([]);
+      const failures = [c, d].filter((result): result is PromiseRejectedResult => result.status === "rejected");
+      for (const failure of failures) {
+        if (failure.reason instanceof ServiceError && (failure.reason.status === 401 || failure.reason.status === 403)) {
+          handleScopedError(failure.reason);
+        }
       }
-      setError("تعذر تحميل بيانات المطورين.");
+      if (failures.length) setError("تعذر تحميل بعض بيانات المطورين. تحقق من الصلاحيات أو أعد التحديث.");
     } finally {
       setLoading(false);
     }
@@ -128,25 +127,6 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
     }
   }
 
-  async function createWebhook(values: { ownerScope: string; url: string; events: string }) {
-    setError("");
-    try {
-      const events = values.events.split(",").map((s) => s.trim()).filter(Boolean);
-      const created = await apiJson<{ signingSecret: string; id: number }>("/operator/developer/webhooks", session, {
-        method: "POST",
-        body: JSON.stringify({ ownerScope: values.ownerScope.trim(), url: values.url.trim(), events }),
-      });
-      setSecretModal({ title: `سر توقيع Webhook #${created.id} — يظهر مرة واحدة فقط`, value: created.signingSecret });
-      hookForm.resetFields();
-    } catch (err) {
-      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
-        handleScopedError(err);
-        if (err.status === 403) setError("لا تتوفر صلاحية إدارة نقاط Webhook لهذا الحساب.");
-        return;
-      }
-      setError("تعذر إنشاء نقطة Webhook. تحقق من الرابط (HTTPS فقط) والأحداث.");
-    }
-  }
 
   const credColumns: ColumnsType<CredentialItem> = [
     { title: "البادئة", dataIndex: "keyPrefix", render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
@@ -203,20 +183,7 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
             key: "webhooks",
             label: "نقاط Webhook",
             children: (
-              <Card size="small" title="تسجيل نقطة Webhook جديدة">
-                <Form form={hookForm} layout="vertical" onFinish={(v) => void createWebhook(v)}>
-                  <Form.Item name="ownerScope" label="نطاق المالك" rules={[{ required: true, message: "مطلوب" }]}>
-                    <Input placeholder="tenant-a" />
-                  </Form.Item>
-                  <Form.Item name="url" label="الرابط (HTTPS)" rules={[{ required: true, message: "مطلوب" }]}>
-                    <Input dir="ltr" placeholder="https://hooks.example.com/bthwani" />
-                  </Form.Item>
-                  <Form.Item name="events" label="الأحداث" rules={[{ required: true, message: "مطلوب" }]}>
-                    <Input placeholder="order.completed, parcel.delivered" />
-                  </Form.Item>
-                  <Button type="primary" htmlType="submit">تسجيل نقطة Webhook</Button>
-                </Form>
-              </Card>
+              <Alert type="info" showIcon title="تسجيل Webhook غير متاح حتى تهيئة خدمة مفاتيح التوقيع والتسليم." />
             ),
           },
           {

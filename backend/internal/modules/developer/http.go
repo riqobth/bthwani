@@ -2,8 +2,6 @@ package developer
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -202,59 +200,12 @@ func (h *Handler) HandleRevokeCredential(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, http.StatusOK, map[string]any{"id": credentialID, "state": "revoked", "revision": nextRev})
 }
 
+// Registration is unavailable until a recoverable, protected signing-key
+// provider and durable delivery owner are configured.
 func (h *Handler) HandleCreateWebhookEndpoint(w http.ResponseWriter, r *http.Request) {
-	subject, ok := h.requireOperator(w, r)
-	if !ok {
+	if _, ok := h.requireOperator(w, r); !ok {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	if h.writer == nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	var req struct {
-		OwnerScope string   `json:"ownerScope"`
-		URL        string   `json:"url"`
-		Events     []string `json:"events"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
-		return
-	}
-	req.OwnerScope = strings.TrimSpace(req.OwnerScope)
-	if req.OwnerScope == "" || len(req.OwnerScope) > 128 || len(req.Events) == 0 || len(req.Events) > 64 {
-		http.Error(w, "invalid webhook input", http.StatusBadRequest)
-		return
-	}
-	if _, err := ValidateWebhookDestination(req.URL, false); err != nil {
-		http.Error(w, "invalid destination", http.StatusBadRequest)
-		return
-	}
-	raw := make([]byte, SecretBytes)
-	if _, err := rand.Read(raw); err != nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	signingSecret := "whsec_" + hex.EncodeToString(raw)
-	id, err := h.writer.CreateWebhookEndpoint(r.Context(), subject, req.OwnerScope, req.URL, req.Events, HashSecret(signingSecret))
-	if err != nil {
-		if errors.Is(err, ErrAccessDenied) {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		if errors.Is(err, ErrInvalidDestination) {
-			http.Error(w, "invalid destination", http.StatusBadRequest)
-			return
-		}
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"id":            id,
-		"ownerScope":    req.OwnerScope,
-		"url":           req.URL,
-		"events":        req.Events,
-		"signingSecret": signingSecret,
-		"revision":      1,
-	})
+	http.Error(w, "webhook signing service unavailable", http.StatusServiceUnavailable)
 }

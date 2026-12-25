@@ -95,3 +95,21 @@ func TestHandleShoppingWrites(t *testing.T) {
 		t.Fatalf("expected 409 on cancel conflict, got %d", rec.Code)
 	}
 }
+
+func TestCustomerRequestJSONUsesContractFieldNames(t *testing.T) {
+	sub := uuid.New()
+	h := NewHandler(stubReader{rows: []CustomerRequestRecord{{ID: 7, ProductURL: "https://example.com/item", State: StateDraft, Revision: 2}}}, func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return sub, true })
+	rec := httptest.NewRecorder()
+	h.HandleListCustomerRequests(rec, httptest.NewRequest(http.MethodGet, "/shopping/requests", nil))
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+		t.Fatalf("invalid response %s: %v", rec.Body.String(), err)
+	}
+	for _, key := range []string{"id", "productUrl", "optionsText", "quantity", "state", "revision", "acceptedQuoteRevision", "createdAt", "updatedAt"} {
+		if _, ok := body.Items[0][key]; !ok {
+			t.Errorf("missing %s in %s", key, rec.Body.String())
+		}
+	}
+}

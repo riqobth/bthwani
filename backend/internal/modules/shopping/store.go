@@ -10,15 +10,15 @@ import (
 
 // CustomerRequestRecord is the privacy-bounded Customer projection of a shopping request.
 type CustomerRequestRecord struct {
-	ID               int64
-	ProductURL       string
-	OptionsText      string
-	Quantity         int64
-	State            State
-	AcceptedQuoteRev *int64
-	Revision         int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID               int64     `json:"id"`
+	ProductURL       string    `json:"productUrl"`
+	OptionsText      string    `json:"optionsText"`
+	Quantity         int64     `json:"quantity"`
+	State            State     `json:"state"`
+	AcceptedQuoteRev *int64    `json:"acceptedQuoteRevision"`
+	Revision         int64     `json:"revision"`
+	CreatedAt        time.Time `json:"createdAt"`
+	UpdatedAt        time.Time `json:"updatedAt"`
 }
 
 // Store reads authorized assisted global shopping projections from PostgreSQL.

@@ -2392,6 +2392,7 @@ try:
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
+            ("shopping_runtime.sql", "Shopping and developer runtime access and current quote consent"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],

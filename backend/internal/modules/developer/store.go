@@ -14,30 +14,30 @@ var ErrAccessDenied = errors.New("developer: access denied")
 
 // CredentialRecord is a redacted credential projection with no secret hash or plaintext.
 type CredentialRecord struct {
-	ID         int64
-	OwnerScope string
-	KeyPrefix  string
-	Scopes     []string
-	State      string
-	ExpiresAt  *time.Time
-	Revision   int64
-	CreatedAt  time.Time
-	RevokedAt  *time.Time
+	ID         int64      `json:"id"`
+	OwnerScope string     `json:"ownerScope"`
+	KeyPrefix  string     `json:"keyPrefix"`
+	Scopes     []string   `json:"scopes"`
+	State      string     `json:"state"`
+	ExpiresAt  *time.Time `json:"expiresAt"`
+	Revision   int64      `json:"revision"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	RevokedAt  *time.Time `json:"revokedAt"`
 }
 
 // DeliveryRecord is a redacted webhook delivery diagnostic projection.
 type DeliveryRecord struct {
-	ID             int64
-	EndpointID     int64
-	EventID        string
-	EventType      string
-	Attempt        int32
-	Status         string
-	HTTPStatus     *int32
-	DiagnosticCode *string
-	NextRetryAt    *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID             int64      `json:"id"`
+	EndpointID     int64      `json:"endpointId"`
+	EventID        string     `json:"eventId"`
+	EventType      string     `json:"eventType"`
+	Attempt        int32      `json:"attempt"`
+	Status         string     `json:"status"`
+	HTTPStatus     *int32     `json:"httpStatus"`
+	DiagnosticCode *string    `json:"diagnosticCode"`
+	NextRetryAt    *time.Time `json:"nextRetryAt"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
 }
 
 // Store reads authorized developer-administration projections from PostgreSQL.

@@ -15,3 +15,12 @@ boundaries rather than duplicated.
 Specification, plan and task decomposition created. Implementation tasks T002–T007
 remain pending. No real external purchases, FX providers or commercial terms are
 authorized in this scope.
+
+## Current verification
+
+Migration 294 serializes quote issue and acceptance on the request and accepts
+only the latest unexpired quote. Runtime-role tests cover foreign access,
+replaced quotes and stale cancellation. Customer response contract tests cover
+the list projection. Purchase intent reconciliation, idempotent creation,
+fulfillment-owned grouped custody, financial settlement and integrated role
+journeys remain open. No external purchases are activated.
