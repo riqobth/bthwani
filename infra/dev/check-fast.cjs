@@ -235,6 +235,7 @@ function planChecks(files, options = {}) {
   const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
   const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
+  const qualityFile = (file) => /^infra\/dev\/watch-quality(?:\.test)?\.cjs$/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^apps\/operator\/src\/features\/services\//.test(file) ||
@@ -272,6 +273,7 @@ function planChecks(files, options = {}) {
       !devPythonFile(file) &&
       !workspaceFile(file) &&
       !fastSelfFile(file) &&
+      !qualityFile(file) &&
       !clientFile(file) &&
       !jsWorkspaceFile(file) &&
       !backendGoFile(file) &&
@@ -352,6 +354,12 @@ function planChecks(files, options = {}) {
       label: 'Fast checker unit tests',
       cmd: 'node',
       args: ['--test', 'infra/dev/check-fast.test.cjs'],
+    });
+  }
+  if (files.some(qualityFile)) {
+    steps.push({
+      id: 'quality-test', label: 'Local quality watcher tests', cmd: 'node',
+      args: ['--test', 'infra/dev/watch-quality.test.cjs'],
     });
   }
   const runClient = unknownChanged || files.some(clientFile);

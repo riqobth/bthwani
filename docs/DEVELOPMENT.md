@@ -312,6 +312,29 @@ Nx 24.1.1 supplements native workspace tools: use `pnpm exec nx affected -t type
 
 Biome 2.6.11 (`biome.json`) provides selective JS/TS/JSON linting and formatting on modified or new files only (`pnpm exec biome lint --staged` locally before committing, and `pnpm exec biome lint --changed --since=main` on committed branch diffs), keeping `noReactNativeRawText` active with BTHWANI's semantic text wrappers (`Body`, `Title`, `SectionTitle`, `ItemTitle`, `Button`) and forbidding repository-wide mass reformatting. Use native refresh, editor diagnostics and targeted checks per edit. After a failure, reproduce and verify the corrected behavior at its owner and affected consumers first. Do not restart the full runtime harness for each small edit or test-driver repair. Run the full harness when required for coherent integration acceptance or when impact cannot be isolated reliably. If the harness has no focused mode, use the existing owner tests or a focused browser journey where sufficient, and retain the full run for applicable acceptance. Never report focused evidence as full acceptance. For a logical unit, use `pnpm run check:live` when HEAD already has valid evidence. It selects checks for staged, unstaged and new non-ignored files against HEAD. Add affected owner tests as needed. Use `pnpm run check:fast` for accumulated branch changes against the merge base with origin/main, including local edits. Qualify the coherent integration candidate once with applicable runtime (`./dev`), browser (`BTHWANI_BROWSER_CHANNEL=chrome BTHWANI_BROWSER=1 ./dev`), migration (`tools/locked-migrate/verify.py` for new migrations), Postman, CI and review checks. Repeat affected checks when evidence becomes invalid. Continue independent work during CI.
 
+### Three local feedback levels
+
+1. Start only the app being developed with `pnpm dev:merchant` (or the matching
+   role). Run `pnpm dev:quality merchant` alongside it for save-time formatting,
+   lint and TypeScript diagnostics. Use `pnpm dev:quality api` for Go formatting
+   and package vetting. Metro, Vite and Air handle live refresh. The watcher
+   touches changed source files only and skips generated files.
+2. After a logical change, run `pnpm check:live` for changed-source checks and
+   `pnpm check:runtime merchant` for a read-only smoke check of the running app,
+   API, identity, payments and database-backed public read. Run the affected
+   integration or browser journey when behavior crosses those boundaries.
+3. Before integration, run `pnpm check:fast` for accumulated changes and
+   `pnpm build:affected` for affected Web builds. Check dependency advisories and
+   security findings when relevant. `pnpm check:dependencies` verifies cached Go
+   modules and audits JavaScript dependencies. The audit contacts the registry.
+   Run the applicable migration, API, browser and native qualification and retain
+   independent CI checks for the integration candidate.
+
+The smoke check does not start services, change data or certify a complete user
+journey. Use the active profile with `--profile NAME` when needed. Run broader
+checks when impact is uncertain. No full build, browser suite or dependency audit
+is needed on every save.
+
 ### Environment lifecycle
 
 Live startup uses the pnpm cache first and may contact the registry for missing

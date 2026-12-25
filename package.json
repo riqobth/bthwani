@@ -12,6 +12,7 @@
     "dev:operator": "./dev live up operator",
     "dev:status": "./dev live status",
     "dev:stop": "./dev live stop",
+    "dev:quality": "node infra/dev/watch-quality.cjs",
     "lint:staged": "biome lint --staged --no-errors-on-unmatched",
     "lint:dirty": "node infra/dev/check-fast.cjs --lint-only",
     "lint:changed": "biome lint --changed --since=main --no-errors-on-unmatched",
@@ -26,6 +27,9 @@
     "check:eas-archive": "python3 -B infra/dev/check-eas-archive.py",
     "check:expo-prebuild": "python3 -B infra/dev/check-expo-prebuild.py",
     "check:live": "node infra/dev/check-fast.cjs --base=HEAD",
+    "check:runtime": "./dev live check",
+    "check:dependencies": "GOTOOLCHAIN=local GOPROXY=off go -C backend mod verify && pnpm audit",
+    "build:affected": "NX_NO_CLOUD=true NX_NO_CLOUD_TELEMETRY=true NX_DAEMON=false NX_TUI=false pnpm exec nx affected -t build:web --base=origin/main --parallel=2 --skip-nx-cache --outputStyle=static",
     "check:fast": "node infra/dev/check-fast.cjs"
   },
   "devDependencies": {

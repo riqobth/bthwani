@@ -204,9 +204,9 @@ def ci_plan(journeys, max_shards, run_postman):
 
 # CI planning belongs here, alongside the journey ownership map. The workflow
 # consumes the resulting plan and never independently selects product checks.
-FAST_CHECK_INPUT = re.compile(r"^infra/dev/check-fast(?:\.test)?\.cjs$")
+FAST_CHECK_INPUT = re.compile(r"^infra/dev/(?:check-fast|watch-quality)(?:\.test)?\.cjs$")
 TOOLING_INPUT = re.compile(
-    r"^(?:infra/dev/(?:android(?:-journey)?|check-(?:android-runtime|eas-archive|expo-prebuild)|build|lifecycle|live|source_snapshot|sqlc_schema|sql_sources|test_[^/]+)\.py$"
+    r"^(?:infra/dev/(?:android(?:-journey)?|check-(?:android-runtime|eas-archive|expo-prebuild)|build|lifecycle|live|runtime_check|source_snapshot|sqlc_schema|sql_sources|test_[^/]+)\.py$"
     r"|infra/dev/(?:check-expo-native|check-workspace|expo-native-config)\.cjs$"
     r"|infra/dev/(?:address-location|check-workspace|expo-native-config)\.test\.cjs$"
     r"|infra/dev/client-tests\.json$"

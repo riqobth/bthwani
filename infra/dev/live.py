@@ -16,14 +16,16 @@ import urllib.error
 import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
-from build import check_schema, install_fingerprint, schema_status
+from build import check_schema, check_schema_state, install_fingerprint, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
 origin = "http://127.0.0.1:60279"
-identity = "http://127.0.0.1:60281"
-api = "http://127.0.0.1:60282"
+identity_port = 60281
+api_port = 60282
+identity = f"http://127.0.0.1:{identity_port}"
+api = f"http://127.0.0.1:{api_port}"
 gateway_port = 60279
 apps = {
     "customer": {"ui_port": 61100, "host": f"customer.localhost:{gateway_port}",
@@ -611,12 +613,14 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
+if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
+    parser.error("check accepts customer, merchant, captain, operator or all")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
 if args.delivery_demo and args.action != "up":
@@ -644,12 +648,14 @@ if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
 project = "bthwani-live-" + state.name
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
+if args.action == "check" and not state.is_dir():
+    raise SystemExit(f"Local profile {profile} does not exist. Start the required app with ./dev live up ROLE.")
 base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
 print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
-with (base_state / "lifecycle.lock").open("w") as lock:
+with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     if args.action != "up":
         if not args.services or "all" in args.services:
@@ -672,6 +678,34 @@ with (base_state / "lifecycle.lock").open("w") as lock:
                 run("systemctl", "--user", "stop", unit(name))
         if not args.services or "all" in args.services:
             run(*compose, "stop")
+    elif args.action == "check":
+        from runtime_check import check_probe, smoke_probes
+
+        selected = list(roles) if "all" in args.services else list(dict.fromkeys(args.services))
+        if not selected:
+            selected = [role for role in roles if active(role)]
+        if not selected:
+            raise SystemExit("No local apps are running. Start one with ./dev live up ROLE.")
+        stopped = [name for name in ("api", "gateway", "payments", *selected) if not active(name)]
+        if stopped:
+            raise SystemExit("Local services stopped: " + ", ".join(stopped) + ". Start the selected app first.")
+        schema, message = check_schema_state(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        if schema != "ok":
+            raise SystemExit(message)
+        try:
+            running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
+                                          text=True, stderr=sp.DEVNULL).splitlines())
+        except (OSError, sp.CalledProcessError):
+            raise SystemExit("Cannot inspect the selected local Compose profile.") from None
+        if not {"db", "identity"}.issubset(running):
+            raise SystemExit("The selected local database or identity service is stopped.")
+        failures = 0
+        for probe in smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0]):
+            error = check_probe(probe)
+            print(f"FAIL {probe.name} — {error}" if error else f"PASS {probe.name}")
+            failures += error is not None
+        if failures:
+            raise SystemExit(1)
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")
