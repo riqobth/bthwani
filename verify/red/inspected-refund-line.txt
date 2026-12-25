@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --test packages/ui-expo/src/features/orders/refund-line.test.cjs
+# defect: packages/ui-expo/src/features/orders/refund-line.ts:7 edit: Skip receipt.orderId===orderId
+# exit: 1
+# digest: fc0e8f5efe65ed5f
+FAIL  inspected-refund-line. a planted defect made the check fail at packages/ui-expo/src/features/orders/refund-line.ts:7: edit: Skip receipt.orderId===orderId (exit 1)
+✖ readback matches the inspected line, currency and quantities (1.676779ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 136.015811
+
+✖ failing tests:
+
+test at packages/ui-expo/src/features/orders/refund-line.test.cjs:6:1
+✖ readback matches the inspected line, currency and quantities (1.676779ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  true !== false
+
+      at TestContext.<anonymous> (<project>/packages/ui-expo/src/features/orders/refund-line.test.cjs:12:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

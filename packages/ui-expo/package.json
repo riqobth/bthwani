@@ -31,6 +31,7 @@
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
     "./payout": "./src/features/payout/index.ts",
+    "./inspected-refund": "./src/features/orders/InspectedRefundReadback.tsx",
     "./wallet-change": "./src/features/wallet-change/WalletChangePanel.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-arrival": "./src/features/delivery-arrival/index.ts",

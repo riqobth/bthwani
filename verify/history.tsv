@@ -414,3 +414,6 @@ ts	id	event	commit	hash	note	result
 2026-12-25T20:12:16Z	customer-order-history-search	add	d1678fa3	80f109737acf85af	Customer order searches reject invalid input and remain bounded to 80 characters and eight words.	unchecked
 2026-12-25T20:12:21Z	customer-order-history-search	run	d1678fa3	80f109737acf85af	exit 0, 2.7 s	holds
 2026-12-25T20:12:33Z	customer-order-history-search	mutate	d1678fa3	80f109737acf85af	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/customer-order-history-search.txt	killed 3 of 3
+2026-12-25T20:40:03Z	inspected-refund-line	add	e69922aa	c4400ad7e9b87b5f	Readbacks match the order, inspected item, currency and quantity and cannot exceed the original line.	unchecked
+2026-12-25T20:40:03Z	inspected-refund-line	run	e69922aa	c4400ad7e9b87b5f	exit 0, 0.2 s	holds
+2026-12-25T20:40:06Z	inspected-refund-line	mutate	e69922aa	c4400ad7e9b87b5f	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/inspected-refund-line.txt	killed 7 of 7

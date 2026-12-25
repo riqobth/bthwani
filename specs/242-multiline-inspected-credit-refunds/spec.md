@@ -39,3 +39,12 @@ Reject stale evidence and insufficient funds. Preserve historical receipt
 keys and use a forward migration. The allocation scans the bounded order
 lines once per candidate. Real provider refunds and repeated inspections of
 the same line need separate policies.
+
+## Per-line recovery in Customer and Merchant
+
+Keep the item and inspected quantity visible during loading, absence and
+failure. Identify each refresh action by item. A retry reads only that
+role's receipt for that order and item. Other recorded lines remain visible.
+Require matching currency, identity and quantities and a refund no larger
+than the original line. Preserve full-line coupon discounts. No new posting
+authority, allocation policy or external transfer is introduced.

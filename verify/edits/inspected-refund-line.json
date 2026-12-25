@@ -1,0 +1,44 @@
+[
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.orderId===orderId",
+    "replace": "true",
+    "why": "Skip receipt.orderId===orderId"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.itemId===item.itemId",
+    "replace": "true",
+    "why": "Skip receipt.itemId===item.itemId"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.currency===currency",
+    "replace": "true",
+    "why": "Skip receipt.currency===currency"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.amountMinor<=item.lineTotalMinor",
+    "replace": "true",
+    "why": "Skip receipt.amountMinor<=item.lineTotalMinor"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.soldQuantity===item.quantity",
+    "replace": "true",
+    "why": "Skip receipt.soldQuantity===item.quantity"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "receipt.returnedQuantity===returned",
+    "replace": "true",
+    "why": "Skip receipt.returnedQuantity===returned"
+  },
+  {
+    "file": "packages/ui-expo/src/features/orders/refund-line.ts",
+    "find": "returned===item.quantity",
+    "replace": "true",
+    "why": "Skip returned===item.quantity"
+  }
+]

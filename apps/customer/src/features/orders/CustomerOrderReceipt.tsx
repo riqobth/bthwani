@@ -11,7 +11,7 @@ import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
 import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
-import {InspectedRefundReadback} from './InspectedRefundReadback';
+import {InspectedRefundReadback} from '@bthwani/ui-expo/inspected-refund';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -74,7 +74,7 @@ export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false,book}:{raw
       canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
      {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
-     {entry.status==='completed'?<InspectedRefundReadback key={entry.id} client={reader.client} session={reader.session} order={entry}/>:null}
+     {entry.status==='completed'?<InspectedRefundReadback key={entry.id} readFull={reader.client.customerInspectedWalletRefund} readPartial={reader.client.customerPartialInspectedWalletRefund} session={reader.session} order={entry}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
     </>}
   </Card>}/>;

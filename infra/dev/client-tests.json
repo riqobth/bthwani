@@ -23,6 +23,7 @@
     "packages/ui-expo/src/features/shopping/group-command.checks.cjs",
     "packages/ui-expo/src/features/order-conversation/share-document.native.test.cjs",
     "packages/ui-expo/src/features/address-location/format.test.cjs",
+    "packages/ui-expo/src/features/orders/refund-line.test.cjs",
     "packages/api-client/src/ride-rating.test.cjs",
     "packages/api-client/src/order-qualification.test.cjs",
     "packages/api-client/src/validation/finance-return-evidence.test.cjs",
