@@ -1,5 +1,33 @@
 # Domain intelligence and Arabic offer discovery
 
+## Shopping custody attention
+
+Operator overview shows up to five recent delivered shopping items whose
+financial policy is still required. Read the existing Finance evidence
+projection under the current Operator session. Show the source event time,
+currency and accepted quote components as a quote, never as a payable amount.
+Returns are not payable work. The action opens the exact evidence in the
+ledger, including after newer events arrive. Missing, denied and failed reads
+are distinct from an empty result; stale responses cannot cross sessions or
+replace a newer read. Pagination bounds the overview and links to the ledger
+for the complete evidence list. No model or financial write is involved.
+
+Reference: Fleetbase Storefront
+[`AnalyticsController::attention`](https://github.com/fleetbase/storefront/blob/6d9ab8f91d26e007c7773f99b560737dd6a476f3/server/src/Http/Controllers/AnalyticsController.php)
+reads actionable records from the owning domain and identifies the oldest
+pending order. BTHWANI reuses its scoped Finance custody projection and exact
+ledger referral. No upstream source is imported. A general sales analytics
+aggregate cannot establish a shopping settlement obligation.
+
+The authenticated Chrome journey verifies failed and denied reads, retry,
+an obsolete response after a newer read, and the exact evidence referral
+after a newer return. The combined qualification passed 75 checks in about
+33 seconds, including 13 Postman requests and 24 assertions. The Operator
+Web build, `check:live` and `check:fast` passed. The bounded 100x check
+detected an isolated mutation that included returns as payable attention.
+The rendered Operator card was inspected at desktop width. This increment
+uses no model or financial write; broader intelligence acceptance remains open.
+
 ## Outcome
 
 Advance [#60](https://github.com/riqobth/bthwani/issues/60) with useful

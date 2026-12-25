@@ -30,3 +30,11 @@ test('existing destinations retain their exact targets and filters',()=>{
  ];
  for(const [args,expected] of cases)assert.ok(operatorDestination(...args)===expected,expected);
 });
+
+test('shopping evidence referrals use an evidence identity rather than a Store order identity',()=>{
+ assert.equal(operatorDestination('ledger',42,undefined,undefined,'shopping-evidence'),
+  '/ledger?view=shopping-evidence&evidenceId=42');
+ assert.equal(operatorDestination('ledger',undefined,undefined,undefined,'shopping-evidence'),
+  '/ledger?view=shopping-evidence');
+ assert.equal(operatorDestination('ledger',42),'/ledger?orderId=42');
+});

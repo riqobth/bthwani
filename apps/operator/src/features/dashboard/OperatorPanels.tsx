@@ -111,6 +111,7 @@ type Props = {
   storeReviewNavigationKey: string;
   ledgerOrderId?: number;
   ledgerStoreId?: number;
+  ledgerShoppingEvidenceId?: number;
   captainTarget?: number;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>void;
@@ -132,6 +133,7 @@ export function OperatorPanels({
   storeReviewNavigationKey,
   ledgerOrderId,
   ledgerStoreId,
+  ledgerShoppingEvidenceId,
   captainTarget,
   supportTarget,
   onNavigate,
@@ -144,7 +146,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} onForbidden={onForbidden} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -298,6 +300,8 @@ export function OperatorPanels({
                 session={session}
                 active={activeKey==="ledger"}
                 focusUnsettled={sectionView==="unsettled"&&activeKey==="ledger"?sectionNavigationKey:undefined}
+                focusShopping={sectionView==="shopping-evidence"&&activeKey==="ledger"?sectionNavigationKey:undefined}
+                shoppingEvidenceId={ledgerShoppingEvidenceId}
                 orderId={ledgerOrderId}
                 storeId={ledgerStoreId}
                 onUnauthorized={onUnauthorized}

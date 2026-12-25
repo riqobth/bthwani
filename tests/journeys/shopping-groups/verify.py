@@ -161,6 +161,7 @@ def verify(h,operator,hub,assign,captain,customer,foreign):
         if run.returncode: raise RuntimeError(redact_diagnostic(run.stderr[-5000:]))
         result=json.loads([line for line in run.stdout.splitlines() if line.startswith("{")][-1])
         group=int(result["group"])
+        h.check("Browser opens exact shopping evidence after failure and delayed response",result["attention"] is True)
         h.check("Browser closes the group after delivery and physical return",h.sql(
           f"SELECT count(*) FROM fulfillment.shopping_groups WHERE id={group} AND state='closed'")=="1")
         h.check("Browser retained distinct item outcomes",h.sql(

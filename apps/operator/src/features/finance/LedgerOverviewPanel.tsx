@@ -29,6 +29,8 @@ interface LedgerOverviewPanelProps {
   session: Session;
   active: boolean;
   focusUnsettled?: string;
+  focusShopping?: string;
+  shoppingEvidenceId?: number;
   orderId?: number;
   storeId?: number;
   onUnauthorized: () => void;
@@ -40,6 +42,8 @@ export function LedgerOverviewPanel({
   session,
   active,
   focusUnsettled,
+  focusShopping,
+  shoppingEvidenceId,
   orderId,
   storeId,
   onUnauthorized,
@@ -229,7 +233,8 @@ export function LedgerOverviewPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <ShoppingFinanceEvidencePanel client={client} session={session} active={active}
+      <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
+       evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       {!ledgerReady && !loading ? <Alert type="warning" title="الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية." /> : null}

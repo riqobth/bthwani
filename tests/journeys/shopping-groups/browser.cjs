@@ -8,7 +8,7 @@ async function main(){
  const [origin,operator,captain,customer,first,second]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const button=(p,name)=>p.getByRole('button',{name,exact:true});
- let stage='login';
+ let stage='login',op;
  async function login(role,credentials,width){
   const page=await browser.newPage({viewport:{width,height:850}});
   page.setDefaultTimeout(25000);
@@ -22,7 +22,7 @@ async function main(){
   return page;
  }
  try{
-  const op=await login('operator',operator,1280);
+  op=await login('operator',operator,1280);
   await openOperatorSection(op,'التسوق العالمي المساعد');
   stage='select group';
   await op.getByRole('checkbox',{name:new RegExp('^'+first+' ·')}).check();
@@ -95,8 +95,54 @@ async function main(){
   await note(second).fill('received back sealed');
   await hubCard(second).getByRole('button',{name:'تأكيد حيازة المركز للطرد',exact:true}).click();
   await op.getByText('مجموعة '+group,{exact:false}).first().waitFor();
-  console.log(JSON.stringify({group}));
- }catch(e){throw new Error('Stage '+stage+': '+e.message)}
+  stage='shopping attention and exact evidence';
+  await openOperatorSection(op,'الرئيسية');
+  const attention=op.getByRole('region',{name:'متابعة عهدة التسوق'});
+  const item=attention.getByText('طلب تسوق #'+first+' · السياسة المالية مطلوبة',{exact:true}).locator('..');
+  await item.waitFor();
+  if(process.env.BTHWANI_ATTENTION_SCREENSHOT)await attention.screenshot({path:process.env.BTHWANI_ATTENTION_SCREENSHOT});
+  assert.equal(await attention.getByText('طلب تسوق #'+second+' · السياسة المالية مطلوبة',{exact:true}).count(),0);
+  const evidenceButton=attention.getByRole('button',{name:/مراجعة دليل التسليم/}).first();
+  const evidenceId=Number((await evidenceButton.innerText()).match(/\d+$/)[0]);
+  const evidenceRoute=u=>u.pathname==='/operator/finance/shopping-evidence';
+  await op.route(evidenceRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+  await button(attention,'تحديث العهدة').click();
+  await attention.getByText('تعذّر تحميل أدلة التسوق.',{exact:true}).waitFor();
+  assert.equal(await item.count(),0);
+  await attention.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await item.waitFor();
+  await op.route(evidenceRoute,route=>route.fulfill({status:403,json:{error:'forbidden'}}),{times:1});
+  await button(attention,'تحديث العهدة').click();
+  await attention.getByText('لا تتوفر صلاحية قراءة أدلة التسوق.',{exact:true}).waitFor();
+  assert.equal(await item.count(),0);
+  await attention.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await item.waitFor();
+  let release,started;
+  const held=new Promise(resolve=>{release=resolve});
+  const ready=new Promise(resolve=>{started=resolve});
+  await op.route(evidenceRoute,async route=>{
+   const response=await route.fetch();started();await held;
+   await route.fulfill({response,json:{items:[],next:null}});
+  },{times:1});
+  await button(attention,'تحديث العهدة').click();
+  await ready;
+  await button(attention,'تحديث العهدة').click();
+  await item.waitFor();
+  const staleResponse=op.waitForResponse(r=>r.url().includes('/operator/finance/shopping-evidence')&&r.status()===200);
+  release();
+  await (await staleResponse).finished();
+  await op.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await item.waitFor();
+  await evidenceButton.click();
+  await op.waitForURL(url=>{
+   const route=new URL(url.hash.slice(1),url.origin);
+   return route.pathname==='/ledger'&&route.searchParams.get('evidenceId')===String(evidenceId);
+  },{waitUntil:'commit'});
+  const ledger=op.getByRole('region',{name:'أدلة التسوق العالمي'});
+  await ledger.getByText('دليل '+evidenceId+' · طلب '+first+' · تسليم مؤكد',{exact:true}).waitFor();
+  assert.equal(await ledger.getByText('طلب '+second,{exact:false}).count(),0);
+  console.log(JSON.stringify({group,attention:true}));
+ }catch(e){throw new Error('Stage '+stage+' at '+(op?.url()??'login')+': '+e.message)}
  finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
