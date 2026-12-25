@@ -62,6 +62,10 @@ export function parseTasks(value:unknown):CaptainTask[]{
   const assignedVehicle=parseAssignedVehicle(v.assignedVehicle);
   if(assignedVehicle&&v.stage==='offered')throw new ServiceError(503);
   const hasTargeted=v.targeted!==undefined;
+  const hasCashDue=v.cashDue!==undefined;
+  const due=v.cashDue;
+  if(hasCashDue&&(!record(due)||Array.isArray(due)||Object.keys(due).length!==2||
+   !storeId(due.amountMinor)||typeof due.currency!=='string'||!/^[A-Z]{3}$/.test(due.currency)))throw new ServiceError(503);
   const bindingFields=[v.vehicleId,v.selectionRevision,v.identityRevision];
   const hasBinding=bindingFields.some(field=>field!==undefined);
   if(hasBinding&&(!bindingFields.every(storeId)||(v.stage==='offered'&&!hasTargeted)))throw new ServiceError(503);
@@ -69,11 +73,12 @@ export function parseTasks(value:unknown):CaptainTask[]{
   if(hasPickup&&v.stage!=='assigned'&&v.stage!=='authorized')throw new ServiceError(503);
   if(hasDeliveryArea&&v.stage!=='offered')throw new ServiceError(503);
   if(hasDeliveryDestination&&v.stage==='offered')throw new ServiceError(503);
-  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined);
+  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined)+Number(hasCashDue);
   if(Object.keys(v).length!==expectedKeys)throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
   if(assignedVehicle)task.assignedVehicle=assignedVehicle;
+  if(hasCashDue&&record(due))task.cashDue={amountMinor:due.amountMinor as number,currency:due.currency as string};
   if(source!==undefined)task.deliverySource=source;
   if(hasTargeted)task.targeted=true;
   if(hasBinding){

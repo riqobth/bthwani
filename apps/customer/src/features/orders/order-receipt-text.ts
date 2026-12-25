@@ -22,6 +22,8 @@ export function orderReceiptText(order:Order):string {
     ...order.items.map(item=>item.measuredQuantity?item.title+' · '+item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit+' · '+money(item.lineTotalMinor):`${item.title} · ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.lineTotalMinor)}`),
     ...(order.appliedCoupon?['الكوبون: '+order.appliedCoupon.code+' · الخصم '+money(order.appliedCoupon.discountMinor)]:[]),
     'إجمالي الطلب: '+money(order.totalMinor),
-    ...(order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),
+    ...(order.paymentSplit?['حصة المحفظة: '+money(order.paymentSplit.walletMinor),
+      'حصة النقد: '+money(order.paymentSplit.cashMinor),'حالة التقسيم: '+order.paymentSplit.state]:
+      order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),
   ].join('\n');
 }

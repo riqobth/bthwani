@@ -11,7 +11,7 @@ import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measur
 
 type Reader={
  publicVariableOffers:(storeId:number,after:number,gtin?:string)=>Promise<VariableOffer[]>;
- checkoutPaymentReadiness:(storeId:number,currency:string)=>Promise<{state:'wallet'|'cash'|'agreement_gap'}>;
+ checkoutPaymentReadiness:(storeId:number,currency:string)=>Promise<{state:'wallet'|'cash'|'mixed'|'agreement_gap'}>;
 };
 
 // Measured requests use their own reviewed pickup. They never enter a cart
@@ -32,7 +32,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
  const [raw,setRaw]=useState('1');
  const [pickup,setPickup]=useState<MeasuredPickup>();
  const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup}>();
- const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'agreement_gap'|'failed'}>();
+ const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
  const reading=useRef(false);
  const generation=useRef(0);

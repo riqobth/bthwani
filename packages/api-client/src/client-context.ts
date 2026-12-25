@@ -51,6 +51,7 @@ export function createClientContext(
     return {
       ...(s.mode === "native" ? { "X-Session-Token": s.token } : {}),
       ...(scope ? { "X-Merchant-Context": scope } : {}),
+      "X-BTHWANI-Mixed-Tender": "v1",
     };
   };
   function writeHeaders(s: Session) {

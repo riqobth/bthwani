@@ -19,6 +19,7 @@ from shopping_destination_concurrency import verify as verify_shopping_destinati
 from shopping_hub_concurrency import verify as verify_shopping_hub_concurrency
 from shopping_vehicle_policy_concurrency import verify as verify_shopping_vehicle_policy_concurrency
 from shopping_group_concurrency import verify as verify_shopping_group_concurrency
+from mixed_order_payment_concurrency import verify as verify_mixed_order_payment_concurrency
 from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
 from fulfillment_actor_lock_order import verify as verify_fulfillment_actor_lock_order
 from replenishment_concurrency import verify as verify_replenishment_concurrency
@@ -2416,6 +2417,7 @@ try:
             ("measured_sale_lifecycle.sql", "Measured orders preserve exact stock, settlement and refund evidence"),
             ("store_performance_measured.sql", "Store performance sums measured physical quantities by offer"),
             ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
+            ("mixed_order_payment.sql", "Mixed payments preserve both sources, custody, settlement and scoped readback"),
             ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
             ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
@@ -2478,6 +2480,7 @@ try:
         check("Coupon refund concurrency fixture committed in disposable database",coupon_setup.returncode==0)
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_mixed_order_payment_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_fulfillment_actor_lock_order(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_procurement_concurrency(sql,cash_writer,finish,wait,sleeping,check)

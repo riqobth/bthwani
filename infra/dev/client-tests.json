@@ -25,6 +25,7 @@
     "packages/api-client/src/ride-rating.test.cjs",
     "packages/api-client/src/order-qualification.test.cjs",
     "packages/api-client/src/validation/finance-return-evidence.test.cjs",
+    "packages/api-client/src/validation/mixed-payment.test.cjs",
     "packages/api-client/src/validation/operator-order-items.test.cjs",
     "packages/api-client/src/validation/operator-order-items-scope.test.cjs",
     "packages/api-client/src/integer-input.test.cjs",

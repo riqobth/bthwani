@@ -35,6 +35,9 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 		}
 		total += item.Expected.PriceMinor * int64(item.Quantity)
 	}
+	if input.WalletMinor != nil && *input.WalletMinor >= total {
+		return false
+	}
 	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && total == 0 {
 		return false
 	}
@@ -62,7 +65,7 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 		return
 	}
 	input, _, _, ok := decodeCreateOrder(r.Body)
-	if !ok || !validReviewedCheckout(input) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || input.WalletMinor != nil && !mixedTenderRequested(r) || !validReviewedCheckout(input) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -142,12 +145,38 @@ func hasMeasuredQuantity(value any) bool {
 	}
 	return false
 }
+func hasMixedCheckout(value any) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if v["paymentMode"] == "mixed" {
+			return true
+		}
+		for _, child := range v {
+			if hasMixedCheckout(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if hasMixedCheckout(child) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func allowPinnedCheckout(w http.ResponseWriter, r *http.Request, raw []byte) bool {
+	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
 	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
 	w.Header().Add("Vary", "X-BTHWANI-Measured-Quantity")
 	var value any
 	if json.Unmarshal(raw, &value) != nil {
 		httpapi.WriteError(w, 503)
+		return false
+	}
+	if hasMixedCheckout(value) && !mixedTenderRequested(r) {
+		httpapi.WriteError(w, 409)
 		return false
 	}
 	if hasMeasuredQuantity(value) && !measuredQuantityRequested(r) {
@@ -185,6 +214,11 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 		return
 	}
 	if params.IncludeHandover == nil || !*params.IncludeHandover {
+		var reviewed map[string]any
+		if json.Unmarshal(raw, &reviewed) != nil || hasMixedCheckout(reviewed) {
+			httpapi.WriteError(w, 409)
+			return
+		}
 		// Match the legacy projection after checking whether the full intent can
 		// safely be represented by this client.
 		var projected map[string]json.RawMessage

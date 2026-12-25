@@ -56910,6 +56910,7 @@
             "enum": [
               "wallet",
               "cash",
+              "mixed",
               "agreement_gap"
             ]
           }
@@ -58041,7 +58042,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ],
             "description": "Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior."
           },
@@ -58091,6 +58093,13 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
+          },
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit wallet share for mixed payment. Cash covers the remaining reviewed total."
           }
         }
       },
@@ -58274,6 +58283,9 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "paymentSplit": {
+            "$ref": "#/components/schemas/OrderTenderSplit"
           }
         }
       },
@@ -58771,6 +58783,10 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "cashDue": {
+            "$ref": "#/components/schemas/OrderCashDue",
+            "description": "Cash to collect from the Customer when applicable."
           }
         }
       },
@@ -59218,7 +59234,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ]
           },
           "rounding": {
@@ -59901,7 +59918,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ]
           },
           "requestId": {
@@ -59950,6 +59968,13 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
+          },
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit wallet share for mixed payment. Cash covers the remaining reviewed total."
           }
         }
       },
@@ -67793,6 +67818,9 @@
               "cash_handed_over",
               "cash_due"
             ]
+          },
+          "paymentSplit": {
+            "$ref": "#/components/schemas/OrderTenderSplit"
           }
         }
       },
@@ -77576,6 +77604,64 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseReceiptHistoryEntry"
             }
+          }
+        }
+      },
+      "OrderTenderSplit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "walletMinor",
+          "cashMinor",
+          "currency",
+          "state"
+        ],
+        "properties": {
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cashMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "wallet_held",
+              "cash_collected",
+              "settled",
+              "released"
+            ]
+          }
+        }
+      },
+      "OrderCashDue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
           }
         }
       }

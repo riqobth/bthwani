@@ -19,4 +19,7 @@ test('cash confirmation is bound to the account and exact reviewed checkout',()=
  assert.notEqual(key(),key('one',1,items,{...choice,couponCode:'SAVE'}));
  assert.notEqual(key(),key('one',1,items,{...choice,deliveryDestination:{...choice.deliveryDestination,address:'عنوان آخر'}}));
  assert.notEqual(key(),key('one',1,items,choice,350));
+ const mixed={...choice,paymentMode:'mixed',walletMinor:200};
+ assert.notEqual(key('one',1,items,mixed),key('one',1,items,{...mixed,walletMinor:201}));
+ assert.notEqual(key('one',1,items,mixed),key());
 });

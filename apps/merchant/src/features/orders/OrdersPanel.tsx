@@ -111,6 +111,12 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {report?<Badge tone="warning">بلاغ ما بعد التسليم</Badge>:null}
       </Row>:null}
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
+      {order.paymentSplit?<Stack gap="xs">
+       <Body>المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
+       <Body>النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
+       <Body color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
+        cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
+      </Stack>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:

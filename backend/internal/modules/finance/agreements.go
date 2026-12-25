@@ -52,7 +52,7 @@ func (a Finance) PreviewOperatorStoreAgreements(w http.ResponseWriter, r *http.R
 		fee := params.TotalMinor/10000*bps + params.TotalMinor%10000*bps/10000
 		if v.StoreId != id || v.VersionId == uuid.Nil || seen[v.VersionId] || !httpapi.ValidCurrencyCodeSyntax(v.Currency) ||
 			v.CommissionBasis != "order_total" || v.Collector != "platform" ||
-			(v.PaymentMode != "wallet" && v.PaymentMode != "cash") || v.Rounding != "truncate_minor" || v.Scope != "synthetic_preview" ||
+			(v.PaymentMode != "wallet" && v.PaymentMode != "cash" && v.PaymentMode != "mixed") || v.Rounding != "truncate_minor" || v.Scope != "synthetic_preview" ||
 			!v.EffectiveFrom.Before(v.EffectiveUntil) || (v.Reviewed && !v.Consented) || (v.Scheduled && !v.Reviewed) ||
 			row.TotalMinor != params.TotalMinor || row.CommissionMinor != fee || row.MerchantMinor != params.TotalMinor-fee {
 			httpapi.WriteError(w, 503)
@@ -84,7 +84,7 @@ func (a Finance) ListMerchantAgreementVersions(w http.ResponseWriter, r *http.Re
 	for _, v := range versions {
 		if v.StoreId != id || v.VersionId == uuid.Nil || seen[v.VersionId] ||
 			!httpapi.ValidCurrencyCodeSyntax(v.Currency) || v.CommissionBps < 0 || v.CommissionBps > 5000 ||
-			v.CommissionBasis != "order_total" || v.Collector != "platform" || (v.PaymentMode != "wallet" && v.PaymentMode != "cash") ||
+			v.CommissionBasis != "order_total" || v.Collector != "platform" || (v.PaymentMode != "wallet" && v.PaymentMode != "cash" && v.PaymentMode != "mixed") ||
 			v.Rounding != "truncate_minor" || v.Scope != "synthetic_preview" ||
 			!v.EffectiveFrom.Before(v.EffectiveUntil) || (v.Reviewed && !v.Consented) || (v.Scheduled && !v.Reviewed) {
 			httpapi.WriteError(w, 503)

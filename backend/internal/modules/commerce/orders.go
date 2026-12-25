@@ -83,6 +83,9 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 		if err := attachReturnInspections(&order, row.ReturnedItems); err != nil {
 			return nil, err
 		}
+		if err := attachPaymentSplit(&order, row.PaymentSplit); err != nil {
+			return nil, err
+		}
 		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {
 			return nil, err
 		}
@@ -126,6 +129,9 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 			return nil, err
 		}
 		if err := attachReturnInspections(&order, row.ReturnedItems); err != nil {
+			return nil, err
+		}
+		if err := attachPaymentSplit(&order, row.PaymentSplit); err != nil {
 			return nil, err
 		}
 		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {

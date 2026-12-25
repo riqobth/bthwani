@@ -119,7 +119,7 @@ export function parseMerchantAgreementVersions(value:unknown,id:number):Merchant
   if(!record(v)||Array.isArray(v)||Object.keys(v).length!==14||
    !isNonNilUuid(v.versionId)||v.storeId!==id||
    typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)||!isValidBps(v.commissionBps)||
-   v.commissionBasis!=='order_total'||v.collector!=='platform'||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash')||
+   v.commissionBasis!=='order_total'||v.collector!=='platform'||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash'&&v.paymentMode!=='mixed')||
    v.rounding!=='truncate_minor'||v.scope!=='synthetic_preview'||
    typeof v.effectiveFrom!=='string'||typeof v.effectiveUntil!=='string'||
    !Number.isFinite(Date.parse(v.effectiveFrom))||!Number.isFinite(Date.parse(v.effectiveUntil))||

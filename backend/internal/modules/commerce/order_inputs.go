@@ -31,7 +31,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "riskConfirmed", "savedAddressId"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -107,7 +107,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 	if raw, found := fields["riskConfirmed"]; found {
 		confirmed, ok := raw.(bool)
-		if !ok || (confirmed && (fields["paymentMode"] != "cash")) {
+		if !ok || (confirmed && fields["paymentMode"] != "cash" && fields["paymentMode"] != "mixed") {
 			return out, nil, nil, false
 		}
 		out.RiskConfirmed = &confirmed
@@ -115,12 +115,22 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if raw, found := fields["paymentMode"]; found {
 		value, ok := raw.(string)
 		mode := httpapi.CreateOrderInputPaymentMode(value)
-		if !ok || !mode.Valid() || (mode == httpapi.CreateOrderInputPaymentModeCash &&
+		if !ok || !mode.Valid() || ((mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
 			(out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
 				out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani)) {
 			return out, nil, nil, false
 		}
 		out.PaymentMode = &mode
+	}
+
+	if raw, found := fields["walletMinor"]; found {
+		amount, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+		if !valid || out.PaymentMode == nil || *out.PaymentMode != httpapi.CreateOrderInputPaymentModeMixed {
+			return out, nil, nil, false
+		}
+		out.WalletMinor = &amount
+	} else if out.PaymentMode != nil && *out.PaymentMode == httpapi.CreateOrderInputPaymentModeMixed {
+		return out, nil, nil, false
 	}
 
 	if raw, found := fields["pickupSelection"]; found {
@@ -230,6 +240,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		StoreId:             storeID,
 		Items:               items,
 		PaymentMode:         out.PaymentMode,
+		WalletMinor:         out.WalletMinor,
 		RiskConfirmed:       out.RiskConfirmed,
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,

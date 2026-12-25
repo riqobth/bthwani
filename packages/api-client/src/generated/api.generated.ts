@@ -6825,7 +6825,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "agreement_gap";
+            state: "wallet" | "cash" | "mixed" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */
@@ -7116,7 +7116,7 @@ export interface components {
              * @description Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior.
              * @enum {string}
              */
-            paymentMode?: "wallet" | "cash";
+            paymentMode?: "wallet" | "cash" | "mixed";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -7134,6 +7134,11 @@ export interface components {
              * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
              */
             savedAddressId?: number;
+            /**
+             * Format: int64
+             * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
+             */
+            walletMinor?: number;
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -7183,6 +7188,7 @@ export interface components {
             returnedItems?: components["schemas"]["ReturnInspection"][];
             appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            paymentSplit?: components["schemas"]["OrderTenderSplit"];
         };
         AppliedOrderCoupon: {
             code: string;
@@ -7317,6 +7323,8 @@ export interface components {
             /** Format: int64 */
             identityRevision?: number;
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            /** @description Cash to collect from the Customer when applicable. */
+            cashDue?: components["schemas"]["OrderCashDue"];
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
@@ -7433,7 +7441,7 @@ export interface components {
             /** @enum {string} */
             collector: "platform";
             /** @enum {string} */
-            paymentMode: "wallet" | "cash";
+            paymentMode: "wallet" | "cash" | "mixed";
             /** @enum {string} */
             rounding: "truncate_minor";
             /** Format: date-time */
@@ -7612,7 +7620,7 @@ export interface components {
             /** @description Explicit confirmation of the reviewed cash order. */
             riskConfirmed?: boolean;
             /** @enum {string} */
-            paymentMode?: "wallet" | "cash";
+            paymentMode?: "wallet" | "cash" | "mixed";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -7630,6 +7638,11 @@ export interface components {
              * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
              */
             savedAddressId?: number;
+            /**
+             * Format: int64
+             * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
+             */
+            walletMinor?: number;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -9660,6 +9673,7 @@ export interface components {
             captainId?: number;
             /** @enum {string} */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over" | "cash_due";
+            paymentSplit?: components["schemas"]["OrderTenderSplit"];
         };
         OperatorOrderMonitorPage: {
             items: components["schemas"]["OperatorOrderMonitorRow"][];
@@ -12163,6 +12177,20 @@ export interface components {
             /** @enum {string} */
             view: "receipts";
             records: components["schemas"]["PurchaseReceiptHistoryEntry"][];
+        };
+        OrderTenderSplit: {
+            /** Format: int64 */
+            walletMinor: number;
+            /** Format: int64 */
+            cashMinor: number;
+            currency: string;
+            /** @enum {string} */
+            state: "unpaid" | "wallet_held" | "cash_collected" | "settled" | "released";
+        };
+        OrderCashDue: {
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
         };
     };
     responses: never;

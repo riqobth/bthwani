@@ -381,3 +381,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T16:24:01Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 3 of 4
 2026-12-25T16:25:42Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 4 of 4
 2026-12-25T16:25:47Z	fulfillment-actor-lock-order	run	8ec928ec	8a9b9cf2585df618	exit 0, 24.4 s	holds
+2026-12-25T17:05:02Z	mixed-order-payment	add	c5a8c588	da01761528dcb2e4	Mixed orders hold the reviewed wallet share, collect only the cash remainder, and settle both sources once with scoped evidence.	unchecked
+2026-12-25T17:05:02Z	mixed-order-payment	run	c5a8c588	da01761528dcb2e4	exit 0, 6.9 s	holds
+2026-12-25T17:05:48Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 5 of 6
+2026-12-25T17:06:54Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 6 of 6
+2026-12-25T17:22:17Z	mixed-order-payment	mutate	c5a8c588	c0146bb986e4e4ab	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/mixed-order-payment.txt	killed 7 of 7
