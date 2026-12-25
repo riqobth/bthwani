@@ -1,6 +1,6 @@
+import type {CaptainDispatchIntent} from './dispatch-recovery';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ServiceError,
   type Order,
   type Session,
   type StoreBthwaniCaptainCandidate,
@@ -29,10 +29,10 @@ type Props = {
   session: Session;
   order: Order;
   disabled?: boolean;
-  onUpdated: () => void;
+  onDispatch: (orderId:number,intent:CaptainDispatchIntent) => Promise<boolean>;
 };
 
-export function BthwaniCaptainPicker({ client, session, order, disabled = false, onUpdated }: Props) {
+export function BthwaniCaptainPicker({ client, session, order, disabled = false, onDispatch }: Props) {
   const [open, setOpen] = useState(false);
   const [candidates, setCandidates] = useState<StoreBthwaniCaptainCandidate[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -40,7 +40,6 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
   const [loadFailed, setLoadFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const revision = Number(order.revision);
 
@@ -72,24 +71,10 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
     if (disabled || selectedId === null || submitting || !Number.isSafeInteger(revision) || revision < 1) return;
     setSubmitting(true);
     setError('');
-    setNotice('');
     try {
-      await client.offerOrderToBthwaniCaptain(session, order.storeId, order.id, {
-        revision,
-        captainPersonId: selectedId,
-      });
-      setNotice('تم إرسال عرض محدد المدة للكابتن المختار بانتظار موافقته.');
-      setOpen(false);
-      setSelectedId(null);
-      onUpdated();
-    } catch (e) {
-      if (e instanceof ServiceError && e.status === 409) {
-        onUpdated();
-        if (await loadCandidates()) {
-          setError('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.');
-        }
-      } else {
-        setError('تعذّر إرسال العرض للكابتن المحدد.');
+      if(await onDispatch(order.id,{kind:'target',revision,captainId:selectedId})){
+        setOpen(false);
+        setSelectedId(null);
       }
     } finally {
       setSubmitting(false);
@@ -97,25 +82,11 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
   }
 
   async function fallbackAutomatic() {
-    if (disabled || submitting || !Number.isSafeInteger(revision) || revision < 1) return;
+    if(disabled||submitting||!Number.isSafeInteger(revision)||revision<1)return;
     setSubmitting(true);
-    setError('');
-    setNotice('');
-    try {
-      await client.reofferOrderAutomatic(session, order.storeId, order.id, { revision });
-      setNotice('تمت إعادة الطلب إلى التوزيع التلقائي.');
-      setOpen(false);
-      onUpdated();
-    } catch (e) {
-      if (e instanceof ServiceError && e.status === 409) {
-        onUpdated();
-        setError('تعذّرت إعادة التوزيع التلقائي حاليًا. حدّث حالة الطلب وحاول مجددًا.');
-      } else {
-        setError('تعذّرت إعادة الطلب إلى التوزيع التلقائي.');
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    try{
+      if(await onDispatch(order.id,{kind:'automatic',revision}))setOpen(false);
+    }finally{setSubmitting(false)}
   }
 
   return (
@@ -140,7 +111,6 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
           </Button>
         ) : null}
       </Row>
-      {notice ? <Banner tone="success">{notice}</Banner> : null}
       {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       {open ? (
         <Card padding="sm" gap="sm">

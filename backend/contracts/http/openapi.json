@@ -20335,6 +20335,159 @@
         ]
       }
     },
+    "/stores/{id}/stock-priorities": {
+      "get": {
+        "operationId": "GetStoreStockPriorities",
+        "responses": {
+          "200": {
+            "description": "Store performance and current stock priorities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreStockPriorities"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period or cutoff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Read-only Store performance and current stock attention for matching discrete offers among the five most frequently ordered historical offers in the selected period.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/operator/analytics/summary": {
       "get": {
         "operationId": "GetOperatorPlatformAnalytics",
@@ -44221,6 +44374,59 @@
         }
       }
     },
+    "/public/stores/{id}/basket-marketplace-review": {
+      "post": {
+        "operationId": "ReviewMarketplaceBasket",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasketComparisonInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Public comparable lines and known merchandise subtotals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceBasketReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid lines or cursor"
+          },
+          "404": {
+            "description": "Source Store does not participate"
+          },
+          "409": {
+            "description": "Source offers cannot be reviewed"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
     "/public/stores/{id}/basket-marketplace-comparison": {
       "post": {
         "operationId": "CompareMarketplaceBasket",
@@ -53493,6 +53699,2418 @@
         },
         "description": "Record or replay an authorized measured stock command in base units."
       }
+    },
+    "/operator/developer/credentials": {
+      "get": {
+        "operationId": "ListDeveloperCredentials",
+        "parameters": [
+          {
+            "name": "ownerScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Redacted developer API credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperCredentialList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateDeveloperCredential",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeveloperCredentialInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created credential with one-time token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeveloperCredential"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/developer/credentials/{id}/revoke": {
+      "post": {
+        "operationId": "RevokeDeveloperCredential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedDeveloperCredential"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/developer/webhooks": {
+      "post": {
+        "operationId": "CreateDeveloperWebhook",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeveloperWebhookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created webhook endpoint with one-time signing secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeveloperWebhook"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/developer/deliveries": {
+      "get": {
+        "operationId": "ListDeveloperDeliveries",
+        "parameters": [
+          {
+            "name": "endpointId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Redacted webhook delivery diagnostics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperDeliveryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests": {
+      "get": {
+        "operationId": "ListOperatorShoppingRequests",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/purchase": {
+      "get": {
+        "operationId": "GetOperatorShoppingPurchase",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingPurchaseRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No purchase intent"
+          },
+          "409": {
+            "description": "Revision or intent conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/purchase-intent": {
+      "post": {
+        "operationId": "BeginOperatorShoppingPurchase",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingPurchaseIntentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No purchase intent"
+          },
+          "409": {
+            "description": "Revision or intent conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/purchase-outcome": {
+      "post": {
+        "operationId": "RecordOperatorShoppingPurchaseOutcome",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingPurchaseOutcomeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No purchase intent"
+          },
+          "409": {
+            "description": "Revision or intent conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/quote": {
+      "post": {
+        "operationId": "IssueOperatorShoppingQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueShoppingQuoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid quote"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Revision or expiry conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests/{id}/accept-quote": {
+      "post": {
+        "operationId": "AcceptCustomerShoppingQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptShoppingQuoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Quote conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests/by-key/{requestId}": {
+      "get": {
+        "operationId": "GetCustomerShoppingRequestByKey",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid key"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Request not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests": {
+      "get": {
+        "operationId": "ListCustomerShoppingRequests",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer assisted global shopping requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateShoppingRequest",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShoppingRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Request key is already bound to different input"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests/{id}/cancel": {
+      "post": {
+        "operationId": "CancelShoppingRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelled shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests/{id}/destination": {
+      "post": {
+        "operationId": "AttachCustomerShoppingDestination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachShoppingDestinationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Destination or request conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/hub-requests": {
+      "get": {
+        "operationId": "ListOperatorShoppingHubRequests",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingHubRequestList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Revision or receipt conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/requests/{id}/hub-receipt": {
+      "post": {
+        "operationId": "RecordOperatorShoppingHubReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingHubReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durable shopping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Revision or receipt conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/group-candidates": {
+      "get": {
+        "operationId": "ListOperatorShoppingGroupCandidates",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupCandidatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/groups": {
+      "get": {
+        "operationId": "ListOperatorShoppingGroups",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateOperatorShoppingGroup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShoppingGroupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/groups/{id}/cancel": {
+      "post": {
+        "operationId": "CancelOperatorShoppingGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/groups/{id}/items/{requestId}/cancel": {
+      "post": {
+        "operationId": "CancelOperatorShoppingGroupItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupItemActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/groups/{id}/items/{requestId}/release": {
+      "post": {
+        "operationId": "ReleaseOperatorShoppingGroupItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupCustodyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/groups/{id}/items/{requestId}/receive-return": {
+      "post": {
+        "operationId": "ReceiveOperatorShoppingGroupReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupCustodyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups": {
+      "get": {
+        "operationId": "ListCaptainShoppingGroups",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups/{id}/accept": {
+      "post": {
+        "operationId": "AcceptCaptainShoppingGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups/{id}/decline": {
+      "post": {
+        "operationId": "DeclineCaptainShoppingGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups/{id}/items/{requestId}": {
+      "get": {
+        "operationId": "GetCaptainShoppingGroupItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupDeliveryDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups/{id}/items/{requestId}/acknowledge": {
+      "post": {
+        "operationId": "AcknowledgeCaptainShoppingGroupItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupItemActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/captain/shopping/groups/{id}/items/{requestId}/return": {
+      "post": {
+        "operationId": "ReturnCaptainShoppingGroupItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupItemActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/delivery-items": {
+      "get": {
+        "operationId": "ListCustomerShoppingDeliveryItems",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupDeliveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/groups/{id}/items/{requestId}/confirm": {
+      "post": {
+        "operationId": "ConfirmCustomerShoppingGroupDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupConfirmInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupConfirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/legacy-groups": {
+      "get": {
+        "operationId": "ListOperatorShoppingLegacyGroups",
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShoppingLegacyGroup"
+                  },
+                  "maxItems": 50
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/legacy-groups/{id}/resolve": {
+      "post": {
+        "operationId": "ResolveOperatorShoppingLegacyGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingLegacyResolveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/group-ready-requests": {
+      "get": {
+        "operationId": "ListOperatorShoppingGroupReadyRequests",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupReadyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/shopping/group-hub-items": {
+      "get": {
+        "operationId": "ListOperatorShoppingGroupHubItems",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupHubPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/shopping/requests/{id}/confirm-legacy-delivery": {
+      "post": {
+        "operationId": "ConfirmCustomerLegacyShoppingDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingGroupActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized shopping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingGroupMutation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "State changed"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/operator/finance/shopping-evidence": {
+      "get": {
+        "operationId": "ListOperatorShoppingEvidence",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized shopping custody evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingFinanceEvidencePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/variable-offers/{itemId}/purchase-commands": {
+      "post": {
+        "operationId": "CommandStoreMeasuredPurchase",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured purchase result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasuredPurchaseCommandResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasuredPurchaseCommand"
+              }
+            }
+          }
+        },
+        "description": "Record or replay an authorized measured stock command in base units."
+      }
+    },
+    "/stores/{id}/variable-offers/{itemId}/purchases": {
+      "get": {
+        "operationId": "ListStoreMeasuredPurchases",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MeasurementKind"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "orders",
+                "lots",
+                "rejections",
+                "receipts"
+              ]
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured purchase result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasuredPurchasePage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Record or replay an authorized measured stock command in base units."
+      }
     }
   },
   "components": {
@@ -54498,6 +57116,7 @@
             "enum": [
               "wallet",
               "cash",
+              "mixed",
               "agreement_gap"
             ]
           }
@@ -55528,11 +58147,27 @@
       "CentralPickup": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "city", "address"],
+        "required": [
+          "name",
+          "city",
+          "address"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "city": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "address": { "type": "string", "minLength": 1, "maxLength": 240 }
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
         },
         "description": "The reviewed central Store pickup destination for a measured order."
       },
@@ -55613,7 +58248,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ],
             "description": "Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior."
           },
@@ -55663,6 +58299,13 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
+          },
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit wallet share for mixed payment. Cash covers the remaining reviewed total."
           }
         }
       },
@@ -55846,6 +58489,9 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "paymentSplit": {
+            "$ref": "#/components/schemas/OrderTenderSplit"
           }
         }
       },
@@ -56343,6 +58989,10 @@
           },
           "assignedVehicle": {
             "$ref": "#/components/schemas/AssignedVehicle"
+          },
+          "cashDue": {
+            "$ref": "#/components/schemas/OrderCashDue",
+            "description": "Cash to collect from the Customer when applicable."
           }
         }
       },
@@ -56790,7 +59440,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ]
           },
           "rounding": {
@@ -57473,7 +60124,8 @@
             "type": "string",
             "enum": [
               "wallet",
-              "cash"
+              "cash",
+              "mixed"
             ]
           },
           "requestId": {
@@ -57522,6 +60174,13 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Explicit owned saved address selection for delivery. Must match the destination snapshot."
+          },
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Explicit wallet share for mixed payment. Cash covers the remaining reviewed total."
           }
         }
       },
@@ -65365,6 +68024,9 @@
               "cash_handed_over",
               "cash_due"
             ]
+          },
+          "paymentSplit": {
+            "$ref": "#/components/schemas/OrderTenderSplit"
           }
         }
       },
@@ -68653,6 +71315,144 @@
           }
         }
       },
+      "MarketplaceBasketReviewLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceItemId",
+          "status",
+          "offer"
+        ],
+        "properties": {
+          "sourceItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "missing",
+              "ambiguous",
+              "unidentified",
+              "incompatible",
+              "insufficient"
+            ]
+          },
+          "offer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicCatalogItem"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "MarketplaceBasketReviewStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "storeName",
+          "items",
+          "matchedSubtotalMinor",
+          "subtotalMinor"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBasketReviewLine"
+            }
+          },
+          "matchedSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "MarketplaceBasketReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "sourceSubtotalMinor",
+          "source",
+          "unidentifiedSourceIds",
+          "stores",
+          "nextAfter"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "sourceSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PublicCatalogItem"
+            }
+          },
+          "unidentifiedSourceIds": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "stores": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBasketReviewStore"
+            }
+          },
+          "nextAfter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
       "BasketComparisonInput": {
         "type": "object",
         "additionalProperties": false,
@@ -71195,7 +73995,8 @@
         "enum": [
           "store",
           "ride",
-          "parcel"
+          "parcel",
+          "shopping"
         ]
       },
       "VehicleAssignmentDocumentRule": {
@@ -72783,6 +75584,2499 @@
           }
         },
         "description": "Observed physical quantity in the base unit for the entire reviewed measured line."
+      },
+      "RevisionInput": {
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "DeveloperCredential": {
+        "type": "object",
+        "required": [
+          "id",
+          "ownerScope",
+          "keyPrefix",
+          "scopes",
+          "state",
+          "revision",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ownerScope": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DeveloperCredentialList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeveloperCredential"
+            }
+          }
+        }
+      },
+      "CreateDeveloperCredentialInput": {
+        "type": "object",
+        "required": [
+          "ownerScope",
+          "scopes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ownerScope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreatedDeveloperCredential": {
+        "type": "object",
+        "required": [
+          "id",
+          "ownerScope",
+          "keyPrefix",
+          "scopes",
+          "token",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ownerScope": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "RevokedDeveloperCredential": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "CreateDeveloperWebhookInput": {
+        "type": "object",
+        "required": [
+          "ownerScope",
+          "url",
+          "events"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ownerScope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2048
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CreatedDeveloperWebhook": {
+        "type": "object",
+        "required": [
+          "id",
+          "ownerScope",
+          "url",
+          "events",
+          "signingSecret",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ownerScope": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signingSecret": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "DeveloperDelivery": {
+        "type": "object",
+        "required": [
+          "id",
+          "endpointId",
+          "eventId",
+          "eventType",
+          "attempt",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "endpointId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "httpStatus": {
+            "type": "integer",
+            "nullable": true
+          },
+          "diagnosticCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextRetryAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "DeveloperDeliveryList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeveloperDelivery"
+            }
+          }
+        }
+      },
+      "ShoppingQuote": {
+        "type": "object",
+        "required": [
+          "revision",
+          "currency",
+          "productMinor",
+          "internationalShipMinor",
+          "dutiesFeesMinor",
+          "localDeliveryMinor",
+          "expiresAt",
+          "estimatedDeliveryAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "productMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "internationalShipMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "dutiesFeesMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "localDeliveryMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estimatedDeliveryAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "IssueShoppingQuoteInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "quote"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quote": {
+            "$ref": "#/components/schemas/ShoppingQuote"
+          }
+        }
+      },
+      "AcceptShoppingQuoteInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "quoteRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "productUrl",
+          "optionsText",
+          "quantity",
+          "state",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "quote",
+          "acceptedQuoteRevision",
+          "destination"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "optionsText": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string"
+          },
+          "quote": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShoppingQuote"
+              }
+            ],
+            "nullable": true
+          },
+          "acceptedQuoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "destination": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShoppingDestination"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingRequestList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingRequest"
+            }
+          }
+        }
+      },
+      "CreateShoppingRequestInput": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "productUrl",
+          "quantity",
+          "destination"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productUrl": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2048
+          },
+          "optionsText": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ShoppingDestinationInput"
+          }
+        }
+      },
+      "ShoppingRequestMutationResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingPurchaseIntentInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "commandId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ShoppingPurchaseOutcomeInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "commandId",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "failed",
+              "unknown"
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "diagnosticCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "ShoppingPurchaseRecord": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status",
+          "externalRef",
+          "diagnosticCode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "failed",
+              "unknown"
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "diagnosticCode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingSavedDestinationInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "addressId",
+          "addressRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "saved"
+            ],
+            "x-enum-varnames": [
+              "ShoppingDestinationSavedKind"
+            ]
+          },
+          "addressId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "addressRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
+        }
+      },
+      "ShoppingManualDestinationInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "serviceAreaId",
+          "address",
+          "recipientName"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "manual"
+            ],
+            "x-enum-varnames": [
+              "ShoppingDestinationManualKind"
+            ]
+          },
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "ShoppingDestinationInput": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ShoppingSavedDestinationInput"
+          },
+          {
+            "$ref": "#/components/schemas/ShoppingManualDestinationInput"
+          }
+        ]
+      },
+      "ShoppingDestination": {
+        "type": "object",
+        "required": [
+          "serviceAreaId",
+          "serviceAreaName",
+          "cityId",
+          "cityName"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "serviceAreaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "cityId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cityName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "AttachShoppingDestinationInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "destination"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ShoppingDestinationInput"
+          }
+        }
+      },
+      "ShoppingHubReceiptInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "conditionNote"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "conditionNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "ShoppingHubReceipt": {
+        "type": "object",
+        "required": [
+          "conditionNote",
+          "receivedAt",
+          "fromRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "conditionNote": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fromRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingHubRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "productUrl",
+          "optionsText",
+          "quantity",
+          "state",
+          "revision",
+          "purchaseRef",
+          "purchaseVerified"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "optionsText": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "purchased",
+              "received_hub",
+              "grouped_assigned",
+              "delivered"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "purchaseRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/ShoppingHubReceipt"
+          },
+          "purchaseVerified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ShoppingHubRequestList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingHubRequest"
+            }
+          }
+        }
+      },
+      "ShoppingGroupCandidate": {
+        "type": "object",
+        "required": [
+          "captainPersonId",
+          "vehicleId",
+          "vehicleType",
+          "selectionRevision",
+          "identityRevision",
+          "completedStoreMissions"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleType": {
+            "type": "string"
+          },
+          "selectionRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "identityRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "completedStoreMissions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingGroupCandidatePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupCandidate"
+            },
+            "maxItems": 50
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingGroupRequestBinding": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "CreateShoppingGroupInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "captainPersonId",
+          "vehicleId",
+          "selectionRevision",
+          "identityRevision",
+          "requests"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "selectionRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "identityRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupRequestBinding"
+            },
+            "maxItems": 20,
+            "minItems": 1
+          }
+        }
+      },
+      "ShoppingGroupItem": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "revision",
+          "requestRevision",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offered",
+              "at_hub",
+              "release_pending",
+              "in_transit",
+              "return_pending",
+              "delivered",
+              "returned",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "ShoppingGroup": {
+        "type": "object",
+        "required": [
+          "id",
+          "captainPersonId",
+          "vehicleId",
+          "selectionRevision",
+          "identityRevision",
+          "state",
+          "revision",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "selectionRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "identityRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offered",
+              "accepted",
+              "closed",
+              "cancelled",
+              "declined"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupItem"
+            },
+            "maxItems": 20
+          }
+        }
+      },
+      "ShoppingGroupPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroup"
+            },
+            "maxItems": 50
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingGroupActionInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingGroupItemActionInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "groupRevision",
+          "itemRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingGroupCustodyInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "groupRevision",
+          "itemRevision",
+          "conditionNote"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "conditionNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "ShoppingGroupMutation": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingGroupDelivery": {
+        "type": "object",
+        "required": [
+          "groupId",
+          "requestId",
+          "revision",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "groupId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "in_transit",
+              "return_pending"
+            ]
+          }
+        }
+      },
+      "ShoppingGroupDeliveryDetails": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "recipientName",
+          "address",
+          "serviceArea",
+          "city",
+          "latitude",
+          "longitude",
+          "proof"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "recipientName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "serviceArea": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "proof": {
+            "type": "string",
+            "pattern": "^[0-9A-F]{8}$"
+          }
+        }
+      },
+      "ShoppingGroupConfirmInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "itemRevision",
+          "proof"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "proof": {
+            "type": "string",
+            "pattern": "^[0-9A-F]{8}$"
+          }
+        }
+      },
+      "ShoppingGroupProofRejected": {
+        "type": "object",
+        "required": [
+          "proofRejected",
+          "retryAfterSeconds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "proofRejected": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShoppingGroupConfirmation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ShoppingGroupMutation"
+          },
+          {
+            "$ref": "#/components/schemas/ShoppingGroupProofRejected"
+          }
+        ]
+      },
+      "ShoppingLegacyGroup": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "oldGroup",
+          "personId",
+          "revision",
+          "oldState"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "oldGroup": {
+            "type": "string",
+            "nullable": true
+          },
+          "personId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "oldState": {
+            "type": "string",
+            "enum": [
+              "grouped_assigned",
+              "delivered"
+            ]
+          }
+        }
+      },
+      "ShoppingLegacyResolveInput": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "revision",
+          "conditionNote"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "conditionNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "ShoppingGroupReadyRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "productUrl",
+          "optionsText",
+          "quantity",
+          "serviceArea"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "optionsText": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "serviceArea": {
+            "type": "string"
+          }
+        }
+      },
+      "ShoppingGroupReadyPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupReadyRequest"
+            },
+            "maxItems": 50
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingGroupDeliveryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupDelivery"
+            },
+            "maxItems": 50
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingGroupHubItem": {
+        "type": "object",
+        "required": [
+          "groupId",
+          "groupRevision",
+          "requestId",
+          "itemRevision",
+          "state",
+          "captainPersonId",
+          "productUrl",
+          "quantity",
+          "purchaseRef"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "groupId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "groupRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "at_hub",
+              "release_pending",
+              "in_transit",
+              "return_pending"
+            ]
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "purchaseRef": {
+            "type": "string"
+          }
+        }
+      },
+      "ShoppingGroupHubPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingGroupHubItem"
+            },
+            "maxItems": 50
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "ShoppingFinanceEvidence": {
+        "type": "object",
+        "required": [
+          "evidenceId",
+          "requestId",
+          "groupId",
+          "itemRevision",
+          "outcome",
+          "occurredAt",
+          "quoteRevision",
+          "currency",
+          "productMinor",
+          "internationalShipMinor",
+          "dutiesFeesMinor",
+          "localDeliveryMinor",
+          "purchaseAttemptId",
+          "hubReceiptId",
+          "settlementState"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "evidenceId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "returned"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quoteRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "productMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "internationalShipMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "dutiesFeesMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "localDeliveryMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "purchaseAttemptId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hubReceiptId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "settlementState": {
+            "type": "string",
+            "enum": [
+              "policy_required",
+              "not_delivered"
+            ]
+          }
+        }
+      },
+      "ShoppingFinanceEvidencePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ShoppingFinanceEvidence"
+            }
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "stockId",
+          "unitEpoch",
+          "supplierId",
+          "supplier",
+          "quantity"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitEpoch": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "MeasuredPurchaseCreateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseOrder"
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "branchId"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/StockReceipt"
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveLotInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "branchId",
+          "lotCode",
+          "expiresOn"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive_lot"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "lotCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveLotResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive_lot"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseLotReceipt"
+          }
+        }
+      },
+      "MeasuredPurchaseCancelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "cancel"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "MeasuredPurchaseCancelResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "cancel"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseOrderCancellation"
+          }
+        }
+      },
+      "MeasuredPurchaseRejectInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "reason"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "MeasuredPurchaseRejectResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseDeliveryRejection"
+          }
+        }
+      },
+      "MeasuredPurchaseCommand": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCreateInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveLotInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCancelInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectInput"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "create": "#/components/schemas/MeasuredPurchaseCreateInput",
+            "receive": "#/components/schemas/MeasuredPurchaseReceiveInput",
+            "receive_lot": "#/components/schemas/MeasuredPurchaseReceiveLotInput",
+            "cancel": "#/components/schemas/MeasuredPurchaseCancelInput",
+            "reject": "#/components/schemas/MeasuredPurchaseRejectInput"
+          }
+        }
+      },
+      "MeasuredPurchaseCommandResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCreateResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveLotResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCancelResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectResponse"
+          }
+        ]
+      },
+      "MeasuredPurchaseOrdersPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "orders"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderProgress"
+            }
+          }
+        }
+      },
+      "MeasuredPurchaseLotsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "lots"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLot"
+            }
+          }
+        }
+      },
+      "MeasuredPurchaseRejectionsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "rejections"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseDeliveryRejection"
+            }
+          }
+        }
+      },
+      "MeasuredPurchasePage": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseOrdersPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseLotsPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectionsPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiptsPage"
+          }
+        ]
+      },
+      "MeasuredPurchaseReceiptsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "receipts"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptHistoryEntry"
+            }
+          }
+        }
+      },
+      "OrderTenderSplit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "walletMinor",
+          "cashMinor",
+          "currency",
+          "state"
+        ],
+        "properties": {
+          "walletMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cashMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "wallet_held",
+              "cash_collected",
+              "settled",
+              "released"
+            ]
+          }
+        }
+      },
+      "OrderCashDue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "StoreStockPriority": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "title",
+          "unit",
+          "stockQty",
+          "orderCount",
+          "attention"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "stockQty": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "attention": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "low"
+            ]
+          }
+        }
+      },
+      "StoreStockPriorities": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "performance",
+          "priorities"
+        ],
+        "properties": {
+          "performance": {
+            "$ref": "#/components/schemas/StorePerformance"
+          },
+          "priorities": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/StoreStockPriority"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

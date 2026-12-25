@@ -55,14 +55,18 @@ func monitorFilters(r *http.Request, p httpapi.ListOperatorOrderMonitorParams) (
 }
 
 func (a Commerce) ListOperatorOrderMonitor(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorOrderMonitorParams) {
-	if _, ok := a.requireOperator(w, r); !ok {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
 		return
 	}
+	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
 	filters, ok := monitorFilters(r, p)
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	filters.OperatorSubject = pgtype.UUID{Bytes: subject, Valid: true}
+	filters.IncludeMixed = mixedTenderRequested(r)
 	docs, err := a.queries.OperatorOrderMonitor(r.Context(), filters)
 	if err != nil {
 		httpapi.WriteError(w, 503)
@@ -77,6 +81,14 @@ func (a Commerce) ListOperatorOrderMonitor(w http.ResponseWriter, r *http.Reques
 		if json.Unmarshal(doc, &row) != nil || !httpapi.ValidSafeID(row.Id) || !httpapi.ValidSafeID(row.StoreId) || row.StoreName == "" {
 			httpapi.WriteError(w, 503)
 			return
+		}
+		if row.PaymentSplit != nil {
+			order := httpapi.Order{Currency: row.Currency, TotalMinor: row.TotalMinor, HandoverMethod: row.HandoverMethod, DeliverySource: row.DeliverySource}
+			raw, err := json.Marshal(row.PaymentSplit)
+			if err != nil || attachPaymentSplit(&order, raw) != nil {
+				httpapi.WriteError(w, 503)
+				return
+			}
 		}
 		page.Items = append(page.Items, row)
 	}

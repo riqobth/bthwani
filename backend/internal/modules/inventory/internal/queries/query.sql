@@ -176,6 +176,34 @@ SELECT inventory.purchase_receipt_page(sqlc.arg(subject)::uuid,sqlc.arg(target_s
 SELECT inventory.measured_stock_locations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint)::jsonb AS result;
 
+-- name: CreateMeasuredPurchase :one
+SELECT inventory.create_measured_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,
+ sqlc.arg(supplier)::uuid,sqlc.arg(supplier_name)::text,sqlc.arg(units)::integer,
+ sqlc.arg(stock)::uuid,sqlc.arg(epoch)::bigint)::jsonb AS result;
+
+-- name: ReceiveMeasuredPurchase :one
+SELECT inventory.receive_measured_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(order_key)::uuid,
+ sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text,sqlc.narg(code)::text,sqlc.narg(expiry)::date)::jsonb AS result;
+
+-- name: CancelMeasuredPurchase :one
+SELECT inventory.cancel_measured_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(order_key)::uuid,
+ sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.arg(units)::integer)::jsonb AS result;
+
+-- name: RejectMeasuredPurchase :one
+SELECT inventory.reject_measured_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(order_key)::uuid,
+ sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: MeasuredPurchasePage :one
+SELECT inventory.measured_purchase_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(view_name)::text,
+ sqlc.narg(order_key)::uuid,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
 -- name: ReceiveMeasuredStock :one
 SELECT inventory.receive_measured_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(kind)::text,sqlc.arg(request_key)::uuid,

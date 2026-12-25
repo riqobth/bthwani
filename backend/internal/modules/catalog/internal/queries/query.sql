@@ -169,6 +169,10 @@ SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id
 SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
  sqlc.arg(after_store)::bigint)::jsonb AS comparison;
 
+-- name: MarketplaceBasketReview :one
+SELECT catalog.marketplace_basket_review(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
+ sqlc.arg(after_store)::bigint)::jsonb AS result;
+
 -- name: PublicVariableOffers :one
 SELECT catalog.public_variable_offers(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint,
  sqlc.narg(code)::text)::jsonb AS result;

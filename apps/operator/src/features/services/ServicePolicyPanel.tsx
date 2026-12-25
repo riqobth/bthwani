@@ -144,7 +144,7 @@ function PolicyWorkspace({
       summary: p ? `الإصدار الحالي ${p.revision} · ${p.name}\n${p.active ? "مفعّلة" : "غير مفعّلة"} · ${p.requiresLocations ? "الموقعان مطلوبان" : "الموقعان اختياريان"}\nشروط العرض: ${p.quoteTerms}\nشروط الإلغاء: ${p.cancellationTerms}\nالوثائق: ${p.requiredDocumentKinds.join("، ") || "لا توجد"}` : "لا توجد سياسة منشورة لهذا الرمز.",
     };
   }, [client, session]);
-  const recovery = useServiceWriteRecovery(scope, "policy", active, inspect, onUnauthorized, onForbidden);
+  const recovery = useServiceWriteRecovery(scope, "policy", active, inspect, handleScopedError);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh and retry deliberately reload the current policies.
   useEffect(() => {
     let live = true;

@@ -13,6 +13,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: "اقتصادية",
@@ -37,6 +38,7 @@ type Props = {
 };
 
 export function MobilityPanel({ active, client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<Ride[]>([]);
   const [filter, setFilter] = useState<"all" | "waiting" | "active" | "completed" | "cancelled">("all");
   const [loading, setLoading] = useState(true);
@@ -65,8 +67,8 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
         if (stopped || current !== generation) return;
         if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
           setRows([]);
-          if (err.status === 401) onUnauthorized();
-          else onForbidden();
+          handleScopedError(err);
+          if (err.status === 403) setError("لا تتوفر صلاحية عرض رحلات الركاب لهذا الحساب.");
           return;
         }
         setError("تعذّر تحديث رحلات الركاب. قد تكون القائمة المعروضة قديمة.");
@@ -95,7 +97,7 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [active, client, session, onUnauthorized, onForbidden, refresh]);
+  }, [active, client, session, handleScopedError, refresh]);
 
   function reload() {
     setLoading(true);

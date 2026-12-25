@@ -21,6 +21,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
   requested: { label: "طلب جديد", color: "warning" },
@@ -75,6 +76,7 @@ type Props = {
 };
 
 export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<ParcelRequest[]>([]);
   const [statusFilter, setStatusFilter] = useState<"all" | ParcelStatus>("all");
   const [loading, setLoading] = useState(true);
@@ -99,21 +101,17 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setRows(await client.operatorParcels(session));
       setError(message);
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض طلبات الطرود لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل طلبات الطرود.");
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();
@@ -197,12 +195,12 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setResolving(null);
     } catch (err) {
       if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
+        if (err.status === 401 || err.status === 403) {
+          handleScopedError(err);
+          if (err.status === 403) {
+            setResolving(null);
+            setError("لا تتوفر صلاحية معالجة استثناءات الطرود لهذا الحساب.");
+          }
           return;
         }
         if (err.status === 409) {

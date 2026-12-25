@@ -8,17 +8,13 @@ import type {PreviewBanner} from '@bthwani/experience';
 import './appearance.css';
 import {AccentField} from './AccentField';
 import {PersonalizationComparison} from './PersonalizationComparison';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 const apps:{value:AppearanceApp;label:string}[]=[
  {value:'customer',label:'تطبيق العميل'},{value:'merchant',label:'تطبيق التاجر'},
  {value:'captain',label:'تطبيق الكابتن'},{value:'operator',label:'لوحة المشغل'},
 ];
 type AuthCallbacks={onUnauthorized:()=>void;onForbidden:()=>void};
-function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallbacks){
- if(error instanceof ServiceError&&error.status===401){onUnauthorized();return true}
- if(error instanceof ServiceError&&error.status===403){onForbidden();return true}
- return false;
-}
 export function ApplicationAppearancePanel({client,session,onUnauthorized,onForbidden,initialApp='customer'}:{initialApp?:AppearanceApp;client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
  const [app,setApp]=useState<AppearanceApp>(initialApp);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
@@ -32,6 +28,7 @@ export function ApplicationAppearancePanel({client,session,onUnauthorized,onForb
  </Space>;
 }
 function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceApp;client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [data,setData]=useState<ApplicationAppearanceState>();
  const [draft,setDraft]=useState<ApplicationAppearance>({accent:defaultApplicationAccent,personalAllowed:app==='merchant'});
  const [message,setMessage]=useState('');
@@ -45,10 +42,10 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
   let live=true;setData(undefined);setMessage('');
   void client.operatorApplicationAppearance(session,app).then(
    v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},
-   error=>{if(live&&!handleAuthError(error,{onUnauthorized,onForbidden}))setMessage('تعذر تحميل المظهر.')},
+   error=>{if(!live)return;if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية الوصول إلى إعدادات المظهر لهذا الحساب.')}else setMessage('تعذر تحميل المظهر.')},
   );
   return ()=>{live=false};
- },[client,session,app,reload,onUnauthorized,onForbidden]);
+ },[client,session,app,reload,handleScopedError]);
  async function change(command:'save'|'publish'|'restore'){
   if(!data||busy||needsReload)return;
   setBusy(true);setMessage('');
@@ -60,7 +57,7 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
    setMessage(command==='save'?'حُفظت المسودة.':command==='restore'?'اُستعيد المظهر.':'نُشر المظهر.');
    if(command!=='save')window.dispatchEvent(new Event('application-appearance-changed'));
   }catch(error){
-   if(handleAuthError(error,{onUnauthorized,onForbidden}))return;
+   if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية تعديل إعدادات المظهر لهذا الحساب.');return;}
    setNeedsReload(true);
    setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد العملية. أعد التحميل للتحقق.');
   }

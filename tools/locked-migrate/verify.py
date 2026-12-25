@@ -12,7 +12,16 @@ import time
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
 from measured_order_concurrency import verify as verify_measured_order_concurrency
+from measured_procurement_concurrency import verify as verify_measured_procurement_concurrency
+from shopping_replay_concurrency import verify as verify_shopping_replay_concurrency
+from shopping_purchase_concurrency import verify as verify_shopping_purchase_concurrency
+from shopping_destination_concurrency import verify as verify_shopping_destination_concurrency
+from shopping_hub_concurrency import verify as verify_shopping_hub_concurrency
+from shopping_vehicle_policy_concurrency import verify as verify_shopping_vehicle_policy_concurrency
+from shopping_group_concurrency import verify as verify_shopping_group_concurrency
+from mixed_order_payment_concurrency import verify as verify_mixed_order_payment_concurrency
 from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
+from fulfillment_actor_lock_order import verify as verify_fulfillment_actor_lock_order
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
@@ -2358,6 +2367,15 @@ try:
             "INSERT INTO finance.store_commissions(store_id,commission_bps) VALUES (99520,321);")
         previous_commissions=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY store_id) FROM finance.store_commissions x")
         previous_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
+        result=finish(start(migrations,301))
+        if result[0]: print("Pre-shopping custody migration diagnostic:",result[2][-2500:],flush=True)
+        check("v301 is ready for shopping custody migration",result[0]==0 and version()=="301")
+        sql("INSERT INTO identity.people(id) VALUES (19999801),(19999802); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19999801-0000-4000-8000-000000000001',19999801); "
+            "INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,local_group_id,assigned_captain_person_id,revision) VALUES "
+            "(19999801,'https://example.com/legacy-group',1,'grouped_assigned','old-group',19999802,7),"
+            "(19999801,'https://example.com/legacy-delivered',1,'delivered','old-delivery',19999802,9);")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
         result=finish(start(migrations))
@@ -2365,6 +2383,18 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/fulfillment_vehicle_claim.sql").open() as fixture:
+            claim=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                          "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if claim.returncode: print("Vehicle claim fixture:",claim.stderr[-2500:],flush=True)
+        check("Activated vehicle claim preserves offer, custody and receipt",claim.returncode==0)
+        check("Shopping custody upgrade preserves historical evidence without asserting delivery",
+              sql("SELECT count(*) FROM fulfillment.shopping_legacy_custody l JOIN shopping.requests r ON r.id=l.request_id "
+                  "WHERE l.person_id=19999802 AND l.resolved_at IS NULL AND "
+                  "((l.old_state='grouped_assigned' AND l.old_revision=7 AND r.state='group_assignment_unverified' AND r.revision=8) "
+                  "OR (l.old_state='delivered' AND l.old_revision=9 AND r.state='delivery_unverified' AND r.revision=10))")=="2"
+              and sql("SELECT count(*) FROM fulfillment.shopping_group_items WHERE request_id IN "
+                      "(SELECT id FROM shopping.requests WHERE customer_person_id=19999801)")=="0")
         check("Financial policy upgrade preserves settings and historical terms without grants or invented receipts",
               sql("SELECT jsonb_agg(to_jsonb(x)-'revision' ORDER BY store_id) FROM finance.store_commissions x")==previous_commissions
               and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==previous_terms
@@ -2387,11 +2417,19 @@ try:
             ("measured_sale_lifecycle.sql", "Measured orders preserve exact stock, settlement and refund evidence"),
             ("store_performance_measured.sql", "Store performance sums measured physical quantities by offer"),
             ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
+            ("mixed_order_payment.sql", "Mixed payments preserve both sources, custody, settlement and scoped readback"),
             ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
             ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
             ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
+            ("shopping_runtime.sql", "Shopping replay, runtime access and current quote consent"),
+            ("shopping_purchase_runtime.sql", "Shopping purchase intents preserve scoped evidence and reconciliation"),
+            ("shopping_destination_runtime.sql", "Shopping destinations preserve privacy, consent and historical recovery"),
+            ("shopping_hub_receipt_runtime.sql", "Shopping hub receipts preserve purchase evidence, authorization and replay"),
+            ("shopping_vehicle_policy.sql", "Shopping vehicle policy preserves activation, document authority and shared reservations"),
+            ("shopping_groups.sql", "Shopping groups preserve authorization, shared reservation and individual hub custody"),
+            ("measured_procurement.sql", "Measured purchases preserve typed stock, receipt identity and authorization"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
@@ -2409,6 +2447,12 @@ try:
                           stdin=fixture,capture_output=True,text=True,timeout=30)
         if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
         check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
+
+        with (SOURCE.parent/"tests/marketplace_basket_review.sql").open() as fixture:
+            review=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if review.returncode: print("Marketplace basket review fixture:",review.stderr[-2500:],flush=True)
+        check("Marketplace basket review reports partial matches without exposing private offers",review.returncode==0)
 
         with (SOURCE.parent/"tests/location_revocation_bound.sql").open() as fixture:
             bound=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
@@ -2442,7 +2486,16 @@ try:
         check("Coupon refund concurrency fixture committed in disposable database",coupon_setup.returncode==0)
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_mixed_order_payment_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_fulfillment_actor_lock_order(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_measured_procurement_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_replay_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_purchase_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_destination_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_hub_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_vehicle_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_group_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

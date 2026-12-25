@@ -7,6 +7,7 @@ import {
   type Session,
   type productClient,
 } from "@bthwani/api-client";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
 import { VehicleFuelPanel } from "./VehicleFuelPanel";
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorCaptainVehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,21 +48,17 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       setRows(await client.operatorVehicles(session));
       setError(message);
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض مركبات الأسطول لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل قائمة مركبات الأسطول.");
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();

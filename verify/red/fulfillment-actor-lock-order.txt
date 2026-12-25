@@ -1,0 +1,26 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-fulfillment-actor-lock-order.py
+# defect: backend/database/migrations/00306_fulfillment_actor_lock_order.sql:4 edit: Remove the Person lock before the order in act
+# exit: 1
+# digest: 0b53d986a404f937
+FAIL  fulfillment-actor-lock-order. a planted defect made the check fail at backend/database/migrations/00306_fulfillment_actor_lock_order.sql:4: edit: Remove the Person lock before the order in act (exit 1)
+PASS activated vehicle claim, offer, reoffer and receipt
+PASS request and checkout replay preserve evidence with fulfillment first
+PASS receive and checkout replay preserve evidence with fulfillment first
+PASS request and checkout replay preserve evidence with checkout first
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-fulfillment-actor-lock-order.py", line 99, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-fulfillment-actor-lock-order.py", line 88, in main
+    verify(sql, writer, finish, wait, None, check)
+  File "<project>/tools/locked-migrate/fulfillment_actor_lock_order.py", line 157, in verify
+    raise AssertionError(f"{action} and checkout replay failed: {a[2]} {b[2]}")
+AssertionError: receive and checkout replay failed: ERROR:  deadlock detected
+DETAIL:  Process 565 waits for ShareLock on transaction 1106; blocked by process 551.
+Process 551 waits for ShareLock on transaction 1107; blocked by process 565.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (0,5) in relation "people"
+SQL statement "SELECT 1 FROM identity.people WHERE id = actor FOR KEY SHARE"
+PL/pgSQL function fulfillment.transition_with_vehicle(uuid,bigint,bigint,text,bigint,bigint,bigint,bigint) line 21 at PERFORM
+SQL function "transition" statement 1
+PL/pgSQL function fulfillment.act(uuid,bigint,bigint,text,text) line 27 at RETURN

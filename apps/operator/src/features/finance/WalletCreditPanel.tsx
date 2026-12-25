@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, Select, Space, Tag, Typography } from 'antd';
 import { formatMoney, ServiceError, type Session, type productClient } from '@bthwani/api-client';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
 type OperatorClient = ReturnType<typeof productClient>;
 type Provider = 'synthetic-a' | 'synthetic-b';
@@ -68,6 +69,7 @@ export function WalletCreditPanel(props: Props) {
 }
 
 function ReconciliationForm({ client, session, scope, onUnauthorized, onForbidden }: Props & { scope: string }) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const storageKey = `bthwani:operator-topup-reconciliation:v1:${scope}`;
   const [provider, setProvider] = useState<Provider>('synthetic-a');
   const [reference, setReference] = useState('');
@@ -130,8 +132,14 @@ function ReconciliationForm({ client, session, scope, onUnauthorized, onForbidde
       }
     } catch (err) {
       if (!active.current) return;
-      if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
-      if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setReceipt(undefined);
+        handleScopedError(err);
+        if (err.status === 403) {
+          setError('لا تتوفر صلاحية مطابقة شحن المحفظة لهذا الحساب.');
+        }
+        return;
+      }
       if (submitted && !wasUnresolved && err instanceof ServiceError && (err.status === 400 || err.status === 404)) {
         try {
           sessionStorage.removeItem(storageKey);

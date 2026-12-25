@@ -9,6 +9,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -32,6 +33,7 @@ export function PromotionsPanel({
   onUnauthorized,
   onForbidden,
 }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorStoreCoupon[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,21 +45,17 @@ export function PromotionsPanel({
       const data = await client.operatorCoupons(session);
       setRows(data);
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض الكوبونات لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل قائمة الكوبونات.");
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();

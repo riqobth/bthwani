@@ -2177,6 +2177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/stock-priorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only Store performance and current stock attention for matching discrete offers among the five most frequently ordered historical offers in the selected period. */
+        get: operations["GetStoreStockPriorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/analytics/summary": {
         parameters: {
             query?: never;
@@ -5083,6 +5100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/basket-marketplace-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewMarketplaceBasket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/basket-marketplace-comparison": {
         parameters: {
             query?: never;
@@ -5963,6 +5996,616 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/developer/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDeveloperCredentials"];
+        put?: never;
+        post: operations["CreateDeveloperCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/developer/credentials/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RevokeDeveloperCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/developer/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateDeveloperWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/developer/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDeveloperDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests/{id}/purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorShoppingPurchase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests/{id}/purchase-intent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BeginOperatorShoppingPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests/{id}/purchase-outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordOperatorShoppingPurchaseOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests/{id}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IssueOperatorShoppingQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/accept-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptCustomerShoppingQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/by-key/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerShoppingRequestByKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerShoppingRequests"];
+        put?: never;
+        post: operations["CreateShoppingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelShoppingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AttachCustomerShoppingDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/hub-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingHubRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/requests/{id}/hub-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordOperatorShoppingHubReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/group-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingGroupCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingGroups"];
+        put?: never;
+        post: operations["CreateOperatorShoppingGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/groups/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelOperatorShoppingGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/groups/{id}/items/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelOperatorShoppingGroupItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/groups/{id}/items/{requestId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReleaseOperatorShoppingGroupItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/groups/{id}/items/{requestId}/receive-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceiveOperatorShoppingGroupReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCaptainShoppingGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptCaptainShoppingGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclineCaptainShoppingGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups/{id}/items/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCaptainShoppingGroupItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups/{id}/items/{requestId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcknowledgeCaptainShoppingGroupItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/shopping/groups/{id}/items/{requestId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReturnCaptainShoppingGroupItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/delivery-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerShoppingDeliveryItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/groups/{id}/items/{requestId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmCustomerShoppingGroupDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/legacy-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingLegacyGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/legacy-groups/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResolveOperatorShoppingLegacyGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/group-ready-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingGroupReadyRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/group-hub-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingGroupHubItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/confirm-legacy-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmCustomerLegacyShoppingDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/shopping-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}/purchase-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record or replay an authorized measured stock command in base units. */
+        post: operations["CommandStoreMeasuredPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record or replay an authorized measured stock command in base units. */
+        get: operations["ListStoreMeasuredPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6215,7 +6858,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "agreement_gap";
+            state: "wallet" | "cash" | "mixed" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */
@@ -6506,7 +7149,7 @@ export interface components {
              * @description Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior.
              * @enum {string}
              */
-            paymentMode?: "wallet" | "cash";
+            paymentMode?: "wallet" | "cash" | "mixed";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -6524,6 +7167,11 @@ export interface components {
              * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
              */
             savedAddressId?: number;
+            /**
+             * Format: int64
+             * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
+             */
+            walletMinor?: number;
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -6573,6 +7221,7 @@ export interface components {
             returnedItems?: components["schemas"]["ReturnInspection"][];
             appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            paymentSplit?: components["schemas"]["OrderTenderSplit"];
         };
         AppliedOrderCoupon: {
             code: string;
@@ -6707,6 +7356,8 @@ export interface components {
             /** Format: int64 */
             identityRevision?: number;
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
+            /** @description Cash to collect from the Customer when applicable. */
+            cashDue?: components["schemas"]["OrderCashDue"];
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
@@ -6823,7 +7474,7 @@ export interface components {
             /** @enum {string} */
             collector: "platform";
             /** @enum {string} */
-            paymentMode: "wallet" | "cash";
+            paymentMode: "wallet" | "cash" | "mixed";
             /** @enum {string} */
             rounding: "truncate_minor";
             /** Format: date-time */
@@ -7002,7 +7653,7 @@ export interface components {
             /** @description Explicit confirmation of the reviewed cash order. */
             riskConfirmed?: boolean;
             /** @enum {string} */
-            paymentMode?: "wallet" | "cash";
+            paymentMode?: "wallet" | "cash" | "mixed";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -7020,6 +7671,11 @@ export interface components {
              * @description Explicit owned saved address selection for delivery. Must match the destination snapshot.
              */
             savedAddressId?: number;
+            /**
+             * Format: int64
+             * @description Explicit wallet share for mixed payment. Cash covers the remaining reviewed total.
+             */
+            walletMinor?: number;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -9050,6 +9706,7 @@ export interface components {
             captainId?: number;
             /** @enum {string} */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over" | "cash_due";
+            paymentSplit?: components["schemas"]["OrderTenderSplit"];
         };
         OperatorOrderMonitorPage: {
             items: components["schemas"]["OperatorOrderMonitorRow"][];
@@ -9899,6 +10556,33 @@ export interface components {
             /** Format: int64 */
             ready: number;
         };
+        MarketplaceBasketReviewLine: {
+            /** Format: int64 */
+            sourceItemId: number;
+            /** @enum {string} */
+            status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
+            offer: components["schemas"]["PublicCatalogItem"] | null;
+        };
+        MarketplaceBasketReviewStore: {
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            items: components["schemas"]["MarketplaceBasketReviewLine"][];
+            /** Format: int64 */
+            matchedSubtotalMinor: number | null;
+            /** Format: int64 */
+            subtotalMinor: number | null;
+        };
+        MarketplaceBasketReview: {
+            currency: string;
+            /** Format: int64 */
+            sourceSubtotalMinor: number;
+            source: components["schemas"]["PublicCatalogItem"][];
+            unidentifiedSourceIds: number[];
+            stores: components["schemas"]["MarketplaceBasketReviewStore"][];
+            /** Format: int64 */
+            nextAfter: number | null;
+        };
         BasketComparisonInput: {
             items: components["schemas"]["BudgetPreviewLine"][];
             /** Format: int64 */
@@ -10531,7 +11215,7 @@ export interface components {
             reconciledAt: string;
         };
         /** @enum {string} */
-        VehicleServicePolicyService: "store" | "ride" | "parcel";
+        VehicleServicePolicyService: "store" | "ride" | "parcel" | "shopping";
         VehicleAssignmentDocumentRule: {
             type: components["schemas"]["AssignmentDocumentType"];
             /** @enum {string} */
@@ -10949,6 +11633,640 @@ export interface components {
             kind: components["schemas"]["MeasurementKind"];
             /** Format: int32 */
             receivedBase: number;
+        };
+        RevisionInput: {
+            /** Format: int64 */
+            revision: number;
+        };
+        DeveloperCredential: {
+            /** Format: int64 */
+            id: number;
+            ownerScope: string;
+            keyPrefix: string;
+            scopes: string[];
+            state: string;
+            expiresAt?: string | null;
+            /** Format: int64 */
+            revision: number;
+            createdAt: string;
+            revokedAt?: string | null;
+        };
+        DeveloperCredentialList: {
+            items: components["schemas"]["DeveloperCredential"][];
+        };
+        CreateDeveloperCredentialInput: {
+            ownerScope: string;
+            scopes: string[];
+            expiresAt?: string | null;
+        };
+        CreatedDeveloperCredential: {
+            /** Format: int64 */
+            id: number;
+            ownerScope: string;
+            keyPrefix: string;
+            scopes: string[];
+            token: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        RevokedDeveloperCredential: {
+            /** Format: int64 */
+            id: number;
+            state: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        CreateDeveloperWebhookInput: {
+            ownerScope: string;
+            url: string;
+            events: string[];
+        };
+        CreatedDeveloperWebhook: {
+            /** Format: int64 */
+            id: number;
+            ownerScope: string;
+            url: string;
+            events: string[];
+            signingSecret: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        DeveloperDelivery: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            endpointId: number;
+            eventId: string;
+            eventType: string;
+            attempt: number;
+            status: string;
+            httpStatus?: number | null;
+            diagnosticCode?: string | null;
+            nextRetryAt?: string | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        DeveloperDeliveryList: {
+            items: components["schemas"]["DeveloperDelivery"][];
+        };
+        ShoppingQuote: {
+            /** Format: int64 */
+            revision: number;
+            currency: string;
+            /** Format: int64 */
+            productMinor: number;
+            /** Format: int64 */
+            internationalShipMinor: number;
+            /** Format: int64 */
+            dutiesFeesMinor: number;
+            /** Format: int64 */
+            localDeliveryMinor: number;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            estimatedDeliveryAt: string | null;
+        };
+        IssueShoppingQuoteInput: {
+            /** Format: int64 */
+            revision: number;
+            quote: components["schemas"]["ShoppingQuote"];
+        };
+        AcceptShoppingQuoteInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            quoteRevision: number;
+        };
+        ShoppingRequest: {
+            /** Format: int64 */
+            id: number;
+            productUrl: string;
+            optionsText: string;
+            /** Format: int64 */
+            quantity: number;
+            state: string;
+            quote: components["schemas"]["ShoppingQuote"] | null;
+            /** Format: int64 */
+            acceptedQuoteRevision: number | null;
+            /** Format: int64 */
+            revision: number;
+            createdAt: string;
+            updatedAt: string;
+            destination: components["schemas"]["ShoppingDestination"] | null;
+        };
+        ShoppingRequestList: {
+            items: components["schemas"]["ShoppingRequest"][];
+        };
+        CreateShoppingRequestInput: {
+            /** Format: uuid */
+            requestId: string;
+            productUrl: string;
+            optionsText?: string;
+            /** Format: int64 */
+            quantity: number;
+            destination: components["schemas"]["ShoppingDestinationInput"];
+        };
+        ShoppingRequestMutationResult: {
+            /** Format: int64 */
+            id: number;
+            state: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        ShoppingPurchaseIntentInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: uuid */
+            commandId: string;
+        };
+        ShoppingPurchaseOutcomeInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            outcome: "confirmed" | "failed" | "unknown";
+            externalRef?: string;
+            diagnosticCode?: string;
+        };
+        ShoppingPurchaseRecord: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "failed" | "unknown";
+            externalRef: string | null;
+            diagnosticCode: string | null;
+        };
+        ShoppingSavedDestinationInput: {
+            /** @enum {string} */
+            kind: "saved";
+            /** Format: int64 */
+            addressId: number;
+            addressRevision: string;
+        };
+        ShoppingManualDestinationInput: {
+            /** @enum {string} */
+            kind: "manual";
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+        };
+        ShoppingDestinationInput: components["schemas"]["ShoppingSavedDestinationInput"] | components["schemas"]["ShoppingManualDestinationInput"];
+        ShoppingDestination: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            serviceAreaName: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            address?: string;
+            recipientName?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+        };
+        AttachShoppingDestinationInput: {
+            /** Format: int64 */
+            revision: number;
+            destination: components["schemas"]["ShoppingDestinationInput"];
+        };
+        ShoppingHubReceiptInput: {
+            /** Format: int64 */
+            revision: number;
+            conditionNote: string;
+        };
+        ShoppingHubReceipt: {
+            conditionNote: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int64 */
+            fromRevision: number | null;
+        };
+        ShoppingHubRequest: {
+            /** Format: int64 */
+            id: number;
+            productUrl: string;
+            optionsText: string;
+            /** Format: int64 */
+            quantity: number;
+            /** @enum {string} */
+            state: "purchased" | "received_hub" | "grouped_assigned" | "delivered";
+            /** Format: int64 */
+            revision: number;
+            purchaseRef: string | null;
+            receipt?: components["schemas"]["ShoppingHubReceipt"];
+            purchaseVerified: boolean;
+        };
+        ShoppingHubRequestList: {
+            items: components["schemas"]["ShoppingHubRequest"][];
+        };
+        ShoppingGroupCandidate: {
+            /** Format: int64 */
+            captainPersonId: number;
+            /** Format: int64 */
+            vehicleId: number;
+            vehicleType: string;
+            /** Format: int64 */
+            selectionRevision: number;
+            /** Format: int64 */
+            identityRevision: number;
+            /** Format: int64 */
+            completedStoreMissions: number;
+        };
+        ShoppingGroupCandidatePage: {
+            items: components["schemas"]["ShoppingGroupCandidate"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        ShoppingGroupRequestBinding: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            revision: number;
+        };
+        CreateShoppingGroupInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            captainPersonId: number;
+            /** Format: int64 */
+            vehicleId: number;
+            /** Format: int64 */
+            selectionRevision: number;
+            /** Format: int64 */
+            identityRevision: number;
+            requests: components["schemas"]["ShoppingGroupRequestBinding"][];
+        };
+        ShoppingGroupItem: {
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            requestRevision: number;
+            /** @enum {string} */
+            state: "offered" | "at_hub" | "release_pending" | "in_transit" | "return_pending" | "delivered" | "returned" | "cancelled";
+        };
+        ShoppingGroup: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            captainPersonId: number;
+            /** Format: int64 */
+            vehicleId: number;
+            /** Format: int64 */
+            selectionRevision: number;
+            /** Format: int64 */
+            identityRevision: number;
+            /** @enum {string} */
+            state: "offered" | "accepted" | "closed" | "cancelled" | "declined";
+            /** Format: int64 */
+            revision: number;
+            items: components["schemas"]["ShoppingGroupItem"][];
+        };
+        ShoppingGroupPage: {
+            items: components["schemas"]["ShoppingGroup"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        ShoppingGroupActionInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        ShoppingGroupItemActionInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            groupRevision: number;
+            /** Format: int64 */
+            itemRevision: number;
+        };
+        ShoppingGroupCustodyInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            groupRevision: number;
+            /** Format: int64 */
+            itemRevision: number;
+            conditionNote: string;
+        };
+        ShoppingGroupMutation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            revision: number;
+        };
+        ShoppingGroupDelivery: {
+            /** Format: int64 */
+            groupId: number;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            state: "in_transit" | "return_pending";
+        };
+        ShoppingGroupDeliveryDetails: {
+            /** Format: int64 */
+            requestId: number;
+            recipientName: string;
+            address: string;
+            serviceArea: string;
+            city: string;
+            latitude: number | null;
+            longitude: number | null;
+            proof: string;
+        };
+        ShoppingGroupConfirmInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            itemRevision: number;
+            proof: string;
+        };
+        ShoppingGroupProofRejected: {
+            /** @enum {boolean} */
+            proofRejected: true;
+            /** Format: int64 */
+            retryAfterSeconds: number;
+        };
+        ShoppingGroupConfirmation: components["schemas"]["ShoppingGroupMutation"] | components["schemas"]["ShoppingGroupProofRejected"];
+        ShoppingLegacyGroup: {
+            /** Format: int64 */
+            requestId: number;
+            oldGroup: string | null;
+            /** Format: int64 */
+            personId: number | null;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            oldState: "grouped_assigned" | "delivered";
+        };
+        ShoppingLegacyResolveInput: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: int64 */
+            revision: number;
+            conditionNote: string;
+        };
+        ShoppingGroupReadyRequest: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            revision: number;
+            productUrl: string;
+            optionsText: string;
+            /** Format: int64 */
+            quantity: number;
+            serviceArea: string;
+        };
+        ShoppingGroupReadyPage: {
+            items: components["schemas"]["ShoppingGroupReadyRequest"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        ShoppingGroupDeliveryPage: {
+            items: components["schemas"]["ShoppingGroupDelivery"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        ShoppingGroupHubItem: {
+            /** Format: int64 */
+            groupId: number;
+            /** Format: int64 */
+            groupRevision: number;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int64 */
+            itemRevision: number;
+            /** @enum {string} */
+            state: "at_hub" | "release_pending" | "in_transit" | "return_pending";
+            /** Format: int64 */
+            captainPersonId: number;
+            productUrl: string;
+            /** Format: int64 */
+            quantity: number;
+            purchaseRef: string;
+        };
+        ShoppingGroupHubPage: {
+            items: components["schemas"]["ShoppingGroupHubItem"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        ShoppingFinanceEvidence: {
+            /** Format: int64 */
+            evidenceId: number;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int64 */
+            groupId: number;
+            /** Format: int64 */
+            itemRevision: number;
+            /** @enum {string} */
+            outcome: "delivered" | "returned";
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: int64 */
+            quoteRevision: number;
+            currency: string;
+            /** Format: int64 */
+            productMinor: number;
+            /** Format: int64 */
+            internationalShipMinor: number;
+            /** Format: int64 */
+            dutiesFeesMinor: number;
+            /** Format: int64 */
+            localDeliveryMinor: number;
+            /** Format: int64 */
+            purchaseAttemptId: number;
+            /** Format: int64 */
+            hubReceiptId: number;
+            /** @enum {string} */
+            settlementState: "policy_required" | "not_delivered";
+        };
+        ShoppingFinanceEvidencePage: {
+            items: components["schemas"]["ShoppingFinanceEvidence"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        MeasuredPurchaseCreateInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "create";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            unitEpoch: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplier: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        MeasuredPurchaseCreateResponse: {
+            /** @enum {string} */
+            action: "create";
+            receipt: components["schemas"]["PurchaseOrder"];
+        };
+        MeasuredPurchaseReceiveInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            /** Format: uuid */
+            branchId: string | null;
+        };
+        MeasuredPurchaseReceiveResponse: {
+            /** @enum {string} */
+            action: "receive";
+            receipt: components["schemas"]["StockReceipt"];
+        };
+        MeasuredPurchaseReceiveLotInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive_lot";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            /** Format: uuid */
+            branchId: string | null;
+            lotCode: string;
+            /** Format: date */
+            expiresOn: string | null;
+        };
+        MeasuredPurchaseReceiveLotResponse: {
+            /** @enum {string} */
+            action: "receive_lot";
+            receipt: components["schemas"]["PurchaseLotReceipt"];
+        };
+        MeasuredPurchaseCancelInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "cancel";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        MeasuredPurchaseCancelResponse: {
+            /** @enum {string} */
+            action: "cancel";
+            receipt: components["schemas"]["PurchaseOrderCancellation"];
+        };
+        MeasuredPurchaseRejectInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "reject";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            reason: string;
+        };
+        MeasuredPurchaseRejectResponse: {
+            /** @enum {string} */
+            action: "reject";
+            receipt: components["schemas"]["PurchaseDeliveryRejection"];
+        };
+        MeasuredPurchaseCommand: components["schemas"]["MeasuredPurchaseCreateInput"] | components["schemas"]["MeasuredPurchaseReceiveInput"] | components["schemas"]["MeasuredPurchaseReceiveLotInput"] | components["schemas"]["MeasuredPurchaseCancelInput"] | components["schemas"]["MeasuredPurchaseRejectInput"];
+        MeasuredPurchaseCommandResponse: components["schemas"]["MeasuredPurchaseCreateResponse"] | components["schemas"]["MeasuredPurchaseReceiveResponse"] | components["schemas"]["MeasuredPurchaseReceiveLotResponse"] | components["schemas"]["MeasuredPurchaseCancelResponse"] | components["schemas"]["MeasuredPurchaseRejectResponse"];
+        MeasuredPurchaseOrdersPage: {
+            /** @enum {string} */
+            view: "orders";
+            records: components["schemas"]["PurchaseOrderProgress"][];
+        };
+        MeasuredPurchaseLotsPage: {
+            /** @enum {string} */
+            view: "lots";
+            records: components["schemas"]["PurchaseLot"][];
+        };
+        MeasuredPurchaseRejectionsPage: {
+            /** @enum {string} */
+            view: "rejections";
+            records: components["schemas"]["PurchaseDeliveryRejection"][];
+        };
+        MeasuredPurchasePage: components["schemas"]["MeasuredPurchaseOrdersPage"] | components["schemas"]["MeasuredPurchaseLotsPage"] | components["schemas"]["MeasuredPurchaseRejectionsPage"] | components["schemas"]["MeasuredPurchaseReceiptsPage"];
+        MeasuredPurchaseReceiptsPage: {
+            /** @enum {string} */
+            view: "receipts";
+            records: components["schemas"]["PurchaseReceiptHistoryEntry"][];
+        };
+        OrderTenderSplit: {
+            /** Format: int64 */
+            walletMinor: number;
+            /** Format: int64 */
+            cashMinor: number;
+            currency: string;
+            /** @enum {string} */
+            state: "unpaid" | "wallet_held" | "cash_collected" | "settled" | "released";
+        };
+        OrderCashDue: {
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+        };
+        StoreStockPriority: {
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            orderCount: number;
+            /** @enum {string} */
+            attention: "empty" | "low";
+        };
+        StoreStockPriorities: {
+            performance: components["schemas"]["StorePerformance"];
+            priorities: components["schemas"]["StoreStockPriority"][];
         };
     };
     responses: never;
@@ -22391,6 +23709,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorePerformance"];
+                };
+            };
+            /** @description Invalid period or cutoff */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreStockPriorities: {
+        parameters: {
+            query: {
+                days: 7 | 30;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store performance and current stock priorities */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreStockPriorities"];
                 };
             };
             /** @description Invalid period or cutoff */
@@ -37509,6 +38902,60 @@ export interface operations {
             };
         };
     };
+    ReviewMarketplaceBasket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketComparisonInput"];
+            };
+        };
+        responses: {
+            /** @description Public comparable lines and known merchandise subtotals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceBasketReview"];
+                };
+            };
+            /** @description Invalid lines or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source Store does not participate */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source offers cannot be reviewed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CompareMarketplaceBasket: {
         parameters: {
             query?: never;
@@ -42428,6 +43875,2566 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeasuredStockCommandResponse"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListDeveloperCredentials: {
+        parameters: {
+            query?: {
+                ownerScope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted developer API credentials */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperCredentialList"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateDeveloperCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeveloperCredentialInput"];
+            };
+        };
+        responses: {
+            /** @description Created credential with one-time token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedDeveloperCredential"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RevokeDeveloperCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            /** @description Revoked credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedDeveloperCredential"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateDeveloperWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeveloperWebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Created webhook endpoint with one-time signing secret */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedDeveloperWebhook"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListDeveloperDeliveries: {
+        parameters: {
+            query?: {
+                endpointId?: number;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted webhook delivery diagnostics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperDeliveryList"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingRequests: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestList"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorShoppingPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Durable shopping state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingPurchaseRecord"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No purchase intent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or intent conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BeginOperatorShoppingPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingPurchaseIntentInput"];
+            };
+        };
+        responses: {
+            /** @description Durable shopping state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No purchase intent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or intent conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordOperatorShoppingPurchaseOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingPurchaseOutcomeInput"];
+            };
+        };
+        responses: {
+            /** @description Durable shopping state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No purchase intent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or intent conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IssueOperatorShoppingQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueShoppingQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid quote */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or expiry conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcceptCustomerShoppingQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptShoppingQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quote conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCustomerShoppingRequestByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequest"];
+                };
+            };
+            /** @description Invalid key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCustomerShoppingRequests: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer assisted global shopping requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestList"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateShoppingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShoppingRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created shopping request */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request key is already bound to different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelShoppingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            /** @description Cancelled shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AttachCustomerShoppingDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachShoppingDestinationInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Destination or request conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingHubRequests: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Durable shopping state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingHubRequestList"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or receipt conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordOperatorShoppingHubReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingHubReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description Durable shopping state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or receipt conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingGroupCandidates: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupCandidatePage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingGroups: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateOperatorShoppingGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShoppingGroupInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelOperatorShoppingGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelOperatorShoppingGroupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupItemActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReleaseOperatorShoppingGroupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupCustodyInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReceiveOperatorShoppingGroupReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupCustodyInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCaptainShoppingGroups: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcceptCaptainShoppingGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclineCaptainShoppingGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCaptainShoppingGroupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupDeliveryDetails"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcknowledgeCaptainShoppingGroupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupItemActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReturnCaptainShoppingGroupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupItemActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCustomerShoppingDeliveryItems: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupDeliveryPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConfirmCustomerShoppingGroupDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupConfirmInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupConfirmation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingLegacyGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingLegacyGroup"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResolveOperatorShoppingLegacyGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingLegacyResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingGroupReadyRequests: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupReadyPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingGroupHubItems: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupHubPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConfirmCustomerLegacyShoppingDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingGroupActionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized shopping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingGroupMutation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorShoppingEvidence: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized shopping custody evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingFinanceEvidencePage"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CommandStoreMeasuredPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasuredPurchaseCommand"];
+            };
+        };
+        responses: {
+            /** @description Measured purchase result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredPurchaseCommandResponse"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreMeasuredPurchases: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["MeasurementKind"];
+                view: "orders" | "lots" | "rejections" | "receipts";
+                orderId?: string;
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured purchase result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredPurchasePage"];
                 };
             };
             /** @description Invalid input */

@@ -1,6 +1,7 @@
 import {orderPackLabel} from '@bthwani/experience';
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {InspectedRefundReadback} from './InspectedRefundReadback';
+import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
@@ -27,6 +28,7 @@ type Props = {
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
+ onDispatchCaptain:(orderId:number,intent:CaptainDispatchIntent)=>Promise<boolean>;
  onAcknowledgeReview:(id:number)=>void;
  onRecordReturn:(orderId:number,itemId:number,input:ReturnInspectionInput)=>void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
@@ -51,7 +53,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [priority,setPriority]=useState(true);
@@ -109,6 +111,12 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {report?<Badge tone="warning">بلاغ ما بعد التسليم</Badge>:null}
       </Row>:null}
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
+      {order.paymentSplit?<Stack gap="xs">
+       <Body>المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
+       <Body>النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
+       <Body color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
+        cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
+      </Stack>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
@@ -193,14 +201,14 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
         <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
        {order.status === 'ready' && (order.deliveryStatus === 'offered' || order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
-        <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+        <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onDispatch={onDispatchCaptain} />
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ? (
          <Stack gap="xs">
           <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body>
           {order.deliverySource === 'bthwani' ? (
-           <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+           <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onDispatch={onDispatchCaptain} />
           ) : null}
          </Stack>
         ) :

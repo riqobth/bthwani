@@ -129,7 +129,7 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
 
       {summary.pendingOrders.length ? (
         summary.pendingOrders.map((order) => (
-          <Card key={order.orderId} padding="lg" gap="sm">
+          <Card key={order.orderId} padding="lg" gap="sm" testID={`captain-cod-order-${order.orderId}`}>
             <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
               <Stack gap="xxs">
                 <Body emphasis="strong">{`طلب #${order.orderId}`}</Body>

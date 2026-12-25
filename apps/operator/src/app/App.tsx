@@ -37,6 +37,8 @@ export function App() {
   const storeReviewTarget=storeRouteId!==null?storeRouteId:undefined;
   const ledgerOrderId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('orderId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const ledgerStoreId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('storeId')??'',1,Number.MAX_SAFE_INTEGER):null;
+  const ledgerShoppingEvidenceId=firstSegment==='ledger'&&new URLSearchParams(location.search).get('view')==='shopping-evidence'
+   ?parseIntegerInput(new URLSearchParams(location.search).get('evidenceId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const captainTarget=firstSegment==='captains'?parseIntegerInput(new URLSearchParams(location.search).get('personId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const {pins,toggle}=useOperatorPins();
   const [campaignMatches,setCampaignMatches]=useState<OperatorMarketingCampaign[]>([]);
@@ -175,7 +177,7 @@ export function App() {
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} session={session} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
-          activeKey={active} sectionView={requestedView} sectionNavigationKey={location.key} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} sectionView={requestedView} sectionNavigationKey={location.key} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} ledgerStoreId={ledgerStoreId??undefined} ledgerShoppingEvidenceId={ledgerShoppingEvidenceId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

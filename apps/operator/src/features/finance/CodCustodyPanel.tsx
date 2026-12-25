@@ -8,6 +8,7 @@ import {
   type Session,
   type productClient,
 } from "@bthwani/api-client";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -18,6 +19,7 @@ type Props = {
 
 
 export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<CodCustodyRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -29,21 +31,19 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
     try {
       setRows(await client.operatorCodCustody(session));
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
         if (err.status === 403) {
-          onForbidden();
-          return;
+          setNotice({ type: "warning", text: "لا تتوفر صلاحية عرض عهدة الدفع عند الاستلام لهذا الحساب." });
         }
+        return;
       }
       setNotice({ type: "error", text: "تعذر تحميل سجل العهدة النقدية (COD)." });
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();
@@ -63,7 +63,13 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
       setRows((prev) => prev.map((r) => (r.orderId === updated.orderId ? updated : r)));
       setNotice({ type: "success", text: `تم تأكيد تسليم النقد للطلب #${orderId} (قيد #${updated.handoverEntryId}).` });
     } catch (err) {
-      if (err instanceof ServiceError && err.status === 409) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
+        if (err.status === 403) {
+          setNotice({ type: "warning", text: "لا تتوفر صلاحية تأكيد تسليم النقد لهذا الحساب." });
+        }
+      } else if (err instanceof ServiceError && err.status === 409) {
         requestIds.current.delete(orderId);
         setNotice({ type: "warning", text: `تعذر تأكيد التسليم بالحالة الحالية. جارٍ تحديث القائمة.` });
         await load();

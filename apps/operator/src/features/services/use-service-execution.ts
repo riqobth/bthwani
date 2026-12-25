@@ -16,12 +16,11 @@ type Props = {
   scope: string;
   captureNavigation: () => number;
   onCommitted: (r: ServiceRequest, navigation: number) => void;
-  onUnauthorized: () => void;
-  onForbidden: () => void;
+  handleScopedError: (err: unknown) => boolean;
 };
 
 export function useServiceExecution({
-  client, session, scope, captureNavigation, onCommitted, onUnauthorized, onForbidden,
+  client, session, scope, captureNavigation, onCommitted, handleScopedError,
 }: Props) {
   const [saved, setSaved] = useState<ExecutionCommand[]>([]);
   const [ready, setReady] = useState(false);
@@ -62,8 +61,11 @@ export function useServiceExecution({
     if (!same() || client.context(session) !== scope) throw new ServiceError(401);
   }
   function auth(e: unknown) {
-    if (e instanceof ServiceError && e.status === 401) { onUnauthorized(); return true; }
-    if (e instanceof ServiceError && e.status === 403) { onForbidden(); return true; }
+    if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+      handleScopedError(e);
+      if (e.status === 403) setError("لا تتوفر صلاحية تنفيذ هذا الطلب لهذا الحساب.");
+      return true;
+    }
     return false;
   }
   function begin(request: ServiceRequest, action: ExecutionAction) {

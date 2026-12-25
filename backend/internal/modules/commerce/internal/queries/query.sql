@@ -16,7 +16,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.deli
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
+       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -48,7 +49,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.deli
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
+       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
+       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -160,7 +162,8 @@ SELECT (jsonb_build_object(
  'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
 ) || jsonb_strip_nulls(jsonb_build_object(
  'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
- 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status,
+ 'paymentSplit',CASE WHEN sqlc.arg(include_mixed)::boolean THEN finance.order_tender_for_party(sqlc.arg(operator_subject)::uuid,m.id,NULL) END
 )))::jsonb AS document
 FROM commerce.operator_order_monitor m
 LEFT JOIN commerce.customer_orders p ON p.id=m.id
@@ -204,3 +207,25 @@ SELECT commerce.create_measured_pickup_order(sqlc.arg(subject)::uuid,sqlc.arg(ta
  sqlc.arg(requested_base)::integer,sqlc.arg(expected_revision)::bigint,sqlc.arg(expected_rate)::bigint,
  sqlc.arg(expected_currency)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint,
  sqlc.narg(central_pickup)::jsonb)::bigint AS result;
+
+-- name: CreateMixedOrder :one
+SELECT commerce.create_order_with_mixed_tender(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(item_ids)::bigint[],sqlc.arg(quantities)::integer[],
+ sqlc.narg(handover_method)::text,sqlc.narg(service_area_id)::bigint,sqlc.narg(delivery_address)::text,
+ sqlc.narg(recipient_name)::text,sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,
+ sqlc.narg(pickup_revision)::bigint,sqlc.narg(coupon_code)::text,sqlc.arg(risk_confirmed)::boolean,
+ sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,
+ sqlc.narg(saved_address_id)::bigint,sqlc.arg(wallet_minor)::bigint)::bigint AS order_id;
+
+-- name: StoreStockPriorities :one
+WITH performance AS MATERIALIZED (
+ SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+                                   sqlc.arg(window_days)::integer) AS data
+)
+SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
+ SELECT jsonb_agg(jsonb_build_object('id',i.id,'title',i.title,'unit',i.unit,
+                                    'stockQty',i.stock_qty,'available',i.available) ORDER BY i.id)
+ FROM catalog.owner_items i
+ WHERE i.provider_subject=sqlc.arg(subject)::uuid AND i.store_id=sqlc.arg(store_id)::bigint
+   AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
+),'[]'::jsonb))::jsonb AS result FROM performance p;

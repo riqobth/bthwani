@@ -9,7 +9,7 @@ type MerchantReadiness = components["schemas"]["MerchantStoreAgreementReadiness"
 export function parseCheckoutPaymentReadiness(value: unknown, storeId: number, currency: string): CheckoutReadiness {
   if (!record(value) || Array.isArray(value) || Object.keys(value).length !== 3 ||
       value.storeId !== storeId || value.currency !== currency || !validCurrencyCode(value.currency) ||
-      (value.state !== "wallet" && value.state !== "cash" && value.state !== "agreement_gap")) {
+      (value.state !== "wallet" && value.state !== "cash" && value.state !== "mixed" && value.state !== "agreement_gap")) {
     throw new ServiceError(503);
   }
   return { storeId, currency, state: value.state };

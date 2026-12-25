@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {AppState,useWindowDimensions} from 'react-native';
-import {formatMoney,type productClient,type Session,type StorePerformance as Performance,type StorePerformanceDays} from '@bthwani/api-client';
+import {formatMoney,type productClient,type Session,type StoreStockPriorities,type StorePerformanceDays} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
@@ -10,7 +10,7 @@ const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
 const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'} as const;
 
-type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null;receivedAt?:string};
+type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:StoreStockPriorities|null;receivedAt?:string};
 
 export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
@@ -30,8 +30,8 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
    cancel();
    const current=generation;
    setBusy(true);
-   let data:Performance|null;
-   try{data=await client.storePerformance(session,storeId,days)}catch{data=null}
+   let data:StoreStockPriorities|null;
+   try{data=await client.storeStockPriorities(session,storeId,days)}catch{data=null}
    if(!live||!active||current!==generation)return;
    setRead({client,session,storeId,days,revision,data,receivedAt:data?new Date().toISOString():undefined});
    setBusy(false);
@@ -45,7 +45,8 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
   return ()=>{live=false;cancel();subscription.remove()};
  },[client,session,storeId,days,revision]);
  const loaded=read?.client===client&&read.session===session&&read.storeId===storeId&&read.days===days&&read.revision===revision;
- const data=loaded?read.data:undefined;
+ const data=loaded?read.data?.performance??null:undefined;
+ const priorities=loaded?read.data?.priorities:undefined;
  const statusColumns=available<300?1:2;
  const statusRows=Array.from({length:Math.ceil(statuses.length/statusColumns)},(_,index)=>
   statuses.slice(index*statusColumns,(index+1)*statusColumns));
@@ -79,6 +80,17 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
    <Banner tone="warning" role="alert">تعذّرت قراءة أداء المتجر.</Banner>:data?<>
    {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
     {read?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة أداء المتجر · {formatDate(read.receivedAt)} · تُراجع تلقائيًا أثناء فتح الصفحة</Body>:null}
+    <Stack gap="sm" testID="merchant-stock-priorities">
+     <SectionTitle>أولويات مراجعة المخزون</SectionTitle>
+     <Body size="caption" color="muted">نراجع أعلى خمسة أصناف حسب عدد الطلبات المكتملة خلال الفترة. تظهر العروض المفعّلة ذات المخزون المنخفض أو النافد، مع استبعاد الأصناف المقيسة أو المتغيرة.</Body>
+     {!priorities?.length?<Body role="status" color="muted">لا توجد أولوية ضمن هذه الأصناف حسب القراءة الحالية.</Body>:
+      priorities.map(item=><Stack key={item.itemId} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+       <Body emphasis="strong">{item.title} · {item.unit}</Body>
+       <Body color="warning">{item.attention==='empty'?'المخزون نافد':'المخزون منخفض'} · المتاح {item.stockQty}</Body>
+       <Body size="caption" color="muted">ورد في {item.orderCount} طلب مكتمل خلال الفترة.</Body>
+       <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض مخزون {item.title}</Button>
+      </Stack>)}
+    </Stack>
     <Row flexWrap="wrap" gap="sm">
      <Stack testID="performance-total-orders" flex={1}>
       <MetricTile label="كل الطلبات" value={`إجمالي الطلبات ${totalOrders}`} tone="accent"/>

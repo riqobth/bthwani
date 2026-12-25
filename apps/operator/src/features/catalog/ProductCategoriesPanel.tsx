@@ -1,11 +1,13 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Form,Input,Modal,Select,Space,Switch,Table,Typography} from 'antd';
 import {ServiceError,type Session,type ProductCategory,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;target:SharedCatalogueVariant|null;
  onTarget:(row:SharedCatalogueVariant|null)=>void;onChanged:()=>Promise<void>;onUnauthorized:()=>void;onForbidden:()=>void};
 type Fields={nameAr:string;nameEn:string;aliases:string[];active:boolean};
 export function ProductCategoriesPanel({client,session,target,onTarget,onChanged,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [open,setOpen]=useState(false);
  const [categories,setCategories]=useState<ProductCategory[]>([]);
  const [editor,setEditor]=useState<ProductCategory|'new'|null>(null);
@@ -18,11 +20,15 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
  const generation=useRef(0),lock=useRef(false);
  const pending=useRef<(Fields&{requestId:string})|null>(null);
  const report=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setCategories([]);setEditor(null);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية إدارة فئات المنتجات لهذا الحساب.');
+   return;
+  }
   setError(e instanceof ServiceError&&e.status===409?'تغيرت البيانات أو أن الاسم مستخدم. حدّث القائمة وراجع القيم.':
    'تعذر تأكيد العملية. حدّث القائمة قبل المتابعة.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
  const load=useCallback(async()=>{
   const g=++generation.current;setBusy(true);setError('');
   try{

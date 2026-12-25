@@ -1,0 +1,44 @@
+[
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "VALUES(result,wallet_minor,ord.total_minor-wallet_minor,ord.currency);",
+    "replace": "VALUES(result,wallet_minor,ord.total_minor-wallet_minor+1,ord.currency);",
+    "why": "Cash remainder must equal the reviewed total less wallet."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "OR ord.total_minor<>expected_amount OR ord.currency<>expected_currency",
+    "replace": "OR ord.currency<>expected_currency",
+    "why": "A fenced hold must bind the reviewed total."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "(entry,customer_acc,-split.wallet_minor),(entry,escrow_acc,split.wallet_minor);",
+    "replace": "(entry,customer_acc,-ord.total_minor),(entry,escrow_acc,ord.total_minor);",
+    "why": "Hold only the wallet share."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "INSERT INTO finance.cod_reservations VALUES(target_order,revision,captain,funded,ord.currency,cash_due,'reserved');",
+    "replace": "INSERT INTO finance.cod_reservations VALUES(target_order,revision,captain,funded,ord.currency,ord.total_minor,'reserved');",
+    "why": "Reserve only the cash share."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "entry:=finance.next_entry('cod_collect:'||request_key::text,'cod_collect',target_order,ord.currency,cash_due);",
+    "replace": "entry:=finance.next_entry('cod_collect:'||request_key::text,'cod_collect',target_order,ord.currency,ord.total_minor);",
+    "why": "Cash collection journal is limited to the cash share."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "OR a.currency<>o.currency OR NOT finance.mixed_wallet_hold_evidence(o.id)",
+    "replace": "OR a.currency<>o.currency",
+    "why": "Payment readback requires the actual wallet posting evidence."
+  },
+  {
+    "file": "backend/database/migrations/00307_mixed_order_payment.sql",
+    "find": "coalesce(s.cash_minor,o.total_minor) AS total_minor",
+    "replace": "o.total_minor AS total_minor",
+    "why": "Captain custody must display only the cash share."
+  }
+]

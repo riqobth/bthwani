@@ -1,9 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Modal,Space,Table,Typography} from 'antd';
 import {normalizeGTIN,ServiceError,type OperatorLegacyCatalogueItem,type Session,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function LegacyCataloguePanel({client,session,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<OperatorLegacyCatalogueItem[]>([]);
  const [loading,setLoading]=useState(false);
  const [more,setMore]=useState(false);
@@ -15,10 +17,14 @@ export function LegacyCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [busy,setBusy]=useState(false);
  const generation=useRef(0);
  const report=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setRows([]);setCurrent(null);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية عرض أو ربط الهويات السابقة لهذا الحساب.');
+   return;
+  }
   setError(e instanceof ServiceError&&e.status===409?'تغير الصنف أو تعارض الباركود. حدّث القائمة وراجع الربط.':'تعذر تأكيد العملية. حدّث القائمة قبل إعادة المحاولة.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
  const load=useCallback(async(after=0)=>{
   const g=++generation.current;setLoading(true);setError('');
   try{const data=await client.operatorLegacyCatalogue(session,after);

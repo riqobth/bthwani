@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/shopping/groups/{{groupId}}/items/{{requestOne}}/confirm"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"commandId":"{{confirmKey}}","itemRevision":4,"proof":"{{proof}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("response evidence", () => {pm.expect(pm.response.json().revision).to.eql(5);});
+    language: text/javascript
+order: 10000

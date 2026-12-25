@@ -40,6 +40,7 @@ validReturnEvidenceVersion,
 import { parseMeasuredQuantity } from "../measured-quantity";
 import { isNonNilUuid,storeId } from "../validation/primitives";
 import { parseMerchantStoreAgreementReadiness } from "../validation/payment-readiness";
+import {parseShoppingFinanceEvidence} from '../validation/shopping-finance';
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
   return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
 }
@@ -51,6 +52,14 @@ function validWalletReview(body:SyntheticWalletChangeReview & {requestId:string}
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    operatorShoppingFinanceEvidence:(s:Session,before?:number)=>bounded(async signal=>{
+      if(before!==undefined&&!storeId(before))throw new ServiceError(400);
+      const r=await api.GET('/operator/finance/shopping-evidence',{
+        signal,headers:headers(s),params:{query:before===undefined?{}:{before}},
+      });
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseShoppingFinanceEvidence(r.data,before);
+    }),
     operatorLedgerEntryReconciliation:(s:Session,id:number)=>bounded(async signal=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/operator/ledger/entries/{id}/reconciliation',{

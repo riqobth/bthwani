@@ -29,8 +29,11 @@ export type PublishVehicleServicePolicyInput = Schemas['PublishVehicleServicePol
 
 const invalid = (): never => { throw new ServiceError(503); };
 const bad = (): never => { throw new ServiceError(400); };
-const services = new Set<VehicleServicePolicyService>(['store', 'ride', 'parcel']);
+const services = new Set<VehicleServicePolicyService>(['store', 'ride', 'parcel', 'shopping']);
 const docTypes = new Set<AssignmentDocumentType>(['driver_license', 'vehicle_registration', 'insurance']);
+const vehicleTypes = new Set(['bicycle', 'motorcycle', 'car', 'van']);
+const expiryRules = new Set(['ignore', 'inclusive', 'exclusive']);
+const rideClasses = new Set(['economy', 'comfort', 'motorcycle']);
 const decisions = new Set(['verified', 'rejected']);
 const dateRe = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
@@ -92,8 +95,23 @@ function parseHoldPage(value: unknown): RegisteredVehicleHoldPage {
 }
 function parsePolicy(value: unknown, expected: VehicleServicePolicyService): VehicleServicePolicy {
   if (!record(value) || value.service !== expected || !nonnegativeMinor(value.version) ||
-    (value.policy !== null && !record(value.policy)) ||
-    (value.publishedAt !== null && !isTimestamp(value.publishedAt))) return invalid();
+    (value.version === 0 ? value.policy !== null || value.publishedAt !== null :
+      !record(value.policy) || !isTimestamp(value.publishedAt))) return invalid();
+  if (value.policy !== null) {
+    const policy = value.policy;
+    if (!record(policy) || !Array.isArray(policy.vehicleTypes) || policy.vehicleTypes.length > 4 ||
+      !policy.vehicleTypes.every(v => typeof v === 'string' && vehicleTypes.has(v)) ||
+      !Array.isArray(policy.documents) || policy.documents.length > 3 ||
+      !policy.documents.every(d => record(d) && typeof d.type === 'string' &&
+        docTypes.has(d.type as AssignmentDocumentType) && typeof d.expiry === 'string' && expiryRules.has(d.expiry)) ||
+      typeof policy.timeZone !== 'string' || !policy.timeZone.length || policy.timeZone.length > 80) return invalid();
+    if (policy.rideClasses !== undefined) {
+      if (expected !== 'ride' || !record(policy.rideClasses) ||
+        !Object.entries(policy.rideClasses).every(([key, types]) => rideClasses.has(key) &&
+          Array.isArray(types) && types.length <= 4 &&
+          types.every(v => typeof v === 'string' && vehicleTypes.has(v)))) return invalid();
+    }
+  }
   return value as VehicleServicePolicy;
 }
 

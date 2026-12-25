@@ -1,4 +1,5 @@
 import {InspectedWalletRefundPanel} from './InspectedWalletRefundPanel';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Modal,Popconfirm,Space,Table,Tag,Typography} from 'antd';
 import {formatMoney,ServiceError,type ReturnPaymentEvidence,type ReturnPaymentEvidencePage,type Session,type productClient} from '@bthwani/api-client';
@@ -20,6 +21,7 @@ const inspectedLabels:Record<ReturnPaymentEvidence['condition'],string>={
 export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForbidden}:{
  client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
 }){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [page,setPage]=useState<ReturnPaymentEvidencePage>();
  const [lastCursor,setLastCursor]=useState<Cursor>();
  const [loading,setLoading]=useState(false);
@@ -37,11 +39,14 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
    if(sequence.current===request){setPage(result);return result;}
   }catch(e){
    if(sequence.current!==request)return;
-   if(e instanceof ServiceError&&e.status===401)onUnauthorized();
-   else if(e instanceof ServiceError&&e.status===403)onForbidden();
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    setPage(undefined);setRefundRow(undefined);
+    handleScopedError(e);
+    if(e.status===403)setError('لا تتوفر صلاحية قراءة أدلة الدفع للمرتجعات لهذا الحساب.');
+   }
    else setError('تعذّر قراءة أدلة الدفع للمرتجعات. أعد القراءة أو ارجع إلى أحدث الفحوص.');
   }finally{if(sequence.current===request)setLoading(false)}
- },[client,session,onUnauthorized,onForbidden]);
+ },[client,session,handleScopedError]);
 
  useEffect(()=>{
   void load();
@@ -61,8 +66,12 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
    setFeedback('تم توثيق مراجعة هذه النسخة من الأدلة.');
   }catch(e){
    if(active!==sequence.current)return;
-   if(e instanceof ServiceError&&e.status===401){setPage(undefined);onUnauthorized();return;}
-   if(e instanceof ServiceError&&e.status===403){setPage(undefined);onForbidden();return;}
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    setPage(undefined);setRefundRow(undefined);
+    handleScopedError(e);
+    if(e.status===403)setError('لا تتوفر صلاحية توثيق مراجعة أدلة الدفع لهذا الحساب.');
+    return;
+   }
    const current=await load(lastCursor);
    const recovered=current?.items.find(item=>item.orderId===row.orderId&&item.itemId===row.itemId)?.attestation;
    if(recovered?.version===version&&recovered.state==='recorded')setFeedback('تم التحقق من توثيق المراجعة دون تكرار الإجراء.');

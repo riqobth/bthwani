@@ -58,17 +58,22 @@ func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, in
 	}, rev, true
 }
 
-func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
+// StockAttention reports the catalogue's existing stock review condition.
+func StockAttention(available bool, stockQty int32) *httpapi.CatalogItemStockAttention {
 	var attention *httpapi.CatalogItemStockAttention
 	if available && stockQty <= 3 {
-		value := httpapi.Low
+		value := httpapi.CatalogItemStockAttentionLow
 		if stockQty == 0 {
-			value = httpapi.Empty
+			value = httpapi.CatalogItemStockAttentionEmpty
 		}
 		attention = &value
 	}
+	return attention
+}
+
+func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
 	return httpapi.CatalogItem{
-		StockAttention: attention,
+		StockAttention: StockAttention(available, stockQty),
 		Id:             id,
 		StoreId:        storeID,
 		Title:          title,

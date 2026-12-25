@@ -11,6 +11,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { vehicleTypeLabels } from "./vehicleLabels";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 
 const docTypeLabels: Record<CaptainVehicleDocumentType, string> = {
   driver_license: "رخصة القيادة",
@@ -36,6 +37,7 @@ type Props = {
 };
 
 export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorVehicleDocumentContext[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,21 +52,17 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
       setRows(await client.operatorVehicleDocumentContexts(session));
       setError(message);
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setRows([]);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض وثائق تأهيل المركبات لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل وثائق تأهيل المركبات.");
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();

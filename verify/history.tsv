@@ -302,3 +302,97 @@ ts	id	event	commit	hash	note	result
 2026-12-24T23:37:35Z	measured-order-quantity	run	018d186c	eeac70e1fb071a67	exit 0, 6.9 s	holds
 2026-12-24T23:37:42Z	measured-order-quantity	sync	018d186c	eeac70e1fb071a67	Separated commercial terms from stock revisions and pinned reviewed pickup destinations.	holds
 2026-12-24T23:39:23Z	measured-order-quantity	mutate	018d186c	eeac70e1fb071a67	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/measured-order-quantity.txt	killed 8 of 8
+2026-12-25T02:04:06Z	shopping-json-contract	add	1ec2a2d2	0bb951aa7c31395d	Shopping request responses expose the documented customer field names	unchecked
+2026-12-25T02:04:06Z	developer-json-contract	add	1ec2a2d2	810ee7120b9f37f5	Developer list responses expose only the documented credential and diagnostic fields	unchecked
+2026-12-25T02:04:12Z	shopping-json-contract	run	1ec2a2d2	0bb951aa7c31395d	exit 0, 0.4 s	holds
+2026-12-25T02:04:12Z	developer-json-contract	run	1ec2a2d2	810ee7120b9f37f5	exit 0, 0.5 s	holds
+2026-12-25T02:04:17Z	shopping-json-contract	mutate	1ec2a2d2	0bb951aa7c31395d	killed 0, survived 2, invalid 0. 2 planted of 22 possible, seed 1. Report in verify/mutation/shopping-json-contract.txt	killed 0 of 2
+2026-12-25T02:04:21Z	developer-json-contract	mutate	1ec2a2d2	810ee7120b9f37f5	killed 1, survived 1, invalid 0. 2 planted of 44 possible, seed 1. Report in verify/mutation/developer-json-contract.txt	killed 1 of 2
+2026-12-25T02:05:56Z	shopping-json-contract	mutate	1ec2a2d2	0bb951aa7c31395d	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-json-contract.txt	killed 1 of 1
+2026-12-25T02:06:00Z	developer-json-contract	mutate	1ec2a2d2	810ee7120b9f37f5	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/developer-json-contract.txt	killed 1 of 1
+2026-12-25T02:09:51Z	merchant-dispatch-recovery	add	d184c6fa	8448f70480692966	A dispatch can be confirmed by replay only for the next offered revision and the owning server must verify the original intent	unchecked
+2026-12-25T02:10:16Z	merchant-dispatch-recovery	amend	d184c6fa	8448f70480692966	was {"property":"A dispatch can be confirmed by replay only for the next offered revision and the owning server must verify the original intent","covers":"apps/merchant/src/features/orders/dispatch-recovery.ts","command":"pnpm run check:live","level":"bounded"} evidence: Use the focused native Node test for the dispatch decision	unchecked
+2026-12-25T02:10:16Z	merchant-dispatch-recovery	run	d184c6fa	8448f70480692966	exit 0, 0.2 s	holds
+2026-12-25T02:10:18Z	merchant-dispatch-recovery	mutate	d184c6fa	8448f70480692966	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/merchant-dispatch-recovery.txt	killed 1 of 1
+2026-12-25T03:05:26Z	shopping-quote-readback	add	57039819	d72356b5f3e6fce7	Shopping readback rejects unsafe quote totals and writes reject mismatched receipts	unchecked
+2026-12-25T03:05:29Z	shopping-json-contract	run	57039819	748c738b869c77f3	exit 0, 0.4 s	holds
+2026-12-25T03:05:30Z	shopping-json-contract	sync	57039819	748c738b869c77f3	Reviewed scoped shopping projection and its JSON contract test after adding itemized quotes.	holds
+2026-12-25T03:05:30Z	shopping-quote-readback	run	57039819	d72356b5f3e6fce7	exit 0, 1.3 s	holds
+2026-12-25T03:05:48Z	shopping-quote-readback	mutate	57039819	d72356b5f3e6fce7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-quote-readback.txt	killed 1 of 1
+2026-12-25T03:31:06Z	shopping-purchase-evidence	add	a9269b5c	d376eede20e75eaf	An unknown purchase requires diagnostic evidence and cannot carry a confirmed purchase reference	unchecked
+2026-12-25T03:31:08Z	shopping-purchase-evidence	run	a9269b5c	d376eede20e75eaf	exit 0, 0.5 s	holds
+2026-12-25T03:31:39Z	shopping-json-contract	run	a9269b5c	c48bd5b870ebf921	exit 0, 0.4 s	holds
+2026-12-25T03:31:39Z	shopping-json-contract	sync	a9269b5c	c48bd5b870ebf921	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds
+2026-12-25T03:31:40Z	shopping-quote-readback	run	a9269b5c	0593cc9fc54aee88	exit 0, 1.2 s	holds
+2026-12-25T03:31:41Z	shopping-quote-readback	sync	a9269b5c	0593cc9fc54aee88	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds
+2026-12-25T10:12:56Z	shopping-destination-validation	add	627dce5a	bbce282af75bb82c	Shopping destinations require an owned saved address revision or a complete bounded manual address with paired coordinates.	unchecked
+2026-12-25T10:12:56Z	shopping-destination-validation	run	627dce5a	bbce282af75bb82c	exit 0, 0.6 s	holds
+2026-12-25T10:12:57Z	shopping-json-contract	run	627dce5a	c7d948e9e2155420	exit 0, 0.5 s	holds
+2026-12-25T10:12:58Z	shopping-json-contract	sync	627dce5a	c7d948e9e2155420	Reviewed destination projection changes and reran the customer JSON contract test.	holds
+2026-12-25T10:12:58Z	shopping-quote-readback	run	627dce5a	cfb9cb141eab1130	exit 0, 1.4 s	holds
+2026-12-25T10:12:59Z	shopping-quote-readback	sync	627dce5a	cfb9cb141eab1130	Reviewed role scoped destination parsing and reran quote readback checks.	holds
+2026-12-25T10:13:19Z	shopping-destination-validation	run	627dce5a	bbce282af75bb82c	exit 0, 0.5 s	holds
+2026-12-25T10:13:19Z	shopping-destination-validation	sync	627dce5a	bbce282af75bb82c	Verified strict saved and manual destination input, including paired coordinate bounds.	holds
+2026-12-25T10:15:04Z	shopping-json-contract	run	627dce5a	5326421e9d263abe	exit 0, 0.6 s	holds
+2026-12-25T10:15:05Z	shopping-json-contract	sync	627dce5a	5326421e9d263abe	Reviewed the normalized URL adapter and removed the unused duplicate lifecycle; customer JSON contract still passes.	holds
+2026-12-25T10:37:05Z	shopping-hub-receipt-input	add	f2ffd763	ceccca84aa58a7b7	Hub receipt requires a bounded condition and a safe revision without extra or duplicate fields.	unchecked
+2026-12-25T10:37:05Z	shopping-hub-receipt-input	run	f2ffd763	ceccca84aa58a7b7	exit 0, 0.6 s	holds
+2026-12-25T10:37:06Z	shopping-json-contract	run	f2ffd763	8d237025935de66f	exit 0, 0.7 s	holds
+2026-12-25T10:37:07Z	shopping-json-contract	sync	f2ffd763	8d237025935de66f	Read HubRequest additions; existing customer projection field names remain unchanged.	holds
+2026-12-25T10:37:07Z	shopping-quote-readback	run	f2ffd763	b246cd3a21a8e889	exit 0, 1.7 s	holds
+2026-12-25T10:37:09Z	shopping-quote-readback	sync	f2ffd763	b246cd3a21a8e889	Read hub projection and strict receipt input validation alongside existing quote readback.	holds
+2026-12-25T10:37:27Z	shopping-hub-receipt-input	run	f2ffd763	ceccca84aa58a7b7	exit 0, 0.5 s	holds
+2026-12-25T10:37:27Z	shopping-hub-receipt-input	sync	f2ffd763	ceccca84aa58a7b7	Read strict JSON, revision and condition validation; the seeded empty condition failed the Go test.	holds
+2026-12-25T11:06:13Z	shopping-vehicle-policy-client	add	6aafdbda	f7de66d2733ce101	Shopping vehicle policy is an independent service and readback must match the requested service	unchecked
+2026-12-25T11:06:13Z	shopping-vehicle-policy-client	run	6aafdbda	f7de66d2733ce101	exit 0, 0.3 s	holds
+2026-12-25T11:06:18Z	shopping-vehicle-policy-client	mutate	6aafdbda	f7de66d2733ce101	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-vehicle-policy-client.txt	killed 1 of 1
+2026-12-25T11:10:34Z	shopping-vehicle-policy-client	run	6aafdbda	0da27a1c42578438	exit 0, 0.5 s	holds
+2026-12-25T11:10:51Z	shopping-vehicle-policy-client	sync	6aafdbda	0da27a1c42578438	Reviewed complete policy readback validation and malformed response tests. The seeded missing shopping service still fails the focused test.	holds
+2026-12-25T12:16:53Z	shopping-group-projection	add	2fb46ee5	67c2ec67ecf6ffd5	Shopping group projections reject private fields, invalid identities and duplicate or unordered request membership	unchecked
+2026-12-25T12:16:53Z	shopping-group-projection	run	2fb46ee5	67c2ec67ecf6ffd5	exit 1, 0.3 s	broken
+2026-12-25T12:17:05Z	shopping-group-projection	run	2fb46ee5	67c2ec67ecf6ffd5	exit 0, 0.3 s	holds
+2026-12-25T12:17:37Z	shopping-group-projection	run	2fb46ee5	67c2ec67ecf6ffd5	exit 0, 0.3 s	holds
+2026-12-25T12:17:42Z	shopping-group-projection	run	2fb46ee5	67c2ec67ecf6ffd5	exit 0, 0.4 s	holds
+2026-12-25T12:40:55Z	shopping-finance-wire	add	2fb46ee5	1b260c8735204558	Shopping finance evidence rejects missing or private fields, inconsistent outcomes and unsafe amounts	unchecked
+2026-12-25T12:40:56Z	shopping-custody-finance	add	2fb46ee5	719f2c3a657de2eb	Verified shopping custody and finance evidence survive retries and regrouping without exposing private proofs or fabricating settlement	unchecked
+2026-12-25T12:41:10Z	shopping-finance-wire	amend	2fb46ee5	927b7d29307ed0ff	was {"property":"Shopping finance evidence rejects missing or private fields, inconsistent outcomes and unsafe amounts","covers":"packages/api-client/src/validation/shopping-finance.ts,backend/internal/modules/finance/shopping_evidence.go","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/shopping.test.cjs","level":"bounded"} evidence: The client and HTTP adapter have distinct checks; track the client here.	unchecked
+2026-12-25T12:41:10Z	shopping-finance-http	add	2fb46ee5	c78c1a734e64faf4	The finance HTTP adapter requires every evidence field and rejects missing amounts, duplicate events and unsafe totals	unchecked
+2026-12-25T12:41:15Z	shopping-custody-finance	run	2fb46ee5	719f2c3a657de2eb	exit 0, 6.6 s	holds
+2026-12-25T12:41:44Z	shopping-finance-wire	run	2fb46ee5	927b7d29307ed0ff	exit 0, 1.3 s	holds
+2026-12-25T12:42:57Z	shopping-custody-finance	run	2fb46ee5	719f2c3a657de2eb	exit 0, 7.6 s	holds
+2026-12-25T12:44:53Z	shopping-finance-wire	run	2fb46ee5	927b7d29307ed0ff	exit 0, 0.7 s	holds
+2026-12-25T12:45:00Z	shopping-finance-http	run	2fb46ee5	c78c1a734e64faf4	exit 0, 1.3 s	holds
+2026-12-25T12:45:17Z	shopping-custody-finance	run	2fb46ee5	32e36820031a5b18	exit 0, 6.3 s	holds
+2026-12-25T12:45:53Z	shopping-custody-finance	sync	2fb46ee5	32e36820031a5b18	Reviewed legacy queue visibility and retained event based custody evidence; isolated PostgreSQL fixture passed.	holds
+2026-12-25T12:47:32Z	shopping-command-storage	add	2fb46ee5	de6d00bbbe22f74f	Shopping command identities replay within the same account and purpose without sharing storage across accounts	unchecked
+2026-12-25T12:47:46Z	shopping-command-storage	run	2fb46ee5	de6d00bbbe22f74f	exit 0, 0.5 s	holds
+2026-12-25T12:56:02Z	shopping-attention	add	293883fe	b2450aacbad211f8	Shopping attention shows only delivered evidence requiring policy and bounds the current page without treating returns as payable	unchecked
+2026-12-25T12:56:12Z	shopping-attention	run	293883fe	b2450aacbad211f8	exit 0, 0.2 s	holds
+2026-12-25T12:56:16Z	shopping-attention	run	293883fe	b2450aacbad211f8	exit 0, 0.2 s	holds
+2026-12-25T13:45:45Z	measured-purchase-readback	add	a4a98244	7d8aa0f939df8e4c	Measured purchase commands and readback bind the exact stock, supplier, order, quantity and location.	unchecked
+2026-12-25T13:46:05Z	measured-purchase-readback	run	a4a98244	7d8aa0f939df8e4c	exit 0, 0.2 s	holds
+2026-12-25T13:46:35Z	measured-purchase-readback	run	a4a98244	7d8aa0f939df8e4c	exit 0, 0.2 s	holds
+2026-12-25T13:48:38Z	measured-purchase-readback	run	a4a98244	6f386ecd022edf78	exit 0, 2.3 s	holds
+2026-12-25T13:48:59Z	measured-purchase-readback	sync	a4a98244	6f386ecd022edf78	Read formatting and template literal changes; command identity and location checks are unchanged. Focused check passed and isolated stock identity removal was detected.	holds
+2026-12-25T16:16:28Z	fulfillment-actor-lock-order	add	8ec928ec	8a9b9cf2585df618	Fulfillment event writers and checkout replay preserve actor and payment evidence without deadlocking in either tested lock order.	unchecked
+2026-12-25T16:18:22Z	fulfillment-actor-lock-order	amend	8ec928ec	8a9b9cf2585df618	was {"property":"Fulfillment event writers and checkout replay preserve actor and payment evidence without deadlocking in either tested lock order.","covers":"backend/database/migrations/00306_fulfillment_actor_lock_order.sql","command":"PATH=/home/bthwani-dev/.local/share/bthwani/toolchain/go1.27.5/bin:$PATH python3 -B tools/locked-migrate/verify-fulfillment-actor-lock-order.py","level":"bounded"} evidence: Use the host Go toolchain on PATH so the same integration check runs across development hosts.	unchecked
+2026-12-25T16:18:29Z	fulfillment-actor-lock-order	run	8ec928ec	8a9b9cf2585df618	exit 0, 24.5 s	holds
+2026-12-25T16:22:26Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 3 of 4
+2026-12-25T16:24:01Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 3 of 4
+2026-12-25T16:25:42Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 4 of 4
+2026-12-25T16:25:47Z	fulfillment-actor-lock-order	run	8ec928ec	8a9b9cf2585df618	exit 0, 24.4 s	holds
+2026-12-25T17:05:02Z	mixed-order-payment	add	c5a8c588	da01761528dcb2e4	Mixed orders hold the reviewed wallet share, collect only the cash remainder, and settle both sources once with scoped evidence.	unchecked
+2026-12-25T17:05:02Z	mixed-order-payment	run	c5a8c588	da01761528dcb2e4	exit 0, 6.9 s	holds
+2026-12-25T17:05:48Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 5 of 6
+2026-12-25T17:06:54Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 6 of 6
+2026-12-25T17:22:17Z	mixed-order-payment	mutate	c5a8c588	c0146bb986e4e4ab	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/mixed-order-payment.txt	killed 7 of 7
+2026-12-25T17:51:27Z	merchant-stock-priorities	add	02a09697	860d895240eeecd7	Stock priorities use matching current Store offers, exclude measured and changed offers, and sort empty and low stock deterministically.	unchecked
+2026-12-25T17:51:31Z	merchant-stock-priorities	run	02a09697	860d895240eeecd7	exit 0, 0.9 s	holds
+2026-12-25T17:51:53Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 5 of 6
+2026-12-25T17:53:15Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 6 of 6
+2026-12-25T17:53:15Z	merchant-stock-priorities	sync	02a09697	860d895240eeecd7	Reviewed current Store and window guards, discrete offer matching, catalogue stock attention, and deterministic ordering. Six targeted Go mutations were detected.	holds
+2026-12-25T18:14:11Z	marketplace-basket-review	add	5c5c2593	f0a03db690ca69b8	Marketplace review preserves source scope and reports a full merchandise total only for complete compatible public offers.	unchecked
+2026-12-25T18:14:11Z	marketplace-basket-review	run	5c5c2593	f0a03db690ca69b8	exit 0, 0.8 s	holds
+2026-12-25T18:14:24Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 5 of 6
+2026-12-25T18:15:31Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 6 of 6
+2026-12-25T18:15:32Z	marketplace-basket-review	sync	5c5c2593	f0a03db690ca69b8	Reviewed public Store scope, exact compatible totals and missing identity handling. Six targeted mutations were caught after adding a missing-evidence case.	holds

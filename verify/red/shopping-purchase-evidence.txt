@@ -1,0 +1,12 @@
+FAIL shopping-purchase-evidence. A manually seeded copy accepted an unknown outcome without required evidence.
+Command: go -C backend test ./internal/modules/shopping -run TestPurchaseHandlersRequireBoundEvidence -count=1
+Seed: remove the diagnostic and reference guard in purchase_http.go
+--- FAIL: TestPurchaseHandlersRequireBoundEvidence (0.00s)
+    purchase_http_test.go:55: status 200, body {"id":7,"state":"purchase_unknown","revision":5}
+        , want 400
+    purchase_http_test.go:55: status 200, body {"id":7,"state":"accepted","revision":5}
+        , want 400
+    purchase_http_test.go:59: unexpected writer calls: &{stubWriter:{id:0 nextRev:5 err:<nil>} calls:3 command:[192 0 0 0 0 0 64 0 128 0 0 0 0 0 0 17] outcome:unknown ref:<nil> diagnostic:0x16f77a0d2b80}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/shopping	0.014s
+FAIL

@@ -747,6 +747,22 @@ func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntry
 	return items, nil
 }
 
+const listOperatorShoppingEvidence = `-- name: ListOperatorShoppingEvidence :one
+SELECT finance.list_operator_shopping_evidence($1::uuid,$2::bigint)::jsonb AS evidence
+`
+
+type ListOperatorShoppingEvidenceParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListOperatorShoppingEvidence(ctx context.Context, arg ListOperatorShoppingEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorShoppingEvidence, arg.Subject, arg.BeforeID)
+	var evidence []byte
+	err := row.Scan(&evidence)
+	return evidence, err
+}
+
 const listOperatorStoreCommissionPolicies = `-- name: ListOperatorStoreCommissionPolicies :one
 SELECT finance.list_operator_store_commission_policies($1::uuid)::jsonb AS policies
 `

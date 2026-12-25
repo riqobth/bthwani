@@ -1,0 +1,34 @@
+# command: sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/shopping.test.cjs
+# Seeded defect: removed the group projection field allowlist from isolated compiled JavaScript
+# Exit: 1
+FAIL shopping-group-projection. Seeded removal of the group field allowlist was detected (exit 1).
+✔ shopping quote readback validates amounts, ownership route and cursor (74.051295ms)
+✔ shopping writes reject mismatched receipts and preserve conflicts (3.366868ms)
+✔ purchase intent and reconciliation require matching scoped evidence (4.184594ms)
+✔ shopping destinations keep private details out of the operator projection (2.754605ms)
+✔ hub receipt validates scoped readback and replays the original revision (3.175234ms)
+✔ historical custody stays readable without inventing a quote (1.936852ms)
+✖ shopping groups reject private fields and inconsistent item membership (2.2889ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 221.676185
+
+✖ failing tests:
+
+test at packages/api-client/src/shopping.test.cjs:100:1
+✖ shopping groups reject private fields and inconsistent item membership (2.2889ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at async TestContext.<anonymous> (<repo>/packages/api-client/src/shopping.test.cjs:111:4)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'rejects',
+    diff: 'simple'
+  }

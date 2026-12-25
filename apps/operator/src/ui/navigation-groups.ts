@@ -12,6 +12,7 @@ export const navigationGroups=[
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
   ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],
   ['service-requests','طلبات الخدمات','catalog'],
+  ['global-shopping','التسوق العالمي المساعد','catalog'],
  ]},
  {key:'finance',label:'المالية',items:[
   ['wallets','مطابقة شحن المحافظ','wallets'],['payouts','سحب المستحقات','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],
@@ -22,7 +23,7 @@ export const navigationGroups=[
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
  {key:'platform',label:'إدارة المنصة',items:[
-  ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],
+  ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 

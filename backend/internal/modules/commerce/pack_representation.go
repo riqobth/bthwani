@@ -54,6 +54,30 @@ func withoutPackOrder(order httpapi.Order) httpapi.Order {
 }
 func writePackOrderJSON(w http.ResponseWriter, value any, requests ...*http.Request) {
 	w.Header().Add("Vary", "X-BTHWANI-Pack-Measurement")
+	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
+	if len(requests) == 0 || !mixedTenderRequested(requests[0]) {
+		withoutSplit := func(o httpapi.Order) httpapi.Order { o.PaymentSplit = nil; return o }
+		switch v := value.(type) {
+		case httpapi.Order:
+			value = withoutSplit(v)
+		case []httpapi.Order:
+			rows := make([]httpapi.Order, len(v))
+			for i := range v {
+				rows[i] = withoutSplit(v[i])
+			}
+			value = rows
+		case httpapi.OrderPage:
+			rows := make([]httpapi.Order, len(v.Items))
+			for i := range v.Items {
+				rows[i] = withoutSplit(v.Items[i])
+			}
+			v.Items = rows
+			value = v
+		case httpapi.CheckoutReceipt:
+			v.Order = withoutSplit(v.Order)
+			value = v
+		}
+	}
 	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
 	w.Header().Add("Vary", "X-BTHWANI-Measured-Quantity")
 	if len(requests) == 0 || !measuredQuantityRequested(requests[0]) {

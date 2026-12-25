@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {MessageValidation} from './MessageValidation';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportNotePage} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Command={requestId:string;body:string};
 export function InternalNotes({client,session,id,open,pending,onUnauthorized,onForbidden}:{
@@ -17,10 +18,15 @@ export function InternalNotes({client,session,id,open,pending,onUnauthorized,onF
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const writing=useRef(false),sequence=useRef(0);
  function auth(e:unknown){
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return true}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return true}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setPage(undefined);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية الملاحظات الداخلية لهذا الحساب.');
+   return true;
+  }
   return false;
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh read.

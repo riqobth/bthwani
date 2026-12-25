@@ -7,6 +7,7 @@ OrderPageFilter,
 StoreOrderActivity,
 StorePerformance,
 StorePerformanceDays,
+StoreStockPriorities,
 OrderTransitionInput,
 ReturnInspectionInput,
 Session,
@@ -22,6 +23,7 @@ parseOrders,
 parseOperatorPlatformAnalytics,
 parseReturnInspection,
 parseStorePerformance,
+parseStoreStockPriorities,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
@@ -73,6 +75,15 @@ export function ordersOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseStorePerformance(r.data, id, days);
+      }),
+    storeStockPriorities: (s: Session, id: number, days: StorePerformanceDays) =>
+      bounded(async (signal): Promise<StoreStockPriorities> => {
+        if (!storeId(id) || !validStorePerformanceDays(days)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/stock-priorities", {
+          signal, headers: headers(s), params: { path: { id }, query: { days } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreStockPriorities(r.data, id, days);
       }),
     operatorPlatformAnalytics: (s: Session, days: StorePerformanceDays) =>
       bounded(async (signal) => {

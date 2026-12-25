@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/shopping/groups"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{changedBody}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 4000

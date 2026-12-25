@@ -12,6 +12,7 @@ import { OperatorIcon } from '../../ui/OperatorIcon';
 import {parseIntegerInput} from '@bthwani/api-client';
 import { matchesOperatorSearch } from '../../ui/navigation-search';
 import {StoreAppearanceEditor} from './StoreAppearanceEditor';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -40,6 +41,7 @@ export function StoreReviewQueue({
   onUnauthorized,
   onForbidden,
 }: StoreReviewQueueProps) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -71,15 +73,12 @@ export function StoreReviewQueue({
       });
       return true;
     } catch (err) {
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleScopedError(err);
+        if (err.status === 403) setNotice({ type: 'error', text: 'لا تتوفر صلاحية مراجعة طلبات المتاجر لهذا الحساب.' });
+        return false;
+      }
       if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return false;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return false;
-        }
         if (err.status === 409) {
           await onReload();
           setNotice({ type: 'error', text: 'تغيّرت حالة المتجر. تم تحديث القائمة.' });

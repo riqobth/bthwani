@@ -116,11 +116,23 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
 	pins := r.Header.Values("X-BTHWANI-Delivery-Pin")
 	includePin := len(pins) == 1 && pins[0] == "v1"
+	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
+	tenders := r.Header.Values("X-BTHWANI-Mixed-Tender")
+	includeTender := len(tenders) == 1 && tenders[0] == "v1"
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
 	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
 		task := buildCaptainTask(row, includeSource, includePickup)
+		if includeTender && len(row.CashDue) > 0 && string(row.CashDue) != "null" {
+			var due httpapi.OrderCashDue
+			if json.Unmarshal(row.CashDue, &due) != nil || !httpapi.ValidSafeID(due.AmountMinor) ||
+				!httpapi.ValidCurrencyCodeSyntax(due.Currency) {
+				httpapi.WriteError(w, 503)
+				return
+			}
+			task.CashDue = &due
+		}
 		var snapshotErr error
 		task.AssignedVehicle, snapshotErr = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
 		if snapshotErr != nil || (task.AssignedVehicle != nil && row.Stage == "offered") || !applyCaptainTaskBinding(row, &task) {

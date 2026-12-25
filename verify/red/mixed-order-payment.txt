@@ -1,0 +1,14 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-mixed-order-payment.py --fixture-only
+# defect: backend/database/migrations/00307_mixed_order_payment.sql:126 edit: Cash remainder must equal the reviewed total less wallet.
+# exit: 1
+# digest: 10a250d7243287fd
+FAIL  mixed-order-payment. a planted defect made the check fail at backend/database/migrations/00307_mixed_order_payment.sql:126: edit: Cash remainder must equal the reviewed total less wallet. (exit 1)
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-mixed-order-payment.py", line 111, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-mixed-order-payment.py", line 96, in main
+    raise RuntimeError("Mixed payment fixture failed\n" + result.stderr[-3000:])
+RuntimeError: Mixed payment fixture failed
+ERROR:  assertion failed
+CONTEXT:  PL/pgSQL function inline_code_block line 44 at ASSERT

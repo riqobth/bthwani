@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Button,Input,Space,Tag,Typography} from "antd";
 import {ServiceError,validOrderMessageBody,parcelQuoteTimeLabel,type productClient,type ServiceRequest,type Session} from "@bthwani/api-client";
+import {useOperatorScopedAccess} from "../session/useOperatorScopedAccess";
 
 type Client=ReturnType<typeof productClient>;
 type Page=Awaited<ReturnType<Client["listOperatorServiceCorrespondence"]>>;
@@ -43,14 +44,19 @@ function Correspondence({client,session,scope,id,status,onUnauthorized,onForbidd
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const [foreground,setForeground]=useState(true);
+ const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
  const live=useRef(true),writing=useRef(false),generation=useRef(0);
  async function verify(){
   await client.me(session);
   if(client.context(session)!==scope)throw new ServiceError(401);
  }
  function auth(e:unknown){
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return true}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return true}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setPage(undefined);
+   handleScopedError(e);
+   if(e.status===403)setError("لا تتوفر صلاحية مراسلة هذا الطلب لهذا الحساب.");
+   return true;
+  }
   return false;
  }
  useEffect(()=>{

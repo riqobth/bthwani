@@ -29,7 +29,7 @@ type Recovery = {checkpoint: ServiceCheckpoint} & Readback;
 export function useServiceWriteRecovery(
   scope: string, kind: ServiceCheckpoint["kind"], active: boolean,
   inspect: (c: ServiceCheckpoint) => Promise<Readback>,
-  onUnauthorized: () => void, onForbidden: () => void,
+  handleScopedError: (err: unknown) => boolean,
 ) {
   const [items, setItems] = useState<Recovery[]>([]);
   const [ready, setReady] = useState(false);
@@ -56,11 +56,12 @@ export function useServiceWriteRecovery(
     } catch (e: unknown) {
       if (n !== generation.current) return;
       setItems([]);
-      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-      else if (e instanceof ServiceError && e.status === 403) onForbidden();
-      else setError("تعذّر التحقق من الطلبات المحفوظة. أعد المحاولة قبل إصدار طلب جديد.");
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+        if (e.status === 403) setError("لا تتوفر صلاحية التحقق من الطلبات المحفوظة لهذا الحساب.");
+      } else setError("تعذّر التحقق من الطلبات المحفوظة. أعد المحاولة قبل إصدار طلب جديد.");
     }
-  }, [scope, kind, active, inspect, onUnauthorized, onForbidden]);
+  }, [scope, kind, active, inspect, handleScopedError]);
   useEffect(() => {
     void check();
     const prefix = checkpointPrefix(scope, kind);

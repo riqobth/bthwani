@@ -16,11 +16,11 @@ async function run(){
   await coverage.start(page,'merchant',origin);
   await page.goto(origin);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),401);
-  const expectedPath=storeId?`/stores/${storeId}/performance`:null;
+  const expectedPath=storeId?`/stores/${storeId}/stock-priorities`:null;
   const performanceResponse=(days)=>r=>{
    if(r.request().method()!=='GET')return false;
    const u=new URL(r.url());
-   return (expectedPath?u.pathname===expectedPath:/^\/stores\/\d+\/performance$/.test(u.pathname))&&u.searchParams.get('days')===String(days);
+   return (expectedPath?u.pathname===expectedPath:/^\/stores\/\d+\/stock-priorities$/.test(u.pathname))&&u.searchParams.get('days')===String(days);
   };
   const first=page.waitForResponse(performanceResponse(7));
   await page.getByLabel('البريد الإلكتروني').fill(email);
@@ -52,9 +52,9 @@ async function run(){
   }
   const response=await first;
   assert.equal(response.status(),200);
-  const performance=await response.json();
+  const {performance}=await response.json();
   const responseUrl=new URL(response.url());
-  const requestedId=Number(responseUrl.pathname.match(/^\/stores\/(\d+)\/performance$/)[1]);
+  const requestedId=Number(responseUrl.pathname.match(/^\/stores\/(\d+)\/stock-priorities$/)[1]);
   if(storeId)assert.equal(String(requestedId),String(storeId));
   assert.equal(performance.storeId,requestedId);
   assert.equal(performance.days,7);
@@ -68,7 +68,7 @@ async function run(){
   await period30.click();
   const response30=await thirty;
   assert.equal(response30.status(),200);
-  const performance30=await response30.json();
+  const {performance:performance30}=await response30.json();
   assert.equal(performance30.storeId,requestedId);
   assert.equal(performance30.days,30);
   assert.equal(Date.parse(performance30.until)-Date.parse(performance30.from),2592000000);
@@ -80,10 +80,10 @@ async function run(){
   await page.getByRole('button',{name:'تحديث أداء المتجر',exact:true}).click();
   const refreshed=await refresh;
   assert.equal(refreshed.status(),200);
-  assert.equal((await refreshed.json()).days,30);
+  assert.equal((await refreshed.json()).performance.days,30);
   const performanceReceivedAt=page.getByText(/وقت استلام قراءة أداء المتجر ·/);
   await performanceReceivedAt.waitFor();
-  const performancePath=url=>/^\/stores\/\d+\/performance$/.test(url.pathname);
+  const performancePath=url=>/^\/stores\/\d+\/stock-priorities$/.test(url.pathname);
   const performanceRoute=url=>performancePath(url)&&url.searchParams.get('days')==='30';
   const failPerformance=route=>route.fulfill({status:503,json:{error:'unavailable'}});
   await page.route(performanceRoute,failPerformance);

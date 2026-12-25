@@ -198,6 +198,39 @@ func (q *Queries) AssembleBundle(ctx context.Context, arg AssembleBundleParams) 
 	return result, err
 }
 
+const cancelMeasuredPurchase = `-- name: CancelMeasuredPurchase :one
+SELECT inventory.cancel_measured_purchase($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::uuid,$8::integer)::jsonb AS result
+`
+
+type CancelMeasuredPurchaseParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Units       int32
+}
+
+func (q *Queries) CancelMeasuredPurchase(ctx context.Context, arg CancelMeasuredPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelMeasuredPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelPurchaseOrder = `-- name: CancelPurchaseOrder :one
 SELECT inventory.cancel_purchase_order($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -227,6 +260,44 @@ func (q *Queries) CancelPurchaseOrder(ctx context.Context, arg CancelPurchaseOrd
 	var cancellation []byte
 	err := row.Scan(&cancellation)
 	return cancellation, err
+}
+
+const createMeasuredPurchase = `-- name: CreateMeasuredPurchase :one
+SELECT inventory.create_measured_purchase($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::text,$8::integer,
+ $9::uuid,$10::bigint)::jsonb AS result
+`
+
+type CreateMeasuredPurchaseParams struct {
+	Subject      pgtype.UUID
+	TargetStore  int64
+	TargetOffer  int64
+	Kind         string
+	RequestKey   pgtype.UUID
+	Supplier     pgtype.UUID
+	SupplierName string
+	Units        int32
+	Stock        pgtype.UUID
+	Epoch        int64
+}
+
+func (q *Queries) CreateMeasuredPurchase(ctx context.Context, arg CreateMeasuredPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createMeasuredPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Supplier,
+		arg.SupplierName,
+		arg.Units,
+		arg.Stock,
+		arg.Epoch,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const createPurchaseBatch = `-- name: CreatePurchaseBatch :one
@@ -454,6 +525,37 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	var page []byte
 	err := row.Scan(&page)
 	return page, err
+}
+
+const measuredPurchasePage = `-- name: MeasuredPurchasePage :one
+SELECT inventory.measured_purchase_page($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::text,
+ $6::uuid,$7::uuid)::jsonb AS result
+`
+
+type MeasuredPurchasePageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	ViewName    string
+	OrderKey    pgtype.UUID
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) MeasuredPurchasePage(ctx context.Context, arg MeasuredPurchasePageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, measuredPurchasePage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.ViewName,
+		arg.OrderKey,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const measuredStockLocations = `-- name: MeasuredStockLocations :one
@@ -883,6 +985,48 @@ func (q *Queries) ReceiveMeasuredLot(ctx context.Context, arg ReceiveMeasuredLot
 	return result, err
 }
 
+const receiveMeasuredPurchase = `-- name: ReceiveMeasuredPurchase :one
+SELECT inventory.receive_measured_purchase($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::uuid,$8::uuid,$9::integer,
+ $10::text,$11::text,$12::date)::jsonb AS result
+`
+
+type ReceiveMeasuredPurchaseParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Units       int32
+	Reference   string
+	Code        pgtype.Text
+	Expiry      pgtype.Date
+}
+
+func (q *Queries) ReceiveMeasuredPurchase(ctx context.Context, arg ReceiveMeasuredPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receiveMeasuredPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Units,
+		arg.Reference,
+		arg.Code,
+		arg.Expiry,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const receiveMeasuredStock = `-- name: ReceiveMeasuredStock :one
 SELECT inventory.receive_measured_stock($1::uuid,$2::bigint,
  $3::bigint,$4::text,$5::uuid,
@@ -1095,6 +1239,44 @@ func (q *Queries) RecordStockShipmentLot(ctx context.Context, arg RecordStockShi
 		arg.Reference,
 		arg.Lot,
 		arg.Untracked,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const rejectMeasuredPurchase = `-- name: RejectMeasuredPurchase :one
+SELECT inventory.reject_measured_purchase($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::uuid,$8::integer,
+ $9::text,$10::text)::jsonb AS result
+`
+
+type RejectMeasuredPurchaseParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Units       int32
+	Reference   string
+	Reason      string
+}
+
+func (q *Queries) RejectMeasuredPurchase(ctx context.Context, arg RejectMeasuredPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rejectMeasuredPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Units,
+		arg.Reference,
+		arg.Reason,
 	)
 	var result []byte
 	err := row.Scan(&result)

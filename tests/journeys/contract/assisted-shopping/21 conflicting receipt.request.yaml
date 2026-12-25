@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/shopping/requests/{{requestId}}/hub-receipt"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{hubConflictBody}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(409));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("conflict evidence", () => pm.expect(pm.response.text()).to.include("conflict"));
+    language: text/javascript
+order: 21000

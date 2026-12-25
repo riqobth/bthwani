@@ -108,7 +108,30 @@ async function verify(){
   stage='customer review exact physical quantity';
   const c=await login('customer',customer);
   await coverage.checkpoint(c);await c.goto(origin+'/store/'+store);
+  stage='measured offer pagination at a full final page';
+  const measuredPath=url=>url.pathname==='/public/stores/'+store+'/variable-offers';
+  let firstPage;
+  await c.route(measuredPath,async route=>{
+   const after=Number(new URL(route.request().url()).searchParams.get('after')??0);
+   if(!firstPage){
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    const items=await response.json();
+    assert.ok(items.length>0);
+    firstPage=Array.from({length:48},(_,i)=>({...items[0],itemId:items[0].itemId+i}));
+   }
+   const rows=after===0?firstPage.slice(0,24):after===firstPage[23].itemId?firstPage.slice(24):[];
+   await route.fulfill({json:rows});
+  });
   await button(c,'المنتجات بالقياس المتغير').click();
+  await button(c,'تحميل المزيد').click();
+  await button(c,'تحميل المزيد').click();
+  await button(c,'تحميل المزيد').waitFor({state:'detached'});
+  assert.equal(await c.getByTestId('measured-offers').getByRole('button',{name:/لكل 1 كغ/}).count(),48);
+  await c.unroute(measuredPath);
+  await button(c,'المنتجات بالقياس المتغير').click();
+  await button(c,'المنتجات بالقياس المتغير').click();
+  stage='customer review exact physical quantity';
   await c.getByRole('button',{name:/أرز واجهة القياس/}).click();
   const amount=c.getByLabel('المقدار المطلوب (كغ)',{exact:true});
   await amount.fill('0.4');
@@ -158,6 +181,27 @@ async function verify(){
   await button(c,'طلباتي').click();
   await c.getByText('طلب رقم '+order.id,{exact:true}).waitFor();
   await c.getByText(/أرز واجهة القياس.*400 غ/).first().waitFor();
+  stage='marketplace measured barcode pagination and return';
+  await coverage.checkpoint(c);await c.goto(origin+'/?browse=1');
+  let barcodeRows;
+  const barcodePath=url=>url.pathname==='/public/marketplace/variable-offers';
+  await c.route(barcodePath,async route=>{
+   const after=Number(new URL(route.request().url()).searchParams.get('after')??0);
+   if(after!==0)return route.fulfill({json:[]});
+   if(!barcodeRows){
+    const response=await route.fetch();assert.equal(response.status(),200);
+    const rows=await response.json();assert.ok(rows.length>0);
+    barcodeRows=Array.from({length:24},(_,i)=>({...rows[0],itemId:rows[0].itemId+i}));
+   }
+   return route.fulfill({json:barcodeRows});
+  });
+  await c.getByLabel('باركود المنتج',{exact:true}).fill('00000000000017');
+  await button(c,'البحث عن عروض الباركود').click();
+  await button(c,'عروض القياس التالية').click();
+  await c.getByText('لا توجد عروض إضافية لهذه الصفحة.',{exact:true}).waitFor();
+  await button(c,'صفحة القياس السابقة').click();
+  await button(c,'عروض القياس التالية').waitFor();
+  await c.unroute(barcodePath);
   console.log(JSON.stringify({itemId:created.itemId,orderId:order.id,recoveryVerified:true}));
  }catch(error){
   const views=await Promise.all(pages.map(page=>page.locator('body').innerText().catch(()=>'')));

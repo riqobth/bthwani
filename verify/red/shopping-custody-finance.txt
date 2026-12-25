@@ -1,0 +1,15 @@
+# command: python3 -B tools/locked-migrate/verify-shopping-groups.py
+FAIL shopping-custody-finance. Isolated seeded defect detected (exit 1).
+# Seeded defect: delivered event marked not_delivered in isolated migration copy
+# Exit: 1
+
+Traceback (most recent call last):
+  File "/home/bthwani-dev/bthwani/tools/locked-migrate/verify-shopping-groups.py", line 64, in <module>
+    main()
+  File "/home/bthwani-dev/bthwani/tools/locked-migrate/verify-shopping-groups.py", line 54, in main
+    run("docker", "exec", "-i", name, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "/home/bthwani-dev/bthwani/tools/locked-migrate/verify-shopping-groups.py", line 18, in run
+    raise RuntimeError(f"{args[0]} failed\n{result.stderr[-3000:]}")
+RuntimeError: docker failed
+ERROR:  Finance lost verified custody or quote evidence
+CONTEXT:  PL/pgSQL function inline_code_block line 168 at RAISE

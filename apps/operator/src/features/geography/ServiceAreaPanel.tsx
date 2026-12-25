@@ -3,12 +3,14 @@ import { Alert, Button, Card, Form, Input, Popconfirm, Select, Space, Table, Tag
 import type { ColumnsType } from 'antd/es/table';
 import { ServiceError, type OperatorServiceArea, type Session } from '@bthwani/api-client';
 import type { productClient } from '@bthwani/api-client';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
 const Body = Typography.Text;
 
 type Props = { client: ReturnType<typeof productClient>; session: Session; onUnauthorized: () => void; onForbidden: () => void };
 
 export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorServiceArea[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -31,11 +33,15 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
       if (stillCurrent()) setRows(next);
     } catch (e) {
       if (!stillCurrent()) return;
-      if (e instanceof ServiceError && e.status === 401) { onUnauthorized(); return; }
-      if (e instanceof ServiceError && e.status === 403) { onForbidden(); return; }
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        setRows([]);
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية عرض المدن ومناطق الخدمة لهذا الحساب.');
+        return;
+      }
       setError('تعذر تحميل المدن ومناطق الخدمة.');
     } finally { if (stillCurrent()) setLoading(false); }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
   useEffect(() => {
     const scope = { client, session, sequence: 0 };
     readScope.current = scope;
@@ -46,14 +52,14 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
   async function submitCity(value: { name: string; countryCode: string }) {
     setSaving(true); setError(null);
     try { await client.createCity(session, { name: value.name.trim(), countryCode: value.countryCode }); cityForm.resetFields(); await load(); }
-    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'المدينة موجودة مسبقًا أو تغيرت بياناتها.' : 'تعذر حفظ المدينة. تحقق من الاسم ورمز الدولة.'); }
+    catch (e) { if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) { handleScopedError(e); if (e.status === 403) setError('لا تتوفر صلاحية تعديل المدن لهذا الحساب.'); } else setError(e instanceof ServiceError && e.status === 409 ? 'المدينة موجودة مسبقًا أو تغيرت بياناتها.' : 'تعذر حفظ المدينة. تحقق من الاسم ورمز الدولة.'); }
     finally { setSaving(false); }
   }
 
   async function submitArea(value: { cityId: number; name: string }) {
     setSaving(true); setError(null);
     try { await client.createServiceArea(session, value.cityId, { name: value.name.trim() }); areaForm.resetFields(['name']); await load(); }
-    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'منطقة بهذا الاسم موجودة مسبقًا.' : 'تعذر حفظ منطقة الخدمة.'); }
+    catch (e) { if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) { handleScopedError(e); if (e.status === 403) setError('لا تتوفر صلاحية تعديل مناطق الخدمة لهذا الحساب.'); } else setError(e instanceof ServiceError && e.status === 409 ? 'منطقة بهذا الاسم موجودة مسبقًا.' : 'تعذر حفظ منطقة الخدمة.'); }
     finally { setSaving(false); }
   }
 
@@ -61,7 +67,7 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     if (!row.serviceAreaId || row.serviceAreaName == null || row.serviceAreaActive == null || row.serviceAreaRevision == null) return;
     setSaving(true); setError(null);
     try { await client.updateServiceArea(session, row.serviceAreaId, { name: row.serviceAreaName, active: !row.serviceAreaActive, revision: row.serviceAreaRevision }); await load(); }
-    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'تغير السجل. حدّث القائمة ثم أعد المحاولة.' : 'تعذر تحديث منطقة الخدمة.'); }
+    catch (e) { if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) { handleScopedError(e); if (e.status === 403) setError('لا تتوفر صلاحية تعديل مناطق الخدمة لهذا الحساب.'); } else setError(e instanceof ServiceError && e.status === 409 ? 'تغير السجل. حدّث القائمة ثم أعد المحاولة.' : 'تعذر تحديث منطقة الخدمة.'); }
     finally { setSaving(false); }
   }
 
@@ -71,8 +77,10 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
       await client.updateCity(session, row.cityId, { name: row.cityName, countryCode: row.countryCode, active: !row.cityActive, revision: row.cityRevision });
       await load();
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-      else if (e instanceof ServiceError && e.status === 403) onForbidden();
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية تعديل المدن لهذا الحساب.');
+      }
       else setError(e instanceof ServiceError && e.status === 409 ? 'تغير سجل المدينة أو يوجد اسم مكرر. حدّث القائمة ثم أعد المحاولة.' : 'تعذر تحديث المدينة.');
     } finally { setSaving(false); }
   }

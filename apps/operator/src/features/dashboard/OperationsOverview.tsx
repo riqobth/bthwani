@@ -2,18 +2,21 @@ import {formatProductDateTime} from '@bthwani/experience';
 import {useEffect,useState} from 'react';
 import {Button,Card,Empty,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
-import {formatMoney,type StoreSubmission,type productClient,type Session} from '@bthwani/api-client';
+import {formatMoney,type StoreSubmission,type productClient,type Session,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {OrderAttention} from './OrderAttention';
+import {ShoppingAttention} from './ShoppingAttention';
+import type {OperatorSectionView} from '../../ui/operator-destination';
 import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
 type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
-export function OperationsOverview({client,session,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
- client:Client;session:Session;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
- onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;
+export function OperationsOverview({client,session,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized,onForbidden}:{
+ client:Client;session:Session;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;
+ onNavigate:(key:string,id?:number,storeId?:number,status?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>void;
+ onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;onForbidden:()=>void;
 }){
  const [query,setQuery]=useState('');
  const [exactStore,setExactStore]=useState<number>();
@@ -101,6 +104,8 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
   <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
+  <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
+   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">

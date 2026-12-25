@@ -5,12 +5,13 @@ import {
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
 import {uuid} from 'expo';
 import {useEffect,useRef,useState} from 'react';
+import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/measured-pagination';
 import {acceptsOrders} from '../discovery/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
 
 type Reader={
  publicVariableOffers:(storeId:number,after:number,gtin?:string)=>Promise<VariableOffer[]>;
- checkoutPaymentReadiness:(storeId:number,currency:string)=>Promise<{state:'wallet'|'cash'|'agreement_gap'}>;
+ checkoutPaymentReadiness:(storeId:number,currency:string)=>Promise<{state:'wallet'|'cash'|'mixed'|'agreement_gap'}>;
 };
 
 // Measured requests use their own reviewed pickup. They never enter a cart
@@ -23,6 +24,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
  const [open,setOpen]=useState(!!initialCode||!!initialItem);
  const [rows,setRows]=useState<VariableOffer[]>();
  const [failed,setFailed]=useState(false);
+ const [hasMore,setHasMore]=useState(false);
  const [loading,setLoading]=useState(false);
  const [retry,setRetry]=useState(0);
  const [selected,setSelected]=useState<number>();
@@ -30,7 +32,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
  const [raw,setRaw]=useState('1');
  const [pickup,setPickup]=useState<MeasuredPickup>();
  const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup}>();
- const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'agreement_gap'|'failed'}>();
+ const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
  const reading=useRef(false);
  const generation=useRef(0);
@@ -42,7 +44,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
   setLoading(true);setFailed(false);setRows(undefined);setSelected(undefined);
   void api.publicVariableOffers(store.id,initialItem?initialItem-1:0,initialCode).then(result=>{
    const data=initialItem?result.filter(row=>row.itemId===initialItem):result;
-   if(n===generation.current){setRows(data);const only=data[0];if((initialCode||initialItem)&&data.length===1&&only){
+   if(n===generation.current){setRows(data);setHasMore(!initialItem&&hasNextMeasuredPage(data.length));const only=data[0];if((initialCode||initialItem)&&data.length===1&&only){
     setSelected(only.itemId);
     const initialPickup=defaultMeasuredPickup(currentStore.current,only);
     const initial=measuredPickupSelection(initialPickup)?.branchId;
@@ -84,7 +86,10 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
   const n=generation.current;
   try{
    const next=await api.publicVariableOffers(store.id,last.itemId,initialCode);
-   if(n===generation.current)setRows(old=>[...(old??[]),...next]);
+   if(n===generation.current){
+    setRows(old=>appendMeasuredPage(old??[],next).items);
+    setHasMore(hasNextMeasuredPage(next.length));
+   }
   }catch{if(n===generation.current)setFailed(true)}
   finally{reading.current=false;if(n===generation.current)setLoading(false)}
  }
@@ -118,7 +123,7 @@ export function MeasuredOffers({api,store,initialCode,initialItem,busy,canChecko
    {rows?.map(row=><Button key={row.itemId} selected={selected===row.itemId}
     variant={selected===row.itemId?'tonal':'ghost'} disabled={busy||!!submitted}
     onPress={()=>choose(row.itemId)}>{row.title} · {formatMoney(row.rateMinor,row.currency)} لكل 1 {row.kind==='mass'?'كغ':row.kind==='volume'?'لتر':'متر'}</Button>)}
-   {!initialItem&&rows&&rows.length>0&&rows.length%24===0?<Button variant="secondary" disabled={loading||busy||!!submitted} onPress={()=>void more()}>تحميل المزيد</Button>:null}
+   {!initialItem&&rows&&hasMore?<Button variant="secondary" disabled={loading||busy||!!submitted} onPress={()=>void more()}>تحميل المزيد</Button>:null}
    {offer?<Stack gap="sm">
     <Body emphasis="strong">{offer.title}</Body>
     <Body color="muted">اختر موقع الاستلام والمقدار المطلوب. يُحسب السعر دون تقريب.</Body>

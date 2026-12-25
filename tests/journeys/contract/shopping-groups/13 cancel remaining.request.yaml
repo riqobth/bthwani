@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/shopping/groups/{{groupId}}/items/{{requestTwo}}/cancel"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{cancelBody}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("reservation closed", () => pm.expect(pm.response.json().revision).to.eql(6));
+    language: text/javascript
+order: 13000

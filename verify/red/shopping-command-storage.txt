@@ -1,0 +1,62 @@
+# command: sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/ui-expo/src/features/shopping/group-command.checks.cjs
+FAIL shopping-command-storage. Isolated seeded replay defect detected (exit 1).
+# Seeded defect: replay creates a new command in isolated source copy
+# Exit: 1
+✖ native shopping commands persist identities within the account and purpose only (72.01752ms)
+✖ web shopping commands use local storage and remove only the selected checkpoint (11.840767ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 326.152131
+
+✖ failing tests:
+
+test at ../../..<temporary>/packages/ui-expo/src/features/shopping/group-command.checks.cjs:25:1
+✖ native shopping commands persist identities within the account and purpose only (72.01752ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'b0000000-0000-4000-8000-000000000002'
+  - 'b0000000-0000-4000-8000-000000000001'
+                                        ^
+
+      at TestContext.<anonymous> (<temporary>/packages/ui-expo/src/features/shopping/group-command.checks.cjs:28:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'b0000000-0000-4000-8000-000000000002',
+    expected: 'b0000000-0000-4000-8000-000000000001',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ../../..<temporary>/packages/ui-expo/src/features/shopping/group-command.checks.cjs:39:1
+✖ web shopping commands use local storage and remove only the selected checkpoint (11.840767ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'b0000000-0000-4000-8000-000000000001'
+  - 'b0000000-0000-4000-8000-000000000002'
+                                        ^
+
+      at TestContext.<anonymous> (<temporary>/packages/ui-expo/src/features/shopping/group-command.checks.cjs:47:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'b0000000-0000-4000-8000-000000000001',
+    expected: 'b0000000-0000-4000-8000-000000000002',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

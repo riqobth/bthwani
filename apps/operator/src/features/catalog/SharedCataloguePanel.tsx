@@ -6,6 +6,7 @@ import {SharedVariantImageEditor} from './SharedVariantImageEditor';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,Modal,Select,Space,Table,Typography} from 'antd';
 import {normalizeGTIN,ServiceError,type Session,type SharedCatalogueStore,type SharedCatalogueVariant,type SharedCatalogueReviewMatch,type productClient} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 type Editor={kind:'create'}|{kind:'variant'|'edit'|'editVariant';row:SharedCatalogueVariant};
@@ -13,6 +14,7 @@ type Attribute={key:string;value:string;type:'text'|'number'|'boolean'};
 type Fields={title:string;brand:string;label:string;gtin:string;attributes:Attribute[]};
 
 export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<SharedCatalogueVariant[]>([]);
  const [query,setQuery]=useState('');
  const [term,setTerm]=useState('');
@@ -35,10 +37,14 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const generation=useRef(0);
  const savingRef=useRef(false);
  const report=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setRows([]);setEditor(null);setStoreVariant(null);setImageVariant(null);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية إدارة الكتالوج المشترك لهذا الحساب.');
+   return;
+  }
   setError(e instanceof ServiceError&&e.status===409?'تعارضت البيانات. حدّث القائمة وراجع المنتج أو الباركود.':'تعذر تأكيد العملية. حدّث القائمة قبل إعادة الحفظ.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
  const load=useCallback(async(search:string,after=0)=>{
   const g=++generation.current;setLoading(true);setError('');
   try{

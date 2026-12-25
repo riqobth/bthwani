@@ -1,3 +1,4 @@
+import {parseOrderTenderSplit} from './commerce';
 import type {components,operations} from "../generated/api.generated";
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null;
 const storeId=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=1;
@@ -7,6 +8,11 @@ export type OperatorOrderMonitorFilters=NonNullable<operations["ListOperatorOrde
 const monitorStatuses=new Set(["pending","accepted","ready","completed","cancelled","rejected"]);
 const monitorStages=new Set(["unassigned","offered","expired","assigned","authorized","picked_up","delivered"]);
 function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
+ if(!record(v))return false;
+ if(v.paymentSplit!==undefined){
+  if(v.handoverMethod!=="delivery"||v.deliverySource!=="bthwani")return false;
+  try{parseOrderTenderSplit(v.paymentSplit,v.totalMinor,v.currency)}catch{return false}
+ }
  return record(v)&&storeId(v.id)&&storeId(v.storeId)&&typeof v.storeName==="string"&&v.storeName.length>0&&
   typeof v.status==="string"&&monitorStatuses.has(v.status)&&typeof v.currency==="string"&&/^[A-Z]{3}$/.test(v.currency)&&
   typeof v.totalMinor==="number"&&Number.isSafeInteger(v.totalMinor)&&v.totalMinor>=0&&typeof v.revision==="string"&&/^[1-9][0-9]*$/.test(v.revision)&&
@@ -17,7 +23,7 @@ function validMonitorRow(v:unknown):v is OperatorOrderMonitorRow {
   (v.paymentStatus===undefined||typeof v.paymentStatus==="string"&&
    ["unpaid","not_required","held","released","settled","cash_collected","cash_handed_over","cash_due"].includes(v.paymentStatus))&&
   (v.captainId===undefined||storeId(v.captainId))&&
-  Object.keys(v).every(k=>["id","storeId","storeName","status","currency","totalMinor","revision","createdAt","handoverMethod","deliverySource","deliveryStage","captainId","paymentStatus"].includes(k));
+  Object.keys(v).every(k=>["id","storeId","storeName","status","currency","totalMinor","revision","createdAt","handoverMethod","deliverySource","deliveryStage","captainId","paymentStatus","paymentSplit"].includes(k));
 }
 export function validOperatorOrderMonitorFilters(filters:OperatorOrderMonitorFilters):boolean {
  return ![filters.before,filters.orderId,filters.storeId].some(n=>n!==undefined&&!storeId(n))&&

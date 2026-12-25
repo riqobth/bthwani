@@ -102,6 +102,14 @@ function parseAppliedOrderCoupon(value:unknown):AppliedOrderCoupon{
  };
 }
 
+export function parseOrderTenderSplit(value:unknown,total:unknown,currency:unknown):NonNullable<Order['paymentSplit']>{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==4||
+  !nonnegativeMinor(value.walletMinor)||value.walletMinor<1||!nonnegativeMinor(value.cashMinor)||value.cashMinor<1||
+  !nonnegativeMinor(total)||value.walletMinor>=total||value.cashMinor!==total-value.walletMinor||
+  value.currency!==currency||typeof currency!=='string'||!/^[A-Z]{3}$/.test(currency)||
+  !['unpaid','wallet_held','cash_collected','settled','released'].includes(String(value.state)))throw new ServiceError(503);
+ return {walletMinor:value.walletMinor,cashMinor:value.cashMinor,currency,state:value.state as NonNullable<Order['paymentSplit']>['state']};
+}
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
@@ -112,6 +120,7 @@ export function parseOrder(value:unknown):Order{
  const assignedVehicle=parseAssignedVehicle(value.assignedVehicle);
  if(assignedVehicle&&(!delivery||!['assigned','authorized','picked_up','delivered'].includes(String(delivery))))throw new ServiceError(503);
  const payment=value.paymentStatus;
+ const paymentSplit=value.paymentSplit===undefined?undefined:parseOrderTenderSplit(value.paymentSplit,value.totalMinor,value.currency);
  if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required','cash_collected','cash_handed_over','cash_due'].includes(payment)))throw new ServiceError(503);
  const handoverMethod=value.handoverMethod;
  const deliverySource=value.deliverySource;
@@ -120,6 +129,10 @@ export function parseOrder(value:unknown):Order{
  if((payment==='cash_collected'||payment==='cash_handed_over')&&
     (value.status!=='completed'||handoverMethod==='pickup'))throw new ServiceError(503);
  if(payment==='cash_due'&&(handoverMethod!=='delivery'||deliverySource!=='bthwani'||!['pending','accepted','ready','completed'].includes(String(value.status))||typeof value.totalMinor!=='number'||value.totalMinor<=0))throw new ServiceError(503);
+ if(paymentSplit&&(handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(503);
+ if(paymentSplit&&payment!==undefined&&payment!==({
+  unpaid:'unpaid',wallet_held:'held',cash_collected:'cash_collected',settled:'settled',released:'released'
+ } as const)[paymentSplit.state])throw new ServiceError(503);
  if(handoverMethod!=='delivery'&&deliverySource!==undefined)throw new ServiceError(503);
  const hasDestination=value.deliveryDestination!==undefined;
  if(hasDestination&&handoverMethod!=='delivery')throw new ServiceError(503);
@@ -132,7 +145,7 @@ export function parseOrder(value:unknown):Order{
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
  const appliedCoupon=value.appliedCoupon===undefined?undefined:parseAppliedOrderCoupon(value.appliedCoupon);
- if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)||
+ if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)+Number(centralPickup!==undefined)+Number(appliedCoupon!==undefined)+Number(assignedVehicle!==undefined)+Number(paymentSplit!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -160,6 +173,7 @@ export function parseOrder(value:unknown):Order{
   storeId:value.storeId,
   ...(assignedVehicle===undefined?{}:{assignedVehicle}),
   status:value.status as Order['status'],
+  ...(paymentSplit===undefined?{}:{paymentSplit}),
   ...(payment===undefined?{}:{paymentStatus:payment as NonNullable<Order['paymentStatus']>}),
   ...(delivery===undefined?{}:{deliveryStatus:delivery as NonNullable<Order['deliveryStatus']>}),
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
@@ -206,15 +220,17 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const deliverySource=value.deliverySource;
  const paymentMode=value.paymentMode;
  const riskConfirmed=value.riskConfirmed;
- if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash')))throw new ServiceError(status);
- if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash')throw new ServiceError(status);
- if(paymentMode==='cash'&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
+ const walletMinor=value.walletMinor;
+ if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
+ if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash'&&paymentMode!=='mixed')throw new ServiceError(status);
+ if((paymentMode==='cash'||paymentMode==='mixed')&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
+ if(paymentMode==='mixed'?(typeof walletMinor!=='number'||!Number.isSafeInteger(walletMinor)||walletMinor<1):walletMinor!==undefined)throw new ServiceError(status);
  const hasCoupon=value.couponCode!==undefined;
  const couponCode=hasCoupon&&typeof value.couponCode==='string'?value.couponCode.trim().toUpperCase():undefined;
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -234,11 +250,11 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  });
  const measured=items.some(i=>i.measuredQuantity!==undefined);
  if(measured&&(items.length!==1||handoverMethod!=='pickup'||hasCoupon||
-  paymentMode==='cash'||riskConfirmed!==undefined||hasDest||hasSource||savedAddressId!==undefined||
+  paymentMode==='cash'||paymentMode==='mixed'||riskConfirmed!==undefined||hasDest||hasSource||savedAddressId!==undefined||
   (pickupSelection===undefined)===(centralPickup===undefined))||centralPickup&&!measured)throw new ServiceError(status);
  const total=items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0);
  if(new Set(items.map(i=>i.itemId)).size!==items.length||items.some(i=>i.expected.currency!==items[0]!.expected.currency)||
-  !Number.isSafeInteger(total)||(handoverMethod==='delivery'&&total===0))throw new ServiceError(status);
+  !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=total)||(handoverMethod==='delivery'&&total===0))throw new ServiceError(status);
  return {
   requestId:value.requestId.toLowerCase(),
   storeId:value.storeId,
@@ -251,6 +267,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(centralPickup===undefined?{}:{centralPickup}),
   ...(couponCode===undefined?{}:{couponCode}),
   ...(paymentMode===undefined?{}:{paymentMode}),
+  ...(walletMinor===undefined?{}:{walletMinor:walletMinor as number}),
   ...(riskConfirmed===undefined?{}:{riskConfirmed}),
  };
 }
@@ -268,7 +285,9 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
       body.centralPickup.city!==order.centralPickup.city||body.centralPickup.address!==order.centralPickup.address))throw new ServiceError(503);
  if(body.paymentMode==='cash'&&!['cash_due','cash_collected','cash_handed_over','settled'].includes(order.paymentStatus??'')&&
     !(order.paymentStatus==='unpaid'&&(order.status==='cancelled'||order.status==='rejected')))throw new ServiceError(503);
- if(body.paymentMode!=='cash'&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus!))throw new ServiceError(503);
+ if(body.paymentMode==='mixed'&&(!order.paymentSplit||order.paymentSplit.walletMinor!==body.walletMinor))throw new ServiceError(503);
+ if(body.paymentMode!=='mixed'&&order.paymentSplit)throw new ServiceError(503);
+ if(body.paymentMode!=='cash'&&body.paymentMode!=='mixed'&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus!))throw new ServiceError(503);
  const expectedCoupon=body.couponCode?.trim().toUpperCase();
  if((expectedCoupon===undefined)!==(order.appliedCoupon===undefined)||
     (expectedCoupon!==undefined&&expectedCoupon!==order.appliedCoupon?.code))throw new ServiceError(503);
@@ -391,4 +410,32 @@ export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerforman
   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
  }
  return value as unknown as import('../contracts').OperatorPlatformAnalytics;
+}
+
+export function parseStoreStockPriorities(value:unknown,id:number,days:StorePerformanceDays):import('../contracts').StoreStockPriorities {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||!Array.isArray(value.priorities)||value.priorities.length>5)
+  throw new ServiceError(503);
+ const performance=parseStorePerformance(value.performance,id,days);
+ const seen=new Set<number>();
+ let previous:{attention:string;orderCount:number;stockQty:number;itemId:number}|undefined;
+ const priorities=value.priorities.map(row=>{
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==6||!storeId(row.itemId)||seen.has(row.itemId)||
+   !nonnegativeMinor(row.stockQty)||row.stockQty>3||!storeId(row.orderCount)||
+   (row.attention!=='empty'&&row.attention!=='low')||(row.attention==='empty')!==(row.stockQty===0))
+   throw new ServiceError(503);
+  const title=trimmedText(row.title,120,503),unit=trimmedText(row.unit,40,503);
+  if(!performance.topItems.some(item=>item.itemId===row.itemId&&item.title===title&&item.unit===unit&&
+    item.measurementKind===undefined&&item.orderCount===row.orderCount))throw new ServiceError(503);
+  const current={attention:row.attention,orderCount:row.orderCount,stockQty:row.stockQty,itemId:row.itemId};
+  if(previous){
+   const rank=(x:typeof current)=>x.attention==='empty'?0:1;
+   if(rank(previous)>rank(current)||(rank(previous)===rank(current)&&
+    (previous.orderCount<current.orderCount||(previous.orderCount===current.orderCount&&
+     (previous.stockQty>current.stockQty||(previous.stockQty===current.stockQty&&previous.itemId>=current.itemId))))))
+    throw new ServiceError(503);
+  }
+  seen.add(row.itemId);previous=current;
+  return {itemId:row.itemId,title,unit,stockQty:row.stockQty,orderCount:row.orderCount,attention:row.attention as 'empty'|'low'};
+ });
+ return {performance,priorities};
 }

@@ -6,6 +6,7 @@ import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilt
 import {ArrivalEscalations} from './ArrivalEscalations';
 import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
  onNavigate:(key:string,id?:number)=>void;onUnauthorized:()=>void;onForbidden:()=>void};
@@ -51,6 +52,7 @@ function StoreRating({client,id}:{client:Props['client'];id:number}){
   {readAt?<Typography.Text type="secondary">آخر قراءة {date(readAt)}</Typography.Text>:null}</Space>;
 }
 export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [params,setParams]=useSearchParams();
  const location=useLocation();
  const openedLocation=useRef<string|undefined>(undefined);
@@ -93,8 +95,11 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    setSelected(row);setDetailRevision(n=>n+1);
   }catch(err){
    if(request!==detailRequest.current)return;
-   if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}
-   if(err instanceof ServiceError&&err.status===403){onForbidden();return}
+   if(err instanceof ServiceError&&(err.status===401||err.status===403)){
+    handleScopedError(err);
+    if(err.status===403)setDetailError('لا تتوفر صلاحية عرض تفاصيل الطلب لهذا الحساب.');
+    return;
+   }
    setDetailError('تعذر تحديث الطلب. المعروض من القراءة السابقة.');
   }finally{
    if(request===detailRequest.current)setDetailRefreshing(false);
@@ -123,12 +128,15 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    }
   },e=>{
    if(!current)return;
-   if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-   if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    handleScopedError(e);
+    if(e.status===403)setError('لا تتوفر صلاحية متابعة الطلبات لهذا الحساب.');
+    return;
+   }
    setError('تعذر تحميل متابعة الطلبات.');
   }).finally(()=>{if(current)setLoading(false)});
   return ()=>{current=false};
- },[active,client,session,filters,before,revision,onUnauthorized,onForbidden,params,location.key]);
+ },[active,client,session,filters,before,revision,handleScopedError,params,location.key]);
  function submit(values:Fields){
   const next=new URLSearchParams();
   for(const key of ['orderId','storeId'] as const){
@@ -200,7 +208,11 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      {key:'status',label:'الحالة',children:labels[selected.status]},
      {key:'date',label:'تاريخ الإنشاء',children:date(selected.createdAt)},
      {key:'total',label:'المبلغ',children:formatMoney(selected.totalMinor,selected.currency)},
-     {key:'payment',label:'حالة الدفع',children:selected.paymentStatus?paymentLabels[selected.paymentStatus]:'غير متاحة'},
+     {key:'payment',label:'حالة الدفع',children:selected.paymentSplit?
+       {unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد مستحق',cash_collected:'تم تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[selected.paymentSplit.state]:
+       selected.paymentStatus?paymentLabels[selected.paymentStatus]:'غير متاحة'},
+     ...(selected.paymentSplit?[{key:'wallet',label:'حصة المحفظة',children:formatMoney(selected.paymentSplit.walletMinor,selected.currency)},
+      {key:'cash',label:'حصة النقد',children:formatMoney(selected.paymentSplit.cashMinor,selected.currency)}]:[]),
      {key:'method',label:'طريقة التسليم',children:selected.handoverMethod==='delivery'?'توصيل':selected.handoverMethod==='pickup'?'استلام من المتجر':'غير محدد'},
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),

@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/shopping/requests/by-key/{{key}}"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOther}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 5000

@@ -40,17 +40,51 @@ async function verify() {
     assert.equal((await docReview).status(), 200);
     await panel.getByText('verified', { exact: true }).waitFor();
 
-    // Publish policies for store, ride, parcel
-    for (const [svc, label] of [['store', 'توصيل المتاجر'], ['ride', 'الرحلات'], ['parcel', 'الطرود']]) {
+    // Publish each explicitly reviewed policy, including shopping.
+    for (const [svc, label] of [['store', 'توصيل المتاجر'], ['ride', 'الرحلات'], ['parcel', 'الطرود'], ['shopping', 'التسوق العالمي']]) {
       if (svc !== 'store') {
         await panel.getByRole('combobox').first().click();
         await op.locator('.ant-select-item-option').filter({ hasText: label }).click();
       }
-      const pub = op.waitForResponse(
-        r => new URL(r.url()).pathname === `/operator/fleet/vehicle-service-policies/${svc}` && r.request().method() === 'PUT',
-      );
-      await button(panel, 'نشر إصدار جديد').click();
-      assert.equal((await pub).status(), 200);
+      const publish = button(panel, 'نشر إصدار جديد');
+      assert.equal(await publish.isDisabled(), true, 'unpublished policy requires review');
+      await panel.getByRole('checkbox', { name: 'سيارة', exact: true }).first().check();
+      if (svc === 'store' || svc === 'shopping') {
+        await panel.getByRole('checkbox', { name: 'تسجيل المركبة', exact: true }).check();
+      }
+      await panel.getByPlaceholder('المنطقة الزمنية مثل Asia/Aden').fill('UTC');
+      const reviewed = panel.getByRole('checkbox', { name: 'راجعت أنواع المركبات والمستندات وشروط صلاحيتها' });
+      await reviewed.check();
+      await panel.getByPlaceholder('المنطقة الزمنية مثل Asia/Aden').fill('Asia/Aden');
+      assert.equal(await publish.isDisabled(), true, 'editing invalidates review');
+      await reviewed.check();
+      let policy;
+      if (svc === 'shopping') {
+        let completed;
+        const committed = new Promise(resolve => { completed = resolve; });
+        await op.route('**/operator/fleet/vehicle-service-policies/shopping', async route => {
+          policy = route.request().postDataJSON().policy;
+          const response = await route.fetch();
+          assert.equal(response.status(), 200);
+          await route.abort('failed');
+          completed();
+        }, { times: 1 });
+        await publish.click();
+        await committed;
+        await panel.getByText('تغير إصدار السياسة. راجع السياسة الحالية قبل نشر إصدار آخر.', { exact: true }).waitFor();
+      } else {
+        const pub = op.waitForResponse(
+          r => new URL(r.url()).pathname === `/operator/fleet/vehicle-service-policies/${svc}` && r.request().method() === 'PUT',
+        );
+        await publish.click();
+        const published = await pub;
+        assert.equal(published.status(), 200);
+        policy = published.request().postDataJSON().policy;
+      }
+      assert.deepEqual(policy.vehicleTypes, ['car']);
+      assert.equal(policy.timeZone, 'Asia/Aden');
+      assert.deepEqual(policy.documents, svc === 'store' || svc === 'shopping'
+        ? [{ type: 'vehicle_registration', expiry: 'inclusive' }] : []);
       await panel.getByText(`${label}: v1`, { exact: true }).waitFor();
     }
 
@@ -101,6 +135,7 @@ async function verify() {
     await capPanel.getByText('توصيل المتاجر: إصدار 1', { exact: true }).waitFor();
     await capPanel.getByText('الرحلات: إصدار 1', { exact: true }).waitFor();
     await capPanel.getByText('الطرود: إصدار 1', { exact: true }).waitFor();
+    await capPanel.getByText('التسوق العالمي: إصدار 1', { exact: true }).waitFor();
 
     // Denied read clears private assignment context
     await cap.route(u => u.pathname === '/captain/vehicle-assignment-context', route => route.fulfill({ status: 403, json: { error: 'forbidden' } }), { times: 1 });

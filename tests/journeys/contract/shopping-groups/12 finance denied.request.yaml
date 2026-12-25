@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/finance/shopping-evidence"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 12000

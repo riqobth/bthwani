@@ -1,0 +1,19 @@
+$ python3 -B tools/locked-migrate/verify-fulfillment-actor-lock-order.py
+mutate fulfillment-actor-lock-order
+files backend/database/migrations/00306_fulfillment_actor_lock_order.sql
+planted 4 edits from the list you wrote.
+killed    4. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     4 of 4 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    backend/database/migrations/00306_fulfillment_actor_lock_order.sql:4  edit: Remove the Person lock before the order in act. exit 1
+  killed    backend/database/migrations/00306_fulfillment_actor_lock_order.sql:37  edit: Remove the Person lock before the order in transition_with_vehicle. exit 1
+  killed    backend/database/migrations/00306_fulfillment_actor_lock_order.sql:278  edit: Remove the Person lock before the order in offer_to_bthwani_captain. exit 1
+  killed    backend/database/migrations/00306_fulfillment_actor_lock_order.sql:397  edit: Remove the Person lock before the order in reoffer_automatic. exit 1

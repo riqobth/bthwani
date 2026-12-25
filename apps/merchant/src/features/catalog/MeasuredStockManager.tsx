@@ -1,6 +1,6 @@
 import {
- parseIntegerInput,ServiceError,validMeasuredStockCommand,
- type MeasuredStockCommand,type MeasuredStockView,type OwnerVariableOffer,
+ parseIntegerInput,ServiceError,validMeasuredStockCommand,validMeasuredPurchaseCommand,
+ type MeasuredPurchaseCommand,type MeasuredStockCommand,type MeasuredStockView,type OwnerVariableOffer,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -11,8 +11,11 @@ import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/s
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import type {GTINAccess} from './GTINLookup';
 import {measuredStockSummary} from './measured-stock-summary';
+import {MeasuredPurchasesPanel,measuredPurchaseSummary,validLocalSupplierCommand,type LocalSupplierCommand} from './MeasuredPurchasesPanel';
 
-type Pending={storeId:number;itemId:number;command:MeasuredStockCommand};
+type Command=MeasuredStockCommand|MeasuredPurchaseCommand|LocalSupplierCommand;
+type Pending={storeId:number;itemId:number;command:Command};
+function supplierCommand(v:unknown):v is LocalSupplierCommand{return validLocalSupplierCommand(v)}
 type Mode='receive'|'receive_lot'|'transfer'|'count'|'count_lot'|'adjust_lot';
 const modes:Record<Mode,string>={
  receive:'استلام رصيد',receive_lot:'استلام دفعة',transfer:'نقل بين المواقع',
@@ -27,7 +30,8 @@ function stockSlot(scope:string|undefined,storeId:number){
    storage:Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,requireEmpty:true,
    validate:(v):v is Pending=>!!v&&typeof v==='object'&&Object.keys(v).length===3&&
     'storeId' in v&&v.storeId===storeId&&'itemId' in v&&typeof v.itemId==='number'&&
-    Number.isSafeInteger(v.itemId)&&v.itemId>0&&'command' in v&&validMeasuredStockCommand(v.command),
+    Number.isSafeInteger(v.itemId)&&v.itemId>0&&'command' in v&&
+    (validMeasuredStockCommand(v.command)||validMeasuredPurchaseCommand(v.command)||supplierCommand(v.command)),
    requestId:v=>v.command.requestId,
   });
  }catch{return null}
@@ -69,6 +73,8 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
  const [reason,setReason]=useState('');
  const [adjustReason,setAdjustReason]=useState<'expired'|'damaged'|'count_difference'>('damaged');
  const [review,setReview]=useState(false);
+ const [purchases,setPurchases]=useState(false);
+ const [purchaseRevision,setPurchaseRevision]=useState(0);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const [reload,setReload]=useState(0);
@@ -144,12 +150,12 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
   }catch{setMessage('تعذر تحميل الدفعات التالية. أعد المحاولة.')}
   finally{lock.current=false;setBusy(false)}
  }
- async function submit(){
+ async function submit(proposed?:MeasuredPurchaseCommand|LocalSupplierCommand){
   if(lock.current||blocked||!access.active||!slot||pending==='unavailable'||otherPending)return;
   let intent=pending;
   if(!intent){
-   if(!review||!supportsMerchantRequestId())return;
-   const command=build(merchantRequestId());
+   if((!proposed&&!review)||!supportsMerchantRequestId())return;
+   const command=proposed??build(merchantRequestId());
    if(!command)return;
    intent={storeId:access.storeId,itemId:offer.itemId,command};
    if(!slot.write(intent)){setMessage('تعذر حفظ مرجع العملية للاسترجاع.');return}
@@ -158,14 +164,22 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
   if(intent.itemId!==offer.itemId)return;
   lock.current=true;setBusy(true);setReview(false);setMessage('');
   try{
-   await access.client.commandMeasuredStock(access.session,access.storeId,offer.itemId,intent.command);
+   const command=intent.command;
+   if(supplierCommand(command)){
+    if(command.action==='supplier')await access.client.createSupplier(access.session,storeId,{requestId:command.requestId,name:command.name});
+    else await access.client.setSupplierActive(access.session,storeId,command.supplierId,command.revision,command.active);
+   }
+   else if(validMeasuredPurchaseCommand(command))await access.client.commandMeasuredPurchase(access.session,storeId,offer.itemId,command);
+   else if(validMeasuredStockCommand(command))await access.client.commandMeasuredStock(access.session,storeId,offer.itemId,command);
+   else return;
    slot.remove(intent.command.requestId);setPending(null);setQuantity('');setReference('');setCode('');setExpiry('');setReason('');setLot(undefined);
-   setMessage('تم تسجيل حركة المخزون.');setReload(n=>n+1);
+   setMessage(validMeasuredPurchaseCommand(command)?'تم تسجيل عملية الشراء.':supplierCommand(command)?'تم تسجيل المورد.':'تم تسجيل حركة المخزون.');
+   setReload(n=>n+1);setPurchaseRevision(n=>n+1);
    try{await onChanged()}catch{setMessage('تم تسجيل الحركة. تعذر تحديث العرض، أعد تحميله.')}
   }catch(error){
    if(error instanceof ServiceError&&[400,409].includes(error.status)){
     slot.remove(intent.command.requestId);setPending(null);setReload(n=>n+1);setLot(undefined);
-    setMessage('لم تُقبل الحركة. راجع الرصيد الحالي قبل محاولة جديدة.');
+    setPurchaseRevision(n=>n+1);setMessage('لم تُقبل العملية. راجع البيانات الحالية قبل محاولة جديدة.');
    }else setMessage('لم تتأكد النتيجة. أعد تأكيد الحركة نفسها بعد استعادة الوصول.');
   }finally{lock.current=false;setBusy(false)}
  }
@@ -180,13 +194,16 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
     otherPending?<Banner tone="warning" role="alert">توجد حركة معلقة للعرض رقم {pending?pending.itemId:''}. افتح ذلك العرض لاستعادتها.</Banner>:
     pending?<Stack gap="xs">
      <Banner tone="warning">لم تتأكد نتيجة الحركة السابقة. راجع تفاصيلها قبل إعادة تأكيدها.</Banner>
-     {measuredStockSummary(pending.command).map(line=><Body key={line}>{line}</Body>)}
+     {(validMeasuredStockCommand(pending.command)?measuredStockSummary(pending.command):measuredPurchaseSummary(pending.command)).map(line=><Body key={line}>{line}</Body>)}
      <Button disabled={blocked||busy} onPress={()=>void submit()}>إعادة تأكيد حركة المخزون نفسها</Button>
     </Stack>:<>
      <Body>الأرصدة والإدخالات بوحدة {unit}. راجع الحركة قبل تأكيدها.</Body>
      {!view?<Body role="status">{message?'الأرصدة غير متاحة':'جارٍ تحميل الأرصدة…'}</Body>:<>
       <Body emphasis="strong">المركزي · متاح {view.locations.availableQty} {unit}</Body>
       {view.locations.branches.map(b=><Body key={b.id}>{b.name} · متاح {b.availableQty} {unit}{b.enabled?'':' · متوقف'}</Body>)}
+      <Button variant={purchases?'primary':'secondary'} disabled={disabled} onPress={()=>{setPurchases(v=>!v);setReview(false)}}>أوامر شراء الموردين</Button>
+      {purchases?<MeasuredPurchasesPanel access={access} locations={view.locations} revision={purchaseRevision}
+       disabled={disabled} submit={command=>void submit(command)}/>:<>
       {Object.entries(modes).map(([key,label])=><Button key={key} variant={mode===key?'primary':'ghost'} disabled={disabled}
        onPress={()=>changeMode(key as Mode)}>{label}</Button>)}
       {mode==='transfer'?<>
@@ -230,6 +247,7 @@ function MeasuredStockEditor({access,offer,blocked,onChanged,onPendingChange}:{
        <Button disabled={disabled||!valid} onPress={()=>void submit()}>تأكيد حركة المخزون</Button>
        <Button variant="ghost" disabled={busy} onPress={()=>setReview(false)}>رجوع</Button>
       </Stack>:<Button disabled={disabled||!valid} onPress={()=>setReview(true)}>مراجعة حركة المخزون</Button>}
+      </>}
      </>}
     </>}
    {!pending?<Button variant="secondary" disabled={blocked||busy} onPress={()=>{setMessage('');setReload(n=>n+1)}}>تحديث الأرصدة</Button>:null}

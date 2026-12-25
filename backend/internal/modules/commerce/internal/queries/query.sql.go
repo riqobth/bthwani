@@ -122,6 +122,63 @@ func (q *Queries) CreateMeasuredPickupOrder(ctx context.Context, arg CreateMeasu
 	return result, err
 }
 
+const createMixedOrder = `-- name: CreateMixedOrder :one
+SELECT commerce.create_order_with_mixed_tender($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint[],$5::integer[],
+ $6::text,$7::bigint,$8::text,
+ $9::text,$10::text,$11::uuid,
+ $12::bigint,$13::text,$14::boolean,
+ $15::double precision,$16::double precision,
+ $17::bigint,$18::bigint)::bigint AS order_id
+`
+
+type CreateMixedOrderParams struct {
+	Subject         pgtype.UUID
+	TargetStore     int64
+	RequestKey      pgtype.UUID
+	ItemIds         []int64
+	Quantities      []int32
+	HandoverMethod  pgtype.Text
+	ServiceAreaID   pgtype.Int8
+	DeliveryAddress pgtype.Text
+	RecipientName   pgtype.Text
+	DeliverySource  pgtype.Text
+	PickupBranch    pgtype.UUID
+	PickupRevision  pgtype.Int8
+	CouponCode      pgtype.Text
+	RiskConfirmed   bool
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+	SavedAddressID  pgtype.Int8
+	WalletMinor     int64
+}
+
+func (q *Queries) CreateMixedOrder(ctx context.Context, arg CreateMixedOrderParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createMixedOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.ItemIds,
+		arg.Quantities,
+		arg.HandoverMethod,
+		arg.ServiceAreaID,
+		arg.DeliveryAddress,
+		arg.RecipientName,
+		arg.DeliverySource,
+		arg.PickupBranch,
+		arg.PickupRevision,
+		arg.CouponCode,
+		arg.RiskConfirmed,
+		arg.Latitude,
+		arg.Longitude,
+		arg.SavedAddressID,
+		arg.WalletMinor,
+	)
+	var order_id int64
+	err := row.Scan(&order_id)
+	return order_id, err
+}
+
 const createOrder = `-- name: CreateOrder :one
 SELECT commerce.create_order_with_saved_address($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
@@ -303,29 +360,34 @@ SELECT (jsonb_build_object(
  'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
 ) || jsonb_strip_nulls(jsonb_build_object(
  'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
- 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status,
+ 'paymentSplit',CASE WHEN $1::boolean THEN finance.order_tender_for_party($2::uuid,m.id,NULL) END
 )))::jsonb AS document
 FROM commerce.operator_order_monitor m
 LEFT JOIN commerce.customer_orders p ON p.id=m.id
-WHERE ($1::bigint IS NULL OR m.id<$1::bigint)
- AND ($2::bigint IS NULL OR m.id=$2::bigint)
- AND ($3::bigint IS NULL OR m.store_id=$3::bigint)
- AND ($4::text IS NULL OR m.status=$4::text)
- AND ($5::text IS NULL OR
-      (m.handover_method='delivery' AND ($5::text='all' OR coalesce(m.delivery_stage,'unassigned')=$5::text)))
+WHERE ($3::bigint IS NULL OR m.id<$3::bigint)
+ AND ($4::bigint IS NULL OR m.id=$4::bigint)
+ AND ($5::bigint IS NULL OR m.store_id=$5::bigint)
+ AND ($6::text IS NULL OR m.status=$6::text)
+ AND ($7::text IS NULL OR
+      (m.handover_method='delivery' AND ($7::text='all' OR coalesce(m.delivery_stage,'unassigned')=$7::text)))
 ORDER BY m.id DESC LIMIT 21
 `
 
 type OperatorOrderMonitorParams struct {
-	BeforeID      pgtype.Int8
-	OrderID       pgtype.Int8
-	StoreID       pgtype.Int8
-	OrderStatus   pgtype.Text
-	DeliveryStage pgtype.Text
+	IncludeMixed    bool
+	OperatorSubject pgtype.UUID
+	BeforeID        pgtype.Int8
+	OrderID         pgtype.Int8
+	StoreID         pgtype.Int8
+	OrderStatus     pgtype.Text
+	DeliveryStage   pgtype.Text
 }
 
 func (q *Queries) OperatorOrderMonitor(ctx context.Context, arg OperatorOrderMonitorParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, operatorOrderMonitor,
+		arg.IncludeMixed,
+		arg.OperatorSubject,
 		arg.BeforeID,
 		arg.OrderID,
 		arg.StoreID,
@@ -405,7 +467,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.deli
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
+       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
+       finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -453,6 +516,7 @@ type ReadCustomerOrdersRow struct {
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
+	PaymentSplit            []byte
 	Items                   []byte
 }
 
@@ -495,6 +559,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
+			&i.PaymentSplit,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -589,7 +654,8 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.deli
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
-       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
+       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon,
+       finance.order_tender_for_party(o.provider_subject,o.id,o.store_id)::jsonb AS payment_split, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -636,6 +702,7 @@ type ReadStoreOrdersRow struct {
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
+	PaymentSplit            []byte
 	Items                   []byte
 }
 
@@ -676,6 +743,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
+			&i.PaymentSplit,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -916,6 +984,33 @@ func (q *Queries) StorePerformance(ctx context.Context, arg StorePerformancePara
 	var performance []byte
 	err := row.Scan(&performance)
 	return performance, err
+}
+
+const storeStockPriorities = `-- name: StoreStockPriorities :one
+WITH performance AS MATERIALIZED (
+ SELECT commerce.store_performance($1::uuid,$2::bigint,
+                                   $3::integer) AS data
+)
+SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
+ SELECT jsonb_agg(jsonb_build_object('id',i.id,'title',i.title,'unit',i.unit,
+                                    'stockQty',i.stock_qty,'available',i.available) ORDER BY i.id)
+ FROM catalog.owner_items i
+ WHERE i.provider_subject=$1::uuid AND i.store_id=$2::bigint
+   AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
+),'[]'::jsonb))::jsonb AS result FROM performance p
+`
+
+type StoreStockPrioritiesParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	WindowDays int32
+}
+
+func (q *Queries) StoreStockPriorities(ctx context.Context, arg StoreStockPrioritiesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeStockPriorities, arg.Subject, arg.StoreID, arg.WindowDays)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one

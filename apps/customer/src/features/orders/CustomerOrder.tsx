@@ -29,7 +29,12 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
    {showPrices?item.measuredQuantity?" · "+formatMoney(item.lineTotalMinor,order.currency):` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
   {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
-  {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
+  {order.paymentSplit?<>
+   <Body>حصة المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
+   <Body>حصة النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
+   <Body>{{unpaid:'بانتظار حجز حصة المحفظة',wallet_held:'حصة المحفظة محجوزة والنقد مستحق عند التسليم',
+    cash_collected:'سُجل تحصيل النقد',settled:'تمت تسوية الحصتين',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
+  </>:order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
 }
 
@@ -47,16 +52,16 @@ export function CustomerOrder({order,send,busy,actionPending,onAction}:{
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order}/>
   {guidance?<Body color="muted">{guidance}</Body>:null}
-  {order.paymentStatus==='unpaid'&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
+  {order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {canCancel?<Button disabled={busy||actionPending} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
   {confirm&&!actionPending?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
     setConfirm(undefined);onAction(order,confirm);
-   }}>{confirm==='pay'?`تأكيد حجز ${formatMoney(order.totalMinor,order.currency)}`:'تأكيد الإلغاء'}</Button>
+   }}>{confirm==='pay'?`تأكيد حجز ${formatMoney(order.paymentSplit?.walletMinor??order.totalMinor,order.currency)}`:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentSplit?'طلب التوصيل وتحصيل حصة النقد':order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>

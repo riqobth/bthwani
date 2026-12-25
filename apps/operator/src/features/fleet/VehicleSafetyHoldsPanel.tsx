@@ -8,6 +8,7 @@ import {
   type VehicleSafetyHold,
   type productClient,
 } from "@bthwani/api-client";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -28,6 +29,7 @@ export function VehicleSafetyHoldsPanel({
   onUnauthorized,
   onForbidden,
 }: Props) {
+  const { handle: handleScopedError } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
   const [holds, setHolds] = useState<VehicleSafetyHold[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,21 +50,17 @@ export function VehicleSafetyHoldsPanel({
       setHolds(await client.operatorVehicleSafetyHolds(session));
       setError(message);
     } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setHolds([]);
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض إيقافات سلامة المركبات لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل سجل إيقافات سلامة المركبات.");
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();

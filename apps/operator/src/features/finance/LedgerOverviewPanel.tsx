@@ -6,6 +6,8 @@ import {settlementAttention} from './settlement-attention';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {formatProductDateTime} from '@bthwani/experience';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
+import {ShoppingFinanceEvidencePanel} from './ShoppingFinanceEvidencePanel';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -27,6 +29,8 @@ interface LedgerOverviewPanelProps {
   session: Session;
   active: boolean;
   focusUnsettled?: string;
+  focusShopping?: string;
+  shoppingEvidenceId?: number;
   orderId?: number;
   storeId?: number;
   onUnauthorized: () => void;
@@ -38,11 +42,14 @@ export function LedgerOverviewPanel({
   session,
   active,
   focusUnsettled,
+  focusShopping,
+  shoppingEvidenceId,
   orderId,
   storeId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const unsettledSection=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!active||!focusUnsettled)return;
@@ -77,12 +84,13 @@ export function LedgerOverviewPanel({
   const handleServiceError = useCallback(
     (err: unknown, fallback: string) => {
       if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
+        if (err.status === 401 || err.status === 403) {
+          handleScopedError(err);
+          if (err.status === 403) {
+            setLedgerReady(false);
+            setAccounts([]);setEntries([]);setCommissions([]);setUnsettled([]);
+            setNotice({ type: 'warning', text: 'لا تتوفر صلاحية عرض دفتر الأستاذ أو تنفيذ التسوية لهذا الحساب.' });
+          }
           return;
         }
         if (err.status === 404) {
@@ -100,7 +108,7 @@ export function LedgerOverviewPanel({
       }
       setNotice({ type: 'error', text: fallback });
     },
-    [onForbidden, onUnauthorized],
+    [handleScopedError],
   );
 
   const loadLedger = useCallback(async () => {
@@ -225,6 +233,9 @@ export function LedgerOverviewPanel({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
+       evidenceId={shoppingEvidenceId} focusKey={focusShopping}
+       onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       {!ledgerReady && !loading ? <Alert type="warning" title="الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية." /> : null}
       {unknownSettlements.map(id => (

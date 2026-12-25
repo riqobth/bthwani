@@ -28,3 +28,11 @@ Automatic reoffer requires an existing withdrawn or expired delivery.
 The Merchant can select another eligible Captain or return the order to automatic
 distribution. Other audience projections retain their existing visibility.
 Verify the Store readback and both recovery controls against the owning functions.
+
+### Lost dispatch response
+
+After a targeted offer or automatic reoffer loses its response, the Merchant
+reads the owned order again. An immediately succeeding offered revision may be
+confirmed by replaying the identical command against the owning function.
+Conflicting commands must fail. If the order cannot be read or has moved on,
+the Merchant reviews its current state before another dispatch.

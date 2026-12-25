@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test ./internal/modules/catalog -run '^TestMarketplaceBasketReview' -count=1
+# defect: backend/internal/modules/catalog/marketplace_basket_review.go:82 edit: Foreign Store offers must be rejected.
+# exit: 1
+# digest: c5d5095b66b6f6dc
+FAIL  marketplace-basket-review. a planted defect made the check fail at backend/internal/modules/catalog/marketplace_basket_review.go:82: edit: Foreign Store offers must be rejected. (exit 1)
+--- FAIL: TestMarketplaceBasketReviewSeparatesPartialAndCompleteTotals (0.00s)
+    marketplace_basket_review_test.go:50: accepted a foreign offer
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/catalog	0.061s
+FAIL

@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/shopping/requests/{{requestId}}/accept-quote"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{acceptBody}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 10000

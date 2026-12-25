@@ -8,7 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {AssignedVehicleLabel,Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
-import type {CaptainTask,Session,productClient} from '@bthwani/api-client';
+import {formatMoney,type CaptainTask,type Session,type productClient} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
@@ -30,7 +30,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
  const destination=missionDestination(task);
- const directionKey=destination?task.orderId+':'+task.stage+':'+destination:undefined;
+ const directionKey=destination?`${task.orderId}:${task.stage}:${destination}`:undefined;
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
  return <Card elevated={stage!=='offered'} gap="lg">
@@ -56,6 +56,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
      <Body size="caption" color={done?'success':current?'accent':'muted'} emphasis={done||current?'strong':undefined}>{label}</Body>
     </Stack>)}
   </Row>:null}
+  {task.cashDue?<Body emphasis="strong">المبلغ المطلوب تحصيله عند التسليم · {formatMoney(task.cashDue.amountMinor,task.cashDue.currency)}</Body>:null}
   {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
    {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}

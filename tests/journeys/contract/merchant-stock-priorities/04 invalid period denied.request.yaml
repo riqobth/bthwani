@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/stock-priorities?days=8"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(400));
+      pm.test("no priorities", () => pm.expect(pm.response.json()).not.to.have.property("priorities"));
+    language: text/javascript
+order: 4000

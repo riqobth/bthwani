@@ -1,0 +1,11 @@
+# command: go -C backend test ./internal/modules/finance -run TestShoppingEvidenceValidation -count=1
+FAIL shopping-finance-http. Isolated seeded defect detected (exit 1).
+# Seeded defect: null monetary fields decode as zero in isolated Go source
+# Exit: 1
+--- FAIL: TestShoppingEvidenceValidation (0.00s)
+    shopping_evidence_test.go:37: null internationalShipMinor accepted as zero
+    shopping_evidence_test.go:37: null dutiesFeesMinor accepted as zero
+    shopping_evidence_test.go:37: null localDeliveryMinor accepted as zero
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/finance	0.014s
+FAIL

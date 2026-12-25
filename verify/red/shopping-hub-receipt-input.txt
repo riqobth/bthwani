@@ -1,0 +1,8 @@
+FAIL shopping-hub-receipt-input. A manually seeded copy accepted an empty condition.
+Command: go -C backend test ./internal/modules/shopping -run TestHubReceiptHTTP -count=1
+Seed: remove the empty condition guard in hub_http.go
+--- FAIL: TestHubReceiptHTTP (0.00s)
+    hub_http_test.go:29: {"revision":6,"conditionNote":""}: 200 {"id":9,"state":"received_hub","revision":7}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/shopping	0.012s
+FAIL

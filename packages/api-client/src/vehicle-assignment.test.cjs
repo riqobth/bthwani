@@ -86,6 +86,27 @@ test('vehicle service policy and activation endpoints validate service and revis
   respond({ service: 'store', version: 1, policy: { vehicleTypes: ['car'], documents: [], timeZone: 'UTC' }, publishedAt: '2026-12-24T10:00:00Z' });
   const policy = await api.captainVehicleServicePolicy(session, 'store');
   assert.equal(policy.version, 1);
+  respond({ service: 'shopping', version: 0, policy: null, publishedAt: null });
+  const shopping = await api.operatorVehicleServicePolicy(session, 'shopping');
+  assert.equal(shopping.service, 'shopping');
+  assert.equal(shopping.policy, null);
+  respond({ service: 'store', version: 1, policy: { vehicleTypes: ['car'], documents: [], timeZone: 'UTC' }, publishedAt: '2026-12-24T10:00:00Z' });
+  await assert.rejects(() => api.captainVehicleServicePolicy(session, 'shopping'), failure(503));
+  respond({ service: 'shopping', version: 1, policy: { vehicleTypes: ['car'], documents: [
+    { type: 'vehicle_registration', expiry: 'inclusive' },
+  ], timeZone: 'UTC' }, publishedAt: '2026-12-24T10:00:00Z' });
+  const published = await api.publishVehicleServicePolicy(session, 'shopping', {
+    requestId, version: 0, policy: { vehicleTypes: ['car'], documents: [
+      { type: 'vehicle_registration', expiry: 'inclusive' },
+    ], timeZone: 'UTC' },
+  });
+  assert.deepEqual(published.policy.documents, [{ type: 'vehicle_registration', expiry: 'inclusive' }]);
+  respond({ service: 'shopping', version: 1, policy: {
+    vehicleTypes: ['car'], documents: [{ type: null, expiry: 'inclusive' }], timeZone: 'UTC',
+  }, publishedAt: '2026-12-24T10:00:00Z' });
+  await assert.rejects(() => api.operatorVehicleServicePolicy(session, 'shopping'), failure(503));
+  respond({ service: 'shopping', version: 1, policy: null, publishedAt: null });
+  await assert.rejects(() => api.operatorVehicleServicePolicy(session, 'shopping'), failure(503));
 
   await assert.rejects(() => api.activateVehicleAssignment(session, { requestId, revision: 0 }), failure(400));
   respond({ active: true, revision: 2 });

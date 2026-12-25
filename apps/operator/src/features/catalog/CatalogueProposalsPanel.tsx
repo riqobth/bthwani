@@ -2,10 +2,12 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Modal,Space,Table,Tag,Typography} from 'antd';
 import {normalizeGTIN,ServiceError,type CatalogueProposal,type Session,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
 import {PromotionImageReview} from './PromotionImageReview';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
  onManage:(v:SharedCatalogueVariant)=>void;onProduct:(v:SharedCatalogueVariant)=>void;onImage:(v:SharedCatalogueVariant)=>void};
 export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidden,onManage,onProduct,onImage}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<CatalogueProposal[]>([]),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const [current,setCurrent]=useState<CatalogueProposal|null>(null),[query,setQuery]=useState('');
  const [options,setOptions]=useState<SharedCatalogueVariant[]>([]),[selected,setSelected]=useState<number|null>(null);
@@ -14,10 +16,14 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
  const [pendingOnly,setPendingOnly]=useState(true);
  const lock=useRef(false),generation=useRef(0);
  const report=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setRows([]);setCurrent(null);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية عرض أو مراجعة اقتراحات الكتالوج لهذا الحساب.');
+   return;
+  }
   setError(e instanceof ServiceError&&e.status===409?'توجد هوية مطابقة أو تغير الاقتراح. حدّث البيانات وراجع الربط.':'تعذر تأكيد العملية. حدّث البيانات قبل إعادة المحاولة.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
  const load=useCallback(async(after=0)=>{
   const g=++generation.current;setBusy(true);setError('');
   try{const data=await client.operatorCatalogueProposals(session,after,pendingOnly);

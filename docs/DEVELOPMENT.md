@@ -45,12 +45,12 @@ record for routine edits already covered by the existing evidence.
 
 ## Delegation and coordination
 
-The owner authorizes scoped subagent use for independent BTHWANI work and
-independent review when the host supports it and its instructions permit it.
-Assess dependencies, expected benefit and coordination cost at the start of a
-material outcome. Delegate useful independent scopes without a repeated owner
-approval where this authorization applies. Keep small or tightly coupled work
-with the main agent. Use only the concurrency that improves delivery.
+Use subagents only when necessary to complete work safely or obtain a mandatory
+independent review, and only when the host and its instructions permit it.
+The main agent handles ordinary work. Speed or convenience alone does not
+justify delegation. Use the minimum number of subagents needed and record why
+delegation was necessary. This scoped authorization needs no repeated owner
+approval when it applies.
 
 Give each subagent a clear outcome, permitted files or read-only scope,
 constraints and evidence to return. Assign one writer per conflicting scope.
@@ -213,10 +213,10 @@ Use this loop for material work under `BTHWANI LIVE`.
    Keep financial, custody, permission and recovery invariants in scope.
    Split a large journey at independently useful boundaries when needed.
 3. Coordinate shared contracts and conflicting writers before parallel work.
-   Run independent discovery, edits and checks concurrently where authorized
-   and resources permit. Serialize conflicting schema, generation and Git
-   operations. When delegation is unavailable, continue useful independent
-   local work without claiming independent review.
+   Run independent tool checks concurrently where resources permit. Delegate
+   only when necessary under [delegation and coordination](#delegation-and-coordination).
+   Serialize conflicting schema, generation and Git operations. When delegation
+   is unavailable, continue useful local work without claiming independent review.
 4. During edits, use the fastest sufficient checks for the changed behavior.
    Expand to affected contracts and consumers as they change. At outcome
    acceptance, verify the real journey and applicable failure, recovery,

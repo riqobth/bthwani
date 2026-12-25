@@ -16,6 +16,12 @@ import (
 )
 
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if input.WalletMinor != nil && (order.PaymentSplit == nil || order.PaymentSplit.WalletMinor != *input.WalletMinor ||
+		order.PaymentSplit.Currency != order.Currency || order.PaymentSplit.CashMinor != order.TotalMinor-*input.WalletMinor) ||
+		input.WalletMinor == nil && order.PaymentSplit != nil {
+		return false
+	}
+
 	if (input.HandoverMethod == nil) != (order.HandoverMethod == nil) ||
 		(input.HandoverMethod != nil && *input.HandoverMethod != *order.HandoverMethod) {
 		return false
@@ -82,7 +88,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -169,6 +175,15 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			TargetItem: input.Items[0].ItemId, Kind: string(m.Kind), RequestedBase: m.RequestedBase,
 			ExpectedRevision: revision, ExpectedRate: m.RateMinor, ExpectedCurrency: m.Currency,
 			PickupBranch: branch, PickupRevision: pickupRevision, CentralPickup: central,
+		})
+	} else if input.WalletMinor != nil {
+		orderID, err = a.queries.CreateMixedOrder(r.Context(), commercequeries.CreateMixedOrderParams{
+			Subject: subj, TargetStore: input.StoreId, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true},
+			ItemIds: itemIDs, Quantities: quantities, HandoverMethod: handoverMethod, ServiceAreaID: serviceAreaID,
+			DeliveryAddress: deliveryAddress, RecipientName: recipientName, DeliverySource: deliverySource,
+			PickupBranch: branch, PickupRevision: pickupRevision, CouponCode: couponCode,
+			RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed, Latitude: latitude,
+			Longitude: longitude, SavedAddressID: savedAddressID, WalletMinor: *input.WalletMinor,
 		})
 	} else {
 		orderID, err = a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{

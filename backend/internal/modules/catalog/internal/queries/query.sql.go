@@ -508,6 +508,24 @@ func (q *Queries) MarketplaceBasketComparison(ctx context.Context, arg Marketpla
 	return comparison, err
 }
 
+const marketplaceBasketReview = `-- name: MarketplaceBasketReview :one
+SELECT catalog.marketplace_basket_review($1::bigint,$2::bigint[],
+ $3::bigint)::jsonb AS result
+`
+
+type MarketplaceBasketReviewParams struct {
+	SourceStore int64
+	Wanted      []int64
+	AfterStore  int64
+}
+
+func (q *Queries) MarketplaceBasketReview(ctx context.Context, arg MarketplaceBasketReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplaceBasketReview, arg.SourceStore, arg.Wanted, arg.AfterStore)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const marketplaceVariableBarcodeOffers = `-- name: MarketplaceVariableBarcodeOffers :one
 SELECT catalog.marketplace_variable_barcode_offers($1::text,$2::bigint)::jsonb AS result
 `

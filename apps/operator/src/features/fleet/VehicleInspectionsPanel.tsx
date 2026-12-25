@@ -3,6 +3,7 @@ import { Alert, Button, Empty, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type VehicleInspectionReport, type productClient } from "@bthwani/api-client";
 import { vehicleTypeLabels } from "./vehicleLabels";
+import { useFleetScopedAccess } from "./useFleetScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -28,46 +29,58 @@ const columns: ColumnsType<VehicleInspectionReport> = [
 ];
 
 export function VehicleInspectionsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useFleetScopedAccess(client, session, onUnauthorized, onForbidden);
   const [reports, setReports] = useState<VehicleInspectionReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [denied, setDenied] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     setError(false);
+    setDenied(false);
     try {
       const page = await client.operatorVehicleInspections(session);
       setReports(page);
       setHasOlder(page.length === 100);
     } catch (err) {
-      if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
-      if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setReports([]);
+        handleScopedError(err);
+        if (err.status === 403) { setDenied(true); setError(true); }
+        return;
+      }
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
   useEffect(() => { void load(); }, [load]);
   async function loadOlder() {
     const cursor = reports.at(-1)?.id;
     if (!cursor || loading) return;
     setLoading(true);
     setError(false);
+    setDenied(false);
     try {
       const page = await client.operatorVehicleInspections(session, cursor);
       if (page.some(item => reports.some(previous => previous.id === item.id))) throw new Error('Duplicate report');
       setReports(previous => [...previous, ...page]);
       setHasOlder(page.length === 100);
     } catch (err) {
-      if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
-      if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        setReports([]);
+        handleScopedError(err);
+        if (err.status === 403) { setDenied(true); setError(true); }
+        return;
+      }
       setError(true);
     } finally { setLoading(false); }
   }
   return <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
     <Typography.Text type="secondary">تقارير الفحص من الأحدث إلى الأقدم. الملاحظات لا تمنح اعتمادًا للقيادة.</Typography.Text>
     <Button loading={loading} onClick={() => void load()}>تحديث التقارير</Button>
-    {error ? <Alert type="warning" showIcon title="تعذر تحميل تقارير الفحص." /> : null}
+    {error ? <Alert type="warning" showIcon title={denied ? "لا تتوفر صلاحية عرض تقارير الفحص لهذا الحساب." : "تعذر تحميل تقارير الفحص."} /> : null}
     <Table rowKey="id" columns={columns} dataSource={reports} loading={loading} scroll={{ x: 700 }}
       pagination={{ pageSize: 10, hideOnSinglePage: true }}
       locale={{ emptyText: <Empty description="لا توجد تقارير فحص مسجلة" /> }} />

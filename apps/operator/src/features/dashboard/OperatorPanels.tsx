@@ -22,6 +22,8 @@ const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
+const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
@@ -92,6 +94,8 @@ export const sectionDescriptions: Record<string,string> = {
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
+  developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
+  "global-shopping":"إدارة طلبات التسوق العالمي المساعد بشكل منفصل عن نقل الطرود.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -107,6 +111,7 @@ type Props = {
   storeReviewNavigationKey: string;
   ledgerOrderId?: number;
   ledgerStoreId?: number;
+  ledgerShoppingEvidenceId?: number;
   captainTarget?: number;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>void;
@@ -128,6 +133,7 @@ export function OperatorPanels({
   storeReviewNavigationKey,
   ledgerOrderId,
   ledgerStoreId,
+  ledgerShoppingEvidenceId,
   captainTarget,
   supportTarget,
   onNavigate,
@@ -140,7 +146,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} onForbidden={onForbidden} storeTarget={storeTarget} client={client} session={session} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -294,6 +300,8 @@ export function OperatorPanels({
                 session={session}
                 active={activeKey==="ledger"}
                 focusUnsettled={sectionView==="unsettled"&&activeKey==="ledger"?sectionNavigationKey:undefined}
+                focusShopping={sectionView==="shopping-evidence"&&activeKey==="ledger"?sectionNavigationKey:undefined}
+                shoppingEvidenceId={ledgerShoppingEvidenceId}
                 orderId={ledgerOrderId}
                 storeId={ledgerStoreId}
                 onUnauthorized={onUnauthorized}
@@ -338,6 +346,24 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "developer",
+            label: "إدارة المطورين",
+            children: (
+              <DeveloperAdminPanel
+                client={client}
+                session={session}
+                onUnauthorized={onUnauthorized}
+                onForbidden={onForbidden}
+              />
+            ),
+          },
+          {
+            key: "global-shopping",
+            label: "التسوق العالمي المساعد",
+            children: <GlobalShoppingPanel client={client} session={session} active={activeKey==="global-shopping"}
+              onUnauthorized={onUnauthorized} onForbidden={onForbidden}/> ,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

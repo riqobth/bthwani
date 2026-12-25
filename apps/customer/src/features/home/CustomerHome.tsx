@@ -24,6 +24,7 @@ import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
 import { CustomerEnterprisePage } from "../service-requests/CustomerEnterprisePage";
+import { CustomerShoppingPage } from "../shopping/CustomerShoppingPage";
 import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
@@ -88,7 +89,7 @@ export default function Customer() {
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,enterprise,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;enterprise?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,enterprise,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;enterprise?:string;shopping?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
   const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
@@ -114,6 +115,7 @@ export default function Customer() {
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
   if(enterprise==='1'||routeSegment==='enterprise-services')return <CustomerEnterprisePage onLogout={onLogout}/>;
+  if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout}/>;
 
 
   return (
@@ -165,6 +167,7 @@ export default function Customer() {
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{enterprise:'1'}})}>طلبات الخدمات المؤسسية</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{shopping:'1'}})}>التسوق العالمي المساعد</Button>
               </Stack>:null}
               {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'?<AddressesPanel

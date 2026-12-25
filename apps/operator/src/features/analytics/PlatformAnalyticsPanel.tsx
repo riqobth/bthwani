@@ -24,6 +24,7 @@ import {
   type StorePerformanceDays,
   type productClient,
 } from "@bthwani/api-client";
+import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 import { spacing } from "@bthwani/design-tokens";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import type {OperatorSectionView} from "../../ui/operator-destination";
@@ -57,6 +58,7 @@ export function PlatformAnalyticsPanel({
   onUnauthorized,
   onForbidden,
 }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [days, setDays] = useState<StorePerformanceDays>(7);
   const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; client: Props["client"]; session: Session; data: OperatorPlatformAnalytics; receivedAt: string } | null>(null);
   const data = snapshot?.days === days && snapshot.client === client && snapshot.session === session ? snapshot.data : null;
@@ -74,21 +76,16 @@ export function PlatformAnalyticsPanel({
     } catch (err) {
       if (read !== request.current) return;
       setSnapshot(null);
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
+      if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        handleScopedError(err);
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض تحليلات المنصة لهذا الحساب.");
+        return;
       }
       setError("تعذر تحميل تحليلات المنصة حاليًا.");
     } finally {
       if (read === request.current) setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load(days);

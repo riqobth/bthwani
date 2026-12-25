@@ -10,6 +10,7 @@ type Store,
 type StoreAvailability,
 } from "@bthwani/api-client";
 import { useState } from "react";
+import {dispatchRecoveryStep,type CaptainDispatchIntent} from './dispatch-recovery';
 import {matchesReturnInspection} from "./return-recovery";
 
 type Client = ReturnType<typeof merchantClient>;
@@ -281,6 +282,45 @@ export function useMerchantOrders({
       setBusy(false);
     }
   }
+  async function dispatchCaptain(orderId:number,intent:CaptainDispatchIntent):Promise<boolean>{
+    if(!client||!session||!selected||busy||logoutPending)return false;
+    const storeId=selected.id;
+    const send=()=>intent.kind==='target'
+      ?client.offerOrderToBthwaniCaptain(session,storeId,orderId,{revision:intent.revision,captainPersonId:intent.captainId})
+      :client.reofferOrderAutomatic(session,storeId,orderId,{revision:intent.revision});
+    setBusy(true);setError('');setNotice('');
+    try{
+      await send();
+      try{await readOrderPage(client,session,storeId)}catch{setOrders('unavailable')}
+      setNotice(intent.kind==='target'?'تم إرسال عرض الكابتن.':'تمت إعادة الطلب للتوزيع التلقائي.');
+      return true;
+    }catch{
+      try{
+        const current=await recoverOrder(client,session,storeId,orderId);
+        if(dispatchRecoveryStep(current,intent)==='replay'){
+          // The owning SQL function checks the original actor and intent.
+          // A different command receives a conflict without changing state.
+          try{
+            await send();
+            setNotice('تم التحقق من عرض التوزيع بعد إعادة القراءة.');
+            return true;
+          }catch{
+            setError('تغيّر الطلب أو تعذّر تأكيد العرض. حدّث الطلب وراجعه قبل المحاولة.');
+            return false;
+          }
+        }
+        if(!current)setOrders('unavailable');
+        setError(current?'راجع حالة الطلب المحدّثة قبل إرسال عرض جديد.':'تعذّر التحقق من الطلب. حدّث الطلبات قبل المحاولة.');
+      }catch{
+        setOrders('unavailable');
+        setError('لم يتأكد الرد. حدّث الطلبات للتحقق قبل المحاولة.');
+      }
+      return false;
+    }finally{
+      onOrderChanged();
+      setBusy(false);
+    }
+  }
   async function transitionStoreOrder(
     orderId: number,
     input: OrderTransitionInput,
@@ -378,5 +418,6 @@ export function useMerchantOrders({
     acknowledgeReview,
     recordReturn,
     transitionStoreOrder,
+    dispatchCaptain,
   };
 }

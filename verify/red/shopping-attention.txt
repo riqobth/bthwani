@@ -1,0 +1,75 @@
+# command: node --test apps/operator/src/features/dashboard/shopping-attention.test.cjs
+# Seeded defect: include returns in the isolated selector
+# Exit: 1
+FAIL shopping-attention. Including returns in the isolated selector was detected.
+✖ shopping attention selects only delivered evidence requiring policy and bounds the page (2.621561ms)
+✖ an older page is possible even when the current page has only returns (0.533444ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.220567
+
+✖ failing tests:
+
+test at ../../../tmp/bthwani-attention-red-y7i3ktwk/shopping-attention.test.cjs:5:1
+✖ shopping attention selects only delivered evidence requiring policy and bounds the page (2.621561ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      20,
+  +   19,
+      18,
+      17,
+      16,
+  -   15
+    ]
+
+      at TestContext.<anonymous> (/tmp/bthwani-attention-red-y7i3ktwk/shopping-attention.test.cjs:10:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 20, 19, 18, 17, 16 ],
+    expected: [ 20, 18, 17, 16, 15 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at ../../../tmp/bthwani-attention-red-y7i3ktwk/shopping-attention.test.cjs:15:1
+✖ an older page is possible even when the current page has only returns (0.533444ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   items: [
+  +     {
+  +       evidenceId: 3,
+  +       outcome: 'returned',
+  +       settlementState: 'not_delivered'
+  +     }
+  +   ],
+  -   items: [],
+      more: true
+    }
+
+      at TestContext.<anonymous> (/tmp/bthwani-attention-red-y7i3ktwk/shopping-attention.test.cjs:17:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { items: [ [Object] ], more: true },
+    expected: { items: [], more: true },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

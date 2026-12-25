@@ -16,6 +16,43 @@ function fixture(body,status=200){
 }
 function client(mode){return merchantClient('http://127.0.0.1:1','http://127.0.0.1:1',mode)}
 function rejected(status){return e=>e instanceof ServiceError&&e.status===status}
+
+test('marketplace basket review validates partial evidence and exact totals',async()=>{
+ const api=client('browser');
+ const offer=(id,storeId,priceMinor,stockQty=5,unit='piece',currency='YER')=>
+  ({id,storeId,title:'Item '+id,unit,priceMinor,currency,stockQty});
+ const input={items:[1,2,3,4,5,6].map(itemId=>({itemId,quantity:2}))};
+ const data={currency:'YER',sourceSubtotalMinor:1200,
+  source:input.items.map(({itemId})=>offer(itemId,7,100)),unidentifiedSourceIds:[6],nextAfter:null,
+  stores:[{storeId:8,storeName:'Other',matchedSubtotalMinor:160,subtotalMinor:null,items:[
+   {sourceItemId:1,status:'matched',offer:offer(11,8,80)},
+   {sourceItemId:2,status:'incompatible',offer:offer(12,8,80,5,'box')},
+   {sourceItemId:3,status:'insufficient',offer:offer(13,8,80,1)},
+   {sourceItemId:4,status:'missing',offer:null},
+   {sourceItemId:5,status:'ambiguous',offer:null},
+   {sourceItemId:6,status:'unidentified',offer:null}]}]};
+ try{
+  const calls=fixture(data);
+  assert.deepEqual(await api.reviewMarketplaceBasket(7,input),data);
+  assert.equal(new URL(calls[0].url).pathname,'/public/stores/7/basket-marketplace-review');
+  for(const change of [
+   v=>v.stores[0].subtotalMinor=160,
+   v=>v.stores[0].matchedSubtotalMinor=0,
+   v=>v.stores[0].items[0].offer.storeId=9,
+   v=>v.stores[0].items[2].status='matched',
+   v=>v.stores[0].items[3].offer=offer(14,8,80),
+   v=>v.unidentifiedSourceIds=[],
+   v=>v.sourceSubtotalMinor=1201,
+   v=>v.nextAfter=8
+  ]){
+   const invalid=structuredClone(data);change(invalid);fixture(invalid);
+   await assert.rejects(api.reviewMarketplaceBasket(7,input),rejected(503));
+  }
+  const blocked=fixture(data);
+  await assert.rejects(api.reviewMarketplaceBasket(7,{items:[input.items[0],input.items[0]]}),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});
 test('revoke other sessions requires and sends the verified account scope',async()=>{
  const api=client('browser'),session={mode:'browser'},scope='a'.repeat(64);
  const calls=[];
@@ -4527,5 +4564,38 @@ test('order payment sends reviewed terms and reads only the exact durable attemp
   await assert.rejects(api.pay(browser,order,'00000000-0000-0000-0000-000000000000'),rejected(400));
   await assert.rejects(api.customerOrderPaymentAttempt(browser,8,'invalid'),rejected(400));
   assert.equal(calls.length,count);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store stock priorities preserve scope, evidence and deterministic order',async()=>{
+ const api=client('native');
+ const performance={storeId:7,days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts:{pending:0,accepted:0,ready:0,completed:9,cancelled:0,rejected:0},
+  completedSales:[{currency:'YER',orderCount:9,totalMinor:1000}],
+  topItems:[{itemId:1,title:'خبز',unit:'رغيف',quantity:9,orderCount:9},
+   {itemId:2,title:'ماء',unit:'زجاجة',quantity:7,orderCount:7}]};
+ const a={itemId:1,title:'خبز',unit:'رغيف',stockQty:2,orderCount:9,attention:'low'};
+ const b={itemId:2,title:'ماء',unit:'زجاجة',stockQty:0,orderCount:7,attention:'empty'};
+ const result={performance,priorities:[b,a]};
+ try{
+  const calls=fixture(result);
+  assert.deepEqual(await api.storeStockPriorities(native,7,7),result);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/stock-priorities');
+  for(const invalid of [
+   {...result,performance:{...performance,storeId:8}},
+   {...result,priorities:[a,b]}, {...result,priorities:[b,b]},
+   {...result,priorities:[{...b,stockQty:1}]},
+   {...result,priorities:[{...a,orderCount:8}]},
+   {...result,priorities:[{...a,title:'تغير'}]},
+   {...result,priorities:[{...a,extra:true}]}, {...result,extra:true}
+  ]){
+   fixture(invalid);await assert.rejects(api.storeStockPriorities(native,7,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);
+  await assert.rejects(api.storeStockPriorities(native,7,7),rejected(404));
+  const blocked=fixture(result);
+  await assert.rejects(api.storeStockPriorities(native,0,7),rejected(400));
+  await assert.rejects(api.storeStockPriorities(native,7,1),rejected(400));
+  assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
 });

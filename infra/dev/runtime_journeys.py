@@ -50,15 +50,16 @@ JOURNEYS = (
     ("enterprise-services", r"apps/customer/src/app/enterprise-services\.tsx$|apps/customer/src/features/(?:home/CustomerHome\.tsx$|service-requests/(?:CustomerEnterprise|Enterprise|enterprise-|ServiceCorrespondence|service-correspondence))|apps/operator/src/features/(?:services/|policies/PoliciesPanel\.tsx$|dashboard/OperatorPanels\.tsx$)|backend/internal/modules/logistics/services/|backend/cmd/api/(?:composition|browser_write(?:_test)?)\.go$|backend/database/(?:migrations/002(?:73|75|76)_|tests/(?:enterprise_service_requests|service_execution|service_correspondence)\.sql$)|packages/api-client/src/operations/(?:enterprise-services|service-correspondence)\.ts$|tests/journeys/(?:enterprise-services/|contract/enterprise-services/|operator/enterprise-service-browser\.cjs$)"),
     ("parcel-policy", r"apps/(?:customer/src/features/logistics/ParcelsPanel\.tsx$|captain/src/features/logistics/CaptainParcelsPanel\.tsx$|operator/src/features/(?:logistics/(?:ParcelPolicyPanel\.tsx$|parcel-policy-state(?:\.ts|\.test\.cjs)$|LogisticsPanel\.tsx$)|policies/PoliciesPanel\.tsx$))|backend/internal/modules/logistics/parcelpolicy/|backend/cmd/api/(?:composition|browser_write(?:_test)?)\.go$|backend/database/(?:migrations/00274_|tests/parcel_policy\.sql$)|packages/api-client/src/operations/parcel-policy\.ts$|tests/journeys/(?:parcel-policy/|mobility/parcel-policy-browser\.cjs$)"),
     ("customer-order-action-recovery", r"apps/customer/src/features/orders/(?:OrderActionRecovery\.tsx|order-action(?:\.ts|\.test\.cjs)|useOrderActions\.ts)$|backend/internal/modules/finance/(?:order_payments|order_payment_terms_test)\.go$|backend/database/(?:migrations/00285_|tests/order_payment_terms_fence\.sql$)|tools/locked-migrate/(?:order_payment_terms_|verify-order-payment-terms)|tests/journeys/delivery/(?:customer-order-action-recovery-browser\.cjs|customer_order_action_recovery\.py)$|tests/journeys/contract/order-payment-terms/"),
-    ("vehicle-assignment", r"apps/operator/src/features/fleet/(?:VehicleAssignmentPanel\.tsx|fleet-scoped-access(?:\.ts|\.test\.cjs)|useFleetScopedAccess\.ts)$|tests/journeys/vehicle-assignment/"),
+    ("vehicle-assignment", r"apps/operator/src/features/fleet/(?:VehicleAssignmentPanel\.tsx|VehiclePolicyEditor\.tsx|fleet-scoped-access(?:\.ts|\.test\.cjs)|useFleetScopedAccess\.ts)$|tests/journeys/vehicle-assignment/"),
     ("commission-policy", r"apps/operator/src/features/policies/(?:CommissionPolicyPanel\.tsx|commission-checkpoint(?:\.ts|\.test\.cjs))$|backend/internal/modules/finance/commissions(?:_test)?\.go$|backend/database/(?:migrations/00281_|tests/financial_policy_authority\.sql$)|tests/journeys/operator/policy-(?:readback-browser\.cjs)$|tests/journeys/operator/policy_readback_verify\.py$|postman/collections/commission-policy/"),
     ("coupon-inspected-refund", r"backend/database/(?:migrations/0028[24]_|tests/(?:merchant_coupon_full_refund|return_coupon_evidence)\.sql$)|tests/journeys/(?:after-delivery/(?:merchant_coupon_refund\.py|inspected-refund-browser\.cjs)$|contract/inspected-refund/)"),
     ("measured-quantity", r"backend/database/(?:migrations/0028[78]_|tests/(?:measured_sale_|store_performance_measured\.sql))|backend/internal/modules/(?:catalog/variable_offers\.go|inventory/measured_stock|commerce/measured_quantity)|backend/internal/transport/httpapi/measured_quantity|apps/customer/src/features/(?:stores/(?:MeasuredOffers|RecoveryPickup)|discovery/MeasuredBarcodeResults)\.tsx|apps/merchant/src/features/(?:catalog/Measured(?:Offer|Stock)Manager\.tsx|catalog/measured-stock-summary|orders/return-recovery)|apps/merchant/src/features/dashboard/(?:StorePerformance\.tsx|measured-performance)|packages/api-client/src/validation/commerce\.ts|packages/api-client/src/(?:measured-quantity|measurement-input|operations/(?:variable-offers|measured-stock))\.ts|tools/locked-migrate/(?:measured_order_|verify-measured-order)|tests/journeys/measured-quantity/"),
+    ("measured-procurement", r"backend/database/(?:migrations/00305_|tests/measured_procurement\.sql$)|backend/internal/modules/inventory/measured_purchases(?:_test)?\.go$|apps/merchant/src/features/catalog/(?:MeasuredPurchasesPanel|MeasuredStockManager)\.tsx$|packages/api-client/src/(?:operations/measured-purchases\.ts|measured-purchases\.test\.cjs)$|tools/locked-migrate/(?:measured_procurement_concurrency|verify-measured-procurement)\.py$|tests/journeys/(?:measured-procurement/|contract/measured-procurement/)"),
     ("store-agreement-gap", r"backend/database/(?:migrations/00286_|tests/store_agreement_gap_readiness\.sql$)|backend/internal/modules/finance/store_payment_readiness(?:_test)?\.go$|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx$|packages/api-client/src/(?:validation/payment-readiness\.ts|payment-readiness\.test\.cjs)$|tools/locked-migrate/(?:store_agreement_gap_mutations\.json|verify-store-agreement-gap\.py)$|tests/journeys/(?:store-agreement-gap/|contract/store-agreement-gap/)"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(
-    r"^(apps/customer/src/features/(?:(?:cart|stores)/|checkout/(?!CouponPreview\.tsx$))|apps/merchant/src/features/agreements/|apps/operator/src/features/(dashboard|session)/|apps/captain/src/features/availability/|apps/merchant/src/features/dashboard/MerchantWorkspace\.tsx$|packages/api-client/src/(operations/(?!enterprise-services\.ts$|service-correspondence\.ts$|parcel-policy\.ts$|vehicle-registry\.ts$)|client-context\.ts$|validation/)|backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
+    r"^(apps/customer/src/features/(?:(?:cart|stores)/|checkout/(?!CouponPreview\.tsx$))|apps/merchant/src/features/agreements/|apps/operator/src/features/(dashboard|session)/|apps/captain/src/features/availability/|apps/merchant/src/features/dashboard/MerchantWorkspace\.tsx$|packages/api-client/src/(operations/(?!enterprise-services\.ts$|service-correspondence\.ts$|parcel-policy\.ts$|vehicle-registry\.ts$|measured-purchases\.ts$)|client-context\.ts$|validation/)|backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
     r"tests/journeys/(_shared/|merchant-store-access/qualification/verify_dev\.py$)|"
     r"infra/dev/runtime_journeys\.py$|\.github/workflows/product\.yml$)"
 )
@@ -73,7 +74,8 @@ UNIT_TEST_FILE = re.compile(r"(?:_test\.go|\.test\.cjs)$")
 
 
 OPENAPI_DOMAIN_MAP = (
-    ("measured-quantity", re.compile(r"^/(?:public/(?:stores/[^/]+/variable-offers|marketplace/variable-offers)|stores/[^/]+/variable-offers)(?:/|$)")),
+    ("measured-procurement", re.compile(r"^/stores/[^/]+/variable-offers/[^/]+/(?:purchase-commands|purchases)$")),
+    ("measured-quantity", re.compile(r"^/(?:public/(?:stores/[^/]+/variable-offers|marketplace/variable-offers)|stores/[^/]+/variable-offers)(?:/|$)(?![^/]+/(?:purchase-commands|purchases)$)")),
     ("store-agreement-gap", re.compile(r"^/(?:public/)?stores/[^/]+/(?:checkout-payment-readiness|agreement-readiness)$")),
     ("customer-order-action-recovery", re.compile(r"^/orders/[^/]+/(?:pay|payment-attempts/[^/]+)$")),
     ("commission-policy", re.compile(r"^/operator/(?:commissions|commission-policies|stores/[^/]+/commission-policy)$")),
@@ -91,6 +93,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("measured-procurement", re.compile(r"^MeasuredPurchase")),
     ("measured-quantity", re.compile(r"^(?:MeasurementKind|Measured(?:Quantity|Stock|Lot|Return)|(?:Owner|Create|Update)?VariableOffer)")),
     ("store-agreement-gap", re.compile(r"^(?:StoreCheckoutPaymentReadiness|MerchantStoreAgreementReadiness)$")),
     ("customer-order-action-recovery", re.compile(r"^(?:OrderPayInput|OrderPaymentTerms|OrderPaymentAttempt)$")),
@@ -185,7 +188,7 @@ def shard(journeys, max_shards=3):
 
 # Some focused journeys couple their browser outcome to contract verification.
 # Keep the prerequisite at the journey planner, not repeated in each CI step.
-FOCUSED_POSTMAN = frozenset(("customer-order-qualification", "commission-policy", "coupon-inspected-refund"))
+FOCUSED_POSTMAN = frozenset(("customer-order-qualification", "commission-policy", "coupon-inspected-refund", "measured-procurement"))
 
 
 def ci_plan(journeys, max_shards, run_postman):

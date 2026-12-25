@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {ServiceError,validDraftText,type OperatorStoreReview,type productClient,type Session} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
 type Decision='published'|'rejected';
 type Props={client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function StoreReviewModeration({client,session,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [page,setPage]=useState<{items:OperatorStoreReview[];more:boolean}>();
  const [before,setBefore]=useState<number>(),[back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -14,12 +16,14 @@ export function StoreReviewModeration({client,session,onUnauthorized,onForbidden
   void version;const n=++seq.current;setPage(undefined);setError('');
   void client.operatorStoreReviews(session,before).then(p=>{if(seq.current===n)setPage(p)}).catch(e=>{
    if(seq.current!==n)return;
-   if(e instanceof ServiceError&&e.status===401)onUnauthorized();
-   else if(e instanceof ServiceError&&e.status===403)onForbidden();
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    handleScopedError(e);
+    if(e.status===403)setError('لا تتوفر صلاحية عرض تقييمات المتاجر لهذا الحساب.');
+   }
    else setError('تعذّر تحميل تقييمات المتاجر.');
   });
   return ()=>{seq.current++};
- },[client,session,before,version,onUnauthorized,onForbidden]);
+ },[client,session,before,version,handleScopedError]);
  return <Card title="تقييمات المتاجر"><Space orientation="vertical" style={{width:'100%'}}>
   <Button onClick={()=>setVersion(v=>v+1)}>تحديث المراجعات</Button>
   {error?<Alert type="error" title={error}/>:null}
@@ -34,6 +38,7 @@ export function StoreReviewModeration({client,session,onUnauthorized,onForbidden
  </Space></Card>;
 }
 function ReviewDecision({review,client,session,onDone,onUnauthorized,onForbidden}:Props & {review:OperatorStoreReview;onDone:()=>void}){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [note,setNote]=useState(''),[command,setCommand]=useState<{decision:Decision;note:string}>();
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const writing=useRef(false);
@@ -45,8 +50,11 @@ function ReviewDecision({review,client,session,onDone,onUnauthorized,onForbidden
   try{await client.decideStoreReview(session,review.id,intent.decision,intent.note);onDone()}
   catch(e){
    if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
-    setCommand(undefined);setNotice('تعذّر تسجيل القرار. حدّث القائمة.');
-    if(e.status===401)onUnauthorized();if(e.status===403)onForbidden();
+    setCommand(undefined);
+    if(e.status===401||e.status===403){
+     handleScopedError(e);
+     setNotice(e.status===403?'لا تتوفر صلاحية مراجعة التقييمات لهذا الحساب.':'تعذّر تسجيل القرار. حدّث القائمة.');
+    }else setNotice('تعذّر تسجيل القرار. حدّث القائمة.');
    }else setNotice('لم يتأكد القرار. أعد محاولة القرار نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }

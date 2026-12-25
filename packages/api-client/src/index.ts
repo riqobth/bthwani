@@ -1,4 +1,15 @@
+import {shoppingGroupOperations} from './operations/shopping-groups';
+export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandidate,ShoppingGroup,ShoppingGroupItem,ShoppingGroupDelivery,ShoppingGroupDeliveryDetails,ShoppingLegacyGroup,
+ CreateShoppingGroupInput,ShoppingGroupActionInput,ShoppingGroupItemActionInput,ShoppingGroupCustodyInput,ShoppingGroupConfirmInput,
+ ShoppingLegacyResolveInput,ShoppingGroupMutation,ShoppingGroupConfirmation} from './operations/shopping-groups';
+import {shoppingOperations} from "./operations/shopping";
+export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
+ ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,
+ ShoppingHubRequest,ShoppingHubReceiptInput} from "./operations/shopping";
 import {measuredStockOperations} from './operations/measured-stock';
+import {measuredPurchaseOperations} from './operations/measured-purchases';
+export {validMeasuredPurchaseCommand,parseMeasuredPurchasePage,parseMeasuredPurchaseResponse} from './operations/measured-purchases';
+export type {MeasuredPurchaseCommand,MeasuredPurchasePage,MeasuredPurchaseResponse,MeasuredPurchaseView} from './operations/measured-purchases';
 export {validMeasuredStockCommand,parseMeasuredStockView,parseMeasuredStockResponse} from './operations/measured-stock';
 export type {MeasuredStockCommand,MeasuredStockCommandResponse,MeasuredStockView} from './operations/measured-stock';
 export {measuredPriceMinor} from './measurement-price';
@@ -125,6 +136,8 @@ export function productClient(
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
     ...enterpriseServiceOperations(context),
+    ...shoppingOperations(context),
+    ...shoppingGroupOperations(context),
     ...serviceCorrespondenceOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
@@ -134,6 +147,7 @@ export function productClient(
     ...checkoutOperations(context),
     ...variableOfferOperations(context),
     ...measuredStockOperations(context),
+    ...measuredPurchaseOperations(context),
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
@@ -181,3 +195,4 @@ export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundR
 export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
 
 export {canonicalGtin} from "./validation/gtin";
+export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './validation/shopping-finance';
