@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --test apps/merchant/src/features/orders/dispatch-recovery.test.cjs
+# defect: apps/merchant/src/features/orders/dispatch-recovery.ts:14 edit: Only the immediate next revision may be replayed
+# exit: 1
+# digest: ec04f82b8afbf2a4
+FAIL  merchant-dispatch-recovery. a planted defect made the check fail at apps/merchant/src/features/orders/dispatch-recovery.ts:14: edit: Only the immediate next revision may be replayed (exit 1)
+✖ dispatch recovery only replays a matching next revision for server confirmation (1.885629ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133.871898
+
+✖ failing tests:
+
+test at apps/merchant/src/features/orders/dispatch-recovery.test.cjs:4:1
+✖ dispatch recovery only replays a matching next revision for server confirmation (1.885629ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'replay' !== 'review'
+  
+      at TestContext.<anonymous> (<project>/apps/merchant/src/features/orders/dispatch-recovery.test.cjs:9:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'replay',
+    expected: 'review',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

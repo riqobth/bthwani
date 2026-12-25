@@ -73,11 +73,16 @@ async function verify() {
         await picker.getByRole('button', { name: 'اختيار كابتن بثواني محدد' }).click();
         await picker.getByRole('button', { name: /كابتن #4/ }).waitFor();
         await picker.getByRole('button', { name: 'إغلاق اختيار الكابتن' }).click();
-        const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/reoffer-automatic') && r.request().method() === 'POST');
+        let receipt;
+        await page.route(u => u.pathname.endsWith('/reoffer-automatic'), async route => {
+          const response = await route.fetch();
+          assert.equal(response.status(), 200);
+          receipt = await response.json();
+          await route.abort('failed');
+        }, {times:1});
         await picker.getByRole('button', { name: 'العودة للتوزيع التلقائي' }).click();
-        const response = await sent;
-        assert.equal(response.status(), 200);
-        console.log(JSON.stringify(await response.json()));
+        await page.getByText('تم التحقق من عرض التوزيع بعد إعادة القراءة.', {exact:true}).waitFor();
+        console.log(JSON.stringify(receipt));
       } else {
         await page.route(u => u.pathname.endsWith('/bthwani-candidates'),
           route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
@@ -88,22 +93,22 @@ async function verify() {
         await candidate.click();
         await page.route(u => u.pathname.endsWith('/offer-captain'),
           route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
-        await page.route(u => u.pathname.endsWith('/bthwani-candidates'),
-          route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
         await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
-        await picker.getByText('تعذّر تحميل قائمة كباتن بثواني المتاحين.', {exact: true}).waitFor();
-        assert.equal(await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).count(), 0);
-        await picker.getByRole('button', { name: 'إعادة تحميل الكباتن' }).click();
-        await candidate.click();
+        await page.getByText('راجع حالة الطلب المحدّثة قبل إرسال عرض جديد.', {exact:true}).waitFor();
         await page.route(u => u.pathname.endsWith('/offer-captain'),
           route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
         await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
-        await picker.getByText('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.', {exact: true}).waitFor();
-        const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/offer-captain') && r.request().method() === 'POST');
+        await page.getByText('راجع حالة الطلب المحدّثة قبل إرسال عرض جديد.', {exact:true}).waitFor();
+        let receipt;
+        await page.route(u => u.pathname.endsWith('/offer-captain'), async route => {
+          const response = await route.fetch();
+          assert.equal(response.status(), 200);
+          receipt = await response.json();
+          await route.abort('failed');
+        }, {times:1});
         await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
-        const response = await sent;
-        assert.equal(response.status(), 200);
-        console.log(JSON.stringify(await response.json()));
+        await page.getByText('تم التحقق من عرض التوزيع بعد إعادة القراءة.', {exact:true}).waitFor();
+        console.log(JSON.stringify(receipt));
       }
     } else if (role === 'captain' && storeName === 'held') {
       await page.route(u => u.pathname === '/captain/vehicle/safety-holds',

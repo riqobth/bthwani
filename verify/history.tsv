@@ -310,3 +310,7 @@ ts	id	event	commit	hash	note	result
 2026-12-25T02:04:21Z	developer-json-contract	mutate	1ec2a2d2	810ee7120b9f37f5	killed 1, survived 1, invalid 0. 2 planted of 44 possible, seed 1. Report in verify/mutation/developer-json-contract.txt	killed 1 of 2
 2026-12-25T02:05:56Z	shopping-json-contract	mutate	1ec2a2d2	0bb951aa7c31395d	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-json-contract.txt	killed 1 of 1
 2026-12-25T02:06:00Z	developer-json-contract	mutate	1ec2a2d2	810ee7120b9f37f5	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/developer-json-contract.txt	killed 1 of 1
+2026-12-25T02:09:51Z	merchant-dispatch-recovery	add	d184c6fa	8448f70480692966	A dispatch can be confirmed by replay only for the next offered revision and the owning server must verify the original intent	unchecked
+2026-12-25T02:10:16Z	merchant-dispatch-recovery	amend	d184c6fa	8448f70480692966	was {"property":"A dispatch can be confirmed by replay only for the next offered revision and the owning server must verify the original intent","covers":"apps/merchant/src/features/orders/dispatch-recovery.ts","command":"pnpm run check:live","level":"bounded"} evidence: Use the focused native Node test for the dispatch decision	unchecked
+2026-12-25T02:10:16Z	merchant-dispatch-recovery	run	d184c6fa	8448f70480692966	exit 0, 0.2 s	holds
+2026-12-25T02:10:18Z	merchant-dispatch-recovery	mutate	d184c6fa	8448f70480692966	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/merchant-dispatch-recovery.txt	killed 1 of 1

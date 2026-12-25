@@ -236,7 +236,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalLogout(value);
  }
  const orderSummary=useStoreOrderSummary(client,session,selected?.id,!logoutPending);
- const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder}=useMerchantOrders({
+ const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,
   setAvailability:value=>{setAvailability(value);setAvailabilityVerified(true)},
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock,onOrderChanged:orderSummary.refresh
@@ -686,7 +686,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
            onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
            onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
-           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
+           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={refreshOrders} onDispatchCaptain={dispatchCaptain} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
