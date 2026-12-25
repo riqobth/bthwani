@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Empty, Form, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { parseIntegerInput, ServiceError, type Session, type StoreCommission, type SyntheticAgreementPreview, type productClient } from '@bthwani/api-client';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
 type Props = {
  client: ReturnType<typeof productClient>;
@@ -15,6 +16,7 @@ function dateLabel(value: string) {
 }
 
 export function AgreementPreviewPanel({ client, session, stores, onUnauthorized, onForbidden }: Props) {
+ const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
  const [store, setStore] = useState<number | undefined>();
  const [amount, setAmount] = useState('10000');
  const [rows, setRows] = useState<SyntheticAgreementPreview[] | null>(null);
@@ -50,8 +52,10 @@ export function AgreementPreviewPanel({ client, session, stores, onUnauthorized,
   } catch (err) {
    if (current !== generation.current) return;
    setRows(null);
-   if (err instanceof ServiceError && err.status === 401) onUnauthorized();
-   else if (err instanceof ServiceError && err.status === 403) onForbidden();
+   if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+    handleScopedError(err);
+    if (err.status === 403) setError('لا تتوفر صلاحية معاينة الاتفاقيات التجريبية لهذا الحساب.');
+   }
    else setError('تعذّر تحميل المعاينة. تحقق من المتجر والمبلغ ثم أعد المحاولة.');
   } finally {
    if (current === generation.current) setBusy(false);

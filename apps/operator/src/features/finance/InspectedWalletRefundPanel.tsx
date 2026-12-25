@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Descriptions,Space,Typography} from 'antd';
 import {formatMoney,isNonNilUuid,ServiceError,type InspectedWalletRefundPreview,type InspectedWalletRefund,type InspectedWalletRefundInput,type Session,type productClient} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
 type RefundInput=Omit<InspectedWalletRefundInput,'reason'>&{reason:'full_return_verified'|'partial_return_verified'};
@@ -29,6 +30,7 @@ export function InspectedWalletRefundPanel({client,session,orderId,itemId,title,
  partial:boolean;soldQuantity:number;returnedQuantity:number;
  onUnauthorized:()=>void;onForbidden:()=>void;onClose:()=>void;
 }){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [result,setResult]=useState<RefundResult>();
  const [pending,setPending]=useState<Pending>();
  const [busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false);
@@ -40,10 +42,13 @@ export function InspectedWalletRefundPanel({client,session,orderId,itemId,title,
   client.operatorInspectedWalletRefund(session,orderId,itemId),[client,session,orderId,itemId,partial]);
 
  const report=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401)onUnauthorized();
-  else if(e instanceof ServiceError&&e.status===403)onForbidden();
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setResult(undefined);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية معالجة الاسترداد لهذا الحساب.');
+  }
   else setError('تعذّر التحقق من نتيجة الاسترداد. أعد قراءة الحالة.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
 
  const load=useCallback(async()=>{
   const current=++generation.current;
