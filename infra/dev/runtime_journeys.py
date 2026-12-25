@@ -62,6 +62,11 @@ SHARED = re.compile(
     r"tests/journeys/(_shared/|merchant-store-access/qualification/verify_dev\.py$)|"
     r"infra/dev/runtime_journeys\.py$|\.github/workflows/product\.yml$)"
 )
+# Narrow leaf files inside shared directories that belong solely to specific journeys.
+SCOPED_LEAF_OWNERS = re.compile(
+    r"^(?:apps/customer/src/features/stores/(?:MeasuredOffers|RecoveryPickup|NextOpening)\.tsx"
+    r"|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx)$"
+)
 
 
 OPENAPI_DOMAIN_MAP = (
@@ -144,7 +149,7 @@ def select(paths, openapi_diff=None):
         return tuple(name for name, _ in JOURNEYS)
     non_openapi = [p for p in paths if p and p != "backend/contracts/http/openapi.json"]
     has_openapi = "backend/contracts/http/openapi.json" in paths
-    if any(SHARED.search(path) for path in non_openapi):
+    if any(SHARED.search(path) and not SCOPED_LEAF_OWNERS.match(path) for path in non_openapi):
         return tuple(name for name, _ in JOURNEYS)
     selected = set(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in non_openapi))
     if has_openapi:
@@ -152,9 +157,9 @@ def select(paths, openapi_diff=None):
         if narrowed is None:
             return tuple(name for name, _ in JOURNEYS)
         selected.update(narrowed)
-    # Any unmatched migration must keep full coverage instead of silently selecting zero journeys.
+    # Unclassified store or agreement components and migrations can have shared consumers.
     if any(
-        re.match(r"^backend/database/migrations/[^/]+\.sql$", path)
+        re.match(r"^(?:backend/database/migrations/[^/]+\.sql$|apps/customer/src/features/stores/|apps/merchant/src/features/agreements/)", path)
         and not any(re.match(owners, path) for _, owners in JOURNEYS)
         for path in non_openapi
     ):
@@ -192,10 +197,23 @@ def ci_plan(journeys, max_shards, run_postman):
 # CI planning belongs here, alongside the journey ownership map. The workflow
 # consumes the resulting plan and never independently selects product checks.
 FAST_CHECK_INPUT = re.compile(r"^infra/dev/check-fast(?:\.test)?\.cjs$")
+TOOLING_INPUT = re.compile(
+    r"^(?:infra/dev/(?:android(?:-journey)?|check-(?:android-runtime|eas-archive|expo-prebuild)|build|lifecycle|live|source_snapshot|sqlc_schema|sql_sources|test_[^/]+)\.py$"
+    r"|infra/dev/(?:check-expo-native|check-workspace|expo-native-config)\.cjs$"
+    r"|infra/dev/(?:address-location|check-workspace|expo-native-config)\.test\.cjs$"
+    r"|infra/dev/client-tests\.json$"
+    r"|tools/(?:generate-sqlc|check-docs|test_check_docs)\.py$)"
+)
 BROWSER_DRIVER_INPUT = re.compile(r"^tests/journeys/(?:delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$")
-SHARED_PRODUCT_INPUT = re.compile(r"^(?:package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)")
-FULL_CHECKS = frozenset(("backend", "database", "frontend", "runtime", "postman", "browser"))
+SHARED_PRODUCT_INPUT = re.compile(
+    r"^(?:package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json"
+    r"|infra/dev/runtime_journeys\.py$"
+    r"|tests/journeys/(?:_shared/|merchant-store-access/qualification/verify_dev\.py$)"
+    r"|postman/|\.postman/)"
+)
+FULL_CHECKS = frozenset(("tooling", "backend", "database", "frontend", "runtime", "postman", "browser"))
 MANUAL_CHECKS = {
+    "tooling": ("tooling",),
     "backend": ("backend",), "database": ("database",), "frontend": ("frontend",),
     "typecheck": ("typecheck_only",), "postman": ("runtime", "postman"),
     "browser": ("runtime", "browser"), "integration": ("runtime", "postman", "browser"),
@@ -212,29 +230,45 @@ def product_scope(event, manual_scope, paths, base, openapi_diff=None):
             raise ValueError("unknown manual product scope")
         checks = set(MANUAL_CHECKS[manual_scope])
     elif event == "pull_request":
-        if paths and all(FAST_CHECK_INPUT.match(p) for p in paths):
-            checks = {"frontend", "fast_check_only"}
-        elif paths and all(BROWSER_DRIVER_INPUT.match(p) for p in paths):
-            checks = {"runtime", "browser"}
-        elif any(SHARED_PRODUCT_INPUT.match(p) for p in paths):
+        if not paths or any(SHARED_PRODUCT_INPUT.match(p) for p in paths):
             checks = set(FULL_CHECKS)
         else:
             checks = set()
-            for name, pattern in (
-                ("backend", r"^(?:backend/|tools/)"),
-                ("database", r"^(?:backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)"),
-                ("frontend", r"^(?:apps/|packages/|biome\.json$)"),
-                ("runtime", r"^(?:apps/|packages/|backend/|tools/locked-migrate/)"),
-            ):
-                if any(re.match(pattern, p) for p in paths):
-                    checks.add(name)
+            has_frontend = False
+            fast_only_requested = False
+            for p in paths:
+                if FAST_CHECK_INPUT.match(p):
+                    checks.add("frontend")
+                    fast_only_requested = True
+                elif TOOLING_INPUT.match(p):
+                    checks.add("tooling")
+                elif BROWSER_DRIVER_INPUT.match(p):
+                    checks.update(("runtime", "browser"))
+                elif p.startswith("tests/journeys/"):
+                    if any(re.match(owners, p) for _, owners in JOURNEYS):
+                        checks.update(("runtime", "browser"))
+                    else:
+                        checks.add("frontend")
+                        fast_only_requested = True
+                elif re.match(r"^(?:backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)", p):
+                    checks.update(("backend", "database", "runtime", "postman"))
+                elif re.match(r"^(?:backend/|infra/dev/gateway/)", p):
+                    checks.update(("backend", "runtime", "postman"))
+                elif re.match(r"^(?:apps/|packages/|biome\.json$)", p):
+                    checks.update(("frontend", "runtime"))
+                    has_frontend = True
+                elif re.match(r"^(?:infra/dev/(?:identity/|compose\.yaml$|delivery-demo\.sql$))", p):
+                    checks.update(("runtime", "browser"))
+                else:
+                    checks = set(FULL_CHECKS)
+                    break
             if not checks:
                 checks = set(FULL_CHECKS)
-            else:
-                if checks.intersection(("backend", "database")):
-                    checks.add("postman")
-                if checks.intersection(("frontend", "runtime")) and not ("backend" in checks and "frontend" not in checks):
+            elif checks != FULL_CHECKS:
+                if has_frontend:
                     checks.add("browser")
+                elif fast_only_requested and checks == {"frontend"}:
+                    checks.add("fast_check_only")
     else:
         raise ValueError("unknown CI event")
     selected = ()

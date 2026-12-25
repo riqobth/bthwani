@@ -143,9 +143,11 @@ async function verify() {
    await page.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
    assert.equal(await page.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
    assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isDisabled(),true);
+   const readback=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname==='/operator/appearance/apps/merchant'&&response.status()===200);
    await page.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
-   await accent.waitFor();assert.equal(await accent.inputValue(),'#2455E6');
-   assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isEnabled(),true);
+   assert.equal((await (await readback).json()).draft.accent,'#2455E6');
+   await page.getByRole('button',{name:'نشر المسودة',exact:true}).click({trial:true});
+   assert.equal(await accent.inputValue(),'#2455E6');
    assert.equal(saveCalls,1);
    await openOperatorSection(page,'السياسات');
    if(!await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).isVisible()){

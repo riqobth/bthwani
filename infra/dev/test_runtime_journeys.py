@@ -682,6 +682,34 @@ class RuntimeJourneysTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             shard(("support",), 0)
 
+    def test_local_device_tools_never_schedule_unrelated_product_runtime(self):
+        from runtime_journeys import product_scope
+        base = "c" * 40
+        for path in ("infra/dev/android.py", "infra/dev/android-journey.py", "infra/dev/check-android-runtime.py", "infra/dev/check-eas-archive.py", "infra/dev/test_android_journey.py"):
+            with self.subTest(path=path):
+                plan = product_scope("pull_request", "full", [path], base)
+                self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, {"run_tooling"})
+                self.assertEqual(plan["journey_shards"], [])
+        plan = product_scope("pull_request", "full", ["infra/dev/android.py", "apps/operator/src/features/policies/CommissionPolicyPanel.tsx"], base)
+        self.assertEqual(plan["focused_journeys"], "commission-policy")
+        self.assertTrue(plan["run_tooling"])
+        self.assertFalse(plan["run_backend"] or plan["run_database"])
+
+    def test_manual_evidence_driver_changes_do_not_run_unrelated_product_journeys(self):
+        from runtime_journeys import product_scope
+        base = "b" * 40
+        plan = product_scope("pull_request", "full", ["tests/journeys/navigation/merchant-intake-lifecycle.cjs"], base)
+        self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, {"run_frontend", "run_fast_check_only"})
+        self.assertEqual(plan["journey_shards"], [])
+
+    def test_known_leaf_owners_do_not_expand_to_unrelated_journeys(self):
+        self.assertEqual(select(["apps/customer/src/features/stores/MeasuredOffers.tsx"]), ("measured-quantity",))
+        self.assertEqual(select(["apps/customer/src/features/stores/RecoveryPickup.tsx"]), ("measured-quantity",))
+        self.assertEqual(select(["apps/merchant/src/features/agreements/StoreAgreementReadiness.tsx"]), ("merchant-agreement", "store-agreement-gap"))
+        for path in ("apps/customer/src/features/stores/StoreExperience.tsx", "apps/customer/src/features/stores/UnknownNewSharedComponent.tsx", "apps/merchant/src/features/agreements/AgreementPanel.tsx"):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), select(None))
+
     def test_github_scope_classifies_existing_product_owners_without_skipping_gates(self):
         from runtime_journeys import product_scope
         base = "d" * 40

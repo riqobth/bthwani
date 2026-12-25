@@ -313,10 +313,6 @@ test('a Go test edit selects its package without loading the application graph',
   assert.deepEqual(resolveGoPackages(['backend/cmd/api/identity_test.go']), ['./cmd/api']);
 });
 
-test('CI coverage provenance changes do not run documentation or app suites', () => {
-  assert.deepEqual(planChecks(['tools/ci_coverage_origin.py']).map(x => x.id), ['ci-coverage-test']);
-});
-
 test('a theme-only edit does not compile or run product client tests', () => {
   const step = planChecks(['packages/design-tokens/src/colors.ts']).find(x => x.id === 'client');
   assert.deepEqual(step.args, ['test:client', 'theme']);

@@ -234,7 +234,6 @@ function planChecks(files, options = {}) {
     /^infra\/dev\/check-workspace/.test(file);
   const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
   const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
-  const ciCoverageFile = (file) => /^tools\/(?:test_)?ci_coverage_origin\.py$/.test(file);
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
@@ -294,7 +293,7 @@ function planChecks(files, options = {}) {
       args: ['exec', 'biome', 'lint', '--no-errors-on-unmatched', ...lintFiles],
     });
   }
-  if (unknownChanged || files.some(file => docsFile(file) && !ciCoverageFile(file))) {
+  if (unknownChanged || files.some(docsFile)) {
     steps.push({
       id: 'docs',
       label: 'Docs & tools checks',
@@ -324,12 +323,6 @@ function planChecks(files, options = {}) {
       id: 'dev-python-tests', label: 'Development Python tests', cmd: 'python3',
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p',
         singleTest ? path.posix.basename(pythonFiles[0]) : 'test_*.py'],
-    });
-  }
-  if (files.some(ciCoverageFile)) {
-    steps.push({
-      id: 'ci-coverage-test', label: 'CI coverage provenance tests', cmd: 'python3',
-      args: ['-B', '-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_ci_coverage_origin.py'],
     });
   }
   if (files.some(file => dbMigrationFile(file) || file === 'infra/dev/migrations.sha256')) {
