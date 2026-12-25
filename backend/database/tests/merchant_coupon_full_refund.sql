@@ -24,6 +24,7 @@ DECLARE
  customer uuid:='19998003-0000-4000-8000-000000000001';
  store bigint; item bigint; other_item bigint; o bigint; partial_order bigint; multi_order bigint;
  percent_order bigint; zero_discount_order bigint; free_order bigint; loop_order bigint;
+ report jsonb; campaign bigint; coupon bigint;
  version text; preview jsonb; receipt jsonb; account bigint; other_account bigint; balance bigint; entry bigint; snapshot jsonb;
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Coupon refund store');
@@ -32,6 +33,17 @@ BEGIN
  item:=catalog.create_item(merchant,store,gen_random_uuid(),'First','unit',1001,'YER',20,true);
  other_item:=catalog.create_item(merchant,store,gen_random_uuid(),'Second','unit',503,'YER',20,true);
  ASSERT promotions.create_store_coupon(merchant,store,'REFUND202','Synthetic discount','fixed_minor',202,'YER',0,NULL,true,NULL,NULL) IS NOT NULL;
+ SELECT id INTO coupon FROM promotions.coupons WHERE store_id=store AND code='REFUND202';
+ BEGIN
+   PERFORM promotions.create_campaign(merchant,store,coupon,'Past',now()-interval '2 days',now()-interval '1 day',true);
+   ASSERT false;
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+ campaign:=(promotions.create_campaign(merchant,store,coupon,'Test',now()-interval '1 day',now()+interval '1 day',false)->>'id')::bigint;
+ ASSERT campaign IS NOT NULL;
+ ASSERT promotions.campaign_results(customer,store,7) IS NULL;
+ ASSERT promotions.operator_campaign_results(merchant,7) IS NULL;
+ ASSERT NOT has_function_privilege('scope_runtime','promotions.campaign_results_data(bigint,integer)','EXECUTE');
  INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
  VALUES('29810000-0000-4000-8000-000000000001',store,'YER',500,'order_total','platform','wallet','truncate_minor',
    tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview');
@@ -71,7 +83,10 @@ BEGIN
  ASSERT finance.hold_order_payment(customer,multi_order,gen_random_uuid())>0;
  ASSERT finance.hold_order_payment(customer,percent_order,gen_random_uuid())>0;
  ASSERT finance.hold_order_payment(customer,zero_discount_order,gen_random_uuid())>0;
+ ASSERT promotions.campaign_results(merchant,store,7)->'rows'='[]'::jsonb;
  UPDATE commerce.orders SET status='completed' WHERE id IN(o,partial_order,multi_order,percent_order,zero_discount_order,free_order);
+ report:=promotions.campaign_results(merchant,store,7)->'rows'->0;
+ ASSERT report->>'completedOrders'='3' AND report->>'settledOrders'='0' AND report->>'settledMinor'='0';
  ASSERT finance.settle_order_by_policy(op,o)>0;
  ASSERT finance.settle_order_by_policy(op,partial_order)>0;
  ASSERT finance.settle_order_by_policy(op,multi_order)>0;
@@ -230,6 +245,11 @@ BEGIN
  ASSERT (SELECT sum(amount_minor) FROM finance.postings WHERE entry_id=entry)=0;
  ASSERT (SELECT balance_minor FROM finance.accounts WHERE id=account)=balance-1710;
  ASSERT (SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' AND reference_id=o)=1;
+ report:=promotions.campaign_results(merchant,store,30)->'rows'->0;
+ ASSERT report @> '{"currency":"YER","completedOrders":3,"salesMinor":5903,"discountMinor":606,
+   "settledOrders":3,"settledMinor":5903,"refundedOrders":1,"refundMinor":1800}'::jsonb,report::text;
+ ASSERT EXISTS (SELECT FROM jsonb_array_elements(promotions.operator_campaign_results(op,30)->'rows') v
+   WHERE (v->>'campaignId')::bigint=campaign AND v=report);
  ASSERT finance.customer_inspected_wallet_refund(customer,o,item)->>'amountMinor'='1800';
  ASSERT finance.merchant_inspected_wallet_refund(merchant,o,item)=finance.customer_inspected_wallet_refund(customer,o,item);
  ASSERT finance.customer_inspected_wallet_refund(merchant,o,item)='404'::jsonb;

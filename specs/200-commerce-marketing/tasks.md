@@ -20,3 +20,11 @@ readback. No duplicate writes were sent. Chrome/API qualification passed
 
 - [x] Share public Store and item links, reuse QR and show existing discount data.
 - [x] Verify unpublished Store recovery, link contents, product reload and missing items in Chrome.
+
+- [x] Show merchant cost and remaining fixed discount ceiling, and reject
+  disabled, depleted and disjoint campaign windows on the server.
+- [x] Verify Finance journal matching before and after settlement, refund
+  replay, cross-Store denial and Merchant/Operator agreement.
+- [x] Review current opted-in marketplace opportunities and show Store stock,
+  demand, cancellation and refund guidance without writes.
+- [x] Keep platform funding closed under owner decision 05 after evaluation.

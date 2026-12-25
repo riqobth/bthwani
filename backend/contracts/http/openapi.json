@@ -67727,7 +67727,8 @@
           "platformOptIn",
           "featured",
           "revision",
-          "storeName"
+          "storeName",
+          "eligibleNow"
         ],
         "properties": {
           "id": {
@@ -67780,6 +67781,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "eligibleNow": {
+            "type": "boolean"
           }
         }
       },
@@ -68007,7 +68011,11 @@
           "currency",
           "completedOrders",
           "salesMinor",
-          "discountMinor"
+          "discountMinor",
+          "settledOrders",
+          "settledMinor",
+          "refundedOrders",
+          "refundMinor"
         ],
         "properties": {
           "campaignId": {
@@ -68033,6 +68041,30 @@
             "maximum": 9007199254740991
           },
           "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "settledOrders": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "settledMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "refundedOrders": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "refundMinor": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,

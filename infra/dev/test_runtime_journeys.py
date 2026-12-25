@@ -726,6 +726,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "tests/journeys/marketing/live-browser.cjs"):
             self.assertIn("marketing-campaigns", select([path]))
         self.assertIn("marketing-campaigns", select(["apps/customer/src/features/discovery/usePublicCampaignFeed.ts"]))
+        self.assertIn("marketing-campaigns", select(["backend/database/migrations/00311_campaign_evidence.sql"]))
         self.assertIn("marketing-campaigns", select(["backend/database/migrations/00270_campaign_card_expiry.sql"]))
         self.assertIn("marketing-campaigns", select(["backend/database/tests/campaign_card_expiry.sql"]))
 

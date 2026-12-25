@@ -31,6 +31,8 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
  },[client,session,revision,onUnauthorized]);
  const now=Date.now();
  const active=campaigns?.filter(c=>c.enabled&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt));
+ const refunds=new Set(results?.rows.filter(r=>r.refundedOrders>0).map(r=>r.campaignId));
+ const ready=campaigns?.filter(c=>c.eligibleNow&&!c.featured);
  const scheduled=campaigns?.filter(c=>c.enabled&&Date.parse(c.startsAt)>now);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   {errors.length?<Alert type="warning" showIcon title={[...new Set(errors)].join(' ')} action={<Button onClick={()=>setRevision(n=>n+1)}>إعادة المحاولة</Button>}/>:null}
@@ -45,10 +47,13 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
      <Button type="link" onClick={()=>navigate('/marketing-campaigns?state='+filter)}>عرض الحملات</Button>
     </Card>)}
    </Space>
+   {ready?.length?<Alert showIcon type="info" title={`فرص النمو · ${ready.length} من الحملات مؤهلة الآن بإذن المتجر. راجع التغطية قبل الإبراز.`}
+    action={<Button onClick={()=>navigate('/marketing-campaigns?state=ready')}>مراجعة الفرص</Button>}/>:null}
    <Card title="الحملات الجارية" extra={<Button onClick={()=>onNavigate('marketing-campaigns')}>كل الحملات</Button>}>
     {active?<Table rowKey="id" dataSource={active} pagination={{pageSize:5,hideOnSinglePage:true}} locale={{emptyText:<Empty description="لا توجد حملات جارية"/>}} columns={[
      {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
-     {title:'الإبراز',render:(_,c)=>c.featured?'مميزة':c.platformOptIn?'متاحة للمراجعة':'للمتجر فقط'},
+     {title:'الإبراز',render:(_,c)=>c.eligibleNow?(c.featured?'مميزة':'متاحة للمراجعة'):c.platformOptIn?'غير مؤهلة الآن':'للمتجر فقط'},
+     {title:'قبل الترويج',render:(_,c)=>!c.eligibleNow?'—':!results?'النتائج غير متاحة':refunds.has(c.id)?'راجع استردادات آخر 7 أيام':'راجع تغطية التوصيل'},
      {title:'الإجراء',render:(_,c)=><Button type="link" onClick={()=>onNavigate('marketing-campaigns',c.id)}>عرض الحملة</Button>},
     ]}/>:<Typography.Text type="secondary">بيانات الحملات غير متاحة.</Typography.Text>}
    </Card>

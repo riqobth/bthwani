@@ -16,3 +16,11 @@ and QR. Customers may share the Store or an available catalogue item's details.
 A link carries only the Store and optional item ID. Opening it never changes a
 cart. Show unavailable items and allow retry after failed reads. Operator
 overview shows featuring consent and coupon discounts by currency.
+
+Campaign review shows Store funding, available uses and the intersection of
+coupon and campaign dates. Reject creation without usable overlap. Operator
+suggestions use current published eligibility and consent. Merchant suggestions
+use coupon availability or reconciled results. Suggestions never write.
+For each completed coupon cohort report matched settlement count and gross
+amount, refunded order count and recorded refund amount in the same currency.
+No inference of source, incrementality, profit or cash payout.

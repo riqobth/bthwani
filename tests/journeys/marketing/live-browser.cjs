@@ -46,13 +46,23 @@ const assert=require('node:assert/strict');
   });
   assert.equal(couponResponse.status(),201);
   await openMerchantSection(merchant,'التسويق',store.name);
+  const form=merchant.getByTestId('merchant-coupons-panel');
+  await form.getByRole('button',{name:'مبلغ ثابت'}).click();
+  await form.getByLabel('قيمة الخصم (بالوحدة الصغرى)').fill('50000');
+  await form.getByText(/يتحمل المتجر 500.00 YER/).waitFor();
+  await form.getByLabel('حد الاستخدام (اختياري)').fill('3');
+  await form.getByText(/أقصى خصم للاستخدامات المتبقية للكوبون 1,500.00 YER/).waitFor();
   await merchant.getByRole('button',{name:'الحملات',exact:true}).click();
+  await merchant.getByText(/فرصة للنمو/).waitFor();
   await merchant.getByRole('button',{name:'إنشاء حملة',exact:true}).click();
   await merchant.getByRole('button',{name:new RegExp(code)}).click();
   const title='حملة اختبار '+code;
   await merchant.getByLabel('عنوان الحملة').fill(title);
   await merchant.getByRole('button',{name:'السماح بعرض الحملة في المنصة',exact:true}).click();
   await merchant.getByRole('button',{name:'مراجعة الحملة',exact:true}).click();
+  await merchant.getByText(/يتحمل المتجر الخصم/).waitFor();
+  await merchant.getByText(/لا يوجد سقف إجمالي ثابت/).waitFor();
+  await merchant.getByText(/فترة الظهور الممكنة/).waitFor();
   const previewWrites=[];
   const watchPreview=r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/marketing/campaigns'))previewWrites.push(r.url())};
   merchant.on('request',watchPreview);
@@ -88,7 +98,10 @@ const assert=require('node:assert/strict');
   await openOperatorSection(operator,'نظرة عامة على التسويق');
   await operator.getByText('قيمة الخصومات',{exact:true}).waitFor();
   await operator.getByText('الإبراز',{exact:true}).waitFor();
-  await openOperatorSection(operator,'حملات المنصة');
+  await operator.getByRole('button',{name:'مراجعة الفرص'}).click();
+  await operator.waitForURL('**/marketing-campaigns?state=ready');
+  await operator.getByRole('row').filter({has:operator.getByText(title,{exact:true})}).getByText('مؤهلة الآن',{exact:true}).waitFor();
+  await operator.getByRole('button',{name:'عرض كل الحملات'}).click();
   const row=operator.getByRole('row').filter({has:operator.getByText(title,{exact:true})});
   let featureWrites=0,featureCommitted=false,featureReadFailed=false;
   const featureRoute=url=>/\/operator\/marketing\/campaigns(?:\/\d+\/feature)?$/.test(url.pathname);
@@ -111,7 +124,7 @@ const assert=require('node:assert/strict');
   await row.getByRole('button',{name:'إزالة التمييز',exact:true}).click();
   await operator.getByText('تأكيد',{exact:true}).click();
   await operator.getByText('الحالة المطلوبة ظاهرة في القائمة المحدثة. لم نرسل تغييرًا آخر.').waitFor();
-  await row.getByText('بإذن التاجر',{exact:true}).waitFor();
+  await row.getByText('مؤهلة الآن',{exact:true}).waitFor();
   assert.equal(featureWrites,2);
   await operator.unroute(featureRoute);
   await row.getByRole('button',{name:'تمييز الحملة',exact:true}).click();
@@ -218,6 +231,7 @@ const assert=require('node:assert/strict');
   await customer.getByTestId('marketing-campaign-'+campaign.id).waitFor();
   await openOperatorSection(operator,'نتائج التسويق');
   await operator.getByText(/حسب تاريخ إنشاء الطلب. لا تثبت النتائج/).waitFor();
+  await operator.getByRole('columnheader',{name:'استردادات مسجلة',exact:true}).waitFor();
   const card=merchant.getByTestId('merchant-campaign-'+campaign.id);
   const pause=card.getByRole('button',{name:'إيقاف ظهور الحملة',exact:true});
   const stateResponse=()=>merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+campaign.id+'/state'));
@@ -264,6 +278,44 @@ const assert=require('node:assert/strict');
   await card.getByRole('button',{name:'السماح للمنصة بالعرض',exact:true}).waitFor();
   const withdrawn=await (await customer.request.get(origin('customer')+'/public/marketing/campaigns')).json();
   assert.ok(!withdrawn.some(c=>c.id===campaign.id));
+  const reportRoute=url=>url.pathname.endsWith('/marketing/results');
+  await merchant.route(reportRoute,async route=>{
+   const response=await route.fetch();
+   const snapshot=await response.json();
+   await route.fulfill({response,json:{...snapshot,rows:[{campaignId:campaign.id,currency:'YER',completedOrders:3,
+    salesMinor:5903,discountMinor:606,settledOrders:3,settledMinor:5903,refundedOrders:1,refundMinor:1800}]}});
+  });
+  const stockRoute=url=>url.pathname==='/stores/'+store.id+'/stock-priorities';
+  let scenario='empty';
+  await merchant.route(stockRoute,async route=>{
+   if(new URL(route.request().url()).searchParams.get('days')==='30'){
+    await route.fulfill({status:503});return;
+   }
+   const response=await route.fetch();
+   const {performance}=await response.json();
+   const item={itemId:1,title:'خبز',unit:'رغيف',orderCount:3};
+   await route.fulfill({response,json:{performance:{...performance,
+    counts:{pending:0,accepted:0,ready:0,completed:3,cancelled:scenario==='cancelled'?4:0,rejected:0},
+    completedSales:[{currency:'YER',orderCount:3,totalMinor:5903}],topItems:[{...item,quantity:4}]},
+    priorities:scenario==='empty'?[{...item,stockQty:0,attention:'empty'}]:[]}});
+  });
+  await merchant.getByRole('button',{name:'النتائج',exact:true}).click();
+  await merchant.getByText(/راجع أسباب الاسترداد/).waitFor();
+  await merchant.getByText(/تسويات مطابقة قبل الاسترداد · 3/).waitFor();
+  await merchant.getByText(/راجع مخزون «خبز»/).waitFor();
+  scenario='cancelled';
+  await merchant.getByRole('button',{name:'تحديث النتائج',exact:true}).click();
+  await merchant.getByText(/راجع أسباب الإلغاء والرفض/).waitFor();
+  scenario='available';
+  await merchant.getByRole('button',{name:'تحديث النتائج',exact:true}).click();
+  await merchant.getByText(/فكّر في مشاركة رابط المتجر/).waitFor();
+  await merchant.getByRole('button',{name:'آخر 30 يومًا',exact:true}).click();
+  await merchant.getByText(/تعذرت قراءة مؤشرات المتجر/).waitFor();
+  await merchant.getByText(/راجع أسباب الاسترداد/).waitFor();
+  assert.equal(await merchant.getByText(/فكّر في مشاركة رابط المتجر/).count(),0);
+  await merchant.unroute(stockRoute);
+  await merchant.unroute(reportRoute);
+  await merchant.getByRole('button',{name:'الحملات',exact:true}).click();
   console.log('PASS live merchant creation, operator featuring, customer discovery, results, pause, valid coupon, resume and platform withdrawal');
   if(fixture){
    const bannerTitle='لافتة اختبار '+code;

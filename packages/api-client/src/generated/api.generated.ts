@@ -9639,6 +9639,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             storeName: string;
+            eligibleNow: boolean;
         };
         CreateMarketingCampaignInput: {
             /** Format: int64 */
@@ -9707,6 +9708,14 @@ export interface components {
             salesMinor: number;
             /** Format: int64 */
             discountMinor: number;
+            /** Format: int64 */
+            settledOrders: number;
+            /** Format: int64 */
+            settledMinor: number;
+            /** Format: int64 */
+            refundedOrders: number;
+            /** Format: int64 */
+            refundMinor: number;
         };
         MarketingResults: {
             /** Format: date-time */

@@ -10,3 +10,25 @@ Fleetbase Storefront e7e6c706c73a (server/src/Promotions/PromotionEngine.php)
 keeps eligibility at checkout. Sharing needs no new promotion writer.
 Shopify Dawn snippets/share-button.liquid informed the copy fallback only.
 No tracking, payout, customer list or external redirect service is required.
+
+Funding review: keep Store funding only. No approved platform budget,
+allocation, reversal terms or spend authority exist for this increment.
+A later decision must specify currency, capped reservations, expiry, retries,
+refund allocation and stop authority before activation. No new ledger.
+Use current public eligibility for suggestions only. Checkout and discovery
+revalidate independently. Aggregate refunds per order before summing sales.
+
+Guidance uses the existing Store stock priorities snapshot for the chosen
+period. Show one tip in order of stock risk, cancellations plus rejections
+exceeding completions, then an item seen in completed orders. This is a
+review heuristic, independent of coupon performance. No tip without evidence.
+Operator opportunities use published Store eligibility and current campaign
+consent. A refund prompts review without claiming a cause. Calculations of
+remaining fixed coupon exposure use integer minor units and include direct use.
+A usage limit alone cannot cap percentage discounts in currency.
+
+Reused the deterministic guidance direction in the intelligence reference
+0fae2b0300eb9985a23e04b254f9110962b75fb9, section 1. Direct design review
+covered expired schedules, cross-Store reads, stale results and double
+counting. No independent Goldfish or hosted CodeRabbit review was performed.
+Use the existing OpenAPI, real PostgreSQL and browser tests for these reads.

@@ -14,3 +14,7 @@ Use the existing public Store and scoped catalogue lookup. Set
 EXPO_PUBLIC_CUSTOMER_ORIGIN to the Customer HTTPS origin for Merchant and
 native Customer builds. Customer Web uses its own origin. Reuse the Captain
 QR renderer from ui-expo and system sharing with a Web copy fallback.
+
+Reuse public campaign eligibility and Finance journal evidence via aggregate
+SQL. Extend the existing OpenAPI responses, clients and existing screens.
+Qualify with transactional coupon/refund fixtures and synthetic Web journeys.
