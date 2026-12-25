@@ -42,6 +42,7 @@
     "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/orders/return-recovery.test.cjs",
     "apps/merchant/src/features/orders/dispatch-recovery.test.cjs",
+    "apps/customer/src/features/discovery/measured-pagination.test.cjs",
     "apps/merchant/src/features/promotions/coupon-schedule.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",
     "apps/merchant/src/features/catalog/measured-stock-summary.test.cjs",

@@ -46,3 +46,13 @@ measured-sale fixture now executes the ordinary supplier-reviewed purchase and
 shipment paths as `scope_runtime`, checking rejection, replay, and the denied
 legacy entry points. The same current-schema fixture reproduces the failure on
 288 and passes after upgrading to 289. No production data was touched.
+
+### Measured offer pagination recovery
+
+Store and marketplace browsing now stop after a short or empty response,
+including when the final nonempty page contains exactly 24 offers. Marketplace
+navigation retains the preceding cursors so customers can return from an empty
+page. The client tests cover full, short and empty pages. The Chrome journey
+passed with synthetic paginated responses over real offer data, including
+return navigation, alongside its existing 52 qualification checks. Native
+device acceptance remains open.
