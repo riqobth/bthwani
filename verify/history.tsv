@@ -391,3 +391,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T17:51:53Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 5 of 6
 2026-12-25T17:53:15Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 6 of 6
 2026-12-25T17:53:15Z	merchant-stock-priorities	sync	02a09697	860d895240eeecd7	Reviewed current Store and window guards, discrete offer matching, catalogue stock attention, and deterministic ordering. Six targeted Go mutations were detected.	holds
+2026-12-25T18:14:11Z	marketplace-basket-review	add	5c5c2593	f0a03db690ca69b8	Marketplace review preserves source scope and reports a full merchandise total only for complete compatible public offers.	unchecked
+2026-12-25T18:14:11Z	marketplace-basket-review	run	5c5c2593	f0a03db690ca69b8	exit 0, 0.8 s	holds
+2026-12-25T18:14:24Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 5 of 6
+2026-12-25T18:15:31Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 6 of 6
+2026-12-25T18:15:32Z	marketplace-basket-review	sync	5c5c2593	f0a03db690ca69b8	Reviewed public Store scope, exact compatible totals and missing identity handling. Six targeted mutations were caught after adding a missing-evidence case.	holds

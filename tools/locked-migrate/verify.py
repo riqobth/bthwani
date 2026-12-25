@@ -2448,6 +2448,12 @@ try:
         if basket.returncode: print("Marketplace basket fixture:",basket.stderr[-2500:],flush=True)
         check("Current marketplace basket respects exact offers and consent withdrawal",basket.returncode==0)
 
+        with (SOURCE.parent/"tests/marketplace_basket_review.sql").open() as fixture:
+            review=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if review.returncode: print("Marketplace basket review fixture:",review.stderr[-2500:],flush=True)
+        check("Marketplace basket review reports partial matches without exposing private offers",review.returncode==0)
+
         with (SOURCE.parent/"tests/location_revocation_bound.sql").open() as fixture:
             bound=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if bound.returncode: print("Location bound fixture:",bound.stderr[-1600:],flush=True)

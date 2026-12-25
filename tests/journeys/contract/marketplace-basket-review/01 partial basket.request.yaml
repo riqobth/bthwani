@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores/{{storeId}}/basket-marketplace-review"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{body}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("partial public matches", () => {
+        const r=pm.response.json(),s=r.stores.find(x=>x.storeId===Number(pm.variables.get("targetId")));
+        pm.expect(r.unidentifiedSourceIds).to.have.length(1);
+        pm.expect(s.items.map(x=>x.status)).to.eql(["matched","missing","unidentified"]);
+        pm.expect(s.matchedSubtotalMinor).to.eql(160);pm.expect(s.subtotalMinor).to.eql(null);
+      });
+    language: text/javascript
+order: 1000

@@ -5100,6 +5100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{id}/basket-marketplace-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewMarketplaceBasket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/basket-marketplace-comparison": {
         parameters: {
             query?: never;
@@ -10539,6 +10555,33 @@ export interface components {
             accepted: number;
             /** Format: int64 */
             ready: number;
+        };
+        MarketplaceBasketReviewLine: {
+            /** Format: int64 */
+            sourceItemId: number;
+            /** @enum {string} */
+            status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
+            offer: components["schemas"]["PublicCatalogItem"] | null;
+        };
+        MarketplaceBasketReviewStore: {
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            items: components["schemas"]["MarketplaceBasketReviewLine"][];
+            /** Format: int64 */
+            matchedSubtotalMinor: number | null;
+            /** Format: int64 */
+            subtotalMinor: number | null;
+        };
+        MarketplaceBasketReview: {
+            currency: string;
+            /** Format: int64 */
+            sourceSubtotalMinor: number;
+            source: components["schemas"]["PublicCatalogItem"][];
+            unidentifiedSourceIds: number[];
+            stores: components["schemas"]["MarketplaceBasketReviewStore"][];
+            /** Format: int64 */
+            nextAfter: number | null;
         };
         BasketComparisonInput: {
             items: components["schemas"]["BudgetPreviewLine"][];
@@ -38856,6 +38899,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ReviewMarketplaceBasket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketComparisonInput"];
+            };
+        };
+        responses: {
+            /** @description Public comparable lines and known merchandise subtotals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceBasketReview"];
+                };
+            };
+            /** @description Invalid lines or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source Store does not participate */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source offers cannot be reviewed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

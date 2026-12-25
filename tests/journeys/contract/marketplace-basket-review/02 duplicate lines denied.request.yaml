@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores/{{storeId}}/basket-marketplace-review"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"items":[{"itemId":{{firstId}},"quantity":1},{"itemId":{{firstId}},"quantity":2}]}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(400));
+      pm.test("no comparison", () => pm.expect(pm.response.json()).not.to.have.property("stores"));
+    language: text/javascript
+order: 2000

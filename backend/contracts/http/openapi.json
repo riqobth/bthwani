@@ -44374,6 +44374,59 @@
         }
       }
     },
+    "/public/stores/{id}/basket-marketplace-review": {
+      "post": {
+        "operationId": "ReviewMarketplaceBasket",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasketComparisonInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Public comparable lines and known merchandise subtotals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceBasketReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid lines or cursor"
+          },
+          "404": {
+            "description": "Source Store does not participate"
+          },
+          "409": {
+            "description": "Source offers cannot be reviewed"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
     "/public/stores/{id}/basket-marketplace-comparison": {
       "post": {
         "operationId": "CompareMarketplaceBasket",
@@ -71259,6 +71312,144 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          }
+        }
+      },
+      "MarketplaceBasketReviewLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceItemId",
+          "status",
+          "offer"
+        ],
+        "properties": {
+          "sourceItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "missing",
+              "ambiguous",
+              "unidentified",
+              "incompatible",
+              "insufficient"
+            ]
+          },
+          "offer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicCatalogItem"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "MarketplaceBasketReviewStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "storeName",
+          "items",
+          "matchedSubtotalMinor",
+          "subtotalMinor"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBasketReviewLine"
+            }
+          },
+          "matchedSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "nullable": true
+          }
+        }
+      },
+      "MarketplaceBasketReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "sourceSubtotalMinor",
+          "source",
+          "unidentifiedSourceIds",
+          "stores",
+          "nextAfter"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "sourceSubtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PublicCatalogItem"
+            }
+          },
+          "unidentifiedSourceIds": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "stores": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBasketReviewStore"
+            }
+          },
+          "nextAfter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
           }
         }
       },

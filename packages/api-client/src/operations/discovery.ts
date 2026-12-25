@@ -14,6 +14,7 @@ UpdateServiceAreaInput,
 import {canonicalGtin} from "../validation/gtin";
 import { ServiceError } from "../service-error";
 import { parseOffer } from "../validation/catalog";
+import {parseMarketplaceBasketReview} from "../validation/marketplace-basket-review";
 import {
 boundedText,
 exactRecord,
@@ -116,6 +117,16 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return stores;
       }),
+    reviewMarketplaceBasket: (id:number,body:import('../generated/api.generated').components['schemas']['BasketComparisonInput']) => bounded(async(signal)=>{
+      if(!storeId(id)||(body.afterStoreId!==undefined&&!storeId(body.afterStoreId))||
+       !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
+       body.items.some(line=>!storeId(line.itemId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||
+       new Set(body.items.map(line=>line.itemId)).size!==body.items.length)throw new ServiceError(400);
+      const r=await api.POST('/public/stores/{id}/basket-marketplace-review',{signal,params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!r.data)throw new ServiceError(503);
+      return parseMarketplaceBasketReview(r.data,id,body);
+    }),
     compareMarketplaceBasket: (id:number,body:import('../generated/api.generated').components['schemas']['BasketComparisonInput']) => bounded(async(signal)=>{
       if(!storeId(id)||(body.afterStoreId!==undefined&&!storeId(body.afterStoreId))||
        !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
