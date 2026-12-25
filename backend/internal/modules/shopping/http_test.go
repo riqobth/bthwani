@@ -6,10 +6,24 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 )
+
+type stubWriter struct {
+	id      int64
+	nextRev int64
+	err     error
+}
+
+func (s stubWriter) CreateRequest(context.Context, uuid.UUID, string, string, int64) (int64, error) {
+	return s.id, s.err
+}
+func (s stubWriter) CancelRequest(context.Context, uuid.UUID, int64, int64) (int64, error) {
+	return s.nextRev, s.err
+}
 
 type stubReader struct {
 	rows []CustomerRequestRecord
@@ -51,5 +65,33 @@ func TestHandleListCustomerRequests(t *testing.T) {
 	fail.HandleListCustomerRequests(rec, httptest.NewRequest(http.MethodGet, "/shopping/requests", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d", rec.Code)
+	}
+}
+
+func TestHandleShoppingWrites(t *testing.T) {
+	sub := uuid.New()
+	allow := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return sub, true }
+	h := NewHandler(stubReader{}, allow).WithWriter(stubWriter{id: 21, nextRev: 2})
+
+	rec := httptest.NewRecorder()
+	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
+		strings.NewReader(`{"productUrl":"https://store.example/item/5","optionsText":"M","quantity":2}`)))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
+		strings.NewReader(`{"productUrl":"ftp://bad.example/item","quantity":1}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on invalid url, got %d", rec.Code)
+	}
+
+	conflict := NewHandler(stubReader{}, allow).WithWriter(stubWriter{err: ErrConflict})
+	rec = httptest.NewRecorder()
+	conflict.HandleCancelRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests/21/cancel",
+		strings.NewReader(`{"revision":1}`)), 21)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 on cancel conflict, got %d", rec.Code)
 	}
 }
