@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 
@@ -174,29 +175,123 @@ def shard(journeys, max_shards=3):
     ]
 
 
+# Some focused journeys couple their browser outcome to contract verification.
+# Keep the prerequisite at the journey planner, not repeated in each CI step.
+FOCUSED_POSTMAN = frozenset(("customer-order-qualification", "commission-policy", "coupon-inspected-refund"))
+
+
+def ci_plan(journeys, max_shards, run_postman):
+    selected = tuple(journeys)
+    shards = shard(selected, max_shards)
+    for item in shards:
+        item["postman"] = run_postman or bool(FOCUSED_POSTMAN.intersection(item["journeys"].split(",")))
+    return {"focused_journeys": " ".join(selected), "journey_shards": shards,
+            "prepare_postman": run_postman or any(item["postman"] for item in shards)}
+
+
+# CI planning belongs here, alongside the journey ownership map. The workflow
+# consumes the resulting plan and never independently selects product checks.
+FAST_CHECK_INPUT = re.compile(r"^infra/dev/check-fast(?:\.test)?\.cjs$")
+BROWSER_DRIVER_INPUT = re.compile(r"^tests/journeys/(?:delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$")
+SHARED_PRODUCT_INPUT = re.compile(r"^(?:package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)")
+FULL_CHECKS = frozenset(("backend", "database", "frontend", "runtime", "postman", "browser"))
+MANUAL_CHECKS = {
+    "backend": ("backend",), "database": ("database",), "frontend": ("frontend",),
+    "typecheck": ("typecheck_only",), "postman": ("runtime", "postman"),
+    "browser": ("runtime", "browser"), "integration": ("runtime", "postman", "browser"),
+    "full": FULL_CHECKS,
+}
+
+
+def product_scope(event, manual_scope, paths, base, openapi_diff=None):
+    paths = tuple(p for p in paths or () if p)
+    if event == "push":
+        checks = set(FULL_CHECKS)
+    elif event == "workflow_dispatch":
+        if manual_scope not in MANUAL_CHECKS:
+            raise ValueError("unknown manual product scope")
+        checks = set(MANUAL_CHECKS[manual_scope])
+    elif event == "pull_request":
+        if paths and all(FAST_CHECK_INPUT.match(p) for p in paths):
+            checks = {"frontend", "fast_check_only"}
+        elif paths and all(BROWSER_DRIVER_INPUT.match(p) for p in paths):
+            checks = {"runtime", "browser"}
+        elif any(SHARED_PRODUCT_INPUT.match(p) for p in paths):
+            checks = set(FULL_CHECKS)
+        else:
+            checks = set()
+            for name, pattern in (
+                ("backend", r"^(?:backend/|tools/)"),
+                ("database", r"^(?:backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)"),
+                ("frontend", r"^(?:apps/|packages/|biome\.json$)"),
+                ("runtime", r"^(?:apps/|packages/|backend/|tools/locked-migrate/)"),
+            ):
+                if any(re.match(pattern, p) for p in paths):
+                    checks.add(name)
+            if not checks:
+                checks = set(FULL_CHECKS)
+            else:
+                if checks.intersection(("backend", "database")):
+                    checks.add("postman")
+                if checks.intersection(("frontend", "runtime")) and not ("backend" in checks and "frontend" not in checks):
+                    checks.add("browser")
+    else:
+        raise ValueError("unknown CI event")
+    selected = ()
+    if "runtime" in checks and (event != "workflow_dispatch" or "browser" in checks):
+        selected = select(paths if event == "pull_request" and base else None, openapi_diff)
+        if selected:
+            checks.add("browser")
+    plan = ci_plan(selected, 3, "postman" in checks)
+    return {**{"run_"+name: name in checks for name in (*sorted(FULL_CHECKS), "typecheck_only", "fast_check_only")},
+            "pr_base": base, **plan}
+
+
+def changed_inputs(base, head="HEAD"):
+    if not re.fullmatch(r"[0-9a-f]{40}", base):
+        raise ValueError("base must be a full Git SHA")
+    if head != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("head must be a full Git SHA")
+    revision = base + "..." + head
+    raw = subprocess.check_output(["git", "diff", "--name-only", "-z", revision])
+    paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
+    openapi_diff = None
+    if "backend/contracts/http/openapi.json" in paths and not any(
+        SHARED.search(p) for p in paths if p != "backend/contracts/http/openapi.json"
+    ):
+        openapi_diff = subprocess.check_output(
+            ["git", "diff", "-U0", revision, "--", "backend/contracts/http/openapi.json"], text=True, errors="replace")
+    return paths, openapi_diff
+
+
+def github_scope():
+    event = os.environ["EVENT_NAME"]
+    base = os.environ["PR_BASE"] if event == "pull_request" else ""
+    paths, openapi_diff = changed_inputs(base, os.environ["HEAD_SHA"]) if event == "pull_request" else (None, None)
+    plan = product_scope(event, os.environ["INPUT_SCOPE"], paths, base, openapi_diff)
+    for key, value in plan.items():
+        print(key + "=" + (value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="PR base commit; blank selects all focused journeys")
-    parser.add_argument("--shards", type=int, default=0, help="Split selected journeys into at most N JSON shards")
+    parser.add_argument("--shards", type=int, default=0, help="Emit the CI plan with at most N JSON shards")
+    parser.add_argument("--postman", choices=("true", "false"), default="false", help="Include the global Postman scope in the CI plan")
+    parser.add_argument("--github-scope", action="store_true", help="Emit native GitHub Actions product scope outputs")
     args = parser.parse_args(argv)
+    if args.github_scope:
+        github_scope()
+        return
     if args.shards < 0:
         parser.error("shards must be non-negative")
-    paths = None
-    openapi_diff = None
-    if args.base:
-        if not re.fullmatch(r"[0-9a-f]{40}", args.base):
-            parser.error("base must be a full Git SHA")
-        raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
-        paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
-        if "backend/contracts/http/openapi.json" in paths:
-            openapi_diff = subprocess.check_output(
-                ["git", "diff", "-U0", args.base + "...HEAD", "--", "backend/contracts/http/openapi.json"],
-                text=True,
-                errors="replace",
-            )
+    try:
+        paths, openapi_diff = changed_inputs(args.base) if args.base else (None, None)
+    except ValueError as error:
+        parser.error(str(error))
     selected = select(paths, openapi_diff=openapi_diff)
     if args.shards:
-        print(json.dumps(shard(selected, args.shards), separators=(",", ":")))
+        print(json.dumps(ci_plan(selected, args.shards, args.postman == "true"), separators=(",", ":")))
     else:
         print(" ".join(selected))
 

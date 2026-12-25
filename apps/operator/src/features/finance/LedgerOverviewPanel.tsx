@@ -233,8 +233,8 @@ export function LedgerOverviewPanel({
       ))}
 
       <div>
-        <Button onClick={() => void loadLedger()} loading={loading} disabled={busyKey !== null}>
-          تحديث الدفتر
+        <Button aria-label="تحديث الدفتر" aria-busy={loading} onClick={() => void loadLedger()} disabled={busyKey !== null || loading}>
+          {loading ? 'جارٍ تحديث الدفتر…' : 'تحديث الدفتر'}
         </Button>
       </div>
       <div ref={unsettledSection} tabIndex={-1}><Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">

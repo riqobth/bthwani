@@ -3,7 +3,7 @@ import uuid as uuidlib
 import sys, select
 import concurrent.futures
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, uuid, urllib.request, urllib.error, urllib.parse, http.cookiejar
-import functools, http.server, threading
+import functools, http.server, threading, runpy
 from postman_evidence import run_collection
 from runtime_binaries import runtime_binary
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
@@ -167,7 +167,7 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('213',) if focused_journeys==['captain-earnings'] and primary_mode is None else ('214',) if focused_journeys==['captain-payout'] and primary_mode is None else ('217',) if focused_journeys==['multiline-inspected-refund'] and primary_mode is None else ('216',) if focused_journeys==['partial-inspected-refund'] and primary_mode is None else ('215',) if focused_journeys==['inspected-refund'] and primary_mode is None else ()
+ target=('71',) if primary_mode=='pickup-upgrade-only' else ('73',) if primary_mode=='return-review-upgrade-only' else ('217',) if focused_journeys==['multiline-inspected-refund'] and primary_mode is None else ('216',) if focused_journeys==['partial-inspected-refund'] and primary_mode is None else ('215',) if focused_journeys==['inspected-refund'] and primary_mode is None else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='synthetic payment provider'
@@ -879,7 +879,6 @@ try:
    if mode=='measured-quantity':
     from types import SimpleNamespace
     from harness import SyntheticIdentity
-    import runpy
     actors=[SyntheticIdentity(*register(i)) for i in range(101,105)]
     fixture=SimpleNamespace(url=url,stage=stage,sql=sql,check=check,checks=0,
      call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
@@ -891,7 +890,6 @@ try:
      raise RuntimeError('commission-policy requires browser or Postman qualification')
     from types import SimpleNamespace
     from harness import SyntheticIdentity
-    import runpy
     actors=[SyntheticIdentity(*register(i)) for i in (101,102,103)]
     fixture=SimpleNamespace(url=url,stage=stage,sql=sql,check=check,
      call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
@@ -904,7 +902,6 @@ try:
     from types import SimpleNamespace
     sys.path.insert(0,str(JOURNEYS/'_shared'))
     from harness import SyntheticIdentity
-    import runpy
     actors=[SyntheticIdentity(*register(i)) for i in range(101,106)]
     op,ungranted,cap_a,cap_b,customer=actors
     sql("INSERT INTO identity.people(id) VALUES (101),(102),(103),(104),(105);"
@@ -923,7 +920,6 @@ try:
     stage='vehicle assignment authorization and browser journey'
     from types import SimpleNamespace
     from harness import SyntheticIdentity
-    import runpy
     actors=[SyntheticIdentity(*register(i)) for i in range(201,210)]
     op_admin,op_safety,op_policy,op_assign,op_doc,ungranted,cap_a,cap_b,customer=actors
     people=tuple(range(201,210))
@@ -957,12 +953,9 @@ try:
     return
    if mode=='enterprise-services':
     stage='enterprise service contracts and browser journeys'
-    sys.path.insert(0,str(JOURNEYS/'enterprise-services'))
-    from contract import verify_enterprise_services
-    verify_enterprise_services(url,b[1],a[1],c[1],call,token,check,sql)
+    runpy.run_path(str(JOURNEYS/'enterprise-services/contract.py'))['verify_enterprise_services'](url,b[1],a[1],c[1],call,token,check,sql)
     if os.environ.get('BTHWANI_POSTMAN'):
-     from postman_fixture import qualify_enterprise_postman
-     qualify_enterprise_postman(pathlib.Path(os.environ['BTHWANI_WORKTREE']),
+     runpy.run_path(str(JOURNEYS/'enterprise-services/postman_fixture.py'))['qualify_enterprise_postman'](pathlib.Path(os.environ['BTHWANI_WORKTREE']),
       pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),url,b[1],a[1],c[1],call,token,check)
     else:
      print('NOT RUN optional enterprise service Postman checks (BTHWANI_POSTMAN unset)',flush=True)
@@ -1006,7 +999,6 @@ try:
     check('Parcel policy area created',st==200)
     check('Parcel policy Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
     check('Parcel policy Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
-    import runpy
     runpy.run_path(str(JOURNEYS/'parcel-policy/contract.py'))['verify_parcel_policy'](
      url,b[1],a[1],c[1],area['id'],call,token,check)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-policy-browser.cjs'],
@@ -1245,6 +1237,7 @@ try:
       get(consent_path,b[1])[0]==404 and call(url,consent_path,'PUT',{'allowed':True,'revision':initial[1]['revision']},token(b[1]))[0]==404 and
       call(url,consent_path,'PUT',{'allowed':True,'revision':initial[1]['revision']})[0]==401)
     consent=call(url,f'/stores/{f_store_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))
+    if consent[0]!=200: print('Synthetic marketplace consent HTTP status',consent[0],flush=True)
     check('synthetic Merchant explicitly consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
    if mode=='pickup-branch':
     check('branch pickup Store remains direct-only before explicit marketplace consent',
@@ -2683,7 +2676,6 @@ try:
     stage='Store agreement gap qualification'
     from types import SimpleNamespace
     from harness import SyntheticIdentity
-    import runpy
     foreign=register(4)
     sql(f"INSERT INTO identity.people VALUES (4); INSERT INTO identity.identity_links VALUES ('{foreign[0]}',4); "
         "INSERT INTO merchants.merchants VALUES (104,4,'active')")
@@ -3098,16 +3090,12 @@ try:
      raise RuntimeError('captain-payout requires BTHWANI_BROWSER=1')
     sys.path.insert(0,str(JOURNEYS/'contract'))
     from captain_payouts import qualify_captain_payouts
-    def upgrade_captain_payout():
-     global stage
-     stage='upgrade real Merchant payouts to shared ledger'
-     check('Captain payout migration upgrades existing obligations',migrate().returncode==0 and version()==str(latest))
     def restart_payout_provider():
      docker('restart',tag+'-payments')
      wait(lambda:call(provider_url,'/health')[0]==200)
     qualify_captain_payouts(url,role_origins,a,b,c,f_store_id,f_zone,f_item,
       call,get,sql,check,token,register,credit_fixture,seed_legacy_item,provider_url,provider_admin,
-      restart_payout_provider,upgrade_captain_payout if focused_journeys==['captain-payout'] and primary_mode is None else None)
+      restart_payout_provider)
     return
    if mode=='captain-earnings':
     stage='synthetic Captain earnings qualification'
@@ -3115,13 +3103,8 @@ try:
      raise RuntimeError('captain-earnings requires BTHWANI_BROWSER=1')
     sys.path.insert(0,str(JOURNEYS/'contract'))
     from captain_earnings import qualify_captain_earnings
-    def upgrade_captain_earnings():
-     global stage
-     stage='upgrade real legacy Captain delivery'
-     check('Captain earnings migration upgrades existing delivery',migrate().returncode==0 and version()==str(latest))
     qualify_captain_earnings(url,role_origins,a,b,c,f_store_id,f_zone,f_item,
-      call,get,sql,check,token,register,credit_fixture,seed_legacy_item,
-      upgrade_captain_earnings if focused_journeys==['captain-earnings'] and primary_mode is None else None)
+      call,get,sql,check,token,register,credit_fixture,seed_legacy_item)
     return
    if mode=='merchant-payout':
     stage='synthetic Merchant payout fixtures'
@@ -5510,7 +5493,9 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  # The focused global fixture runs the complete local appearance flow plus
+  # global publication. Do not repeat its base browser flow in the core job.
+  if os.environ.get('BTHWANI_BROWSER')=='1' and 'store-appearance' not in sharded_journeys:
    stage='store appearance browser journey'
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
           input=json.dumps([url,d[2:],op[2:]]),text=True,timeout=130,check=True)

@@ -34,3 +34,15 @@ Android and iOS physical-device acceptance remains open. Go race testing
 requires a C compiler unavailable on this host. The hosted security scan
 remains limited by its managed filesystem profile. No production payment
 provider or commercial terms were enabled.
+
+
+### Current-schema compatibility correction (migration 289)
+
+The full integration exposed that migration 287's protected renaming of two
+legacy inventory functions left three parameter qualifiers bound to their old
+names. A forward migration corrects those qualifiers without changing prior
+migration digests, function grants, scope or stock contracts. The existing
+measured-sale fixture now executes the ordinary supplier-reviewed purchase and
+shipment paths as `scope_runtime`, checking rejection, replay, and the denied
+legacy entry points. The same current-schema fixture reproduces the failure on
+288 and passes after upgrading to 289. No production data was touched.

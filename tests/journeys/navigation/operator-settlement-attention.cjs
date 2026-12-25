@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,9 +7,11 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 async function run(){
  const [origin,[email,password],orderId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:1200,height:850}});
   await serveFixtureRole(page,origin,'operator');
+  await coverage.start(page,'operator',origin);
   await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -29,9 +32,12 @@ async function run(){
   await page.getByText('لا توجد طلبات تحتاج مطابقة شروط العمولة',{exact:true}).waitFor();
   await page.getByRole('button',{name:'عرض جميع طلبات التسوية',exact:true}).click();
   await page.unroute('**/operator/orders/unsettled');
+  const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/operator/orders/unsettled'&&response.status()===200);
   await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
+  assert.equal((await refreshed).status(),200);
+  await row.waitFor();
   await page.getByRole('button',{name:'عرض الطلبات التي تحتاج مطابقة',exact:true}).waitFor();
   console.log('PASS settlement attention, blocked action and refresh recovery');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

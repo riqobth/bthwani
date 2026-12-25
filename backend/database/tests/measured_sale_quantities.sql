@@ -19,6 +19,8 @@ DECLARE
  store bigint; city bigint; area bigint; v bigint; item bigint; stock uuid; rev bigint; oid bigint;
  request uuid:=gen_random_uuid(); create_request uuid:=gen_random_uuid(); update_request uuid:=gen_random_uuid();
  j jsonb; k jsonb; measured jsonb; r jsonb;
+ discrete bigint; discrete_stock uuid; supplier uuid; purchase_key uuid:=gen_random_uuid();
+ ship_key uuid:=gen_random_uuid(); branch uuid:=gen_random_uuid(); epoch bigint; purchase jsonb; shipment jsonb;
  central jsonb:=jsonb_build_object('name','Measured store','city','Aden','address','Street');
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Measured store');
@@ -96,6 +98,31 @@ BEGIN
 
  ASSERT commerce.create_measured_pickup_order(customer,store,request,item,'mass',400,
    (measured->>'offerRevision')::bigint,2500,'YER',NULL,NULL,central)=oid;
+ -- Exercise the unchanged discrete paths on the current measured schema,
+ -- including the renamed SQL implementations, via the actual runtime role.
+ j:=catalog.save_shared_product(op,0,0,'Discrete stock','','piece','{}','');
+ discrete:=(catalog.create_shared_catalogue_offer(merchant,store,(j->>'variantId')::bigint,gen_random_uuid(),'piece',100,'YER',10,true)->>'itemId')::bigint;
+ ASSERT discrete>0;
+ j:=inventory.replenishment_evidence(merchant,store,discrete);
+ discrete_stock:=(j->>'stockId')::uuid; epoch:=(j->>'unitEpoch')::bigint;
+ ASSERT discrete_stock IS NOT NULL AND epoch IS NOT NULL;
+ supplier:=(inventory.create_supplier(merchant,store,gen_random_uuid(),'Discrete supplier')->>'id')::uuid;
+ ASSERT supplier IS NOT NULL;
+ ASSERT inventory.create_reviewed_purchase(other,store,discrete,purchase_key,supplier,'Discrete supplier',2,discrete_stock,epoch)='404'::jsonb;
+ ASSERT inventory.create_supplier_purchase(merchant,store,item,gen_random_uuid(),supplier,'Discrete supplier',2)='404'::jsonb;
+ purchase:=inventory.create_reviewed_purchase(merchant,store,discrete,purchase_key,supplier,'Discrete supplier',2,discrete_stock,epoch);
+ ASSERT purchase->>'supplierId'=supplier::text AND purchase->>'stockId'=discrete_stock::text AND purchase->>'quantity'='2';
+ ASSERT inventory.create_reviewed_purchase(merchant,store,discrete,purchase_key,supplier,'Discrete supplier',2,discrete_stock,epoch)=purchase;
+ ASSERT inventory.create_reviewed_purchase(merchant,store,discrete,purchase_key,supplier,'Discrete supplier',3,discrete_stock,epoch)='409'::jsonb;
+ PERFORM merchants.save_store_branch(merchant,store,branch,0,'Discrete branch','Street',area,true);
+ ASSERT inventory.record_stock_shipment_lot(other,store,discrete,ship_key,NULL,discrete_stock,branch,'dispatch',4,'discrete shipment',NULL,false)='404'::jsonb;
+ ASSERT inventory.record_stock_shipment_lot(merchant,store,item,gen_random_uuid(),NULL,stock,branch,'dispatch',4,'measured shipment',NULL,false)='404'::jsonb;
+ shipment:=inventory.record_stock_shipment_lot(merchant,store,discrete,ship_key,NULL,discrete_stock,branch,'dispatch',4,'discrete shipment',NULL,false);
+ ASSERT jsonb_typeof(shipment)='object' AND shipment->>'id'=ship_key::text;
+ ASSERT inventory.record_stock_shipment_lot(merchant,store,discrete,ship_key,NULL,discrete_stock,branch,'dispatch',4,'discrete shipment',NULL,false)=shipment;
+ ASSERT inventory.record_stock_shipment_lot(merchant,store,discrete,gen_random_uuid(),NULL,discrete_stock,branch,'dispatch',4,'discrete shipment',NULL,false)='409'::jsonb;
+ ASSERT NOT has_function_privilege('scope_runtime','inventory.create_supplier_purchase_legacy(uuid,bigint,bigint,uuid,uuid,text,integer)','EXECUTE');
+ ASSERT NOT has_function_privilege('scope_runtime','inventory.record_stock_shipment_lot_legacy(uuid,bigint,bigint,uuid,uuid,uuid,uuid,text,integer,text,uuid,boolean)','EXECUTE');
 END;
 $$;
 ROLLBACK;

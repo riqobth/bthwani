@@ -21,7 +21,7 @@ function newestMtime(dir) {
 
 function assertFreshDist(worktree, role, distRoot) {
   const indexHtml = path.join(distRoot, 'index.html');
-  assert.ok(fs.existsSync(indexHtml), `Missing built web bundle for ${role}: ${indexHtml}. Run: pnpm exec nx run ${role}:build:web`);
+  assert.ok(fs.existsSync(indexHtml), `Missing built web bundle for ${role}: ${indexHtml}. Run: pnpm --filter @bthwani/${role} run build:web`);
   const distTime = fs.statSync(indexHtml).mtimeMs;
   const latestSrc = Math.max(
     newestMtime(path.join(worktree, 'apps', role, 'src')),
@@ -30,16 +30,20 @@ function assertFreshDist(worktree, role, distRoot) {
   );
   assert.ok(
     distTime >= latestSrc,
-    `Stale built web bundle for ${role}: rebuild before browser verification with: pnpm exec nx run ${role}:build:web`,
+    `Stale built web bundle for ${role}: rebuild before browser verification with: pnpm --filter @bthwani/${role} run build:web`,
   );
 }
 
-async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
+function assertFixtureOrigin(origin, role) {
   assert.ok(['customer', 'merchant', 'captain', 'operator'].includes(role));
   const url = new URL(origin);
   assert.equal(url.protocol, 'http:');
   assert.ok(url.hostname === '127.0.0.1' || url.hostname === role + '.localhost');
   assert.ok(url.port && url.origin === origin);
+}
+
+async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
+  assertFixtureOrigin(origin, role);
   const worktree = process.env.BTHWANI_WORKTREE;
   const root = path.resolve(worktree, 'apps', role, 'dist');
   assertFreshDist(worktree, role, root);
@@ -58,4 +62,4 @@ async function serveFixtureRole(page, origin, role, { gateway = false } = {}) {
     return route.continue();
   });
 }
-module.exports = { newestMtime, serveFixtureRole };
+module.exports = { newestMtime, assertFixtureOrigin, serveFixtureRole };

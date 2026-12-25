@@ -5,6 +5,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
+const { assertFixtureOrigin } = require('./fixture-role-bundle.cjs');
 
 const roles = ['merchant', 'customer', 'captain', 'operator'];
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -80,7 +81,7 @@ class BrowserCoverage {
     if (!this.dir) return;
     assert.ok(!this.pages.has(page));
     assert.ok(roles.includes(role));
-    assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+    assertFixtureOrigin(origin, role);
     // Journeys capture each document before navigating. Resetting at the
     // navigation boundary prevents stale script IDs from an unloaded document.
     await page.coverage.startJSCoverage({ resetOnNavigation: true });

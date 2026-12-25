@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,9 +7,11 @@ const assert=require('node:assert/strict');
 async function verify(){
  const [origin,email,password,storeName,itemId,orderId,branchName]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
-  await serveFixtureRole(page,origin,'merchant');await page.goto(origin);
+  await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
@@ -43,6 +46,6 @@ async function verify(){
   await panel.getByText(/after-history.*الرصيد المركزي/).waitFor();
   await panel.getByText(/central-history.*الرصيد المركزي/).waitFor();
   console.log('PASS Merchant purchase history, failed read retry and refresh after receipt');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 verify().catch(e=>{console.error('Purchase receipt history browser:',e.message);process.exitCode=1});

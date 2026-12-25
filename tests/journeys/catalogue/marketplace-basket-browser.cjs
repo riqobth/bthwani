@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -5,9 +6,11 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 async function verify(){
  const [origin,storeId,itemId,title,targetId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await serveFixtureRole(page,origin,'customer');
+  await coverage.start(page,'customer',origin);
   await page.goto(origin+'/store/'+storeId);
   await page.getByLabel('إضافة '+title,{exact:true}).click();
   await page.getByTestId('store-cart-summary-bar').waitFor();
@@ -35,7 +38,7 @@ async function verify(){
     name:store.id===storeId?'سوق عدن':store.id===targetId?'عَدَن':store.name
    }))});
   });
-  await page.goto(origin+'/?browse=1');
+  await coverage.checkpoint(page);await page.goto(origin+'/?browse=1');
   await page.getByLabel('البحث في المتاجر',{exact:true}).fill('عدن');
   const cards=page.getByTestId(/^market-store-/);
   await page.getByTestId('market-store-'+targetId).waitFor();
@@ -45,6 +48,6 @@ async function verify(){
   await page.getByLabel('البحث في المتاجر',{exact:true}).fill('غير موجود هنا');
   await cards.first().waitFor({state:'hidden'});
   console.log('PASS customer basket comparison, retry, navigation and Arabic Store ranking');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 verify().catch(e=>{console.error(e);process.exitCode=1});

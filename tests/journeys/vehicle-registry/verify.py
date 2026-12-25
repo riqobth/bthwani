@@ -2,6 +2,7 @@
 import json
 import os
 import pathlib
+import runpy
 import subprocess
 import sys
 import uuid
@@ -43,8 +44,7 @@ def verify(h, op, ungranted, cap_a, cap_b, customer):
     h.check(f"independent assignment read is authorized ({activation_status})", activation_status == 200)
     if os.environ.get("BTHWANI_BROWSER") == "1":
         h.stage = "vehicle registry browser"
-        sys.path.insert(0, str(ROOT / "tests/journeys/vehicle-registry"))
-        from fixture_control import registry_controls
+        registry_controls = runpy.run_path(str(ROOT / "tests/journeys/vehicle-registry/fixture_control.py"))["registry_controls"]
         with registry_controls(h, operator_id) as control:
             result = subprocess.run(
                 [os.environ.get("BTHWANI_NODE", "node"), str(ROOT / "tests/journeys/vehicle-registry/browser.cjs")],
@@ -120,9 +120,7 @@ def verify(h, op, ungranted, cap_a, cap_b, customer):
 
 
     if os.environ.get("BTHWANI_POSTMAN"):
-        sys.path.insert(0, str(ROOT / "tests/journeys/vehicle-registry"))
-        from postman_fixture import qualify_registry_postman
-        qualify_registry_postman(h, op, ungranted)
+        runpy.run_path(str(ROOT / "tests/journeys/vehicle-registry/postman_fixture.py"))["qualify_registry_postman"](h, op, ungranted)
     else:
         print("NOT RUN optional registry Postman checks (BTHWANI_POSTMAN unset)", flush=True)
 

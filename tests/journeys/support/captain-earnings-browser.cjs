@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -9,6 +10,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
  for(const origin of [captainOrigin,operatorOrigin])
   assert.match(origin,/^http:\/\/(?:captain\.localhost|operator\.localhost):[0-9]+$/);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  const login=async(page,[email,password])=>{
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -18,6 +20,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   if(mode==='policy'){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    await serveFixtureRole(page,operatorOrigin,'operator',{gateway:true});
+   await coverage.start(page,'operator',operatorOrigin);
    await page.goto(operatorOrigin);await login(page,operator);
    await openOperatorSection(page,'أجور الكباتن');
    await page.getByLabel('الأجر لكل مهمة',{exact:true}).fill('1.50');
@@ -40,10 +43,11 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
    const response=await replay;assert.equal(response.status(),200);
    assert.deepEqual(await response.json(),original);
    await page.getByText('تم اعتماد سياسة الأجر وتسجيلها.',{exact:true}).waitFor();
-   await page.reload();await openOperatorSection(page,'أجور الكباتن');
+   await coverage.checkpoint(page);await page.reload();await openOperatorSection(page,'أجور الكباتن');
    await page.getByText('سجل السياسات',{exact:true}).waitFor();
    const denied=await browser.newPage({viewport:{width:1280,height:800}});
    await serveFixtureRole(denied,operatorOrigin,'operator',{gateway:true});
+   await coverage.start(denied,'operator',operatorOrigin);
    await denied.goto(operatorOrigin);await login(denied,ungranted);
    await openOperatorSection(denied,'أجور الكباتن');
    await denied.getByText('ليس لهذا الحساب إذن إدارة سياسة الأجر أو قراءة قيود الأرباح.',{exact:true}).waitFor();
@@ -52,14 +56,17 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else if(mode==='lookups'){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    await serveFixtureRole(page,operatorOrigin,'operator',{gateway:true});
+   await coverage.start(page,'operator',operatorOrigin);
    await page.goto(operatorOrigin);await login(page,operator);
    await openOperatorSection(page,'أجور الكباتن');
    const search=async(label,path,id,status)=>{
     const input=page.getByLabel(label,{exact:true});
     await input.fill(String(id));
-    const result=page.waitForResponse(r=>new URL(r.url()).pathname===path+'/'+id&&r.request().method()==='GET');
-    await page.locator('form').filter({has:input}).getByRole('button',{name:'بحث',exact:true}).click();
-    assert.equal((await result).status(),status);
+    assert.equal(await input.inputValue(),String(id));
+    const submit=page.locator('form').filter({has:input}).getByRole('button',{name:'بحث',exact:true});
+    const [result]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname===path+'/'+id&&r.request().method()==='GET'),submit.click()]);
+    assert.equal(result.status(),status);
+    if(status===200)await page.getByText(new RegExp('^الطلب '+id+' · الكابتن ')).waitFor();
    };
    await search('البحث عن قيد برقم الطلب','/operator/captain-earnings',orderId,200);
    await search('البحث عن قيد برقم الطلب','/operator/captain-earnings',9007199254740991,404);
@@ -72,6 +79,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else if(mode==='foreign'){
    const page=await browser.newPage({viewport:{width:390,height:844}});
    await serveFixtureRole(page,captainOrigin,'captain',{gateway:true});
+   await coverage.start(page,'captain',captainOrigin);
    await page.goto(captainOrigin);await login(page,operator);
    await page.getByRole('button',{name:'المزيد',exact:true}).click();
    await page.getByRole('button',{name:'الأرباح',exact:true}).click();
@@ -84,6 +92,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else if(mode==='self'){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    await serveFixtureRole(page,operatorOrigin,'operator',{gateway:true});
+   await coverage.start(page,'operator',operatorOrigin);
    await page.goto(operatorOrigin);await login(page,captain);
    await openOperatorSection(page,'أجور الكباتن');
    await page.getByLabel('البحث عن تسوية برقم الطلب',{exact:true}).fill(String(orderId));
@@ -97,6 +106,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else if(mode==='legacy'){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    await serveFixtureRole(page,operatorOrigin,'operator',{gateway:true});
+   await coverage.start(page,'operator',operatorOrigin);
    await page.goto(operatorOrigin);await login(page,operator);
    await openOperatorSection(page,'أجور الكباتن');
    await page.getByLabel('البحث عن تسوية برقم الطلب',{exact:true}).fill(String(orderId));
@@ -132,6 +142,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else if(mode==='missing'){
    const page=await browser.newPage({viewport:{width:390,height:844}});
    await serveFixtureRole(page,captainOrigin,'captain',{gateway:true});
+   await coverage.start(page,'captain',captainOrigin);
    await page.goto(captainOrigin);await login(page,captain);
    const response=page.waitForResponse(r=>new URL(r.url()).pathname===`/orders/${orderId}/delivery`&&r.request().method()==='POST');
    await page.getByRole('button',{name:'قبول المهمة',exact:true}).click();
@@ -143,6 +154,7 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
   }else{
    const page=await browser.newPage({viewport:{width:390,height:844}});
    await serveFixtureRole(page,captainOrigin,'captain',{gateway:true});
+   await coverage.start(page,'captain',captainOrigin);
    await page.goto(captainOrigin);await login(page,captain);
    await page.getByRole('button',{name:'المزيد',exact:true}).click();
    await page.getByRole('button',{name:'الأرباح',exact:true}).click();
@@ -154,9 +166,9 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
     await page.getByRole('button',{name:'البحث عن القيد',exact:true}).click();
     assert.equal((await found).status(),200);
    }
-   await page.reload();
+   await coverage.checkpoint(page);await page.reload();
    await page.getByText(mode==='pending'?'أرباح بانتظار التأكيد':'أحدث قيود الأرباح المؤكدة',{exact:true}).waitFor();
    console.log('PASS Captain earnings '+mode+' and reload');
   }
- }finally{await browser.close();}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();};}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

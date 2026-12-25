@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,9 +7,11 @@ const assert=require('node:assert/strict');
 async function verify(){
  const [origin,email,password,storeName,store,item,shipment]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
-  await serveFixtureRole(page,origin,'merchant');await page.goto(origin);
+  await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
@@ -31,6 +34,6 @@ async function verify(){
   assert.equal((await retry).status(),200);
   await row.getByRole('button',{name:'تحرير العرض — صنف وحدة الشحنة',exact:true}).waitFor();
   console.log('PASS Merchant unit conflict and shipment resolution recovery');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 verify().catch(e=>{console.error('Shipment unit browser:',e.message);process.exitCode=1});

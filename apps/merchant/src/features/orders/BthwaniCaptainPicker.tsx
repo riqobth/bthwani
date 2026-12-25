@@ -69,7 +69,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
   }, [open, loadCandidates]);
 
   async function sendTargetedOffer() {
-    if (selectedId === null || submitting || !Number.isSafeInteger(revision) || revision < 1) return;
+    if (disabled || selectedId === null || submitting || !Number.isSafeInteger(revision) || revision < 1) return;
     setSubmitting(true);
     setError('');
     setNotice('');
@@ -97,7 +97,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
   }
 
   async function fallbackAutomatic() {
-    if (submitting || !Number.isSafeInteger(revision) || revision < 1) return;
+    if (disabled || submitting || !Number.isSafeInteger(revision) || revision < 1) return;
     setSubmitting(true);
     setError('');
     setNotice('');

@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
@@ -10,9 +11,11 @@ async function run() {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   assert.ok(Number.isSafeInteger(payId) && Number.isSafeInteger(cancelId) && payId !== cancelId);
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     const page = await browser.newPage({ viewport: { width: 430, height: 850 } });
     await serveFixtureRole(page, origin, 'customer');
+    await coverage.start(page,'customer',origin);
     await page.goto(`${origin}/?account=1`);
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور').fill(password);
@@ -53,12 +56,12 @@ async function run() {
     await page.getByRole('button', { name: 'إعادة إرسال الإجراء الأصلي' }).click();
     await page.getByText('تعذّر التحقق من نتيجة الإجراء. أعد قراءة حالة الطلب قبل المتابعة.').waitFor();
     assert.equal(await page.getByRole('button', { name: 'إعادة إرسال الإجراء الأصلي' }).count(), 0);
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await page.getByText('تعذّر التحقق من نتيجة الإجراء. أعد قراءة حالة الطلب قبل المتابعة.').waitFor();
 
     // A different account in the same tab cannot see the saved action or order.
     const switchAccount = async (nextEmail, nextPassword) => {
-      await page.goto(`${origin}/?account=1`);
+      await coverage.checkpoint(page);await page.goto(`${origin}/?account=1`);
       await page.getByRole('button', { name: 'تسجيل الخروج', exact: true }).click();
       await page.getByLabel('البريد الإلكتروني').fill(nextEmail);
       await page.getByLabel('كلمة المرور').fill(nextPassword);
@@ -130,10 +133,10 @@ async function run() {
     }, { ...checkpoint, command: legacyCommand });
     let legacyWrites = 0;
     await page.route(`**/orders/${legacyId}/pay`, route => { legacyWrites++; return route.abort('failed'); });
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await page.getByText('لا يمكن ربط حالة الدفع بهذا الإجراء. راجع الإيصال أو تواصل مع الدعم. لن يُعاد إرسال الدفع.').waitFor();
     assert.equal(await page.getByRole('button', { name: 'إعادة إرسال الإجراء الأصلي' }).count(), 0);
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await page.getByText('لا يمكن ربط حالة الدفع بهذا الإجراء. راجع الإيصال أو تواصل مع الدعم. لن يُعاد إرسال الدفع.').waitFor();
     await page.getByRole('button', { name: 'إغلاق متابعة الدفع' }).click();
     await page.getByRole('button', { name: 'أؤكد إغلاق المتابعة بعد المراجعة' }).click();
@@ -179,7 +182,7 @@ async function run() {
     await recovery(insufficientId).getByRole('button', { name: 'إلغاء الطلب وإيقاف الدفع' }).waitFor();
     await confirmCancel(insufficientId);
     await recovery(insufficientId).getByText('تعذّر التحقق من نتيجة الإجراء. أعد قراءة حالة الطلب قبل المتابعة.').waitFor();
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await recovery(insufficientId).getByText('تعذّر التحقق من نتيجة الإجراء. أعد قراءة حالة الطلب قبل المتابعة.').waitFor();
     await page.unroute(insufficientRead);
     await recovery(insufficientId).getByRole('button', { name: 'إعادة التحقق' }).click();
@@ -233,7 +236,7 @@ async function run() {
     await card(changedId).getByRole('button', { name: /^تأكيد حجز/ }).click();
     await page.getByText('تغيّرت تفاصيل الطلب. راجع الإيصال أو تواصل مع الدعم للتحقق من النتيجة.').waitFor();
     assert.equal(await page.getByRole('button', { name: 'إعادة إرسال الإجراء الأصلي' }).count(), 0);
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await page.getByText('تغيّرت تفاصيل الطلب. راجع الإيصال أو تواصل مع الدعم للتحقق من النتيجة.').waitFor();
     await recovery(changedId).getByRole('button', { name: 'إلغاء الطلب وإيقاف الدفع' }).waitFor();
     assert.equal(await recovery(changedId).getByRole('button', { name: 'إغلاق متابعة الدفع' }).count(), 0);
@@ -241,7 +244,7 @@ async function run() {
     await page.unroute(changedRead);
     console.log('Customer order action recovery browser passed');
   } finally {
-    await browser.close();
+    try{await coverage.finishAll();}finally{await browser.close();};
   }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -108,5 +108,5 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
    assert.equal(await seller.getByText('مسجّل',{exact:true}).count(),2);
   }
  }catch(error){throw new Error(`Inspected refund browser failed during ${phase}`,{cause:error});}
- finally{await browser.close();}
+ finally{try{await coverage.finishAll();}finally{await browser.close();}}
 })().catch(error=>{console.error(error);process.exitCode=1;});

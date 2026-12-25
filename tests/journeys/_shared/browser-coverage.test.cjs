@@ -101,6 +101,27 @@ test('coverage collection refuses a reused directory or stale counters', t => {
   assert.throws(() => prepareDirectory(stale), /stale browser coverage/);
 });
 
+test('role gateway loopback is accepted, but an unrelated origin or role is rejected', async t => {
+ const f=fixture(t);
+ const dir=path.join(f.root,'coverage');
+ prepareDirectory(dir);
+ const previousRoot=process.env.BTHWANI_WORKTREE, previousDir=process.env.BTHWANI_BROWSER_COVERAGE_DIR;
+ process.env.BTHWANI_WORKTREE=f.root;
+ process.env.BTHWANI_BROWSER_COVERAGE_DIR=dir;
+ t.after(()=>{
+   if(previousRoot===undefined)delete process.env.BTHWANI_WORKTREE;else process.env.BTHWANI_WORKTREE=previousRoot;
+   if(previousDir===undefined)delete process.env.BTHWANI_BROWSER_COVERAGE_DIR;else process.env.BTHWANI_BROWSER_COVERAGE_DIR=previousDir;
+ });
+ const gateway='http://operator.localhost:60279';
+ const page={coverage:{async startJSCoverage(){},async stopJSCoverage(){return [{...f.entry,url:gateway+'/assets/app.js'}];}}};
+ const coverage=new BrowserCoverage();
+ for(const invalid of ['http://merchant.localhost:60279','https://operator.localhost:60279','http://operator.localhost.evil.invalid:60279','http://127.0.0.1:60279/path'])
+   await assert.rejects(coverage.start(page,'operator',invalid));
+ await coverage.start(page,'operator',gateway);
+ await coverage.finishAll();
+ assert.equal(fs.readdirSync(dir).filter(name=>name.endsWith('.json')).length,1);
+});
+
 test('document checkpoint saves exact completed evidence and re-arms the same page',async t=>{
  const f=fixture(t);
  const dir=path.join(f.root,'coverage');

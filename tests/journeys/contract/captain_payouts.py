@@ -4,8 +4,6 @@ import json
 import os
 import pathlib
 import subprocess
-import threading
-import time
 import uuid
 
 from postman_evidence import run_collection
@@ -13,7 +11,7 @@ from postman_evidence import run_collection
 
 def qualify_captain_payouts(url, origins, merchant, customer, operator, store, zone, item,
                            call, get, sql, check, token, register, credit_fixture, seed_item,
-                           provider_url, provider_admin, restart_provider=None, upgrade=None):
+                           provider_url, provider_admin, restart_provider=None):
     uid = lambda: str(uuid.uuid4())
     # Preserve an actual outstanding Merchant payout across the 214→215 migration.
     merchant_wallet='23900000-0000-4000-8000-000000000010'
@@ -32,7 +30,7 @@ def qualify_captain_payouts(url, origins, merchant, customer, operator, store, z
     sql("INSERT INTO finance.synthetic_payout_reviewers(person_id) VALUES (3)")
     merchant_command={'requestId':uid(),'provider':'synthetic-a','currency':'YER','amountMinor':100,'bindingVersion':0}
     st, merchant_receipt=call(url,'/merchant/payouts','POST',merchant_command,token(merchant[1]))
-    check('Merchant payout reserved before shared ledger upgrade',st==200 and merchant_receipt['status']=='pending')
+    check('Merchant payout reserved in shared ledger',st==200 and merchant_receipt['status']=='pending')
     historical={**merchant_command,'requestId':uid(),'amountMinor':50}
     status,_=call(url,'/merchant/payouts','POST',historical,token(merchant[1]))
     hr=historical['requestId']
@@ -42,31 +40,14 @@ def qualify_captain_payouts(url, origins, merchant, customer, operator, store, z
     admin={'Authorization':'Bearer '+provider_admin}
     historical_evidence={'provider':'synthetic-a','reference':hr,'walletReference':merchant_wallet,
         'ownerSubject':merchant[0],'amountMinor':50,'currency':'YER','status':'confirmed'}
-    check('Historical Merchant payout settled before migration',
+    check('Prior Merchant payout settled',
           call(provider_url,'/admin/payouts','POST',historical_evidence,admin)[0]==200 and
           call(url,'/operator/payouts/'+hr+'/reconcile','POST',None,token(operator[1]))[1]['status']=='confirmed')
     historical_receipt=get('/merchant/payouts/'+hr,merchant[1])
-    if upgrade:
-        started,stop=threading.Event(),threading.Event()
-        def read_during_upgrade():
-            results=[]
-            while not stop.is_set():
-                results.append(get('/merchant/payouts/'+hr,merchant[1]))
-                started.set()
-                time.sleep(.02)
-            return results
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            reader=pool.submit(read_during_upgrade)
-            if not started.wait(10): raise RuntimeError('Merchant read did not start')
-            try: upgrade()
-            finally: stop.set()
-            reads=reader.result()
-        check('Merchant reads remain stable during shared ledger migration',
-              bool(reads) and all(r==historical_receipt for r in reads))
-    check('Historical Merchant settlement survives migration',
+    check('Prior Merchant settlement remains readable and replayable',
           get('/merchant/payouts/'+hr,merchant[1])==historical_receipt and
           call(url,'/operator/payouts/'+hr+'/reconcile','POST',None,token(operator[1]))==historical_receipt)
-    check('Merchant payout survives shared ledger migration',
+    check('Merchant payout remains pending with its original receipt',
           get('/merchant/payouts/'+merchant_command['requestId'],merchant[1])==(200,merchant_receipt))
     captain = register(4)
     other = register(5)

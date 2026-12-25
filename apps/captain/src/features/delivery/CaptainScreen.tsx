@@ -53,11 +53,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
   const offer=offers.find(task=>task.orderId===orderId);
   if(!offer||!matchesOffer(selection,offer))return;
   const binding=selection.status==='ready'?selection.binding:undefined;
-  commit(async (c, s) => {
-   try{await c.delivery(s, orderId, {...input, ...(binding ?? {})});}
-   catch(error){refresh();throw error;}
-   return 'تم قبول المهمة بنجاح.';
-  }, 'تعذّر قبول المهمة. تأكد من اختيار مركبة موثقة وأن العرض ما زال متاحًا.');
+  send(orderId, {...input, ...(binding ?? {})});
  };
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();

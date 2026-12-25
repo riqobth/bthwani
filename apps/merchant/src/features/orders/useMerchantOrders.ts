@@ -116,7 +116,8 @@ export function useMerchantOrders({
     setOrderFilter(filter);
     setOrderCutoffs(cutoffs);
     setOrderLookup(lookup);
-    setOrders("unavailable");
+    const samePage = filter === orderFilter && cutoffs === orderCutoffs && lookup === orderLookup;
+    if (!samePage || !Array.isArray(orders)) setOrders("unavailable");
     setMoreOrders(false);
     try {
       if (includeMethods)
@@ -138,6 +139,7 @@ export function useMerchantOrders({
           lookup,
         );
     } catch (e) {
+      setOrders("unavailable");
       if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
         setError(explain(e));
     } finally {

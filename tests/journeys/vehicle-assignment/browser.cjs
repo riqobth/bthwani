@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
@@ -7,11 +8,13 @@ const { openOperatorSection } = require('../_shared/operator-navigation.cjs');
 async function verify() {
   const [origin, captain, operator, vehicleId] = JSON.parse(readFileSync(0, 'utf8'));
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   const open = async (role, credentials) => {
     const page = await browser.newPage({
       viewport: role === 'captain' ? { width: 390, height: 850 } : { width: 1280, height: 850 },
     });
     await serveFixtureRole(page, origin, role);
+    await coverage.start(page,role,origin);
     await page.goto(origin);
     await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(credentials[0]);
     await page.getByLabel('كلمة المرور', { exact: true }).fill(credentials[1]);
@@ -110,7 +113,7 @@ async function verify() {
     console.log(JSON.stringify({ vehicleId, activated: true }));
     console.log('PASS vehicle assignment browser qualification');
   } finally {
-    await browser.close();
+    try{await coverage.finishAll();}finally{await browser.close();};
   }
 }
 

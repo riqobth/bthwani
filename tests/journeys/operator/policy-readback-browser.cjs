@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
@@ -32,10 +33,12 @@ async function publish(page, store, bps, name = 'Policy Store') {
 (async () => {
   const [origin, [email, password], store, second, initialAllowed] = JSON.parse(readFileSync(0, 'utf8'));
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     page.setDefaultTimeout(15000);
     await serveFixtureRole(page, origin, 'operator');
+    await coverage.start(page,'operator',origin);
     await page.goto(origin);
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور').fill(password);
@@ -58,7 +61,7 @@ async function publish(page, store, bps, name = 'Policy Store') {
     await page.getByRole('button', {name:'حفظ العمولة', exact:true}).click();
     await page.getByRole('button', {name:'تأكيد النشر', exact:true}).click();
     await page.getByText('تعذّر تأكيد النتيجة. أعد التحقق باستخدام الطلب نفسه قبل أي تعديل جديد.', {exact:true}).waitFor();
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await openOperatorSection(page, 'السياسات');
     const retry = page.getByRole('button', {name:'التحقق من الطلب نفسه', exact:true});
     await retry.waitFor();
@@ -155,5 +158,5 @@ async function publish(page, store, bps, name = 'Policy Store') {
     await page.getByRole('button', {name:'إعادة التحقق', exact:true}).click();
     await page.getByText('العمولة الحالية · 4.00%', {exact:true}).waitFor();
     console.log('PASS policy publication, lost response replay, revoked Store isolation, archive and delayed reads');
-  } finally { await browser.close(); }
+  } finally { try{await coverage.finishAll();}finally{await browser.close();}; }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });

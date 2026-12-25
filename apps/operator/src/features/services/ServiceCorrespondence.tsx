@@ -108,7 +108,7 @@ function Correspondence({client,session,scope,id,status,onUnauthorized,onForbidd
   if(value)privateDrafts.set(key,value);else privateDrafts.delete(key);
  }
  async function send(){
-  if(writing.current||!page||(!command&&!canSendServiceCorrespondence(status)))return;
+  if(writing.current||!page||!foreground||(!command&&!canSendServiceCorrespondence(status)))return;
   const text=body.trim();
   if(!command&&!validOrderMessageBody(text))return;
   const intent=command??{requestId:crypto.randomUUID(),body:text};
@@ -171,8 +171,8 @@ function Correspondence({client,session,scope,id,status,onUnauthorized,onForbidd
     <Input.TextArea id={`service-correspondence-${id}`} value={body} onChange={e=>changeBody(e.target.value)}
      disabled={busy||!!command} maxLength={2000} autoSize={{minRows:2,maxRows:6}}/>
     {body&&!validOrderMessageBody(body.trim())?<Alert type="warning" title="أدخل رسالة صالحة حتى 1000 حرف دون فواصل أسطر."/>:null}
-    <Button type="primary" loading={busy} disabled={!command&&!validOrderMessageBody(body.trim())}
-     onClick={()=>void send()}>{command?"إعادة محاولة الرسالة نفسها":"إرسال الرسالة"}</Button>
+    <Button type="primary" aria-busy={busy} disabled={busy||!foreground||(!command&&!validOrderMessageBody(body.trim()))}
+     onClick={()=>void send()}>{busy?"جارٍ الإرسال…":command?"إعادة محاولة الرسالة نفسها":"إرسال الرسالة"}</Button>
    </>:<Typography.Text type="secondary">أُغلقت المراسلة لهذا الطلب. يبقى السجل متاحًا للقراءة.</Typography.Text>}
   </>:null}
  </Space>;

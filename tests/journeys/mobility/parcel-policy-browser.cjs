@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { readFileSync } = require('node:fs');
@@ -27,11 +28,13 @@ async function screenshot(page, name) {
   const [origin, customer, operator, area] = JSON.parse(readFileSync(0, 'utf8'));
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     const login = async (role, credentials, route) => {
       const context = await browser.newContext({ viewport: { width: role === 'operator' ? 1280 : 390, height: 850 } });
       const page = await context.newPage();
       await serveFixtureRole(page, origin, role);
+      await coverage.start(page,role,origin);
       await page.goto(origin + route);
       await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(credentials[0]);
       await page.getByLabel('كلمة المرور', { exact: true }).fill(credentials[1]);
@@ -69,7 +72,7 @@ async function screenshot(page, name) {
     });
     await op.getByRole('button', { name: 'تأكيد الاعتماد', exact: true }).click();
     await op.getByText(/لم تتأكد نتيجة الاعتماد/).waitFor();
-    await op.reload();
+    await coverage.checkpoint(op);await op.reload();
     await openOperatorSection(op, 'السياسات');
     await op.getByRole('button', { name: 'استعادة الطلب', exact: true }).click();
     await op.getByRole('button', { name: 'إعادة إرسال الطلب نفسه', exact: true }).click();
@@ -138,7 +141,7 @@ async function screenshot(page, name) {
     await accessibility(captain, '[data-testid="captain-parcel-' + parcel.id + '"]');
     await screenshot(captain, 'captain-parcel-policy');
     assert.equal(await panel.getByRole('button', { name: 'تم الإرجاع للمرسل', exact: true }).count(), 0);
-    await op.reload();
+    await coverage.checkpoint(op);await op.reload();
     await openOperatorSection(op, 'الطرود واللوجستيات');
     const row = op.getByRole('row').filter({ hasText: '#' + parcel.id });
     await row.getByRole('button', { name: 'إغلاق التعذّر', exact: true }).click();
@@ -163,6 +166,6 @@ async function screenshot(page, name) {
     assert.equal(parcel.parcelPolicyVersion, published.version);
     console.log('PASS Customer, Captain and Operator enforce the committed parcel policy after a newer publication');
   } finally {
-    await browser.close();
+    try{await coverage.finishAll();}finally{await browser.close();};
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

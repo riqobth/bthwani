@@ -257,39 +257,40 @@ async function verify() {
     ['السياسات','تخصيص تطبيق التاجر'],
     ['التحليلات','ملخص المنصة المباشر'],
     ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
-    ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
+    ['الأسطول والمركبات','الملف التشغيلي الحالي لمركبات الكباتن'],
     ['الطرود واللوجستيات','طلبات توصيل الطرود المستقلة'],
     ['نقل الركاب','رحلات نقل الركاب المستقلة'],
    ]){
     await openOperatorSection(page,section);
-    await page.getByText(heading,{exact:true}).waitFor();
+    const panel=page.getByRole('tabpanel',{name:section,exact:true});
+    await panel.getByText(heading,{exact:true}).waitFor();
     if(section==='السياسات'){
-     await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
-     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+     await panel.getByText('العمولات والاتفاقيات',{exact:true}).waitFor();
+     await panel.getByRole('button',{name:'تحديث السياسات',exact:true}).waitFor();
     }
     if(section==='التحليلات'){
-     await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+     await panel.getByText('المتاجر المنشورة',{exact:true}).waitFor();
      const summary=days=>url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')===String(days);
-     const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
+     const windowAt=value=>panel.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
      const readPeriod=async response=>{
       const {from,until}=await response.json();
       return until;
      };
      const actual7=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
-     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+     await panel.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
      const sevenDays=await readPeriod(await actual7);
      await windowAt(sevenDays).waitFor();
      await page.route(summary(30),route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
-     await page.getByText('آخر 30 يومًا',{exact:true}).click();
-     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+     await panel.getByText('آخر 30 يومًا',{exact:true}).click();
+     await panel.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
      assert.equal(await windowAt(sevenDays).count(),0,'Failed window must not display another window’s figures');
-     assert.equal(await page.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
+     assert.equal(await panel.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
      const recovery=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
-     await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+     await panel.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
      const thirtyDays=await readPeriod(await recovery);
      assert.notEqual(thirtyDays,sevenDays);
      await windowAt(thirtyDays).waitFor();
-     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
+     await panel.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
 
      let releaseOlder;
      const holdOlder=new Promise(resolve=>{releaseOlder=resolve;});
@@ -300,10 +301,10 @@ async function verify() {
       await route.fulfill({response:original});
      },{times:1});
      try {
-      await page.getByText('آخر 7 أيام',{exact:true}).click();
+      await panel.getByText('آخر 7 أيام',{exact:true}).click();
       await started;
       const latest=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
-      await page.getByText('آخر 30 يومًا',{exact:true}).click();
+      await panel.getByText('آخر 30 يومًا',{exact:true}).click();
       const latestPeriod=await readPeriod(await latest);
       await windowAt(latestPeriod).waitFor();
       const older=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);

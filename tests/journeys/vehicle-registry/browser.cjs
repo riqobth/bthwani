@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const net = require('node:net');
@@ -18,10 +19,12 @@ async function verify() {
     socket.on('end', () => reply === 'ok\n' ? resolve() : reject(new Error('Fixture control rejected ' + command)));
   });
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   const open = async (role, credentials) => {
     const context = await browser.newContext({ viewport: role === 'captain' ? { width: 390, height: 850 } : { width: 1280, height: 850 } });
     const page = await context.newPage();
     await serveFixtureRole(page, origin, role);
+    await coverage.start(page,role,origin);
     await page.goto(origin);
     await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(credentials[0]);
     await page.getByLabel('كلمة المرور', { exact: true }).fill(credentials[1]);
@@ -57,7 +60,7 @@ async function verify() {
     });
     await registry.getByRole('button', { name: 'حفظ البيانات' }).click();
     await registry.getByText('توجد محاولة لم تتأكد نتيجتها.').waitFor();
-    await cap.reload();
+    await coverage.checkpoint(cap);await cap.reload();
     await registry.getByText('توجد محاولة لم تتأكد نتيجتها.').waitFor();
     const replay = cap.waitForResponse(r => new URL(r.url()).pathname === '/captain/vehicle-registry' && r.request().method() === 'POST');
     await registry.getByRole('button', { name: 'إعادة إرسال الطلب نفسه' }).click();
@@ -94,7 +97,7 @@ async function verify() {
     });
     await dialog.getByRole('button', { name: 'تأكيد المراجعة' }).click();
     await dialog.getByText('توجد مراجعة لم تتأكد نتيجتها. أعد إرسال الطلب نفسه.').waitFor();
-    await op.reload();
+    await coverage.checkpoint(op);await op.reload();
     await openOperatorSection(op, 'الأسطول والمركبات');
     await dialog.getByText('توجد مراجعة لم تتأكد نتيجتها. أعد إرسال الطلب نفسه.').waitFor();
     await dialog.getByLabel('مرجع الهوية نفسه').fill('SYNTHETIC1');
@@ -194,7 +197,7 @@ async function verify() {
     assert.equal(await op.getByTestId('operator-vehicle-registry').count(), 0);
     assert.equal(await button(op, 'تحديث الأسطول').count(), 0);
     await control('restore-operator');
-    await op.reload();
+    await coverage.checkpoint(op);await op.reload();
     await openOperatorSection(op, 'الأسطول والمركبات');
     await review.getByText('REGISTRY-1', { exact: false }).waitFor();
     await button(op, 'تحديث الأسطول').waitFor();
@@ -204,6 +207,7 @@ async function verify() {
     stage = 'expired Operator session';
     const logoutPage = await op.context().newPage();
     await serveFixtureRole(logoutPage, origin, 'operator');
+    await coverage.start(logoutPage,'operator',origin);
     await logoutPage.goto(origin);
     const logout = logoutPage.waitForResponse(r => new URL(r.url()).pathname === '/me/logout' && r.request().method() === 'POST');
     const [logoutResponse] = await Promise.all([logout, operatorLogout(logoutPage)]);
@@ -214,7 +218,7 @@ async function verify() {
     assert.equal(expiredResponse.status(), 401);
     await op.getByRole('button', { name: 'دخول', exact: true }).waitFor();
     assert.equal(await op.getByTestId('operator-vehicle-registry').count(), 0);
-    await logoutPage.close();
+    await coverage.finish(logoutPage);await logoutPage.close();
     console.log('PASS expired Operator session clears Fleet and returns to sign-in');
 
     console.log(JSON.stringify({ vehicleId: receipt.id, reviewRevision: reviewed.revision, accessRecoveryVerified: true }));
@@ -228,6 +232,6 @@ async function verify() {
         (await op.locator('body').innerText()).slice(-1200));
     }
     throw error;
-  } finally { await browser.close(); }
+  } finally { try{await coverage.finishAll();}finally{await browser.close();}; }
 }
 verify().catch(error => { console.error('Vehicle registry browser:', error.message); process.exitCode = 1; });

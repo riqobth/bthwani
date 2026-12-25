@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from runtime_journeys import main, select, shard
+from runtime_journeys import ci_plan, main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
@@ -682,6 +682,95 @@ class RuntimeJourneysTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             shard(("support",), 0)
 
+    def test_github_scope_classifies_existing_product_owners_without_skipping_gates(self):
+        from runtime_journeys import product_scope
+        base = "d" * 40
+        def flags(paths):
+            return product_scope("pull_request", "full", paths, base)
+        fast = flags(["infra/dev/check-fast.test.cjs"])
+        self.assertEqual({key for key, value in fast.items() if key.startswith("run_") and value is True},
+                         {"run_frontend", "run_fast_check_only"})
+        browser = flags(["tests/journeys/delivery/delivery-browser.cjs"])
+        self.assertEqual({key for key, value in browser.items() if key.startswith("run_") and value is True},
+                         {"run_runtime", "run_browser"})
+        frontend = flags(["apps/operator/src/features/policies/CommissionPolicyPanel.tsx"])
+        self.assertTrue(frontend["prepare_postman"])
+        self.assertFalse(frontend["run_postman"])
+        self.assertEqual(frontend["focused_journeys"], "commission-policy")
+        self.assertTrue(frontend["journey_shards"][0]["postman"])
+        backend = flags(["backend/internal/modules/finance/commissions.go"])
+        self.assertTrue(backend["run_backend"] and backend["run_runtime"] and backend["run_browser"] and backend["run_postman"])
+        self.assertFalse(backend["run_frontend"] or backend["run_database"])
+        for paths in ([], ["infra/dev/runtime_journeys.py"], ["backend/contracts/http/openapi.json"]):
+            full = flags(paths)
+            self.assertTrue(all(full[key] for key in ("run_backend", "run_database", "run_frontend", "run_runtime", "run_postman", "run_browser")))
+
+    def test_manual_product_scopes_are_not_promoted_to_full_acceptance(self):
+        from runtime_journeys import product_scope
+        expectations = {
+            "backend": {"run_backend"}, "database": {"run_database"},
+            "frontend": {"run_frontend"}, "typecheck": {"run_typecheck_only"},
+            "postman": {"run_runtime", "run_postman"}, "browser": {"run_runtime", "run_browser"},
+            "integration": {"run_runtime", "run_browser", "run_postman"},
+        }
+        for name, expected in expectations.items():
+            with self.subTest(scope=name):
+                plan = product_scope("workflow_dispatch", name, None, "")
+                self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, expected)
+        for event in ("push", "workflow_dispatch"):
+            plan = product_scope(event, "full", None, "")
+            self.assertTrue(all(plan[key] for key in ("run_backend", "run_database", "run_frontend", "run_runtime", "run_postman", "run_browser")))
+        with self.assertRaises(ValueError):
+            product_scope("workflow_dispatch", "unknown", None, "")
+
+    def test_github_scope_cli_reads_candidate_diff_once(self):
+        base, head = "a" * 40, "b" * 40
+        result = StringIO()
+        with patch.dict("os.environ", {"EVENT_NAME":"pull_request", "INPUT_SCOPE":"full", "PR_BASE":base, "HEAD_SHA":head}):
+            with patch("runtime_journeys.subprocess.check_output",return_value=b"apps/operator/src/features/policies/CommissionPolicyPanel.tsx\0") as diff:
+                with redirect_stdout(result):
+                    main(["--github-scope"])
+                diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base+"..."+head])
+        outputs = dict(line.split("=", 1) for line in result.getvalue().splitlines())
+        self.assertEqual(outputs["run_postman"], "false")
+        self.assertEqual(outputs["prepare_postman"], "true")
+        self.assertEqual(outputs["focused_journeys"], "commission-policy")
+        self.assertEqual(json.loads(outputs["journey_shards"]),[{"index":0,"journeys":"commission-policy","postman":True}])
+
+    def test_scope_avoids_contract_diff_when_shared_changes_already_select_all(self):
+        from runtime_journeys import changed_inputs
+        base = "a" * 40
+        blob = b"infra/dev/runtime_journeys.py\0backend/contracts/http/openapi.json\0"
+        with patch("runtime_journeys.subprocess.check_output", return_value=blob) as diff:
+            paths, contract = changed_inputs(base)
+            diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base+"...HEAD"])
+        self.assertIsNone(contract)
+        self.assertEqual(select(paths, contract), select(None))
+
+    def test_ci_plan_resolves_postman_once_for_selected_shards(self):
+        base = "c" * 40
+        paths = (b"apps/operator/src/features/policies/CommissionPolicyPanel.tsx\0"
+                 b"apps/customer/src/features/discovery/FavoriteStores.tsx\0")
+        for global_postman in (False, True):
+            with self.subTest(global_postman=global_postman):
+                output = StringIO()
+                with patch("runtime_journeys.subprocess.check_output", return_value=paths) as diff:
+                    with redirect_stdout(output):
+                        main(["--base", base, "--shards", "3", "--postman", str(global_postman).lower()])
+                    diff.assert_called_once()
+                plan = json.loads(output.getvalue())
+                self.assertEqual(plan["focused_journeys"], "favorites commission-policy")
+                self.assertTrue(plan["prepare_postman"])
+                self.assertEqual(plan["journey_shards"], [
+                    {"index": 0, "journeys": "favorites", "postman": global_postman},
+                    {"index": 1, "journeys": "commission-policy", "postman": True},
+                ])
+
+    def test_ci_plan_preserves_core_postman_without_shards(self):
+        self.assertEqual(ci_plan((), 3, True),
+                         {"focused_journeys": "", "journey_shards": [], "prepare_postman": True})
+        self.assertFalse(ci_plan((), 3, False)["prepare_postman"])
+
     def test_shards_cli_emits_compact_json_matrix(self):
         base = "b" * 40
         result = StringIO()
@@ -691,7 +780,9 @@ class RuntimeJourneysTest(unittest.TestCase):
                 main(["--base", base, "--shards", "3"])
         self.assertEqual(
             json.loads(result.getvalue()),
-            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+            {"focused_journeys": "support favorites", "journey_shards": [
+                {"index": 0, "journeys": "support", "postman": False},
+                {"index": 1, "journeys": "favorites", "postman": False}], "prepare_postman": False},
         )
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--shards", "-1"])

@@ -2383,7 +2383,7 @@ try:
             ("merchant_coupon_full_refund.sql", "Full coupon refunds preserve captured net, settlement, scope and replay"),
             ("catalogue_import_fixed_packs.sql", "Catalogue imports preserve explicit fixed packs, replay and order snapshots"),
             ("return_coupon_evidence.sql", "Coupon return attestations bind captured terms and reject unsupported partial refunds"),
-            ("measured_sale_quantities.sql", "Measured offers preserve typed quantities, authority and compatibility"),
+            ("measured_sale_quantities.sql", "Measured and discrete offers preserve typed quantities, authority and compatibility"),
             ("measured_sale_lifecycle.sql", "Measured orders preserve exact stock, settlement and refund evidence"),
             ("store_performance_measured.sql", "Store performance sums measured physical quantities by offer"),
             ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),

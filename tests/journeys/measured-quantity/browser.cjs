@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -8,6 +9,7 @@ async function verify(){
  const [origin,merchant,customer,store,variant,storeName]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  let stage='login';
  const pages=[];
  const button=(page,name)=>page.getByRole('button',{name,exact:true});
@@ -16,6 +18,7 @@ async function verify(){
   pages.push(page);
   page.setDefaultTimeout(15000);
   await serveFixtureRole(page,origin,role);
+  await coverage.start(page,role,origin);
   await page.goto(origin+(role==='customer'?'/?account=1':'/'));
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
@@ -50,7 +53,7 @@ async function verify(){
   assert.ok(created);
   await m.unroute(createPath);
   stage='recover exact merchant creation after reload';
-  await m.reload();
+  await coverage.checkpoint(m);await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByText('مراجعة عملية القياس المحفوظة',{exact:true}).waitFor();
   await m.getByText('الرصيد الأولي 2000 غ',{exact:true}).waitFor();
@@ -85,7 +88,7 @@ async function verify(){
   await button(m,'تأكيد حركة المخزون').click();
   await m.getByText('لم تتأكد النتيجة. أعد تأكيد الحركة نفسها بعد استعادة الوصول.').waitFor();
   await m.unroute(stockPath);
-  await m.reload();
+  await coverage.checkpoint(m);await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByText('الكمية · 100 غ',{exact:true}).waitFor();
   await m.getByText('مرجع التسليم · Browser measured receipt',{exact:true}).waitFor();
@@ -104,7 +107,7 @@ async function verify(){
 
   stage='customer review exact physical quantity';
   const c=await login('customer',customer);
-  await c.goto(origin+'/store/'+store);
+  await coverage.checkpoint(c);await c.goto(origin+'/store/'+store);
   await button(c,'المنتجات بالقياس المتغير').click();
   await c.getByRole('button',{name:/أرز واجهة القياس/}).click();
   const amount=c.getByLabel('المقدار المطلوب (كغ)',{exact:true});
@@ -140,7 +143,7 @@ async function verify(){
    await new Promise(resolve=>setTimeout(resolve,100));
   assert.ok(order,JSON.stringify(requests));
   await c.unroute(origin+'/orders');
-  await c.reload();
+  await coverage.checkpoint(c);await c.reload();
   await button(c,'متابعة الحجز السابق').waitFor();
   await c.getByText('400 غ · 10.00 YER',{exact:true}).waitFor();
   await c.getByText('الاستلام من المتجر · متجر القياس · Aden — Street',{exact:true}).waitFor();
@@ -160,6 +163,6 @@ async function verify(){
   const views=await Promise.all(pages.map(page=>page.locator('body').innerText().catch(()=>'')));
   throw new Error(stage+': '+error.message+'\n'+views.map(v=>v.slice(-5000)).join('\n---\n'));
  }
- finally{await browser.close()}
+ finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 verify().catch(error=>{console.error(error);process.exitCode=1});

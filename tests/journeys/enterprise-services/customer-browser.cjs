@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {randomUUID}=require('node:crypto');
 const {readFileSync,mkdirSync}=require('node:fs');
 const nodePath=require('node:path');
@@ -29,11 +30,13 @@ async function accessibility(page, state){
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  assert.ok(policy.active&&policy.requiredDocumentKinds.length);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const login=async(credentials)=>{
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
    await serveFixtureRole(page,url,'customer');
+   await coverage.start(page,'customer',url);
    await page.goto(`${url}/?enterprise=1`);
    await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
    await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
@@ -85,7 +88,7 @@ async function accessibility(page, state){
   assert.ok(request&&createBody.requestId);
   // Reload removes in-memory drafts. The UUID lookup recovers the committed
   // request without persisting the description or the location on the device.
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText('تم استرداد الطلب المسجّل.',{exact:true}).waitFor();
   await buyer.getByText(`طلب الخدمة #${request.id}`,{exact:true}).waitFor();
   await accessibility(buyer,'request details');
@@ -115,7 +118,7 @@ async function accessibility(page, state){
   await buyer.getByText('لم يتأكد رفع المستند. أعد المحاولة بالملف الأصلي.',{exact:true}).waitFor();
   // Reload discards the in-memory PDF. A different file must never be sent
   // with the pending UUID, even if it is a valid PDF.
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   const changedChooser=buyer.waitForEvent('filechooser');
   await buyer.getByRole('button',{name:'إعادة محاولة رفع المستند',exact:true}).click();
   await (await changedChooser).setFiles({name:'changed.pdf',mimeType:'application/pdf',
@@ -180,7 +183,7 @@ async function accessibility(page, state){
   await buyer.getByRole('button',{name:'إعادة محاولة الطلب نفسه',exact:true}).waitFor();
   // A lost response with no server record requires re-entry after reload.
   // Altered content must be rejected before another HTTP request is sent.
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await fill({open:false,text:`${description} مختلف`});
   await buyer.getByRole('button',{name:'إعادة إرسال الطلب نفسه',exact:true}).click();
   await buyer.getByText('تختلف البيانات عن المحاولة الأصلية. أعد إدخال البيانات الأصلية قبل إعادة الإرسال.',{exact:true}).waitFor();
@@ -219,7 +222,7 @@ async function accessibility(page, state){
    assert.equal(response.status(),200,await response.text());return response.json();
   };
   const createdPolicy=await savePolicy(policyInput);
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.route(u=>u.pathname===path,route=>route.continue());
   await buyer.getByRole('button',{name:'طلب خدمة جديدة',exact:true}).click();
   await buyer.getByRole('button',{name:policyInput.name,exact:true}).click();
@@ -232,5 +235,5 @@ async function accessibility(page, state){
   await buyer.getByRole('button',{name:'إرسال طلب الخدمة',exact:true}).click();
   await buyer.getByText('سُجّل طلب الخدمة.',{exact:true}).waitFor();
   console.log('PASS Customer enterprise request, private PDF, lost responses, quote acceptance and cancellation');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 })().catch(e=>{console.error(e);process.exitCode=1});
