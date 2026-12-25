@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
 const root = path.resolve(__dirname, "../../../../..");
+const { confirmOperatorAccount } = require("../../../../operator/src/features/session/operator-scoped-access.ts");
 const ts = Module.createRequire(path.join(root, "package.json"))("typescript");
 
 class ServiceError extends Error {
@@ -76,6 +77,23 @@ function fixture(surface) {
     },
     "@bthwani/ui-expo/components": ui,
     "@bthwani/ui-expo/date-time": { useProductDateTime: () => () => "" },
+    "../session/useOperatorScopedAccess": {
+      useOperatorScopedAccess: (client, session, onUnauthorized, onForbidden) => ({
+        handle: (err) => {
+          if (!(err instanceof ServiceError)) return false;
+          if (err.status === 401) { onUnauthorized(); return true; }
+          if (err.status !== 403) return false;
+          void confirmOperatorAccount(
+            () => client.me(session),
+            (error) => error instanceof ServiceError && error.status === 401,
+          ).then((outcome) => {
+            if (outcome === "forbidden") onForbidden();
+            if (outcome === "unauthorized") onUnauthorized();
+          });
+          return true;
+        },
+      }),
+    },
     antd: {
       ...Object.fromEntries(
         ["Alert", "Button", "Space", "Tag", "Typography"].map((k) => [k, k]),
@@ -505,5 +523,41 @@ test("operator hides private messages while the tab is inactive and revalidates 
     else global.window = oldWindow;
     if (oldDocument === undefined) delete global.document;
     else global.document = oldDocument;
+  }
+});
+
+test("operator isolates scoped 403 denial without ending an active Operator session", async () => {
+  for (const isOperator of [true, false]) {
+    const f = fixture("operator");
+    let forbidden = 0;
+    let unauthorized = 0;
+    const client = {
+      me: async () => ({ personId: 7, isOperator }),
+      context: () => "scope",
+      listOperatorServiceCorrespondence: async () => {
+        throw new ServiceError(403);
+      },
+    };
+    const props = {
+      client,
+      session: { mode: "browser" },
+      scope: "scope",
+      person: 7,
+      id: 19,
+      status: "accepted",
+      onUnauthorized() { unauthorized += 1; },
+      onForbidden() { forbidden += 1; },
+      onChanged() {},
+    };
+    try {
+      f.render(props);
+      await settle();
+      const text = JSON.stringify(f.render(props));
+      assert.equal(unauthorized, 0);
+      assert.equal(forbidden, isOperator ? 0 : 1);
+      assert.match(text, /لا تتوفر صلاحية مراسلة هذا الطلب/);
+    } finally {
+      f.unmount();
+    }
   }
 });

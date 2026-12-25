@@ -25,6 +25,7 @@ import {
 } from "@bthwani/api-client";
 import { ServiceRecoveryList, useServiceWriteRecovery, type Readback } from "./ServiceWriteRecovery";
 import { OperatorWriteScope } from '../session/OperatorWriteScope';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 import {
   quoteCheckpoint, reconcileQuote, saveCheckpoint, type QuoteCheckpoint, type ServiceCheckpoint,
 } from "./service-write-checkpoint";
@@ -108,8 +109,9 @@ function RequestsWorkspace({
   const [navigation] = useState(createServiceRequestNavigation);
   const context = useRef({ session, active, selected, quoteOpen: !!draft || !!pending });
   context.current = { session, active, selected, quoteOpen: !!draft || !!pending };
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const execution = useServiceExecution({
-    client, session, scope, onUnauthorized, onForbidden, captureNavigation: navigation.capture,
+    client, session, scope, handleScopedError, captureNavigation: navigation.capture,
     onCommitted: (request, visit) => {
       if (!context.current.active || context.current.session !== session) return;
       setRefresh(n => n + 1);
@@ -136,7 +138,7 @@ function RequestsWorkspace({
         : `الإصدار الحالي ${r.revision} · ${statusLabels[r.status]}`,
     };
   }, [client, session]);
-  const recovery = useServiceWriteRecovery(scope, "quote", active, inspect, onUnauthorized, onForbidden);
+  const recovery = useServiceWriteRecovery(scope, "quote", active, inspect, handleScopedError);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Clear private state whenever the session changes.
   useEffect(() => {
     navigation.advance();
@@ -154,12 +156,13 @@ function RequestsWorkspace({
   }, [session, navigation]);
   useEffect(() => () => { navigation.advance(); }, [navigation]);
   const readError = useCallback(
-    (e: unknown, fail: (s: string) => void, message: string) => {
-      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
-      else if (e instanceof ServiceError && e.status === 403) onForbidden();
-      else fail(message);
+    (e: unknown, fail: (s: string) => void, message: string, deniedMessage?: string) => {
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+        if (e.status === 403) fail(deniedMessage ?? "لا تتوفر صلاحية عرض هذا المورد لهذا الحساب.");
+      } else fail(message);
     },
-    [onUnauthorized, onForbidden],
+    [handleScopedError],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh deliberately reloads the current page.
   useEffect(() => {
@@ -173,7 +176,7 @@ function RequestsWorkspace({
         if (live) setPageRead({ session, before, data: p });
       })
       .catch((e: unknown) => {
-        if (live) readError(e, setListError, "تعذّر تحميل طلبات الخدمات.");
+        if (live) readError(e, setListError, "تعذّر تحميل طلبات الخدمات.", "لا تتوفر صلاحية عرض طلبات الخدمات لهذا الحساب.");
       });
     return () => {
       live = false;
@@ -191,7 +194,7 @@ function RequestsWorkspace({
         if (live) setDetailRead({ session, data: r });
       })
       .catch((e: unknown) => {
-        if (live) readError(e, setDetailError, "تعذّر تحميل تفاصيل الطلب.");
+        if (live) readError(e, setDetailError, "تعذّر تحميل تفاصيل الطلب.", "لا تتوفر صلاحية عرض تفاصيل هذا الطلب لهذا الحساب.");
       });
     return () => {
       live = false;
@@ -339,9 +342,14 @@ function RequestsWorkspace({
         setDraft(null);
         setReview(false);
         setRefresh((n) => n + 1);
-        if (e.status === 401) onUnauthorized();
-        else if (e.status === 403) onForbidden();
-        else setNotice("لم يُحفظ العرض. راجع الطلب المحدّث قبل المحاولة.");
+        if (e.status === 401 || e.status === 403) {
+          handleScopedError(e);
+          if (e.status === 403) {
+            setPageRead(null);
+            setDetailRead(null);
+            setDetailError("لا تتوفر صلاحية تعديل عرض السعر لهذا الحساب.");
+          }
+        } else setNotice("لم يُحفظ العرض. راجع الطلب المحدّث قبل المحاولة.");
       } else {
         setPending(null);
         setRecovering(null);
