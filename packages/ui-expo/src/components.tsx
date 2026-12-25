@@ -4,6 +4,7 @@ import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRep
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 import type {AssignedVehicle} from '@bthwani/api-client';
+export {SearchField} from './SearchField';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;

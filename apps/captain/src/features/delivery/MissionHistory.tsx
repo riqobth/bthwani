@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,EmptyState,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,EmptyState,Row,SearchField,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {searchMissionHistoryPage} from './mission-history-search';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -38,7 +38,7 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
     title="لا توجد مهام مكتملة في هذه الصفحة."
     description="ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب."/>:null}
   {page?.items.length?<Stack gap="xs">
-   <Field label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric"/>
+   <SearchField label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric"/>
    {query?<Button compact variant="ghost" disabled={loading} onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
    {query&&!visible.length?<Body role="status">لا توجد مهام مطابقة في هذه الصفحة.</Body>:null}
   </Stack>:null}

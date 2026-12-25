@@ -5,13 +5,13 @@ import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useEffect,useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
-import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Image,Platform,Pressable,View,useWindowDimensions} from 'react-native';
-import {type StoreCarts} from '../cart/cart';
+import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 
 const categoryImages={
@@ -101,7 +101,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
   </Stack>:null}
   <Stack gap="sm">
    <Row alignItems="center" gap="sm">
-    <View style={{flex:1}}><Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
+    <View style={{flex:1}}><SearchField accessibilityLabel="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
     <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={onToggleFilters}>تصفية</Button>
    </Row>
   </Stack>

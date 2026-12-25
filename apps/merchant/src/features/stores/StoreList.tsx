@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 import {Pressable} from 'react-native';
 import {spacing,radii} from '@bthwani/design-tokens';
-import {Button,EmptyState,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Button,EmptyState,SearchField,Body,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Store} from '@bthwani/api-client';
 import {searchStores} from './store-search';
@@ -26,7 +26,7 @@ export function StoreList({stores,query,wide,busy,error,onQueryChange,onClearQue
    <Body color="muted">اختر متجراً لعرض طلباته وإدارته.</Body>
   </Stack>
   {stores.length>0?<Stack maxWidth={wide?480:undefined} gap="sm">
-   <Field aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
+   <SearchField accessibilityLabel="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
    {query?<Stack alignItems="flex-start"><Button compact variant="ghost" disabled={busy} onPress={onClearQuery}>مسح البحث</Button></Stack>:null}
   </Stack>:null}
   <Stack gap="md">
