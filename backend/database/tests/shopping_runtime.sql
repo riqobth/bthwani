@@ -19,9 +19,8 @@ DECLARE
  request_id bigint;
  replay_id bigint;
 BEGIN
- IF has_function_privilege(current_user,'shopping.record_purchase_outcome(uuid,bigint,bigint,uuid,text,text,text)','EXECUTE')
-   OR has_function_privilege(current_user,'shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
-  RAISE EXCEPTION 'legacy purchase or assignment bypass is available';
+ IF has_function_privilege(current_user,'shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
+  RAISE EXCEPTION 'legacy assignment bypass is available';
  END IF;
  PERFORM * FROM developer.list_credentials(op,NULL);
  BEGIN

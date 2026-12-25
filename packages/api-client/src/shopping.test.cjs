@@ -34,3 +34,19 @@ test('shopping writes reject mismatched receipts and preserve conflicts',async()
   await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2}),failure(409));
  }finally{global.fetch=original}
 });
+test('purchase intent and reconciliation require matching scoped evidence',async()=>{
+ const api=client(),original=global.fetch;
+ const commandId='c0000000-0000-4000-8000-000000000011';
+ try{
+  global.fetch=async()=>Response.json({id:7,state:'purchasing',revision:4});
+  assert.equal((await api.beginShoppingPurchase(session,7,{revision:3,commandId})).state,'purchasing');
+  global.fetch=async()=>Response.json({commandId,status:'unknown',externalRef:null,diagnosticCode:'timeout'});
+  assert.equal((await api.operatorShoppingPurchase(session,7)).status,'unknown');
+  global.fetch=async()=>Response.json({commandId,status:'confirmed',externalRef:null,diagnosticCode:null});
+  await assert.rejects(api.operatorShoppingPurchase(session,7),failure(503));
+  await assert.rejects(api.recordShoppingPurchaseOutcome(session,7,{revision:4,commandId,outcome:'confirmed'}),failure(400));
+  await assert.rejects(api.recordShoppingPurchaseOutcome(session,7,{revision:4,commandId,outcome:'unknown',externalRef:'PO',diagnosticCode:'timeout'}),failure(400));
+  global.fetch=async()=>Response.json({id:7,state:'purchase_unknown',revision:5});
+  assert.equal((await api.recordShoppingPurchaseOutcome(session,7,{revision:4,commandId,outcome:'unknown',diagnosticCode:'timeout'})).revision,5);
+ }finally{global.fetch=original}
+});

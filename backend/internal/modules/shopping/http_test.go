@@ -31,6 +31,12 @@ func (s stubWriter) IssueQuote(context.Context, uuid.UUID, int64, int64, Quote) 
 func (s stubWriter) AcceptQuote(context.Context, uuid.UUID, int64, int64, int64) (int64, error) {
 	return s.nextRev, s.err
 }
+func (s stubWriter) BeginPurchase(context.Context, uuid.UUID, int64, int64, uuid.UUID) (int64, error) {
+	return s.nextRev, s.err
+}
+func (s stubWriter) RecordPurchaseOutcome(context.Context, uuid.UUID, int64, int64, uuid.UUID, PurchaseOutcome, *string, *string) (int64, error) {
+	return s.nextRev, s.err
+}
 
 type stubReader struct {
 	rows []CustomerRequestRecord
@@ -48,6 +54,9 @@ func (s stubReader) CustomerRequestByKey(context.Context, uuid.UUID, uuid.UUID) 
 		return CustomerRequestRecord{}, pgx.ErrNoRows
 	}
 	return s.rows[0], s.err
+}
+func (s stubReader) OperatorPurchase(context.Context, uuid.UUID, int64) (PurchaseRecord, error) {
+	return PurchaseRecord{}, pgx.ErrNoRows
 }
 
 func TestHandleListCustomerRequests(t *testing.T) {

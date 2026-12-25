@@ -4,6 +4,7 @@ import {
  formatMoney,moneyInputText,parseMoneyInput,parcelQuoteTimeInput,parcelQuoteTimeInstant,
  type productClient,type Session,type ShoppingRequest,type IssueShoppingQuoteInput,
 } from '@bthwani/api-client';
+import {ShoppingPurchaseActions} from './ShoppingPurchaseActions';
 import {OperatorWriteScope} from '../session/OperatorWriteScope';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -20,9 +21,9 @@ function initial(row:ShoppingRequest):Draft {
   estimate:parcelQuoteTimeInput(q?.estimatedDeliveryAt),reviewed:false};
 }
 export function GlobalShoppingPanel(props:Props){
- return <OperatorWriteScope {...props}>{scope=><Workspace key={scope} {...props}/>}</OperatorWriteScope>;
+ return <OperatorWriteScope {...props}>{scope=><Workspace key={scope} scope={scope} {...props}/>}</OperatorWriteScope>;
 }
-function Workspace({client,session,active,onUnauthorized,onForbidden}:Props){
+function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Props & {scope:string}){
  const {handle,capture}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<ShoppingRequest[]>([]),[before,setBefore]=useState<number>();
  const [history,setHistory]=useState<(number|undefined)[]>([]);
@@ -109,8 +110,10 @@ function Workspace({client,session,active,onUnauthorized,onForbidden}:Props){
     <Typography.Text>{`الكمية ${row.quantity} · ${row.optionsText}`}</Typography.Text>
     {row.quote?<Typography.Text>{'العرض الحالي · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+
      row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}</Typography.Text>:null}
-    {['draft','quoted'].includes(row.state)&&draft?.row.id!==row.id?
+    {['draft','quoted','accepted'].includes(row.state)&&draft?.row.id!==row.id?
      <Button disabled={busy||!!pending} onClick={()=>{setDraft(initial(row));setNotice('')}}>مراجعة وإصدار عرض</Button>:null}
+    <ShoppingPurchaseActions key={row.id+":"+row.revision} {...{client,session,scope,row,capture,handle}}
+     disabled={busy||!!draft||!!pending} refresh={()=>refresh(before)}/>
     {draft?.row.id===row.id?<Form layout="vertical" onFinish={prepare} disabled={busy||!!pending}>
      <Row gutter={16}>{([['currency','العملة'],['product','تكلفة المنتج'],['shipping','الشحن الدولي'],['fees','الرسوم والضرائب'],['local','التوصيل المحلي'],['expiry','انتهاء العرض بتوقيت اليمن'],['estimate','التسليم المتوقع بتوقيت اليمن']] as const).map(([key,label])=>
       <Col key={key} xs={24} md={12}><Form.Item label={label}><Input aria-label={label} type={key==='expiry'||key==='estimate'?'datetime-local':'text'}

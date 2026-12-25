@@ -30,6 +30,34 @@ type RequestResult struct {
 	Revision int64 `json:"revision"`
 }
 
+// PurchaseRecord is visible only to authorized sourcing operators.
+type PurchaseRecord struct {
+	CommandID      uuid.UUID `json:"commandId"`
+	Status         string    `json:"status"`
+	ExternalRef    *string   `json:"externalRef"`
+	DiagnosticCode *string   `json:"diagnosticCode"`
+}
+
+func (s *Store) OperatorPurchase(ctx context.Context, subject uuid.UUID, id int64) (PurchaseRecord, error) {
+	var p PurchaseRecord
+	err := s.db.QueryRow(ctx, `SELECT command_id,status,external_ref,diagnostic_code
+		FROM shopping.operator_purchase($1,$2)`, subject, id).Scan(&p.CommandID, &p.Status, &p.ExternalRef, &p.DiagnosticCode)
+	return p, err
+}
+
+func (s *Store) BeginPurchase(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID) (int64, error) {
+	var next int64
+	err := s.db.QueryRow(ctx, `SELECT shopping.begin_purchase($1,$2,$3,$4)`, subject, id, revision, command).Scan(&next)
+	return next, err
+}
+
+func (s *Store) RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID, outcome PurchaseOutcome, ref, diagnostic *string) (int64, error) {
+	var next int64
+	err := s.db.QueryRow(ctx, `SELECT shopping.record_purchase_outcome($1,$2,$3,$4,$5,$6,$7)`,
+		subject, id, revision, command, outcome, ref, diagnostic).Scan(&next)
+	return next, err
+}
+
 // Store reads authorized assisted global shopping projections from PostgreSQL.
 type Store struct {
 	db *pgxpool.Pool

@@ -47,6 +47,27 @@ def verify(h,operator,customer,other):
     h.check("Stale acceptance conflicts",call(f"/shopping/requests/{rid}/accept-quote",customer,"POST",
             {"revision":2,"quoteRevision":1})[0]==409)
     h.check("Creation replay returns current state",call("/shopping/requests",customer,"POST",payload)==(201,accepted))
+    purchase=f"/operator/shopping/requests/{rid}"
+    command=str(uuid.uuid4())
+    intent={"revision":3,"commandId":command}
+    h.check("Purchase read requires sourcing authority",call(purchase+"/purchase",customer)[0]==403)
+    h.check("No purchase exists before intent",call(purchase+"/purchase",operator)[0]==404)
+    status,started=call(purchase+"/purchase-intent",operator,"POST",intent)
+    h.check("Purchase intent is durable",status==200 and started["state"]=="purchasing" and started["revision"]==4)
+    h.check("Purchase intent replays",call(purchase+"/purchase-intent",operator,"POST",intent)==(200,started))
+    unknown={"revision":4,"commandId":command,"outcome":"unknown","diagnosticCode":"timeout"}
+    status,marked=call(purchase+"/purchase-outcome",operator,"POST",unknown)
+    h.check("Unknown outcome is recorded",status==200 and marked["state"]=="purchase_unknown" and marked["revision"]==5)
+    h.check("Unknown purchase cannot start again",call(purchase+"/purchase-intent",operator,"POST",
+            {"revision":5,"commandId":str(uuid.uuid4())})[0]==409)
+    h.check("Unknown outcome replays",call(purchase+"/purchase-outcome",operator,"POST",unknown)==(200,marked))
+    confirmed={"revision":5,"commandId":command,"outcome":"confirmed","externalRef":"SYNTH-API-1"}
+    status,done=call(purchase+"/purchase-outcome",operator,"POST",confirmed)
+    h.check("Verified purchase reconciles",status==200 and done["state"]=="purchased" and done["revision"]==6)
+    status,record=call(purchase+"/purchase",operator)
+    h.check("Private purchase evidence reads back",status==200 and record["commandId"]==command and record["externalRef"]=="SYNTH-API-1")
+    status,public=call("/shopping/requests/by-key/"+payload["requestId"],customer)
+    h.check("Customer projection excludes private purchase evidence",status==200 and "SYNTH-API-1" not in json.dumps(public))
     if os.environ.get("BTHWANI_POSTMAN"):
         sys.path.insert(0,str(ROOT/"tests/journeys/merchant-store-access/qualification"))
         from postman_evidence import run_collection
@@ -59,11 +80,16 @@ def verify(h,operator,customer,other):
                  "tokenOther":other.token,"requestId":seed["id"],"key":key,
                  "createBody":json.dumps(body),"changedBody":json.dumps({**body,"quantity":3}),
                  "quoteBody":json.dumps(quote_body),"acceptBody":json.dumps({"revision":2,"quoteRevision":1})}
+        pm_command=str(uuid.uuid4())
+        fixture.update(intentBody=json.dumps({"revision":3,"commandId":pm_command}),
+            unknownBody=json.dumps({"revision":4,"commandId":pm_command,"outcome":"unknown","diagnosticCode":"timeout"}),
+            retryBody=json.dumps({"revision":5,"commandId":str(uuid.uuid4())}),
+            confirmedBody=json.dumps({"revision":5,"commandId":pm_command,"outcome":"confirmed","externalRef":"SYNTH-POSTMAN-1"}))
         run_collection(Path(os.environ["BTHWANI_POSTMAN"]).resolve(),
                        ROOT/"tests/journeys/contract/assisted-shopping",
                        ROOT/"backend/contracts/http/openapi.json",fixture,h.check)
-        h.check("Postman shopping replay retained one accepted request",h.sql(
-            f"SELECT count(*) FROM shopping.requests WHERE creation_key='{key}' AND state='accepted'")=="1")
+        h.check("Postman shopping replay retained one reconciled request",h.sql(
+            f"SELECT count(*) FROM shopping.requests WHERE creation_key='{key}' AND state='purchased'")=="1")
     if os.environ.get("BTHWANI_BROWSER")=="1":
         h.stage="assisted shopping browser"
         result=subprocess.run([os.environ.get("BTHWANI_NODE","node"),str(ROOT/"tests/journeys/assisted-shopping/browser.cjs")],
@@ -71,8 +97,8 @@ def verify(h,operator,customer,other):
           text=True,capture_output=True,timeout=240,env={**os.environ,"BTHWANI_WORKTREE":str(h.worktree)})
         if result.returncode:raise RuntimeError(redact_diagnostic(result.stderr[-5000:]))
         receipt=json.loads([x for x in result.stdout.splitlines() if x.startswith("{")][-1])
-        h.check("Browser journey persisted one request and accepted the quote",h.sql(
-            f"SELECT count(*) FROM shopping.requests WHERE id={int(receipt['id'])} AND state='accepted'")=="1")
+        h.check("Browser journey persisted and reconciled one purchase",h.sql(
+            f"SELECT count(*) FROM shopping.requests WHERE id={int(receipt['id'])} AND state='purchased'")=="1")
     print(f"PASS assisted shopping qualification ({h.checks} checks)",flush=True)
 
 

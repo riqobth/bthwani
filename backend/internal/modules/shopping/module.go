@@ -45,3 +45,15 @@ func (s *Shopping) CreateShoppingRequest(w http.ResponseWriter, r *http.Request)
 func (s *Shopping) CancelShoppingRequest(w http.ResponseWriter, r *http.Request, id int64) {
 	s.handler.HandleCancelRequest(w, r, id)
 }
+
+func (s *Shopping) GetOperatorShoppingPurchase(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleOperatorPurchase(w, r, id)
+}
+
+func (s *Shopping) BeginOperatorShoppingPurchase(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleBeginPurchase(w, r, id)
+}
+
+func (s *Shopping) RecordOperatorShoppingPurchaseOutcome(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandlePurchaseOutcome(w, r, id)
+}

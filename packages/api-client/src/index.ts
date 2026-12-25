@@ -1,5 +1,6 @@
 import {shoppingOperations} from "./operations/shopping";
-export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation} from "./operations/shopping";
+export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
+ ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput} from "./operations/shopping";
 import {measuredStockOperations} from './operations/measured-stock';
 export {validMeasuredStockCommand,parseMeasuredStockView,parseMeasuredStockResponse} from './operations/measured-stock';
 export type {MeasuredStockCommand,MeasuredStockCommandResponse,MeasuredStockView} from './operations/measured-stock';

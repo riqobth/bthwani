@@ -12,8 +12,8 @@ boundaries rather than duplicated.
 
 ## Current status
 
-Request creation and itemized quote review are integrated. Purchase execution,
-grouped delivery and financial settlement remain open. No real external purchases,
+Request creation, itemized quote review and purchase intent reconciliation are
+integrated. Purchase execution, grouped delivery and financial settlement remain open. No real external purchases,
 FX providers or commercial terms are authorized in this scope.
 
 ## Current verification
@@ -21,7 +21,7 @@ FX providers or commercial terms are authorized in this scope.
 Migration 294 serializes quote issue and acceptance on the request and accepts
 only the latest unexpired quote. Runtime-role tests cover foreign access,
 replaced quotes and stale cancellation. Customer response contract tests cover
-the list projection. Purchase intent reconciliation, fulfillment-owned grouped
+the list projection. Fulfillment-owned grouped
 custody and financial settlement remain open. No external purchases are activated.
 
 ### Request creation recovery
@@ -47,5 +47,20 @@ durable request. The Operator must attest to reviewing availability and costs.
 The isolated authenticated HTTP, Postman and Chrome qualification passed with
 synthetic data. The final run took 25.52 seconds, with 23 journey checks and 10 saved
 Postman cases containing 31 assertions. Chrome exercised lost responses on
-creation, quote issue and acceptance. Native device acceptance and the purchase,
-hub, grouped custody and settlement journeys remain pending.
+creation, quote issue and acceptance. Native device acceptance and the hub,
+grouped custody and settlement journeys remain pending.
+
+### Purchase intent and reconciliation
+
+Migration 298 binds each purchase attempt to the accepted current quote and
+command, preserves immutable outcome events and blocks another attempt while
+the result is unknown. A verified failure permits a new attempt or a new quote
+requiring fresh consent. Historical attempts without a bound intent cannot
+be resolved through the runtime API. Operator Web records reviewed evidence and
+recovers lost responses. It does not execute purchases or payments.
+
+The isolated runtime-role and concurrent-session checks passed. Authenticated
+HTTP, Chrome and 17 saved Postman cases with 56 assertions passed using synthetic
+data in 28.30 seconds. Chrome covered lost intent and unknown-outcome responses,
+followed by reconciliation. Hub receipt, grouped custody, settlement and native
+acceptance remain pending.

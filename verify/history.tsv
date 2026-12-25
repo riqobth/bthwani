@@ -319,3 +319,9 @@ ts	id	event	commit	hash	note	result
 2026-12-25T03:05:30Z	shopping-json-contract	sync	57039819	748c738b869c77f3	Reviewed scoped shopping projection and its JSON contract test after adding itemized quotes.	holds
 2026-12-25T03:05:30Z	shopping-quote-readback	run	57039819	d72356b5f3e6fce7	exit 0, 1.3 s	holds
 2026-12-25T03:05:48Z	shopping-quote-readback	mutate	57039819	d72356b5f3e6fce7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-quote-readback.txt	killed 1 of 1
+2026-12-25T03:31:06Z	shopping-purchase-evidence	add	a9269b5c	d376eede20e75eaf	An unknown purchase requires diagnostic evidence and cannot carry a confirmed purchase reference	unchecked
+2026-12-25T03:31:08Z	shopping-purchase-evidence	run	a9269b5c	d376eede20e75eaf	exit 0, 0.5 s	holds
+2026-12-25T03:31:39Z	shopping-json-contract	run	a9269b5c	c48bd5b870ebf921	exit 0, 0.4 s	holds
+2026-12-25T03:31:39Z	shopping-json-contract	sync	a9269b5c	c48bd5b870ebf921	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds
+2026-12-25T03:31:40Z	shopping-quote-readback	run	a9269b5c	0593cc9fc54aee88	exit 0, 1.2 s	holds
+2026-12-25T03:31:41Z	shopping-quote-readback	sync	a9269b5c	0593cc9fc54aee88	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds

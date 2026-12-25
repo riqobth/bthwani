@@ -11,6 +11,9 @@ export type CreateShoppingRequestInput=Schemas['CreateShoppingRequestInput'];
 export type IssueShoppingQuoteInput=Schemas['IssueShoppingQuoteInput'];
 export type AcceptShoppingQuoteInput=Schemas['AcceptShoppingQuoteInput'];
 export type ShoppingRequestMutation=Schemas['ShoppingRequestMutationResult'];
+export type ShoppingPurchaseRecord=Schemas['ShoppingPurchaseRecord'];
+export type ShoppingPurchaseIntentInput=Schemas['ShoppingPurchaseIntentInput'];
+export type ShoppingPurchaseOutcomeInput=Schemas['ShoppingPurchaseOutcomeInput'];
 const states=['draft','quoted','accepted','purchasing','purchase_unknown','purchased','received_hub','grouped_assigned','delivered','cancelled'];
 const fail=():never=>{throw new ServiceError(503)};
 const bad=():never=>{throw new ServiceError(400)};
@@ -42,6 +45,21 @@ function mutation(v:unknown,id?:number,state?:string,revision?:number):ShoppingR
   (state!==undefined&&v.state!==state)||(revision!==undefined&&v.revision!==revision))return fail();
  return v as ShoppingRequestMutation;
 }
+function purchase(v:unknown):ShoppingPurchaseRecord {
+ if(!record(v)||!keys(v,['commandId','status','externalRef','diagnosticCode'])||!isNonNilUuid(v.commandId)||
+  typeof v.status!=='string'||!['pending','confirmed','failed','unknown'].includes(v.status)||
+  (v.externalRef!==null&&(typeof v.externalRef!=='string'||!v.externalRef.trim()||Array.from(v.externalRef).length>128))||
+  (v.diagnosticCode!==null&&(typeof v.diagnosticCode!=='string'||!v.diagnosticCode.trim()||Array.from(v.diagnosticCode).length>256))||
+  (v.status==='confirmed'&&v.externalRef===null)||(v.status!=='confirmed'&&v.externalRef!==null)||
+  (['failed','unknown'].includes(v.status)&&v.diagnosticCode===null)||(v.status==='pending'&&v.diagnosticCode!==null))return fail();
+ return v as ShoppingPurchaseRecord;
+}
+function outcomeInput(b:ShoppingPurchaseOutcomeInput){
+ if(!record(b)||!isNonNilUuid(b.commandId)||!storeId(b.revision)||!['confirmed','failed','unknown'].includes(b.outcome))bad();
+ const text=(v:unknown,max:number)=>typeof v==='string'&&!!v.trim()&&Array.from(v).length<=max;
+ if((b.externalRef!==undefined&&!text(b.externalRef,128))||(b.diagnosticCode!==undefined&&!text(b.diagnosticCode,256))||
+  (b.outcome==='confirmed'?!text(b.externalRef,128):b.externalRef!==undefined||!text(b.diagnosticCode,256)))bad();
+}
 function page(v:unknown,before?:number):ShoppingRequest[] {
  if(!record(v)||!keys(v,['items'])||!Array.isArray(v.items)||v.items.length>50)return fail();
  const items=v.items.map(request);
@@ -56,6 +74,18 @@ function id(v:unknown){if(!storeId(v))bad()}
 function cursor(v?:number){if(v!==undefined)id(v)}
 export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  operatorShoppingPurchase:(s:Session,key:number)=>bounded(async signal=>{
+   id(key);return purchase(result(await api.GET('/operator/shopping/requests/{id}/purchase',{signal,headers:headers(s),params:{path:{id:key}}})));
+  }),
+  beginShoppingPurchase:(s:Session,key:number,b:ShoppingPurchaseIntentInput)=>bounded(async signal=>{
+   id(key);if(!record(b)||!isNonNilUuid(b.commandId))bad();id(b.revision);
+   return mutation(result(await api.POST('/operator/shopping/requests/{id}/purchase-intent',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b})),key,'purchasing',b.revision+1);
+  }),
+  recordShoppingPurchaseOutcome:(s:Session,key:number,b:ShoppingPurchaseOutcomeInput)=>bounded(async signal=>{
+   id(key);outcomeInput(b);
+   const state=b.outcome==='confirmed'?'purchased':b.outcome==='failed'?'accepted':'purchase_unknown';
+   return mutation(result(await api.POST('/operator/shopping/requests/{id}/purchase-outcome',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b})),key,state,b.revision+1);
+  }),
   customerShoppingRequests:(s:Session,before?:number)=>bounded(async signal=>{
    cursor(before);return page(result(await api.GET('/shopping/requests',{signal,headers:headers(s),params:{query:before===undefined?{}:{before}}})),before);
   }),

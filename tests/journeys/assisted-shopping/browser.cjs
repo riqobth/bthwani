@@ -80,6 +80,30 @@ async function verify(){
   await requestCard.getByRole('button',{name:'قبول العرض المعروض',exact:true}).click();
   await c.getByText('طلب رقم '+created.id+' · تم قبول العرض',{exact:true}).waitFor();
   await c.getByText('تم التحقق من قبول العرض.',{exact:true}).waitFor();
+  stage='purchase intent after lost response';
+  await button(op,'تحديث الطلبات').click();
+  await card.getByRole('button',{name:'تسجيل نية الشراء',exact:true}).click();
+  await op.route(u=>u.pathname==='/operator/shopping/requests/'+created.id+'/purchase-intent',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await card.getByRole('button',{name:'حفظ نية الشراء',exact:true}).click();
+  await card.getByText('جارٍ الشراء',{exact:true}).waitFor();
+  stage='unknown purchase and reconciliation';
+  await card.getByRole('button',{name:'مراجعة محاولة الشراء',exact:true}).click();
+  await card.getByLabel('رمز دليل النتيجة',{exact:true}).fill('timeout');
+  await card.getByRole('checkbox',{name:'راجعت دليل النتيجة'}).check();
+  await op.route(u=>u.pathname==='/operator/shopping/requests/'+created.id+'/purchase-outcome',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await card.getByRole('button',{name:'تسجيل النتيجة',exact:true}).click();
+  await card.getByText('نتيجة غير محسومة',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'مراجعة محاولة الشراء',exact:true}).click();
+  await card.getByLabel('النتيجة الموثقة',{exact:true}).click();
+  await op.getByText('شراء مؤكد',{exact:true}).click();
+  await card.getByLabel('مرجع الشراء الموثق',{exact:true}).fill('SYNTH-BROWSER-1');
+  await card.getByRole('checkbox',{name:'راجعت دليل النتيجة'}).check();
+  await card.getByRole('button',{name:'تسجيل النتيجة',exact:true}).click();
+  await card.getByText('تم الشراء',{exact:true}).waitFor();
   console.log(JSON.stringify({id:created.id}));
  }catch(error){
   const views=await Promise.all(pages.map(p=>p.locator('body').innerText().catch(()=>'')));

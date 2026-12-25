@@ -19,6 +19,10 @@ BEGIN
     INSERT INTO developer.grants(person_id, capability, granted_by) VALUES
         (9101, 'credentials_manage', 9101),
         (9101, 'diagnostics_read', 9101);
+    INSERT INTO developer.scope_grants(person_id, capability, owner_scope) VALUES
+        (9101, 'credentials_manage', 'tenant-a'),
+        (9101, 'credentials_manage', 'tenant-b'),
+        (9101, 'diagnostics_read', 'tenant-a');
     INSERT INTO developer.api_credentials(owner_scope, key_prefix, secret_hash, scopes, created_by)
     VALUES ('tenant-a', 'btw_abcdef12', repeat('a', 64), ARRAY['orders:read'], 9101);
 
@@ -54,12 +58,12 @@ BEGIN
     VALUES (9103, 'https://store.example/item/1', 2)
     RETURNING id INTO req_id;
 
-    SELECT count(*) INTO cnt FROM shopping.list_customer_requests(cust_sub, NULL);
+    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_quotes(cust_sub, NULL);
     IF cnt <> 1 THEN
         RAISE EXCEPTION 'expected owning customer to see 1 shopping request, got %', cnt;
     END IF;
 
-    SELECT count(*) INTO cnt FROM shopping.list_customer_requests(other_sub, NULL);
+    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_quotes(other_sub, NULL);
     IF cnt <> 0 THEN
         RAISE EXCEPTION 'expected foreign customer to see 0 shopping requests, got %', cnt;
     END IF;
@@ -101,12 +105,14 @@ BEGIN
         RAISE EXCEPTION 'expected webhooks_manage denied to credentials-only operator';
     END IF;
 
-    -- Grant webhooks_manage independently and confirm write succeeds.
-    INSERT INTO developer.grants(person_id, capability, granted_by) VALUES (9101, 'webhooks_manage', 9101);
-    PERFORM developer.create_webhook_endpoint(op_sub, 'tenant-a', 'https://hooks.example.com/events', ARRAY['order.completed'], repeat('c', 64));
+    -- Registration stays disabled until signing-key recovery is available.
+    IF has_function_privilege('scope_runtime','developer.create_webhook_endpoint(uuid,text,text,text[],text)','EXECUTE') THEN
+        RAISE EXCEPTION 'legacy webhook registration must be unavailable';
+    END IF;
 
     -- Shopping create/cancel with ownership & revision fencing.
-    req_id := shopping.create_request(cust_sub, 'https://store.example/item/2', 'color:blue', 1);
+    SELECT id INTO req_id FROM shopping.create_request_once(cust_sub, 'b0000000-0000-4000-8000-000000000090',
+        'https://store.example/item/2', 'color:blue', 1);
     denied := false;
     BEGIN
         PERFORM shopping.cancel_request(other_sub, req_id, 1);
@@ -118,32 +124,23 @@ BEGIN
     END IF;
     PERFORM shopping.cancel_request(cust_sub, req_id, 1);
 
-    -- Migration 00293 full global shopping lifecycle:
-    -- draft -> quoted -> accepted -> purchase_unknown -> purchased -> received_hub -> grouped_assigned.
+    -- Shopping preserves the purchase command through unknown reconciliation.
     INSERT INTO shopping.grants(person_id, capability, granted_by) VALUES
         (9101, 'sourcing_manage', 9101),
         (9101, 'hub_receive', 9101),
         (9101, 'group_assign', 9101);
 
-    req_id := shopping.create_request(cust_sub, 'https://store.example/item/3', 'size:L', 1);
+    SELECT id INTO req_id FROM shopping.create_request_once(cust_sub, 'b0000000-0000-4000-8000-000000000091',
+        'https://store.example/item/3', 'size:L', 1);
     PERFORM shopping.issue_quote_with_estimate(op_sub, req_id, 1, 1, 'USD', 5000, 1200, 400, 300,
         now() + interval '1 day', now() + interval '7 days');
     PERFORM shopping.accept_quote(cust_sub, req_id, 2, 1);
-    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 3, gen_random_uuid(), 'unknown', NULL, 'timeout');
-
-    -- Cannot assign local group before hub receipt.
-    denied := false;
-    BEGIN
-        PERFORM shopping.assign_local_group(op_sub, req_id, 4, 'GRP-1', 9104);
-    EXCEPTION WHEN SQLSTATE 'PT409' THEN
-        denied := true;
-    END;
-    IF NOT denied THEN
-        RAISE EXCEPTION 'expected assign_local_group rejected before hub receipt';
+    PERFORM shopping.begin_purchase(op_sub, req_id, 3, 'c0000000-0000-4000-8000-000000000091');
+    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 4, 'c0000000-0000-4000-8000-000000000091', 'unknown', NULL, 'timeout');
+    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 5, 'c0000000-0000-4000-8000-000000000091', 'confirmed', 'SYNTH-PO-91', NULL);
+    PERFORM shopping.record_hub_receipt(op_sub, req_id, 6, 'sealed box');
+    IF has_function_privilege('scope_runtime','shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
+        RAISE EXCEPTION 'legacy grouped assignment must be unavailable';
     END IF;
-
-    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 4, gen_random_uuid(), 'confirmed', 'SYNTH-PO-91', NULL);
-    PERFORM shopping.record_hub_receipt(op_sub, req_id, 5, 'sealed box');
-    PERFORM shopping.assign_local_group(op_sub, req_id, 6, 'GRP-1', 9104);
 END;
 $$;
