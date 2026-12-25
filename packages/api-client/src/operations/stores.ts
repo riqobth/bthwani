@@ -38,7 +38,7 @@ parseStoreSubmission,
 parseStoreSubmissions,
 sameWeeklyHours,
 } from "../validation/stores";
-function parseMarketplaceConsent(value: unknown): components["schemas"]["MarketplaceConsent"] {
+function parsePublicationConsent(value: unknown): {allowed:boolean|null;revision:string} {
   if (!value || typeof value !== "object") throw new ServiceError(502);
   const row = value as Record<string, unknown>;
   if ((row.allowed !== null && typeof row.allowed !== "boolean") ||
@@ -56,7 +56,7 @@ export function storesOperations(context: ClientContext) {
           signal, headers: writeHeaders(s), params: { path: { id } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseMarketplaceConsent(r.data);
+        return parsePublicationConsent(r.data);
       }),
     setMarketplaceConsent: (s: Session, id: number, body: { allowed: boolean; revision: string }) =>
       bounded(async (signal) => {
@@ -65,7 +65,29 @@ export function storesOperations(context: ClientContext) {
           signal, headers: writeHeaders(s), params: { path: { id } }, body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseMarketplaceConsent(r.data);
+        return parsePublicationConsent(r.data);
+      }),
+    storeSearchIndexing: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r=await api.GET("/stores/{id}/search-indexing", {
+          signal, headers: writeHeaders(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const result=parsePublicationConsent(r.data);
+        if (result.allowed===null) throw new ServiceError(502);
+        return {allowed:result.allowed,revision:result.revision};
+      }),
+    setStoreSearchIndexing: (s: Session, id: number, body: {allowed:boolean;revision:string}) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !/^[1-9][0-9]*$/.test(body.revision)) throw new ServiceError(400);
+        const r=await api.PUT("/stores/{id}/search-indexing", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const result=parsePublicationConsent(r.data);
+        if (result.allowed===null) throw new ServiceError(502);
+        return {allowed:result.allowed,revision:result.revision};
       }),
     profile: (s: Session, id: number) =>
       bounded(async (signal) => {

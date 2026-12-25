@@ -1326,8 +1326,18 @@ test('store operating availability and published store eligibility enforce contr
   await assert.rejects(client('browser').shop(7,true,[]),rejected(400));
   global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   for(const indexable of [true,false]){
-   detail={...scheduled,indexable};
-   assert.equal((await client('browser').shop(7)).store.indexable,indexable);
+   const searchMetadata={path:'/store/7',title:'متجر التفاؤل | بثواني',description:'وصف المتجر',
+    robots:indexable?'index,follow':'noindex,follow',siteName:'بثواني'};
+   detail={...scheduled,indexable,searchMetadata};
+   const store=(await client('browser').shop(7)).store;
+   assert.equal(store.indexable,indexable);
+   assert.deepEqual(store.searchMetadata,searchMetadata);
+   for(const invalid of [{...searchMetadata,path:'//other.example/store/7'},
+    {...searchMetadata,path:'/store/8'},{...searchMetadata,robots:indexable?'noindex,follow':'index,follow'},
+    {...searchMetadata,title:''},{...searchMetadata,extra:true}]){
+    detail={...scheduled,indexable,searchMetadata:invalid};
+    await assert.rejects(client('browser').shop(7),rejected(503));
+   }
   }
   detail={...scheduled,indexable:'true'};
   await assert.rejects(client('browser').shop(7),rejected(503));

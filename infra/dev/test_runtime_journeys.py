@@ -577,14 +577,22 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select([change]), ("store-appearance",))
 
     def test_marketplace_visibility_selects_its_runtime_journey(self):
-        for change in ("apps/merchant/src/features/stores/MarketplaceConsentPanel.tsx",
-                       "backend/internal/modules/merchants/marketplace_consent.go",
+        for change in ("backend/internal/modules/merchants/marketplace_consent.go",
                        "backend/database/migrations/00240_marketplace_consent.sql",
                        "backend/database/migrations/00241_marketplace_banner_visibility.sql",
                        "backend/database/tests/marketplace_consent.sql",
                        "tests/journeys/merchant-store-access/qualification/marketplace-consent-browser.cjs"):
             with self.subTest(change=change):
                 self.assertEqual(select([change]), ("marketplace-consent",))
+
+    def test_store_search_indexing_selects_its_owners(self):
+        for path in ("apps/merchant/src/features/stores/StorePublicationConsentPanel.tsx",
+                     "backend/internal/modules/merchants/search_indexing.go",
+                     "backend/database/migrations/00313_store_search_indexing.sql",
+                     "backend/internal/web/customerstore/page.go",
+                     "apps/customer/src/features/discovery/StoreMetadata.web.tsx"):
+            self.assertIn("store-index-html", select([path]))
+        self.assertIn("marketplace-consent", select(["apps/merchant/src/features/stores/StorePublicationConsentPanel.tsx"]))
 
     def test_store_next_opening_selects_customer_detail_journey(self):
         for path in ("backend/database/migrations/00242_store_next_opening.sql",
@@ -614,7 +622,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "store-index-html", "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
                     "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "inspected-refund", "partial-inspected-refund", "multiline-inspected-refund", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention", "customer-order-history-search"))
 

@@ -1,4 +1,4 @@
-import { MarketplaceConsentPanel } from './MarketplaceConsentPanel';
+import { StorePublicationConsentPanel } from './StorePublicationConsentPanel';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type {
@@ -85,8 +85,8 @@ export function StoreSettingsPanel({
         {profile ? (
           <Stack gap="lg">
             <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
-            {client&&session?<MarketplaceConsentPanel key={store.id}
-              client={client} session={session} storeId={store.id} active={settingsSection==='details'} busy={busy}/>:null}
+            {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}
+              client={client} session={session} storeId={store.id} setting={setting} active={settingsSection==='details'} busy={busy}/>):null}
           </Stack>
         ) : (
           <Body>لا توجد بيانات متجر متاحة.</Body>

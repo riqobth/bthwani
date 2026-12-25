@@ -1,8 +1,9 @@
 # Tasks
 
-- [x] Project existing publication eligibility in Store detail.
-- [x] Update generated contracts and validate client input.
-- [x] Set and clean up Web canonical and robots metadata.
-- [x] Verify SQL, HTTP and browser behavior and record limits.
+- [x] Separate search indexing from marketplace consent with owner-scoped writes.
+- [x] Project shared metadata from Merchants for API and initial HTML.
+- [x] Render initial HTML through the Customer route and update metadata in React.
+- [x] Verify independent permissions, revisions, withdrawal and draft denial.
+- [ ] Verify production hosting and crawler recrawl after deployment authorization.
 
-Deployment qualification remains open for crawler access to initial HTML and search engine behavior. Native applications do not emit web metadata.
+Native applications do not emit Web metadata.

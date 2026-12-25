@@ -17,6 +17,7 @@ from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
+BATCHABLE_JOURNEYS += ('store-index-html',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -239,7 +240,8 @@ try:
    check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   seed_base()
   def start_api(binary):
-   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
+   customer_index='store-index-html' in focused_journeys
+   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str((ROOT/'apps/customer' if customer_index else APP)/'dist'),'BTHWANI_API_CUSTOMER_WEB_ORIGIN':browser_origin if customer_index else ''})
    # The API writes its loopback URL in one short line. Never wait for a newline.
    if not select.select([server.stdout],[],[],15)[0]:
     stop_api(server)
@@ -336,7 +338,7 @@ try:
    # public fields here and verify the flag independently at its owner.
    if status==200 and path.startswith('/public/stores/') and isinstance(value,dict):
     assert isinstance(value.get('indexable'),bool)
-    value={k:v for k,v in value.items() if k!='indexable'}
+    value={k:v for k,v in value.items() if k not in ('indexable','searchMetadata')}
    return status,value
   def alternate_address_area(city,store_id,operator,merchant):
    status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
@@ -1257,7 +1259,7 @@ try:
     check('consent is scoped to owner',get(endpoint,b[1])[0]==404 and call(url,endpoint,'PUT',command,token(b[1]))[0]==404)
     status,allowed=call(url,endpoint,'PUT',command,token(a[1]))
     check('owner consent publishes discovery',status==200 and allowed['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
-    check('consented store is indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
+    check('marketplace consent does not enable search indexing',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
     check('lost response replay is idempotent',call(url,endpoint,'PUT',command,token(a[1]))==(200,allowed))
     revoke={'allowed':False,'revision':allowed['revision']}
     status,revoked=call(url,endpoint,'PUT',revoke,token(a[1]))
@@ -3669,6 +3671,70 @@ try:
     stage='focused coupon concurrency'
     from coupon_concurrency import verify
     verify(db,P,check)
+   elif mode=='store-index-html':
+    stage='initial Customer Store HTML'
+    def store_html(store_id,query=''):
+     try:
+      with urllib.request.urlopen(url+'/store/'+str(store_id)+query,timeout=5) as response:
+       return response.status,response.headers,response.read().decode('utf-8')
+     except urllib.error.HTTPError as error:
+      return error.code,error.headers,error.read().decode('utf-8')
+    status,headers,body=store_html(f_store_id,'?campaign=123')
+    check('marketplace consent alone never grants external indexing',
+      status==200 and headers['X-Robots-Tag']=='noindex,follow' and 'content="noindex,follow"' in body)
+    indexing_path=f'/stores/{f_store_id}/search-indexing'
+    status,indexing=get(indexing_path,a[1])
+    check('search indexing starts disabled and is owner scoped',status==200 and indexing=={'allowed':False,'revision':'1'} and
+      get(indexing_path,b[1])[0]==404 and call(url,indexing_path,'PUT',{'allowed':True,'revision':'1'},token(b[1]))[0]==404 and
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'1'})[0]==401)
+    check('invalid search preferences never write',
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'01'},token(a[1]))[0]==400 and
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'1','extra':True},token(a[1]))[0]==400 and
+      get(indexing_path,a[1])[1]==indexing)
+    enable={'allowed':True,'revision':indexing['revision']}
+    status,indexing=call(url,indexing_path,'PUT',enable,token(a[1]))
+    check('explicit search setting grants indexing with idempotent replay',status==200 and indexing['allowed'] and
+      call(url,indexing_path,'PUT',enable,token(a[1]))==(200,indexing))
+    status,headers,body=store_html(f_store_id,'?campaign=123')
+    detail=get(f'/public/stores/{f_store_id}')[1]
+    seo=detail['searchMetadata']
+    check('initial HTML and API share canonical metadata',status==200 and headers['X-Robots-Tag']==seo['robots']=='index,follow' and
+      headers['Cache-Control']=='no-store' and f'href="{url}{seo["path"]}"' in body and
+      '<title data-bthwani-store-title' in body and seo['title'] in body and seo['description'] in body and
+      '<h1>متجر سريع</h1>' in body and 'campaign=123' not in body)
+    consent_path=f'/stores/{f_store_id}/marketplace-consent'
+    consent=get(consent_path,a[1])[1]
+    status,withdrawn=call(url,consent_path,'PUT',{'allowed':False,'revision':consent['revision']},token(a[1]))
+    check('market withdrawal does not change search permission or direct access',status==200 and not withdrawn['allowed'] and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow' and get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
+    status,consent=call(url,consent_path,'PUT',{'allowed':True,'revision':withdrawn['revision']},token(a[1]))
+    check('market can be restored independently',status==200 and consent['allowed'])
+    disable={'allowed':False,'revision':indexing['revision']}
+    status,disabled=call(url,indexing_path,'PUT',disable,token(a[1]))
+    check('search withdrawal immediately removes indexing while preserving market',status==200 and not disabled['allowed'] and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='noindex,follow' and
+      get(f'/public/stores/{f_store_id}')[1]['indexable'] is False and
+      any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    check('stale opposite search intent is rejected',call(url,indexing_path,'PUT',enable,token(a[1]))[0]==409)
+    restore={'allowed':True,'revision':disabled['revision']}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     restored=list(pool.map(lambda _:call(url,indexing_path,'PUT',restore,token(a[1])),range(2)))
+    indexing=restored[0][1]
+    check('concurrent search restoration changes the revision once',all(result==(200,indexing) for result in restored) and
+      indexing['allowed'] and int(indexing['revision'])==int(disabled['revision'])+1 and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow')
+    stop_api(proc);proc=start_api(api_binary)
+    check('search preference and HTML survive API restart',get(indexing_path,a[1])==(200,indexing) and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow')
+    status,draft=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر مسودة'},token(a[1]))
+    if status==200:
+     call(url,f'/stores/{draft["id"]}/search-indexing','PUT',{'allowed':True,'revision':'1'},token(a[1]))
+    check('draft Store has no public HTML even with search enabled',status==200 and store_html(draft['id'])[0]==404 and
+      store_html(draft['id'])[1]['X-Robots-Tag']=='noindex,follow')
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'marketing/store-index-browser.cjs'],
+      input=json.dumps([url,f_store_id,'متجر سريع',a[2:]]),text=True,timeout=100,check=True)
+     check('Customer Web replaces initial metadata and Merchant manages search separately',True)
    elif mode=='marketing-campaigns':
     stage='campaign source reviewed checkout'
     source_coupon=int(sql(f"SELECT (promotions.create_store_coupon('{a[0]}'::uuid,{f_store_id},'SOURCE10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')"))
@@ -4386,7 +4452,7 @@ try:
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
   expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
-  check('consented Store detail is indexable',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is True)
+  check('marketplace consent does not grant search indexing',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is False)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
   boundary_results=sql(f"""BEGIN;
     UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};
@@ -5038,7 +5104,7 @@ try:
   def without_service_areas(record):
    return {k:v for k,v in record.items() if k!='serviceAreas'}
   # Direct detail also carries the independently validated indexing flag.
-  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k!='indexable'}
+  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k not in ('indexable','searchMetadata')}
   check('legacy public list and direct Store keep the exact old shape with assigned areas',
         modern_market[0]==200 and modern_detail[0]==200 and
         any(v['id']==pub_id and v['serviceAreas']==expected_areas for v in modern_market[1]) and

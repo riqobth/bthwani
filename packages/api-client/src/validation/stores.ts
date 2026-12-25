@@ -147,7 +147,8 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
  const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
  const hasIndexable=Object.hasOwn(value,'indexable');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+(hasStoreDel?2:0)||!storeId(value.id)||
+ const hasSearchMetadata=Object.hasOwn(value,'searchMetadata');
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+Number(hasSearchMetadata)+(hasStoreDel?2:0)||!storeId(value.id)||
   (hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
@@ -157,6 +158,15 @@ export function parsePublished(value:unknown):PublishedStore{
   new Date(value.nextOpeningAt).toISOString()!==value.nextOpeningAt.replace('Z','.000Z')))throw new ServiceError(503);
  if(hasStoreDel&&(typeof value.storeDeliveryEnabled!=='boolean'||typeof value.platformDeliveryEnabled!=='boolean'||
   (value.deliveryEnabled&&!value.storeDeliveryEnabled&&!value.platformDeliveryEnabled)))throw new ServiceError(503);
+ let searchMetadata:PublishedStore['searchMetadata'];
+ if(hasSearchMetadata){
+  const seo=value.searchMetadata;
+  if(!record(seo)||Object.keys(seo).length!==5||seo.path!==`/store/${value.id}`||
+   (seo.robots!=='index,follow'&&seo.robots!=='noindex,follow')||
+   (hasIndexable&&value.indexable!==(seo.robots==='index,follow')))throw new ServiceError(503);
+  searchMetadata={path:seo.path,title:trimmedText(seo.title,120,503),
+   description:trimmedText(seo.description,160,503),robots:seo.robots,siteName:trimmedText(seo.siteName,40,503)};
+ }
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
  const weeklyHours=parseWeeklyHours(value.weeklyHours);
@@ -171,6 +181,7 @@ export function parsePublished(value:unknown):PublishedStore{
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
   ...(hasIndexable?{indexable:value.indexable as boolean}:{}),
+  ...(searchMetadata?{searchMetadata}:{}),
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }

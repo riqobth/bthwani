@@ -1,10 +1,21 @@
 import { useEffect } from 'react';
+import type { PublishedStore } from '@bthwani/api-client';
 
-export function StoreMetadata({store}:{store?:{id:number;name:string;indexable?:boolean}}){
- const id=store?.id;
- const name=store?.name;
- const indexable=store?.indexable;
+let canonicalOrigin: string | undefined;
+
+export function StoreMetadata({store}:{store?:Pick<PublishedStore,'searchMetadata'>}) {
+ const metadata=store?.searchMetadata;
  useEffect(()=>{
+  const serverCanonical=document.head.querySelector<HTMLLinkElement>('link[data-bthwani-store-head][rel="canonical"]');
+  if(serverCanonical&&!canonicalOrigin)canonicalOrigin=new URL(serverCanonical.href).origin;
+  const serverTitle=document.head.querySelector<HTMLTitleElement>('title[data-bthwani-store-title]');
+  const previousTitle=serverTitle?.dataset.defaultTitle??document.title;
+  if(serverTitle){
+   serverTitle.removeAttribute('data-bthwani-store-title');
+   serverTitle.removeAttribute('data-default-title');
+   document.title=previousTitle;
+  }
+  for(const el of document.head.querySelectorAll('[data-bthwani-store-head]'))el.remove();
   const added:HTMLElement[]=[];
   const addMeta=(attr:'name'|'property',key:string,content:string)=>{
    const el=document.createElement('meta');
@@ -13,29 +24,25 @@ export function StoreMetadata({store}:{store?:{id:number;name:string;indexable?:
    document.head.appendChild(el);
    added.push(el);
   };
-  addMeta('name','robots',indexable===true?'index,follow':'noindex,follow');
-  const url=id===undefined?undefined:new URL(`/store/${id}`,window.location.origin).href;
-  if(url){
+  addMeta('name','robots',metadata?.robots??'noindex,follow');
+  if(metadata){
+   const url=new URL(metadata.path,canonicalOrigin??window.location.origin).href;
    const canonical=document.createElement('link');
    canonical.rel='canonical';
    canonical.href=url;
    document.head.appendChild(canonical);
    added.push(canonical);
+   document.title=metadata.title;
+   addMeta('name','description',metadata.description);
    addMeta('property','og:url',url);
-  }
-  const previousTitle=document.title;
-  if(name!==undefined){
-   const title=`${name} | بثواني`;
-   document.title=title;
-   addMeta('name','description',`تصفح منتجات وعروض ${name} على بثواني.`);
-   addMeta('property','og:title',title);
+   addMeta('property','og:title',metadata.title);
    addMeta('property','og:type','website');
-   addMeta('property','og:site_name','بثواني');
+   addMeta('property','og:site_name',metadata.siteName);
   }
   return ()=>{
    for(const el of added)el.remove();
-   if(name!==undefined)document.title=previousTitle;
+   if(metadata)document.title=previousTitle;
   };
- },[id,name,indexable]);
+ },[metadata]);
  return null;
 }

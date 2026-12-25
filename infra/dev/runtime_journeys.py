@@ -20,8 +20,9 @@ REFUND_CONSUMERS = (
 # The mobility selector leaves the separately owned service and parcel policy
 # files to their focused journeys. Shared parcel screens retain both owners.
 JOURNEYS = (
+    ("store-index-html", r"apps/customer/src/features/discovery/StoreMetadata(?:\.web)?\.tsx$|apps/merchant/src/features/stores/(?:StorePublicationConsentPanel|StoreSettingsPanel)\.tsx$|backend/internal/web/customerstore/|backend/internal/modules/merchants/(?:search_indexing|publication)\.go$|backend/database/migrations/00313_|packages/api-client/src/(?:operations/stores|validation/stores)\.ts$|tests/journeys/marketing/store-index-browser\.cjs$|specs/278-store-index-eligibility/"),
     ("merchant-order-attention", r"apps/merchant/src/features/orders/StoreOrderAttentionPanel\.tsx$|backend/internal/modules/commerce/store_order_attention(?:_test)?\.go$|backend/database/(?:migrations/00309_|tests/store_order_attention\.sql$)|packages/api-client/src/validation/store-order-attention\.ts$|tests/journeys/navigation/merchant-priority-browser\.cjs$|tests/journeys/contract/store-order-attention/"),
-    ("marketplace-consent", r"apps/merchant/src/features/stores/(?:MarketplaceConsentPanel|StoreSettingsPanel|AvailabilityPanel|StoreSchedulePreview|StoreAreaPreview|BranchPickupPreview|BranchesPanel)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication|schedule_preview|area_preview|branch_pickup_preview)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[012345]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/(?:next-opening|schedule-preview|area-preview|branch-pickup-preview)\.test\.cjs)"),
+    ("marketplace-consent", r"apps/merchant/src/features/stores/(?:StorePublicationConsentPanel|StoreSettingsPanel|AvailabilityPanel|StoreSchedulePreview|StoreAreaPreview|BranchPickupPreview|BranchesPanel)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication|schedule_preview|area_preview|branch_pickup_preview)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[012345]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/(?:next-opening|schedule-preview|area-preview|branch-pickup-preview)\.test\.cjs)"),
     ("branch-bundle", r"apps/merchant/src/features/catalog/BundleAssemblyControl\.tsx|backend/database/(?:migrations/0023[23]_|tests/branch_bundle_(?:assembly|availability)\.sql)|backend/internal/modules/inventory/bundle_(?:assembly|availability)(?:_test)?\.go|tests/journeys/catalogue/branch-bundle-browser\.cjs"),
     ("shipment-unit", r"apps/merchant/src/features/catalog/OfferEditForm\.tsx|backend/database/(?:migrations/00231_|tests/shipment_unit_conflict\.sql)|tools/locked-migrate/shipment_unit_concurrency\.py|tests/journeys/catalogue/shipment-unit-browser\.cjs"),
     ("replenishment", r"apps/merchant/src/features/inventory/(?:ReplenishmentPanel\.tsx|replenishment\.ts|PurchaseOrdersPanel\.tsx|StockDetailPanel\.tsx|purchase-order-slot\.ts)|backend/internal/modules/inventory/(?:replenishment|purchase_orders)\.go|backend/database/(?:migrations/0022[789]_|tests/replenishment_advice\.sql)|packages/api-client/src/validation/replenishment\.ts|tests/journeys/(?:catalogue/replenishment(?:-browser)?\.cjs|catalogue/replenishment\.test\.cjs|contract/replenishment-evidence/)"),
@@ -93,6 +94,7 @@ UNIT_TEST_FILE = re.compile(r"(?:_test\.go|\.test\.cjs)$")
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("store-index-html", re.compile(r"^/stores/[^/]+/search-indexing$")),
     ("customer-order-history-search", re.compile(r"^/orders/page$")),
     ("operator-expired-offer-attention", re.compile(r"^/operator/orders/expired-offer-attention$")),
     ("shopping-attention", re.compile(r"^/operator/finance/shopping-evidence$")),
@@ -116,6 +118,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("store-index-html", re.compile(r"^StoreSearch(?:Indexing(?:Input)?|Metadata)$")),
     ("operator-expired-offer-attention", re.compile(r"^OperatorExpiredOfferAttention(?:Item)?$")),
     ("merchant-order-attention", re.compile(r"^StoreOrderAttention(?:Item|Reason)?$")),
     ("measured-procurement", re.compile(r"^MeasuredPurchase")),

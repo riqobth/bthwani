@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 type Merchants struct {
@@ -40,4 +41,22 @@ func (a Merchants) IsPublishedStore(ctx context.Context, storeID int64) (bool, e
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// PublicStorePage contains only the published facts used by the Customer Web page.
+type PublicStorePage struct {
+	ID             int64
+	Name           string
+	SearchMetadata httpapi.StoreSearchMetadata
+}
+
+func (a Merchants) ReadPublicStorePage(ctx context.Context, storeID int64) (PublicStorePage, bool, error) {
+	v, err := a.queries.GetPublishedStore(ctx, queries.GetPublishedStoreParams{ID: storeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PublicStorePage{}, false, nil
+	}
+	if err != nil {
+		return PublicStorePage{}, false, err
+	}
+	return PublicStorePage{ID: v.ID, Name: v.Name, SearchMetadata: storeSearchMetadata(v.ID, v.Name, v.Indexable)}, true, nil
 }

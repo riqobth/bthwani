@@ -152,7 +152,7 @@ SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup
 CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
-EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable
 FROM merchants.direct_stores direct WHERE direct.id = $1
 `
 
@@ -226,6 +226,28 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsRe
 		&i.Revision,
 		&i.ReviewNote,
 	)
+	return i, err
+}
+
+const getStoreSearchIndexing = `-- name: GetStoreSearchIndexing :one
+SELECT search_indexing_enabled,search_indexing_revision
+FROM merchants.owner_store_publication_settings WHERE provider_subject=$1 AND store_id=$2
+`
+
+type GetStoreSearchIndexingParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type GetStoreSearchIndexingRow struct {
+	SearchIndexingEnabled  bool
+	SearchIndexingRevision int64
+}
+
+func (q *Queries) GetStoreSearchIndexing(ctx context.Context, arg GetStoreSearchIndexingParams) (GetStoreSearchIndexingRow, error) {
+	row := q.db.QueryRow(ctx, getStoreSearchIndexing, arg.ProviderSubject, arg.StoreID)
+	var i GetStoreSearchIndexingRow
+	err := row.Scan(&i.SearchIndexingEnabled, &i.SearchIndexingRevision)
 	return i, err
 }
 
@@ -736,6 +758,30 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.ServiceAreaIds,
 		arg.StoreDeliveryEnabled,
 		arg.PlatformDeliveryEnabled,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setStoreSearchIndexing = `-- name: SetStoreSearchIndexing :one
+SELECT merchants.set_store_search_indexing($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean)::bigint AS revision
+`
+
+type SetStoreSearchIndexingParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Enabled  bool
+}
+
+func (q *Queries) SetStoreSearchIndexing(ctx context.Context, arg SetStoreSearchIndexingParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreSearchIndexing,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Enabled,
 	)
 	var revision int64
 	err := row.Scan(&revision)

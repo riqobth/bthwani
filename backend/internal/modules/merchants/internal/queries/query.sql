@@ -44,7 +44,7 @@ SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup
 CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
-EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
+EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable
 FROM merchants.direct_stores direct WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
@@ -114,3 +114,11 @@ SELECT r.id, r.name, r.city, r.address, r.activity, r.stage, r.revision, r.revie
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id;
+
+-- name: GetStoreSearchIndexing :one
+SELECT search_indexing_enabled,search_indexing_revision
+FROM merchants.owner_store_publication_settings WHERE provider_subject=$1 AND store_id=$2;
+
+-- name: SetStoreSearchIndexing :one
+SELECT merchants.set_store_search_indexing(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(enabled)::boolean)::bigint AS revision;
