@@ -1,3 +1,4 @@
+import { RouteMapPreview } from '../geography/RouteMapPreview';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -572,6 +573,10 @@ function RequestsWorkspace({
                   }] : []),
                 ]}
               />
+              <RouteMapPreview points={[
+                { latitude: detail.pickupLatitude, longitude: detail.pickupLongitude, label: 'البداية' },
+                { latitude: detail.dropoffLatitude, longitude: detail.dropoffLongitude, label: 'النهاية' },
+              ]} />
               <Typography.Text strong>الوثائق الخاصة</Typography.Text>
               {detail.policy.requiredDocumentKinds.length ? (
                 detail.policy.requiredDocumentKinds.map((kind) => {

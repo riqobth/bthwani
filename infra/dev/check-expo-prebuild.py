@@ -35,7 +35,14 @@ def verify_native(app: Path, role: str) -> None:
         raise RuntimeError(f"{role}: missing Android Maps configuration")
     if not (app / "android/app/google-services.json").is_file():
         raise RuntimeError(f"{role}: missing Android Firebase configuration")
+    resources = app / "android/app/src/main/res"
+    if not list(resources.glob("mipmap-*/ic_launcher.webp")) or not list(resources.glob("drawable-*/splashscreen_logo.png")):
+        raise RuntimeError(f"{role}: missing generated Android launch assets")
     plist = next((app / "ios").glob("*/Info.plist"))
+    if not list((app / "ios").glob("*/Images.xcassets/AppIcon.appiconset/Contents.json")) or not list(
+        (app / "ios").glob("*/Images.xcassets/SplashScreenLogo.imageset/Contents.json")
+    ):
+        raise RuntimeError(f"{role}: missing generated iOS launch assets")
     info = plistlib.loads(plist.read_bytes())
     if not info.get("ExpoLocalization_forcesRTL") or info.get("CFBundleLocalizations") != ["ar"]:
         raise RuntimeError(f"{role}: iOS Arabic RTL configuration missing")

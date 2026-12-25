@@ -37,6 +37,9 @@ apps = {
     "operator": {"ui_port": 61103, "host": f"operator.localhost:{gateway_port}",
                  "aliases": [], "mode": "vite", "ready_path": "/"},
 }
+operator_maps_preview = os.environ.get("BTHWANI_OPERATOR_MAPS_PREVIEW") == "1"
+if operator_maps_preview:
+    apps["operator"]["aliases"] = ["localhost:13000", "127.0.0.1:13000"]
 roles = tuple(apps)
 services = {"payments": (60283, "/health", 200), "api": (60282, "/stores", 401),
             **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
@@ -546,7 +549,8 @@ def ensure_shared(selected_roles, running):
         run("systemctl", "--user", "stop", unit("gateway"))
     start("gateway", root, [state / "gateway"],
           {"DEV_LISTEN": f"127.0.0.1:{gateway_port}", "DEV_API": api,
-           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json})
+           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json,
+           **({"DEV_OPERATOR_MAPS_LISTEN": "127.0.0.1:13000"} if operator_maps_preview else {})})
     running_version.write_bytes(gateway_version)
     return common
 

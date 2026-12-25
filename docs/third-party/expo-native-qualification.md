@@ -58,8 +58,29 @@ appropriate user action. Test denial, restricted permissions and recovery.
 Expo Maps uses Google Maps on Android and Apple Maps on iOS. Android map
 rendering needs a restricted Google Maps key and native configuration.
 Provider availability in Yemen, credentials, pricing, routing and geocoding
-remain to be qualified. Web needs its own map adapter. Maps do not calculate
+remain to be qualified. Maps do not calculate
 routes or provide turn-by-turn navigation on their own.
+
+Operator shows pickup and drop-off previews for rides, parcels and service
+requests when valid coordinates are available. The operator confirms before
+coordinates are sent to Google. The preview also offers an external map link.
+Configure `VITE_GOOGLE_MAPS_BROWSER_KEY` with a browser key restricted to the
+actual web origin and Maps Embed API. For the existing local restricted key,
+use `BTHWANI_OPERATOR_MAPS_PREVIEW=1 ./dev live up operator` and open
+`http://localhost:13000`. Other development origins require their own key
+restriction and `VITE_GOOGLE_MAPS_BROWSER_ORIGIN_CONFIGURED=true`. Production
+needs a separately authorized key and origin. Never commit the key.
+
+The three mobile apps share generated BTHWANI launch assets. Regenerate them
+with `node infra/dev/generate-native-brand.cjs` and check them with the same
+command plus `--check`. `check:expo-native`, `check:eas-archive` and
+`check:expo-prebuild` verify their configuration, inclusion and generation.
+
+Customer uses `expo-crypto` for SHA-256 request fingerprints. Captain uses
+its secure UUID generator for vehicle assignment requests. Merchant and other
+Captain flows use Expo's built-in UUID export. Prefer that export when only a
+UUID is required. Add `expo-crypto` for other apps when they use its APIs.
+`expo-secure-store` remains responsible for the existing protected local data.
 
 Push requires a qualified APNs/FCM or push-service configuration, device
 registration and revocation. Web notifications need separate handling.
@@ -86,7 +107,7 @@ require their own distribution decisions. `expo-web-browser` is useful for
 an approved external browser flow. `expo-network` is a candidate for
 connectivity signals, which do not prove server reachability.
 `expo-application`, `expo-device`, `expo-asset`, `expo-clipboard`,
-`expo-crypto`, `expo-linear-gradient`, `expo-blur`, `expo-splash-screen`,
+`expo-linear-gradient`, `expo-blur`,
 `expo-status-bar` and `expo-system-ui` should be direct dependencies only
 when their APIs or configuration are used. Some are already transitive.
 Avoid adding `expo-background-task` for continuous GPS. Evaluate FlashList
@@ -168,6 +189,14 @@ secret file and `GOOGLE_MAPS_ANDROID_API_KEY` as a sensitive variable.
 Local equivalents are ignored by Git. The shared Expo configuration checks
 the Firebase package ID and refuses an Android EAS build without both
 inputs. Never commit service account credentials or API key material.
+
+The development environments did not list `EXPO_PUBLIC_API_URL`,
+`EXPO_PUBLIC_IDENTITY_URL` or `EXPO_PUBLIC_ACCOUNT_RECOVERY_URL` on
+2026-12-26. Configure reachable, approved HTTPS endpoints before distributing
+a client that uses those services. Development clients loaded through Metro
+also need these variables in the Metro environment. Do not use a device's
+`localhost` to address the development host. EAS variable listings establish
+presence only and do not verify secret contents or signing certificates.
 
 Google Cloud reported billing enabled for the development project on
 2026-12-18. Billing can incur charges for billable usage. Google Maps

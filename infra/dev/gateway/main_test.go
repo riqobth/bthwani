@@ -355,3 +355,21 @@ func TestQualificationRecoveryPages(t *testing.T) {
 		}
 	}
 }
+
+func TestOperatorMapsPreviewOrigin(t *testing.T) {
+	for _, origin := range []string{"http://localhost:13000", "http://127.0.0.1:13000"} {
+		if got := publicEndpoint(origin).String(); got != origin {
+			t.Fatalf("unexpected preview origin %q", got)
+		}
+	}
+	for _, origin := range []string{"http://localhost:13001", "http://example.com:13000", "https://localhost:13000"} {
+		t.Run(origin, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected origin to be rejected")
+				}
+			}()
+			publicEndpoint(origin)
+		})
+	}
+}

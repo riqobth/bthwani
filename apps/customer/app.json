@@ -2,6 +2,7 @@
   "expo": {
     "name": "BTHWANI Customer",
     "slug": "bthwani-customer",
+    "icon": "../../packages/brand/assets/native-icon.png",
     "scheme": "bthwani-customer",
     "experiments": { "reactCompiler": true },
     "platforms": [
@@ -11,6 +12,12 @@
     ],
     "plugins": [
       "expo-router",
+      ["expo-splash-screen", {
+        "image": "../../packages/brand/assets/splash-mark.png",
+        "imageWidth": 200,
+        "resizeMode": "contain",
+        "backgroundColor": "#103C2D"
+      }],
       ["expo-dev-client", { "launchMode": "launcher" }],
       ["expo-audio", {
         "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل.",
@@ -37,7 +44,7 @@
       }],
       "expo-notifications"
     ],
-    "android": { "package": "com.bthwani.customer.dev" },
+    "android": { "adaptiveIcon": { "foregroundImage": "../../packages/brand/assets/adaptive-foreground.png", "backgroundColor": "#103C2D" }, "package": "com.bthwani.customer.dev" },
     "ios": { "bundleIdentifier": "com.bthwani.customer.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "eea098e8-f2ce-4d6c-ba2f-3be8dd0afe2c" } },

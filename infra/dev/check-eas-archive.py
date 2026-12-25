@@ -21,6 +21,8 @@ def inspect_files(archive: Path, app: str) -> None:
         "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
         "infra/dev/expo-native-config.cjs", "packages/api-client/src/index.ts",
         "packages/ui-expo/src/features/order-conversation/OrderConversation.tsx",
+        "packages/brand/assets/native-icon.png", "packages/brand/assets/adaptive-foreground.png",
+        "packages/brand/assets/splash-mark.png",
     )
     for name in required:
         if not (archive / name).is_file():

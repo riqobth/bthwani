@@ -1,3 +1,4 @@
+import { RouteMapPreview } from '../geography/RouteMapPreview';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -284,6 +285,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
           {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          <RouteMapPreview points={[
+            { latitude: row.pickupLatitude, longitude: row.pickupLongitude, label: 'الاستلام' },
+            { latitude: row.dropoffLatitude, longitude: row.dropoffLongitude, label: 'الوصول' },
+          ]} />
         </Space>
       ),
     },
