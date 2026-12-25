@@ -4,14 +4,11 @@ import {Alert,Button,Card,Select,Space,Typography} from 'antd';
 import {defaultStoreAppearance,storeSections,moveStoreSection,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
 import {defaultApplicationAccent} from '@bthwani/design-tokens';
 import {AccentField} from '../appearance/AccentField';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type AuthCallbacks={onUnauthorized:()=>void;onForbidden:()=>void};
-function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallbacks){
- if(error instanceof ServiceError&&error.status===401){onUnauthorized();return true}
- if(error instanceof ServiceError&&error.status===403){onForbidden();return true}
- return false;
-}
 export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}&AuthCallbacks){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [published,setPublished]=useState<StoreAppearance>();
  const [data,setData]=useState<StoreAppearanceState>();
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
@@ -26,10 +23,10 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
   void client.storeAppearance(session,id,true).then(
    v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},
-   error=>{if(live&&!handleAuthError(error,{onUnauthorized,onForbidden}))setMessage('تعذر تحميل المظهر أو لا تملك صلاحية الوصول.')},
+   error=>{if(!live)return;if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية الوصول إلى مظهر هذا المتجر.')}else setMessage('تعذر تحميل المظهر أو لا تملك صلاحية الوصول.')},
   );
   return ()=>{live=false};
- },[client,session,id,reload,onUnauthorized,onForbidden]);
+ },[client,session,id,reload,handleScopedError]);
  async function change(command:StoreAppearanceChange['command']){
   if(!data||busy||needsReload)return;
   setBusy(true);setMessage('');
@@ -41,7 +38,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
    if(command==='restore')setRestore(undefined);
    setMessage('تمت العملية.');
   }catch(error){
-   if(handleAuthError(error,{onUnauthorized,onForbidden}))return;
+   if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية تعديل مظهر هذا المتجر.');return;}
    setNeedsReload(true);
    setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد العملية. أعد التحميل للتحقق.');
   }

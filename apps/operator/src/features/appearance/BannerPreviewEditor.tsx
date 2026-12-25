@@ -2,11 +2,13 @@ import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Input,Popconfirm,Select,Space,Typography} from 'antd';
 import {ServiceError,type MerchandisingBanner,type productClient,type Session} from '@bthwani/api-client';
 import type {PreviewBanner} from '@bthwani/experience';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onChange:(value:PreviewBanner|undefined)=>void;
  onUnauthorized:()=>void;onForbidden:()=>void;
 }){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<MerchandisingBanner[]>([]);
  const [selected,setSelected]=useState<number>();
  const [draft,setDraft]=useState<PreviewBanner>();
@@ -18,12 +20,15 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
   let live=true;
   void client.operatorBanners(session).then(v=>{if(live)setRows(v)},e=>{
    if(!live)return;
-   if(e instanceof ServiceError&&e.status===401)onUnauthorized();
-   else if(e instanceof ServiceError&&e.status===403)onForbidden();
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    setRows([]);setDraft(undefined);onChange(undefined);
+    handleScopedError(e);
+    if(e.status===403)setMessage('لا تتوفر صلاحية عرض اللافتات لهذا الحساب.');
+   }
    else setMessage('تعذر تحميل اللافتات.');
   });
   return ()=>{live=false};
- },[client,session,reload,onUnauthorized,onForbidden]);
+ },[client,session,reload,onChange,handleScopedError]);
  function choose(id:number){
   setSelected(id);const row=rows.find(r=>r.id===id);
   const value=row?{id:row.id,title:row.title,subtitle:row.subtitle,ctaLabel:row.ctaLabel,tone:row.tone,targetRoute:row.targetRoute}:undefined;
@@ -38,8 +43,10 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
    const next=await client.updateOperatorBanner(session,row.id,{revision:row.revision,title:draft.title,subtitle:draft.subtitle,ctaLabel:draft.ctaLabel,tone:draft.tone,targetRoute:draft.targetRoute,status:'published',sortOrder:row.sortOrder});
    setRows(current=>current.map(r=>r.id===next.id?next:r));setMessage('نُشرت اللافتة.');
   }catch(e){
-   if(e instanceof ServiceError&&e.status===401)onUnauthorized();
-   else if(e instanceof ServiceError&&e.status===403)onForbidden();
+   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+    handleScopedError(e);
+    if(e.status===403)setMessage('لا تتوفر صلاحية نشر اللافتات لهذا الحساب.');
+   }
    else setMessage('تعذر تأكيد النشر. أعد تحميل اللافتات للتحقق.');
   }finally{setBusy(false)}
  }

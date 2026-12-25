@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {MessageValidation} from './MessageValidation';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportEscalation} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Command={requestId:string;reason:string};
 export function EscalationPanel({client,session,id,open,pending,onUnauthorized,onForbidden}:{
@@ -15,10 +16,15 @@ export function EscalationPanel({client,session,id,open,pending,onUnauthorized,o
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const [version,setVersion]=useState(0);
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const writing=useRef(false);
  function auth(e:unknown){
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return true}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return true}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setEntry(undefined);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية التصعيد الداخلي لهذا الحساب.');
+   return true;
+  }
   return false;
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh read.

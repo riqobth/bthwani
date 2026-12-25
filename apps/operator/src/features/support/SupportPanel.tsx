@@ -7,6 +7,7 @@ import {EscalationPanel} from './EscalationPanel';
 import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,openViewKey,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;openViewKey?:string;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
@@ -30,10 +31,15 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  const notePending=useRef(new Map<number,{requestId:string;body:string}>());
  const [locked,setLocked]=useState(false);
  const writing=useRef(false);
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const sequence=useRef(0);
  function failure(e:unknown){
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setList(undefined);setDetail(undefined);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية الوصول إلى حالات الدعم لهذا الحساب.');
+   return;
+  }
   setError('تعذّر تحميل الحالة. أعد القراءة.');
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh server read.

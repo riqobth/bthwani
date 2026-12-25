@@ -10,6 +10,7 @@ import {
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import {BannerImageEditor} from './BannerImageEditor';
 import type { ColumnsType } from 'antd/es/table';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
 type Client = ReturnType<typeof productClient>;
 
@@ -81,6 +82,7 @@ type Props = {
 };
 
 export function BannersPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [createForm] = Form.useForm<BannerFormValues>();
   const [editForm] = Form.useForm<BannerFormValues>();
   const createRouteKind = Form.useWatch('routeKind', createForm);
@@ -103,19 +105,17 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
     try {
       setRows(sortBanners(await client.operatorBanners(session)));
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      if (e instanceof ServiceError && e.status === 403) {
-        onForbidden();
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        setRows([]);
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية عرض لافتات الواجهة لهذا الحساب.');
         return;
       }
       setError('تعذّر تحميل لافتات الواجهة.');
     } finally {
       setLoading(false);
     }
-  }, [client, session, onUnauthorized, onForbidden]);
+  }, [client, session, handleScopedError]);
 
   useEffect(() => {
     void load();
@@ -167,12 +167,9 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       createForm.resetFields();
       setNotice(`تم إنشاء اللافتة #${created.id}.`);
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      if (e instanceof ServiceError && e.status === 403) {
-        onForbidden();
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية إنشاء اللافتات لهذا الحساب.');
         return;
       }
       setError('تحقق من بيانات اللافتة ثم أعد المحاولة.');
@@ -209,8 +206,11 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       setScheduling(null);setNotice('تم حفظ فترة نشر اللافتة.');
     }catch(e){
       setScheduling(null);
-      if(e instanceof ServiceError&&e.status===401){onUnauthorized();return;}
-      if(e instanceof ServiceError&&e.status===403){onForbidden();return;}
+      if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+        handleScopedError(e);
+        if(e.status===403)setError('لا تتوفر صلاحية جدولة اللافتات لهذا الحساب.');
+        return;
+      }
       setRows([]);await load();
       setError(e instanceof ServiceError&&e.status===409?'تغيّرت اللافتة. راجع القائمة قبل المحاولة.':'تعذّر تأكيد الحفظ. راجع القائمة بعد تحديثها.');
     }finally{setSaving(false);}
@@ -229,8 +229,11 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       setRows(sortBanners(updated));
       setNotice(`تم تغيير ترتيب اللافتة #${banner.id}.`);
     }catch(error){
-      if(error instanceof ServiceError&&error.status===401){onUnauthorized();return;}
-      if(error instanceof ServiceError&&error.status===403){onForbidden();return;}
+      if(error instanceof ServiceError&&(error.status===401||error.status===403)){
+        handleScopedError(error);
+        if(error.status===403)setError('لا تتوفر صلاحية ترتيب اللافتات لهذا الحساب.');
+        return;
+      }
       setRows([]);
       await load();
       setError(error instanceof ServiceError&&error.status===409
@@ -270,12 +273,9 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       setNotice(successMessage.replace('{id}', String(updated.id)).replace('{status}', statusMeta[updated.status].label));
       return true;
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 401) {
-        onUnauthorized();
-        return false;
-      }
-      if (e instanceof ServiceError && e.status === 403) {
-        onForbidden();
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+        if (e.status === 403) setError('لا تتوفر صلاحية تعديل اللافتات لهذا الحساب.');
         return false;
       }
       if (e instanceof ServiceError && e.status === 409) {

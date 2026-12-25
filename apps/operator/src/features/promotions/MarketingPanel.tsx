@@ -2,9 +2,11 @@ import {useSearchParams} from 'react-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
 import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function MarketingPanel({client,session,onUnauthorized,onForbidden,resultsOnly=false}:{resultsOnly?:boolean}&Props){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [params,setParams]=useSearchParams();
  const target=params.get('campaign');
  const state=params.get('state');
@@ -15,10 +17,14 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
  const [notice,setNotice]=useState('');
  const generation=useRef(0),lock=useRef(false);
  const failure=useCallback((e:unknown)=>{
-  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
-  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  if(e instanceof ServiceError&&(e.status===401||e.status===403)){
+   setRows(null);setResults(null);
+   handleScopedError(e);
+   if(e.status===403)setError('لا تتوفر صلاحية عرض بيانات التسويق لهذا الحساب.');
+   return;
+  }
   setError('تعذرت قراءة البيانات أو تأكيد التغيير. حدّث القائمة قبل المحاولة.');
- },[onUnauthorized,onForbidden]);
+ },[handleScopedError]);
  const load=useCallback(async()=>{
   const n=++generation.current;setLoading(true);setError('');setNotice('');
   try{

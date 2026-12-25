@@ -3,6 +3,7 @@ import {Alert,Button,Form,Input,Select,Space,Table,Typography} from "antd";
 import type {ColumnsType} from "antd/es/table";
 import {normalizeDecimalDigits,parseIntegerInput,ServiceError, type OperatorCaptainVehicle,
  type RecordVehicleFuelInput,type Session,type VehicleFuelReport,type productClient} from "@bthwani/api-client";
+import {useFleetScopedAccess} from "./useFleetScopedAccess";
 
 type Fuel=RecordVehicleFuelInput["fuelType"];
 const fuels:Record<Fuel,string>={petrol:"بنزين",diesel:"ديزل",other:"أخرى"};
@@ -40,6 +41,7 @@ function today(){
 }
 type Props={client:ReturnType<typeof productClient>;session:Session;vehicles:OperatorCaptainVehicle[];onUnauthorized:()=>void;onForbidden:()=>void};
 export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbidden}:Props){
+ const {handle:handleScopedError}=useFleetScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<VehicleFuelReport[]>([]),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[key,setKey]=useState("");
  const [pending,setPending]=useState<Marker|null>(null),[captain,setCaptain]=useState<number>(),[fuel,setFuel]=useState<Fuel>();
@@ -50,11 +52,14 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
   setLoading(true);setError("");
   try{const page=await client.operatorVehicleFuelReports(session,before);setRows(prev=>before?[...prev,...page]:page)}
   catch(err){
-   if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}
-   if(err instanceof ServiceError&&err.status===403){onForbidden();return}
+   if(err instanceof ServiceError&&(err.status===401||err.status===403)){
+    setRows([]);handleScopedError(err);
+    if(err.status===403)setError("لا تتوفر صلاحية عرض تقارير الوقود لهذا الحساب.");
+    return;
+   }
    setError("تعذر تحميل تقارير الوقود.");
   }finally{setLoading(false)}
- },[client,session,onUnauthorized,onForbidden]);
+ },[client,session,handleScopedError]);
  useEffect(()=>{void load()},[load]);
  useEffect(()=>{
   let active=true;setKey("");setPending(null);
@@ -100,8 +105,11 @@ export function VehicleFuelPanel({client,session,vehicles,onUnauthorized,onForbi
    sessionStorage.removeItem(key);setPending(null);setReference("");setVolume("");setOdometer("");setCaptain(undefined);setFuel(undefined);
    setNotice("سُجل تقرير الوقود.");await load();
   }catch(err){
-   if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}
-   if(err instanceof ServiceError&&err.status===403){onForbidden();return}
+   if(err instanceof ServiceError&&(err.status===401||err.status===403)){
+    handleScopedError(err);
+    if(err.status===403)setError("لا تتوفر صلاحية تسجيل تقارير الوقود لهذا الحساب.");
+    return;
+   }
    if(submitted&&err instanceof ServiceError&&[400,409].includes(err.status)){
     sessionStorage.removeItem(key);setPending(null);setError("لم يُقبل التقرير. حدّث المركبات وراجع البيانات.");
    }else setError(submitted?"لم تتأكد النتيجة. أعد إدخال المرجع نفسه للتحقق.":"تعذر حفظ المحاولة. لم يُرسل التقرير.");

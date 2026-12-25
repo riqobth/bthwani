@@ -4,10 +4,12 @@ import type {ColumnsType} from 'antd/es/table';
 import {ServiceError,type productClient,type Session,type StoreSubmission} from '@bthwani/api-client';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {StoreAppearanceEditor} from './StoreAppearanceEditor';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
 }){
+ const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [revision,setRevision]=useState(0);
  const [read,setRead]=useState<{client:typeof client;session:Session;revision:number;rows:StoreSubmission[]|null}>();
  const [query,setQuery]=useState('');
@@ -22,11 +24,12 @@ export function PublishedStoreDirectory({client,session,onUnauthorized,onForbidd
    if(!live)return;
    setRead({client,session,revision,rows:null});
    setAppearance(null);
-   if(error instanceof ServiceError&&error.status===401)onUnauthorized();
-   else if(error instanceof ServiceError&&error.status===403)onForbidden();
+   if(error instanceof ServiceError&&(error.status===401||error.status===403)){
+    handleScopedError(error);
+   }
   });
   return ()=>{live=false};
- },[client,session,revision,onUnauthorized,onForbidden]);
+ },[client,session,revision,handleScopedError]);
  const columns:ColumnsType<StoreSubmission>=[
   {title:'رقم المتجر',dataIndex:'id'},
   {title:'الاسم',dataIndex:'name'},

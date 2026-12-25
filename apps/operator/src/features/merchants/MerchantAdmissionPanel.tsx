@@ -20,6 +20,7 @@ import {
   type SetMerchantStateInput,
   type productClient,
 } from '@bthwani/api-client';
+import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -42,6 +43,7 @@ export function MerchantAdmissionPanel({
   onUnauthorized,
   onForbidden,
 }: MerchantAdmissionPanelProps) {
+  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<MerchantAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -52,12 +54,9 @@ export function MerchantAdmissionPanel({
   const handleServiceError = useCallback(
     (err: unknown, fallback: string) => {
       if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
+        if (err.status === 401 || err.status === 403) {
+          handleScopedError(err);
+          if (err.status === 403) setNotice({ type: 'error', text: 'لا تتوفر صلاحية إدارة حسابات التجار لهذا الحساب.' });
           return;
         }
         if (err.status === 404) {
@@ -71,7 +70,7 @@ export function MerchantAdmissionPanel({
       }
       setNotice({ type: 'error', text: fallback });
     },
-    [onForbidden, onUnauthorized],
+    [handleScopedError],
   );
 
   const loadMerchants = useCallback(async () => {
