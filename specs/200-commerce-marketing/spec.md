@@ -10,3 +10,9 @@ unavailable until the lists can be loaded.
 After an unconfirmed Operator featuring change, a successful reload displays
 the current campaign state. A failed reload offers retry and keeps actions
 unavailable. Authorization failures follow the existing session handling.
+
+Merchant Marketing verifies the public Store before offering its Customer URL
+and QR. Customers may share the Store or an available catalogue item's details.
+A link carries only the Store and optional item ID. Opening it never changes a
+cart. Show unavailable items and allow retry after failed reads. Operator
+overview shows featuring consent and coupon discounts by currency.

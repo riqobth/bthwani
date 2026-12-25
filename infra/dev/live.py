@@ -583,6 +583,7 @@ def up(selected_roles):
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
                                     "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                    "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
                                     "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
                                    wait_ready=False)
             if did_launch:

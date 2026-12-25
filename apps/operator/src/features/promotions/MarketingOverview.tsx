@@ -48,6 +48,7 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
    <Card title="الحملات الجارية" extra={<Button onClick={()=>onNavigate('marketing-campaigns')}>كل الحملات</Button>}>
     {active?<Table rowKey="id" dataSource={active} pagination={{pageSize:5,hideOnSinglePage:true}} locale={{emptyText:<Empty description="لا توجد حملات جارية"/>}} columns={[
      {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
+     {title:'الإبراز',render:(_,c)=>c.featured?'مميزة':c.platformOptIn?'متاحة للمراجعة':'للمتجر فقط'},
      {title:'الإجراء',render:(_,c)=><Button type="link" onClick={()=>onNavigate('marketing-campaigns',c.id)}>عرض الحملة</Button>},
     ]}/>:<Typography.Text type="secondary">بيانات الحملات غير متاحة.</Typography.Text>}
    </Card>
@@ -57,6 +58,7 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
      {title:'الحملة',render:(_,r)=>campaigns?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId},
      {title:'طلبات مكتملة',dataIndex:'completedOrders'},
      {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
+     {title:'قيمة الخصومات',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
     ]}/>:<Typography.Text type="secondary">النتائج غير متاحة.</Typography.Text>}
    </Card>
   </>}

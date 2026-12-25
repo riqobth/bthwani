@@ -113,7 +113,7 @@ bthwani/
   .editorconfig           # when justified
 ~~~
 
-The four application targets are the only active targets. FieldMarketer may later use apps/field-marketer/ when stability and owner activation permit; no app, referral or reward scaffolding before then. LICENSE requires the owner license decision when applicable; it is not a prerequisite to independent authorized source development. THIRD_PARTY_NOTICES.md or other required notices follow actual use and distribution obligations. Never publish or adopt assets with unresolved applicable rights.
+The four application targets are the only active targets. LICENSE requires the owner license decision when applicable; it is not a prerequisite to independent authorized source development. THIRD_PARTY_NOTICES.md or other required notices follow actual use and distribution obligations. Never publish or adopt assets with unresolved applicable rights.
 
 | Path | Exclusive organizing responsibility |
 | --- | --- |
@@ -202,7 +202,7 @@ backend/internal/modules/
       postgres/
 ~~~
 
-Refine domains according to actual semantics, not application names. Independent logistics may need logistics/ rather than forcing service requests into commerce; workforce/ may be justified for employment; geographic reference data, Captain role admission/affiliation/availability, location tracking and privacy must be allocated by actual authority. Optional intelligence and future classifieds/referrals are not initial scaffolds. Ordinary promotions remain independent of the deferred FieldMarketer role. If an admitted external component owns a capability, integrate it through the owning boundary rather than implement a duplicate. Keep adopted artifact/source and required configuration reproducible from controlled qualified inputs.
+Refine domains according to actual semantics, not application names. Independent logistics may need logistics/ rather than forcing service requests into commerce; workforce/ may be justified for employment; geographic reference data, Captain role admission/affiliation/availability, location tracking and privacy must be allocated by actual authority. Optional intelligence and future classifieds/referrals are not initial scaffolds. Ordinary promotions remain independent of referral rewards. If an admitted external component owns a capability, integrate it through the owning boundary rather than implement a duplicate. Keep adopted artifact/source and required configuration reproducible from controlled qualified inputs.
 
 ### Applications and shared packages
 
@@ -308,7 +308,7 @@ Candidate boundaries, refined by actual rules and dependencies:
 - Catalogue: product/variant/attributes and Store Offer, price/unit basis; Inventory: stock identity/location, reservations and movements; Commerce: cart, checkout intent, per-Store orders, final terms and lifecycle. Define transaction coordination for cross-owner invariants. No duplicate stock or orders.
 - Fulfillment: dispatch, assignment, custody, delivery/pickup; Mobility: passenger booking, matching and fare lifecycle; Fleet: vehicles, devices, assets and operational tracking. Share primitives only when semantics agree; location privacy and retention.
 - Finance: exact financial effects, agreement terms/consent, funding, holds, allocations, collection, reconciliation, settlement and reversal. A qualified adopted ledger may own postings; finance owns policy, not a parallel writable balance. No float for money.
-- Communications, notification delivery, support, content/promotions, derived analytics and optional intelligence as needed. FieldMarketer/referral rewards and classifieds deferred; ordinary commerce promotions independent.
+- Communications, notification delivery, support, content/promotions, derived analytics and optional intelligence as needed. Referral rewards and classifieds deferred; ordinary commerce promotions independent.
 
 Catalogue identities have one owner and either global visibility or a single Store scope. Store proposals and publication consent are reviewed by Operator through the catalogue owner. Publishing a private product preserves its variant and offer identities and verifies the reviewed snapshot, including image digests. Store access is enforced by the database for search, offers and proposals. Catalogue owns product identities, variant labels, attributes, GTINs and shared images. Operator manages these identities, imports and reviews matches. Merchant selects shared variants and owns Store Offer terms. Inventory owns physical stock. Existing Store-private identities remain readable until an authorized Operator explicitly links them to a shared variant. Linking preserves the Store Offer, stock and order history. Shared identity review excludes private Store products. Existing Store images remain private until an authorized shared image is supplied.
 
@@ -348,7 +348,7 @@ Use an isolated synthetic provider simulator in Docker for development and tests
 
 ### Content, promotions and communication ownership
 
-Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences. FieldMarketer remains deferred under PRODUCT.
+Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences.
 
 ### Platform policy ownership
 

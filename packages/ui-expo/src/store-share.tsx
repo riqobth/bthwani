@@ -1,0 +1,33 @@
+import {useState} from 'react';
+import {Platform,Share,Text} from 'react-native';
+import {Body,Button,Stack} from './components';
+import {useDesignTheme} from './theme/provider';
+import {storeLink} from './store-link';
+import {QR} from './qr';
+
+export function StoreShare({storeId,itemId,merchant=false}:{storeId:number;itemId?:number;merchant?:boolean}){
+ const theme=useDesignTheme();
+ const [status,setStatus]=useState<'copied'|'manual'>();
+ const web=Platform.OS==='web';
+ const url=storeLink(web&&!merchant&&typeof window!=='undefined'?window.location.origin:process.env.EXPO_PUBLIC_CUSTOMER_ORIGIN,storeId,itemId);
+ if(!url)return merchant?<Body role="alert">رابط تطبيق العميل غير متاح حاليًا.</Body>:null;
+ const link=url;
+ async function share(){
+  setStatus(undefined);
+  try{
+   if(!web)await Share.share({message:link});
+   else if(navigator.share)await navigator.share({url:link});
+   else{await navigator.clipboard.writeText(link);setStatus('copied')}
+  }catch(error){
+   if(!(error instanceof Error&&error.name==='AbortError'))setStatus('manual');
+  }
+ }
+ return <Stack gap="sm" alignItems={merchant?'center':undefined}>
+  {merchant?<QR payload={link}/>:null}
+  {merchant||status==='manual'?<Text selectable style={{color:theme.text}}>{link}</Text>:null}
+  <Button compact variant="secondary" onPress={()=>void share()}>
+   {(web&&typeof navigator!=='undefined'&&!navigator.share?'نسخ رابط ':'مشاركة ')+(itemId?'المنتج':'المتجر')}
+  </Button>
+  {status?<Body role="status">{status==='copied'?'تم نسخ الرابط':'يمكنك تحديد الرابط ونسخه يدويًا.'}</Body>:null}
+ </Stack>;
+}

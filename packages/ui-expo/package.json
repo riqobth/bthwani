@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "@bthwani/api-client": "workspace:*",
@@ -27,6 +28,8 @@
     "typescript": "7.1.2"
   },
   "exports": {
+    "./qr": "./src/qr.tsx",
+    "./store-share": "./src/store-share.tsx",
     "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",

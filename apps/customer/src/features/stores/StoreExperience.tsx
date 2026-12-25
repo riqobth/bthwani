@@ -1,3 +1,4 @@
+import {StoreShare} from '@bthwani/ui-expo/store-share';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
@@ -29,8 +30,8 @@ import { NextOpening } from './NextOpening';
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
- initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({sharedId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
+ sharedId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
  onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>void;
@@ -45,10 +46,20 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
  const [categoriesFailed,setCategoriesFailed]=useState(false);
  const [categoryId,setCategoryId]=useState<number|null>(null);
  const [requestedPage,setRequestedPage]=useState(0);
- const [inspectedId,setInspectedId]=useState<number|null>(null);
+ const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
+ const [shared,setShared]=useState<Offer|'failed'|'missing'>();
+ const needsLookup=sharedId!==undefined&&inspectedId===sharedId&&!offers.some(o=>o.id===sharedId);
+ useEffect(()=>{
+  if(!needsLookup||shared!==undefined)return;
+  let live=true;
+  void api.catalogueLookup(store.id,[sharedId]).then(rows=>{
+   if(live)setShared(rows.find(o=>o.id===sharedId)??'missing');
+  },()=>{if(live)setShared('failed')});
+  return ()=>{live=false};
+ },[api,store.id,sharedId,needsLookup,shared]);
  const [failedModalImage,setFailedModalImage]=useState<string>();
  const [searchResult,setSearchResult]=useState<{storeId:number;query:string;rows:Offer[]}|null>(null);
- const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)):undefined;
+ const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)??(typeof shared==='object'&&shared.id===inspectedId?shared:undefined)):undefined;
  const [pageBusy,setPageBusy]=useState(false);
  const [pageFailed,setPageFailed]=useState(false);
  const inspectedLine=inspectedOffer?cart[inspectedOffer.id]:undefined;
@@ -145,8 +156,12 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
  return <Stack gap="lg">
   <StoreOverview store={store} appearance={appearance?.id===store.id?appearance.value:undefined}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
-   {favoriteControl}{ratingControl}
+   {favoriteControl}{ratingControl}<StoreShare storeId={store.id}/>
   </StoreOverview>
+  {needsLookup&&!inspectedOffer?<Stack gap="xs">
+   <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
+   {shared==='failed'?<Button onPress={()=>setShared(undefined)}>إعادة تحميل المنتج</Button>:null}
+  </Stack>:null}
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -263,6 +278,7 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
        </View>}
       <Stack gap="xs">
        <SectionTitle>{inspectedOffer.title}</SectionTitle>
+       <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
        <Body color="muted">{inspectedOffer.unit}</Body>
        <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
        {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}

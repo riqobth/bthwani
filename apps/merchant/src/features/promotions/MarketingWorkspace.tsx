@@ -1,3 +1,5 @@
+import {StoreShare} from '@bthwani/ui-expo/store-share';
+import {ServiceError} from '@bthwani/api-client';
 import {discountLabel} from './coupon-display';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -10,17 +12,17 @@ import {couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-sc
 
 type Client=ReturnType<typeof productClient>;
 type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean};
-type Tab='coupons'|'campaigns'|'results';
+type Tab='coupons'|'campaigns'|'results'|'share';
 
 export function MarketingWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('coupons');
  return <Stack gap="lg">
   <SectionTitle>التسويق</SectionTitle>
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['results','النتائج']] as const).map(([key,label])=>
+   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:<Results {...props}/>}
  </Stack>;
 }
 
@@ -169,5 +171,26 @@ function Results({client,session,storeId,active}:Props){
     <Body color="muted">الخصم {formatMoney(r.discountMinor,r.currency)}</Body>
    </Stack>)}
   <Button variant="ghost" compact onPress={()=>setRevision(n=>n+1)}>تحديث النتائج</Button>
+ </Card>;
+}
+
+function PublishedLink({client,storeId,storeName}:Props){
+ const [state,setState]=useState<'loading'|'ready'|'unpublished'|'failed'>('loading');
+ useEffect(()=>{
+  if(state!=='loading')return;
+  let live=true;
+  void client.publicStore(storeId).then(()=>{
+   if(live)setState('ready');
+  },error=>{
+   if(live)setState(error instanceof ServiceError&&error.status===404?'unpublished':'failed');
+  });
+  return ()=>{live=false};
+ },[client,storeId,state]);
+ return <Card gap="md">
+  <SectionTitle>{storeName}</SectionTitle>
+  {state==='ready'?<StoreShare merchant storeId={storeId}/>:<>
+   <Body role="status">{state==='loading'?'جارٍ التحقق من رابط المتجر…':state==='unpublished'?'انشر المتجر أولًا لتتمكن من مشاركة رابطه.':'تعذر التحقق من رابط المتجر.'}</Body>
+   {state!=='loading'?<Button onPress={()=>setState('loading')}>إعادة التحقق</Button>:null}
+  </>}
  </Card>;
 }

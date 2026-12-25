@@ -17,3 +17,6 @@ Operator featuring recovery was verified with a lost successful response,
 failed readback, explicit refresh and a second lost response with successful
 readback. No duplicate writes were sent. Chrome/API qualification passed
 21 harness checks in 38.1 s. Operator Web export, live/fast and cleanup passed.
+
+- [x] Share public Store and item links, reuse QR and show existing discount data.
+- [x] Verify unpublished Store recovery, link contents, product reload and missing items in Chrome.

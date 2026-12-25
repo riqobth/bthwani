@@ -5,3 +5,8 @@ A campaign references a coupon in the same Store. Pausing a campaign removes its
 The implementation uses a unique coupon per campaign and shares the revision between Store and Operator changes. A stale Store update reloads the current state after a conflict. Platform featuring requires explicit Store consent and is removed when consent is withdrawn. Public reads also check the coupon and Store publication state.
 
 Direct engineering review covered ownership, privacy, concurrency and unknown writes. Independent Goldfish review was unavailable under the delegation constraint. PostgreSQL migration qualification passed 350 checks, including the new campaign fixture. Go promotion and API composition tests, the OpenAPI validator, three application type checks and 206 client checks passed. The live Chrome journey verified creation, Operator featuring, customer discovery, stale revision recovery and pausing. Native device verification was unavailable. Platform-funded campaigns and marketing messages remain outside this increment.
+
+Fleetbase Storefront e7e6c706c73a (server/src/Promotions/PromotionEngine.php)
+keeps eligibility at checkout. Sharing needs no new promotion writer.
+Shopify Dawn snippets/share-button.liquid informed the copy fallback only.
+No tracking, payout, customer list or external redirect service is required.

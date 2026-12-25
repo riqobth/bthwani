@@ -9,3 +9,8 @@ permits one campaign per coupon. Do not automatically repeat the write.
 Use the existing Operator list readback after uncertain featuring writes.
 Keep read failures visible and distinguish an observed state from confirmation
 of the original write.
+
+Use the existing public Store and scoped catalogue lookup. Set
+EXPO_PUBLIC_CUSTOMER_ORIGIN to the Customer HTTPS origin for Merchant and
+native Customer builds. Customer Web uses its own origin. Reuse the Captain
+QR renderer from ui-expo and system sharing with a Web copy fallback.
