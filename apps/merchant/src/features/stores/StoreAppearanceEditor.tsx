@@ -11,6 +11,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [data,setData]=useState<StoreAppearanceState>();
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
+ const [reorderMessage,setReorderMessage]=useState('');
  const [busy,setBusy]=useState(false);
  const [needsReload,setNeedsReload]=useState(false);
  const [refresh,setRefresh]=useState(0);
@@ -43,11 +44,22 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
     variant={draft.template===template?'tonal':'secondary'} disabled={busy||needsReload} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
    <Body emphasis="strong">ترتيب الأقسام الاختيارية</Body>
-   {storeSections(draft).map((section,index)=><Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
-    <Body>{section==='campaigns'?'العروض المروّجة':'حزم المتجر'}</Body>
-    <Button compact variant="secondary" disabled={busy||needsReload||index===0} onPress={()=>setDraft(moveStoreSection(draft,section,-1))}>تقديم {section==='campaigns'?'العروض':'الحزم'}</Button>
-    <Button compact variant="secondary" disabled={busy||needsReload||index===1} onPress={()=>setDraft(moveStoreSection(draft,section,1))}>تأخير {section==='campaigns'?'العروض':'الحزم'}</Button>
-   </Row>)}
+   {reorderMessage?<Banner tone="info" role="status">{reorderMessage}</Banner>:null}
+   {(()=>{const sections=storeSections(draft);return sections.map((section,index)=>{
+    const label=section==='campaigns'?'العروض المروّجة':'حزم المتجر';
+    const short=section==='campaigns'?'العروض':'الحزم';
+    const move=(offset:-1|1)=>{
+     const next=moveStoreSection(draft,section,offset);
+     setDraft(next);
+     const pos=storeSections(next).indexOf(section)+1;
+     setReorderMessage(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
+    };
+    return <Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
+     <Body>{label}</Body>
+     <Button compact variant="secondary" disabled={busy||needsReload||index===0} onPress={()=>move(-1)}>تقديم {short}</Button>
+     <Button compact variant="secondary" disabled={busy||needsReload||index===sections.length-1} onPress={()=>move(1)}>تأخير {short}</Button>
+    </Row>;
+   });})()}
    <Field label="اللون بصيغة HEX" value={draft.accent} disabled={busy||needsReload} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
    <AccentPresets value={draft.accent} disabled={busy||needsReload} onSelect={accent=>setDraft({...draft,accent})}/>
    {validStoreAppearance(draft)?<><Body emphasis="strong">معاينة رأس المتجر</Body><StoreHeader name={name} subtitle="واجهة المتجر" appearance={draft}/></>:<Banner tone="warning" role="alert">أدخل لونًا بصيغة HEX صحيحة.</Banner>}
