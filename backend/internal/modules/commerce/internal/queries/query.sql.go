@@ -942,6 +942,22 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 	return activity, err
 }
 
+const storeOrderAttention = `-- name: StoreOrderAttention :one
+SELECT commerce.store_order_attention($1::uuid,$2::bigint)::jsonb AS attention
+`
+
+type StoreOrderAttentionParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+func (q *Queries) StoreOrderAttention(ctx context.Context, arg StoreOrderAttentionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOrderAttention, arg.ProviderSubject, arg.StoreID)
+	var attention []byte
+	err := row.Scan(&attention)
+	return attention, err
+}
+
 const storeOrderSummary = `-- name: StoreOrderSummary :one
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary

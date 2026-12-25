@@ -4,7 +4,8 @@ import {InspectedRefundReadback} from './InspectedRefundReadback';
 import type {CaptainDispatchIntent} from './dispatch-recovery';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {OrderStockReview} from './OrderStockReview';
-import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
+import {merchantOrderGuidance} from './order-priority';
+import {StoreOrderAttentionPanel} from './StoreOrderAttentionPanel';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import { AssignedVehicleLabel, Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
@@ -17,6 +18,7 @@ import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
 type Props = {
  client:Client;
  session:Session;
+ storeId:number;
  orders: Order[] | null;
  filter:OrderPageFilter;
  lookup:number|null;
@@ -53,10 +55,9 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
- const [priority,setPriority]=useState(true);
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
@@ -83,9 +84,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    {lookup!==null?<Body role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
     filter==='follow_up'?<Body color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
-   {lookup===null?<Button variant="secondary" selected={priority} onPress={()=>setPriority(v=>!v)}>
-    الأولوية في الصفحة
-   </Button>:null}
+   {lookup===null?<StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
+    orders={orders} busy={busy} onLookup={onLookup}/>:null}
    {orders===null?(busy?<Stack gap="sm">
     <Body role="status" color="muted">جارٍ قراءة طلبات المتجر…</Body>
     <SkeletonCard lines={3}/>
@@ -94,7 +94,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
     <EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>}
      title={lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}/>
    ) : (
-    (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
+    orders.map(order => {
      const report=order.afterDeliveryReview;
      const guidance=merchantOrderGuidance(order);
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;

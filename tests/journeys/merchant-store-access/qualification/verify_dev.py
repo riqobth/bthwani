@@ -16,7 +16,7 @@ from commission_policy import configure_synthetic_commission
 from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement',)
+BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2501,6 +2501,33 @@ try:
      status==200 and page=={'items':list(reversed(merchant_orders)),'more':False} and order_stat('store')-before==1)
     check('Customer cannot read another account order or Merchant order list',
           get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    return
+   if mode=='merchant-order-attention':
+    stage='Merchant Store order attention'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-order-attention requires BTHWANI_BROWSER=1')
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+      SELECT n,gen_random_uuid(),2,{f_store_id},'pending','YER',250,'pickup' FROM generate_series(9200,9224) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9200 AND 9224 AND i.id={f_item['id']};""")
+    try:
+     attention_path=f'/stores/{f_store_id}/orders/attention'
+     status,attention=get(attention_path,a[1])
+     page_status,page=get(f'/stores/{f_store_id}/orders/page?state=pending',a[1])
+     check('Store attention finds older pending work across pages without exposing other roles',
+      status==page_status==200 and attention['storeId']==f_store_id and attention['more'] and
+      len(attention['items'])==5 and all(item['reason']=='accept' for item in attention['items']) and
+      all(item['orderId']<page['items'][-1]['id'] for item in attention['items']) and
+      get(attention_path,b[1])[0]==404 and call(url,attention_path)[0]==401)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-priority-browser.cjs'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=90,check=True)
+     check('Merchant attention opens an older owned order and recovers denied and unavailable reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-attention',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],'storeId':f_store_id},check)
+    finally:
+     sql("DELETE FROM commerce.order_items WHERE order_id BETWEEN 9200 AND 9224; DELETE FROM commerce.orders WHERE id BETWEEN 9200 AND 9224")
     return
    if mode=='merchant-orders':
     stage='focused Merchant order recovery'

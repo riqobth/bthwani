@@ -567,9 +567,21 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
                     "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap"))
+
+    def test_merchant_order_attention_selects_its_browser(self):
+        for path in ("apps/merchant/src/features/orders/StoreOrderAttentionPanel.tsx",
+                     "backend/internal/modules/commerce/store_order_attention.go",
+                     "backend/database/migrations/00309_merchant_order_attention.sql",
+                     "backend/database/tests/store_order_attention.sql",
+                     "packages/api-client/src/validation/store-order-attention.ts",
+                     "tests/journeys/navigation/merchant-priority-browser.cjs"):
+            with self.subTest(path=path):
+                self.assertIn("merchant-order-attention", select([path]))
+
+        self.assertTrue(ci_plan(("merchant-order-attention",), 1, False)["journey_shards"][0]["postman"])
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",

@@ -27,6 +27,7 @@ parseStoreStockPriorities,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import {parseStoreOrderAttention} from "../validation/store-order-attention";
 import { validReturnInspectionInput } from "../validation/return-inspection";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
@@ -114,6 +115,12 @@ export function ordersOperations(context: ClientContext) {
           throw new ServiceError(503);
         return rows;
       }),
+    storeOrderAttention:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/orders/attention',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStoreOrderAttention(r.data,id);
+    }),
     storeOrderSummary:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/orders/summary',{signal,headers:headers(s),params:{path:{id}}});

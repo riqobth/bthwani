@@ -187,6 +187,9 @@ FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
 -- name: CustomerOrderQualification :one
 SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
 
+-- name: StoreOrderAttention :one
+SELECT commerce.store_order_attention(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS attention;
+
 -- name: StoreOrderSummary :one
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary

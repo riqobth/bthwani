@@ -1,0 +1,50 @@
+[
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "result.StoreId != storeID",
+    "replace": "result.StoreId == storeID",
+    "why": "Reject a result for another Store"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "string(fields[\"more\"]) == \"null\"",
+    "replace": "string(fields[\"more\"]) != \"null\"",
+    "why": "Reject a null continuation flag"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "len(result.Items) > 5",
+    "replace": "len(result.Items) > 6",
+    "why": "Bound the number of suggestions"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "result.More && len(result.Items) != 5",
+    "replace": "result.More && len(result.Items) != 4",
+    "why": "Require a full page when more work exists"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "!known || !httpapi.ValidSafeID(item.OrderId)",
+    "replace": "!known && !httpapi.ValidSafeID(item.OrderId)",
+    "why": "Reject unknown reasons and unsafe IDs"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "seen[item.OrderId] ||",
+    "replace": "false ||",
+    "why": "Reject duplicate order IDs"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "priority < previousPriority ||",
+    "replace": "priority > previousPriority ||",
+    "why": "Preserve priority ordering"
+  },
+  {
+    "file": "backend/internal/modules/commerce/store_order_attention.go",
+    "find": "item.OrderId <= previousID",
+    "replace": "item.OrderId >= previousID",
+    "why": "Preserve oldest-first ordering within a reason"
+  }
+]

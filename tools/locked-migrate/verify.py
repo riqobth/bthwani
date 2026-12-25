@@ -2428,6 +2428,7 @@ try:
             ("shopping_destination_runtime.sql", "Shopping destinations preserve privacy, consent and historical recovery"),
             ("shopping_hub_receipt_runtime.sql", "Shopping hub receipts preserve purchase evidence, authorization and replay"),
             ("shopping_vehicle_policy.sql", "Shopping vehicle policy preserves activation, document authority and shared reservations"),
+            ("store_order_attention.sql", "Store order attention is scoped, bounded and ordered by actionable facts"),
             ("shopping_groups.sql", "Shopping groups preserve authorization, shared reservation and individual hub custody"),
             ("measured_procurement.sql", "Measured purchases preserve typed stock, receipt identity and authorization"),
         ):

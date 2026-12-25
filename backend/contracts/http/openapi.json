@@ -56111,6 +56111,75 @@
         },
         "description": "Record or replay an authorized measured stock command in base units."
       }
+    },
+    "/stores/{id}/orders/attention": {
+      "get": {
+        "operationId": "GetStoreOrderAttention",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Actionable Store orders across the full authorized Store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrderAttention"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store not accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -78075,6 +78144,69 @@
             "items": {
               "$ref": "#/components/schemas/StoreStockPriority"
             }
+          }
+        }
+      },
+      "StoreOrderAttentionReason": {
+        "type": "string",
+        "enum": [
+          "accept",
+          "custody",
+          "report",
+          "inspect",
+          "prepare",
+          "pickup",
+          "dispatch"
+        ]
+      },
+      "StoreOrderAttentionItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "reason"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "$ref": "#/components/schemas/StoreOrderAttentionReason"
+          }
+        }
+      },
+      "StoreOrderAttention": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "asOf",
+          "items",
+          "more"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/StoreOrderAttentionItem"
+            }
+          },
+          "more": {
+            "type": "boolean"
           }
         }
       }

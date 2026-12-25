@@ -680,7 +680,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
         <SectionContent active={section==='orders'}>
          <Stack gap="lg">
-          {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
+          {orders&&client&&session?<OrdersPanel client={client} session={session} storeId={selected.id} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
            filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
            lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
            onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}

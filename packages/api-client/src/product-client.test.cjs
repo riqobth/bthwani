@@ -4599,3 +4599,25 @@ test('Store stock priorities preserve scope, evidence and deterministic order',a
   assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('Store order attention validates scope, bounded priority and recovery',async()=>{
+ const api=client('browser'),session={mode:'browser'};
+ const attention={storeId:7,asOf:'2026-12-25T12:00:00Z',more:false,
+  items:[{orderId:2,reason:'accept'},{orderId:9,reason:'accept'},{orderId:1,reason:'report'}]};
+ try{
+  const requests=fixture(attention);
+  assert.deepEqual(await api.storeOrderAttention(session,7),attention);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/attention');
+  await assert.rejects(api.storeOrderAttention(session,0),rejected(400));
+  for(const invalid of [{...attention,storeId:8},{...attention,asOf:'bad'},{...attention,more:true},
+   {...attention,items:null},{...attention,items:[{orderId:1,reason:'unknown'}]},
+   {...attention,items:[{orderId:1,reason:'accept'},{orderId:1,reason:'report'}]},
+   {...attention,items:[{orderId:2,reason:'report'},{orderId:3,reason:'accept'}]},
+   {...attention,items:[{orderId:9,reason:'accept'},{orderId:2,reason:'accept'}]},
+   {...attention,items:Array.from({length:6},(_,i)=>({orderId:i+1,reason:'accept'}))}]){
+   fixture(invalid);await assert.rejects(api.storeOrderAttention(session,7),rejected(503));
+  }
+  fixture({storeId:7,asOf:attention.asOf,more:false,items:[]});
+  assert.deepEqual((await api.storeOrderAttention(session,7)).items,[]);
+ }finally{global.fetch=originalFetch}
+});

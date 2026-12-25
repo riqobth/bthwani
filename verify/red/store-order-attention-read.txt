@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: go -C backend test ./internal/modules/commerce -run '^TestParseStoreOrderAttention$' -count=1
+# defect: backend/internal/modules/commerce/store_order_attention.go:48 edit: Reject a result for another Store
+# exit: 1
+# digest: 910a051dd47afcf8
+FAIL  store-order-attention-read. a planted defect made the check fail at backend/internal/modules/commerce/store_order_attention.go:48: edit: Reject a result for another Store (exit 1)
+--- FAIL: TestParseStoreOrderAttention (0.01s)
+    store_order_attention_test.go:8: valid attention rejected
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/commerce	0.433s
+FAIL

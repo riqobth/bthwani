@@ -396,3 +396,10 @@ ts	id	event	commit	hash	note	result
 2026-12-25T18:14:24Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 5 of 6
 2026-12-25T18:15:31Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 6 of 6
 2026-12-25T18:15:32Z	marketplace-basket-review	sync	5c5c2593	f0a03db690ca69b8	Reviewed public Store scope, exact compatible totals and missing identity handling. Six targeted mutations were caught after adding a missing-evidence case.	holds
+2026-12-25T19:08:34Z	store-order-attention-read	add	69bbd6b8	d409670dd588d620	Store order attention rejects mismatched Stores, malformed results, duplicate IDs and incorrect priority order.	unchecked
+2026-12-25T19:08:35Z	store-order-attention-read	run	69bbd6b8	d409670dd588d620	exit 0, 1.2 s	holds
+2026-12-25T19:08:36Z	merchant-order-guidance	run	69bbd6b8	c602de87809c50e9	exit 0, 0.8 s	holds
+2026-12-25T19:08:38Z	merchant-order-guidance	sync	69bbd6b8	c602de87809c50e9	Removed page-only sorting after moving priority to Commerce. Current order guidance is unchanged and its focused tests pass.	holds
+2026-12-25T19:09:30Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 6, survived 2, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 6 of 8
+2026-12-25T19:09:54Z	store-order-attention-read	run	69bbd6b8	d409670dd588d620	exit 0, 0.5 s	holds
+2026-12-25T19:12:51Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 8 of 8

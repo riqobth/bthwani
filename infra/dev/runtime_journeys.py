@@ -10,6 +10,7 @@ import subprocess
 # The mobility selector leaves the separately owned service and parcel policy
 # files to their focused journeys. Shared parcel screens retain both owners.
 JOURNEYS = (
+    ("merchant-order-attention", r"apps/merchant/src/features/orders/StoreOrderAttentionPanel\.tsx$|backend/internal/modules/commerce/store_order_attention(?:_test)?\.go$|backend/database/(?:migrations/00309_|tests/store_order_attention\.sql$)|packages/api-client/src/validation/store-order-attention\.ts$|tests/journeys/navigation/merchant-priority-browser\.cjs$|tests/journeys/contract/store-order-attention/"),
     ("marketplace-consent", r"apps/merchant/src/features/stores/(?:MarketplaceConsentPanel|StoreSettingsPanel|AvailabilityPanel|StoreSchedulePreview|StoreAreaPreview|BranchPickupPreview|BranchesPanel)\.tsx|apps/operator/src/features/stores/StoreReviewQueue\.tsx|apps/customer/src/features/stores/NextOpening\.tsx|backend/internal/modules/merchants/(?:marketplace_consent|publication|schedule_preview|area_preview|branch_pickup_preview)(?:_test)?\.go|backend/internal/modules/merchants/internal/queries/|backend/database/(?:migrations/0024[012345]_|tests/marketplace_consent\.sql)|packages/api-client/src/(?:operations/stores|validation/stores)\.ts|tests/journeys/(?:merchant-store-access/qualification/marketplace-consent-browser\.cjs|stores/(?:next-opening|schedule-preview|area-preview|branch-pickup-preview)\.test\.cjs)"),
     ("branch-bundle", r"apps/merchant/src/features/catalog/BundleAssemblyControl\.tsx|backend/database/(?:migrations/0023[23]_|tests/branch_bundle_(?:assembly|availability)\.sql)|backend/internal/modules/inventory/bundle_(?:assembly|availability)(?:_test)?\.go|tests/journeys/catalogue/branch-bundle-browser\.cjs"),
     ("shipment-unit", r"apps/merchant/src/features/catalog/OfferEditForm\.tsx|backend/database/(?:migrations/00231_|tests/shipment_unit_conflict\.sql)|tools/locked-migrate/shipment_unit_concurrency\.py|tests/journeys/catalogue/shipment-unit-browser\.cjs"),
@@ -74,6 +75,7 @@ UNIT_TEST_FILE = re.compile(r"(?:_test\.go|\.test\.cjs)$")
 
 
 OPENAPI_DOMAIN_MAP = (
+    ("merchant-order-attention", re.compile(r"^/stores/[^/]+/orders/attention$")),
     ("measured-procurement", re.compile(r"^/stores/[^/]+/variable-offers/[^/]+/(?:purchase-commands|purchases)$")),
     ("measured-quantity", re.compile(r"^/(?:public/(?:stores/[^/]+/variable-offers|marketplace/variable-offers)|stores/[^/]+/variable-offers)(?:/|$)(?![^/]+/(?:purchase-commands|purchases)$)")),
     ("store-agreement-gap", re.compile(r"^/(?:public/)?stores/[^/]+/(?:checkout-payment-readiness|agreement-readiness)$")),
@@ -93,6 +95,7 @@ OPENAPI_DOMAIN_MAP = (
     ("captain-maintenance", re.compile(r"^/captain/fleet/.*maintenance(?:/|$)")),
 )
 OPENAPI_SCHEMA_MAP = (
+    ("merchant-order-attention", re.compile(r"^StoreOrderAttention(?:Item|Reason)?$")),
     ("measured-procurement", re.compile(r"^MeasuredPurchase")),
     ("measured-quantity", re.compile(r"^(?:MeasurementKind|Measured(?:Quantity|Stock|Lot|Return)|(?:Owner|Create|Update)?VariableOffer)")),
     ("store-agreement-gap", re.compile(r"^(?:StoreCheckoutPaymentReadiness|MerchantStoreAgreementReadiness)$")),
@@ -188,7 +191,7 @@ def shard(journeys, max_shards=3):
 
 # Some focused journeys couple their browser outcome to contract verification.
 # Keep the prerequisite at the journey planner, not repeated in each CI step.
-FOCUSED_POSTMAN = frozenset(("customer-order-qualification", "commission-policy", "coupon-inspected-refund", "measured-procurement"))
+FOCUSED_POSTMAN = frozenset(("merchant-order-attention", "customer-order-qualification", "commission-policy", "coupon-inspected-refund", "measured-procurement"))
 
 
 def ci_plan(journeys, max_shards, run_postman):
