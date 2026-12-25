@@ -74,5 +74,48 @@ BEGIN
     IF NOT denied THEN
         RAISE EXCEPTION 'expected grouped_assigned without group/captain rejected';
     END IF;
+
+    -- Migration 00292 write operations: create/revoke credential + webhook grant separation.
+    PERFORM developer.create_credential(op_sub, 'tenant-b', 'btw_12345678', repeat('b', 64), ARRAY['orders:read'], NULL);
+    PERFORM developer.revoke_credential(op_sub, (SELECT id FROM developer.api_credentials WHERE key_prefix = 'btw_12345678'), 1);
+
+    -- Stale revision revoke must conflict with PT409.
+    denied := false;
+    BEGIN
+        PERFORM developer.revoke_credential(op_sub, (SELECT id FROM developer.api_credentials WHERE key_prefix = 'btw_12345678'), 1);
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN
+        denied := true;
+    END;
+    IF NOT denied THEN
+        RAISE EXCEPTION 'expected stale revoke_credential rejected with PT409';
+    END IF;
+
+    -- credentials_manage does NOT grant webhooks_manage.
+    denied := false;
+    BEGIN
+        PERFORM developer.create_webhook_endpoint(op_sub, 'tenant-a', 'https://hooks.example.com/events', ARRAY['order.completed'], repeat('c', 64));
+    EXCEPTION WHEN insufficient_privilege THEN
+        denied := true;
+    END;
+    IF NOT denied THEN
+        RAISE EXCEPTION 'expected webhooks_manage denied to credentials-only operator';
+    END IF;
+
+    -- Grant webhooks_manage independently and confirm write succeeds.
+    INSERT INTO developer.grants(person_id, capability, granted_by) VALUES (9101, 'webhooks_manage', 9101);
+    PERFORM developer.create_webhook_endpoint(op_sub, 'tenant-a', 'https://hooks.example.com/events', ARRAY['order.completed'], repeat('c', 64));
+
+    -- Shopping create/cancel with ownership & revision fencing.
+    req_id := shopping.create_request(cust_sub, 'https://store.example/item/2', 'color:blue', 1);
+    denied := false;
+    BEGIN
+        PERFORM shopping.cancel_request(other_sub, req_id, 1);
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN
+        denied := true;
+    END;
+    IF NOT denied THEN
+        RAISE EXCEPTION 'expected foreign customer cancel rejected';
+    END IF;
+    PERFORM shopping.cancel_request(cust_sub, req_id, 1);
 END;
 $$;

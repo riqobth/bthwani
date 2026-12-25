@@ -51,10 +51,44 @@ func NewStore(db *pgxpool.Pool) *Store {
 
 func mapPGError(err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "42501" {
-		return ErrAccessDenied
+	if errors.As(err, &pgErr) {
+		if pgErr.Code == "42501" {
+			return ErrAccessDenied
+		}
+		if pgErr.Code == "PT409" {
+			return ErrConflict
+		}
 	}
 	return err
+}
+
+var ErrConflict = errors.New("developer: revision conflict or invalid state")
+
+func (s *Store) CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
+	var id int64
+	err := s.db.QueryRow(ctx, `
+		SELECT developer.create_credential($1, $2, $3, $4, $5, $6)
+	`, subject, ownerScope, cred.KeyPrefix, cred.SecretHash, cred.Scopes, expiresAt).Scan(&id)
+	return id, mapPGError(err)
+}
+
+func (s *Store) RevokeCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT developer.revoke_credential($1, $2, $3)
+	`, subject, credentialID, expectedRevision).Scan(&nextRev)
+	return nextRev, mapPGError(err)
+}
+
+func (s *Store) CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ownerScope, destinationURL string, events []string, signingSecretHash string) (int64, error) {
+	if _, err := ValidateWebhookDestination(destinationURL, false); err != nil {
+		return 0, err
+	}
+	var id int64
+	err := s.db.QueryRow(ctx, `
+		SELECT developer.create_webhook_endpoint($1, $2, $3, $4, $5)
+	`, subject, ownerScope, destinationURL, events, signingSecretHash).Scan(&id)
+	return id, mapPGError(err)
 }
 
 func (s *Store) ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]CredentialRecord, error) {

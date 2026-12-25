@@ -50,3 +50,22 @@ func (s *Store) ListCustomerRequests(ctx context.Context, subject uuid.UUID, bef
 	}
 	return out, rows.Err()
 }
+
+func (s *Store) CreateRequest(ctx context.Context, subject uuid.UUID, productURL, optionsText string, quantity int64) (int64, error) {
+	if _, err := NewRequest(0, 0, productURL, quantity); err != nil {
+		return 0, err
+	}
+	var id int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.create_request($1, $2, $3, $4)
+	`, subject, productURL, optionsText, quantity).Scan(&id)
+	return id, err
+}
+
+func (s *Store) CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.cancel_request($1, $2, $3)
+	`, subject, requestID, expectedRevision).Scan(&nextRev)
+	return nextRev, err
+}
