@@ -30,6 +30,28 @@ class RuntimeJourneysTest(unittest.TestCase):
             self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
                              ("measured-quantity",))
 
+    def test_measured_procurement_selects_its_owners(self):
+        for path in (
+            "backend/database/migrations/00305_measured_procurement.sql",
+            "backend/database/tests/measured_procurement.sql",
+            "backend/internal/modules/inventory/measured_purchases.go",
+            "apps/merchant/src/features/catalog/MeasuredPurchasesPanel.tsx",
+            "packages/api-client/src/operations/measured-purchases.ts",
+            "tests/journeys/measured-procurement/browser.cjs",
+            "tests/journeys/contract/measured-procurement/01 create.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("measured-procurement", select([path]))
+        for section in (
+            "/stores/{id}/variable-offers/{itemId}/purchase-commands",
+            "/stores/{id}/variable-offers/{itemId}/purchases",
+            "MeasuredPurchaseCommand",
+        ):
+            diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+            self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                             ("measured-procurement",))
+        self.assertTrue(ci_plan(("measured-procurement",), 1, False)["journey_shards"][0]["postman"])
+
     def test_store_agreement_gap_selects_its_owners(self):
         for path in (
             "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
@@ -547,7 +569,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "store-agreement-gap"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",

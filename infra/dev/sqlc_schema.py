@@ -48,3 +48,13 @@ def prepare_sqlc_schema(stage):
             raise ValueError("Recheck the sqlc replacement for " + name)
         source = source.replace(declaration, "CREATE OR REPLACE FUNCTION " + name + "(")
     measured.write_text(source)
+
+    procurement = migrations / "00305_measured_procurement.sql"
+    if procurement.exists():
+        source = procurement.read_text()
+        for name in ("purchase_order_page", "purchase_lot_page", "purchase_rejection_page", "purchase_receipt_page"):
+            declaration = "CREATE FUNCTION inventory." + name + "("
+            if source.count(declaration) != 1:
+                raise ValueError("Recheck the sqlc replacement for " + name)
+            source = source.replace(declaration, "CREATE OR REPLACE FUNCTION inventory." + name + "(")
+        procurement.write_text(source)

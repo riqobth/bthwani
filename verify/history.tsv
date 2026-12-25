@@ -369,3 +369,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T12:56:02Z	shopping-attention	add	293883fe	b2450aacbad211f8	Shopping attention shows only delivered evidence requiring policy and bounds the current page without treating returns as payable	unchecked
 2026-12-25T12:56:12Z	shopping-attention	run	293883fe	b2450aacbad211f8	exit 0, 0.2 s	holds
 2026-12-25T12:56:16Z	shopping-attention	run	293883fe	b2450aacbad211f8	exit 0, 0.2 s	holds
+2026-12-25T13:45:45Z	measured-purchase-readback	add	a4a98244	7d8aa0f939df8e4c	Measured purchase commands and readback bind the exact stock, supplier, order, quantity and location.	unchecked
+2026-12-25T13:46:05Z	measured-purchase-readback	run	a4a98244	7d8aa0f939df8e4c	exit 0, 0.2 s	holds
+2026-12-25T13:46:35Z	measured-purchase-readback	run	a4a98244	7d8aa0f939df8e4c	exit 0, 0.2 s	holds
+2026-12-25T13:48:38Z	measured-purchase-readback	run	a4a98244	6f386ecd022edf78	exit 0, 2.3 s	holds
+2026-12-25T13:48:59Z	measured-purchase-readback	sync	a4a98244	6f386ecd022edf78	Read formatting and template literal changes; command identity and location checks are unchanged. Focused check passed and isolated stock identity removal was detected.	holds

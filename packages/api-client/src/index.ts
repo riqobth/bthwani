@@ -7,6 +7,9 @@ export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShopp
  ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,
  ShoppingHubRequest,ShoppingHubReceiptInput} from "./operations/shopping";
 import {measuredStockOperations} from './operations/measured-stock';
+import {measuredPurchaseOperations} from './operations/measured-purchases';
+export {validMeasuredPurchaseCommand,parseMeasuredPurchasePage,parseMeasuredPurchaseResponse} from './operations/measured-purchases';
+export type {MeasuredPurchaseCommand,MeasuredPurchasePage,MeasuredPurchaseResponse,MeasuredPurchaseView} from './operations/measured-purchases';
 export {validMeasuredStockCommand,parseMeasuredStockView,parseMeasuredStockResponse} from './operations/measured-stock';
 export type {MeasuredStockCommand,MeasuredStockCommandResponse,MeasuredStockView} from './operations/measured-stock';
 export {measuredPriceMinor} from './measurement-price';
@@ -144,6 +147,7 @@ export function productClient(
     ...checkoutOperations(context),
     ...variableOfferOperations(context),
     ...measuredStockOperations(context),
+    ...measuredPurchaseOperations(context),
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),

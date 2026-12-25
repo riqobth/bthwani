@@ -55513,6 +55513,398 @@
           }
         }
       }
+    },
+    "/stores/{id}/variable-offers/{itemId}/purchase-commands": {
+      "post": {
+        "operationId": "CommandStoreMeasuredPurchase",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured purchase result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasuredPurchaseCommandResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasuredPurchaseCommand"
+              }
+            }
+          }
+        },
+        "description": "Record or replay an authorized measured stock command in base units."
+      }
+    },
+    "/stores/{id}/variable-offers/{itemId}/purchases": {
+      "get": {
+        "operationId": "ListStoreMeasuredPurchases",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MeasurementKind"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "orders",
+                "lots",
+                "rejections",
+                "receipts"
+              ]
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured purchase result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasuredPurchasePage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting intent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Record or replay an authorized measured stock command in base units."
+      }
     }
   },
   "components": {
@@ -76669,6 +77061,521 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "stockId",
+          "unitEpoch",
+          "supplierId",
+          "supplier",
+          "quantity"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitEpoch": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "MeasuredPurchaseCreateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseOrder"
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "branchId"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/StockReceipt"
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveLotInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "branchId",
+          "lotCode",
+          "expiresOn"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive_lot"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "lotCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "MeasuredPurchaseReceiveLotResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive_lot"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseLotReceipt"
+          }
+        }
+      },
+      "MeasuredPurchaseCancelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "cancel"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "MeasuredPurchaseCancelResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "cancel"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseOrderCancellation"
+          }
+        }
+      },
+      "MeasuredPurchaseRejectInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "kind",
+          "requestId",
+          "orderId",
+          "stockId",
+          "quantity",
+          "reference",
+          "reason"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "MeasuredPurchaseRejectResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "receipt"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject"
+            ]
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseDeliveryRejection"
+          }
+        }
+      },
+      "MeasuredPurchaseCommand": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCreateInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveLotInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCancelInput"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectInput"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "create": "#/components/schemas/MeasuredPurchaseCreateInput",
+            "receive": "#/components/schemas/MeasuredPurchaseReceiveInput",
+            "receive_lot": "#/components/schemas/MeasuredPurchaseReceiveLotInput",
+            "cancel": "#/components/schemas/MeasuredPurchaseCancelInput",
+            "reject": "#/components/schemas/MeasuredPurchaseRejectInput"
+          }
+        }
+      },
+      "MeasuredPurchaseCommandResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCreateResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiveLotResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseCancelResponse"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectResponse"
+          }
+        ]
+      },
+      "MeasuredPurchaseOrdersPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "orders"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderProgress"
+            }
+          }
+        }
+      },
+      "MeasuredPurchaseLotsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "lots"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLot"
+            }
+          }
+        }
+      },
+      "MeasuredPurchaseRejectionsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "rejections"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseDeliveryRejection"
+            }
+          }
+        }
+      },
+      "MeasuredPurchasePage": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseOrdersPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseLotsPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseRejectionsPage"
+          },
+          {
+            "$ref": "#/components/schemas/MeasuredPurchaseReceiptsPage"
+          }
+        ]
+      },
+      "MeasuredPurchaseReceiptsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "records"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "receipts"
+            ]
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptHistoryEntry"
+            }
           }
         }
       }

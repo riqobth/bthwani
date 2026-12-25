@@ -134,7 +134,7 @@ export function validPurchaseLotInput(v: unknown): v is PurchaseLotInput {
   return validStockReceiptInput(receipt);
 }
 
-function parsePurchaseLot(v: unknown, item?: number): PurchaseLot {
+export function parsePurchaseLot(v: unknown, item?: number): PurchaseLot {
   if (
     !record(v) ||
     !isNonNilUuid(v.requestId) ||

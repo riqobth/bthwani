@@ -6539,6 +6539,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/variable-offers/{itemId}/purchase-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record or replay an authorized measured stock command in base units. */
+        post: operations["CommandStoreMeasuredPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/variable-offers/{itemId}/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record or replay an authorized measured stock command in base units. */
+        get: operations["ListStoreMeasuredPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11988,6 +12022,147 @@ export interface components {
             items: components["schemas"]["ShoppingFinanceEvidence"][];
             /** Format: int64 */
             next: number | null;
+        };
+        MeasuredPurchaseCreateInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "create";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            unitEpoch: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplier: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        MeasuredPurchaseCreateResponse: {
+            /** @enum {string} */
+            action: "create";
+            receipt: components["schemas"]["PurchaseOrder"];
+        };
+        MeasuredPurchaseReceiveInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            /** Format: uuid */
+            branchId: string | null;
+        };
+        MeasuredPurchaseReceiveResponse: {
+            /** @enum {string} */
+            action: "receive";
+            receipt: components["schemas"]["StockReceipt"];
+        };
+        MeasuredPurchaseReceiveLotInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "receive_lot";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            /** Format: uuid */
+            branchId: string | null;
+            lotCode: string;
+            /** Format: date */
+            expiresOn: string | null;
+        };
+        MeasuredPurchaseReceiveLotResponse: {
+            /** @enum {string} */
+            action: "receive_lot";
+            receipt: components["schemas"]["PurchaseLotReceipt"];
+        };
+        MeasuredPurchaseCancelInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "cancel";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        MeasuredPurchaseCancelResponse: {
+            /** @enum {string} */
+            action: "cancel";
+            receipt: components["schemas"]["PurchaseOrderCancellation"];
+        };
+        MeasuredPurchaseRejectInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "reject";
+            kind: components["schemas"]["MeasurementKind"];
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            reason: string;
+        };
+        MeasuredPurchaseRejectResponse: {
+            /** @enum {string} */
+            action: "reject";
+            receipt: components["schemas"]["PurchaseDeliveryRejection"];
+        };
+        MeasuredPurchaseCommand: components["schemas"]["MeasuredPurchaseCreateInput"] | components["schemas"]["MeasuredPurchaseReceiveInput"] | components["schemas"]["MeasuredPurchaseReceiveLotInput"] | components["schemas"]["MeasuredPurchaseCancelInput"] | components["schemas"]["MeasuredPurchaseRejectInput"];
+        MeasuredPurchaseCommandResponse: components["schemas"]["MeasuredPurchaseCreateResponse"] | components["schemas"]["MeasuredPurchaseReceiveResponse"] | components["schemas"]["MeasuredPurchaseReceiveLotResponse"] | components["schemas"]["MeasuredPurchaseCancelResponse"] | components["schemas"]["MeasuredPurchaseRejectResponse"];
+        MeasuredPurchaseOrdersPage: {
+            /** @enum {string} */
+            view: "orders";
+            records: components["schemas"]["PurchaseOrderProgress"][];
+        };
+        MeasuredPurchaseLotsPage: {
+            /** @enum {string} */
+            view: "lots";
+            records: components["schemas"]["PurchaseLot"][];
+        };
+        MeasuredPurchaseRejectionsPage: {
+            /** @enum {string} */
+            view: "rejections";
+            records: components["schemas"]["PurchaseDeliveryRejection"][];
+        };
+        MeasuredPurchasePage: components["schemas"]["MeasuredPurchaseOrdersPage"] | components["schemas"]["MeasuredPurchaseLotsPage"] | components["schemas"]["MeasuredPurchaseRejectionsPage"] | components["schemas"]["MeasuredPurchaseReceiptsPage"];
+        MeasuredPurchaseReceiptsPage: {
+            /** @enum {string} */
+            view: "receipts";
+            records: components["schemas"]["PurchaseReceiptHistoryEntry"][];
         };
     };
     responses: never;
@@ -45911,6 +46086,183 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CommandStoreMeasuredPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasuredPurchaseCommand"];
+            };
+        };
+        responses: {
+            /** @description Measured purchase result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredPurchaseCommandResponse"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreMeasuredPurchases: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["MeasurementKind"];
+                view: "orders" | "lots" | "rejections" | "receipts";
+                orderId?: string;
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured purchase result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredPurchasePage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

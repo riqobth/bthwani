@@ -6,6 +6,7 @@
     "packages/api-client/src/measurement-price.test.cjs",
     "packages/api-client/src/measured-quantity.test.cjs",
     "packages/api-client/src/measured-stock.test.cjs",
+    "packages/api-client/src/measured-purchases.test.cjs",
     "apps/customer/src/features/stores/measured-pickup.test.cjs",
     "packages/api-client/src/validation/return-inspection.test.cjs",
     "apps/captain/src/features/delivery/mission-priority.test.cjs",

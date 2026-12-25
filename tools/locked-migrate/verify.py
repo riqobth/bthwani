@@ -12,6 +12,7 @@ import time
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
 from measured_order_concurrency import verify as verify_measured_order_concurrency
+from measured_procurement_concurrency import verify as verify_measured_procurement_concurrency
 from shopping_replay_concurrency import verify as verify_shopping_replay_concurrency
 from shopping_purchase_concurrency import verify as verify_shopping_purchase_concurrency
 from shopping_destination_concurrency import verify as verify_shopping_destination_concurrency
@@ -2420,6 +2421,7 @@ try:
             ("shopping_hub_receipt_runtime.sql", "Shopping hub receipts preserve purchase evidence, authorization and replay"),
             ("shopping_vehicle_policy.sql", "Shopping vehicle policy preserves activation, document authority and shared reservations"),
             ("shopping_groups.sql", "Shopping groups preserve authorization, shared reservation and individual hub custody"),
+            ("measured_procurement.sql", "Measured purchases preserve typed stock, receipt identity and authorization"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
@@ -2471,6 +2473,7 @@ try:
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_measured_procurement_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_replay_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_purchase_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_destination_concurrency(sql,cash_writer,finish,wait,sleeping,check)
