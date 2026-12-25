@@ -21,7 +21,7 @@ DECLARE
  request_id bigint;
  replay_id bigint;
 BEGIN
- IF has_function_privilege(current_user,'shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
+ IF to_regprocedure('shopping.assign_local_group(uuid,bigint,bigint,text,bigint)') IS NOT NULL THEN
   RAISE EXCEPTION 'legacy assignment bypass is available';
  END IF;
  PERFORM * FROM developer.list_credentials(op,NULL);

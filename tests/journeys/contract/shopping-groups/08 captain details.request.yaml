@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/captain/shopping/groups/{{groupId}}/items/{{requestOne}}"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCaptain}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("response evidence", () => {const r=pm.response.json();pm.expect(r.proof).to.match(/^[0-9A-F]{8}$/);pm.collectionVariables.set("proof",r.proof);});
+    language: text/javascript
+order: 8000

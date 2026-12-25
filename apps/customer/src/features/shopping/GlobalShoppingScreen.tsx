@@ -6,12 +6,15 @@ import {Banner,Body,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo
 import {clearShoppingCheckpoint,readShoppingCheckpoint,saveShoppingCheckpoint,upgradeShoppingCheckpoint,type ShoppingCheckpoint} from './shopping-checkpoint';
 import {shoppingDestinationFingerprint,shoppingFingerprint} from './shopping-fingerprint';
 import {useServiceAddresses} from '../addresses/ServiceAddressChoices';
+import {LegacyDeliveryConfirmation,ShoppingDeliveries} from './ShoppingDeliveries';
 import {ShoppingDestinationPicker} from './ShoppingDestinationPicker';
 
 const labels:Record<string,string>={
  draft:'بانتظار المراجعة',quoted:'عرض بانتظار موافقتك',accepted:'تم قبول العرض',
  purchasing:'جارٍ الشراء',purchase_unknown:'نتيجة الشراء قيد التحقق',purchased:'تم الشراء',
- received_hub:'وصل إلى المركز',grouped_assigned:'أُسند للتوصيل المحلي',delivered:'تم التسليم',cancelled:'ملغي',
+ received_hub:'وصل إلى المركز',grouped_assigned:'أُسند للتوصيل المحلي',delivered:'تم التسليم',delivery_unverified:'تسليم سابق يحتاج تأكيدك',
+ group_assignment_unverified:'إسناد سابق يحتاج التحقق من العهدة',legacy_delivery_confirmed:'أكدت استلام الطلب السابق',
+ legacy_hub_unverified:'الطرد في المركز وتحتاج بياناته السابقة للمراجعة',cancelled:'ملغي',
 };
 
 export function GlobalShoppingScreen({client,session,scope,person}:{client:Client;session:Session;scope:string;person:number}){
@@ -161,10 +164,12 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
    <Button variant="primary" disabled={busy} onPress={()=>void submit()}>{checkpoint?'إعادة محاولة الطلب نفسه':'إرسال الطلب'}</Button>
    {creating&&!checkpoint?<Button variant="ghost" disabled={busy} onPress={()=>{setCreating(false);setUrl('');setOptions('');setQuantity('1');setDestination(undefined)}}>إغلاق النموذج</Button>:null}
   </Stack></Card>:null}
+  <ShoppingDeliveries key={scope} {...{client,session,scope}} onChanged={()=>load(before)}/>
   {items.map(row=><Card key={row.id}><Stack gap="sm">
    <Body emphasis="strong">{'طلب رقم '+row.id+' · '+labels[row.state]}</Body>
    <Body>{row.productUrl}</Body><Body>{'الكمية: '+row.quantity+' · '+row.optionsText}</Body>
    {row.destination?<Body>{'وجهة التسليم · '+row.destination.cityName+' — '+row.destination.serviceAreaName+' · '+row.destination.address+' · '+row.destination.recipientName}</Body>:null}
+   {row.state==='delivery_unverified'?<LegacyDeliveryConfirmation key={row.id+':'+row.revision} {...{client,session,scope}} id={row.id} revision={row.revision} onChanged={()=>load(before)}/>:null}
    {!row.destination&&['draft','quoted','accepted'].includes(row.state)?
     attachId===row.id?<Stack gap="sm">
      <ShoppingDestinationPicker {...{addresses,areas}} value={attachDestination} onChange={setAttachDestination} disabled={busy}/>

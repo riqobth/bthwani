@@ -161,3 +161,40 @@ Captain and Customer in Web, and native behavior where required.
    Finance-owned authorized terms and unique postings before settlement. Test
    duplicate posting, unknown outcome and return independently. Until terms
    are approved, show settlement as pending and do not create a posting.
+
+## Implemented evidence boundary
+
+Migrations 302–304 replace the old unverified assignment writer. Historical
+group and delivery values are archived. A new physical hub attestation can
+bind a unique confirmed purchase to a receipt while retaining the previous
+receipt in the private archive. Missing commercial evidence remains visible as
+`legacy_hub_unverified` in the paged Operator queue. Customer confirmation of
+an old delivery remains distinct from a verified group delivery.
+
+Finance reads immutable custody events by event ID, including each return
+after a subsequent offer or decline. Each result binds the accepted quote,
+confirmed purchase and hub receipt. Delivered events require customer proof;
+returned events carry `not_delivered`. Neither result posts money. The
+existing active Operator read policy applies to this read-only Finance view;
+write authority and commercial terms remain separate.
+
+The group design used the audited Fleetbase revision and paths above, existing
+BTHWANI ownership and the existing Store delivery proof pattern. Shopify and
+other alternatives do not replace the local custody owner. The fresh review
+identified the need to preserve returns across regrouping, rebind old receipts
+and reject missing monetary fields; regression checks cover each case.
+The host provided one fresh read-only reviewer for this finance increment.
+The full five-phase EGM protocol was not separately completed.
+
+Qualification uses the real PostgreSQL runtime role, concurrency fixtures,
+authenticated HTTP, local Postman and Chrome. The Chrome walkthrough covers
+Operator selection, Captain receipt and Customer confirmation with lost
+responses, plus a physical return. Local Postman covers 13 requests and 24
+assertions. Native checkpoint storage is exercised with simulated platform
+adapters; no authorized Android device was connected. Native device
+acceptance and Finance posting remain open.
+The full isolated PostgreSQL migration and concurrency qualification passed
+644 checks in approximately 503 seconds, including the shopping group and
+vehicle policy fixtures, lock interruption, replay and cleanup. The integrated
+shopping qualification passed 74 checks in approximately 34 seconds and removed
+its owned runtime resources.

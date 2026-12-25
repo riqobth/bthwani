@@ -17,6 +17,7 @@ from shopping_purchase_concurrency import verify as verify_shopping_purchase_con
 from shopping_destination_concurrency import verify as verify_shopping_destination_concurrency
 from shopping_hub_concurrency import verify as verify_shopping_hub_concurrency
 from shopping_vehicle_policy_concurrency import verify as verify_shopping_vehicle_policy_concurrency
+from shopping_group_concurrency import verify as verify_shopping_group_concurrency
 from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
@@ -2363,6 +2364,15 @@ try:
             "INSERT INTO finance.store_commissions(store_id,commission_bps) VALUES (99520,321);")
         previous_commissions=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY store_id) FROM finance.store_commissions x")
         previous_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
+        result=finish(start(migrations,301))
+        if result[0]: print("Pre-shopping custody migration diagnostic:",result[2][-2500:],flush=True)
+        check("v301 is ready for shopping custody migration",result[0]==0 and version()=="301")
+        sql("INSERT INTO identity.people(id) VALUES (19999801),(19999802); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+            "('19999801-0000-4000-8000-000000000001',19999801); "
+            "INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,local_group_id,assigned_captain_person_id,revision) VALUES "
+            "(19999801,'https://example.com/legacy-group',1,'grouped_assigned','old-group',19999802,7),"
+            "(19999801,'https://example.com/legacy-delivered',1,'delivered','old-delivery',19999802,9);")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
         result=finish(start(migrations))
@@ -2370,6 +2380,13 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        check("Shopping custody upgrade preserves historical evidence without asserting delivery",
+              sql("SELECT count(*) FROM fulfillment.shopping_legacy_custody l JOIN shopping.requests r ON r.id=l.request_id "
+                  "WHERE l.person_id=19999802 AND l.resolved_at IS NULL AND "
+                  "((l.old_state='grouped_assigned' AND l.old_revision=7 AND r.state='group_assignment_unverified' AND r.revision=8) "
+                  "OR (l.old_state='delivered' AND l.old_revision=9 AND r.state='delivery_unverified' AND r.revision=10))")=="2"
+              and sql("SELECT count(*) FROM fulfillment.shopping_group_items WHERE request_id IN "
+                      "(SELECT id FROM shopping.requests WHERE customer_person_id=19999801)")=="0")
         check("Financial policy upgrade preserves settings and historical terms without grants or invented receipts",
               sql("SELECT jsonb_agg(to_jsonb(x)-'revision' ORDER BY store_id) FROM finance.store_commissions x")==previous_commissions
               and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==previous_terms
@@ -2402,6 +2419,7 @@ try:
             ("shopping_destination_runtime.sql", "Shopping destinations preserve privacy, consent and historical recovery"),
             ("shopping_hub_receipt_runtime.sql", "Shopping hub receipts preserve purchase evidence, authorization and replay"),
             ("shopping_vehicle_policy.sql", "Shopping vehicle policy preserves activation, document authority and shared reservations"),
+            ("shopping_groups.sql", "Shopping groups preserve authorization, shared reservation and individual hub custody"),
         ):
             with (SOURCE.parent/"tests"/filename).open() as fixture:
                 result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
@@ -2458,6 +2476,7 @@ try:
         verify_shopping_destination_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_hub_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_vehicle_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_shopping_group_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

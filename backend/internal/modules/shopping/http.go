@@ -63,6 +63,7 @@ type Writer interface {
 // Handler serves Customer assisted global shopping read and write endpoints.
 type Handler struct {
 	reader          Reader
+	groups          *Store
 	writer          Writer
 	requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
@@ -84,8 +85,10 @@ func (h *Handler) WithOperator(require func(http.ResponseWriter, *http.Request) 
 
 func writeFailure(w http.ResponseWriter, err error) {
 	var pgErr *pgconn.PgError
-	if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && pgErr.Code == "PT409") {
+	if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && (pgErr.Code == "PT409" || pgErr.Code == "40001")) {
 		http.Error(w, "conflict", http.StatusConflict)
+	} else if errors.As(err, &pgErr) && pgErr.Code == "22023" {
+		http.Error(w, "invalid request", http.StatusBadRequest)
 	} else if errors.As(err, &pgErr) && pgErr.Code == "42501" {
 		http.Error(w, "forbidden", http.StatusForbidden)
 	} else {
@@ -238,7 +241,7 @@ func (h *Handler) HandleCancelRequest(w http.ResponseWriter, r *http.Request, re
 	nextRev, err := h.writer.CancelRequest(r.Context(), subject, requestID, req.Revision)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && pgErr.Code == "PT409") {
+		if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && (pgErr.Code == "PT409" || pgErr.Code == "40001")) {
 			http.Error(w, "conflict", http.StatusConflict)
 			return
 		}

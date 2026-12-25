@@ -14,16 +14,20 @@ import (
 type State string
 
 const (
-	StateDraft           State = "draft"
-	StateQuoted          State = "quoted"
-	StateAccepted        State = "accepted"
-	StatePurchasing      State = "purchasing"
-	StatePurchaseUnknown State = "purchase_unknown"
-	StatePurchased       State = "purchased"
-	StateReceivedHub     State = "received_hub"
-	StateGroupedAssigned State = "grouped_assigned"
-	StateDelivered       State = "delivered"
-	StateCancelled       State = "cancelled"
+	StateDraft                   State = "draft"
+	StateQuoted                  State = "quoted"
+	StateAccepted                State = "accepted"
+	StatePurchasing              State = "purchasing"
+	StatePurchaseUnknown         State = "purchase_unknown"
+	StatePurchased               State = "purchased"
+	StateReceivedHub             State = "received_hub"
+	StateGroupedAssigned         State = "grouped_assigned"
+	StateDelivered               State = "delivered"
+	StateDeliveryUnverified      State = "delivery_unverified"
+	StateGroupUnverified         State = "group_assignment_unverified"
+	StateLegacyDeliveryConfirmed State = "legacy_delivery_confirmed"
+	StateLegacyHubUnverified     State = "legacy_hub_unverified"
+	StateCancelled               State = "cancelled"
 )
 
 type PurchaseOutcome string

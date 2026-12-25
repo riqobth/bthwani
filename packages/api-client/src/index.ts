@@ -1,3 +1,7 @@
+import {shoppingGroupOperations} from './operations/shopping-groups';
+export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandidate,ShoppingGroup,ShoppingGroupItem,ShoppingGroupDelivery,ShoppingGroupDeliveryDetails,ShoppingLegacyGroup,
+ CreateShoppingGroupInput,ShoppingGroupActionInput,ShoppingGroupItemActionInput,ShoppingGroupCustodyInput,ShoppingGroupConfirmInput,
+ ShoppingLegacyResolveInput,ShoppingGroupMutation,ShoppingGroupConfirmation} from './operations/shopping-groups';
 import {shoppingOperations} from "./operations/shopping";
 export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
  ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,
@@ -130,6 +134,7 @@ export function productClient(
     ...parcelPolicyOperations(context),
     ...enterpriseServiceOperations(context),
     ...shoppingOperations(context),
+    ...shoppingGroupOperations(context),
     ...serviceCorrespondenceOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
@@ -186,3 +191,4 @@ export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundR
 export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
 
 export {canonicalGtin} from "./validation/gtin";
+export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './validation/shopping-finance';

@@ -19,7 +19,7 @@ export type ShoppingDestination=Schemas['ShoppingDestination'];
 export type AttachShoppingDestinationInput=Schemas['AttachShoppingDestinationInput'];
 export type ShoppingHubRequest=Schemas['ShoppingHubRequest'];
 export type ShoppingHubReceiptInput=Schemas['ShoppingHubReceiptInput'];
-const states=['draft','quoted','accepted','purchasing','purchase_unknown','purchased','received_hub','grouped_assigned','delivered','cancelled'];
+const states=['draft','quoted','accepted','purchasing','purchase_unknown','purchased','received_hub','grouped_assigned','delivered','group_assignment_unverified','delivery_unverified','legacy_delivery_confirmed','legacy_hub_unverified','cancelled'];
 const fail=():never=>{throw new ServiceError(503)};
 const bad=():never=>{throw new ServiceError(400)};
 const keys=(v:Record<string,unknown>,expected:string[])=>Object.keys(v).length===expected.length&&expected.every(k=>k in v);

@@ -1,0 +1,35 @@
+# command: sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/shopping.test.cjs
+FAIL shopping-finance-wire. Isolated seeded defect detected (exit 1).
+# Seeded defect: returned evidence accepts a payable state in isolated compiled JavaScript
+# Exit: 1
+✔ shopping quote readback validates amounts, ownership route and cursor (53.608223ms)
+✔ shopping writes reject mismatched receipts and preserve conflicts (3.468147ms)
+✔ purchase intent and reconciliation require matching scoped evidence (4.283958ms)
+✔ shopping destinations keep private details out of the operator projection (2.612537ms)
+✔ hub receipt validates scoped readback and replays the original revision (3.686082ms)
+✔ historical custody stays readable without inventing a quote (1.855179ms)
+✔ shopping groups reject private fields and inconsistent item membership (3.496314ms)
+✖ finance keeps delivered and returned evidence distinct (3.746517ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 206.63146
+
+✖ failing tests:
+
+test at packages/api-client/src/shopping.test.cjs:117:1
+✖ finance keeps delivered and returned evidence distinct (3.746517ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at async TestContext.<anonymous> (<repo>/packages/api-client/src/shopping.test.cjs:129:4)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'rejects',
+    diff: 'simple'
+  }

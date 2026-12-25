@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/captain/shopping/groups/{{groupId}}/accept"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCaptain}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {{acceptBody}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("response evidence", () => {pm.expect(pm.response.json().revision).to.eql(2);});
+    language: text/javascript
+order: 5000

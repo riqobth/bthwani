@@ -86,3 +86,48 @@ test('hub receipt validates scoped readback and replays the original revision',a
   assert.equal((await api.recordShoppingHubReceipt(session,7,{revision:6,conditionNote:'sealed'})).revision,7);
  }finally{global.fetch=original}
 });
+test('historical custody stays readable without inventing a quote',async()=>{
+ const api=client(),original=global.fetch;
+ try{
+  const historical=['group_assignment_unverified','delivery_unverified','legacy_delivery_confirmed','legacy_hub_unverified']
+   .map((state,index)=>({...row,id:4-index,state,quote:null,acceptedQuoteRevision:null}));
+  global.fetch=async()=>Response.json({items:historical});
+  assert.deepEqual(await api.customerShoppingRequests(session),historical);
+  global.fetch=async()=>Response.json({items:[{...historical[0],state:'delivered'}]});
+  await assert.rejects(api.customerShoppingRequests(session),failure(503));
+ }finally{global.fetch=original}
+});
+test('shopping groups reject private fields and inconsistent item membership',async()=>{
+ const api=client(),original=global.fetch;
+ const item={requestId:7,revision:2,requestRevision:6,state:'at_hub'};
+ const group={id:4,captainPersonId:3,vehicleId:8,selectionRevision:1,identityRevision:2,
+  state:'accepted',revision:2,items:[item]};
+ try{
+  global.fetch=async()=>Response.json({items:[group],next:null});
+  assert.deepEqual((await api.operatorShoppingGroups(session)).items,[group]);
+  for(const invalid of [{...group,address:'Private'},{...group,items:[{...item,proof:'1234ABCD'}]},
+   {...group,items:[item,item]},{...group,items:[]},{...group,vehicleId:0}]){
+   global.fetch=async()=>Response.json({items:[invalid],next:null});
+   await assert.rejects(api.operatorShoppingGroups(session),failure(503));
+  }
+  await assert.rejects(api.createShoppingGroup(session,{commandId:key,captainPersonId:3,vehicleId:8,
+   selectionRevision:1,identityRevision:2,requests:[{id:7,revision:6},{id:7,revision:6}]}),failure(400));
+ }finally{global.fetch=original}
+});
+test('finance keeps delivered and returned evidence distinct',async()=>{
+ const api=client(),original=global.fetch;
+ const delivered={evidenceId:10,requestId:7,groupId:4,itemRevision:5,outcome:'delivered',occurredAt:'2026-12-25T00:00:00Z',
+  quoteRevision:1,currency:'USD',productMinor:100,internationalShipMinor:20,dutiesFeesMinor:0,
+  localDeliveryMinor:5,purchaseAttemptId:3,hubReceiptId:2,settlementState:'policy_required'};
+ const returned={...delivered,evidenceId:9,requestId:6,outcome:'returned',settlementState:'not_delivered'};
+ try{
+  global.fetch=async()=>Response.json({items:[delivered,returned],next:null});
+  assert.deepEqual((await api.operatorShoppingFinanceEvidence(session)).items,[delivered,returned]);
+  for(const bad of [{...delivered,settlementState:'not_delivered'},{...returned,settlementState:'policy_required'},
+   {...delivered,productMinor:Number.MAX_SAFE_INTEGER},{...delivered,address:'private'}]){
+   global.fetch=async()=>Response.json({items:[bad],next:null});
+   await assert.rejects(api.operatorShoppingFinanceEvidence(session),failure(503));
+  }
+  await assert.rejects(api.operatorShoppingFinanceEvidence(session,0),failure(400));
+ }finally{global.fetch=original}
+});

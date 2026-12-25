@@ -18,6 +18,7 @@
     "packages/api-client/src/shopping.test.cjs",
     "packages/api-client/src/account-recovery.test.cjs",
     "packages/ui-expo/src/features/account-recovery/recovery-url.test.cjs",
+    "packages/ui-expo/src/features/shopping/group-command.checks.cjs",
     "packages/ui-expo/src/features/order-conversation/share-document.native.test.cjs",
     "packages/ui-expo/src/features/address-location/format.test.cjs",
     "packages/api-client/src/ride-rating.test.cjs",

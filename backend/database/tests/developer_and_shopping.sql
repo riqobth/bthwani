@@ -70,11 +70,11 @@ BEGIN
         RAISE EXCEPTION 'expected foreign customer to see 0 shopping requests, got %', cnt;
     END IF;
 
-    -- State check prevents grouped_assigned without captain/group.
+    -- Custody guard prevents an unverified group assignment.
     denied := false;
     BEGIN
         UPDATE shopping.requests SET state = 'grouped_assigned' WHERE id = req_id;
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN serialization_failure THEN
         denied := true;
     END;
     IF NOT denied THEN
@@ -141,7 +141,7 @@ BEGIN
     PERFORM shopping.record_purchase_outcome(op_sub, req_id, 4, 'c0000000-0000-4000-8000-000000000091', 'unknown', NULL, 'timeout');
     PERFORM shopping.record_purchase_outcome(op_sub, req_id, 5, 'c0000000-0000-4000-8000-000000000091', 'confirmed', 'SYNTH-PO-91', NULL);
     PERFORM shopping.record_hub_receipt(op_sub, req_id, 6, 'sealed box');
-    IF has_function_privilege('scope_runtime','shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
+    IF to_regprocedure('shopping.assign_local_group(uuid,bigint,bigint,text,bigint)') IS NOT NULL THEN
         RAISE EXCEPTION 'legacy grouped assignment must be unavailable';
     END IF;
 END;
