@@ -22,6 +22,8 @@ const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
+const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
@@ -92,6 +94,8 @@ export const sectionDescriptions: Record<string,string> = {
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
+  developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
+  "global-shopping":"إدارة طلبات التسوق العالمي المساعد بشكل منفصل عن نقل الطرود.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -338,6 +342,23 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "developer",
+            label: "إدارة المطورين",
+            children: (
+              <DeveloperAdminPanel
+                client={client}
+                session={session}
+                onUnauthorized={onUnauthorized}
+                onForbidden={onForbidden}
+              />
+            ),
+          },
+          {
+            key: "global-shopping",
+            label: "التسوق العالمي المساعد",
+            children: <GlobalShoppingPanel />,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

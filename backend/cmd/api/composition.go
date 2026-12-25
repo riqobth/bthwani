@@ -8,6 +8,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
 	"github.com/riqobth/bthwani/backend/internal/modules/content"
+	"github.com/riqobth/bthwani/backend/internal/modules/developer"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
@@ -21,6 +22,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/mobility"
 	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
 	"github.com/riqobth/bthwani/backend/internal/modules/promotions"
+	"github.com/riqobth/bthwani/backend/internal/modules/shopping"
 	"github.com/riqobth/bthwani/backend/internal/modules/support"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -35,6 +37,7 @@ type api struct {
 	*inventory.Inventory
 	*commerce.Commerce
 	*content.Content
+	*developer.Developer
 	*finance.Finance
 	*fulfillment.Fulfillment
 	*geography.Geography
@@ -43,6 +46,7 @@ type api struct {
 	*services.Services
 	*mobility.Mobility
 	*promotions.Promotions
+	*shopping.Shopping
 	*support.Support
 	*discovery.Discovery
 }
@@ -57,6 +61,7 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Inventory:   inventory.New(db, i.RequireLinkedSubject),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Content:     content.New(db, i.RequireOperator),
+		Developer:   developer.New(db, i.RequireOperator),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
@@ -65,5 +70,6 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Services:    services.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Mobility:    mobility.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Promotions:  promotions.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Shopping:    shopping.New(db, i.RequireLinkedSubject),
 	}
 }
