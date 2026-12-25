@@ -104,6 +104,21 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
                                  ("store-agreement-gap",))
 
+    def test_inspected_refund_consumers_run_all_receipt_variants(self):
+        variants = {"inspected-refund", "partial-inspected-refund",
+                    "multiline-inspected-refund", "coupon-inspected-refund"}
+        for path in ("apps/operator/src/features/finance/InspectedWalletRefundPanel.tsx",
+                     "apps/operator/src/features/finance/ReturnPaymentEvidencePanel.tsx",
+                     "apps/customer/src/features/orders/CustomerOrderReceipt.tsx",
+                     "apps/merchant/src/features/orders/OrdersPanel.tsx",
+                     "packages/ui-expo/src/features/orders/refund-line.ts",
+                     "packages/ui-expo/src/features/orders/InspectedRefundReadback.tsx",
+                     "tests/journeys/after-delivery/inspected-refund-browser.cjs"):
+            with self.subTest(path=path):
+                self.assertTrue(variants.issubset(select([path])))
+        for name in ("inspected-refund", "multiline-inspected-refund"):
+            self.assertTrue(ci_plan([name], 1, False)["journey_shards"][0]["postman"])
+
     def test_coupon_refund_selects_its_own_journey(self):
         for path in (
             "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
@@ -601,7 +616,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
-                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention", "customer-order-history-search"))
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "inspected-refund", "partial-inspected-refund", "multiline-inspected-refund", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention", "customer-order-history-search"))
 
     def test_shopping_attention_selects_its_browser_and_contract(self):
         for path in ("apps/operator/src/features/dashboard/ShoppingAttention.tsx",
