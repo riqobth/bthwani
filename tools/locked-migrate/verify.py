@@ -20,6 +20,7 @@ from shopping_hub_concurrency import verify as verify_shopping_hub_concurrency
 from shopping_vehicle_policy_concurrency import verify as verify_shopping_vehicle_policy_concurrency
 from shopping_group_concurrency import verify as verify_shopping_group_concurrency
 from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
+from fulfillment_actor_lock_order import verify as verify_fulfillment_actor_lock_order
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
@@ -2381,6 +2382,11 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/fulfillment_vehicle_claim.sql").open() as fixture:
+            claim=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                          "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if claim.returncode: print("Vehicle claim fixture:",claim.stderr[-2500:],flush=True)
+        check("Activated vehicle claim preserves offer, custody and receipt",claim.returncode==0)
         check("Shopping custody upgrade preserves historical evidence without asserting delivery",
               sql("SELECT count(*) FROM fulfillment.shopping_legacy_custody l JOIN shopping.requests r ON r.id=l.request_id "
                   "WHERE l.person_id=19999802 AND l.resolved_at IS NULL AND "
@@ -2472,6 +2478,7 @@ try:
         check("Coupon refund concurrency fixture committed in disposable database",coupon_setup.returncode==0)
         verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_fulfillment_actor_lock_order(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_procurement_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_replay_concurrency(sql,cash_writer,finish,wait,sleeping,check)

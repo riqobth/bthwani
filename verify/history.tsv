@@ -374,3 +374,10 @@ ts	id	event	commit	hash	note	result
 2026-12-25T13:46:35Z	measured-purchase-readback	run	a4a98244	7d8aa0f939df8e4c	exit 0, 0.2 s	holds
 2026-12-25T13:48:38Z	measured-purchase-readback	run	a4a98244	6f386ecd022edf78	exit 0, 2.3 s	holds
 2026-12-25T13:48:59Z	measured-purchase-readback	sync	a4a98244	6f386ecd022edf78	Read formatting and template literal changes; command identity and location checks are unchanged. Focused check passed and isolated stock identity removal was detected.	holds
+2026-12-25T16:16:28Z	fulfillment-actor-lock-order	add	8ec928ec	8a9b9cf2585df618	Fulfillment event writers and checkout replay preserve actor and payment evidence without deadlocking in either tested lock order.	unchecked
+2026-12-25T16:18:22Z	fulfillment-actor-lock-order	amend	8ec928ec	8a9b9cf2585df618	was {"property":"Fulfillment event writers and checkout replay preserve actor and payment evidence without deadlocking in either tested lock order.","covers":"backend/database/migrations/00306_fulfillment_actor_lock_order.sql","command":"PATH=/home/bthwani-dev/.local/share/bthwani/toolchain/go1.27.5/bin:$PATH python3 -B tools/locked-migrate/verify-fulfillment-actor-lock-order.py","level":"bounded"} evidence: Use the host Go toolchain on PATH so the same integration check runs across development hosts.	unchecked
+2026-12-25T16:18:29Z	fulfillment-actor-lock-order	run	8ec928ec	8a9b9cf2585df618	exit 0, 24.5 s	holds
+2026-12-25T16:22:26Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 3 of 4
+2026-12-25T16:24:01Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 3, survived 1, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 3 of 4
+2026-12-25T16:25:42Z	fulfillment-actor-lock-order	mutate	8ec928ec	8a9b9cf2585df618	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/fulfillment-actor-lock-order.txt	killed 4 of 4
+2026-12-25T16:25:47Z	fulfillment-actor-lock-order	run	8ec928ec	8a9b9cf2585df618	exit 0, 24.4 s	holds
