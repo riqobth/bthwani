@@ -13,9 +13,25 @@ type Shopping struct {
 	handler *Handler
 }
 
-func New(db *pgxpool.Pool, requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Shopping {
+func New(db *pgxpool.Pool, requireCustomer, requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Shopping {
 	store := NewStore(db)
-	return &Shopping{handler: NewHandler(store, requireCustomer).WithWriter(store)}
+	return &Shopping{handler: NewHandler(store, requireCustomer).WithWriter(store).WithOperator(requireOperator)}
+}
+
+func (s *Shopping) ListOperatorShoppingRequests(w http.ResponseWriter, r *http.Request, _ httpapi.ListOperatorShoppingRequestsParams) {
+	s.handler.listRequests(w, r, true)
+}
+
+func (s *Shopping) IssueOperatorShoppingQuote(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleQuote(w, r, id, true)
+}
+
+func (s *Shopping) AcceptCustomerShoppingQuote(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleQuote(w, r, id, false)
+}
+
+func (s *Shopping) GetCustomerShoppingRequestByKey(w http.ResponseWriter, r *http.Request, key uuid.UUID) {
+	s.handler.HandleCustomerRequestByKey(w, r, key)
 }
 
 func (s *Shopping) ListCustomerShoppingRequests(w http.ResponseWriter, r *http.Request, _ httpapi.ListCustomerShoppingRequestsParams) {

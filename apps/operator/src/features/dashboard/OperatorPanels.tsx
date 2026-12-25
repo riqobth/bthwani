@@ -358,7 +358,8 @@ export function OperatorPanels({
           {
             key: "global-shopping",
             label: "التسوق العالمي المساعد",
-            children: <GlobalShoppingPanel />,
+            children: <GlobalShoppingPanel client={client} session={session} active={activeKey==="global-shopping"}
+              onUnauthorized={onUnauthorized} onForbidden={onForbidden}/> ,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

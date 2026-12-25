@@ -1,0 +1,81 @@
+"""Verify assisted shopping creation and quote consent in an isolated runtime."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+
+ROOT=Path(__file__).resolve().parents[3]
+sys.path.insert(0,str(ROOT/"tests/journeys/_shared"))
+from harness import RuntimeHarness,redact_diagnostic  # noqa: E402
+
+
+def verify(h,operator,customer,other):
+    op,buyer,foreign=[str(uuid.UUID(a.subject)) for a in (operator,customer,other)]
+    h.sql("INSERT INTO identity.people(id) VALUES (19832801),(19832802),(19832803);"
+          "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
+          f"('{op}',19832801),('{buyer}',19832802),('{foreign}',19832803);"
+          "INSERT INTO operators.operators(id,person_id,state) VALUES(19832801,19832801,'active');"
+          "INSERT INTO shopping.grants(person_id,capability) VALUES(19832801,'sourcing_manage');")
+    def call(path,actor=None,method="GET",body=None):
+        return h.call(path,method,body,actor.headers if actor else {})
+    payload={"requestId":str(uuid.uuid4()),"productUrl":"https://example.com/item/fixture",
+             "optionsText":"blue","quantity":2}
+    unauth=call("/shopping/requests",method="POST",body=payload)[0]
+    h.check(f"Shopping creation requires authentication (HTTP {unauth})",unauth==401)
+    status,created=call("/shopping/requests",customer,"POST",payload)
+    h.check("Customer creates a shopping request",status==201 and created["state"]=="draft")
+    rid=created["id"]
+    h.check("Identical creation replays",call("/shopping/requests",customer,"POST",payload)==(201,created))
+    h.check("Changed creation conflicts",call("/shopping/requests",customer,"POST",{**payload,"quantity":3})[0]==409)
+    h.check("Foreign key lookup is private",call("/shopping/requests/by-key/"+payload["requestId"],other)[0]==404)
+    h.check("Owner key lookup recovers",call("/shopping/requests/by-key/"+payload["requestId"],customer)[1]["id"]==rid)
+    h.check("Unscoped customer cannot review operator queue",call("/operator/shopping/requests",customer)[0]==403)
+    status,queue=call("/operator/shopping/requests",operator)
+    h.check("Scoped operator sees request",status==200 and queue["items"][0]["id"]==rid)
+    quote={"revision":1,"currency":"USD","productMinor":5000,"internationalShipMinor":200,
+           "dutiesFeesMinor":0,"localDeliveryMinor":100,"expiresAt":"2090-01-01T00:00:00Z","estimatedDeliveryAt":"2090-01-05T00:00:00Z"}
+    status,issued=call(f"/operator/shopping/requests/{rid}/quote",operator,"POST",{"revision":1,"quote":quote})
+    h.check("Operator issues itemized quote",status==200 and issued["revision"]==2)
+    status,read=call("/shopping/requests/by-key/"+payload["requestId"],customer)
+    h.check("Customer reads exact quote",status==200 and read["quote"]["productMinor"]==5000 and read["quote"]["revision"]==1)
+    h.check("Foreign customer cannot accept",call(f"/shopping/requests/{rid}/accept-quote",other,"POST",
+            {"revision":2,"quoteRevision":1})[0]==409)
+    status,accepted=call(f"/shopping/requests/{rid}/accept-quote",customer,"POST",{"revision":2,"quoteRevision":1})
+    h.check("Customer accepts current quote",status==200 and accepted["state"]=="accepted" and accepted["revision"]==3)
+    h.check("Stale acceptance conflicts",call(f"/shopping/requests/{rid}/accept-quote",customer,"POST",
+            {"revision":2,"quoteRevision":1})[0]==409)
+    h.check("Creation replay returns current state",call("/shopping/requests",customer,"POST",payload)==(201,accepted))
+    if os.environ.get("BTHWANI_POSTMAN"):
+        sys.path.insert(0,str(ROOT/"tests/journeys/merchant-store-access/qualification"))
+        from postman_evidence import run_collection
+        key=str(uuid.uuid4())
+        body={**payload,"requestId":key}
+        status,seed=call("/shopping/requests",customer,"POST",body)
+        h.check("Postman shopping seed created",status==201 and seed["state"]=="draft")
+        quote_body={"revision":1,"quote":quote}
+        fixture={"baseUrl":h.url,"tokenCustomer":customer.token,"tokenOperator":operator.token,
+                 "tokenOther":other.token,"requestId":seed["id"],"key":key,
+                 "createBody":json.dumps(body),"changedBody":json.dumps({**body,"quantity":3}),
+                 "quoteBody":json.dumps(quote_body),"acceptBody":json.dumps({"revision":2,"quoteRevision":1})}
+        run_collection(Path(os.environ["BTHWANI_POSTMAN"]).resolve(),
+                       ROOT/"tests/journeys/contract/assisted-shopping",
+                       ROOT/"backend/contracts/http/openapi.json",fixture,h.check)
+        h.check("Postman shopping replay retained one accepted request",h.sql(
+            f"SELECT count(*) FROM shopping.requests WHERE creation_key='{key}' AND state='accepted'")=="1")
+    if os.environ.get("BTHWANI_BROWSER")=="1":
+        h.stage="assisted shopping browser"
+        result=subprocess.run([os.environ.get("BTHWANI_NODE","node"),str(ROOT/"tests/journeys/assisted-shopping/browser.cjs")],
+          input=json.dumps([h.url,[operator.email,operator.password],[customer.email,customer.password]]),
+          text=True,capture_output=True,timeout=240,env={**os.environ,"BTHWANI_WORKTREE":str(h.worktree)})
+        if result.returncode:raise RuntimeError(redact_diagnostic(result.stderr[-5000:]))
+        receipt=json.loads([x for x in result.stdout.splitlines() if x.startswith("{")][-1])
+        h.check("Browser journey persisted one request and accepted the quote",h.sql(
+            f"SELECT count(*) FROM shopping.requests WHERE id={int(receipt['id'])} AND state='accepted'")=="1")
+    print(f"PASS assisted shopping qualification ({h.checks} checks)",flush=True)
+
+
+if __name__=="__main__":
+    with RuntimeHarness(Path(os.environ.get("BTHWANI_WORKTREE",ROOT)).resolve(),tmpfs=True) as harness:
+        verify(harness,*(harness.register_identity(i) for i in range(1,4)))

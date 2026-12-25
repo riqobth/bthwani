@@ -19,6 +19,10 @@ DECLARE
  request_id bigint;
  replay_id bigint;
 BEGIN
+ IF has_function_privilege(current_user,'shopping.record_purchase_outcome(uuid,bigint,bigint,uuid,text,text,text)','EXECUTE')
+   OR has_function_privilege(current_user,'shopping.assign_local_group(uuid,bigint,bigint,text,bigint)','EXECUTE') THEN
+  RAISE EXCEPTION 'legacy purchase or assignment bypass is available';
+ END IF;
  PERFORM * FROM developer.list_credentials(op,NULL);
  BEGIN
   PERFORM * FROM developer.list_credentials(other_customer,NULL);
@@ -39,6 +43,10 @@ BEGIN
  SELECT id INTO request_id FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1);
  SELECT id INTO replay_id FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1);
  IF request_id <> replay_id THEN RAISE EXCEPTION 'request replay duplicated'; END IF;
+ IF NOT EXISTS (SELECT FROM shopping.customer_request_by_key(customer,creation_key) WHERE id=request_id)
+   OR EXISTS (SELECT FROM shopping.customer_request_by_key(other_customer,creation_key)) THEN
+  RAISE EXCEPTION 'request key readback crossed customer boundary';
+ END IF;
  BEGIN
   PERFORM * FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','red',1);
   RAISE EXCEPTION 'changed request replay succeeded';
@@ -54,17 +62,38 @@ BEGIN
   RAISE EXCEPTION 'legacy creation bypass succeeded';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- IF (SELECT count(*) FROM shopping.list_customer_requests(other_customer,NULL)) <> 0 THEN
+ IF (SELECT count(*) FROM shopping.list_customer_requests_with_quotes(other_customer,NULL)) <> 0 THEN
   RAISE EXCEPTION 'foreign customer read succeeded';
  END IF;
- PERFORM shopping.issue_quote(op,request_id,1,1,'USD',5000,0,0,0,clock_timestamp()+interval '1 hour');
+ BEGIN
+  PERFORM * FROM shopping.list_operator_requests(other_customer,NULL);
+  RAISE EXCEPTION 'ungranted operator read succeeded';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ IF NOT EXISTS (SELECT FROM shopping.list_operator_requests(op,NULL) WHERE id=request_id AND state='draft') THEN
+  RAISE EXCEPTION 'authorized operator cannot review draft';
+ END IF;
+ PERFORM shopping.issue_quote_with_estimate(op,request_id,1,1,'USD',5000,0,0,0,
+   clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
+ IF NOT EXISTS (SELECT FROM shopping.list_customer_requests_with_quotes(customer,NULL)
+     WHERE id=request_id AND quote->>'revision'='1' AND quote->>'productMinor'='5000'
+       AND quote->>'estimatedDeliveryAt' IS NOT NULL) THEN
+  RAISE EXCEPTION 'customer quote projection missing';
+ END IF;
  IF NOT EXISTS (SELECT FROM shopping.create_request_once(customer,creation_key,'https://example.com/item','blue',1)
                 WHERE id=request_id AND state='quoted' AND revision=2) THEN
   RAISE EXCEPTION 'replay did not return current state';
  END IF;
  SELECT id INTO replay_id FROM shopping.create_request_once(other_customer,creation_key,'https://example.com/item','blue',1);
  IF replay_id=request_id THEN RAISE EXCEPTION 'creation key escaped customer scope'; END IF;
- PERFORM shopping.issue_quote(op,request_id,2,2,'USD',7000,0,0,0,clock_timestamp()+interval '1 hour');
+ BEGIN
+  PERFORM shopping.issue_quote_with_estimate(op,request_id,2,3,'USD',7000,0,0,0,
+    clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
+  RAISE EXCEPTION 'skipped quote revision succeeded';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+ END;
+ PERFORM shopping.issue_quote_with_estimate(op,request_id,2,2,'USD',7000,0,0,0,
+   clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  BEGIN
   PERFORM shopping.accept_quote(customer,request_id,3,1);
   RAISE EXCEPTION 'replaced quote accepted';

@@ -1,0 +1,36 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {productClient,ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const session={mode:'native',token:'synthetic-session'};
+const key='b0000000-0000-4000-8000-000000000001';
+const quote={revision:1,currency:'USD',productMinor:5000,internationalShipMinor:200,dutiesFeesMinor:0,
+ localDeliveryMinor:100,expiresAt:'2090-01-01T00:00:00Z',estimatedDeliveryAt:'2090-01-05T00:00:00Z'};
+const row={id:7,productUrl:'https://example.com/item',optionsText:'blue',quantity:2,state:'quoted',
+ quote,acceptedQuoteRevision:null,revision:2,createdAt:'2026-12-25T00:00:00Z',updatedAt:'2026-12-25T00:00:00Z'};
+const failure=status=>e=>e instanceof ServiceError&&e.status===status;
+function client(){return productClient('http://127.0.0.1:1','http://127.0.0.1:1','native')}
+test('shopping quote readback validates amounts, ownership route and cursor',async()=>{
+ const api=client(),original=global.fetch,calls=[];
+ try{
+  global.fetch=async req=>{calls.push(req);return Response.json({items:[row]})};
+  assert.deepEqual(await api.customerShoppingRequests(session,8),[row]);
+  assert.equal(new URL(calls[0].url).searchParams.get('before'),'8');
+  global.fetch=async()=>Response.json({items:[{...row,quote:{...quote,productMinor:Number.MAX_SAFE_INTEGER}}]});
+  await assert.rejects(api.customerShoppingRequests(session),failure(503));
+  global.fetch=async()=>Response.json({...row,quote:null});
+  await assert.rejects(api.customerShoppingRequestByKey(session,key),failure(503));
+  await assert.rejects(api.customerShoppingRequestByKey(session,'bad'),failure(400));
+ }finally{global.fetch=original}
+});
+test('shopping writes reject mismatched receipts and preserve conflicts',async()=>{
+ const api=client(),original=global.fetch;
+ try{
+  global.fetch=async()=>Response.json({id:7,state:'accepted',revision:3});
+  assert.deepEqual(await api.acceptShoppingQuote(session,7,{revision:2,quoteRevision:1}),{id:7,state:'accepted',revision:3});
+  global.fetch=async()=>Response.json({id:8,state:'accepted',revision:3});
+  await assert.rejects(api.acceptShoppingQuote(session,7,{revision:2,quoteRevision:1}),failure(503));
+  global.fetch=async()=>Response.json({}, {status:409});
+  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2}),failure(409));
+ }finally{global.fetch=original}
+});

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type stubWriter struct {
@@ -24,6 +25,12 @@ func (s stubWriter) CreateRequest(context.Context, uuid.UUID, uuid.UUID, string,
 func (s stubWriter) CancelRequest(context.Context, uuid.UUID, int64, int64) (int64, error) {
 	return s.nextRev, s.err
 }
+func (s stubWriter) IssueQuote(context.Context, uuid.UUID, int64, int64, Quote) (int64, error) {
+	return s.nextRev, s.err
+}
+func (s stubWriter) AcceptQuote(context.Context, uuid.UUID, int64, int64, int64) (int64, error) {
+	return s.nextRev, s.err
+}
 
 type stubReader struct {
 	rows []CustomerRequestRecord
@@ -32,6 +39,15 @@ type stubReader struct {
 
 func (s stubReader) ListCustomerRequests(context.Context, uuid.UUID, *int64) ([]CustomerRequestRecord, error) {
 	return s.rows, s.err
+}
+func (s stubReader) ListOperatorRequests(context.Context, uuid.UUID, *int64) ([]CustomerRequestRecord, error) {
+	return s.rows, s.err
+}
+func (s stubReader) CustomerRequestByKey(context.Context, uuid.UUID, uuid.UUID) (CustomerRequestRecord, error) {
+	if len(s.rows) == 0 {
+		return CustomerRequestRecord{}, pgx.ErrNoRows
+	}
+	return s.rows[0], s.err
 }
 
 func TestHandleListCustomerRequests(t *testing.T) {
@@ -123,5 +139,32 @@ func TestCustomerRequestJSONUsesContractFieldNames(t *testing.T) {
 		if _, ok := body.Items[0][key]; !ok {
 			t.Errorf("missing %s in %s", key, rec.Body.String())
 		}
+	}
+}
+
+func TestShoppingQuoteHandlers(t *testing.T) {
+	allow := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return uuid.New(), true }
+	h := NewHandler(stubReader{}, allow).WithOperator(allow).WithWriter(stubWriter{nextRev: 2})
+	quote := `{"revision":1,"quote":{"revision":1,"currency":"USD","productMinor":5000,"internationalShipMinor":200,"dutiesFeesMinor":0,"localDeliveryMinor":100,"expiresAt":"2030-01-01T00:00:00Z","estimatedDeliveryAt":"2030-01-05T00:00:00Z"}}`
+	rec := httptest.NewRecorder()
+	h.HandleQuote(rec, httptest.NewRequest(http.MethodPost, "/operator/shopping/requests/7/quote", strings.NewReader(quote)), 7, true)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"state":"quoted"`) {
+		t.Fatalf("unexpected quote response %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.HandleQuote(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests/7/accept-quote", strings.NewReader(`{"revision":2,"quoteRevision":1}`)), 7, false)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"state":"accepted"`) {
+		t.Fatalf("unexpected acceptance response %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.HandleQuote(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"revision":2,"quoteRevision":0}`)), 7, false)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected invalid quote revision, got %d", rec.Code)
+	}
+	h = NewHandler(stubReader{}, allow).WithOperator(allow).WithWriter(stubWriter{err: ErrConflict})
+	rec = httptest.NewRecorder()
+	h.HandleQuote(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"revision":2,"quoteRevision":1}`)), 7, false)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected stale acceptance conflict, got %d", rec.Code)
 	}
 }

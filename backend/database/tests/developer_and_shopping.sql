@@ -126,7 +126,8 @@ BEGIN
         (9101, 'group_assign', 9101);
 
     req_id := shopping.create_request(cust_sub, 'https://store.example/item/3', 'size:L', 1);
-    PERFORM shopping.issue_quote(op_sub, req_id, 1, 1, 'USD', 5000, 1200, 400, 300, now() + interval '1 day');
+    PERFORM shopping.issue_quote_with_estimate(op_sub, req_id, 1, 1, 'USD', 5000, 1200, 400, 300,
+        now() + interval '1 day', now() + interval '7 days');
     PERFORM shopping.accept_quote(cust_sub, req_id, 2, 1);
     PERFORM shopping.record_purchase_outcome(op_sub, req_id, 3, gen_random_uuid(), 'unknown', NULL, 'timeout');
 

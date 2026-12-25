@@ -1,0 +1,90 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
+
+async function verify(){
+ const [origin,operator,customer]=JSON.parse(readFileSync(0,'utf8'));
+ const browser=await launchBrowser();
+ let stage='login';
+ const pages=[];
+ const button=(p,name)=>p.getByRole('button',{name,exact:true});
+ async function snapshot(p,name){
+  const dir=process.env.BTHWANI_SHOPPING_SCREENSHOT_DIR;
+  if(dir)await p.screenshot({path:path.join(dir,name+'.png'),fullPage:true});
+ }
+ async function login(role,credentials){
+  const p=await browser.newPage({viewport:role==='customer'?{width:390,height:844}:{width:1280,height:850}});
+  pages.push(p);
+  p.setDefaultTimeout(20000);
+  await serveFixtureRole(p,origin,role);
+  await p.goto(origin+(role==='customer'?'/?account=1':'/'));
+  await p.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
+  await p.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
+  await button(p,'دخول').click();
+  if(role==='customer')await button(p,'تسجيل الخروج').waitFor();
+  else await p.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true}).waitFor();
+  return p;
+ }
+ try{
+  const c=await login('customer',customer);
+  stage='customer creation and lost response';
+  await button(c,'التسوق العالمي المساعد').click();
+  await button(c,'طلب تسوق جديد').click();
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/item/browser');
+  await c.getByLabel('الخيارات',{exact:true}).fill('blue');
+  await c.getByLabel('الكمية',{exact:true}).fill('2');
+  let created;
+  const createPath=u=>u.pathname==='/shopping/requests';
+  await c.route(createPath,async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   const response=await route.fetch();assert.equal(response.status(),201);
+   created=await response.json();await route.abort('failed');
+  });
+  await button(c,'إرسال الطلب').click();
+  await c.getByText('لم تتأكد نتيجة الإرسال. تحقّق من الطلب المحفوظ قبل إعادة المحاولة.',{exact:true}).waitFor();
+  assert.ok(created);
+  await c.unroute(createPath);
+  stage='recover after reload';
+  await c.reload();
+  await c.getByText('تم العثور على الطلب المحفوظ رقم '+created.id+'.',{exact:true}).waitFor();
+  const op=await login('operator',operator);
+  stage='operator quote';
+  await openOperatorSection(op,'التسوق العالمي المساعد');
+  const card=op.locator('.ant-card').filter({has:op.getByText('طلب #'+created.id,{exact:true})}).first();
+  await card.getByRole('button',{name:'مراجعة وإصدار عرض',exact:true}).click();
+  await op.getByLabel('العملة',{exact:true}).fill('USD');
+  await op.getByLabel('تكلفة المنتج',{exact:true}).fill('50.00');
+  await op.getByLabel('الشحن الدولي',{exact:true}).fill('2.00');
+  await op.getByLabel('الرسوم والضرائب',{exact:true}).fill('0');
+  await op.getByLabel('التوصيل المحلي',{exact:true}).fill('1.00');
+  await op.getByLabel('انتهاء العرض بتوقيت اليمن',{exact:true}).fill('2090-01-01T12:00');
+  await op.getByLabel('التسليم المتوقع بتوقيت اليمن',{exact:true}).fill('2090-01-05T12:00');
+  await op.getByRole('checkbox',{name:'راجعت توفر المنتج والخيارات والتكاليف'}).check();
+  await snapshot(op,'operator-quote');
+  await op.route(u=>u.pathname==='/operator/shopping/requests/'+created.id+'/quote',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await button(op,'إصدار العرض').click();
+  await op.getByText('تم التحقق من إصدار العرض.',{exact:true}).waitFor();
+  stage='customer accepts reviewed quote';
+  await c.reload();
+  await c.getByText('طلب رقم '+created.id+' · عرض بانتظار موافقتك',{exact:true}).waitFor();
+  await snapshot(c,'customer-quote');
+  const requestCard=c.getByText('طلب رقم '+created.id+' · عرض بانتظار موافقتك',{exact:true}).locator('..');
+  await c.route(u=>u.pathname==='/shopping/requests/'+created.id+'/accept-quote',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await requestCard.getByRole('button',{name:'قبول العرض المعروض',exact:true}).click();
+  await c.getByText('طلب رقم '+created.id+' · تم قبول العرض',{exact:true}).waitFor();
+  await c.getByText('تم التحقق من قبول العرض.',{exact:true}).waitFor();
+  console.log(JSON.stringify({id:created.id}));
+ }catch(error){
+  const views=await Promise.all(pages.map(p=>p.locator('body').innerText().catch(()=>'')));
+  throw new Error(stage+': '+error.message+'\n'+views.map(v=>v.slice(0,2200)).join('\n---\n'));
+ }
+ finally{await browser.close()}
+}
+verify().catch(error=>{console.error(error);process.exitCode=1});

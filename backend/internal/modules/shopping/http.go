@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -17,12 +19,39 @@ var ErrConflict = errors.New("shopping: revision conflict or invalid state")
 // Reader abstracts authorized Customer shopping reads for HTTP handlers.
 type Reader interface {
 	ListCustomerRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error)
+	ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error)
+	CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID) (CustomerRequestRecord, error)
+}
+
+func (h *Handler) HandleCustomerRequestByKey(w http.ResponseWriter, r *http.Request, key uuid.UUID) {
+	subject, ok := h.requireCustomer(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if key == uuid.Nil {
+		http.Error(w, "invalid key", http.StatusBadRequest)
+		return
+	}
+	result, err := h.reader.CustomerRequestByKey(r.Context(), subject, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
 }
 
 // Writer abstracts authorized Customer shopping writes for HTTP handlers.
 type Writer interface {
 	CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64) (RequestResult, error)
 	CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error)
+	IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error)
+	AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error)
 }
 
 // Handler serves Customer assisted global shopping read and write endpoints.
@@ -30,6 +59,7 @@ type Handler struct {
 	reader          Reader
 	writer          Writer
 	requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 }
 
 func NewHandler(reader Reader, requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Handler {
@@ -41,8 +71,36 @@ func (h *Handler) WithWriter(writer Writer) *Handler {
 	return h
 }
 
+func (h *Handler) WithOperator(require func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Handler {
+	h.requireOperator = require
+	return h
+}
+
+func writeFailure(w http.ResponseWriter, err error) {
+	var pgErr *pgconn.PgError
+	if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && pgErr.Code == "PT409") {
+		http.Error(w, "conflict", http.StatusConflict)
+	} else if errors.As(err, &pgErr) && pgErr.Code == "42501" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+	} else {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}
+}
+
 func (h *Handler) HandleListCustomerRequests(w http.ResponseWriter, r *http.Request) {
-	subject, ok := h.requireCustomer(w, r)
+	h.listRequests(w, r, false)
+}
+
+func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request, operator bool) {
+	require := h.requireCustomer
+	if operator {
+		require = h.requireOperator
+	}
+	if require == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	subject, ok := require(w, r)
 	if !ok {
 		return
 	}
@@ -56,9 +114,15 @@ func (h *Handler) HandleListCustomerRequests(w http.ResponseWriter, r *http.Requ
 		}
 		before = &v
 	}
-	rows, err := h.reader.ListCustomerRequests(r.Context(), subject, before)
+	var rows []CustomerRequestRecord
+	var err error
+	if operator {
+		rows, err = h.reader.ListOperatorRequests(r.Context(), subject, before)
+	} else {
+		rows, err = h.reader.ListCustomerRequests(r.Context(), subject, before)
+	}
 	if err != nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		writeFailure(w, err)
 		return
 	}
 	if rows == nil {
@@ -67,6 +131,60 @@ func (h *Handler) HandleListCustomerRequests(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{"items": rows})
+}
+
+func (h *Handler) HandleQuote(w http.ResponseWriter, r *http.Request, id int64, operator bool) {
+	require := h.requireCustomer
+	if operator {
+		require = h.requireOperator
+	}
+	if require == nil || h.writer == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	subject, ok := require(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if id < 1 || id > 9007199254740991 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	var input struct {
+		Revision      int64 `json:"revision"`
+		QuoteRevision int64 `json:"quoteRevision"`
+		Quote         Quote `json:"quote"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input); err != nil ||
+		input.Revision < 1 || input.Revision > 9007199254740991 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	var revision int64
+	var err error
+	state := StateAccepted
+	if operator {
+		if _, err := input.Quote.TotalMinor(); err != nil || input.Quote.EstimatedDeliveryAt == nil || input.Quote.Revision > 9007199254740991 ||
+			input.Quote.ExpiresAt.Before(time.Unix(1, 0)) {
+			http.Error(w, "invalid quote", http.StatusBadRequest)
+			return
+		}
+		revision, err = h.writer.IssueQuote(r.Context(), subject, id, input.Revision, input.Quote)
+		state = StateQuoted
+	} else {
+		if input.QuoteRevision < 1 || input.QuoteRevision > 9007199254740991 {
+			http.Error(w, "invalid quote revision", http.StatusBadRequest)
+			return
+		}
+		revision, err = h.writer.AcceptQuote(r.Context(), subject, id, input.Revision, input.QuoteRevision)
+	}
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(RequestResult{ID: id, State: state, Revision: revision})
 }
 
 func (h *Handler) HandleCreateRequest(w http.ResponseWriter, r *http.Request) {

@@ -12,18 +12,17 @@ boundaries rather than duplicated.
 
 ## Current status
 
-Specification, plan and task decomposition created. Implementation tasks T002–T007
-remain pending. No real external purchases, FX providers or commercial terms are
-authorized in this scope.
+Request creation and itemized quote review are integrated. Purchase execution,
+grouped delivery and financial settlement remain open. No real external purchases,
+FX providers or commercial terms are authorized in this scope.
 
 ## Current verification
 
 Migration 294 serializes quote issue and acceptance on the request and accepts
 only the latest unexpired quote. Runtime-role tests cover foreign access,
 replaced quotes and stale cancellation. Customer response contract tests cover
-the list projection. Purchase intent reconciliation, idempotent creation,
-fulfillment-owned grouped custody, financial settlement and integrated role
-journeys remain open. No external purchases are activated.
+the list projection. Purchase intent reconciliation, fulfillment-owned grouped
+custody and financial settlement remain open. No external purchases are activated.
 
 ### Request creation recovery
 
@@ -34,5 +33,19 @@ runtime write is revoked and historical requests remain unchanged.
 
 The isolated PostgreSQL runtime-role fixture and concurrent-session checks
 passed for identical and conflicting retries. Go handler tests cover missing
-keys and conflicts. The Customer checkpoint and the complete quote,
-purchasing, distribution and settlement journeys remain pending.
+keys and conflicts.
+
+### Quote review and consent
+
+Migration 297 exposes a scoped quote projection, requires a delivery estimate,
+serializes quote revisions and accepts only the current unexpired quote. It
+removes runtime access to the legacy purchase and assignment shortcuts. Quotes
+created before this migration without an estimate require a replacement before
+acceptance. Customer and Operator Web recover lost responses by reading the
+durable request. The Operator must attest to reviewing availability and costs.
+
+The isolated authenticated HTTP, Postman and Chrome qualification passed with
+synthetic data. The final run took 25.52 seconds, with 23 journey checks and 10 saved
+Postman cases containing 31 assertions. Chrome exercised lost responses on
+creation, quote issue and acceptance. Native device acceptance and the purchase,
+hub, grouped custody and settlement journeys remain pending.

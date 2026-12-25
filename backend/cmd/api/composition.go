@@ -70,6 +70,6 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Services:    services.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Mobility:    mobility.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Promotions:  promotions.New(db, i.RequireLinkedSubject, i.RequireOperator),
-		Shopping:    shopping.New(db, i.RequireLinkedSubject),
+		Shopping:    shopping.New(db, i.RequireLinkedSubject, i.RequireOperator),
 	}
 }

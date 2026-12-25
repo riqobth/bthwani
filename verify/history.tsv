@@ -314,3 +314,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T02:10:16Z	merchant-dispatch-recovery	amend	d184c6fa	8448f70480692966	was {"property":"A dispatch can be confirmed by replay only for the next offered revision and the owning server must verify the original intent","covers":"apps/merchant/src/features/orders/dispatch-recovery.ts","command":"pnpm run check:live","level":"bounded"} evidence: Use the focused native Node test for the dispatch decision	unchecked
 2026-12-25T02:10:16Z	merchant-dispatch-recovery	run	d184c6fa	8448f70480692966	exit 0, 0.2 s	holds
 2026-12-25T02:10:18Z	merchant-dispatch-recovery	mutate	d184c6fa	8448f70480692966	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/merchant-dispatch-recovery.txt	killed 1 of 1
+2026-12-25T03:05:26Z	shopping-quote-readback	add	57039819	d72356b5f3e6fce7	Shopping readback rejects unsafe quote totals and writes reject mismatched receipts	unchecked
+2026-12-25T03:05:29Z	shopping-json-contract	run	57039819	748c738b869c77f3	exit 0, 0.4 s	holds
+2026-12-25T03:05:30Z	shopping-json-contract	sync	57039819	748c738b869c77f3	Reviewed scoped shopping projection and its JSON contract test after adding itemized quotes.	holds
+2026-12-25T03:05:30Z	shopping-quote-readback	run	57039819	d72356b5f3e6fce7	exit 0, 1.3 s	holds
+2026-12-25T03:05:48Z	shopping-quote-readback	mutate	57039819	d72356b5f3e6fce7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-quote-readback.txt	killed 1 of 1
