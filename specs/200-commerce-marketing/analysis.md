@@ -32,3 +32,18 @@ Reused the deterministic guidance direction in the intelligence reference
 covered expired schedules, cross-Store reads, stale results and double
 counting. No independent Goldfish or hosted CodeRabbit review was performed.
 Use the existing OpenAPI, real PostgreSQL and browser tests for these reads.
+
+Verification of campaign evidence at 4c3e3a7b: check:live passed 8
+affected checks and check:fast passed 11. The isolated PostgreSQL migration
+qualification passed 668 checks, including coupon refund and concurrency
+fixtures. The campaign eligibility SQL fixture and the full coupon refund
+fixture also passed against the current synthetic schema. Go promotion and
+HTTP transport tests passed.
+
+Synthetic Chrome passed marketing/live-browser.cjs and share-browser.cjs.
+The report and stock failure cases in the browser used intercepted responses.
+The SQL fixture separately verified actual settled and refunded amounts.
+Native sharing, physical QR scanning and production origin configuration
+remain unverified. Platform funding remains disabled pending an owner
+decision on budget and financial policy. No link attribution or incremental
+sales measurement is claimed.
