@@ -45,7 +45,7 @@ JOURNEYS = (
     ("settlement", r"apps/operator/src/features/finance/LedgerOverviewPanel\.tsx|backend/internal/modules/finance/(?:settlement|recorded_cash_settlement)\.go|backend/database/migrations/00128_"),
     ("wallet-recovery", r"apps/operator/src/features/finance/Wallet(?:Credit|ChangeReview)Panel\.tsx|apps/customer/src/features/account/Wallet(?:ReceiptLookup|ChangePanel)\.tsx|packages/ui-expo/src/features/wallet-change/|apps/merchant/src/features/dashboard/(?:MerchantAccountModals|MerchantHeader|MerchantWorkspace)\.tsx|apps/captain/src/features/(?:account/|delivery/CaptainScreen\.tsx)|backend/internal/modules/finance/(?:wallet_credit|synthetic_topups|wallet_ownership|merchant_wallet_ownership|captain_wallet_ownership)\.go|backend/cmd/synthetic-payment-provider/|backend/database/(?:migrations/002(?:09|10|11|12)_|tests/synthetic_(?:(?:merchant|captain)_)?wallet_(?:confirmation|ownership_change)\.sql)|tests/journeys/(?:support/(?:wallet-(?:receipt|ownership)|(?:merchant|captain)-wallet-ownership)-browser\.cjs|contract/(?:wallet-(?:confirmation|ownership)|(?:merchant|captain)-wallet-ownership)/)"),
     ("merchant-agreement", r"apps/merchant/src/features/agreements/|tests/journeys/merchant-agreements/"),
-    ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|tests/journeys/support/(password|session-list)"),
+    ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|backend/internal/modules/identity/(revoke_other_sessions|scoped_sessions)\.go|tests/journeys/support/(password|session-list)"),
     ("account-recovery", r"apps/operator/src/features/auth/|apps/(?:customer|merchant|captain)/src/app/_layout\.tsx|apps/merchant/src/features/auth/|packages/ui-expo/src/features/account-recovery/|packages/api-client/src/operations/account-recovery\.ts|infra/dev/(?:identity/|gateway/|compose\.yaml|live\.py)|backend/cmd/api/main\.go|tests/journeys/support/recovery-browser\.cjs"),
     ("enterprise-services", r"apps/customer/src/app/enterprise-services\.tsx$|apps/customer/src/features/(?:home/CustomerHome\.tsx$|service-requests/(?:CustomerEnterprise|Enterprise|enterprise-|ServiceCorrespondence|service-correspondence))|apps/operator/src/features/(?:services/|policies/PoliciesPanel\.tsx$|dashboard/OperatorPanels\.tsx$)|backend/internal/modules/logistics/services/|backend/cmd/api/(?:composition|browser_write(?:_test)?)\.go$|backend/database/(?:migrations/002(?:73|75|76)_|tests/(?:enterprise_service_requests|service_execution|service_correspondence)\.sql$)|packages/api-client/src/operations/(?:enterprise-services|service-correspondence)\.ts$|tests/journeys/(?:enterprise-services/|contract/enterprise-services/|operator/enterprise-service-browser\.cjs$)"),
     ("parcel-policy", r"apps/(?:customer/src/features/logistics/ParcelsPanel\.tsx$|captain/src/features/logistics/CaptainParcelsPanel\.tsx$|operator/src/features/(?:logistics/(?:ParcelPolicyPanel\.tsx$|parcel-policy-state(?:\.ts|\.test\.cjs)$|LogisticsPanel\.tsx$)|policies/PoliciesPanel\.tsx$))|backend/internal/modules/logistics/parcelpolicy/|backend/cmd/api/(?:composition|browser_write(?:_test)?)\.go$|backend/database/(?:migrations/00274_|tests/parcel_policy\.sql$)|packages/api-client/src/operations/parcel-policy\.ts$|tests/journeys/(?:parcel-policy/|mobility/parcel-policy-browser\.cjs$)"),
@@ -64,9 +64,12 @@ SHARED = re.compile(
 )
 # Narrow leaf files inside shared directories that belong solely to specific journeys.
 SCOPED_LEAF_OWNERS = re.compile(
-    r"^(?:apps/customer/src/features/stores/(?:MeasuredOffers|RecoveryPickup|NextOpening)\.tsx"
-    r"|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx)$"
+    r"^(?:apps/customer/src/features/stores/(?:MeasuredOffers|RecoveryPickup|NextOpening|StoreRating|StoreReviews)\.tsx"
+    r"|apps/customer/src/features/stores/measured-pickup\.ts"
+    r"|apps/merchant/src/features/agreements/StoreAgreementReadiness\.tsx"
+    r"|backend/internal/modules/identity/(?:store_staff|revoke_other_sessions|scoped_sessions)\.go)$"
 )
+UNIT_TEST_FILE = re.compile(r"(?:_test\.go|\.test\.cjs)$")
 
 
 OPENAPI_DOMAIN_MAP = (
@@ -149,7 +152,7 @@ def select(paths, openapi_diff=None):
         return tuple(name for name, _ in JOURNEYS)
     non_openapi = [p for p in paths if p and p != "backend/contracts/http/openapi.json"]
     has_openapi = "backend/contracts/http/openapi.json" in paths
-    if any(SHARED.search(path) and not SCOPED_LEAF_OWNERS.match(path) for path in non_openapi):
+    if any(SHARED.search(path) and not SCOPED_LEAF_OWNERS.match(path) and not UNIT_TEST_FILE.search(path) for path in non_openapi):
         return tuple(name for name, _ in JOURNEYS)
     selected = set(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in non_openapi))
     if has_openapi:
@@ -190,8 +193,7 @@ def ci_plan(journeys, max_shards, run_postman):
     shards = shard(selected, max_shards)
     for item in shards:
         item["postman"] = run_postman or bool(FOCUSED_POSTMAN.intersection(item["journeys"].split(",")))
-    return {"focused_journeys": " ".join(selected), "journey_shards": shards,
-            "prepare_postman": run_postman or any(item["postman"] for item in shards)}
+    return {"focused_journeys": " ".join(selected), "journey_shards": shards}
 
 
 # CI planning belongs here, alongside the journey ownership map. The workflow
@@ -202,11 +204,11 @@ TOOLING_INPUT = re.compile(
     r"|infra/dev/(?:check-expo-native|check-workspace|expo-native-config)\.cjs$"
     r"|infra/dev/(?:address-location|check-workspace|expo-native-config)\.test\.cjs$"
     r"|infra/dev/client-tests\.json$"
-    r"|tools/(?:generate-sqlc|check-docs|test_check_docs)\.py$)"
+    r"|tools/generate-sqlc\.py$)"
 )
 BROWSER_DRIVER_INPUT = re.compile(r"^tests/journeys/(?:delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$")
 SHARED_PRODUCT_INPUT = re.compile(
-    r"^(?:package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json"
+    r"^(?:package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|dev|backend/contracts/http/openapi\.json"
     r"|infra/dev/runtime_journeys\.py$"
     r"|tests/journeys/(?:_shared/|merchant-store-access/qualification/verify_dev\.py$)"
     r"|postman/|\.postman/)"
@@ -253,10 +255,16 @@ def product_scope(event, manual_scope, paths, base, openapi_diff=None):
                 elif re.match(r"^(?:backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)", p):
                     checks.update(("backend", "database", "runtime", "postman"))
                 elif re.match(r"^(?:backend/|infra/dev/gateway/)", p):
-                    checks.update(("backend", "runtime", "postman"))
+                    if p.endswith("_test.go"):
+                        checks.add("backend")
+                    else:
+                        checks.update(("backend", "runtime", "postman"))
                 elif re.match(r"^(?:apps/|packages/|biome\.json$)", p):
-                    checks.update(("frontend", "runtime"))
-                    has_frontend = True
+                    if p.endswith(".test.cjs"):
+                        checks.add("frontend")
+                    else:
+                        checks.update(("frontend", "runtime"))
+                        has_frontend = True
                 elif re.match(r"^(?:infra/dev/(?:identity/|compose\.yaml$|delivery-demo\.sql$))", p):
                     checks.update(("runtime", "browser"))
                 else:
@@ -276,9 +284,17 @@ def product_scope(event, manual_scope, paths, base, openapi_diff=None):
         selected = select(paths if event == "pull_request" and base else None, openapi_diff)
         if selected:
             checks.add("browser")
+    build_apps = ""
+    if "browser" not in checks:
+        if "frontend" in checks and event == "pull_request" and paths:
+            touched = sorted({m.group(1) for p in paths if (m := re.match(r"^apps/(customer|merchant|captain|operator)/", p))})
+            if touched and not any(re.match(r"^(?:packages/|biome\.json$)", p) for p in paths):
+                build_apps = ",".join("@bthwani/" + app for app in touched)
+        elif "runtime" in checks and "frontend" not in checks:
+            build_apps = "@bthwani/merchant"
     plan = ci_plan(selected, 3, "postman" in checks)
     return {**{"run_"+name: name in checks for name in (*sorted(FULL_CHECKS), "typecheck_only", "fast_check_only")},
-            "pr_base": base, **plan}
+            "build_apps": build_apps, "pr_base": base, **plan}
 
 
 def changed_inputs(base, head="HEAD"):

@@ -26,7 +26,6 @@ on:
       - nx.json
       - pnpm-*.yaml
       - .github/workflows/product.yml
-      - sonar-project.properties
   push:
     branches: [main]
     paths: *inputs
@@ -60,6 +59,7 @@ jobs:
       journey_shards: ${{ steps.set.outputs.journey_shards }}
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
       run_fast_check_only: ${{ steps.set.outputs.run_fast_check_only }}
+      build_apps: ${{ steps.set.outputs.build_apps }}
       pr_base: ${{ steps.set.outputs.pr_base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,7 +92,6 @@ jobs:
           fetch-depth: 1
       - run: |
           python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
-          python3 -B -m unittest discover -s tools -p 'test_*.py'
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_runtime_binaries.py
 
@@ -159,6 +158,9 @@ jobs:
         run: |
           if [ "$FAST_ONLY" = true ]; then
             node --test infra/dev/check-fast.test.cjs
+            if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
+              git diff --name-only --diff-filter=AM "${{ needs.scope.outputs.pr_base }}...HEAD" -- 'tests/journeys/**/*.cjs' | xargs -r -n1 node --check
+            fi
           else
             node infra/dev/check-workspace.cjs
             node --test infra/dev/check-fast.test.cjs infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
@@ -169,12 +171,13 @@ jobs:
           fi
       - if: needs.scope.outputs.run_typecheck_only == 'true'
         run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
-      - if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
+      - name: Build affected Web apps
+        if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
         env:
-          MERCHANT_ONLY: ${{ needs.scope.outputs.run_frontend != 'true' && needs.scope.outputs.run_browser != 'true' }}
+          BUILD_APPS: ${{ needs.scope.outputs.build_apps }}
         run: |
-          if [ "$MERCHANT_ONLY" = true ]; then
-            pnpm exec nx run-many -t build:web --projects @bthwani/merchant --parallel=1 --skip-nx-cache --outputStyle=static
+          if [ -n "$BUILD_APPS" ]; then
+            pnpm exec nx run-many -t build:web --projects "$BUILD_APPS" --parallel=2 --skip-nx-cache --outputStyle=static
           else
             pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
           fi
@@ -186,7 +189,8 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
-      - if: needs.scope.outputs.run_runtime == 'true'
+      - name: Build runtime Go binaries
+        if: needs.scope.outputs.run_runtime == 'true'
         run: |
           mkdir -p runtime-bin
           (cd backend && go build -mod=readonly -o bthwani-api ./cmd/api &&
@@ -210,7 +214,7 @@ jobs:
 
   e2e:
     needs: [scope, frontend]
-    if: needs.scope.outputs.run_runtime == 'true'
+    if: needs.scope.outputs.run_runtime == 'true' && (needs.scope.outputs.run_postman == 'true' || needs.scope.outputs.journey_shards == '[]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -222,7 +226,7 @@ jobs:
           path: .
       - name: Install Postman CLI
         if: needs.scope.outputs.run_postman == 'true'
-        run: |
+        run: &install-postman |
           mkdir -p "$RUNNER_TEMP/postman"
           curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz | tar -xz -C "$RUNNER_TEMP/postman" --strip-components=1
           echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
@@ -233,7 +237,8 @@ jobs:
           FOCUSED_JOURNEYS: ${{ needs.scope.outputs.focused_journeys }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
-        run: |
+          VERIFY_ARGS: --runtime-only
+        run: &run-verify |
           chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
           export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
           export BTHWANI_NODE="$(command -v node)"
@@ -245,11 +250,12 @@ jobs:
           fi
           if [ "$RUN_BROWSER" = true ]; then
             export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
-            if [ -n "$FOCUSED_JOURNEYS" ]; then
+            if [ -n "${FOCUSED_JOURNEYS:-}" ]; then
               export BTHWANI_SHARDED_JOURNEYS="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
             fi
           fi
-          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          # shellcheck disable=SC2086
+          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py $VERIFY_ARGS
 
   e2e-journeys:
     needs: [scope, frontend]
@@ -269,28 +275,15 @@ jobs:
           path: .
       - name: Install Postman CLI
         if: matrix.shard.postman
-        run: |
-          mkdir -p "$RUNNER_TEMP/postman"
-          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz | tar -xz -C "$RUNNER_TEMP/postman" --strip-components=1
-          echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
+        run: *install-postman
       - name: Run journey shard ${{ matrix.shard.index }}
         env:
-          JOURNEY_CSV: ${{ matrix.shard.journeys }}
+          RUN_BROWSER: 'true'
           RUN_POSTMAN: ${{ matrix.shard.postman }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
-        run: |
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
-          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
-          export BTHWANI_NODE="$(command -v node)"
-          export BTHWANI_WORKTREE="$PWD"
-          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
-          export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
-          if [ "$RUN_POSTMAN" = true ]; then
-            export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
-            export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
-          fi
-          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --journeys "$JOURNEY_CSV"
+          VERIFY_ARGS: --journeys ${{ matrix.shard.journeys }}
+        run: *run-verify
 
   product:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
@@ -313,6 +306,7 @@ jobs:
           RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
           RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
           RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
+          RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
           SHARDS: ${{ needs.scope.outputs.journey_shards }}
         run: |
@@ -321,7 +315,11 @@ jobs:
           if [ "$RUN_BACKEND" = true ]; then test "$BACKEND" = success; else test "$BACKEND" = skipped; fi
           if [ "$RUN_DATABASE" = true ]; then test "$DATABASE" = success; else test "$DATABASE" = skipped; fi
           if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$FRONTEND" = success; else test "$FRONTEND" = skipped; fi
-          if [ "$RUN_RUNTIME" = true ]; then test "$E2E" = success; else test "$E2E" = skipped; fi
+          if [ "$RUN_RUNTIME" = true ] && { [ "$RUN_POSTMAN" = true ] || [ "$SHARDS" = "[]" ]; }; then
+            test "$E2E" = success
+          else
+            test "$E2E" = skipped
+          fi
           if [ "$RUN_RUNTIME" = true ] && [ "$RUN_BROWSER" = true ] && [ "$SHARDS" != "[]" ]; then
             test "$E2E_JOURNEYS" = success
           else

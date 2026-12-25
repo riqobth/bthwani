@@ -722,7 +722,6 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual({key for key, value in browser.items() if key.startswith("run_") and value is True},
                          {"run_runtime", "run_browser"})
         frontend = flags(["apps/operator/src/features/policies/CommissionPolicyPanel.tsx"])
-        self.assertTrue(frontend["prepare_postman"])
         self.assertFalse(frontend["run_postman"])
         self.assertEqual(frontend["focused_journeys"], "commission-policy")
         self.assertTrue(frontend["journey_shards"][0]["postman"])
@@ -761,7 +760,6 @@ class RuntimeJourneysTest(unittest.TestCase):
                 diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base+"..."+head])
         outputs = dict(line.split("=", 1) for line in result.getvalue().splitlines())
         self.assertEqual(outputs["run_postman"], "false")
-        self.assertEqual(outputs["prepare_postman"], "true")
         self.assertEqual(outputs["focused_journeys"], "commission-policy")
         self.assertEqual(json.loads(outputs["journey_shards"]),[{"index":0,"journeys":"commission-policy","postman":True}])
 
@@ -788,16 +786,14 @@ class RuntimeJourneysTest(unittest.TestCase):
                     diff.assert_called_once()
                 plan = json.loads(output.getvalue())
                 self.assertEqual(plan["focused_journeys"], "favorites commission-policy")
-                self.assertTrue(plan["prepare_postman"])
                 self.assertEqual(plan["journey_shards"], [
                     {"index": 0, "journeys": "favorites", "postman": global_postman},
                     {"index": 1, "journeys": "commission-policy", "postman": True},
                 ])
 
-    def test_ci_plan_preserves_core_postman_without_shards(self):
-        self.assertEqual(ci_plan((), 3, True),
-                         {"focused_journeys": "", "journey_shards": [], "prepare_postman": True})
-        self.assertFalse(ci_plan((), 3, False)["prepare_postman"])
+    def test_ci_plan_preserves_empty_shards(self):
+        self.assertEqual(ci_plan((), 3, True), {"focused_journeys": "", "journey_shards": []})
+        self.assertEqual(ci_plan((), 3, False), {"focused_journeys": "", "journey_shards": []})
 
     def test_shards_cli_emits_compact_json_matrix(self):
         base = "b" * 40
@@ -810,7 +806,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             json.loads(result.getvalue()),
             {"focused_journeys": "support favorites", "journey_shards": [
                 {"index": 0, "journeys": "support", "postman": False},
-                {"index": 1, "journeys": "favorites", "postman": False}], "prepare_postman": False},
+                {"index": 1, "journeys": "favorites", "postman": False}]},
         )
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--shards", "-1"])
