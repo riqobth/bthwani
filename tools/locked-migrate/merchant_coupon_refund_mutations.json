@@ -1,0 +1,50 @@
+[
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "coupon.store_id IS DISTINCT FROM o.store_id",
+    "replace": "false",
+    "why": "Accept a coupon captured for another Store"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "WHEN coupon.discount_type='fixed_minor' THEN least(coupon.discount_value,coupon.subtotal_minor)",
+    "replace": "WHEN coupon.discount_type='fixed_minor' THEN coupon.discount_minor",
+    "why": "Trust the captured fixed discount without validating its original value"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "'coupon',to_jsonb(coupon),\n            'line',jsonb_build_array(i.item_id,i.unit_price_minor,i.quantity,i.line_total_minor)",
+    "replace": "'line',jsonb_build_array(i.item_id,i.unit_price_minor,i.quantity,i.line_total_minor)",
+    "why": "Omit the captured coupon evidence from the approval version"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "OR coupon.released_at IS NOT NULL",
+    "replace": "OR false",
+    "why": "Allow a released coupon to support a refund"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "NOT EXISTS (SELECT FROM finance.postings WHERE entry_id=h.id AND account_id=escrow_acc AND amount_minor=o.total_minor)",
+    "replace": "false",
+    "why": "Ignore the exact original hold escrow posting"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "NOT EXISTS (SELECT FROM promotions.coupons c WHERE c.id=coupon.coupon_id\n      AND c.store_id=o.store_id AND c.code=coupon.code)",
+    "replace": "false",
+    "why": "Accept a coupon identity belonging to another Store or code"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "has_coupon:=FOUND;",
+    "replace": "has_coupon:=FOUND AND coalesce(coupon.discount_minor,0)>0;",
+    "why": "Ignore rounded-zero captured coupons"
+  },
+  {
+    "file": "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+    "find": "AND a.owner_id=(SELECT so.merchant_id FROM merchants.store_owners so WHERE so.store_id=o.store_id);",
+    "replace": ";",
+    "why": "Accept a settlement credited to an unrelated Merchant"
+  }
+]

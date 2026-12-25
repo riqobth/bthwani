@@ -1,0 +1,19 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-merchant-coupon-refund.py
+# defect: backend/database/migrations/00284_return_coupon_evidence.sql:73 edit: Omit captured coupon and all order lines from the attestation
+# exit: 1
+# digest: 7816067febb1fce9
+FAIL  return-coupon-evidence. a planted defect made the check fail at backend/database/migrations/00284_return_coupon_evidence.sql:73: edit: Omit captured coupon and all order lines from the attestation (exit 1)
+MIGRATION_APPLIED_COUNT 281
+MIGRATION_APPLIED_COUNT 3
+PASS Upgrade preserves historical refund receipt, journal and exact replay
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 171, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 147, in main
+    historical_refund(binary, env)
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 117, in historical_refund
+    check("Legacy zero-coupon receipts replay while unrecorded approvals require review",
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 62, in check
+    raise AssertionError(label)
+AssertionError: Legacy zero-coupon receipts replay while unrecorded approvals require review

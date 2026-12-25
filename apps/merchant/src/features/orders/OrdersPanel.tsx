@@ -6,7 +6,7 @@ import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { AssignedVehicleLabel, Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
@@ -113,6 +113,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
+      <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
       {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
        <Body>{deliveryLabel[order.deliveryStatus]}</Body>
@@ -128,7 +129,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
       <InspectedRefundReadback client={client} session={session} order={order}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
-        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
+        • {line.title} · {line.measuredQuantity?line.measuredQuantity.requestedBase+' '+line.measuredQuantity.baseUnit:'× '+line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)}){line.packMeasurement?` · ${orderPackLabel(line.packMeasurement,line.quantity)}`:''}
        </Body>
       ))}
       {['pending','accepted','ready'].includes(order.status)?
@@ -191,7 +192,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {order.deliveryStatus === 'authorized' ? (
         <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
-       {order.status === 'ready' && (order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
+       {order.status === 'ready' && (order.deliveryStatus === 'offered' || order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
         <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
@@ -203,8 +204,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
           ) : null}
          </Stack>
         ) :
-        order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
-        <Body color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
+        order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled !== true ?
+        <Body color="warning">{pickupEnabled===false?'الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.':'تعذّر التحقق من الاستلام. حدّث الطلبات قبل الإكمال.'}</Body> :
         <Button
          variant="primary"
          disabled={busy}

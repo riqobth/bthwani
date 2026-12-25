@@ -201,3 +201,104 @@ ts	id	event	commit	hash	note	result
 2026-12-23T15:27:52Z	operator-settlement-attention	run	09f595bc	9af2134cc6791052	exit 0, 0.2 s	holds
 2026-12-23T15:27:53Z	operator-settlement-attention	mutate	09f595bc	9af2134cc6791052	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/operator-settlement-attention.txt	killed 2 of 2
 2026-12-23T15:27:53Z	operator-settlement-attention	sync	09f595bc	9af2134cc6791052	Reviewed both seeded defects and concise failure evidence.	holds
+2026-12-24T16:18:05Z	assigned-vehicle-readback	add	a9f3bdb5	35b1c77d315efda0	Captain task projections accept only complete vehicle bindings and task-scoped vehicle snapshots	unchecked
+2026-12-24T16:18:05Z	assigned-vehicle-readback	run	a9f3bdb5	35b1c77d315efda0	exit 0, 1.2 s	holds
+2026-12-24T16:19:08Z	assigned-vehicle-readback	amend	a9f3bdb5	35b1c77d315efda0	was {"property":"Captain task projections accept only complete vehicle bindings and task-scoped vehicle snapshots","covers":"packages/api-client/src/validation/fulfillment.ts,packages/api-client/src/validation/assigned-vehicle.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/assigned-vehicle.test.cjs","level":"bounded"} evidence: The focused compiler harness depends on ignored workspace links in isolated mutation copies. The same tests now load TypeScript through Node's local resolution hooks.	unchecked
+2026-12-24T16:19:08Z	assigned-vehicle-readback	run	a9f3bdb5	35b1c77d315efda0	exit 0, 0.3 s	holds
+2026-12-24T16:19:11Z	assigned-vehicle-readback	mutate	a9f3bdb5	35b1c77d315efda0	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/assigned-vehicle-readback.txt	killed 4 of 4
+2026-12-24T16:19:23Z	vehicle-task-binding	add	a9f3bdb5	702b3d8e482d7877	Captain task vehicle bindings require a complete positive safe-integer tuple and an eligible stage	unchecked
+2026-12-24T16:19:23Z	vehicle-task-binding	run	a9f3bdb5	702b3d8e482d7877	exit 0, 0.5 s	holds
+2026-12-24T16:19:53Z	vehicle-task-binding	mutate	a9f3bdb5	702b3d8e482d7877	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/vehicle-task-binding.txt	killed 4 of 4
+2026-12-24T16:21:04Z	assigned-vehicle-readback	mutate	a9f3bdb5	35b1c77d315efda0	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/assigned-vehicle-readback.txt	killed 4 of 4
+2026-12-24T16:21:17Z	ride-rating-client	run	a9f3bdb5	df857f2028426a2f	exit 0, 0.2 s	holds
+2026-12-24T16:21:17Z	ride-rating-client	sync	a9f3bdb5	df857f2028426a2f	Reviewed the vehicle snapshot import and validation added to ride reads. Rating request and receipt checks remain unchanged; the existing focused rating test passed.	holds
+2026-12-24T16:54:46Z	public-content-window	add	75cfd2d5	b4a961f466a56e3a	Public content with invalid or elapsed expiry is hidden and refresh is bounded by its earliest future expiry.	unchecked
+2026-12-24T16:54:46Z	public-content-window	run	75cfd2d5	b4a961f466a56e3a	exit 0, 0.2 s	holds
+2026-12-24T16:54:49Z	public-content-window	mutate	75cfd2d5	b4a961f466a56e3a	killed 9, survived 1, invalid 0. 10 planted of 18 possible, seed 1. Report in verify/mutation/public-content-window.txt	killed 9 of 10
+2026-12-24T16:55:20Z	public-content-window	run	75cfd2d5	9d2794f8228c7472	exit 0, 0.2 s	holds
+2026-12-24T16:55:26Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 10, survived 0, invalid 0. 10 planted of 17 possible, seed 1. Report in verify/mutation/public-content-window.txt	killed 10 of 10
+2026-12-24T16:55:26Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed expiry and bounded refresh logic with boundary tests and sampled mutation checks.	holds
+2026-12-24T16:58:07Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T16:58:07Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Verified five behavioral mutations covering exclusive expiry, invalid timestamps and bounded revalidation.	holds
+2026-12-24T17:04:55Z	public-content-window	run	75cfd2d5	9d2794f8228c7472	exit 0, 0.2 s	holds
+2026-12-24T17:04:57Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T17:04:57Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed behavioral boundary assertions and five targeted mutations.	holds
+2026-12-24T17:05:20Z	public-content-window	mutate	75cfd2d5	9d2794f8228c7472	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/public-content-window.txt	killed 5 of 5
+2026-12-24T17:05:20Z	public-content-window	sync	75cfd2d5	9d2794f8228c7472	Reviewed expiry boundaries and five reproducible behavioral mutations in verify/edits/public-content-window.json.	holds
+2026-12-24T17:25:54Z	notification-read-failure	add	f53e99eb	d53058f0d011b984	Private notification reads stop automatic retries on scope denial and missing resources, while transient failures remain retryable	unchecked
+2026-12-24T17:25:54Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:25:56Z	notification-read-failure	mutate	f53e99eb	d53058f0d011b984	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/notification-read-failure.txt	killed 4 of 4
+2026-12-24T17:26:08Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:29:40Z	notification-read-failure	mutate	f53e99eb	d53058f0d011b984	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/notification-read-failure.txt	killed 4 of 4
+2026-12-24T17:29:41Z	notification-read-failure	run	f53e99eb	d53058f0d011b984	exit 0, 0.2 s	holds
+2026-12-24T17:53:33Z	operator-analytics-destinations	add	0b8e0496	30015668f373f3fa	Platform analytics destinations select only their matching authorized workspace views and preserve order filters.	unchecked
+2026-12-24T17:53:36Z	operator-analytics-destinations	run	0b8e0496	30015668f373f3fa	exit 0, 0.2 s	holds
+2026-12-24T17:53:38Z	operator-analytics-destinations	mutate	0b8e0496	30015668f373f3fa	killed 2, survived 3, invalid 0. 5 planted of 231 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 2 of 5
+2026-12-24T17:53:59Z	operator-analytics-destinations	mutate	0b8e0496	30015668f373f3fa	killed 19, survived 1, invalid 0. 20 planted of 231 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 19 of 20
+2026-12-24T17:58:20Z	operator-analytics-destinations	run	0b8e0496	7bc9ea9478a6156a	exit 0, 0.2 s	holds
+2026-12-24T17:58:24Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 17, survived 3, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 17 of 20
+2026-12-24T17:58:48Z	operator-analytics-destinations	mutate	0b8e0496	7bc9ea9478a6156a	killed 18, survived 2, invalid 0. 20 planted of 215 possible, seed 1. Report in verify/mutation/operator-analytics-destinations.txt	killed 18 of 20
+2026-12-24T17:58:48Z	operator-analytics-destinations	sync	0b8e0496	7bc9ea9478a6156a	Reviewed destination changes and route cases. Runtime mutation survivors concern erased TypeScript type unions; affected typecheck also verifies the consumers.	holds
+2026-12-24T20:27:26Z	commission-policy-checkpoint	add	8ba7bc97	e240971cc1267235	Unresolved commission commands remain bound to their account, Store and original request; archiving preserves intent and unrelated Stores remain usable.	unchecked
+2026-12-24T20:27:26Z	commission-policy-checkpoint	run	8ba7bc97	e240971cc1267235	exit 0, 0.2 s	holds
+2026-12-24T20:27:31Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 1, survived 2, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 1 of 3
+2026-12-24T20:28:14Z	commission-policy-checkpoint	run	8ba7bc97	e240971cc1267235	exit 0, 0.2 s	holds
+2026-12-24T20:28:16Z	commission-policy-checkpoint	mutate	8ba7bc97	e240971cc1267235	killed 3, survived 0, invalid 0. 3 planted of 134 possible, seed 23. Report in verify/mutation/commission-policy-checkpoint.txt	killed 3 of 3
+2026-12-24T20:49:59Z	merchant-coupon-full-refund	add	1ff3dbb4	23e548347629d6dc	A full synthetic credit refund reverses only the captured merchant-funded coupon net and original settlement shares, with scoped replay and funds checks.	unchecked
+2026-12-24T20:50:01Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 17.1 s	holds
+2026-12-24T20:50:54Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 17.1 s	holds
+2026-12-24T20:52:18Z	merchant-coupon-full-refund	mutate	1ff3dbb4	23e548347629d6dc	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 5 of 5
+2026-12-24T20:53:34Z	merchant-coupon-full-refund	run	1ff3dbb4	23e548347629d6dc	exit 0, 20.9 s	holds
+2026-12-24T20:54:50Z	merchant-coupon-full-refund	mutate	1ff3dbb4	23e548347629d6dc	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 5 of 5
+2026-12-24T20:55:39Z	merchant-coupon-full-refund	run	1ff3dbb4	e4170023799604cf	exit 0, 18 s	holds
+2026-12-24T20:56:55Z	merchant-coupon-full-refund	mutate	1ff3dbb4	e4170023799604cf	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 6 of 6
+2026-12-24T20:56:55Z	merchant-coupon-full-refund	sync	1ff3dbb4	e4170023799604cf	Reviewed Store ownership of the captured coupon identity and reran historical, concurrency and mutation checks.	holds
+2026-12-24T21:01:37Z	merchant-coupon-full-refund	run	b3ad7dc2	b8b32c2e900a80b3	exit 0, 23.1 s	holds
+2026-12-24T21:03:00Z	merchant-coupon-full-refund	mutate	b3ad7dc2	b8b32c2e900a80b3	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/merchant-coupon-full-refund.txt	killed 8 of 8
+2026-12-24T21:03:00Z	merchant-coupon-full-refund	sync	b3ad7dc2	b8b32c2e900a80b3	Reviewed coupon identity, zero-rounded redemptions, original Store beneficiary and locks. Historical upgrades, concurrent sessions and mutation checks passed.	holds
+2026-12-24T21:07:45Z	catalogue-fixed-pack-import	add	b3ad7dc2	19f39743ee9243c6	Explicit fixed pack imports require a canonical unit, exact price, and whole-pack quantity.	unchecked
+2026-12-24T21:07:45Z	catalogue-fixed-pack-import	run	b3ad7dc2	19f39743ee9243c6	exit 0, 0.3 s	holds
+2026-12-24T21:07:49Z	catalogue-fixed-pack-import	mutate	b3ad7dc2	19f39743ee9243c6	killed 10, survived 0, invalid 0. 10 planted of 221 possible, seed 1. Report in verify/mutation/catalogue-fixed-pack-import.txt	killed 10 of 10
+2026-12-24T21:07:49Z	catalogue-fixed-pack-import	run	b3ad7dc2	19f39743ee9243c6	exit 0, 0.3 s	holds
+2026-12-24T21:07:50Z	fixed-sale-pack-conversion	run	b3ad7dc2	f3c8a9902e5efc07	exit 0, 0.2 s	holds
+2026-12-24T21:07:50Z	fixed-sale-pack-conversion	sync	b3ad7dc2	f3c8a9902e5efc07	Read the current fixed-pack.ts and corrected the standalone source resolver. The original exact arithmetic property passes with the real API exports.	holds
+2026-12-24T21:12:04Z	customer-order-action-recovery	add	b3ad7dc2	463a838860d484d5	Order action recovery preserves the original intent, account and environment scope, and refuses conflicting or excessive checkpoints.	unchecked
+2026-12-24T21:12:05Z	customer-order-action-recovery	run	b3ad7dc2	463a838860d484d5	exit 0, 0.2 s	holds
+2026-12-24T21:12:08Z	customer-order-action-recovery	mutate	b3ad7dc2	463a838860d484d5	killed 9, survived 3, invalid 0. 12 planted of 371 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 9 of 12
+2026-12-24T21:12:28Z	customer-order-action-recovery	run	b3ad7dc2	463a838860d484d5	exit 0, 0.2 s	holds
+2026-12-24T21:12:31Z	customer-order-action-recovery	mutate	b3ad7dc2	463a838860d484d5	killed 11, survived 1, invalid 0. 12 planted of 371 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 11 of 12
+2026-12-24T21:25:35Z	return-coupon-evidence	add	cd538f84	644e9ddb122c04a9	Coupon return attestations bind the captured coupon and all exact lines; legacy writes and unsupported partial refunds fail closed.	unchecked
+2026-12-24T21:25:35Z	return-coupon-evidence	run	cd538f84	644e9ddb122c04a9	exit 0, 24.2 s	holds
+2026-12-24T21:26:00Z	return-coupon-evidence	sync	cd538f84	644e9ddb122c04a9	Reviewed the frozen coupon evidence owner, legacy write denial, full line binding and partial-refund exclusion. Isolated 100x SQL mutations caught 9 of 9; the fixture uses a distinct synthetic identity namespace.	holds
+2026-12-24T21:32:13Z	fleet-scoped-account	add	no-commit	685c7c774c6d6ad7	A scoped Fleet denial revokes the whole Operator session only when the account is confirmed revoked or expired.	unchecked
+2026-12-24T21:32:13Z	fleet-scoped-account	run	no-commit	685c7c774c6d6ad7	exit 0, 0.2 s	holds
+2026-12-24T21:32:19Z	fleet-scoped-account	mutate	no-commit	685c7c774c6d6ad7	killed 7, survived 8, invalid 0. 15 planted of 28 possible, seed 1. Report in verify/mutation/fleet-scoped-account.txt	killed 7 of 15
+2026-12-24T21:33:08Z	fleet-scoped-account	mutate	no-commit	685c7c774c6d6ad7	killed 12, survived 0, invalid 0. 12 planted. Report in verify/mutation/fleet-scoped-account.txt	killed 12 of 12
+2026-12-24T21:48:31Z	customer-order-action-recovery	run	f55f4e2a	242caf79761f0dae	exit 0, 0.3 s	holds
+2026-12-24T21:48:38Z	customer-order-action-recovery	mutate	f55f4e2a	242caf79761f0dae	killed 14, survived 1, invalid 0. 15 planted of 330 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 14 of 15
+2026-12-24T21:49:18Z	customer-order-action-recovery	run	f55f4e2a	242caf79761f0dae	exit 0, 0.3 s	holds
+2026-12-24T21:49:26Z	customer-order-action-recovery	mutate	f55f4e2a	242caf79761f0dae	killed 15, survived 0, invalid 0. 15 planted of 330 possible, seed 1. Report in verify/mutation/customer-order-action-recovery.txt	killed 15 of 15
+2026-12-24T21:49:27Z	customer-order-action-recovery	sync	f55f4e2a	242caf79761f0dae	Reviewed durable Finance attempt identity, exact terms, terminal references and cancellation projection boundaries. Real Customer browser recovery also passed.	holds
+2026-12-24T22:01:18Z	order-payment-terms-fence	add	f55f4e2a	3c591b3e76133c20	A Customer can debit only the exact reviewed order terms once, and retries and historical reads retain the original authorized payment evidence.	unchecked
+2026-12-24T22:01:18Z	order-payment-terms-fence	run	f55f4e2a	3c591b3e76133c20	exit 0, 6.7 s	holds
+2026-12-24T22:03:04Z	order-payment-terms-fence	mutate	f55f4e2a	3c591b3e76133c20	killed 12, survived 0, invalid 0. 12 planted. Report in verify/mutation/order-payment-terms-fence.txt	killed 12 of 12
+2026-12-24T22:03:04Z	order-payment-terms-fence	sync	f55f4e2a	3c591b3e76133c20	Read the exact-terms migration and all 12 seeded defects, including authorization, replay, lock order and immutable evidence.	holds
+2026-12-24T22:03:04Z	customer-order-action-recovery	run	f55f4e2a	6061919023f06b58	exit 0, 0.2 s	holds
+2026-12-24T22:03:11Z	customer-order-action-recovery	mutate	f55f4e2a	6061919023f06b58	killed 19, survived 0, invalid 0. 19 planted. Report in verify/mutation/customer-order-action-recovery.txt	killed 19 of 19
+2026-12-24T22:03:11Z	customer-order-action-recovery	sync	f55f4e2a	6061919023f06b58	Read the recovery state transitions and the 19 seeded defects, including cancellation of an absent payment under the original intent.	holds
+2026-12-24T22:10:58Z	store-agreement-gap	add	f55f4e2a	0eb1170b3a66a8af	Checkout and capture share the effective agreement decision and only a current Store owner can read ordered gap currencies.	unchecked
+2026-12-24T22:10:58Z	store-agreement-gap	run	f55f4e2a	0eb1170b3a66a8af	exit 0, 5.8 s	holds
+2026-12-24T22:12:39Z	store-agreement-gap	mutate	f55f4e2a	0eb1170b3a66a8af	killed 7, survived 1, invalid 0. 8 planted. Report in verify/mutation/store-agreement-gap.txt	killed 7 of 8
+2026-12-24T22:15:14Z	store-agreement-gap	run	f55f4e2a	0eb1170b3a66a8af	exit 0, 10.8 s	holds
+2026-12-24T22:16:30Z	store-agreement-gap	mutate	f55f4e2a	0eb1170b3a66a8af	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/store-agreement-gap.txt	killed 8 of 8
+2026-12-24T22:16:30Z	store-agreement-gap	sync	f55f4e2a	0eb1170b3a66a8af	Read the effective-time and scoped permission decisions. A second active Store grant verifies cross-Store denial; all eight seeded defects were caught.	holds
+2026-12-24T22:54:01Z	measured-order-quantity	add	018d186c	6e77f7fee8cbc533	Measured checkout preserves exact physical quantity, stock and reviewed financial evidence across retries and denies legacy bypasses.	unchecked
+2026-12-24T22:54:01Z	measured-order-quantity	run	018d186c	6e77f7fee8cbc533	exit 0, 7.1 s	holds
+2026-12-24T22:55:12Z	measured-order-quantity	mutate	018d186c	6e77f7fee8cbc533	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/measured-order-quantity.txt	killed 7 of 7
+2026-12-24T22:55:28Z	measured-order-quantity	sync	018d186c	6e77f7fee8cbc533	Read migration 00287 and seven SQL mutants covering request replay, reservation units, revision fencing, legacy checkout and returns, operator measurement and title binding. Fresh isolated PostgreSQL passed both fixtures and the separate competing-stock and replay check. All seven mutations failed without timeouts.	holds
+2026-12-24T23:01:45Z	measured-order-quantity	run	018d186c	a8685751bc11693f	exit 0, 6.5 s	holds
+2026-12-24T23:02:52Z	measured-order-quantity	mutate	018d186c	a8685751bc11693f	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/measured-order-quantity.txt	killed 8 of 8
+2026-12-24T23:02:52Z	measured-order-quantity	sync	018d186c	a8685751bc11693f	Read the Operator authorization fence in migration 00287 and regression for measured and unknown orders. Fresh PostgreSQL fixtures and all eight seeded defects passed qualification, including the new authorization mutation.	holds
+2026-12-24T23:37:35Z	measured-order-quantity	run	018d186c	eeac70e1fb071a67	exit 0, 6.9 s	holds
+2026-12-24T23:37:42Z	measured-order-quantity	sync	018d186c	eeac70e1fb071a67	Separated commercial terms from stock revisions and pinned reviewed pickup destinations.	holds
+2026-12-24T23:39:23Z	measured-order-quantity	mutate	018d186c	eeac70e1fb071a67	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/measured-order-quantity.txt	killed 8 of 8

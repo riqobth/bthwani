@@ -6,6 +6,8 @@ Definitions are explicit and reproducible:
 
 - Status counts group every order created in the period by its current status: `pending`, `accepted`, `ready`, `completed`, `cancelled` or `rejected`.
 - Completed sales group `completed` orders created in the period by their recorded currency. Each row reports the order count and the sum of merchandise `total_minor` values; it excludes delivery fees, settlement, refunds, reversals and returns.
-- Top items list at most five item title/unit snapshots from `completed` orders created in the period, ranked by total ordered quantity, then order count, then item ID. Quantities are gross ordered quantities before returns.
+- Top items list at most five item title/unit snapshots from `completed` orders created in the period, ranked by the number of completed orders containing each snapshot, then item ID, title and unit. Quantities are gross ordered quantities before returns.
 
-Authorized Store owners and active Store members with a non-revoked Store grant have the same read access as Store order reads. Missing or invalid periods are rejected. These figures are not settlement, payout, revenue recognition or conversion metrics.
+An active Store owner with a non-revoked Store grant has the same read access as Store order reads. Delegated staff capabilities remain separately scoped. Missing or invalid periods are rejected. These figures are not settlement, payout, revenue recognition or conversion metrics.
+
+The open Merchant overview rechecks performance every 30 seconds after a read completes. A failed refresh clears the prior figures. Backgrounding clears the snapshot and foregrounding reauthorizes it. An obsolete response cannot replace a newer period or Store.

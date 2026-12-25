@@ -279,6 +279,42 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 	return items, nil
 }
 
+const listOperatorPublishedStores = `-- name: ListOperatorPublishedStores :many
+SELECT r.id, r.name, r.city, r.address, r.activity, r.stage, r.revision, r.review_note
+FROM operators.reviewable_stores r
+WHERE r.stage = 'published'
+ORDER BY r.id
+`
+
+func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]OperatorsReviewableStore, error) {
+	rows, err := q.db.Query(ctx, listOperatorPublishedStores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OperatorsReviewableStore
+	for rows.Next() {
+		var i OperatorsReviewableStore
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.City,
+			&i.Address,
+			&i.Activity,
+			&i.Stage,
+			&i.Revision,
+			&i.ReviewNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublishedStores = `-- name: ListPublishedStores :many
 SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.published_stores ORDER BY id

@@ -227,6 +227,102 @@ await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).cli
 assert.equal(await caseSearch.inputValue(),'');
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+
+// Backgrounding must discard the displayed case until a fresh authorized
+// read succeeds. A denied read also clears the in-memory draft.
+const draftTitle='حالة لاستعادة المسودة '+require('crypto').randomUUID();
+const draftCaseResponse=await request.post(origin('customer')+'/me/support/cases',{
+ headers:{Origin:origin('customer')},data:{orderId:order.id,requestId:require('crypto').randomUUID(),
+  subject:draftTitle,body:'وصف الحالة المفتوحة'}
+});
+assert.equal(draftCaseResponse.status(),200);
+const draftCase=await draftCaseResponse.json();
+await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+await buyer.getByRole('button',{name:new RegExp(draftTitle)}).click();
+const replyDraft=buyer.getByLabel('الرد',{exact:true});
+await replyDraft.fill('مسودة رد خاصة');
+const visibility=state=>buyer.evaluate(value=>{
+ Object.defineProperty(document,'visibilityState',{configurable:true,value});
+ document.dispatchEvent(new Event('visibilitychange'));
+},state);
+const draftAccess=u=>u.pathname==='/me/support/cases/'+draftCase.id;
+await visibility('hidden');await replyDraft.waitFor({state:'detached'});
+let releaseDraft,startedDraft;
+const draftStarted=new Promise(resolve=>{startedDraft=resolve});
+const draftHeld=new Promise(resolve=>{releaseDraft=resolve});
+await buyer.route(draftAccess,async route=>{
+ const response=await route.fetch();assert.equal(response.status(),200);startedDraft();
+ await draftHeld;await route.fulfill({response});
+},{times:1});
+await visibility('visible');await draftStarted;
+assert.equal(await replyDraft.count(),0);
+releaseDraft();await replyDraft.waitFor();
+assert.equal(await replyDraft.inputValue(),'مسودة رد خاصة');
+await visibility('hidden');await replyDraft.waitFor({state:'detached'});
+await buyer.route(draftAccess,route=>route.fulfill({status:404,json:{code:'not_found'}}),{times:1});
+await visibility('visible');
+await buyer.getByText('تعذّر تحميل حالات الدعم. أعد المحاولة.',{exact:true}).waitFor();
+assert.equal(await replyDraft.count(),0);
+await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+await replyDraft.waitFor();assert.equal(await replyDraft.inputValue(),'');
+
+// An interrupted write keeps its original identity until the user can retry.
+await replyDraft.fill('رد محفوظ قبل العودة');
+let releaseWrite,startedWrite,writeId,writeCalls=0;
+const writeStarted=new Promise(resolve=>{startedWrite=resolve});
+const writeHeld=new Promise(resolve=>{releaseWrite=resolve});
+await buyer.route(u=>u.pathname==='/me/support/cases/'+draftCase.id+'/replies',async route=>{
+ writeCalls++;
+ const id=route.request().postDataJSON().requestId;
+ if(writeCalls===1){
+  writeId=id;const response=await route.fetch();assert.equal(response.status(),200);
+  startedWrite();await writeHeld;return route.fulfill({response});
+ }
+ assert.equal(id,writeId);return route.continue();
+});
+await buyer.getByRole('button',{name:'إرسال الرد',exact:true}).click();await writeStarted;
+await visibility('hidden');await replyDraft.waitFor({state:'detached'});
+const resolvedDuringWrite=await op.context().request.post(origin('operator')+'/operator/support/cases/'+draftCase.id+'/resolve',{
+ headers:{Origin:origin('operator')},data:{explanation:'تم حل الحالة أثناء استعادة الرد'}
+});
+assert.equal(resolvedDuringWrite.status(),200);
+const writeFinished=buyer.waitForEvent('requestfinished',{predicate:r=>new URL(r.url()).pathname==='/me/support/cases/'+draftCase.id+'/replies'});
+releaseWrite();await writeFinished;await visibility('visible');
+await buyer.getByRole('button',{name:'إعادة محاولة الإرسال',exact:true}).click();
+await buyer.getByText('سُجّل الرد.',{exact:true}).waitFor();
+assert.equal(writeCalls,2);
+const resumedCase=await (await request.get(origin('customer')+'/me/support/cases/'+draftCase.id)).json();
+assert.equal(resumedCase.items.filter(item=>item.body==='رد محفوظ قبل العودة').length,1);
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+
+// Creation drafts also require fresh order ownership after resuming.
+await buyer.goto(origin('customer')+'/?supportOrder='+order.id);
+const createTitle=buyer.getByLabel('عنوان المشكلة',{exact:true});
+const createBody=buyer.getByLabel('وصف المشكلة',{exact:true});
+await createTitle.fill('عنوان مسودة خاصة');await createBody.fill('وصف مسودة خاصة');
+await visibility('hidden');await createTitle.waitFor({state:'detached'});
+let releaseOrder,startedOrder;
+const orderStarted=new Promise(resolve=>{startedOrder=resolve});
+const orderHeld=new Promise(resolve=>{releaseOrder=resolve});
+const orderAccess=u=>u.pathname==='/orders/'+order.id;
+await buyer.route(orderAccess,async route=>{
+ const response=await route.fetch();assert.equal(response.status(),200);startedOrder();
+ await orderHeld;await route.fulfill({response});
+},{times:1});
+await visibility('visible');await orderStarted;assert.equal(await createTitle.count(),0);
+releaseOrder();await createTitle.waitFor();assert.equal(await createTitle.inputValue(),'عنوان مسودة خاصة');
+assert.equal(await createBody.inputValue(),'وصف مسودة خاصة');
+await visibility('hidden');await createTitle.waitFor({state:'detached'});
+await buyer.route(orderAccess,route=>route.fulfill({status:404,json:{code:'not_found'}}),{times:1});
+await visibility('visible');
+await buyer.getByText('تعذّر تحميل حالات الدعم. أعد المحاولة.',{exact:true}).waitFor();
+assert.equal(await createTitle.count(),0);
+await buyer.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+await createTitle.waitFor();assert.equal(await createTitle.inputValue(),'');assert.equal(await createBody.inputValue(),'');
+await buyer.evaluate(()=>{delete document.visibilityState});
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+
 if(fixture?.[4]){
  await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
  await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();

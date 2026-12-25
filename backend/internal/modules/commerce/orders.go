@@ -70,6 +70,10 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
+		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
+		if err != nil {
+			return nil, err
+		}
 		if err := attachPickup(&order, row.PickupLocation); err != nil {
 			return nil, err
 		}
@@ -111,6 +115,10 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 		})
+		order.AssignedVehicle, err = httpapi.DecodeAssignedVehicle(row.AssignedVehicle)
+		if err != nil {
+			return nil, err
+		}
 		if err := attachPickup(&order, row.PickupLocation); err != nil {
 			return nil, err
 		}

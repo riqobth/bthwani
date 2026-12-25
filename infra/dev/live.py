@@ -428,7 +428,9 @@ def ensure_shared(selected_roles, running):
         for role in selected_roles:
             if active(role):
                 run("systemctl", "--user", "stop", unit(role))
-        run(env["BTHWANI_PNPM"], "install", "--offline", "--frozen-lockfile",
+        # pnpm's policy checks also need registry metadata, which may be absent
+        # even when package tarballs are cached. Fetch cache misses when needed.
+        run(env["BTHWANI_PNPM"], "install", "--prefer-offline", "--frozen-lockfile",
             "--ignore-scripts", "--strict-peer-dependencies", "--store-dir", cache / "pnpm-store",
             env={**env, "XDG_CACHE_HOME": str(cache / "npm-cache"),
                  "XDG_DATA_HOME": str(cache / "npm-data")}, stdin=sp.DEVNULL)

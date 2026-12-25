@@ -1,12 +1,14 @@
 import Feather from '@expo/vector-icons/Feather';
-import type {DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
+import {useEffect,useState} from 'react';
+import {ServiceError} from '@bthwani/api-client';
+import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
 import {Badge,Banner,Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
-import type {StockReviewFilter} from '../catalog/catalog-list';
+import {stockReviewCounts,type StockReviewFilter} from '../catalog/catalog-list';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
@@ -23,36 +25,88 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
 
-export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,profile,availability,onSettings,onRefreshIntake,onOpenStock,stockReview,stockReadAt,onReviewStock,onRefreshStock}:{
- wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
+export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
+ wide:boolean;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;
- client:ReturnType<typeof productClient>;session:Session;storeId:number;profile:DraftProfile|null;availability:StoreAvailability|null;
- onSettings:(section:StoreSettingsSection)=>void;onRefreshIntake:()=>void;onOpenStock:(id:number)=>void
- stockReview:{empty:number;low:number}|null;stockReadAt?:string;onReviewStock:(filter:StockReviewFilter)=>void;onRefreshStock:()=>void;
+ client:ReturnType<typeof productClient>;session:Session;storeId:number;
+ onSettings:(section:StoreSettingsSection)=>Promise<boolean>;onOpenCatalog:(id:number|StockReviewFilter|null)=>Promise<boolean>;onCatalogDenied:()=>void;
 }){
  const t=useDesignTheme();
  const formatDate=useProductDateTime();
+ const [intakeRevision,setIntakeRevision]=useState(0);
+ const [stockRevision,setStockRevision]=useState(0);
+ const [intakeRead,setIntakeRead]=useState<{client:typeof client;session:Session;storeId:number;revision:number;value:{profile:DraftProfile;availability:StoreAvailability;receivedAt:string}|null}>();
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function load(){
+   try{
+    const [profile,availability]=await Promise.all([client.profile(session,storeId),client.storeAvailability(session,storeId)]);
+    if(live)setIntakeRead({client,session,storeId,revision:intakeRevision,value:{profile,availability,receivedAt:new Date().toISOString()}});
+   }catch{
+    if(live)setIntakeRead({client,session,storeId,revision:intakeRevision,value:null});
+   }
+   if(live)timer=setTimeout(()=>void load(),30000);
+  }
+  void load();
+  return ()=>{live=false;if(timer)clearTimeout(timer)};
+ },[client,session,storeId,intakeRevision]);
+ const currentIntake=intakeRead?.client===client&&intakeRead.session===session&&intakeRead.storeId===storeId&&intakeRead.revision===intakeRevision?intakeRead.value:undefined;
+ const profile=currentIntake?.profile??null;
+ const availability=currentIntake?.availability??null;
  const intake=storeIntakeStatus(profile,availability);
- const bakery=/مخبز|مخابز|أفران|فرن/.test(activity);
+ const bakery=/مخبز|مخابز|أفران|فرن/.test(profile?.activity??'');
  const rows=Array.isArray(orders)?orders:[];
  const pendingCount=summary?.pending??0;
  const activeCount=summary?summary.accepted+summary.ready:0;
+ const [stockRead,setStockRead]=useState<{client:typeof client;session:Session;storeId:number;revision:number;counts:ReturnType<typeof stockReviewCounts>|null;hasEnabledOffer?:boolean;receivedAt?:string}>();
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const publish=(items:CatalogItem[]|null)=>{
+   if(live)setStockRead({client,session,storeId,revision:stockRevision,counts:items?stockReviewCounts(items):null,
+    hasEnabledOffer:items?.some(item=>item.available),receivedAt:items?new Date().toISOString():undefined});
+  };
+  async function load(){
+   try{publish(await client.items(session,storeId))}
+   catch(error){
+    if(live&&error instanceof ServiceError&&[401,403,404].includes(error.status))onCatalogDenied();
+    publish(null);
+   }
+   if(live)timer=setTimeout(()=>void load(),30000);
+  }
+  void load();
+  return ()=>{live=false;if(timer)clearTimeout(timer)};
+ },[client,session,storeId,stockRevision,onCatalogDenied]);
+ const currentStock=stockRead?.client===client&&stockRead.session===session&&stockRead.storeId===storeId&&stockRead.revision===stockRevision?stockRead:undefined;
+ const stockReview=currentStock?.counts;
+ function openCatalog(target:number|StockReviewFilter|null){
+  void onOpenCatalog(target).then(opened=>{if(!opened)setStockRevision(n=>n+1)});
+ }
+ function openSettings(section:StoreSettingsSection){
+  void onSettings(section).then(opened=>{if(!opened){setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}});
+ }
  return <Stack gap="lg">
   <MerchantOverviewIntro wide={wide} bakery={bakery}/>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>
-    <Button compact variant="ghost" disabled={busy} onPress={onRefreshIntake}>تحديث حالة الاستقبال</Button>
+    <Button compact variant="ghost" disabled={busy||currentIntake===undefined} onPress={()=>{setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}}>تحديث حالة الاستقبال</Button>
    </Row>
-   {intake===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:
+   {currentIntake===undefined?<Body role="status" color="muted">جارٍ قراءة إعدادات الاستقبال…</Body>:
+    intake===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:
     intake.length===0?<Body role="status" color="success">تسمح إعدادات الاستقبال الحالية بطلبات جديدة.</Body>:
     intake.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
      {action==='operations'&&availability?.pauseReason?<Body color="muted">{availability.pauseReason}</Body>:null}
      {action!=='review'?<Button compact variant="ghost" disabled={busy}
-      onPress={()=>onSettings(action)}>{intakeLinks[action]}</Button>:null}
+      onPress={()=>openSettings(action)}>{intakeLinks[action]}</Button>:null}
     </Stack>)}
-   <Body size="caption" color="muted">حسب آخر قراءة للإعدادات. تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
+   {currentStock?.hasEnabledOffer===false?<Stack gap="xs">
+    <Body role="status" color="warning">لا توجد عروض مفعّلة في الكتالوج حسب آخر قراءة.</Body>
+    <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
+   </Stack>:null}
+   <Body size="caption" color="muted">{currentIntake?`وقت استلام قراءة الإعدادات · ${formatDate(currentIntake.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>
   <Card testID="merchant-current-orders" padding="lg" gap="md">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
@@ -70,22 +124,23 @@ export function MerchantOverview({wide,activity,orders,summary,onRefreshSummary,
    </Row></>:
     <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
   </Card>
-  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={onOpenStock}/>
+  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
-   {stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>
-    {stockReadAt?<Body size="caption" color="muted">وقت استلام قراءة المخزون · {formatDate(stockReadAt)}</Body>:null}
+   {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:
+    stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>
+    {currentStock?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة المخزون · {formatDate(currentStock.receivedAt)}</Body>:null}
     {stockReview.empty+stockReview.low===0?<Body role="status" color="muted">لا توجد عروض تحتاج مراجعة المخزون حسب آخر قراءة.</Body>:null}
     {stockReview.empty>0?<Stack gap="xs">
      <Body role="status" color="warning">نفد مخزون {stockReview.empty} عروض حسب آخر قراءة.</Body>
-     <Button variant="secondary" disabled={busy} onPress={()=>onReviewStock('empty')}>عرض الأصناف النافدة</Button>
+     <Button variant="secondary" disabled={busy} onPress={()=>openCatalog('empty')}>عرض الأصناف النافدة</Button>
     </Stack>:null}
     {stockReview.low>0?<Stack gap="xs">
      <Body role="status" color="warning">مخزون {stockReview.low} عروض منخفض حسب آخر قراءة.</Body>
-     <Button variant="secondary" disabled={busy} onPress={()=>onReviewStock('low')}>عرض الأصناف منخفضة المخزون</Button>
+     <Button variant="secondary" disabled={busy} onPress={()=>openCatalog('low')}>عرض الأصناف منخفضة المخزون</Button>
     </Stack>:null}
    </>}
-   <Button compact variant="ghost" disabled={busy} onPress={onRefreshStock}>تحديث إشارات المخزون</Button>
+   <Button compact variant="ghost" disabled={busy||stockReview===undefined} onPress={()=>setStockRevision(n=>n+1)}>تحديث إشارات المخزون</Button>
   </Card>
   <Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">

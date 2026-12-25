@@ -3,6 +3,9 @@
 - [x] Implement bounded native navigation, search and restoration with foreground checks.
 - [x] Run the three read-only journeys on the connected physical Android device.
 - [x] Verify Android Hermes exports and native configuration for all three applications.
+- [ ] Verify Customer cart navigation on the connected Android client without changing cart contents; record the current permission state and leave it unchanged.
+
+The added route is covered by the Android journey unit test (20/20; 0.007s). `pnpm run check:live` passed (3.4s), and `specify check` reports the CLI ready. The device attempt took 25.10s and stopped before navigation when `adb dumpsys activity activities` timed out. The Customer package reported `ACCESS_FINE_LOCATION` denied; no permission was changed. Physical cart navigation remains unverified and this task stays open.
 
 The device ran Android API 36 with the installed development clients connected to the local synthetic preview. Customer opened a Store, displayed the YER price, searched for an absent item and restored the results. Merchant opened the catalogue, checked price display and restored search results. Captain opened mission history and returned to the current mission. The diagnostic found no recent missing native module errors.
 

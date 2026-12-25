@@ -1,6 +1,7 @@
 package commerce
 
 import (
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -21,6 +22,9 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	}
 	if (input.PickupSelection == nil) != (order.PickupLocation == nil) ||
 		input.PickupSelection != nil && (input.PickupSelection.BranchId != order.PickupLocation.BranchId || input.PickupSelection.Revision != order.PickupLocation.Revision) {
+		return false
+	}
+	if !reflect.DeepEqual(input.CentralPickup, order.CentralPickup) {
 		return false
 	}
 
@@ -50,13 +54,17 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	if input.Items[0].Expected == nil {
 		return true
 	}
-	offers := make(map[int64]*httpapi.ExpectedOffer, len(input.Items))
+	offers := make(map[int64]httpapi.OrderItemInput, len(input.Items))
 	for _, item := range input.Items {
-		offers[item.ItemId] = item.Expected
+		offers[item.ItemId] = item
 	}
 	for _, line := range order.Items {
-		e := offers[line.ItemId]
+		item := offers[line.ItemId]
+		e := item.Expected
 		if e == nil || e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
+			return false
+		}
+		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
 			return false
 		}
 		delete(offers, line.ItemId)
@@ -74,7 +82,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok {
+	if !ok || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -145,23 +153,42 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.SavedAddressId != nil {
 		savedAddressID = pgtype.Int8{Int64: *input.SavedAddressId, Valid: true}
 	}
-	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
-		Subject:         subj,
-		TargetStore:     input.StoreId,
-		RequestKey:      pgtype.UUID{Bytes: input.RequestId, Valid: true},
-		ItemIds:         itemIDs,
-		Quantities:      quantities,
-		HandoverMethod:  handoverMethod,
-		ServiceAreaID:   serviceAreaID,
-		DeliveryAddress: deliveryAddress,
-		RecipientName:   recipientName,
-		DeliverySource:  deliverySource,
-		PickupBranch:    branch, PickupRevision: pickupRevision,
-		CouponCode:    couponCode,
-		Tender:        tender,
-		RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed,
-		Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
-	})
+	var orderID int64
+	if m := input.Items[0].MeasuredQuantity; m != nil {
+		revision, _ := strconv.ParseInt(m.OfferRevision, 10, 64)
+		var central []byte
+		if input.CentralPickup != nil {
+			central, err = json.Marshal(input.CentralPickup)
+			if err != nil {
+				httpapi.WriteError(w, 400)
+				return
+			}
+		}
+		orderID, err = a.queries.CreateMeasuredPickupOrder(r.Context(), commercequeries.CreateMeasuredPickupOrderParams{
+			Subject: subj, TargetStore: input.StoreId, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true},
+			TargetItem: input.Items[0].ItemId, Kind: string(m.Kind), RequestedBase: m.RequestedBase,
+			ExpectedRevision: revision, ExpectedRate: m.RateMinor, ExpectedCurrency: m.Currency,
+			PickupBranch: branch, PickupRevision: pickupRevision, CentralPickup: central,
+		})
+	} else {
+		orderID, err = a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
+			Subject:         subj,
+			TargetStore:     input.StoreId,
+			RequestKey:      pgtype.UUID{Bytes: input.RequestId, Valid: true},
+			ItemIds:         itemIDs,
+			Quantities:      quantities,
+			HandoverMethod:  handoverMethod,
+			ServiceAreaID:   serviceAreaID,
+			DeliveryAddress: deliveryAddress,
+			RecipientName:   recipientName,
+			DeliverySource:  deliverySource,
+			PickupBranch:    branch, PickupRevision: pickupRevision,
+			CouponCode:    couponCode,
+			Tender:        tender,
+			RiskConfirmed: input.RiskConfirmed != nil && *input.RiskConfirmed,
+			Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
+		})
+	}
 	var pgErr *pgconn.PgError
 	switch {
 	case errors.As(err, &pgErr) && pgErr.Code == "22023":

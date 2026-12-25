@@ -35,6 +35,10 @@ class SourceSnapshotTests(unittest.TestCase):
         self.put("unrelated.txt")
         self.put("tests/journeys/inventory/verify.py")
         self.put("infra/dev/expo-native-config.cjs")
+        sql_tools = ("tools/generate-sqlc.py", "infra/dev/build.py", "infra/dev/sql_sources.py",
+                     "infra/dev/sqlc_schema.py")
+        for tool in sql_tools:
+            self.put(tool)
         files = source_files(self.root)
         self.assertIn(Path("backend/owner.go"), files)
         self.assertEqual((self.root / "backend/owner.go").read_text(), "edited")
@@ -43,6 +47,7 @@ class SourceSnapshotTests(unittest.TestCase):
         self.assertNotIn(Path("unrelated.txt"), files)
         self.assertIn(Path("tests/journeys/inventory/verify.py"), files)
         self.assertIn(Path("infra/dev/expo-native-config.cjs"), files)
+        self.assertTrue(set(map(Path, sql_tools)).issubset(files))
 
     def test_ignored_local_artifacts_are_not_snapshot_inputs(self):
         names = ("backend/.env", "backend/idstore-config-abc/kratos.json",

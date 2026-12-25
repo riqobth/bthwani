@@ -102,3 +102,30 @@ func TestCaptainPickupLocationVisibility(t *testing.T) {
 		t.Fatal("partial location")
 	}
 }
+
+func TestCaptainTaskBinding(t *testing.T) {
+	row := fulfillmentqueries.CaptainTasksRow{
+		Stage: "offered", Targeted: pgtype.Bool{Bool: true, Valid: true},
+		VehicleBinding: []byte(`{"vehicleId":7,"selectionRevision":2,"identityRevision":1}`),
+	}
+	task := buildCaptainTask(row, false, false)
+	if !applyCaptainTaskBinding(row, &task) || task.VehicleId == nil || *task.VehicleId != 7 ||
+		task.SelectionRevision == nil || *task.SelectionRevision != 2 ||
+		task.IdentityRevision == nil || *task.IdentityRevision != 1 {
+		t.Fatal("expected complete targeted binding")
+	}
+	for _, raw := range []string{`{}`, `{"vehicleId":7,"selectionRevision":2}`,
+		`{"vehicleId":0,"selectionRevision":2,"identityRevision":1}`,
+		`{"vehicleId":7,"selectionRevision":0,"identityRevision":1}`,
+		`{"vehicleId":7,"selectionRevision":2,"identityRevision":0}`} {
+		row.VehicleBinding = []byte(raw)
+		if applyCaptainTaskBinding(row, &task) {
+			t.Errorf("accepted invalid binding %s", raw)
+		}
+	}
+	row.VehicleBinding = []byte(`{"vehicleId":7,"selectionRevision":2,"identityRevision":1}`)
+	row.Targeted = pgtype.Bool{Bool: false, Valid: true}
+	if applyCaptainTaskBinding(row, &task) {
+		t.Fatal("automatic offer unexpectedly exposed a binding")
+	}
+}

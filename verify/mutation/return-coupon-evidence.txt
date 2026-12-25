@@ -1,0 +1,24 @@
+$ python3 -B tools/locked-migrate/verify-merchant-coupon-refund.py
+mutate return-coupon-evidence
+files backend/database/migrations/00284_return_coupon_evidence.sql
+planted 9 edits from the list you wrote.
+killed    9. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     9 of 9 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:73  edit: Omit captured coupon and all order lines from the attestation. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:26  edit: Accept a coupon captured for a different Store. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:26  edit: Accept a coupon in a different currency. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:28  edit: Accept a coupon with a mismatched identity or code. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:35  edit: Trust captured discount arithmetic without recalculating. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:27  edit: Accept a released coupon. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:25  edit: Accept inconsistent order unit and line amounts. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:137  edit: Allow rounded-zero coupons in partial refunds. exit 1
+  killed    backend/database/migrations/00284_return_coupon_evidence.sql:240  edit: Allow legacy clients to attest coupon evidence without explicit review. exit 1

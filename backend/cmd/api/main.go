@@ -15,7 +15,6 @@ import (
 	"os/signal"
 	"regexp"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -218,12 +217,9 @@ func main() {
 			httpapi.WriteError(w, 403)
 			return
 		}
-		if (r.Method == http.MethodPut || (r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/delivery-locations/")) || (r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/delivery-locations/") || strings.HasPrefix(r.URL.Path, "/delivery-arrivals/") || r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
-			if len(r.Header.Values("Origin")) != 1 ||
-				!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins) {
-				httpapi.WriteError(w, 403)
-				return
-			}
+		if !browserWriteAllowed(r, local, config.browserOrigins) {
+			httpapi.WriteError(w, 403)
+			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 		defer cancel()

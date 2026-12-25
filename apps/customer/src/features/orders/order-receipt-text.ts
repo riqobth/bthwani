@@ -19,7 +19,7 @@ export function orderReceiptText(order:Order):string {
     'المتجر رقم '+order.storeId,
     'حالة الطلب: '+orderStatusLabel[order.status],
     '',
-    ...order.items.map(item=>`${item.title} · ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.lineTotalMinor)}`),
+    ...order.items.map(item=>item.measuredQuantity?item.title+' · '+item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit+' · '+money(item.lineTotalMinor):`${item.title} · ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.lineTotalMinor)}`),
     ...(order.appliedCoupon?['الكوبون: '+order.appliedCoupon.code+' · الخصم '+money(order.appliedCoupon.discountMinor)]:[]),
     'إجمالي الطلب: '+money(order.totalMinor),
     ...(order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),

@@ -30,7 +30,7 @@ export function CaptainOrderLookup<T>({title,load,render,onUnauthorized}:Props<T
    <Form.Item label={title} htmlFor={inputId} validateStatus={query&&id===null?"error":undefined} help={query&&id===null?"أدخل رقم طلب صحيحًا ضمن النطاق المدعوم.":undefined}>
     <Input id={inputId} aria-label={title} inputMode="numeric" maxLength={16} value={query} onChange={e=>change(e.target.value)}/>
    </Form.Item>
-   <Button htmlType="submit" disabled={id===null} loading={status==='loading'}>بحث</Button>
+   <Button htmlType="submit" disabled={id===null||status==='loading'} aria-busy={status==='loading'}>{status==='loading'?'جارٍ البحث…':'بحث'}</Button>
   </Form>
   {status==='missing'?<Alert type="info" title="لم يُعثر على سجل لهذا الطلب."/>:null}
   {status==='denied'?<Alert type="warning" title="ليس لهذا الحساب إذن قراءة هذا السجل."/>:null}

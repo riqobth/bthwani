@@ -20,7 +20,9 @@ import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui-expo/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
+import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
+import {matchesOffer,selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
@@ -45,6 +47,14 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,board.start,expires,now);
  const tasks=prioritizeMissions(board.tasks,board.start,expires,now);
  const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
+ const {selection,refresh}=useAssignmentSelection(client,session,board.tasks);
+ const sendWithVehicle: Send = (orderId, input) => {
+  if (input.action !== 'claim') return send(orderId, input);
+  const offer=offers.find(task=>task.orderId===orderId);
+  if(!offer||!matchesOffer(selection,offer))return;
+  const binding=selection.status==='ready'?selection.binding:undefined;
+  send(orderId, {...input, ...(binding ?? {})});
+ };
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
  return <Stack gap="lg">
@@ -77,7 +87,9 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session} claimBlocked={active.length>0}/>):
+     {offers.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
+     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={sendWithVehicle} busy={busy} session={session}
+      claimBlocked={active.length>0} vehicleBlocked={!selectionReady(selection)} staleVehicle={selection.status==='ready'&&!matchesOffer(selection,task)}/>):
       <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
        description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>
@@ -122,11 +134,11 @@ export default function Captain(){
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
    page==='earnings'?rows.map(board=>board.kind==='earnings'?<CaptainEarningsPanel key={reader.scope??"earnings"} earnings={board.earnings} client={reader.client} session={reader.session}/>:null):
    page==='cod'?rows.map(board=>board.kind==='cod'?<CodCustodyPanel key="cod" client={reader.client} session={reader.session} initialSummary={board.summary}/>:null):
-   page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
-   page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit}/>:null):
+   page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit} client={reader.client} session={reader.session}/>:null):
+   page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit} client={reader.client} session={reader.session}/>:null):
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
-   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}
-    initialOpenReminder={openReminder}/>:null):
+   <Stack key="vehicle" gap="lg"><VehicleRegistryPanel client={reader.client} session={reader.session}/><VehiclePanel client={reader.client} session={reader.session} initialVehicle={board.vehicle}
+    initialOpenReminder={openReminder}/></Stack>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
     <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
      onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;

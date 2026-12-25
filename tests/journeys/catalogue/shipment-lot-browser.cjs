@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,9 +7,11 @@ const assert=require('node:assert/strict');
 async function verify(){
  const [origin,email,password,storeName,itemId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
-  await serveFixtureRole(page,origin,'merchant');await page.goto(origin);
+  await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
@@ -36,7 +39,7 @@ async function verify(){
   });
   await panel.getByRole('button',{name:'تأكيد حركة الشحنة',exact:true}).click();
   await panel.getByText('تعذر تأكيد الحركة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
-  assert.ok(input.lotId);await page.unroute(path);await page.reload();panel=await inspect();
+  assert.ok(input.lotId);await page.unroute(path);await coverage.checkpoint(page);await page.reload();panel=await inspect();
   const response=page.waitForResponse(r=>path(new URL(r.url()))&&r.request().method()==='POST');
   await panel.getByRole('button',{name:'إعادة التحقق من حركة الشحنة',exact:true}).click();
   const replay=await response;assert.deepEqual(replay.request().postDataJSON(),input);assert.deepEqual(await replay.json(),result);
@@ -45,6 +48,6 @@ async function verify(){
   await current.getByRole('button',{name:'سجل الشحنة',exact:true}).click();
   await current.getByText(new RegExp('تسجيل وصول · 1 · وصول الدفعة ب.*'+input.lotId)).waitFor();
   console.log('PASS Merchant selects actual shipment lot and recovers a lost response');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 verify().catch(e=>{console.error('Shipment lot browser:',e.message);process.exitCode=1});

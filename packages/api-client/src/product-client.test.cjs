@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {productClient:merchantClient,ServiceError,isValidWeeklyHours,isValidServiceAreaIds}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const {productClient:merchantClient,ServiceError,isValidWeeklyHours,isValidServiceAreaIds,validStoreAvailabilityInput,matchesStoreAvailabilityInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 const native={mode:'native',token:'synthetic-session'};
 const browser={mode:'browser'};
 const valid={id:7,name:'Synthetic Store'};
@@ -649,6 +649,21 @@ test('Captain availability checks window bounds and revision acknowledgement',as
  }finally{global.fetch=originalFetch}
 });
 
+test('Operator published directory accepts only unique published Stores',async()=>{
+ const published={id:12,name:'متجر',city:'عدن',address:'شارع',activity:'بقالة',stage:'published',revision:'3',reviewNote:''};
+ try{
+  const requests=fixture([published]);
+  assert.deepEqual(await client('browser').operatorPublishedStores(browser),[published]);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/published-stores');
+  for(const bad of [[published,published],[{...published,stage:'submitted'}],[{...published,stage:'draft'}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorPublishedStores(browser),rejected(503));
+  }
+  fixture({},403);
+  await assert.rejects(client('browser').operatorPublishedStores(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
+
 test('operator store submission queue, review decisions, and wallet credits enforce contracts',async()=>{
  const submission={id:12,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'submitted',revision:'2',reviewNote:''};
  const published={...submission,stage:'published',revision:'3'};
@@ -825,16 +840,8 @@ test('operator commission agreements and settlement enforce contracts',async()=>
   }
 
   const badReqs=fixture([]);
-  await assert.rejects(client('browser').setStoreCommission(browser,0,{commissionBps:500}),rejected(400));
-  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:5001}),rejected(400));
   await assert.rejects(client('browser').settleOperatorOrder(browser,0),rejected(400));
   assert.equal(badReqs.length,0);
-
-  const cReqs=fixture(commission);
-  assert.deepEqual(await client('browser').setStoreCommission(browser,7,{commissionBps:500}),commission);
-  assert.equal(cReqs[0].method,'PUT');
-  fixture({...commission,commissionBps:400});
-  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:500}),rejected(503));
 
   const sReqs=fixture(settled);
   assert.deepEqual(await client('browser').settleOperatorOrder(browser,19),settled);
@@ -844,6 +851,34 @@ test('operator commission agreements and settlement enforce contracts',async()=>
   fixture({code:'conflict'},409);
   await assert.rejects(client('browser').settleOperatorOrder(browser,19),rejected(409));
  }finally{global.fetch=originalFetch}
+});
+
+test('commission policy writes bind the store, revision and request identity',async()=>{
+ const policy={storeId:7,storeName:'مخبز الأمل',commissionBps:500,revision:2,canManage:true};
+ const input={commissionBps:500,revision:1,requestId:'82010000-0000-4000-8000-000000000001'};
+ const api=client('browser');
+ try{
+  const reads=fixture([policy]);
+  assert.deepEqual(await api.operatorCommissionPolicies(browser),[policy]);
+  assert.equal(new URL(reads[0].url).pathname,'/operator/commission-policies');
+  for(const bad of [[policy,policy],[{...policy,revision:-1}],[{...policy,canManage:1}],[{...policy,extra:true}]]){
+   fixture(bad);
+   await assert.rejects(api.operatorCommissionPolicies(browser),rejected(503));
+  }
+  const invalid=fixture(policy);
+  for(const bad of [{...input,revision:-1},{...input,requestId:'bad'},{...input,commissionBps:5001}])
+   await assert.rejects(api.setStoreCommissionPolicy(browser,7,bad),rejected(400));
+  assert.equal(invalid.length,0);
+  const writes=fixture(policy);
+  assert.deepEqual(await api.setStoreCommissionPolicy(browser,7,input),policy);
+  assert.equal(new URL(writes[0].url).pathname,'/operator/stores/7/commission-policy');
+  assert.equal(writes[0].method,'PUT');
+  assert.deepEqual(await writes[0].json(),input);
+  for(const bad of [{...policy,storeId:8},{...policy,commissionBps:400},{...policy,revision:4},{...policy,canManage:false}]){
+   fixture(bad);
+   await assert.rejects(api.setStoreCommissionPolicy(browser,7,input),rejected(503));
+  }
+ }finally{global.fetch=originalFetch;}
 });
 
 test('synthetic agreement preview validates exact amounts and scoped versions',async()=>{
@@ -1187,6 +1222,40 @@ test('reviewed mixed and free pickup orders preserve exact prices and payment se
  }finally{global.fetch=originalFetch}
 });
 
+test('retained availability commands validate the same input as the write contract',async()=>{
+ const base={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:false,revision:'7'};
+ assert.equal(validStoreAvailabilityInput(base),true);
+ const week=Array.from({length:7},()=>[]);
+ assert.equal(validStoreAvailabilityInput({...base,scheduleEnabled:true,weeklyHours:week,closedDates:[],serviceAreaIds:[]}),true);
+ for(const value of [null,[],{...base,extra:true},{...base,revision:'0'},{...base,pauseReason:' bad'},
+  {...base,acceptingOrders:true},{...base,pickupEnabled:false},{...base,scheduleEnabled:true},
+  {...base,weeklyHours:week},{...base,closedDates:['2027-02-30']},{...base,serviceAreaIds:[1,1]},
+  {...base,storeDeliveryEnabled:'true'}])assert.equal(validStoreAvailabilityInput(value),false);
+ const api=client('browser');
+ try{
+  const calls=fixture([]);await assert.rejects(api.setStoreAvailability(browser,7,{...base,revision:'0'}),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('availability reconciliation compares each requested setting and ignores omitted settings',()=>{
+ const week=[[{opensAt:'09:00',closesAt:'10:00'}],[],[],[],[],[],[]];
+ const current={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,
+  storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:true,weeklyHours:week,
+  closedDates:['2027-01-01','2027-02-01'],serviceAreas:[{serviceAreaId:2},{serviceAreaId:9}],revision:'8'};
+ const input={acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'7'};
+ assert.equal(matchesStoreAvailabilityInput(input,current),true);
+ const full={...input,storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:true,
+  weeklyHours:[[{closesAt:'10:00',opensAt:'09:00'}],[],[],[],[],[],[]],
+  closedDates:['2027-02-01','2027-01-01'],serviceAreaIds:[9,2]};
+ assert.equal(matchesStoreAvailabilityInput(full,current),true);
+ for(const changed of [{acceptingOrders:true},{pauseReason:'سبب آخر'},{pickupEnabled:false},{deliveryEnabled:false},
+  {storeDeliveryEnabled:false},{platformDeliveryEnabled:true},{scheduleEnabled:false},
+  {weeklyHours:Array.from({length:7},()=>[])},{closedDates:[]},{serviceAreaIds:[2]}]){
+  assert.equal(matchesStoreAvailabilityInput({...full,...changed},current),false,JSON.stringify(changed));
+ }
+});
+
 test('store operating availability and published store eligibility enforce contracts',async()=>{
  const week=[[],[],[],[],[],[],[]];
  const area={cityId:1,countryCode:'YE',cityName:'عدن',serviceAreaId:3,serviceAreaName:'المعلا'};
@@ -1201,6 +1270,14 @@ test('store operating availability and published store eligibility enforce contr
   let detail=scheduled;
   global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   assert.equal((await client('browser').shop(7)).store.nextOpeningAt,scheduled.nextOpeningAt);
+  assert.equal((await client('browser').publicStore(7)).nextOpeningAt,scheduled.nextOpeningAt);
+  detail={...scheduled,id:8};
+  await assert.rejects(client('browser').publicStore(7),rejected(503));
+  detail=scheduled;
+  await assert.rejects(client('browser').publicStore(0),rejected(400));
+  global.fetch=async()=>Response.json({}, {status:404});
+  await assert.rejects(client('browser').publicStore(7),rejected(404));
+  global.fetch=async request=>Response.json(new URL(request.url).pathname.endsWith('/items')?[]:detail);
   const seen=[],offer={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
   global.fetch=async request=>{
    const url=new URL(request.url);seen.push(url);
@@ -1466,20 +1543,22 @@ test('return evidence preserves missing, conflicting and settled payment distinc
  const load=before=>client('browser').operatorReturnPaymentEvidence(browser,before);
  try{
   const page={items:[item],more:false};
-  const calls=fixture(page);
+  const calls=fixture({...page,couponEvidenceIncluded:true});
   assert.deepEqual(await load({orderId:24,itemId:3}),page);
   assert.equal(new URL(calls[0].url).searchParams.get('beforeOrder'),'24');
   assert.equal(new URL(calls[0].url).searchParams.get('beforeItem'),'3');
+  assert.equal(new URL(calls[0].url).searchParams.get('includeCoupon'),'true');
+  fixture(page);await assert.rejects(load(),rejected(503));
   assert.equal(calls[0].method,'GET');
   for(const wrong of [{...item,returnedQuantity:3},{...item,lineTotalMinor:901},{...item,holdEntryId:null},
    {...item,paymentState:'held'},{...item,paymentState:'no_evidence'}]){
-   fixture({items:[wrong],more:false});
+   fixture({items:[wrong],more:false,couponEvidenceIncluded:true});
    await assert.rejects(load(),rejected(503));
   }
-  fixture({...page,more:true});await assert.rejects(load(),rejected(503));
-  fixture(page);await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
+  fixture({...page,more:true,couponEvidenceIncluded:true});await assert.rejects(load(),rejected(503));
+  fixture({...page,couponEvidenceIncluded:true});await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
   const conflict={...item,paymentState:'evidence_conflict',settlementEntryId:null};
-  fixture({items:[conflict],more:false});
+  fixture({items:[conflict],more:false,couponEvidenceIncluded:true});
   assert.equal((await load()).items[0].paymentState,'evidence_conflict');
   fixture({error:'unavailable'},503);await assert.rejects(load(),rejected(503));
  }finally{global.fetch=originalFetch}
@@ -1494,6 +1573,9 @@ test('return evidence attestation binds exact requested version and rejects diff
   assert.deepEqual(await attest(),receipt);
   assert.equal(new URL(requests[0].url).pathname,'/operator/returns/19/items/3/evidence-attestation');
   assert.equal(requests[0].method,'PUT');
+  await client('browser').attestReturnPaymentEvidence(browser,19,3,version,true);
+  assert.equal((await requests[1].clone().json()).couponReviewed,true);
+
   for(const bad of [{...receipt,version:'b'.repeat(64)},{...receipt,state:'pending',recordedAt:null},{...receipt,recordedAt:null}]){
    fixture(bad);await assert.rejects(attest(),rejected(503));
   }
@@ -1698,7 +1780,7 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
  const absent={...item,paymentState:'no_evidence',holdEntryId:null};
  try{
   for(const known of [item,released,free,absent]){
-   fixture({items:[known],more:false});
+   fixture({items:[known],more:false,couponEvidenceIncluded:true});
    assert.deepEqual((await read()).items,[known]);
   }
   for(const bad of [
@@ -1712,10 +1794,10 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
    {...item,currency:'yer'},{...item,holdEntryId:0},{...item,soldQuantity:10001},
    {...item,attestation:{version:'a'.repeat(64),state:'changed',recordedAt:item.inspectedAt}},
   ]){
-   fixture({items:[bad],more:false});
+   fixture({items:[bad],more:false,couponEvidenceIncluded:true});
    await assert.rejects(read(),rejected(503));
   }
-  fixture({items:[item,released],more:false});
+  fixture({items:[item,released],more:false,couponEvidenceIncluded:true});
   await assert.rejects(read(),rejected(503));
  }finally{global.fetch=originalFetch}
 });
@@ -2202,6 +2284,11 @@ test('Store performance validates period, currencies, ranking and preserves deni
   calls=fixture(performance30);
   assert.deepEqual(await api.storePerformance(native,7,30),performance30);
   assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const measuredPerformance={...performance,topItems:[
+   {itemId:9,title:'أرز',unit:'غ',measurementKind:'mass',quantity:1200,orderCount:2}
+  ]};
+  fixture(measuredPerformance);
+  assert.deepEqual(await api.storePerformance(native,7,7),measuredPerformance);
   const invalidResponses=[
    {...performance,storeId:8},
    {...performance,days:30},
@@ -2219,6 +2306,9 @@ test('Store performance validates period, currencies, ranking and preserves deni
    {...performance,topItems:[{itemId:0,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]},
    {...performance,topItems:[{itemId:8,title:'',unit:'رغيف',quantity:3,orderCount:2}]},
    {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:0,orderCount:2}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],measurementKind:'unknown'}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],unit:'مل'}]},
+   {...performance,topItems:[{...measuredPerformance.topItems[0],measurementKind:null}]},
    {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:1,extra:true}]},
    {...performance,extra:true},
   ];
@@ -2267,6 +2357,14 @@ test('operatorPlatformAnalytics validates periods, payload shape, and auth error
   calls=fixture(summary30);
   assert.deepEqual(await api.operatorPlatformAnalytics(session,30),summary30);
   assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const mixed={...summary,counts:{...counts,completed:3},
+   completedSales:[{currency:'USD',orderCount:1,totalMinor:12},{currency:'YER',orderCount:2,totalMinor:500}],
+   topStores:[...summary.topStores,{storeId:5,storeName:'متجر النور',completedOrders:1,currency:'USD',totalMinor:12}]};
+  fixture(mixed);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),mixed);
+  const empty={...summary,counts:{...counts,completed:0},completedSales:[],topStores:[]};
+  fixture(empty);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),empty);
   const invalidResponses=[
    {...summary,days:30},
    {...summary,from:'invalid'},
@@ -2278,6 +2376,13 @@ test('operatorPlatformAnalytics validates periods, payload shape, and auth error
    {...summary,topStores:[{storeId:1,storeName:'',completedOrders:1,currency:'YER',totalMinor:10}]},
    {...summary,topStores:Array.from({length:6},(_,i)=>({storeId:i+1,storeName:'متجر',completedOrders:1,currency:'YER',totalMinor:10}))},
    {...summary,completedSales:[{currency:'YER',orderCount:2,totalMinor:500},{currency:'YER',orderCount:1,totalMinor:10}]},
+   {...summary,counts:{...counts,completed:3}},
+   {...summary,completedSales:[]},
+   {...summary,topStores:[...summary.topStores,...summary.topStores]},
+   {...summary,topStores:[{...summary.topStores[0],currency:'USD'}]},
+   {...summary,topStores:[{...summary.topStores[0],totalMinor:501}]},
+   {...summary,topStores:[{...summary.topStores[0],completedOrders:1,totalMinor:250},
+    {...summary.topStores[0],storeId:6,completedOrders:2,totalMinor:250}]},
    {...summary,extra:true},
   ];
   for(const invalid of invalidResponses){
@@ -2437,25 +2542,41 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
  const fixture=(body,status=200)=>{
   global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
  };
- const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const p={parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',pickupLatitude:null,pickupLongitude:null,dropoffLatitude:null,dropoffLongitude:null};
  try{
   fixture([p]);
   assert.deepEqual(await api.customerParcels(session),[p]);
+  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',pickupLatitude:15.35,pickupLongitude:44.2,dropoffLatitude:15.36,dropoffLongitude:44.21};
+  const created={...p,pickupLatitude:intent.pickupLatitude,pickupLongitude:intent.pickupLongitude,dropoffLatitude:intent.dropoffLatitude,dropoffLongitude:intent.dropoffLongitude};
+  fixture(created,201);
+  assert.deepEqual(await api.createParcelRequest(session,intent),created);
   fixture(p,201);
-  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'};
-  assert.deepEqual(await api.createParcelRequest(session,intent),p);
+  await assert.rejects(api.createParcelRequest(session,intent),rejected(503));
+  fixture({...created,dropoffLongitude:0},201);
+  await assert.rejects(api.createParcelRequest(session,intent),rejected(503));
   const requestId='13200000-0000-4000-8000-000000000001';
   let attempts=0;
   global.fetch=async request=>{
    attempts++;
    assert.deepEqual(await request.json(),{...intent,requestId});
-   return new Response(JSON.stringify(p),{status:201,headers:{'Content-Type':'application/json'}});
+   return new Response(JSON.stringify(created),{status:201,headers:{'Content-Type':'application/json'}});
   };
   for(const invalid of ['bad','00000000-0000-0000-0000-000000000000']){
    await assert.rejects(api.createParcelRequest(session,{...intent,requestId:invalid}),rejected(400));
   }
+  const {pickupLatitude,...missingPickupLatitude}=intent;
+  const {dropoffLongitude,...missingDropoffLongitude}=intent;
+  for(const invalid of [
+   missingPickupLatitude,
+   missingDropoffLongitude,
+   {...intent,pickupLatitude:null},
+   {...intent,dropoffLongitude:null},
+   {...intent,pickupLatitude:91},
+   {...intent,dropoffLongitude:181},
+   {...intent,pickupLatitude:Number.POSITIVE_INFINITY},
+  ]) await assert.rejects(api.createParcelRequest(session,invalid),rejected(400));
   assert.equal(attempts,0);
-  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),p);
+  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),created);
   assert.equal(attempts,1);
   global.fetch=async request=>{
    assert.equal(request.method,'GET');
@@ -2531,7 +2652,7 @@ test('commerce and mobility readers distinguish malformed records, absent data, 
  const stamp = '2026-12-19T00:00:00Z';
  const coupon = {id:1,storeId:5,code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,redeemedCount:0,maxRedemptions:null,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:stamp,updatedAt:stamp,storeName:'متجر تجريبي'};
  const ride = {id:1,customerPersonId:7,captainPersonId:9,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'assigned',fareMinor:null,fareCurrency:null,revision:2,createdAt:stamp,updatedAt:stamp};
- const parcel = {id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
+ const parcel = {parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
  const vehicle = {captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Test',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:stamp,captainActive:true};
  const staff = {storeId:5,personId:42,grantedBy:7,role:'catalog',active:true,revision:1,createdAt:stamp,updatedAt:stamp,revokedAt:null};
  const cases = [
@@ -2589,7 +2710,7 @@ test('commerce and mobility readers distinguish malformed records, absent data, 
 test('commerce and mobility mutations reject invalid keys locally and never retry a conflict', async t => {
  const api = client('browser');
  const quote = {revision:1,status:'quoted',quoteMinor:100,quoteCurrency:'YER',operatorNote:''};
- const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق'};
+ const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',pickupLatitude:15.35,pickupLongitude:44.2,dropoffLatitude:15.36,dropoffLongitude:44.21};
  const ride = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy'};
  const vehicle = {revision:1,vehicleType:'car',plateNumber:'M-12',makeModel:'Test',color:'Red'};
  const coupon = {code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,active:true};
@@ -2620,7 +2741,9 @@ test('commerce and mobility mutations reject invalid keys locally and never retr
   ]],
   ['submit parcel', () => api.createParcelRequest(browser,parcel), [
    () => api.createParcelRequest(browser,{...parcel,pickupAreaId:0}),
-   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0})
+   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0}),
+   () => api.createParcelRequest(browser,{...parcel,pickupLatitude:null}),
+   () => api.createParcelRequest(browser,{...parcel,dropoffLongitude:undefined})
   ]],
   ['quote parcel', () => api.updateOperatorParcel(browser,1,quote), [
    () => api.updateOperatorParcel(browser,0,quote),
@@ -2655,7 +2778,7 @@ test('parcel and ride receipts reject incomplete or imprecise prices without dis
  const api = client('browser');
  const at = '2026-12-19T00:00:00Z';
  const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
- const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'requested'};
+ const parcel = {...base,parcelPolicyVersion:null,parcelPolicyReturnReasons:null,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'requested'};
  const ride = {...base,vehicleClass:'economy',status:'requested'};
  const readbacks = [
   ['parcel quote', parcel, 'quoteMinor', 'quoteCurrency', api.customerParcels],
@@ -2691,7 +2814,7 @@ test('parcel and ride commands reject successful replies about the wrong record'
  const api = client('browser');
  const at = '2026-12-19T00:00:00Z';
  const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
- const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'cancelled'};
+ const parcel = {...base,parcelPolicyVersion:null,parcelPolicyReturnReasons:null,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'cancelled'};
  const ride = {...base,vehicleClass:'economy',status:'cancelled'};
  const cases = [
   ['Customer cancels parcel', parcel, () => api.cancelCustomerParcel(browser,7,{revision:1})],
@@ -3244,7 +3367,22 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
   ]){
    const calls=fixture(receipt);await assert.rejects(api.createStoreSharedCatalogueOffer(browser,7,bad),rejected(400));assert.equal(calls.length,0);
   }
-  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[{title:'Milk',input:measured}]}),rejected(400));
+  const measuredJob={requestId:rid,commands:[{title:'Milk',input:measured}],next:0,rejection:null,closed:false};
+  fixture(measuredJob);assert.deepEqual(await api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:measuredJob.commands}),measuredJob);
+  fixture([measuredJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),measuredJob);
+  for(const bad of [
+   {title:'Milk',input:measured,update:{itemId:12,title:'Milk',revision:'1'}},
+   {title:'Milk',input:{...measured,measurement:{...measured.measurement,extra:true}}},
+   {title:'Milk',input:{...measured,stockQty:7}},
+   {title:'Milk',input:{...measured,priceMinor:301}}
+  ]){
+   const calls=fixture(measuredJob);
+   await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:[bad]}),rejected(400));
+   assert.equal(calls.length,0);
+   fixture([{...measuredJob,commands:[bad]}]);await assert.rejects(api.getStoreCatalogueImport(browser,7),rejected(503));
+  }
+  fixture({...measuredJob,commands:[{title:'Milk',input:{...measured,measurement:{...measured.measurement,rateMinor:2400},priceMinor:600}}]});
+  await assert.rejects(api.createStoreCatalogueImport(browser,7,{requestId:rid,commands:measuredJob.commands}),rejected(503));
   const importJob={requestId:rid,commands:[{title:'Milk',input:offer}],next:0,rejection:null,closed:false};
   fixture([importJob]);assert.deepEqual(await api.getStoreCatalogueImport(browser,7),importJob);
   fixture([]);assert.equal(await api.getStoreCatalogueImport(browser,7),null);
@@ -3756,7 +3894,7 @@ test('service history validates page order, ownership queries and active separat
 
 test('Parcel handoff codes are limited to assigned transit and confirmation binds the receipt', async () => {
  const api=client('browser'), stamp='2026-12-19T00:00:00Z';
- const parcel={id:7,customerPersonId:3,captainPersonId:9,pickupAreaId:1,pickupAddress:'A',
+ const parcel={parcelPolicyVersion:null,parcelPolicyReturnReasons:null,id:7,customerPersonId:3,captainPersonId:9,pickupAreaId:1,pickupAddress:'A',
   dropoffAreaId:2,dropoffAddress:'B',recipientName:'Synthetic',parcelDescription:'Fixture',
   operatorNote:'',status:'in_transit',revision:5,createdAt:stamp,updatedAt:stamp};
  const proof='abcdef12', delivered={...parcel,status:'delivered',revision:6};
@@ -4196,5 +4334,198 @@ test('Merchant pending page rejects orders that no longer await acceptance',asyn
   await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
   fixture({items:[{...row,storeId:8}],more:false});
   await assert.rejects(api.storeOrderPage(native,7,'pending'),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('enterprise services validate scoped pages, exact receipts and private PDF responses',async()=>{
+ const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
+ const policy={code:'test_service',revision:1,name:'خدمة',active:true,requiresLocations:false,
+  requiredDocumentKinds:['permit'],quoteTerms:'عرض',cancellationTerms:'إلغاء'};
+ const request={id:7,customerPersonId:3,revision:1,status:'requested',description:'وصف',
+  pickupAddress:null,pickupLatitude:null,pickupLongitude:null,dropoffAddress:null,dropoffLatitude:null,
+  dropoffLongitude:null,policy,documents:[],quote:null,acceptedQuoteRevision:null,acceptedAt:null,
+  executionStartedAt:null,executionCompletedAt:null,createdAt:at,updatedAt:at};
+ try{
+  let calls=fixture({items:[policy],more:false});
+  assert.deepEqual(await api.customerServicePolicies(native),{items:[policy],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-policies');
+  calls=fixture({items:[policy],more:false});
+  await assert.rejects(api.operatorServicePolicies(native,'!'),rejected(400));
+  assert.equal(calls.length,0);
+  await assert.rejects(api.operatorServicePolicies(native,'z_service'),rejected(503));
+  fixture({items:[{...policy,active:false}],more:false});
+  await assert.rejects(api.customerServicePolicies(native),rejected(503));
+  fixture({items:[policy],more:true});
+  await assert.rejects(api.operatorServicePolicies(native),rejected(503));
+  const input={requestId:key,policyCode:policy.code,policyRevision:1,description:'وصف'};
+  calls=fixture(request);assert.deepEqual(await api.createCustomerServiceRequest(native,input),request);
+  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
+  fixture({...request,description:'تغيير'});
+  await assert.rejects(api.createCustomerServiceRequest(native,input),rejected(503));
+  calls=fixture({...request,id:8});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
+  fixture({...request,internalNote:'private'});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  fixture({...request,pickupAddress:'partial'});
+  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
+  const quote={revision:2,amountMinor:100,currency:'YER',scope:'نطاق',expiresAt:'2099-01-01T00:00:00Z',createdAt:at};
+  const accepted={...request,revision:3,status:'accepted',quote,acceptedQuoteRevision:2,acceptedAt:at};
+  const started={...accepted,revision:4,status:'in_progress',executionStartedAt:at};
+  const completed={...started,revision:5,status:'completed',executionCompletedAt:at};
+  const start={commandId:key,revision:3,action:'start'};
+  const event={action:'start',revision:4,acceptedQuoteRevision:2,occurredAt:at};
+  fixture({request:started,event});
+  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:started,event});
+  fixture({request:completed,event});
+  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:completed,event});
+  fixture(completed);
+  assert.deepEqual(await api.acceptCustomerServiceQuote(native,7,{revision:2}),completed);
+  for(const receipt of [
+   {request:started,event:{...event,action:'complete'}},
+   {request:started,event:{...event,revision:5}},
+   {request:started,event:{...event,acceptedQuoteRevision:1}},
+   {request:started,event:{...event,occurredAt:'2026-12-25T00:00:00Z'}},
+   {request:{...started,revision:6},event},
+   {request:{...completed,revision:9},event},
+   {request:{...started,executionStartedAt:null},event},
+   {request:{...started,executionCompletedAt:at},event},
+   {request:started,event:{...event,operatorPersonId:9}},
+  ]){
+   fixture(receipt);
+   await assert.rejects(api.recordOperatorServiceExecution(native,7,start),rejected(503));
+  }
+  calls=fixture({request:started,event});
+  await assert.rejects(api.recordOperatorServiceExecution(native,7,{...start,commandId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
+  assert.equal(calls.length,0);
+  global.fetch=async()=>new Response('%PDF-1.7 synthetic %%EOF',{headers:{'Content-Type':'application/pdf'}});
+  const pdf=await api.readCustomerServiceDocument(native,7,8);
+  assert.equal(pdf.type,'application/pdf');assert.equal(await pdf.text(),'%PDF-1.7 synthetic %%EOF');
+  global.fetch=async()=>new Response('not a PDF payload',{headers:{'Content-Type':'text/plain'}});
+  await assert.rejects(api.readOperatorServiceDocument(native,7,8),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('parcel policies preserve committed restrictions and verify publication receipts',async()=>{
+ const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
+ const rules={allowedItemTypes:['documents','food'],allowedSizeClasses:['small'],maxWeightGrams:1500,returnReasons:[]};
+ const policy={version:3,...rules,publishedAt:at};
+ const input={requestId:key,expectedVersion:2,...rules};
+ try{
+  fixture(null);assert.equal(await api.customerParcelPolicy(native),null);
+  fixture(policy);
+  assert.deepEqual(await api.publishOperatorParcelPolicy(native,{...input,allowedItemTypes:['food','documents']}),policy);
+  const calls=fixture(policy);
+  await assert.rejects(api.publishOperatorParcelPolicy(native,{...input,allowedItemTypes:[]}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({...policy,maxWeightGrams:2000});
+  await assert.rejects(api.publishOperatorParcelPolicy(native,input),rejected(503));
+  const parcel={id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',
+   recipientName:'Test',parcelDescription:'Test',operatorNote:'',status:'requested',revision:1,createdAt:at,updatedAt:at,
+   parcelPolicyVersion:3,parcelPolicyReturnReasons:[]};
+  fixture([parcel]);assert.deepEqual(await api.customerParcels(native),[parcel]);
+  for(const invalid of [{parcelPolicyVersion:null},{parcelPolicyReturnReasons:null},
+   {parcelPolicyReturnReasons:['unknown']},{parcelPolicyReturnReasons:['other','other']}]) {
+   fixture([{...parcel,...invalid}]);await assert.rejects(api.customerParcels(native),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('service correspondence binds private pages and exact send receipts to the request',async()=>{
+ const api=client('native'),key='12345678-1234-4234-8234-123456789abc';
+ const message={id:12,serviceRequestId:7,role:'customer',body:'مرحبا',sentAt:'2026-12-24T10:00:00Z'};
+ const older={...message,id:11,role:'operator',body:'رد'};
+ try{
+  let calls=fixture({items:[message,older],more:false});
+  assert.deepEqual(await api.listCustomerServiceCorrespondence(native,7,13),{items:[message,older],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-requests/7/correspondence/messages');
+  assert.equal(new URL(calls[0].url).searchParams.get('before'),'13');
+  calls=fixture({items:[message],more:false});
+  assert.deepEqual(await api.listOperatorServiceCorrespondence(native,7),{items:[message],more:false});
+  assert.equal(new URL(calls[0].url).pathname,'/operator/logistics/service-requests/7/correspondence/messages');
+  fixture(message);
+  assert.deepEqual(await api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),message);
+  fixture({...message,role:'operator'});
+  assert.equal((await api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'})).role,'operator');
+  for(const value of [
+   {...message,serviceRequestId:8},{...message,role:'operator'},{...message,body:'changed'},
+   {...message,internalPersonId:9},{...message,id:0},{...message,sentAt:'invalid'},
+   {...message,body:'\ud800'},{...message,body:'a\nb'},
+  ]){
+   fixture(value);
+   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(503));
+  }
+  for(const value of [
+   {items:[{...message,serviceRequestId:8}],more:false},{items:[older,message],more:false},
+   {items:[message,message],more:false},{items:[message],more:true},{items:[],more:false,private:true},
+   {items:[{...message,body:"a\nb"}],more:false},{items:[{...message,body:"\ud800"}],more:false},
+  ]){
+   fixture(value);
+   await assert.rejects(api.listCustomerServiceCorrespondence(native,7),rejected(503));
+  }
+  fixture({items:[message],more:false});
+  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,12),rejected(503));
+  fixture({...message,role:"operator",body:"changed"});
+  await assert.rejects(api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:"مرحبا"}),rejected(503));
+  calls=fixture(message);
+  for(const body of ['', ' text','a\nb','\ud800','x'.repeat(1001)]){
+   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body}),rejected(400));
+  }
+  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:'00000000-0000-0000-0000-000000000000',body:'x'}),rejected(400));
+  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,0),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({},429);
+  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(429));
+ }finally{global.fetch=originalFetch}
+});
+
+test('order payment sends reviewed terms and reads only the exact durable attempt',async()=>{
+ const api=client('browser'),scope='a'.repeat(64);
+ const requestId='11111111-1111-4111-8111-111111111111';
+ const order={id:8,revision:'3',status:'pending',paymentStatus:'unpaid',totalMinor:125,currency:'YER'};
+ const absent={orderId:8,requestId,state:'absent',terms:null,holdEntryId:null,releaseEntryId:null,settlementEntryId:null};
+ const terms={revision:'3',totalMinor:125,currency:'YER'};
+ const held={...absent,state:'held',terms,holdEntryId:11};
+ const receipt={entryId:11,referenceType:'order_hold',referenceId:8,amountMinor:125,currency:'YER'};
+ const calls=[];
+ let result=absent,status=200;
+ try{
+  global.fetch=async request=>{
+   calls.push(request);
+   const path=new URL(request.url).pathname;
+   if(path==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   if(request.method==='POST'){
+    assert.equal(path,'/orders/8/pay');
+    assert.deepEqual(await request.json(),{requestId,terms});
+    return Response.json(receipt);
+   }
+   assert.equal(path,'/orders/8/payment-attempts/'+requestId);
+   return Response.json(result,{status});
+  };
+  await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(400));
+  await api.list(browser);
+  await api.pay(browser,order,requestId);
+  assert.deepEqual(await api.customerOrderPaymentAttempt(browser,8,requestId),absent);
+  for(result of [held,{...held,state:'released',releaseEntryId:12},{...held,state:'settled',settlementEntryId:12}]){
+   assert.deepEqual(await api.customerOrderPaymentAttempt(browser,8,requestId),result);
+  }
+  for(result of [{...absent,orderId:9},{...absent,requestId:'22222222-2222-4222-8222-222222222222'},
+   {...absent,terms}, {...held,terms:{...terms,revision:'01'}},{...held,terms:{...terms,totalMinor:0}},
+   {...held,terms:{...terms,extra:true}},{...held,releaseEntryId:12},
+   {...held,state:'released',releaseEntryId:11},{...held,state:'settled',settlementEntryId:null},
+   {...held,extra:true},{...absent,holdEntryId:undefined}]){
+   await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(503));
+  }
+  for(status of [401,403,404,503]){
+   await assert.rejects(api.customerOrderPaymentAttempt(browser,8,requestId),rejected(status));
+  }
+  const count=calls.length;
+  for(const invalid of [{...order,revision:'9223372036854775808'},{...order,totalMinor:0},{...order,currency:'yer'}]){
+   await assert.rejects(api.pay(browser,invalid,requestId),rejected(400));
+  }
+  await assert.rejects(api.pay(browser,order,'00000000-0000-0000-0000-000000000000'),rejected(400));
+  await assert.rejects(api.customerOrderPaymentAttempt(browser,8,'invalid'),rejected(400));
+  assert.equal(calls.length,count);
  }finally{global.fetch=originalFetch}
 });

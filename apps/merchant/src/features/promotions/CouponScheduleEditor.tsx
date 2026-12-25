@@ -1,9 +1,6 @@
 import { useState } from "react";
 import {
-  type productClient,
-  type Session,
   type StoreCoupon,
-  ServiceError,
 } from "@bthwani/api-client";
 import {
   Banner,
@@ -12,7 +9,6 @@ import {
   Card,
   Field,
   Row,
-  Stack,
 } from "@bthwani/ui-expo/components";
 import {
   couponDateAfter,
@@ -22,18 +18,12 @@ import {
 } from "./coupon-schedule";
 
 export function CouponScheduleEditor({
-  client,
-  session,
-  storeId,
   coupon,
-  onUpdate,
+  onSave,
   onClose,
 }: {
-  client: ReturnType<typeof productClient>;
-  session: Session;
-  storeId: number;
   coupon: StoreCoupon;
-  onUpdate: (coupon: StoreCoupon) => void;
+  onSave: (coupon: StoreCoupon, startsAt: string | null, expiresAt: string | null) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [start, setStart] = useState(() => couponDayAtAden(coupon.startsAt));
@@ -63,39 +53,12 @@ export function CouponScheduleEditor({
     setBusy(true);
     setMessage("");
     try {
-      const updated = await client.setStoreCouponSchedule(
-        session,
-        storeId,
-        coupon.id,
-        { revision: coupon.revision, startsAt, expiresAt },
-      );
-      onUpdate(updated);
-      onClose();
-    } catch (error) {
-      try {
-        const rows = await client.storeCoupons(session, storeId);
-        const current = rows.find((c) => c.id === coupon.id);
-        if (current) {
-          onUpdate(current);
-          if (
-            current.revision > coupon.revision &&
-            time(current.startsAt) === time(startsAt) &&
-            time(current.expiresAt) === time(expiresAt)
-          ) {
-            onClose();
-            return;
-          }
-        }
-      } catch {}
-      setReview(false);
-      setMessage(
-        error instanceof ServiceError && error.status === 409
-          ? "تعذّر تعديل الموعد. قد يكون الكوبون استُخدم أو تغيّر. حدّث القائمة وراجع حالته."
-          : "تعذّر تأكيد التعديل. راجع الموعد الحالي قبل المحاولة مجددًا.",
-      );
-    } finally {
-      setBusy(false);
-    }
+      if (await onSave(coupon, startsAt, expiresAt)) onClose();
+      else {
+        setReview(false);
+        setMessage("تعذّر تأكيد التعديل. راجع الموعد الحالي قبل المحاولة مجددًا.");
+      }
+    } finally { setBusy(false); }
   }
   const label = (v: string | null | undefined) =>
     v ? couponScheduleLabel(v) : "غير محدد";

@@ -1,17 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {registerHooks}=require('node:module');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-const root=path.resolve(__dirname,'../../..');
-registerHooks({resolve(specifier,context,next){
- if(specifier==='@bthwani/api-client')return next(pathToFileURL(path.join(root,'packages/api-client/src/validation/integer-input.ts')).href,context);
- try{return next(specifier,context)}
- catch(error){
-  if(specifier.startsWith('.')&&!path.extname(specifier))return next(specifier+'.ts',context);
-  throw error;
- }
-}});
+const {root}=require('./source-api.cjs');
 test('fixed packs preserve exact base quantities and minor prices',async()=>{
  const {fixedPack,measurementBase,measurementInput}=await import(pathToFileURL(path.join(root,'apps/merchant/src/features/catalog/fixed-pack.ts')).href);
  for(const kind of ['mass','volume','length']){

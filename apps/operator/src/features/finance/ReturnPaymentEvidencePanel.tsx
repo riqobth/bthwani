@@ -54,7 +54,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
   const active=sequence.current;
   writing.current=true;setAttesting(true);setFeedback('');
   try{
-   const receipt=await client.attestReturnPaymentEvidence(session,row.orderId,row.itemId,version);
+   const receipt=await client.attestReturnPaymentEvidence(session,row.orderId,row.itemId,version,!!row.coupon,row.measuredQuantity);
    if(active!==sequence.current)return;
    setPage(current=>current&&({...current,items:current.items.map(item=>
     item.orderId===row.orderId&&item.itemId===row.itemId?{...item,attestation:receipt}:item)}));
@@ -88,9 +88,23 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
     pagination={false} size="small" scroll={{x:'max-content'}} locale={{emptyText:'لا توجد مرتجعات مفحوصة في هذه الصفحة.'}}
     columns={[
      {title:'الطلب والمتجر',render:(_,row)=>`طلب ${row.orderId} · متجر ${row.storeId}`},
-     {title:'الصنف والكمية',render:(_,row)=>`${row.title} · ${row.returnedQuantity} من ${row.soldQuantity} ${row.unit}`},
+     {title:'الصنف والكمية',render:(_,row)=>row.measuredQuantity?
+      `${row.title} · ${row.measuredQuantity.requestedBase} ${row.measuredQuantity.baseUnit} مستلمة بالكامل`:
+      `${row.title} · ${row.returnedQuantity} من ${row.soldQuantity} ${row.unit}`},
      {title:'الفحص',render:(_,row)=>`${inspectedLabels[row.condition]} · ${row.reason==='wrong_item'?'بلاغ صنف مختلف':'بلاغ صنف تالف'}`},
-     {title:'المبالغ الأصلية',render:(_,row)=>`البند: ${formatMoney(row.lineTotalMinor,row.currency)} · الطلب: ${formatMoney(row.orderTotalMinor,row.currency)}`},
+     {title:'المبالغ الأصلية',render:(_,row)=><Space orientation="vertical" size={0}>
+      <span>البند قبل الخصم {formatMoney(row.lineTotalMinor,row.currency)}</span>
+      {row.measuredQuantity?<><span>السعر لكل {row.measuredQuantity.basisBase} {row.measuredQuantity.baseUnit} · {formatMoney(row.measuredQuantity.rateMinor,row.currency)}</span>
+       <span>إصدار العرض {row.measuredQuantity.offerRevision}</span></>:null}
+      {row.coupon?<><span>إجمالي الطلب قبل الخصم {formatMoney(row.coupon.subtotalMinor,row.currency)}</span>
+       <span>قسيمة التاجر {row.coupon.code} · {row.coupon.title}</span>
+       <span>{row.coupon.discountType==='fixed_minor'?formatMoney(row.coupon.discountValue,row.currency):
+        `${row.coupon.discountValue/100}%`} · خصم محسوب {formatMoney(row.coupon.discountMinor,row.currency)}</span>
+       <details><summary>بنود الطلب المسجّلة</summary>
+        {row.coupon.lines.map(line=><div key={line.itemId}>{line.title} · {line.quantity} {line.unit} × {formatMoney(line.unitPriceMinor,row.currency)} · {formatMoney(line.lineTotalMinor,row.currency)}</div>)}
+       </details></>:null}
+      <span>{row.coupon?'إجمالي الطلب بعد الخصم':'إجمالي الطلب'} {formatMoney(row.orderTotalMinor,row.currency)}</span>
+     </Space>},
      {title:'الدفع الداخلي',render:(_,row)=><Tag color={row.paymentState==='evidence_conflict'?'error':'default'}>{paymentLabels[row.paymentState]}</Tag>},
      {title:'مراجعة الأدلة',render:(_,row)=>{
       const state=row.attestation?.state;
@@ -98,14 +112,17 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
       if(!state)return <Typography.Text type="secondary">المراجعة غير متاحة</Typography.Text>;
       return <Space wrap>
        {state==='changed'?<Tag color="warning">تغيّرت الأدلة منذ المراجعة</Tag>:null}
-       <Popconfirm title="توثيق مراجعة هذه الأدلة؟" description="لا يوافق هذا الإجراء على الاسترداد ولا يغيّر أي مبلغ."
+       <Popconfirm title="توثيق مراجعة هذه الأدلة؟" description={row.measuredQuantity?`أؤكد مراجعة استلام ${row.measuredQuantity.requestedBase} ${row.measuredQuantity.baseUnit} بالكامل وسعر ${formatMoney(row.measuredQuantity.rateMinor,row.currency)} لكل ${row.measuredQuantity.basisBase} ${row.measuredQuantity.baseUnit} وإجمالي ${formatMoney(row.measuredQuantity.amountMinor,row.currency)}. لا يوافق التوثيق على الاسترداد.`:
+        row.coupon?"أؤكد مراجعة القسيمة وبنود الطلب ومبالغ الدفع. لا يوافق هذا الإجراء على الاسترداد.":"لا يوافق هذا الإجراء على الاسترداد ولا يغيّر أي مبلغ."}
         okText="تأكيد التوثيق" cancelText="رجوع" onConfirm={()=>attest(row)}>
         <Button disabled={loading||attesting}>توثيق المراجعة</Button>
        </Popconfirm>
       </Space>;
      }},
      {title:'الاسترداد',render:(_,row)=>row.paymentState==='settled'&&row.attestation?.state==='recorded'?
-      <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
+      row.coupon&&(row.coupon.lineCount!==1||row.returnedQuantity!==row.soldQuantity)?
+       <Typography.Text type="secondary">يتطلب استرداد القسيمة توزيعًا معتمدًا للبنود والكميات</Typography.Text>:
+       <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
      {title:'مراجع القيود',render:(_,row)=>{
       const refs=[row.holdEntryId===null?null:`حجز #${row.holdEntryId}`,row.releaseEntryId===null?null:`فك حجز #${row.releaseEntryId}`,row.settlementEntryId===null?null:`تسوية #${row.settlementEntryId}`].filter(Boolean);
       return refs.length?refs.join(' · '):'لا يوجد مرجع';
@@ -114,7 +131,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
    {refundRow?<Modal open footer={null} title="مراجعة الاسترداد" closable={false} keyboard={false} mask={{closable:false}}>
     <InspectedWalletRefundPanel key={`${refundRow.orderId}:${refundRow.itemId}`} client={client} session={session}
     orderId={refundRow.orderId} itemId={refundRow.itemId} title={refundRow.title} onUnauthorized={onUnauthorized}
-    partial={refundRow.returnedQuantity<refundRow.soldQuantity||refundRow.lineTotalMinor<refundRow.orderTotalMinor} soldQuantity={refundRow.soldQuantity}
+    partial={refundRow.returnedQuantity<refundRow.soldQuantity||(refundRow.coupon?refundRow.coupon.lineCount>1:refundRow.lineTotalMinor<refundRow.orderTotalMinor)} soldQuantity={refundRow.soldQuantity}
     returnedQuantity={refundRow.returnedQuantity}
     onForbidden={onForbidden} onClose={()=>setRefundRow(undefined)}/>
    </Modal>:null}

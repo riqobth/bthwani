@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test packages/api-client/src/assigned-vehicle.test.cjs
+# defect: packages/api-client/src/validation/assigned-vehicle.ts:8 edit: Accept unknown vehicle types
+# exit: 1
+# digest: b64351f518114c0b
+FAIL  assigned-vehicle-readback. a planted defect made the check fail at packages/api-client/src/validation/assigned-vehicle.ts:8: edit: Accept unknown vehicle types (exit 1)
+(node:1364576) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1364576) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<project>/packages/api-client/src/validation/assigned-vehicle.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <project>/packages/api-client/package.json.
+✖ assigned vehicle accepts only the complete task-scoped snapshot (191.441617ms)
+✔ Captain board rejects partial or unexpected bindings and preserves captured snapshots (103.345271ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 444.349688
+
+✖ failing tests:
+
+test at packages/api-client/src/assigned-vehicle.test.cjs:18:1
+✖ assigned vehicle accepts only the complete task-scoped snapshot (191.441617ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/packages/api-client/src/assigned-vehicle.test.cjs:24:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }

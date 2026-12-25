@@ -9,6 +9,7 @@ import {
   parcelQuoteTimeInstant,
   formatParcelWeight,
   parcelQuoteTimeLabel,
+  parcelReturnAllowed,
   type ParcelExceptionReason,
   type ParcelItemType,
   type ParcelRequest,
@@ -178,7 +179,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   function openResolve(row: ParcelRequest) {
     setResolveError(null);
     setResolving(row);
-    setResolveStatus("returned");
+    setResolveStatus(parcelReturnAllowed(row.exceptionReason, row.parcelPolicyReturnReasons) ? "returned" : "cancelled");
     setResolveNote(row.operatorNote ?? "");
   }
 
@@ -384,14 +385,14 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           {error?<Alert type="warning" showIcon title={error}/>:null}
-          <Select style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
-          <Input disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
-          <Input disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <Select aria-label="حالة الطرد" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
+          <Input aria-label="قيمة عرض السعر بالوحدة الصغرى" disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
+          <Input aria-label="عملة العرض" disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
           <label htmlFor="parcel-quote-expiry">انتهاء العرض اختياريًا بتوقيت اليمن
             <Input id="parcel-quote-expiry" type="datetime-local" dir="ltr" disabled={nextStatus!=="quoted"} value={expiryInput}
               onChange={e=>setExpiryInput(e.target.value)} />
           </label>
-          <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
+          <Input.TextArea aria-label="ملاحظة تشغيلية للعميل" rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
         </Space>
       </Modal>
       <Modal
@@ -413,8 +414,12 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
               description={resolving.exceptionNote || undefined}
             />
           ) : null}
-          <Select style={{ width: "100%" }} value={resolveStatus} onChange={setResolveStatus} options={resolveStatusOptions} />
-          <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية اختيارية للعميل" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
+          <Select aria-label="نتيجة تعذّر التسليم" style={{ width: "100%" }} value={resolveStatus} onChange={setResolveStatus}
+            options={resolveStatusOptions.filter(option => option.value !== "returned" ||
+              !!resolving && parcelReturnAllowed(resolving.exceptionReason, resolving.parcelPolicyReturnReasons))} />
+          {resolving && !parcelReturnAllowed(resolving.exceptionReason, resolving.parcelPolicyReturnReasons) ?
+            <Alert type="info" showIcon title="سياسة الطرد لا تسمح بالإرجاع لهذا السبب." /> : null}
+          <Input.TextArea aria-label="ملاحظة تشغيلية اختيارية للعميل" rows={3} maxLength={240} placeholder="ملاحظة تشغيلية اختيارية للعميل" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
         </Space>
       </Modal>
     </Card>

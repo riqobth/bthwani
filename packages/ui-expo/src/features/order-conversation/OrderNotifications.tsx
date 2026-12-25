@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react';
-import type {Session,OrderMessageNotifications,OrderMessageHistory} from '@bthwani/api-client';
+import {useCallback,useEffect,useState} from 'react';
+import type {Session} from '@bthwani/api-client';
 import {useProductDateTime} from '../../date-time/provider';
 import {Badge,Banner,Body,Button,Card,EmptyState,Row,Skeleton,Stack} from '../../components';
 import type {Client} from '../delivery-board';
+import {useNotificationRead} from '../notifications/useNotificationRead';
 
 type Props={
  client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;busy?:boolean;
@@ -15,33 +16,16 @@ function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Pro
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
- const [read,setRead]=useState<{key:string;client:Client;session:Session;storeId?:number;page:OrderMessageNotifications|'unavailable'}>();
- const key=`${String(before??'newest')}:${version}`;
- const page=read?.key===key&&read.client===client&&read.session===session&&read.storeId===storeId?read.page:undefined;
+ const read=useCallback(()=>client.messageNotifications(session,storeId,before),[client,session,storeId,before]);
+ const result=useNotificationRead(read,version);
+ const page=result?.kind==='ready'?result.value:undefined;
  // biome-ignore lint/correctness/useExhaustiveDependencies: Pagination belongs to the authorized scope.
  useEffect(()=>{setBefore(undefined);setBack([])},[client,session,storeId]);
- useEffect(()=>{
-  let live=true;
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  async function load(){
-   try{
-    const result=await client.messageNotifications(session,storeId,before);
-    if(!live)return;
-    setRead({key,client,session,storeId,page:result});
-   }catch{
-    if(!live)return;
-    setRead({key,client,session,storeId,page:'unavailable'});
-   }
-   if(live&&before===undefined)timer=setTimeout(()=>void load(),12000);
-  }
-  void load();
-  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
- },[client,session,storeId,before,key]);
- if(page===undefined)return null;
- if(page==='unavailable')return <Card padding="md" gap="xs">
+ if(result?.kind==='unavailable')return <Card padding="md" gap="xs">
   <Banner tone="warning" role="alert">تعذّر تحميل إشعارات الرسائل.</Banner>
   <Button variant="ghost" onPress={()=>setVersion(n=>n+1)}>إعادة قراءة الإشعارات</Button>
  </Card>;
+ if(page===undefined)return null;
  if(!page.items.length&&!back.length)return null;
  return <Card padding="md" gap="sm" testID="order-message-notifications">
   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
@@ -66,31 +50,22 @@ function NotificationHistory({client,session,storeId,onOpen,busy=false,formatDat
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
- const [read,setRead]=useState<{key:string;client:Client;session:Session;storeId?:number;page:OrderMessageHistory|'unavailable'}>();
- const key=`${String(before??'newest')}:${version}`;
- const page=read?.key===key&&read.client===client&&read.session===session&&read.storeId===storeId?read.page:undefined;
+ const read=useCallback(()=>client.messageHistory(session,storeId,before),[client,session,storeId,before]);
+ const result=useNotificationRead(read,version,open);
+ const page=result?.kind==='ready'?result.value:undefined;
  // biome-ignore lint/correctness/useExhaustiveDependencies: Pagination belongs to the authorized scope.
  useEffect(()=>{setBefore(undefined);setBack([])},[client,session,storeId]);
- useEffect(()=>{
-  if(!open)return;
-  let live=true;
-  void client.messageHistory(session,storeId,before).then(
-   result=>{if(live)setRead({key,client,session,storeId,page:result})},
-   ()=>{if(live)setRead({key,client,session,storeId,page:'unavailable'})}
-  );
-  return ()=>{live=false};
- },[open,client,session,storeId,before,key]);
  return <Card padding="md" gap="sm" testID="order-notification-history">
   <Button variant="ghost" expanded={open} onPress={()=>{
    setOpen(v=>!v);setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }}>{open?'إغلاق سجل إشعارات الرسائل':'سجل إشعارات الرسائل'}</Button>
   {open?<Stack gap="sm">
-   {page===undefined?<Stack gap="xs">
+   {result?.kind==='unavailable'?<Banner tone="warning" role="alert">تعذّر تحميل سجل الإشعارات.</Banner>:
+    page===undefined?<Stack gap="xs">
     <Body role="status">جارٍ تحميل السجل…</Body>
     <Skeleton height={38} radius="control"/>
     <Skeleton height={38} radius="control"/>
    </Stack>:
-    page==='unavailable'?<Banner tone="warning" role="alert">تعذّر تحميل سجل الإشعارات.</Banner>:
     !page.items.length?<EmptyState title="لا توجد إشعارات رسائل في السجل."/>:
     page.items.map(item=><Row key={item.id} justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
      <Button flex={1} variant={item.read?'secondary':'tonal'} disabled={busy} onPress={()=>onOpen(item.orderId)}>
@@ -101,7 +76,7 @@ function NotificationHistory({client,session,storeId,onOpen,busy=false,formatDat
    <Row gap="sm" flexWrap="wrap">
     <Button variant="ghost" onPress={()=>setVersion(n=>n+1)}>تحديث السجل</Button>
     {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الإشعارات الأحدث</Button>:null}
-    {page&&page!=='unavailable'&&page.more?<Button onPress={()=>{
+    {page?.more?<Button onPress={()=>{
      const last=page.items.at(-1)?.id;
      if(last!==undefined){setBack(v=>[...v,before]);setBefore(last)}
     }}>الإشعارات الأقدم</Button>:null}

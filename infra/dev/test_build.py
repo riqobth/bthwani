@@ -12,6 +12,20 @@ from sql_sources import expected_outputs
 
 
 class SqlcReuseTests(unittest.TestCase):
+    def test_supplementary_query_is_staged_and_changes_fingerprint(self):
+        extra = self.query.with_name("vehicle_assignment.sql")
+        extra.write_text("SELECT 2;\n")
+        before = build.sqlc_inputs(Path("."), str(self.tool))
+        extra.write_text("SELECT 3;\n")
+        self.assertNotEqual(before, build.sqlc_inputs(Path("."), str(self.tool)))
+        stage = self.state / "stage"
+        stage.mkdir()
+        def check_stage(args, **kwargs):
+            self.assertEqual((Path(kwargs["cwd"]) / extra).read_text(), "SELECT 3;\n")
+        with patch.object(build.subprocess, "run", side_effect=check_stage):
+            build.ensure_sqlc_generated(self.state, stage, str(self.tool),
+                                        build.query_inputs(Path(".")))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

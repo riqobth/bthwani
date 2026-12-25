@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --experimental-strip-types --test apps/operator/src/ui/operator-destination.test.cjs
+# defect: apps/operator/src/ui/operator-destination.ts:13 operand: delete &&targetId!==undefined
+# exit: 1
+# digest: d48e9588b3a8ebc0
+FAIL  operator-analytics-destinations. a planted defect made the check fail at apps/operator/src/ui/operator-destination.ts:13: operand: delete &&targetId!==undefined (exit 1)
+✔ analytics destinations select the matching workspace views (0.992231ms)
+✖ existing destinations retain their exact targets and filters (0.692563ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107.833976
+
+✖ failing tests:
+
+test at apps/operator/src/ui/operator-destination.test.cjs:14:1
+✖ existing destinations retain their exact targets and filters (0.692563ms)
+  AssertionError [ERR_ASSERTION]: /order-monitor
+      at TestContext.<anonymous> (<project>/apps/operator/src/ui/operator-destination.test.cjs:31:44)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

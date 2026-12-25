@@ -1,0 +1,27 @@
+$ python3 -B tools/locked-migrate/verify-order-payment-terms.py --fixture-only
+mutate order-payment-terms-fence
+files backend/database/migrations/00285_order_payment_terms_fence.sql
+planted 12 edits from the list you wrote.
+killed    12. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     12 of 12 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:59  edit: Accept a changed order revision before a debit. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:59  edit: Accept an altered order amount before a debit. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:59  edit: Accept an altered currency before a debit. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:49  edit: Replay a request with changed revision. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:50  edit: Replay a request with changed amount or currency. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:61  edit: Bind a new request to an existing legacy hold. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:67  edit: Commit a debit without its request evidence. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:73  edit: Expose the unfenced writer to the runtime role. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:116  edit: Expose another Customer payment attempt. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:92  edit: Allow a legacy request ID already bound to another order. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:54  edit: Replay a settled hold as active. exit 1
+  killed    backend/database/migrations/00285_order_payment_terms_fence.sql:93  edit: Attribute a different legacy request to a fenced hold. exit 1

@@ -13,11 +13,11 @@ SELECT logistics.create_parcel_request(
     sqlc.narg(weight_grams)::int,
     sqlc.arg(fragile)::boolean,
     sqlc.narg(pickup_access_note)::text,
-    sqlc.narg(pickup_latitude)::double precision,
-    sqlc.narg(pickup_longitude)::double precision,
+    sqlc.arg(pickup_latitude)::double precision,
+    sqlc.arg(pickup_longitude)::double precision,
     sqlc.narg(dropoff_access_note)::text,
-    sqlc.narg(dropoff_latitude)::double precision,
-    sqlc.narg(dropoff_longitude)::double precision
+    sqlc.arg(dropoff_latitude)::double precision,
+    sqlc.arg(dropoff_longitude)::double precision
 )::jsonb AS parcel;
 
 -- name: GetParcelSubmission :one

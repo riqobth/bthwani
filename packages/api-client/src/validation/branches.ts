@@ -1,4 +1,4 @@
-import type { StoreBranch, StoreBranchInput, PickupLocation, PickupSelection } from '../contracts';
+import type { StoreBranch, StoreBranchInput, PickupLocation, PickupSelection, CentralPickup } from '../contracts';
 import { ServiceError } from '../service-error';
 import { isNonNilUuid, record, storeId, trimmedText } from './primitives';
 
@@ -32,6 +32,10 @@ export function parseStoreBranches(v:unknown,store:number){
 export function parsePickupSelection(v:unknown,status:number):PickupSelection{
  if(!record(v)||Object.keys(v).length!==2||!isNonNilUuid(v.branchId)||typeof v.revision!=='string'||!revision(v.revision,false))throw new ServiceError(status);
  return {branchId:v.branchId.toLowerCase(),revision:v.revision};
+}
+export function parseCentralPickup(v:unknown,status:number):CentralPickup{
+ if(!record(v)||Array.isArray(v)||Object.keys(v).length!==3)throw new ServiceError(status);
+ return {name:trimmedText(v.name,100,status),city:trimmedText(v.city,80,status),address:trimmedText(v.address,240,status)};
 }
 export function parsePickupLocation(v:unknown):PickupLocation{
  if(!record(v)||Object.keys(v).length!==6)throw new ServiceError(503);

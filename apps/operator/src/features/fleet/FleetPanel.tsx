@@ -13,6 +13,8 @@ import { VehicleFuelPanel } from "./VehicleFuelPanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { VehicleSafetyHoldsPanel } from "./VehicleSafetyHoldsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
+import { VehicleRegistryPanel } from "./VehicleRegistryPanel";
+import { VehicleAssignmentPanel } from "./VehicleAssignmentPanel";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
   verified: { label: "موثقة", color: "success" },
@@ -156,8 +158,9 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
 
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%" }}>
+    <VehicleRegistryPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />
     <Card
-      title="الأسطول ومركبات الكباتن"
+      title="الملف التشغيلي الحالي لمركبات الكباتن"
       extra={
         <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
           تحديث الأسطول
@@ -213,6 +216,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       {showSafetyHolds ? <VehicleSafetyHoldsPanel client={client} session={session} vehicles={rows}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
     </Card>
+    <VehicleAssignmentPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
     <Card title="تقارير وقود المركبات" extra={
       <Button onClick={() => setShowFuel(value => !value)}>{showFuel ? "إخفاء الوقود" : "عرض الوقود"}</Button>
     }>

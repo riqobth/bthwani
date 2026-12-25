@@ -62,21 +62,42 @@ func (a Commerce) RecordReturnInspection(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1024, []string{"action"}, []string{"quantity", "condition"})
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 1024, []string{"action"}, []string{"quantity", "condition", "measurement"})
 	action, _ := fields["action"].(string)
 	var units pgtype.Int4
 	var condition pgtype.Text
-	switch action {
-	case "receive":
-		q, valid := httpapi.ParseStrictInt32(fields["quantity"], 1, 10000)
-		if !ok || !valid || len(fields) != 2 {
+	var measurement *httpapi.MeasuredReturnReceiptInput
+	if value, present := fields["measurement"]; present {
+		m, valid := value.(map[string]any)
+		kind, kindOK := m["kind"].(string)
+		base, baseOK := httpapi.ParseStrictInt32(m["receivedBase"], 1, 2147483647)
+		if !valid || len(m) != 2 || !kindOK || (kind != "mass" && kind != "volume" && kind != "length") || !baseOK {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		units = pgtype.Int4{Int32: q, Valid: true}
+		measurement = &httpapi.MeasuredReturnReceiptInput{Kind: httpapi.MeasurementKind(kind), ReceivedBase: base}
+	}
+	switch action {
+	case "receive":
+		if !ok || len(fields) != 2 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		if measurement == nil {
+			q, valid := httpapi.ParseStrictInt32(fields["quantity"], 1, 10000)
+			if !valid {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			units = pgtype.Int4{Int32: q, Valid: true}
+		}
 	case "inspect":
 		v, valid := fields["condition"].(string)
-		if !ok || !valid || !validReturnCondition(v) || len(fields) != 2 {
+		expected := 2
+		if measurement != nil {
+			expected++
+		}
+		if !ok || !valid || !validReturnCondition(v) || len(fields) != expected {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -85,10 +106,17 @@ func (a Commerce) RecordReturnInspection(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.RecordReturnInspection(r.Context(), commercequeries.RecordReturnInspectionParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetOrder: orderId, TargetItem: itemId,
-		Action: action, Units: units, Condition: condition,
-	})
+	var raw []byte
+	var err error
+	if measurement != nil {
+		raw, err = a.queries.RecordMeasuredReturnInspection(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
+			id, orderId, itemId, string(measurement.Kind), measurement.ReceivedBase, action, condition)
+	} else {
+		raw, err = a.queries.RecordReturnInspection(r.Context(), commercequeries.RecordReturnInspectionParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetOrder: orderId, TargetItem: itemId,
+			Action: action, Units: units, Condition: condition,
+		})
+	}
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -106,7 +134,7 @@ func (a Commerce) RecordReturnInspection(w http.ResponseWriter, r *http.Request,
 	}
 	var row httpapi.ReturnInspection
 	if json.Unmarshal(raw, &row) != nil || !validReturnInspection(row, orderId) || row.ItemId != itemId ||
-		(units.Valid && row.Quantity != units.Int32) || (condition.Valid && (row.Condition == nil || string(*row.Condition) != condition.String)) {
+		(units.Valid && row.Quantity != units.Int32) || (measurement != nil && row.Quantity != 1) || (condition.Valid && (row.Condition == nil || string(*row.Condition) != condition.String)) {
 		httpapi.WriteError(w, 503)
 		return
 	}

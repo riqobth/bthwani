@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const adjustMeasuredStockLot = `-- name: AdjustMeasuredStockLot :one
+SELECT inventory.adjust_measured_stock_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::uuid,$8::integer,
+ $9::integer,$10::text)::jsonb AS result
+`
+
+type AdjustMeasuredStockLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Lot         pgtype.UUID
+	Expected    int32
+	Units       int32
+	Reason      string
+}
+
+func (q *Queries) AdjustMeasuredStockLot(ctx context.Context, arg AdjustMeasuredStockLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, adjustMeasuredStockLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Lot,
+		arg.Expected,
+		arg.Units,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const adjustStockLot = `-- name: AdjustStockLot :one
 SELECT inventory.adjust_stock_lot($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,$6::uuid,
@@ -44,6 +82,48 @@ func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) 
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const approveMeasuredStockCount = `-- name: ApproveMeasuredStockCount :one
+SELECT inventory.approve_measured_stock_count($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::uuid,$8::uuid,$9::boolean,
+ $10::bigint,$11::integer,$12::text)::jsonb AS result
+`
+
+type ApproveMeasuredStockCountParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Lot         pgtype.UUID
+	LotCount    bool
+	Expected    int64
+	Physical    int32
+	Reason      string
+}
+
+func (q *Queries) ApproveMeasuredStockCount(ctx context.Context, arg ApproveMeasuredStockCountParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveMeasuredStockCount,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Lot,
+		arg.LotCount,
+		arg.Expected,
+		arg.Physical,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const approveStockCount = `-- name: ApproveStockCount :one
@@ -374,6 +454,24 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	var page []byte
 	err := row.Scan(&page)
 	return page, err
+}
+
+const measuredStockLocations = `-- name: MeasuredStockLocations :one
+SELECT inventory.measured_stock_locations($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type MeasuredStockLocationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+}
+
+func (q *Queries) MeasuredStockLocations(ctx context.Context, arg MeasuredStockLocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, measuredStockLocations, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const ownerBundleAssembly = `-- name: OwnerBundleAssembly :one
@@ -747,6 +845,77 @@ func (q *Queries) ReceiveBranchStock(ctx context.Context, arg ReceiveBranchStock
 	return receipt, err
 }
 
+const receiveMeasuredLot = `-- name: ReceiveMeasuredLot :one
+SELECT inventory.receive_measured_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::integer,$8::text,
+ $9::text,$10::date)::jsonb AS result
+`
+
+type ReceiveMeasuredLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Units       int32
+	Reference   string
+	Code        string
+	Expiry      pgtype.Date
+}
+
+func (q *Queries) ReceiveMeasuredLot(ctx context.Context, arg ReceiveMeasuredLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receiveMeasuredLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Units,
+		arg.Reference,
+		arg.Code,
+		arg.Expiry,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const receiveMeasuredStock = `-- name: ReceiveMeasuredStock :one
+SELECT inventory.receive_measured_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::integer,$8::text)::jsonb AS result
+`
+
+type ReceiveMeasuredStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Units       int32
+	Reference   string
+}
+
+func (q *Queries) ReceiveMeasuredStock(ctx context.Context, arg ReceiveMeasuredStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receiveMeasuredStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Units,
+		arg.Reference,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const receivePurchaseLot = `-- name: ReceivePurchaseLot :one
 SELECT inventory.receive_purchase_lot($1::uuid,$2::bigint,$3::bigint,
  $4::uuid,$5::uuid,$6::uuid,$7::uuid,
@@ -1073,6 +1242,41 @@ type SupplierPageParams struct {
 
 func (q *Queries) SupplierPage(ctx context.Context, arg SupplierPageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, supplierPage, arg.Subject, arg.TargetStore, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const transferMeasuredBranchStock = `-- name: TransferMeasuredBranchStock :one
+SELECT inventory.transfer_measured_branch_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::uuid,
+ $6::uuid,$7::text,$8::integer,$9::bigint)::jsonb AS result
+`
+
+type TransferMeasuredBranchStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Kind        string
+	RequestKey  pgtype.UUID
+	Branch      pgtype.UUID
+	Flow        string
+	Units       int32
+	Expected    int64
+}
+
+func (q *Queries) TransferMeasuredBranchStock(ctx context.Context, arg TransferMeasuredBranchStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferMeasuredBranchStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Kind,
+		arg.RequestKey,
+		arg.Branch,
+		arg.Flow,
+		arg.Units,
+		arg.Expected,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

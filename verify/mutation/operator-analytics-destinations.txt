@@ -1,0 +1,41 @@
+$ node --experimental-strip-types --test apps/operator/src/ui/operator-destination.test.cjs
+mutate operator-analytics-destinations
+files apps/operator/src/ui/operator-destination.ts
+planted 20 of 215 possible edits (sampled, seed 1, at most 20).
+killed    18. The check failed on a planted defect.
+survived  2. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     18 of 20 caught of the defects that ran, 90%.
+
+survivors. Each is a defect the check did not notice.
+  apps/operator/src/ui/operator-destination.ts:3  word: 'published' becomes 'status'
+  apps/operator/src/ui/operator-destination.ts:3  word: 'active' becomes 'published'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  apps/operator/src/ui/operator-destination.ts:3  word: 'published' becomes 'status'
+  survived  apps/operator/src/ui/operator-destination.ts:3  word: 'active' becomes 'published'
+  killed    apps/operator/src/ui/operator-destination.ts:13  operand: delete &&targetId!==undefined. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:13  compare: === becomes !==. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:13  word: 'dispatch-monitor' becomes 'open'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:13  compare: !== becomes ===. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:15  word: 'ledger' becomes 'unsettled'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:17  condition: key==='captains'&&targetId!==undefined becomes true. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:18  word: 'marketing-campaigns' becomes 'unsettled'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:19  compare: === becomes !==. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:19  word: 'support' becomes 'active'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:20  condition: key==='appearance-merchant' becomes false. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  operand: delete (key==='stores'&&view==='published')||. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  word: 'stores' becomes 'active'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  word: 'published' becomes 'open'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  word: 'published' becomes 'dispatch-monitor'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  word: 'active' becomes 'published'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:21  word: 'active' becomes 'unsettled'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:22  word: 'ledger' becomes 'open'. exit 1
+  killed    apps/operator/src/ui/operator-destination.ts:22  word: 'support' becomes 'active'. exit 1

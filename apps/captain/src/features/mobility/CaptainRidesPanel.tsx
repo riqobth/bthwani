@@ -7,8 +7,11 @@ import {
   type RideStatus,
   type RideVehicleClass,
   type TransitionCaptainRideInput,
+  type Session,
+  type productClient,
 } from '@bthwani/api-client';
 import {
+  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -20,6 +23,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
+import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 
@@ -49,19 +53,28 @@ type Props = {
   rides: CaptainRide[];
   busy: boolean;
   commit: Commit;
+  client: ReturnType<typeof productClient>;
+  session: Session;
 };
 
-export function CaptainRidesPanel({rides, busy, commit}: Props) {
+export function CaptainRidesPanel({rides, busy, commit, client, session}: Props) {
   const theme = useDesignTheme();
+  const {selection,refresh}=useAssignmentSelection(client,session,rides);
   const mine = rides.filter(r => r.status === 'assigned' || r.status === 'arrived' || r.status === 'in_progress');
   const openRequests = rides.filter(r => r.status === 'requested');
   const history = rides.filter(r => r.status === 'completed' || r.status === 'cancelled');
 
   function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
+    if(action==='accept'&&!selectionReady(selection))return;
+    const binding=action==='accept'&&selection.status==='ready'?selection.binding:undefined;
     commit(async (client, session) => {
-      const updated = await client.transitionCaptainRide(session, ride.id, {revision: ride.revision, action});
+      const updated = await client.transitionCaptainRide(session, ride.id, {
+        revision: ride.revision,
+        action,
+        ...(binding ?? {}),
+      }).catch((error:unknown)=>{refresh();throw error;});
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
-    }, 'تغيّرت حالة الرحلة أو لم تعد متاحة. راجع القائمة المحدّثة.');
+    }, 'تغيّرت حالة الرحلة أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
 
   function renderRide(ride: CaptainRide) {
@@ -76,6 +89,7 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
             <Badge tone={statusMeta[ride.status].tone}>{statusMeta[ride.status].label}</Badge>
           </Row>
         </Row>
+        <AssignedVehicleLabel vehicle={'assignedVehicle' in ride?ride.assignedVehicle:undefined}/>
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
         {'pickupAccessNote' in ride && ride.pickupAccessNote ? (
           <Body size="caption" color="muted">{`تفاصيل الانطلاق: ${ride.pickupAccessNote}`}</Body>
@@ -99,7 +113,7 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
           <Button
             compact
             variant={ride.status === 'requested' ? 'primary' : 'tonal'}
-            disabled={busy}
+            disabled={busy||(ride.status==='requested'&&!selectionReady(selection))}
             onPress={() => transition(ride, step.action)}
           >
             {step.label}
@@ -130,6 +144,7 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
       </Card>
       <Card>
         <SectionTitle>طلبات الرحلات المتاحة</SectionTitle>
+        {openRequests.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
         {openRequests.length === 0 ? (
           <EmptyState
             icon={<Feather name="inbox" size={24} color={theme.accent} />}

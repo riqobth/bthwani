@@ -1,0 +1,20 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-merchant-coupon-refund.py
+# defect: backend/database/migrations/00282_merchant_coupon_full_refund.sql:33 edit: Accept a coupon captured for another Store
+# exit: 1
+# digest: 77c68307374d4a49
+FAIL  merchant-coupon-full-refund. a planted defect made the check fail at backend/database/migrations/00282_merchant_coupon_full_refund.sql:33: edit: Accept a coupon captured for another Store (exit 1)
+MIGRATION_APPLIED_COUNT 281
+MIGRATION_APPLIED_COUNT 2
+PASS Upgrade preserves historical refund receipt, journal and exact replay
+PASS Legacy zero-coupon receipts replay while unrecorded approvals require review
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 163, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 145, in main
+    run("docker", "exec", "-i", NAME, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "<project>/tools/locked-migrate/verify-merchant-coupon-refund.py", line 24, in run
+    raise RuntimeError(f"{args[0]} failed with {result.returncode}\n{result.stderr[-2500:]}")
+RuntimeError: docker failed with 3
+ERROR:  a coupon from another Store is ineligible
+CONTEXT:  PL/pgSQL function inline_code_block line 166 at ASSERT

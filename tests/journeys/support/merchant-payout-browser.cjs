@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -10,6 +11,7 @@ let phase='startup';
  for(const origin of [merchantOrigin,operatorOrigin,providerUrl])
   assert.match(origin,/^http:\/\/(?:merchant\.localhost|operator\.localhost|127\.0\.0\.1):[0-9]+$/);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  const login=async(page,[email,password])=>{
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -19,6 +21,7 @@ let phase='startup';
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   await serveFixtureRole(page,merchantOrigin,'merchant',{gateway:true});
+  await coverage.start(page,'merchant',merchantOrigin);
   await page.goto(merchantOrigin);await login(page,owner);
   await page.getByText('اختر متجراً',{exact:true}).waitFor();
   await page.getByRole('button',{name:'الحساب',exact:true}).click();
@@ -46,7 +49,7 @@ let phase='startup';
   assert.ok(requestId);
   await first.page.getByRole('button',{name:'التحقق من طلب السحب نفسه',exact:true}).click();
   await first.page.getByText('بانتظار مراجعة المالية',{exact:true}).waitFor();
-  await first.context.close();
+  await coverage.finish(first.page);await first.context.close();
 
   phase='cross-device readback';
   const recovered=await merchant();
@@ -55,6 +58,7 @@ let phase='startup';
   const context=await browser.newContext({viewport:{width:1280,height:800}});
   const operator=await context.newPage();
   await serveFixtureRole(operator,operatorOrigin,'operator',{gateway:true});
+  await coverage.start(operator,'operator',operatorOrigin);
   await operator.goto(operatorOrigin);await login(operator,reviewer);
   await openOperatorSection(operator,'سحب المستحقات');
   const row=operator.getByRole('region',{name:`طلب سحب ${requestId}`,exact:true});
@@ -139,11 +143,12 @@ let phase='startup';
   const deniedContext=await browser.newContext({viewport:{width:1280,height:800}});
   const denied=await deniedContext.newPage();
   await serveFixtureRole(denied,operatorOrigin,'operator',{gateway:true});
+  await coverage.start(denied,'operator',operatorOrigin);
   await denied.goto(operatorOrigin);await login(denied,ungranted);
   await openOperatorSection(denied,'سحب المستحقات');
   await denied.getByText('ليس لهذا الحساب إذن مراجعة طلبات السحب.',{exact:true}).waitFor();
   await denied.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true}).waitFor();
-  await deniedContext.close();await context.close();await recovered.context.close();
+  await coverage.finish(denied);await deniedContext.close();await coverage.finish(operator);await context.close();await coverage.finish(recovered.page);await recovered.context.close();
   console.log('PASS Merchant payout lost response, recovery, review, provider reconciliation and rejection');
- }finally{await browser.close();}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();};}
 })().catch(error=>{console.error('FAIL Merchant payout browser',phase,error);process.exitCode=1;});

@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,9 +7,11 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 async function run(){
  const [origin,storeId,itemId,largerId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   await serveFixtureRole(page,origin,'customer');
+  await coverage.start(page,'customer',origin);
   await page.goto(origin+'/store/'+storeId);
   const search=page.getByLabel('البحث في منتجات المتجر',{exact:true});
   await search.fill('أرز المقارنة');
@@ -28,6 +31,6 @@ async function run(){
   const ids=await page.getByTestId(/^market-offer-/).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-testid')));
   assert.deepEqual(ids,['market-offer-'+largerId,'market-offer-'+itemId]);
   console.log('PASS Customer sees exact comparison and sale price in card and details');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

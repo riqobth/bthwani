@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
@@ -8,9 +9,11 @@ let phase = 'startup';
   const [origin, owner, other, fixture] = JSON.parse(readFileSync(0, 'utf8'));
   assert.match(origin, /^http:\/\/(?:customer\.localhost|127\.0\.0\.1):[0-9]+$/);
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await serveFixtureRole(page, origin, 'customer', { gateway: true });
+    await coverage.start(page,'customer',origin);
     const login = async ([email, password]) => {
       await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
       await page.getByLabel('كلمة المرور', { exact: true }).fill(password);
@@ -83,9 +86,9 @@ let phase = 'startup';
     assert.equal(await page.getByText('تم تأكيد الشحن', { exact: true }).count(), 0);
     assert.equal(await page.getByText('مبلغ الشحن 2.50 YER', { exact: true }).count(), 0);
     console.log('PASS Customer receipt lookup, recovery, status and account isolation');
-    await page.close();
+    await coverage.finish(page);await page.close();
   } finally {
-    await browser.close();
+    try{await coverage.finishAll();}finally{await browser.close();};
   }
 })().catch(error => {
   console.error('FAIL Customer wallet receipt browser', phase, error);

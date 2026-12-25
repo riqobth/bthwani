@@ -1,0 +1,19 @@
+$ node --experimental-transform-types --test packages/api-client/src/assigned-vehicle.test.cjs
+mutate assigned-vehicle-readback
+files packages/api-client/src/validation/assigned-vehicle.ts, packages/api-client/src/validation/fulfillment.ts
+planted 4 edits from the list you wrote.
+killed    4. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     4 of 4 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    packages/api-client/src/validation/assigned-vehicle.ts:8  edit: Accept unknown vehicle types. exit 1
+  killed    packages/api-client/src/validation/assigned-vehicle.ts:7  edit: Accept extra internal identifiers. exit 1
+  killed    packages/api-client/src/validation/fulfillment.ts:63  edit: Expose a captured vehicle on an unclaimed offer. exit 1
+  killed    packages/api-client/src/validation/fulfillment.ts:81  edit: Discard the captured binding. exit 1

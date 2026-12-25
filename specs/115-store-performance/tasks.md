@@ -4,9 +4,10 @@
 - [x] Add SQL fixtures for authorization, window boundaries, currency totals, top items and empty stores; wire migration verification.
 - [x] Extend OpenAPI, generated bindings and API client with strict validation; add client tests.
 - [x] Replace the Merchant activity card with the period-aware performance panel and update browser journeys.
-- [ ] Run focused verification and record evidence.
+- [x] Run focused verification and record evidence in issue #60.
 
-Implementation is present in 972de20. Focused verification remains open until the Store performance SQL and rendered journey evidence is recorded for the applicable candidate.
+Implementation was introduced in 972de20. Existing SQL and rendered journey
+evidence is recorded in issue #60. The current freshness check is described below.
 
 ## Current stock from historical rankings
 
@@ -31,3 +32,8 @@ Live and fast checks and Web builds passed. Focused Merchant orders
 qualification passed 38 checks, including Chrome refresh and navigation to the
 low-stock filter, plus the ranking-to-stock action. Cleanup was verified.
 Native interaction remains unverified.
+
+## Open-screen freshness
+
+- [x] Revalidate the existing Store aggregate while the overview remains open and fence obsolete reads.
+- [x] Verify live changes, period switching, revoked access and recovery in the Merchant browser.

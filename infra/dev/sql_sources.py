@@ -13,11 +13,18 @@ def query_sources(backend):
     return paths
 
 
+def query_inputs(backend):
+    """Include supplementary SQL files owned by each query package."""
+    return sorted({sql for source in query_sources(backend)
+                   for sql in source.parent.glob("*.sql") if sql.is_file()})
+
+
 def expected_outputs(backend):
     base = Path(backend)
-    return {p.parent.relative_to(base) / name
-            for p in query_sources(base)
-            for name in ("db.go", "models.go", "query.sql.go")}
+    sources = query_inputs(base)
+    return ({p.parent.relative_to(base) / (p.name + ".go") for p in sources} |
+            {p.parent.relative_to(base) / name
+             for p in query_sources(base) for name in ("db.go", "models.go")})
 
 
 def verify_outputs(backend):

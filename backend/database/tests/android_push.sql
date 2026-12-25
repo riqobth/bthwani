@@ -131,6 +131,7 @@ DECLARE
     message_id bigint;
     installation uuid := '89920000-0000-4000-8000-000000000050';
     lease uuid := '89910000-0000-4000-8000-000000000051';
+    retry_lease uuid := '89910000-0000-4000-8000-000000000053';
 BEGIN
     -- The historical v96 fixture also runs before dispatch fencing exists.
     IF to_regprocedure('notifications.authorize_android(bigint,uuid,text)') IS NULL THEN
@@ -153,6 +154,24 @@ BEGIN
       WHERE id=job.job_id;
     ASSERT NOT notifications.authorize_android(job.job_id,lease,job.token);
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000052'));
+    ASSERT NOT EXISTS(SELECT FROM notifications.order_push_queue WHERE id=job.job_id);
+
+    -- A failed send keeps the same job identity, waits before retrying, and
+    -- ignores a stale worker. Exhaustion retires the job without claiming delivery.
+    INSERT INTO notifications.order_push_queue(installation_id,message_id) VALUES(installation,message_id);
+    SELECT * INTO STRICT job FROM notifications.claim_android(lease);
+    PERFORM notifications.finish_android(job.job_id,lease,job.token,'retry');
+    ASSERT EXISTS(SELECT FROM notifications.order_push_queue WHERE id=job.job_id
+      AND attempts=1 AND lease_id IS NULL AND available_at>clock_timestamp());
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android(retry_lease));
+    UPDATE notifications.order_push_queue SET available_at=clock_timestamp()-interval '1 second'
+      WHERE id=job.job_id;
+    SELECT * INTO STRICT job FROM notifications.claim_android(retry_lease);
+    ASSERT job.attempts=2;
+    PERFORM notifications.finish_android(job.job_id,lease,job.token,'sent');
+    ASSERT notifications.authorize_android(job.job_id,retry_lease,job.token);
+    UPDATE notifications.order_push_queue SET attempts=5 WHERE id=job.job_id;
+    PERFORM notifications.finish_android(job.job_id,retry_lease,job.token,'retry');
     ASSERT NOT EXISTS(SELECT FROM notifications.order_push_queue WHERE id=job.job_id);
 END;
 $$;

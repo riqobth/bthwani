@@ -233,6 +233,41 @@ func (q *Queries) CreateSharedOffer(ctx context.Context, arg CreateSharedOfferPa
 	return item_id, err
 }
 
+const createVariableOffer = `-- name: CreateVariableOffer :one
+SELECT catalog.create_variable_sale_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::bigint,
+ $7::text,$8::integer,$9::boolean)::jsonb AS result
+`
+
+type CreateVariableOfferParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	Variant       int64
+	RequestKey    pgtype.UUID
+	Kind          string
+	Rate          int64
+	Currency      string
+	AvailableBase int32
+	Available     bool
+}
+
+func (q *Queries) CreateVariableOffer(ctx context.Context, arg CreateVariableOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createVariableOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Variant,
+		arg.RequestKey,
+		arg.Kind,
+		arg.Rate,
+		arg.Currency,
+		arg.AvailableBase,
+		arg.Available,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const findOwnerGTIN = `-- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items($1::uuid,$2::bigint,$3::text)::bigint AS item_id
 `
@@ -473,6 +508,22 @@ func (q *Queries) MarketplaceBasketComparison(ctx context.Context, arg Marketpla
 	return comparison, err
 }
 
+const marketplaceVariableBarcodeOffers = `-- name: MarketplaceVariableBarcodeOffers :one
+SELECT catalog.marketplace_variable_barcode_offers($1::text,$2::bigint)::jsonb AS result
+`
+
+type MarketplaceVariableBarcodeOffersParams struct {
+	Code    string
+	AfterID int64
+}
+
+func (q *Queries) MarketplaceVariableBarcodeOffers(ctx context.Context, arg MarketplaceVariableBarcodeOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplaceVariableBarcodeOffers, arg.Code, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorCatalogueProposalPage = `-- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page($1::uuid,NULL::bigint,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -560,6 +611,24 @@ type OperatorVariantImageParams struct {
 
 func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantImageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorVariantImage, arg.Subject, arg.Variant)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerVariableOffers = `-- name: OwnerVariableOffers :one
+SELECT catalog.owner_variable_offers($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OwnerVariableOffersParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	AfterID     int64
+}
+
+func (q *Queries) OwnerVariableOffers(ctx context.Context, arg OwnerVariableOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerVariableOffers, arg.Subject, arg.TargetStore, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -711,6 +780,24 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	var images []byte
 	err := row.Scan(&images)
 	return images, err
+}
+
+const publicVariableOffers = `-- name: PublicVariableOffers :one
+SELECT catalog.public_variable_offers($1::bigint,$2::bigint,
+ $3::text)::jsonb AS result
+`
+
+type PublicVariableOffersParams struct {
+	TargetStore int64
+	AfterID     int64
+	Code        pgtype.Text
+}
+
+func (q *Queries) PublicVariableOffers(ctx context.Context, arg PublicVariableOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicVariableOffers, arg.TargetStore, arg.AfterID, arg.Code)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
@@ -1085,6 +1172,41 @@ func (q *Queries) UpdateSharedVariant(ctx context.Context, arg UpdateSharedVaria
 		arg.Label,
 		arg.Attributes,
 		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const updateVariableOffer = `-- name: UpdateVariableOffer :one
+SELECT catalog.update_variable_sale_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bigint,
+ $6::text,$7::bigint,$8::text,$9::boolean)::jsonb AS result
+`
+
+type UpdateVariableOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	RequestKey  pgtype.UUID
+	Expected    int64
+	Kind        string
+	Rate        int64
+	Currency    string
+	Available   bool
+}
+
+func (q *Queries) UpdateVariableOffer(ctx context.Context, arg UpdateVariableOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateVariableOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Kind,
+		arg.Rate,
+		arg.Currency,
+		arg.Available,
 	)
 	var result []byte
 	err := row.Scan(&result)

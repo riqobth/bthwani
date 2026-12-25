@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {randomUUID} = require('node:crypto');
@@ -11,6 +12,7 @@ let phase='startup';
  for(const origin of [captainOrigin,operatorOrigin,providerUrl])
   assert.match(origin,/^http:\/\/(?:captain\.localhost|operator\.localhost|127\.0\.0\.1):[0-9]+$/);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  const wallet='55555555-5555-4555-8555-555555555555';
  const rejectedWallet='66666666-6666-4666-8666-666666666666';
  try{
@@ -18,6 +20,7 @@ let phase='startup';
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
    await serveFixtureRole(page,captainOrigin,'captain',{gateway:true});
+   await coverage.start(page,'captain',captainOrigin);
    await page.goto(captainOrigin);
    await login(page,owner);
    await page.getByRole('button',{name:'المزيد',exact:true}).click();
@@ -51,7 +54,7 @@ let phase='startup';
   await request(first.page,wallet);
   await first.page.getByText('لم تتضح نتيجة الطلب. تحقق من الطلب نفسه قبل إعادة المحاولة.',{exact:true}).waitFor();
   assert.ok(committed&&requestId);
-  await first.context.close();
+  await coverage.finish(first.page);await first.context.close();
 
   phase='cross-device recovery';
   const recovered=await captain();
@@ -63,6 +66,7 @@ let phase='startup';
   const context=await browser.newContext({viewport:{width:1280,height:800}});
   const operator=await context.newPage();
   await serveFixtureRole(operator,operatorOrigin,'operator',{gateway:true});
+  await coverage.start(operator,'operator',operatorOrigin);
   await operator.goto(operatorOrigin);
   await login(operator,reviewer);
   await openOperatorSection(operator,'مراجعة تغيير محافظ الكباتن');
@@ -96,7 +100,7 @@ let phase='startup';
   await row.getByRole('button',{name:'تأكيد القرار',exact:true}).click();
   await operator.getByText('تم التحقق من تسجيل القرار نفسه.',{exact:true}).waitFor();
   assert.ok(reviewed);
-  await operator.reload();
+  await coverage.checkpoint(operator);await operator.reload();
   await operator.getByText('لا توجد طلبات تغيير للعرض.',{exact:true}).waitFor();
   await recovered.page.getByRole('button',{name:'تحديث الحالة',exact:true}).click();
   await recovered.page.getByText('اعتُمد التغيير',{exact:true}).waitFor();
@@ -122,9 +126,9 @@ let phase='startup';
   await nextRow.getByText('مرفوض',{exact:true}).waitFor();
   await recovered.page.getByRole('button',{name:'تحديث الحالة',exact:true}).click();
   await recovered.page.getByText('رُفض التغيير',{exact:true}).waitFor();
-  await latest.context.close();
-  await context.close();
-  await recovered.context.close();
+  await coverage.finish(latest.page);await latest.context.close();
+  await coverage.finish(operator);await context.close();
+  await coverage.finish(recovered.page);await recovered.context.close();
   console.log('PASS wallet ownership unknown outcome, cross-device recovery, approval and rejection');
- }finally{await browser.close();}
+ }finally{try{await coverage.finishAll();}finally{await browser.close();};}
 })().catch(error=>{console.error('FAIL wallet ownership browser',phase,error);process.exitCode=1;});

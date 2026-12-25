@@ -1,7 +1,7 @@
-import {normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant,type SharedCatalogueOfferInput} from '@bthwani/api-client';
+import {measuredPriceMinor,normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant,type SharedCatalogueOfferInput} from '@bthwani/api-client';
 import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
 
-export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin'] as const;
+export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin','packKind','baseAmount','rateMinor'] as const;
 export type ImportField=typeof importFields[number];
 export type ImportMapping=Record<ImportField,number>;
 export type ImportTable={headers:string[];rows:string[][];mapping:ImportMapping};
@@ -9,7 +9,8 @@ const aliases:Record<ImportField,string[]>={
  title:['title','name','اسم المنتج','الاسم'],unit:['unit','وحدة البيع','الوحدة'],
  priceMinor:['priceminor','السعر بالوحدة الصغرى'],currency:['currency','العملة'],
  stockQty:['stockqty','stock','المخزون'],available:['available','التوفر'],
- gtin:['gtin','barcode','الباركود']
+ gtin:['gtin','barcode','الباركود'],packKind:['packkind','نوع القياس'],
+ baseAmount:['baseamount','مقدار العبوة'],rateMinor:['rateminor','سعر الوحدة المرجعية']
 };
 
 export function parseOfferCSV(text:string):ImportTable{
@@ -47,7 +48,8 @@ export function workbookOfferTable(rows:string[][]):ImportTable{
  return offerTableFromRows(rows.map(r=>[...r,...Array<string>(width-r.length).fill('')]));
 }
 
-export type ImportRow={line:number;title:string;unit:string;priceMinor:number;currency:string;stockQty:number;available:boolean;gtin:string;error:string};
+type PackMeasurement=NonNullable<SharedCatalogueOfferInput['measurement']>;
+export type ImportRow={line:number;title:string;unit:string;priceMinor:number;currency:string;stockQty:number;available:boolean;gtin:string;error:string;measurement?:PackMeasurement};
 export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[]{
  const indices=importFields.map(k=>mapping[k]).filter(n=>n>=0);
  const validMapping=indices.length===new Set(indices).size&&importFields.slice(0,6).every(k=>mapping[k]>=0)&&indices.every(n=>n<table.headers.length);
@@ -61,12 +63,28 @@ export function mapOfferRows(table:ImportTable,mapping:ImportMapping):ImportRow[
   const stockQty=parseIntegerInput(read('stockQty'),0,2147483647);
   const a=read('available').toLowerCase(),raw=read('gtin'),gtin=raw?normalizeGTIN(raw):'';
   const available=a==='true'||a==='1'||a==='نعم';
+  const kind=read('packKind').toLowerCase(),sizeText=read('baseAmount'),rateText=read('rateMinor');
+  let measurement:PackMeasurement|undefined,invalidPack=false;
+  if(kind||sizeText||rateText){
+   const packKind=kind==='mass'||kind==='volume'||kind==='length'?kind:null;
+   const size=parseIntegerInput(sizeText,1,Number.MAX_SAFE_INTEGER);
+   const rate=parseIntegerInput(rateText,0,Number.MAX_SAFE_INTEGER);
+   if(!packKind||size===null||rate===null||stockQty===null||priceMinor===null)invalidPack=true;
+   else {
+    const total=BigInt(size)*BigInt(stockQty);
+    const suffix=packKind==='mass'?'غ':packKind==='volume'?'مل':'مم';
+    if(total>BigInt(Number.MAX_SAFE_INTEGER)||unit!==`عبوة ${size} ${suffix}`||
+      measuredPriceMinor(rate,size)!==priceMinor)invalidPack=true;
+    else measurement={kind:packKind,baseAmount:size,availableBase:Number(total),rateMinor:rate};
+   }
+  }
   const validText=(v:string,max:number)=>!!v&&Array.from(v).length<=max&&!/[\p{Cc}\uFFFD]/u.test(v);
   let error=!validMapping?'راجع مطابقة الأعمدة.':
    !validText(title,120)||!validText(unit,40)||priceMinor===null||stockQty===null||!/^[A-Z]{3}$/.test(currency)||
    !['true','false','1','0','نعم','لا'].includes(a)||gtin===null?'بيانات الصف غير صالحة.':'';
+  if(!error&&invalidPack)error='تحقق من نوع القياس ومقدار العبوة وسعرها والكمية الكاملة.';
   if(validMapping&&gtin&&(counts.get(gtin)??0)>1)error='باركود مكرر في الملف.';
-  return {line:i+2,title,unit,priceMinor:priceMinor??0,currency,stockQty:stockQty??0,available,gtin:gtin??'',error};
+  return {line:i+2,title,unit,priceMinor:priceMinor??0,currency,stockQty:stockQty??0,available,gtin:gtin??'',error,...(measurement?{measurement}:{})};
  });
 }
 
@@ -133,14 +151,15 @@ export function offerImportStore(storage:StockTransferStorage,scope:string,store
    let legacy=false;
    if(!raw&&preferences!==storage){raw=storage.read(prefKey);legacy=!!raw}
    if(!raw)return null;
-   const saved=JSON.parse(raw) as {headers:string[];mapping:ImportMapping};
+   const saved=JSON.parse(raw) as {headers:string[];mapping:Partial<ImportMapping>};
+   if(saved?.mapping)for(const field of importFields)if(saved.mapping[field]===undefined)saved.mapping[field]=-1;
    const valid=saved&&JSON.stringify(saved.headers)===JSON.stringify(headers)&&saved.mapping&&
-    importFields.every(k=>Number.isInteger(saved.mapping[k])&&saved.mapping[k]>=-1&&saved.mapping[k]<headers.length);
+    importFields.every(k=>{const n=saved.mapping[k];return Number.isInteger(n)&&n!==undefined&&n>=-1&&n<headers.length});
    if(!valid)return null;
    if(legacy){
     try{preferences.write(prefKey,raw);storage.clear(prefKey)}catch{}
    }
-   return saved.mapping;
+   return saved.mapping as ImportMapping;
   },
   saveMapping:(headers:string[],mapping:ImportMapping)=>{
    const value=JSON.stringify({headers,mapping});

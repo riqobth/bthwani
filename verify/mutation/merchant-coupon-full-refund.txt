@@ -1,0 +1,23 @@
+$ python3 -B tools/locked-migrate/verify-merchant-coupon-refund.py
+mutate merchant-coupon-full-refund
+files backend/database/migrations/00282_merchant_coupon_full_refund.sql
+planted 8 edits from the list you wrote.
+killed    8. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     8 of 8 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:33  edit: Accept a coupon captured for another Store. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:41  edit: Trust the captured fixed discount without validating its original value. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:105  edit: Omit the captured coupon evidence from the approval version. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:36  edit: Allow a released coupon to support a refund. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:92  edit: Ignore the exact original hold escrow posting. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:34  edit: Accept a coupon identity belonging to another Store or code. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:21  edit: Ignore rounded-zero captured coupons. exit 1
+  killed    backend/database/migrations/00282_merchant_coupon_full_refund.sql:82  edit: Accept a settlement credited to an unrelated Merchant. exit 1

@@ -9,6 +9,10 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from financial_policy_concurrency import verify as verify_financial_policy_concurrency
+from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
+from measured_order_concurrency import verify as verify_measured_order_concurrency
+from order_payment_terms_concurrency import verify as verify_order_payment_terms_concurrency
 from replenishment_concurrency import verify as verify_replenishment_concurrency
 from shipment_unit_concurrency import verify as verify_shipment_unit_concurrency
 from catalogue_import_concurrency import verify as verify_catalogue_import_concurrency
@@ -2345,6 +2349,15 @@ try:
         if lookup.returncode: print("Public catalogue lookup fixture:",lookup.stderr[-2500:],flush=True)
         check("Public catalogue lookup preserves publication, scope and pagination",lookup.returncode==0)
 
+        # Preserve an existing preview setting and historical order terms through
+        # the policy authority migration without inventing publication evidence.
+        result=finish(start(migrations,280))
+        if result[0]: print("Pre-policy migration diagnostic:",result[2][-2500:],flush=True)
+        check("v280 is ready for financial policy migration",result[0]==0 and version()=="280")
+        sql("INSERT INTO merchants.stores(id,name) VALUES (99520,'Legacy commission fixture'); "
+            "INSERT INTO finance.store_commissions(store_id,commission_bps) VALUES (99520,321);")
+        previous_commissions=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY store_id) FROM finance.store_commissions x")
+        previous_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
         result=finish(start(migrations))
@@ -2352,6 +2365,39 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        check("Financial policy upgrade preserves settings and historical terms without grants or invented receipts",
+              sql("SELECT jsonb_agg(to_jsonb(x)-'revision' ORDER BY store_id) FROM finance.store_commissions x")==previous_commissions
+              and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==previous_terms
+              and sql("SELECT count(*) FROM finance.store_commission_publishers")=="0"
+              and sql("SELECT count(*) FROM finance.store_commission_policy_receipts")=="0"
+              and sql("SELECT revision FROM finance.store_commissions WHERE store_id=99520")=="1")
+        with (SOURCE.parent/"tests/parcel_required_endpoint_pins.sql").open() as fixture:
+            parcel_pins=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                               stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_pins.returncode: print("Required parcel pin fixture:",parcel_pins.stderr[-2500:],flush=True)
+        check("Required parcel pins preserve runtime scope, replay and historical readback",parcel_pins.returncode==0)
+        for filename, description in (
+            ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
+            ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
+            ("financial_policy_authority.sql", "Financial policy requires current scoped authority and immutable receipts"),
+            ("merchant_coupon_full_refund.sql", "Full coupon refunds preserve captured net, settlement, scope and replay"),
+            ("catalogue_import_fixed_packs.sql", "Catalogue imports preserve explicit fixed packs, replay and order snapshots"),
+            ("return_coupon_evidence.sql", "Coupon return attestations bind captured terms and reject unsupported partial refunds"),
+            ("measured_sale_quantities.sql", "Measured and discrete offers preserve typed quantities, authority and compatibility"),
+            ("measured_sale_lifecycle.sql", "Measured orders preserve exact stock, settlement and refund evidence"),
+            ("store_performance_measured.sql", "Store performance sums measured physical quantities by offer"),
+            ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
+            ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
+            ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
+            ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
+            ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
+            ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
+        ):
+            with (SOURCE.parent/"tests"/filename).open() as fixture:
+                result=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                              stdin=fixture,capture_output=True,text=True,timeout=30)
+            if result.returncode: print(filename+" fixture:",result.stderr[-2500:],flush=True)
+            check(description,result.returncode==0)
         with (SOURCE.parent/"tests/marketplace_barcode_discovery.sql").open() as fixture:
             barcode=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)
@@ -2376,11 +2422,27 @@ try:
         with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
             performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
+        with (SOURCE.parent/"tests/payment_hold_replay.sql").open() as fixture:
+            hold=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                        stdin=fixture,capture_output=True,text=True,timeout=30)
+        if hold.returncode: print("Payment hold replay fixture:",hold.stderr[-2500:],flush=True)
+        check("Payment hold replay rejects released and settled holds",hold.returncode==0)
         with (SOURCE.parent/"tests/operator_store_ranking.sql").open() as fixture:
             ranking=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                            stdin=fixture,capture_output=True,text=True,timeout=30)
         if ranking.returncode: print("Operator store ranking fixture:",ranking.stderr[-2500:],flush=True)
         check("Operator store ranking does not compare amounts across currencies",ranking.returncode==0)
+
+        verify_financial_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        with (SOURCE.parent/"tests/merchant_coupon_full_refund.sql").open() as fixture:
+            coupon_setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                                 "-v","coupon_refund_concurrency=1","-U","postgres","-d","stores"],
+                                stdin=fixture,capture_output=True,text=True,timeout=30)
+        if coupon_setup.returncode: print("Coupon refund concurrency fixture:",coupon_setup.stderr[-2500:],flush=True)
+        check("Coupon refund concurrency fixture committed in disposable database",coupon_setup.returncode==0)
+        verify_merchant_coupon_refund_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_order_payment_terms_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
         probe1,probe2=latest+1,latest+2

@@ -1,3 +1,4 @@
+import { parseAssignedVehicle } from '../validation/assigned-vehicle';
 import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../validation/service-history";
 import type { ClientContext } from "../client-context";
 import type {
@@ -57,6 +58,9 @@ function validCoordPair(lat: unknown, lng: unknown): boolean {
     typeof lng === "number" && Number.isFinite(lng) && lng >= -180 && lng <= 180
   );
 }
+function validRequiredCoordPair(lat: unknown, lng: unknown): boolean {
+  return lat !== undefined && lat !== null && lng !== undefined && lng !== null && validCoordPair(lat, lng);
+}
 function validAccessAndPins(r: Record<string, unknown>): boolean {
   return (
     validAccessNote(r.pickupAccessNote) &&
@@ -65,8 +69,22 @@ function validAccessAndPins(r: Record<string, unknown>): boolean {
     validCoordPair(r.dropoffLatitude, r.dropoffLongitude)
   );
 }
+function validParcelCreationAccessAndPins(r: Record<string, unknown>): boolean {
+  return (
+    validAccessNote(r.pickupAccessNote) &&
+    validAccessNote(r.dropoffAccessNote) &&
+    validRequiredCoordPair(r.pickupLatitude, r.pickupLongitude) &&
+    validRequiredCoordPair(r.dropoffLatitude, r.dropoffLongitude)
+  );
+}
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
+}
+function validCommittedPolicy(r:Record<string,unknown>):boolean {
+  const reasons=r.parcelPolicyReturnReasons;
+  if(r.parcelPolicyVersion===null)return reasons===null;
+  return storeId(r.parcelPolicyVersion)&&Array.isArray(reasons)&&reasons.length<=exceptionReasons.size&&
+    reasons.every(reason=>typeof reason==="string"&&exceptionReasons.has(reason))&&new Set(reasons).size===reasons.length;
 }
 
 function parseCaptainParcel(value: unknown): CaptainParcel {
@@ -100,6 +118,8 @@ function parseParcel(value: unknown): ParcelRequest {
     throw new ServiceError(503);
   }
   const r = value as Record<string, unknown>;
+  const assignedVehicle = parseAssignedVehicle(r.assignedVehicle);
+  if (assignedVehicle && r.status === 'quoted') throw new ServiceError(503);
   if (
     "handoffCode" in r ||
     !storeId(r.id) ||
@@ -116,6 +136,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validPayloadAttributes(r) ||
+    !validCommittedPolicy(r) ||
     !validAccessAndPins(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
     !validQuoteExpiry(r.quoteExpiresAt) ||
@@ -166,7 +187,7 @@ export function logisticsOperations(context: ClientContext) {
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
           !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
-          !validAccessAndPins(body as unknown as Record<string, unknown>) ||
+          !validParcelCreationAccessAndPins(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
@@ -176,7 +197,11 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.pickupLatitude !== body.pickupLatitude || receipt.pickupLongitude !== body.pickupLongitude ||
+          receipt.dropoffLatitude !== body.dropoffLatitude || receipt.dropoffLongitude !== body.dropoffLongitude)
+          throw new ServiceError(503);
+        return receipt;
       }),
     approveCustomerParcelQuote: (s: Session, id: number, revision: number) =>
       bounded(async (signal): Promise<ParcelRequest> => {

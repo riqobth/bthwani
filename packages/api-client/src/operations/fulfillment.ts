@@ -34,6 +34,10 @@ export function fulfillmentOperations(context: ClientContext) {
       }),
     delivery: (s: Session, id: number, body: DeliveryInput) =>
       bounded(async (signal) => {
+        const hasVehicle =
+          body.vehicleId !== undefined ||
+          body.selectionRevision !== undefined ||
+          body.identityRevision !== undefined;
         if (
           !storeId(id) ||
           !/^[1-9][0-9]{0,18}$/.test(body.revision) ||
@@ -47,7 +51,12 @@ export function fulfillmentOperations(context: ClientContext) {
           ].includes(body.action) ||
           (body.action === "receive"
             ? !proofPattern.test(body.handoffCode ?? "")
-            : body.handoffCode !== undefined)
+            : body.handoffCode !== undefined) ||
+          (hasVehicle &&
+            (body.action === "receive" ||
+              !storeId(body.vehicleId) ||
+              !storeId(body.selectionRevision) ||
+              !storeId(body.identityRevision)))
         )
           throw new ServiceError(400);
         const r = await api.POST("/orders/{id}/delivery", {

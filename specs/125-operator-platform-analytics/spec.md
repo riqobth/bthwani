@@ -31,3 +31,30 @@ snapshot of a creation cohort and can change on refresh.
 The platform counts describe the snapshot at `until`, regardless of the
 selected creation window. Display its timestamp separately. Pending settlement,
 Store review and open support counts link to their named operational sections.
+
+### Aggregate consistency
+
+The client rejects a response when completed sales counts disagree with the
+completed cohort, or when duplicate Store/currency rows or ranked totals exceed
+the corresponding currency's sales. A Store may appear in multiple currencies.
+
+### Store order navigation
+
+The action for a ranked Store opens the order monitor with the exact Store
+and completed status selected. The monitor shows all periods and currencies.
+Published Stores need not appear in the pending Store approval queue.
+
+Reference review used Fleetbase Storefront
+`6d9ab8f91d26e007c7773f99b560737dd6a476f3`,
+`server/src/Http/Controllers/AnalyticsController.php`. It scopes order
+analytics by Store. BTHWANI reuses its existing authorized order monitor and
+validated Store and status filters for the action. No source was imported
+from the AGPL-3.0 reference.
+
+### Platform actions
+
+Each live count opens its matching operational view. Published Stores include
+direct-only publication and exclude pending reviews. The authorized directory
+is read-only for publication decisions and links to the existing appearance
+editor. Active Captains, open support cases and unsettled orders open their
+corresponding filtered sections. Preserve unsent support drafts when navigating.

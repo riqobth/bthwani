@@ -5,16 +5,15 @@ import {CodCustodyPanel} from './CodCustodyPanel';
 import {settlementAttention} from './settlement-attention';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {formatProductDateTime} from '@bthwani/experience';
-import {CommissionSettings} from './CommissionSettings';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { Link } from 'react-router';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
   formatMoney,ServiceError,
-  parseIntegerInput,
   type Session,
   type StoreCommission,
   type UnsettledOrder,
@@ -27,6 +26,7 @@ interface LedgerOverviewPanelProps {
   client: OperatorClient;
   session: Session;
   active: boolean;
+  focusUnsettled?: string;
   orderId?: number;
   storeId?: number;
   onUnauthorized: () => void;
@@ -37,11 +37,21 @@ export function LedgerOverviewPanel({
   client,
   session,
   active,
+  focusUnsettled,
   orderId,
   storeId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
+  const unsettledSection=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!active||!focusUnsettled)return;
+    const frame=requestAnimationFrame(()=>{
+      unsettledSection.current?.scrollIntoView({block:'start'});
+      unsettledSection.current?.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[active,focusUnsettled]);
   const [reconciliationId,setReconciliationId]=useState<number|null>(null);
   const [entryReconciliationId,setEntryReconciliationId]=useState<number|null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
@@ -49,24 +59,19 @@ export function LedgerOverviewPanel({
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [queueQuery,setQueueQuery]=useState('');
+  const [exactOrderId,setExactOrderId]=useState<number>();
   const [missingOnly,setMissingOnly]=useState(false);
   const [queueReadAt,setQueueReadAt]=useState<Date|null>(null);
   useEffect(()=>{
-    if(active){setQueueQuery(orderId===undefined?'':String(orderId));setMissingOnly(false)}
+    if(active){setQueueQuery(orderId===undefined?'':String(orderId));setExactOrderId(orderId);setMissingOnly(false)}
   },[active,orderId]);
-  const {missing,visible}=settlementAttention(unsettled,missingOnly);
+  const {missing,visible}=settlementAttention(unsettled,missingOnly,exactOrderId);
   const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
+  const ledgerRead=useRef(0);
   const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [storeIdInput, setStoreIdInput] = useState('');
-  const [bpsInput, setBpsInput] = useState('');
-  useEffect(()=>{
-    if(!active)return;
-    setStoreIdInput(storeId===undefined?'':String(storeId));
-    setBpsInput('');
-  },[active,storeId]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -99,7 +104,10 @@ export function LedgerOverviewPanel({
   );
 
   const loadLedger = useCallback(async () => {
+    const read=++ledgerRead.current;
     setLoading(true);
+    setLedgerReady(false);
+    setQueueReadAt(null);
     try {
       const [accRows, entryRows, commRows, unsettledRows] = await Promise.all([
         client.operatorLedgerAccounts(session),
@@ -107,6 +115,7 @@ export function LedgerOverviewPanel({
         client.operatorStoreCommissions(session),
         client.operatorUnsettledOrders(session),
       ]);
+      if(read!==ledgerRead.current)return;
       setAccounts(accRows);
       setEntries(entryRows);
       setCommissions(commRows);
@@ -115,40 +124,21 @@ export function LedgerOverviewPanel({
       setLedgerReady(true);
       return unsettledRows;
     } catch (err) {
+      if(read!==ledgerRead.current)return;
       setLedgerReady(false);
+      setAccounts([]);setEntries([]);setCommissions([]);setUnsettled([]);
       handleServiceError(err, 'تعذر تحميل بيانات دفتر الأستاذ.');
     } finally {
-      setLoading(false);
+      if(read===ledgerRead.current)setLoading(false);
     }
   }, [client, handleServiceError, session]);
 
+  const ledgerContext=active?orderId??null:undefined;
   useEffect(() => {
+    if(ledgerContext===undefined)return;
     void loadLedger();
-  }, [loadLedger]);
-
-  async function handleSaveCommission() {
-    if (busyKey !== null) return;
-    const storeId = parseIntegerInput(storeIdInput, 1, Number.MAX_SAFE_INTEGER);
-    const commissionBps = parseIntegerInput(bpsInput, 0, 5000);
-    if (storeId === null || commissionBps === null) {
-      setNotice({ type: 'error', text: 'أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.' });
-      return;
-    }
-    setBusyKey('commission');
-    setNotice(null);
-    try {
-      const saved = await client.setStoreCommission(session, storeId, { commissionBps });
-      await loadLedger();
-      setNotice({
-        type: 'success',
-        text: `تم حفظ عمولة المتجر رقم ${saved.storeId} (${saved.commissionBps} نقطة أساس).`,
-      });
-    } catch (err) {
-      handleServiceError(err, 'تعذر حفظ نسبة العمولة.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
+    return ()=>{ledgerRead.current++};
+  }, [ledgerContext,loadLedger]);
 
   function forgetUnknown(orderId: number) {
     setUnknownSettlements(rows => rows.filter(id => id !== orderId));
@@ -211,12 +201,6 @@ export function LedgerOverviewPanel({
     finally { setBusyKey(null); }
   }
 
-  const commissionColumns: ColumnsType<StoreCommission> = [
-    { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
-    { title: 'اسم المتجر', dataIndex: 'storeName', key: 'storeName' },
-    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
-  ];
-
   const unsettledColumns: ColumnsType<UnsettledOrder> = [
     { title: 'رقم الطلب', dataIndex: 'orderId', key: 'orderId', width: 110 },
     { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
@@ -249,22 +233,22 @@ export function LedgerOverviewPanel({
       ))}
 
       <div>
-        <Button onClick={() => void loadLedger()} loading={loading} disabled={busyKey !== null}>
-          تحديث الدفتر
+        <Button aria-label="تحديث الدفتر" aria-busy={loading} onClick={() => void loadLedger()} disabled={busyKey !== null || loading}>
+          {loading ? 'جارٍ تحديث الدفتر…' : 'تحديث الدفتر'}
         </Button>
       </div>
-      <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
+      <div ref={unsettledSection} tabIndex={-1}><Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
         {ledgerReady&&queueReadAt?<Typography.Text type="secondary">
           آخر قراءة للقائمة · {formatProductDateTime(queueReadAt.toISOString())}
         </Typography.Text>:null}
         {ledgerReady&&(missing>0||missingOnly)?<Alert type="warning" showIcon
           title={missing>0?`طلبات تحتاج مطابقة شروط العمولة · ${missing}`:"لا توجد طلبات تحتاج مطابقة شروط العمولة"}
           description={missing>0?"التسوية متوقفة لهذه الطلبات حتى تتوفر شروط مثبتة. تظهر أولًا في القائمة.":"حدّث الدفتر للتحقق من القائمة الحالية."}
-          action={<Button size="small" onClick={()=>{setMissingOnly(v=>!v);setQueueQuery('')}}>
+          action={<Button size="small" onClick={()=>{setMissingOnly(v=>!v);setExactOrderId(undefined);setQueueQuery('')}}>
             {missingOnly?'عرض جميع طلبات التسوية':'عرض الطلبات التي تحتاج مطابقة'}
           </Button>}/> : null}
         <Input aria-label="البحث في طلبات التسوية المحمّلة" placeholder="رقم الطلب أو المتجر أو العملة" allowClear
-          value={queueQuery} onChange={e=>setQueueQuery(e.target.value)}/>
+          value={queueQuery} onChange={e=>{setExactOrderId(undefined);setQueueQuery(e.target.value)}}/>
         <Table<UnsettledOrder>
           rowKey="orderId"
           columns={unsettledColumns}
@@ -276,12 +260,12 @@ export function LedgerOverviewPanel({
             emptyText: <Typography.Text type="secondary">{queueQuery||missingOnly?'لا توجد طلبات مطابقة للبحث.':'لا توجد طلبات بانتظار التسوية حاليًا.'}</Typography.Text>,
           }}
         />
-      </Card>
+      </Card></div>
       <AgreementPreviewPanel client={client} session={session} stores={commissions}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-      <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
-       storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
-       onSave={handleSaveCommission}/>
+      <Link to={storeId === undefined ? '/policies' : `/policies?storeId=${storeId}`}>
+        إدارة سياسة العمولة
+      </Link>
       <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
         client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}

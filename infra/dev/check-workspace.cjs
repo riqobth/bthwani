@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
 const root = path.resolve(__dirname, '../..');
-const ts = createRequire(path.join(root, 'apps/merchant/package.json'))('typescript');
+const ts = createRequire(path.join(root, 'package.json'))('typescript');
 const read = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const inside = (p, dir) => {
  const rel = path.relative(dir, p);

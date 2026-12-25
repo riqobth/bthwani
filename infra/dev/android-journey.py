@@ -183,11 +183,17 @@ def journey(device, role):
     device.package = PACKAGES[role]
     if role == "customer":
         device.tap("الرئيسية")
+        device.tap("المتاجر")
+        device.tap("تحديث المتاجر")
         device.tap("تصفّح المتجر", scroll=True)
-        device.locate("المنتجات المتاحة")
+        device.locate("المنتجات المتاحة", scroll=True)
         device.price()
         device.search("البحث في منتجات المتجر", "لا توجد منتجات مطابقة للبحث.", "مسح بحث المنتجات")
         device.price()
+        device.tap("الرئيسية")
+        device.tap("السلة")
+        device.locate("سلتي")
+        device.tap("الرئيسية")
     elif role == "merchant":
         device.tap("نظرة عامة")
         device.locate("نظرة عامة")
@@ -196,7 +202,6 @@ def journey(device, role):
         device.tap("إغلاق", scroll=True)
         device.tap("المنتجات والمخزون")
         device.locate("عروض المتجر والمخزون", scroll=True)
-        device.price()
         device.search("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.price()
     else:

@@ -1,7 +1,8 @@
 import { ServiceError } from '../service-error';
+import { parseMeasuredQuantity } from '../measured-quantity';
 import type { SyntheticWalletChangeReceipt,SyntheticProvider,SyntheticTopupReceipt,ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
-import type { SyntheticMerchantWalletChangeReceipt } from '../contracts';
+import type { SyntheticMerchantWalletChangeReceipt,StoreCommissionPolicy } from '../contracts';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover','payout_hold','payout_release','payout_settle','captain_earn','order_refund']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
@@ -68,6 +69,19 @@ export function parseStoreCommissions(value:unknown):StoreCommission[]{
  if(new Set(rows.map(c=>c.storeId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
+function parseStoreCommissionPolicy(value:unknown):StoreCommissionPolicy{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !nonnegativeMinor(value.revision)||typeof value.canManage!=='boolean')throw new ServiceError(503);
+ const commission=parseStoreCommission({storeId:value.storeId,storeName:value.storeName,commissionBps:value.commissionBps});
+ return {...commission,revision:value.revision,canManage:value.canManage};
+}
+export function parseStoreCommissionPolicies(value:unknown):StoreCommissionPolicy[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreCommissionPolicy);
+ if(new Set(rows.map(row=>row.storeId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+export {parseStoreCommissionPolicy};
 function parseUnsettledOrder(value:unknown):UnsettledOrder{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.orderId)||!storeId(value.storeId)||
@@ -148,19 +162,65 @@ export function parseReturnEvidenceAttestation(value:unknown):ReturnEvidenceAtte
  return value as unknown as ReturnEvidenceAttestation;
 }
 
-export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidencePage{
- if(!record(value)||Object.keys(value).length!==2||!Array.isArray(value.items)||value.items.length>20||
+function validateReturnCapturedCoupon(value:unknown,item:Record<string,unknown>):void{
+ if(!record(value)||Object.keys(value).length!==15||!storeId(value.orderId)||value.orderId!==item.orderId||
+  !storeId(value.storeId)||value.storeId!==item.storeId||!storeId(value.couponId)||
+  typeof value.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(value.code)||value.fundingSource!=='merchant'||
+  typeof value.redeemedAt!=='string'||!Number.isFinite(Date.parse(value.redeemedAt))||
+  value.currency!==item.currency||!storeId(value.discountValue)||!storeId(value.lineCount)||value.lineCount>50||
+  !Array.isArray(value.lines)||value.lines.length!==value.lineCount||
+  !nonnegativeMinor(value.subtotalMinor)||!nonnegativeMinor(value.discountMinor)||!nonnegativeMinor(value.finalTotalMinor)||
+  !nonnegativeMinor(item.lineTotalMinor)||!nonnegativeMinor(item.orderTotalMinor)||
+  value.finalTotalMinor!==item.orderTotalMinor)throw new ServiceError(503);
+ trimmedText(value.title,80,503);
+ let sum=0n,previous=0,matched=false;
+ for(const line of value.lines){
+  if(!record(line)||Object.keys(line).length!==6||!storeId(line.itemId)||line.itemId<=previous||
+   !storeId(line.quantity)||line.quantity>10000||!nonnegativeMinor(line.unitPriceMinor)||
+   !nonnegativeMinor(line.lineTotalMinor)||BigInt(line.unitPriceMinor)*BigInt(line.quantity)!==BigInt(line.lineTotalMinor))
+   throw new ServiceError(503);
+  trimmedText(line.title,120,503);trimmedText(line.unit,40,503);
+  previous=line.itemId;sum+=BigInt(line.lineTotalMinor);
+  if(line.itemId===item.itemId){
+   if(line.title!==item.title||line.unit!==item.unit||line.quantity!==item.soldQuantity||line.lineTotalMinor!==item.lineTotalMinor)
+    throw new ServiceError(503);
+   matched=true;
+  }
+ }
+ if(!matched||sum!==BigInt(value.subtotalMinor))throw new ServiceError(503);
+ const subtotal=BigInt(value.subtotalMinor), discountValue=BigInt(value.discountValue);
+ let calculated:bigint;
+ if(value.discountType==='fixed_minor')calculated=discountValue;
+ else if(value.discountType==='percent_bps'&&discountValue<=10000n)calculated=subtotal*discountValue/10000n;
+ else throw new ServiceError(503);
+ if(calculated>subtotal)calculated=subtotal;
+ if(BigInt(value.discountMinor)!==calculated||subtotal-calculated!==BigInt(value.finalTotalMinor))throw new ServiceError(503);
+}
+
+export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=false):ReturnPaymentEvidencePage{
+ if(!record(value)||Object.keys(value).length!==2+Number(value.couponEvidenceIncluded!==undefined)||
+  (value.couponEvidenceIncluded!==undefined&&value.couponEvidenceIncluded!==true)||
+  (requireCouponEvidence&&value.couponEvidenceIncluded!==true)||!Array.isArray(value.items)||value.items.length>20||
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
-   !nonnegativeMinor(item.lineTotalMinor)||item.lineTotalMinor>item.orderTotalMinor||
+   !nonnegativeMinor(item.lineTotalMinor)||
    typeof item.inspectedAt!=='string'||!Number.isFinite(Date.parse(item.inspectedAt))||
    typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
    typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
    typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
+  if(item.measuredQuantity!==undefined){
+   const m=parseMeasuredQuantity(item.measuredQuantity);
+   if(item.soldQuantity!==1||item.returnedQuantity!==1||item.coupon!==undefined||
+    item.currency!==m.currency||item.lineTotalMinor!==m.amountMinor||item.orderTotalMinor!==m.amountMinor)throw new ServiceError(503);
+  }
+  if(item.coupon!==undefined){
+   if(value.couponEvidenceIncluded!==true)throw new ServiceError(503);
+   validateReturnCapturedCoupon(item.coupon,item);
+  }else if(item.lineTotalMinor>item.orderTotalMinor)throw new ServiceError(503);
   trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
   if([item.holdEntryId,item.releaseEntryId,item.settlementEntryId].some(id=>id!==null&&!storeId(id)))throw new ServiceError(503);
   const entries=[item.holdEntryId,item.releaseEntryId,item.settlementEntryId].filter(id=>id!==null);

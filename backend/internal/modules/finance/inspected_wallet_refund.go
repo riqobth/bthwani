@@ -11,7 +11,7 @@ import (
 
 var inspectedRefundVersion = regexp.MustCompile("^[a-f0-9]{64}$")
 
-func writeInspectedRefund(w http.ResponseWriter, raw []byte, err error) {
+func writeInspectedRefund(w http.ResponseWriter, raw []byte, err error, scope inspectedRefundScope) {
 	if err != nil {
 		writeWalletOwnershipError(w, err)
 		return
@@ -34,8 +34,7 @@ func writeInspectedRefund(w http.ResponseWriter, raw []byte, err error) {
 		httpapi.WriteError(w, 409)
 		return
 	}
-	var object map[string]json.RawMessage
-	if json.Unmarshal(raw, &object) != nil || object == nil || object["status"] == nil {
+	if !scope.valid(raw) {
 		httpapi.WriteError(w, 503)
 		return
 	}
@@ -54,7 +53,7 @@ func (a Finance) GetOperatorInspectedWalletRefund(w http.ResponseWriter, r *http
 	raw, err := a.queries.ReadInspectedWalletRefund(r.Context(), financequeries.ReadInspectedWalletRefundParams{
 		Subject: payoutUUID(subject), TargetOrder: orderID, TargetItem: itemID,
 	})
-	writeInspectedRefund(w, raw, err)
+	writeInspectedRefund(w, raw, err, inspectedRefundScope{orderID: orderID, itemID: itemID})
 }
 func (a Finance) RecordInspectedWalletRefund(w http.ResponseWriter, r *http.Request, orderID, itemID int64) {
 	subject, ok := a.requireOperator(w, r)
@@ -79,7 +78,9 @@ func (a Finance) RecordInspectedWalletRefund(w http.ResponseWriter, r *http.Requ
 		Subject: payoutUUID(subject), TargetOrder: orderID, TargetItem: itemID, RequestKey: payoutUUID(request),
 		ExpectedVersion: fields["version"], Reason: fields["reason"],
 	})
-	writeInspectedRefund(w, raw, err)
+	writeInspectedRefund(w, raw, err, inspectedRefundScope{
+		orderID: orderID, itemID: itemID, requestID: request, version: fields["version"], reason: fields["reason"],
+	})
 }
 func (a Finance) GetCustomerInspectedWalletRefund(w http.ResponseWriter, r *http.Request, orderID, itemID int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -93,7 +94,7 @@ func (a Finance) GetCustomerInspectedWalletRefund(w http.ResponseWriter, r *http
 	raw, err := a.queries.CustomerInspectedWalletRefund(r.Context(), financequeries.CustomerInspectedWalletRefundParams{
 		Subject: payoutUUID(subject), TargetOrder: orderID, TargetItem: itemID,
 	})
-	writeInspectedRefund(w, raw, err)
+	writeInspectedRefund(w, raw, err, inspectedRefundScope{orderID: orderID, itemID: itemID, readback: true})
 }
 func (a Finance) GetMerchantInspectedWalletRefund(w http.ResponseWriter, r *http.Request, orderID, itemID int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
@@ -107,5 +108,5 @@ func (a Finance) GetMerchantInspectedWalletRefund(w http.ResponseWriter, r *http
 	raw, err := a.queries.MerchantInspectedWalletRefund(r.Context(), financequeries.MerchantInspectedWalletRefundParams{
 		Subject: payoutUUID(subject), TargetOrder: orderID, TargetItem: itemID,
 	})
-	writeInspectedRefund(w, raw, err)
+	writeInspectedRefund(w, raw, err, inspectedRefundScope{orderID: orderID, itemID: itemID, readback: true})
 }

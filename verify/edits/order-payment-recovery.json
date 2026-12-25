@@ -1,0 +1,116 @@
+[
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "if (!order || !attempt) return 'unavailable';",
+    "replace": "if (!order) return 'unavailable';",
+    "why": "Treat a failed attempt read as usable"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "attempt.orderId !== action.orderId || attempt.requestId !== action.requestId) return 'review';",
+    "replace": "attempt.orderId !== action.orderId) return 'review';",
+    "why": "Attribute another request to this action"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "attempt.terms.revision !== action.revision || attempt.terms.totalMinor",
+    "replace": "attempt.terms.totalMinor",
+    "why": "Confirm a different reviewed revision"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "attempt.terms.revision !== action.revision || attempt.terms.totalMinor !== action.totalMinor ||",
+    "replace": "attempt.terms.revision !== action.revision || false ||",
+    "why": "Confirm a different reviewed amount"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "attempt.terms.currency !== action.currency || !safeId(attempt.holdEntryId)))",
+    "replace": "!safeId(attempt.holdEntryId)))",
+    "why": "Confirm a different reviewed currency"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "attempt.terms.currency !== action.currency || !safeId(attempt.holdEntryId)",
+    "replace": "attempt.terms.currency !== action.currency || false",
+    "why": "Confirm without a durable hold reference"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "if (order.totalMinor !== action.totalMinor || order.currency !== action.currency) return 'review';",
+    "replace": "if (false) return 'review';",
+    "why": "Ignore changed order totals during recovery"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "safeId(attempt.releaseEntryId) && order.paymentStatus === 'released'",
+    "replace": "true",
+    "why": "Accept an unproven release"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "(expected !== 'settled' || safeId(attempt.settlementEntryId))",
+    "replace": "true",
+    "why": "Accept an unproven settlement"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "order.status !== 'cancelled' && order.status !== 'rejected' ? 'confirmed' : 'review'",
+    "replace": "true ? 'confirmed' : 'review'",
+    "why": "Confirm a cancelled or rejected order"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "activeOrder(order) && order.paymentStatus === 'unpaid' && order.revision === action.revision\n    ? 'retry' : 'review'",
+    "replace": "true ? 'retry' : 'review'",
+    "why": "Retry changed or already paid orders"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "commands.filter(a =>\n    a.orderId !== action.orderId || a.requestId !== action.requestId)",
+    "replace": "commands.filter(a =>\n    a.orderId !== action.orderId && a.requestId !== action.requestId)",
+    "why": "Remove a checkpoint belonging to another request"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "raw.length > 4096",
+    "replace": "false",
+    "why": "Read an oversized checkpoint"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "record.partition !== partition",
+    "replace": "false",
+    "why": "Accept a checkpoint from another environment"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "new Set(record.commands.map(a => a.orderId)).size !== record.commands.length",
+    "replace": "false",
+    "why": "Accept conflicting checkpoints for one order"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "commands.length >= 8",
+    "replace": "commands.length > 8",
+    "why": "Store more than the allowed number of commands"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "order.paymentStatus !== 'unpaid' ||\n    order.totalMinor <= 0",
+    "replace": "false ||\n    order.totalMinor <= 0",
+    "why": "Start a new payment for an already paid order"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "order.revision === action.revision && canCancelOrder(order)",
+    "replace": "canCancelOrder(order)",
+    "why": "Retry cancellation after a revision change"
+  },
+  {
+    "file": "apps/customer/src/features/orders/order-action.ts",
+    "find": "order.handoverMethod !== 'pickup'",
+    "replace": "true",
+    "why": "Cancel a ready pickup order"
+  }
+]

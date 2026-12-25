@@ -1,0 +1,19 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-order-payment-terms.py --fixture-only
+# defect: backend/database/migrations/00285_order_payment_terms_fence.sql:59 edit: Accept a changed order revision before a debit
+# exit: 1
+# digest: dff4539a265f54f4
+FAIL  order-payment-terms-fence. a planted defect made the check fail at backend/database/migrations/00285_order_payment_terms_fence.sql:59: edit: Accept a changed order revision before a debit (exit 1)
+PASS Historical hold exists before upgrade
+PASS Upgrade preserves historical order and ledger evidence
+PASS Legacy hold remains unbound after upgrade
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-order-payment-terms.py", line 156, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-order-payment-terms.py", line 141, in main
+    run("docker", "exec", "-i", NAME, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "<project>/tools/locked-migrate/verify-order-payment-terms.py", line 23, in run
+    raise RuntimeError(f"{args[0]} failed with {p.returncode}\n{p.stderr[-3000:]}")
+RuntimeError: docker failed with 3
+ERROR:  assertion failed
+CONTEXT:  PL/pgSQL function inline_code_block line 26 at ASSERT

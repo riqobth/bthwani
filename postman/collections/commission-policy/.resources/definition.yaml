@@ -1,0 +1,10 @@
+$kind: collection
+name: BTHWANI synthetic commission policy
+description: Local Finance policy authority and replay checks against the canonical OpenAPI contract.
+variables:
+  baseUrl: ""
+  tokenOperator: ""
+  tokenOrdinary: ""
+  storeId: ""
+  requestId: ""
+  staleRequestId: ""

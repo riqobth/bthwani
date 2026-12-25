@@ -46,6 +46,27 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--analytics-freshness'){
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'التحليلات');
+   await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   const receivedAt=page.getByTestId('analytics-received-at');
+   await receivedAt.locator('time').waitFor();
+   const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='7';
+   await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   const failed=page.waitForResponse(r=>summary(new URL(r.url()))&&r.status()===503);
+   await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+   await failed;
+   await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await receivedAt.count(),0,'A failed analytics read must clear its receipt time');
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await receivedAt.locator('time').waitFor();
+   await coverage.finish(page);
+   await page.close();
+   console.log('PASS Operator analytics receipt time clears on failure and returns after retry');
+   return;
+  }
+
   if(process.argv[2]==='--arrival-escalation'){
    const page=await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'متابعة التوصيل');
@@ -70,6 +91,8 @@ async function verify() {
    const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
    await windowAt(period).waitFor();
    await page.getByTestId('platform-snapshot-time').locator('time[datetime="'+period+'"]').waitFor();
+   const receivedAt=page.getByTestId('analytics-received-at');
+   await receivedAt.locator('time').waitFor();
    for(const [count,action] of [
     [platform.unsettledOrders,'مراجعة التسويات'],
     [platform.pendingStores,'مراجعة المتاجر'],
@@ -84,24 +107,27 @@ async function verify() {
    await refresh.click();
    await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
    assert.equal(await windowAt(period).count(),0);
+   assert.equal(await receivedAt.count(),0);
    assert.equal(await page.getByText('المتاجر المنشورة',{exact:true}).count(),0);
    await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
    await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+   await receivedAt.locator('time').waitFor();
    await openOperatorSection(page,'السياسات');
-   const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commissions'&&r.status()===200);
+   const financeRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/commission-policies'&&r.status()===200);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    const commissions=await (await financeRead).json();
    await page.getByText('إعدادات المالية التجريبية',{exact:true}).waitFor();
    assert.equal(await page.getByText('بيانات تجريبية',{exact:true}).count(),0);
    assert.ok(commissions.length>0,'fixture must include a configured commission');
-   const commission=commissions[0];
+   const commission=commissions.find(row=>row.canManage);
+   assert.ok(commission,'fixture must include an authorized commission publisher');
    await page.getByLabel('متجر العمولة').click();
    await page.getByText(`${commission.storeName} · #${commission.storeId}`,{exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
-   const commissionRoute=url=>url.pathname==='/operator/commissions';
+   const commissionRoute=url=>url.pathname==='/operator/commission-policies';
    await page.route(commissionRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
-   await page.getByText('تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.',{exact:true}).waitFor();
+   await page.getByText('تعذّر تحميل سياسة العمولة أو الطلبات المحفوظة. أعد التحقق قبل المتابعة.',{exact:true}).waitFor();
    assert.equal(await page.getByText(/العمولة الحالية ·/).count(),0);
    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
@@ -117,9 +143,11 @@ async function verify() {
    await page.getByText('تعذر تأكيد العملية. أعد التحميل للتحقق.',{exact:true}).waitFor();
    assert.equal(await page.getByRole('button',{name:'حفظ المسودة',exact:true}).isDisabled(),true);
    assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isDisabled(),true);
+   const readback=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname==='/operator/appearance/apps/merchant'&&response.status()===200);
    await page.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
-   await accent.waitFor();assert.equal(await accent.inputValue(),'#2455E6');
-   assert.equal(await page.getByRole('button',{name:'نشر المسودة',exact:true}).isEnabled(),true);
+   assert.equal((await (await readback).json()).draft.accent,'#2455E6');
+   await page.getByRole('button',{name:'نشر المسودة',exact:true}).click({trial:true});
+   assert.equal(await accent.inputValue(),'#2455E6');
    assert.equal(saveCalls,1);
    await openOperatorSection(page,'السياسات');
    if(!await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).isVisible()){
@@ -128,12 +156,13 @@ async function verify() {
    }
    await page.getByText(`العمولة الحالية · ${(commission.commissionBps/100).toFixed(2)}%`,{exact:true}).waitFor();
    let commissionWrites=0;
-   const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission$/.test(new URL(request.url()).pathname))commissionWrites++};
+   const watchCommission=request=>{if(request.method()==='PUT'&&/\/operator\/stores\/\d+\/commission-policy$/.test(new URL(request.url()).pathname))commissionWrites++};
    page.on('request',watchCommission);
-   await page.getByRole('button',{name:'إدارة عمولة المتجر المحدد',exact:true}).click();
-   await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-   assert.equal(await page.getByLabel('رقم المتجر',{exact:true}).inputValue(),String(commission.storeId));
-   assert.equal(await page.getByLabel('نسبة العمولة (bps)',{exact:true}).inputValue(),'');
+   await page.locator('#commission-bps').waitFor();
+   assert.equal(await page.locator('#commission-bps').inputValue(),'');
+   await openOperatorSection(page,'دفتر الأستاذ');
+   await page.getByRole('link',{name:'إدارة سياسة العمولة'}).waitFor();
+   assert.equal(await page.locator('#commission-bps').isVisible(),false);
    assert.equal(commissionWrites,0);
    page.off('request',watchCommission);
    await openOperatorSection(page,'الرئيسية');
@@ -155,17 +184,50 @@ async function verify() {
    const recovered=page.waitForResponse(r=>supportRoute(new URL(r.url()))&&r.status()===200);
    await refreshOverview.click();
    await recovered;
-   await page.route(url=>url.pathname==='/operator/orders/unsettled',route=>route.fulfill({json:[
+   const unsettledRoute=url=>url.pathname==='/operator/orders/unsettled';
+   await page.route(unsettledRoute,route=>route.fulfill({json:[
     {orderId:901,storeId:1,currency:'YER',totalMinor:100,commissionBps:100},
-    {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null}
-   ]}),{times:1});
+    {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null},
+    {orderId:9021,storeId:3,currency:'USD',totalMinor:300,commissionBps:null}
+   ]}));
    await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
-   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 1',{exact:true}).waitFor();
+   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 2',{exact:true}).waitFor();
    const rows=page.getByRole('row').filter({has:page.getByRole('button',{name:'عرض الدفتر',exact:true})});
    assert.match(await rows.first().innerText(),/902/);
    await rows.first().getByRole('button',{name:'عرض الدفتر',exact:true}).click();
    await page.getByLabel('البحث في طلبات التسوية المحمّلة').waitFor();
    assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'902');
+   const queue=page.getByRole('region',{name:'طلبات مكتملة بانتظار التسوية'});
+   await queue.getByRole('cell',{name:'902',exact:true}).waitFor();
+   assert.equal(await queue.getByRole('cell',{name:'9021',exact:true}).count(),0,'A referred order must match its exact ID');
+   const searchQueue=page.getByLabel('البحث في طلبات التسوية المحمّلة');
+   await searchQueue.fill('');await searchQueue.fill('902');
+   await queue.getByRole('cell',{name:'9021',exact:true}).waitFor();
+   await page.unroute(unsettledRoute);
+   await page.route(unsettledRoute,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
+   await page.getByText('الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية.',{exact:true}).waitFor();
+   assert.equal(await queue.getByRole('cell',{name:'9021',exact:true}).count(),0,'Failed reads must clear stale ledger rows');
+   let releaseOld,startOld;
+   const oldStarted=new Promise(resolve=>{startOld=resolve});
+   const oldHeld=new Promise(resolve=>{releaseOld=resolve});
+   await page.route(unsettledRoute,async route=>{
+    startOld();await oldHeld;
+    await route.fulfill({json:[{orderId:999,storeId:1,currency:'YER',totalMinor:100,commissionBps:null}]});
+   },{times:1});
+   await page.getByRole('button',{name:'تحديث الدفتر',exact:true}).click();
+   await oldStarted;
+   await openOperatorSection(page,'الرئيسية');
+   await page.route(unsettledRoute,route=>route.fulfill({json:[
+    {orderId:903,storeId:2,currency:'YER',totalMinor:200,commissionBps:null}
+   ]}));
+   await openOperatorSection(page,'دفتر الأستاذ');
+   await queue.getByRole('cell',{name:'903',exact:true}).waitFor();
+   const oldResponse=page.waitForResponse(r=>unsettledRoute(new URL(r.url())));
+   releaseOld();await oldResponse;
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await queue.getByRole('cell',{name:'999',exact:true}).count(),0,'An older response must not replace the current ledger');
+   await queue.getByRole('cell',{name:'903',exact:true}).waitFor();
    await coverage.finish(page);
    await page.close();
    console.log('PASS Operator analytics failed refresh discards stale data and recovers');
@@ -197,39 +259,40 @@ async function verify() {
     ['السياسات','تخصيص تطبيق التاجر'],
     ['التحليلات','ملخص المنصة المباشر'],
     ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
-    ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
+    ['الأسطول والمركبات','الملف التشغيلي الحالي لمركبات الكباتن'],
     ['الطرود واللوجستيات','طلبات توصيل الطرود المستقلة'],
     ['نقل الركاب','رحلات نقل الركاب المستقلة'],
    ]){
     await openOperatorSection(page,section);
-    await page.getByText(heading,{exact:true}).waitFor();
+    const panel=page.getByRole('tabpanel',{name:section,exact:true});
+    await panel.getByText(heading,{exact:true}).waitFor();
     if(section==='السياسات'){
-     await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
-     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+     await panel.getByText('العمولات والاتفاقيات',{exact:true}).waitFor();
+     await panel.getByRole('button',{name:'تحديث السياسات',exact:true}).waitFor();
     }
     if(section==='التحليلات'){
-     await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+     await panel.getByText('المتاجر المنشورة',{exact:true}).waitFor();
      const summary=days=>url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')===String(days);
-     const windowAt=value=>page.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
+     const windowAt=value=>panel.getByTestId('analytics-window').locator('time[datetime=\"'+value+'\"]');
      const readPeriod=async response=>{
       const {from,until}=await response.json();
       return until;
      };
      const actual7=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
-     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+     await panel.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
      const sevenDays=await readPeriod(await actual7);
      await windowAt(sevenDays).waitFor();
      await page.route(summary(30),route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
-     await page.getByText('آخر 30 يومًا',{exact:true}).click();
-     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+     await panel.getByText('آخر 30 يومًا',{exact:true}).click();
+     await panel.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
      assert.equal(await windowAt(sevenDays).count(),0,'Failed window must not display another window’s figures');
-     assert.equal(await page.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
+     assert.equal(await panel.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
      const recovery=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
-     await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+     await panel.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
      const thirtyDays=await readPeriod(await recovery);
      assert.notEqual(thirtyDays,sevenDays);
      await windowAt(thirtyDays).waitFor();
-     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
+     await panel.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
 
      let releaseOlder;
      const holdOlder=new Promise(resolve=>{releaseOlder=resolve;});
@@ -240,10 +303,10 @@ async function verify() {
       await route.fulfill({response:original});
      },{times:1});
      try {
-      await page.getByText('آخر 7 أيام',{exact:true}).click();
+      await panel.getByText('آخر 7 أيام',{exact:true}).click();
       await started;
       const latest=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
-      await page.getByText('آخر 30 يومًا',{exact:true}).click();
+      await panel.getByText('آخر 30 يومًا',{exact:true}).click();
       const latestPeriod=await readPeriod(await latest);
       await windowAt(latestPeriod).waitFor();
       const older=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
@@ -816,38 +879,36 @@ async function verify() {
   await openOperatorSection(page,'دفتر الأستاذ');
   await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
-  await page.getByText('إعدادات العمولة التجريبية للمتاجر', { exact: true }).waitFor();
+  await page.getByRole('link',{name:'إدارة سياسة العمولة'}).waitFor();
   await page.getByText('طلبات مكتملة بانتظار التسوية', { exact: true }).waitFor();
+  await openOperatorSection(page,'السياسات');
+  await page.getByLabel('متجر العمولة').click();
+  await page.locator('.ant-select-item-option-content').filter({hasText:new RegExp('#'+pubStoreId+'$')}).click();
   const commissionWrites = [];
   page.on('request', request => {
-   if (request.method() === 'PUT' && /\/operator\/stores\/[^/]+\/commission$/.test(new URL(request.url()).pathname)) {
+   if (request.method() === 'PUT' && /\/operator\/stores\/[^/]+\/commission-policy$/.test(new URL(request.url()).pathname)) {
     commissionWrites.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
    }
   });
-  const commissionStore = page.locator('#commission-store-id');
   const commissionRate = page.locator('#commission-bps');
-  const saveCommission = page.getByRole('button', { name: 'حفظ العمولة' });
-  const invalidCommission = page.getByText('أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.', { exact: true });
-  for (const [store, rate] of [[String(pubStoreId),'500.5'],[String(pubStoreId),'5001'],[String(pubStoreId),'1e3'],[String(pubStoreId),''],[String(pubStoreId)+'.1','500'],['9007199254740992','500'],['0','500']]) {
-   await commissionStore.fill(store);
+  const saveCommission = page.getByRole('button', { name: 'حفظ العمولة',exact:true });
+  for (const rate of ['500.5','5001','1e3','']) {
    await commissionRate.fill(rate);
-   await saveCommission.click();
-   await invalidCommission.waitFor();
-   assert.equal(await commissionStore.inputValue(),store);
-   assert.equal(await commissionRate.inputValue(),rate);
+   assert.equal(await saveCommission.isDisabled(),true);
    assert.deepEqual(commissionWrites,[]);
   }
-  await commissionStore.fill(String(pubStoreId));
   for (const [input,rate] of [['٠',0],['٥٠٠',500]]) {
    await commissionRate.fill(input);
-   const saved = page.waitForResponse(response => response.url() === url+'/operator/stores/'+pubStoreId+'/commission' && response.request().method() === 'PUT');
    await saveCommission.click();
+   const saved = page.waitForResponse(response => response.url() === url+'/operator/stores/'+pubStoreId+'/commission-policy' && response.request().method() === 'PUT');
+   await page.getByRole('button',{name:'تأكيد النشر',exact:true}).click();
    assert.equal((await saved).status(),200);
-   await page.getByText(`تم حفظ عمولة المتجر رقم ${pubStoreId} (${rate} نقطة أساس).`, { exact: true }).waitFor();
+   await page.getByText('العمولة الحالية · '+(rate/100).toFixed(2)+'%',{exact:true}).waitFor();
   }
-  assert.deepEqual(commissionWrites,[0,500].map(commissionBps=>({path:'/operator/stores/'+pubStoreId+'/commission',body:{commissionBps}})));
-  console.log('PASS Operator rejects nonexact commission inputs and preserves explicit zero and Arabic digits');
-
+  assert.equal(commissionWrites.length,2);
+  assert.deepEqual(commissionWrites.map(w=>w.body.commissionBps),[0,500]);
+  assert.ok(commissionWrites.every(w=>w.path==='/operator/stores/'+pubStoreId+'/commission-policy'&&typeof w.body.requestId==='string'&&Number.isSafeInteger(w.body.revision)));
+  console.log('PASS Operator policy permission, exact rates and explicit publication');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await operatorLogout(page);
   await page.getByRole('button', { name: 'دخول' }).waitFor();

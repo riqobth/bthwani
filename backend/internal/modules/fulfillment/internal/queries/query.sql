@@ -6,7 +6,7 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
        coalesce(pickup_address, '')::text AS pickup_address,
-       targeted, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
+       targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
          THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
@@ -193,3 +193,31 @@ SELECT fulfillment.arrival_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::b
 
 -- name: BeginDeliveryArrival :one
 SELECT fulfillment.begin_arrival(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: ListRegisteredVehicles :one
+SELECT fulfillment.list_registered_vehicles(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: RegisterVehicle :one
+SELECT fulfillment.register_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(vehicle_type)::text,sqlc.arg(plate)::text,sqlc.arg(model)::text,sqlc.arg(color)::text)::jsonb AS result;
+
+-- name: UpdateRegisteredVehicle :one
+SELECT fulfillment.update_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(vehicle_type)::text,
+ sqlc.arg(plate)::text,sqlc.arg(model)::text,sqlc.arg(color)::text)::jsonb AS result;
+
+-- name: SelectRegisteredVehicle :one
+SELECT fulfillment.select_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_selection_revision)::bigint)::jsonb AS result;
+
+-- name: ListVehicleRegistryReviews :one
+SELECT fulfillment.list_vehicle_registry_reviews(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: ListVehicleIdentityAuthorities :one
+SELECT fulfillment.list_vehicle_identity_authorities(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: ReviewRegisteredVehicle :one
+SELECT fulfillment.review_registered_vehicle(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
+ sqlc.arg(vehicle_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.arg(decision)::text,
+ sqlc.arg(note)::text,sqlc.narg(identity_namespace)::text,sqlc.narg(identity_reference)::text,
+ sqlc.narg(canonical_vehicle_id)::bigint)::jsonb AS result;

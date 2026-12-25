@@ -9,7 +9,8 @@ INPUTS = (
     "infra/dev/expo-native-config.cjs",
     "infra/dev/client-tests.json",
     "infra/dev/check-workspace.cjs", "infra/dev/check-workspace.test.cjs",
-    "tests/journeys", "postman/collections", "tools/locked-migrate",
+    "infra/dev/build.py", "infra/dev/sql_sources.py", "infra/dev/sqlc_schema.py",
+    "tests/journeys", "postman/collections", "tools/locked-migrate", "tools/generate-sqlc.py",
 )
 
 

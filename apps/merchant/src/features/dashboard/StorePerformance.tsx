@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {useWindowDimensions} from 'react-native';
+import {AppState,useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StorePerformance as Performance,type StorePerformanceDays} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
@@ -8,8 +8,9 @@ const labels={pending:'بانتظار القبول',accepted:'قيد التحض�
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
 const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
+const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'} as const;
 
-type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null};
+type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:Performance|null;receivedAt?:string};
 
 export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
@@ -22,13 +23,28 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
  const [busy,setBusy]=useState(true);
  const [read,setRead]=useState<Read>();
  useEffect(()=>{
-  let live=true;
-  setBusy(true);
-  const publish=(data:Performance|null)=>{if(live){setRead({client,session,storeId,days,revision,data});setBusy(false)}};
-  void client.storePerformance(session,storeId,days).then(publish,()=>publish(null));
-  return ()=>{live=false};
+  let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  function cancel(){clearTimeout(timer);timer=undefined;generation++}
+  async function load(){
+   cancel();
+   const current=generation;
+   setBusy(true);
+   let data:Performance|null;
+   try{data=await client.storePerformance(session,storeId,days)}catch{data=null}
+   if(!live||!active||current!==generation)return;
+   setRead({client,session,storeId,days,revision,data,receivedAt:data?new Date().toISOString():undefined});
+   setBusy(false);
+   timer=setTimeout(()=>void load(),30000);
+  }
+  const subscription=AppState.addEventListener('change',state=>{
+   active=state==='active';cancel();setRead(undefined);setBusy(true);
+   if(active)void load();
+  });
+  if(active)void load();
+  return ()=>{live=false;cancel();subscription.remove()};
  },[client,session,storeId,days,revision]);
- const loaded=read?.client===client&&read.session===session&&read.storeId===storeId&&read.days===days;
+ const loaded=read?.client===client&&read.session===session&&read.storeId===storeId&&read.days===days&&read.revision===revision;
  const data=loaded?read.data:undefined;
  const statusColumns=available<300?1:2;
  const statusRows=Array.from({length:Math.ceil(statuses.length/statusColumns)},(_,index)=>
@@ -61,7 +77,8 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
    </Stack>
   </Stack>:data===null?
    <Banner tone="warning" role="alert">تعذّرت قراءة أداء المتجر.</Banner>:data?<>
-    {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
+   {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
+    {read?.receivedAt?<Body size="caption" color="muted">وقت استلام قراءة أداء المتجر · {formatDate(read.receivedAt)} · تُراجع تلقائيًا أثناء فتح الصفحة</Body>:null}
     <Row flexWrap="wrap" gap="sm">
      <Stack testID="performance-total-orders" flex={1}>
       <MetricTile label="كل الطلبات" value={`إجمالي الطلبات ${totalOrders}`} tone="accent"/>
@@ -98,7 +115,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
      <Body size="caption" color="muted">أفضل 5 أصناف حسب عدد الطلبات المكتملة التي شملتها خلال الفترة. تظهر الكمية بوحدة كل صنف، قبل أي مرتجعات.</Body>
      {data.topItems.length===0?<Body color="muted">لا توجد أصناف في الطلبات المكتملة خلال الفترة.</Body>:
       data.topItems.map((item,index)=>
-       <Stack key={`${item.itemId}|${item.title}|${item.unit}`} testID={`performance-top-item-${index}`}
+       <Stack key={`${item.itemId}|${item.title}|${item.unit}|${item.measurementKind??'count'}`} testID={`performance-top-item-${index}`}
         flexDirection="row" alignItems="center" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
@@ -107,7 +124,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>
-         <Body size="caption" color="muted">الكمية</Body>
+         <Body size="caption" color="muted">{item.measurementKind?measuredLabels[item.measurementKind]:'الكمية'}</Body>
         </Stack>
        </Stack>)}
     </Stack>

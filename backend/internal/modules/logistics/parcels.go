@@ -1,8 +1,10 @@
 package logistics
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"strings"
@@ -15,13 +17,55 @@ import (
 )
 
 func decodeParcelBody(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if r.Body == nil {
+	data, ok := readParcelBody(w, r)
+	if !ok {
+		return false
+	}
+	return decodeParcelJSON(w, data, dst)
+}
+
+func decodeParcelBodyWithRequiredPins(w http.ResponseWriter, r *http.Request, dst any) bool {
+	data, ok := readParcelBody(w, r)
+	if !ok {
+		return false
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil {
 		httpapi.WriteError(w, 400)
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
+	for _, field := range []string{"pickupLatitude", "pickupLongitude", "dropoffLatitude", "dropoffLongitude"} {
+		value, present := fields[field]
+		if !present || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			httpapi.WriteError(w, 400)
+			return false
+		}
+	}
+	return decodeParcelJSON(w, data, dst)
+}
+
+func readParcelBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	if r.Body == nil {
+		httpapi.WriteError(w, 400)
+		return nil, false
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<10))
+	if err != nil {
+		httpapi.WriteError(w, 400)
+		return nil, false
+	}
+	return data, true
+}
+
+func decodeParcelJSON(w http.ResponseWriter, data []byte, dst any) bool {
+	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if dec.Decode(dst) != nil {
+		httpapi.WriteError(w, 400)
+		return false
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
 		httpapi.WriteError(w, 400)
 		return false
 	}
@@ -101,19 +145,12 @@ func optionalAccessNote(raw *string) (pgtype.Text, bool) {
 	return pgtype.Text{String: trimmed, Valid: true}, true
 }
 
-func optionalCoordPair(latRaw, lngRaw *float64) (pgtype.Float8, pgtype.Float8, bool) {
-	if latRaw == nil && lngRaw == nil {
-		return pgtype.Float8{}, pgtype.Float8{}, true
-	}
-	if latRaw == nil || lngRaw == nil {
-		return pgtype.Float8{}, pgtype.Float8{}, false
-	}
-	lat, lng := *latRaw, *lngRaw
+func validRequiredCoordPair(lat, lng float64) bool {
 	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
 		lat < -90 || lat > 90 || lng < -180 || lng > 180 {
-		return pgtype.Float8{}, pgtype.Float8{}, false
+		return false
 	}
-	return pgtype.Float8{Float64: lat, Valid: true}, pgtype.Float8{Float64: lng, Valid: true}, true
+	return true
 }
 
 func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
@@ -122,12 +159,17 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body httpapi.CreateParcelRequestInput
-	if !decodeParcelBody(w, r, &body) {
+	if !decodeParcelBodyWithRequiredPins(w, r, &body) {
 		return
 	}
 	if !httpapi.ValidSafeID(body.PickupAreaId) || !httpapi.ValidSafeID(body.DropoffAreaId) ||
 		strings.TrimSpace(body.PickupAddress) == "" || strings.TrimSpace(body.DropoffAddress) == "" ||
 		strings.TrimSpace(body.RecipientName) == "" || strings.TrimSpace(body.ParcelDescription) == "" {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if !validRequiredCoordPair(body.PickupLatitude, body.PickupLongitude) ||
+		!validRequiredCoordPair(body.DropoffLatitude, body.DropoffLongitude) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -174,16 +216,6 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	pickupLat, pickupLng, ok := optionalCoordPair(body.PickupLatitude, body.PickupLongitude)
-	if !ok {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	dropoffLat, dropoffLng, ok := optionalCoordPair(body.DropoffLatitude, body.DropoffLongitude)
-	if !ok {
-		httpapi.WriteError(w, 400)
-		return
-	}
 	raw, err := a.queries.CreateParcelRequest(r.Context(), queries.CreateParcelRequestParams{
 		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
 		PickupAreaID:      body.PickupAreaId,
@@ -198,11 +230,11 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		WeightGrams:       weightGrams,
 		Fragile:           fragile,
 		PickupAccessNote:  pickupNote,
-		PickupLatitude:    pickupLat,
-		PickupLongitude:   pickupLng,
+		PickupLatitude:    body.PickupLatitude,
+		PickupLongitude:   body.PickupLongitude,
 		DropoffAccessNote: dropoffNote,
-		DropoffLatitude:   dropoffLat,
-		DropoffLongitude:  dropoffLng,
+		DropoffLatitude:   body.DropoffLatitude,
+		DropoffLongitude:  body.DropoffLongitude,
 	})
 	if err != nil {
 		switch parcelPgCode(err) {
@@ -400,12 +432,32 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.CaptainTransitionParcel(r.Context(), queries.CaptainTransitionParcelParams{
-		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
-		TargetID:         id,
-		ExpectedRevision: body.Revision,
-		Action:           string(body.Action),
-	})
+	hasVehicle := body.VehicleId != nil || body.SelectionRevision != nil || body.IdentityRevision != nil
+	var raw []byte
+	var err error
+	if hasVehicle {
+		if body.VehicleId == nil || body.SelectionRevision == nil || body.IdentityRevision == nil ||
+			!httpapi.ValidSafeID(*body.VehicleId) || !httpapi.ValidSafeID(*body.SelectionRevision) || !httpapi.ValidSafeID(*body.IdentityRevision) {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.CaptainTransitionParcelWithVehicle(r.Context(), queries.CaptainTransitionParcelWithVehicleParams{
+			Subject:           pgtype.UUID{Bytes: subject, Valid: true},
+			TargetID:          id,
+			ExpectedRevision:  body.Revision,
+			Action:            string(body.Action),
+			VehicleID:         pgtype.Int8{Int64: *body.VehicleId, Valid: true},
+			SelectionRevision: pgtype.Int8{Int64: *body.SelectionRevision, Valid: true},
+			IdentityRevision:  pgtype.Int8{Int64: *body.IdentityRevision, Valid: true},
+		})
+	} else {
+		raw, err = a.queries.CaptainTransitionParcel(r.Context(), queries.CaptainTransitionParcelParams{
+			Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+			TargetID:         id,
+			ExpectedRevision: body.Revision,
+			Action:           string(body.Action),
+		})
+	}
 	if err != nil {
 		switch parcelPgCode(err) {
 		case "42501":
@@ -423,7 +475,7 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 		httpapi.WriteError(w, 404)
 		return
 	}
-	var updated httpapi.ParcelRequest
+	var updated httpapi.CaptainAssignedParcel
 	if json.Unmarshal(raw, &updated) != nil {
 		httpapi.WriteError(w, 503)
 		return

@@ -7,9 +7,18 @@ SELECT finance.reconcile_synthetic_topup(sqlc.arg(operator_subject)::uuid,sqlc.a
 SELECT finance.customer_synthetic_topup(sqlc.arg(subject)::uuid,sqlc.arg(provider)::text,
  sqlc.arg(transfer_ref)::uuid)::jsonb AS receipt;
 
--- name: HoldOrderPayment :one
-SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+-- name: HoldOrderPaymentFenced :one
+SELECT finance.hold_order_payment_fenced(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(expected_revision)::bigint, sqlc.arg(expected_amount)::bigint,
+ sqlc.arg(expected_currency)::text)::bigint AS entry_id;
+
+-- name: ReadActiveOrderPayment :one
+SELECT finance.read_active_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(request_key)::uuid)::bigint AS entry_id;
+
+-- name: ReadOrderPaymentAttempt :one
+SELECT finance.read_order_payment_attempt(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS receipt;
 
 -- name: ReleaseOrderHold :one
 SELECT finance.release_order_hold(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
@@ -41,19 +50,12 @@ FROM finance.entry_summaries
 ORDER BY entry_id DESC
 LIMIT 100;
 
--- name: ListOperatorStoreCommissions :many
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-ORDER BY store_id;
+-- name: ListOperatorStoreCommissionPolicies :one
+SELECT finance.list_operator_store_commission_policies(sqlc.arg(subject)::uuid)::jsonb AS policies;
 
--- name: GetOperatorStoreCommission :one
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-WHERE store_id = $1;
-
--- name: SetStoreCommission :one
-SELECT finance.set_store_commission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_store)::bigint,
- sqlc.arg(bps)::integer)::bigint AS store_id;
+-- name: SetStoreCommissionPolicy :one
+SELECT finance.set_store_commission_policy(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(bps)::integer,sqlc.arg(expected_revision)::bigint,sqlc.arg(request_id)::uuid)::jsonb AS receipt;
 
 -- name: ListUnsettledOrders :many
 SELECT order_id, store_id, currency, total_minor, commission_bps
@@ -76,6 +78,13 @@ SELECT finance.read_order_settlement(sqlc.arg(operator_subject)::uuid,sqlc.arg(t
 SELECT finance.read_return_payment_evidence_page(sqlc.arg(subject)::uuid,
  sqlc.narg(before_order)::bigint,sqlc.narg(before_item)::bigint,sqlc.arg(include_attestation)::boolean)::jsonb AS page;
 
+-- name: ReadReturnPaymentEvidenceWithCoupons :one
+SELECT finance.read_return_payment_evidence_with_coupons(sqlc.arg(subject)::uuid,
+ sqlc.narg(before_order)::bigint,sqlc.narg(before_item)::bigint,sqlc.arg(include_attestation)::boolean)::jsonb AS page;
+
+-- name: AttestReturnCouponEvidence :one
+SELECT finance.attest_return_coupon_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,true)::jsonb AS receipt;
 
 -- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
@@ -308,3 +317,9 @@ SELECT finance.customer_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,
 -- name: MerchantPartialInspectedWalletRefund :one
 SELECT finance.merchant_partial_inspected_wallet_refund(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint)::jsonb AS receipt;
+
+-- name: CustomerCheckoutPaymentReadiness :one
+SELECT coalesce(finance.customer_checkout_payment_readiness(sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text),'unavailable')::text AS state;
+
+-- name: MerchantStorePaymentReadiness :one
+SELECT finance.merchant_store_payment_readiness(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS readiness;

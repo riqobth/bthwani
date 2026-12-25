@@ -22,6 +22,7 @@ import { MaintenanceReminder } from './MaintenanceReminder';
 import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
 import { VehicleInspectionsPanel } from './VehicleInspectionsPanel';
 import { VehicleSafetyHoldsPanel } from './VehicleSafetyHoldsPanel';
+import { VehicleAssignmentPanel } from './VehicleAssignmentPanel';
 
 const typeLabels: Record<CaptainVehicleType, string> = {
   bicycle: 'دراجة هوائية',
@@ -120,7 +121,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
     <Stack gap="lg" testID="captain-vehicle-panel">
       <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <SectionTitle>ملف المركبة</SectionTitle>
+          <SectionTitle>الملف التشغيلي الحالي للمركبة</SectionTitle>
           {vehicle ? (
             <Badge tone={stateLabels[vehicle.verificationState].tone}>
               {stateLabels[vehicle.verificationState].label}
@@ -129,6 +130,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
             <Badge tone="neutral">غير مسجلة</Badge>
           )}
         </Row>
+        <Body color="muted">يستمر استخدام هذا الملف في الإجراءات التشغيلية الحالية إلى حين تفعيل سجل المركبات.</Body>
         {vehicle?.reviewNote ? (
           <Banner tone={vehicle.verificationState === 'rejected' ? 'warning' : 'info'}>
             {`ملاحظة المشغل: ${vehicle.reviewNote}`}
@@ -173,6 +175,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
       {vehicle ? <VehicleSafetyHoldsPanel key={`safety-holds-${vehicle.captainPersonId}`} client={client} session={session} /> : null}
+      <VehicleAssignmentPanel client={client} session={session} />
       {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle}
         initialOpen={initialOpenReminder} /> : null}
       {vehicle ? <VehicleDocumentsPanel key={`documents-${vehicle.revision}`} client={client} session={session} /> : null}

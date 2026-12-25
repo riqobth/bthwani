@@ -5,7 +5,7 @@ import {ArrivalPanel} from './ArrivalPanel';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {AssignedVehicleLabel,Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session,productClient} from '@bthwani/api-client';
@@ -13,7 +13,7 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;
-export function Mission({task,send,busy,seconds,session,client,simulation=false,claimBlocked=false}:{client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy,seconds,session,client,simulation=false,claimBlocked=false,vehicleBlocked=false,staleVehicle=false}:{client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;vehicleBlocked?:boolean;staleVehicle?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -41,6 +41,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
     {stage==='offered'&&task.targeted?<Badge tone="accent">عرض موجّه من المتجر</Badge>:null}
    </Stack>
    <ItemTitle>طلب رقم {orderId}</ItemTitle>
+   <AssignedVehicleLabel vehicle={task.assignedVehicle}/>
    <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>
   </Stack>
   {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Row gap="xs" flexWrap="wrap">
@@ -92,7 +93,8 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
   </Stack>:null}
   {stage==='offered'?<Stack gap="sm">
    {claimBlocked?<Body role="status" color="muted">أكمل المهمة الجارية أو اتركها قبل قبول عرض آخر.</Body>:null}
-   <Button variant="primary" disabled={busy||seconds<=0||claimBlocked} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
+   {staleVehicle?<Body role="status" color="muted">العرض مرتبط بمركبة سابقة. اطلب من المتجر إصدار عرض جديد.</Body>:null}
+   <Button variant="primary" disabled={busy||seconds<=0||claimBlocked||vehicleBlocked||staleVehicle} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
    {task.targeted?(declining===revision?<>
     <Body color="muted">عند الرفض، يمكن للمتجر إعادة طرح الطلب للتوزيع التلقائي أو اختيار كابتن آخر.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد رفض العرض</Button>

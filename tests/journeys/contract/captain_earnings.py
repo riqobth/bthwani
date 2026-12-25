@@ -6,10 +6,11 @@ import uuid
 import json
 import os
 from postman_evidence import run_collection
+from order_payment import pay_order
 
 
 def qualify_captain_earnings(url, origins, merchant, customer, operator, store, zone, item,
-                             call, get, sql, check, token, register, credit_fixture, seed_item, upgrade=None):
+                             call, get, sql, check, token, register, credit_fixture, seed_item):
     uid = lambda: str(uuid.uuid4())
     captain = register(4)
     ungranted = register(5)
@@ -50,7 +51,7 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
         check(f'delivery order created ({status})', status == 200)
         oid = order['id']
         if not cash:
-            check('wallet order funded', call(url, f'/orders/{oid}/pay', 'POST', {'requestId': uid()}, token(customer[1]))[0] == 200)
+            check('wallet order funded', pay_order(call, url, oid, uid(), token(customer[1]))[0] == 200)
         def merchant_step(action, revision):
             return call(url, f'/stores/{store_id}/orders/{oid}/transition', 'POST',
                         {'action': action, 'revision': str(revision)}, token(merchant[1]))[0]
@@ -64,15 +65,6 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
             check('delivery claimed', delivery(captain, 'claim', 4) == 200)
         return oid, merchant_step, delivery
 
-    legacy_order = None
-    if upgrade:
-        legacy_order, legacy_step, legacy_delivery = create_delivery(store, item['id'])
-        check('pre-cutover delivery completes under the earlier schema',
-              legacy_step('authorize', 5) == legacy_delivery(captain, 'pickup', 6) == 200)
-        proof = get('/orders/deliveries', captain[1])[1][0]['handoffCode']
-        check('pre-cutover Customer confirms delivery',
-              legacy_delivery(customer, 'receive', 7, handoffCode=proof) == 200)
-        upgrade()
     sql("INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (3)")
     for label, actual, expected in [
         ('earnings missing session', call(url, earnings)[0], 401),
@@ -205,52 +197,67 @@ def qualify_captain_earnings(url, origins, merchant, customer, operator, store, 
           get(f'{queue}/{cash_oid}', ungranted[1])[0] == 403 and
           get(f'{earnings}/9007199254740991', captain[1])[0] == 404 and
           get(f'{queue}/9007199254740991', operator[1])[0] == 404)
+    # The locked migration verifier owns historical schema upgrades. Reuse its
+    # isolated pre-cutover assignment fixture pattern on the current schema,
+    # so runtime qualification never pairs the current API with an old database.
+    check('Customer wallet funded for legacy review fixture', credit_fixture(
+          {'requestId': uid(), 'personId': 2, 'amountMinor': 500, 'currency': 'YER'}, token(operator[1]))[0] == 200)
+    legacy_order, legacy_step, legacy_delivery = create_delivery(store, item['id'], claim=False)
+    sql('ALTER TABLE fulfillment.events DISABLE TRIGGER capture_captain_pay_event')
+    try:
+        check('isolated legacy assignment fixture claimed',legacy_delivery(captain,'claim',4)==200)
+        sql(f"UPDATE fulfillment.events SET recorded_at=(SELECT installed_at-interval '1 second' FROM finance.captain_pay_cutover) WHERE order_id={legacy_order} AND revision=5")
+    finally:
+        sql('ALTER TABLE fulfillment.events ENABLE TRIGGER capture_captain_pay_event')
+    check('legacy assignment completes without inventing captured pay',
+          legacy_step('authorize',5)==legacy_delivery(captain,'pickup',6)==200)
+    proof=get('/orders/deliveries',captain[1])[1][0]['handoffCode']
+    check('legacy Customer confirms delivery',legacy_delivery(customer,'receive',7,handoffCode=proof)==200)
     browser('lookups', cash_oid, legacy_order)
     browser('foreign', cash_oid)
     check('journal postings balance and each delivery has one earnings journal',
           sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad") == '0' and
           sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='captain_earn' AND reference_id IN ({oid},{cash_oid})") == '2')
-    if legacy_order is not None:
-        legacy_path = '/operator/captain-legacy-pay'
-        status, candidates = get(legacy_path, operator[1])
-        check('pre-cutover completed assignment requires explicit review',
-              status == 200 and len(candidates) == 1 and candidates[0]['orderId'] == legacy_order and
-              candidates[0]['captainId'] == 4 and candidates[0]['stage'] == 'delivered' and
-              sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={legacy_order}") == '0')
-        resolution = {'requestId': uid(), 'orderId': legacy_order,
-                      'assignmentRevision': candidates[0]['assignmentRevision'],
-                      'policyVersion': first['version'], 'reason': 'تمت مراجعة المهمة السابقة'}
-        resolve = lambda body, session=operator[1]: call(url, legacy_path, 'POST', body, token(session))
-        sql("INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active'); "
-            "INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (4)")
-        check('legacy resolution requires authorized Finance review and valid reason',
-              get(legacy_path, ungranted[1])[0] == 403 and resolve(resolution, captain[1])[0] == 403 and
-              resolve({**resolution, 'reason': ''})[0] == 400 and
-              resolve({**resolution, 'policyVersion': 9007199254740991})[0] == 400)
-        browser('self', legacy_order)
-        sql("UPDATE finance.synthetic_captain_pay_approvers SET enabled=false WHERE person_id=4")
-        browser('legacy', legacy_order, first['version'])
-        request_id = sql(f"SELECT request_id FROM finance.legacy_captain_pay_resolutions WHERE order_id={legacy_order}")
-        check('legacy browser saved one resolution', bool(request_id))
-        resolution['requestId'] = request_id
-        status, receipt = resolve(resolution)
-        check('legacy resolution accrues once and replays without changing intent',
-              status == 200 and receipt['orderId'] == legacy_order and
-              resolve(resolution) == (200, receipt) and
-              resolve({**resolution, 'reason': 'سبب مختلف'})[0] == 409 and
-              get(legacy_path, operator[1]) == (200, []) and
-              sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='captain_earn' AND reference_id={legacy_order}") == '1')
-        check('resolved legacy earning is visible to its Captain',
-              get(earnings, captain[1])[1]['balances'][0]['confirmedMinor'] == 330 and
-              any(r['orderId'] == legacy_order for r in get(earnings, captain[1])[1]['receipts']))
-        if os.environ.get('BTHWANI_POSTMAN'):
-            root = pathlib.Path(os.environ['BTHWANI_WORKTREE'])
-            run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
-                           root/'tests/journeys/contract/captain-legacy-pay', root/'backend/contracts/http/openapi.json',
-                           {'baseUrl': url, 'tokenCaptain': captain[1], 'tokenOperator': operator[1],
-                            'requestId': request_id, 'orderId': str(legacy_order),
-                            'assignmentRevision': str(resolution['assignmentRevision']),
-                            'policyVersion': str(first['version'])}, check)
+    legacy_path = '/operator/captain-legacy-pay'
+    status, candidates = get(legacy_path, operator[1])
+    check('pre-cutover completed assignment requires explicit review',
+          status == 200 and len(candidates) == 1 and candidates[0]['orderId'] == legacy_order and
+          candidates[0]['captainId'] == 4 and candidates[0]['stage'] == 'delivered' and
+          sql(f"SELECT count(*) FROM finance.synthetic_captain_earnings WHERE order_id={legacy_order}") == '0')
+    resolution = {'requestId': uid(), 'orderId': legacy_order,
+                  'assignmentRevision': candidates[0]['assignmentRevision'],
+                  'policyVersion': first['version'], 'reason': 'تمت مراجعة المهمة السابقة'}
+    resolve = lambda body, session=operator[1]: call(url, legacy_path, 'POST', body, token(session))
+    sql("INSERT INTO operators.operators(id,person_id,state) VALUES (4,4,'active'); "
+        "INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (4)")
+    check('legacy resolution requires authorized Finance review and valid reason',
+          get(legacy_path, ungranted[1])[0] == 403 and resolve(resolution, captain[1])[0] == 403 and
+          resolve({**resolution, 'reason': ''})[0] == 400 and
+          resolve({**resolution, 'policyVersion': 9007199254740991})[0] == 400)
+    browser('self', legacy_order)
+    sql("UPDATE finance.synthetic_captain_pay_approvers SET enabled=false WHERE person_id=4")
+    browser('legacy', legacy_order, first['version'])
+    request_id = sql(f"SELECT request_id FROM finance.legacy_captain_pay_resolutions WHERE order_id={legacy_order}")
+    check('legacy browser saved one resolution', bool(request_id))
+    resolution['requestId'] = request_id
+    status, receipt = resolve(resolution)
+    check('legacy resolution accrues once and replays without changing intent',
+          status == 200 and receipt['orderId'] == legacy_order and
+          resolve(resolution) == (200, receipt) and
+          resolve({**resolution, 'reason': 'سبب مختلف'})[0] == 409 and
+          get(legacy_path, operator[1]) == (200, []) and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='captain_earn' AND reference_id={legacy_order}") == '1')
+    check('resolved legacy earning is visible to its Captain',
+          get(earnings, captain[1])[1]['balances'][0]['confirmedMinor'] == 330 and
+          any(r['orderId'] == legacy_order for r in get(earnings, captain[1])[1]['receipts']))
+    if os.environ.get('BTHWANI_POSTMAN'):
+        root = pathlib.Path(os.environ['BTHWANI_WORKTREE'])
+        run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),
+                       root/'tests/journeys/contract/captain-legacy-pay', root/'backend/contracts/http/openapi.json',
+                       {'baseUrl': url, 'tokenCaptain': captain[1], 'tokenOperator': operator[1],
+                        'requestId': request_id, 'orderId': str(legacy_order),
+                        'assignmentRevision': str(resolution['assignmentRevision']),
+                        'policyVersion': str(first['version'])}, check)
     if os.environ.get('BTHWANI_POSTMAN'):
         root = pathlib.Path(os.environ['BTHWANI_WORKTREE'])
         run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),

@@ -1,11 +1,16 @@
 """Real isolated checkout, settlement and Customer qualification evidence."""
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import json
 import subprocess
 import sys
 import uuid
+
+
+from commission_policy import configure_synthetic_commission
+from order_payment import pay_order, reviewed_payment
 
 
 def verify_order_qualification(url, origin, merchant, customer, operator, foreign, unmapped,
@@ -22,12 +27,36 @@ def verify_order_qualification(url, origin, merchant, customer, operator, foreig
         **token(customer[1]), 'X-Merchant-Context': wrong_scope
     })[0] == 403)
     check('both Customers begin with zero verified orders', read(customer, 0, False) and read(foreign, 0, False))
-    check('synthetic Store commission captured', call(url, f'/operator/stores/{store_id}/commission',
-        'PUT', {'commissionBps': 0}, token(operator[1]))[0] == 200)
+    check('synthetic Store commission captured', configure_synthetic_commission(call, url, sql, store_id, operator[0], token(operator[1]), 0)[0] == 200)
     for person, amount in ((2, 750), (4, 250)):
         check('synthetic wallet funded', credit_fixture(
             {'requestId': str(uuid.uuid4()), 'personId': person, 'amountMinor': amount, 'currency': 'YER'},
             token(operator[1]))[0] == 200)
+
+    status, cancelled = call(url, '/orders', 'POST', {
+        'requestId': str(uuid.uuid4()), 'storeId': store_id, 'handoverMethod': 'pickup',
+        'items': [{'itemId': item_id, 'quantity': 1}]
+    }, token(customer[1]))
+    check('Customer creates cancellation fixture', status == 200)
+    cancelled_id = cancelled['id']
+    pay = reviewed_payment(call, url, cancelled_id, str(uuid.uuid4()), token(customer[1]))
+    status, hold = call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))
+    check('active payment replay retains the original hold', status == 200 and
+          call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1])) == (200, hold))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        cancel = pool.submit(call, url, f'/orders/{cancelled_id}/cancel',
+                             'POST', {'revision': '1'}, token(customer[1]))
+        replay = pool.submit(call, url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))
+        cancel_result, replay_result = cancel.result(), replay.result()
+    check('concurrent cancellation and payment replay serialize',
+          cancel_result[0] == 200 and replay_result[0] in (200, 409) and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_hold:{cancelled_id}'") == '1' and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE idempotency_key='order_release:{cancelled_id}'") == '1')
+    before = sql("SELECT count(*) FROM finance.journal_entries")
+    check('released payment cannot be reported as held again',
+          call(url, f'/orders/{cancelled_id}/pay', 'POST', pay, token(customer[1]))[0] == 409 and
+          call(url, f'/orders/{cancelled_id}', headers=token(customer[1]))[1]['paymentStatus'] == 'released' and
+          sql("SELECT count(*) FROM finance.journal_entries") == before)
 
     def complete(account, prior_count, prior_review):
         request = {'requestId': str(uuid.uuid4()), 'storeId': store_id, 'handoverMethod': 'pickup',
@@ -36,8 +65,8 @@ def verify_order_qualification(url, origin, merchant, customer, operator, foreig
         check('Customer creates synthetic pickup', status == 200)
         oid = order['id']
         check('pending order does not count', read(account, prior_count, prior_review))
-        check('Customer pays the original order', call(url, f'/orders/{oid}/pay', 'POST',
-            {'requestId': str(uuid.uuid4())}, token(account[1]))[0] == 200)
+        check('Customer pays the original order',
+              pay_order(call, url, oid, str(uuid.uuid4()), token(account[1]))[0] == 200)
         for action, revision in (('accept', '1'), ('mark_ready', '2'), ('complete', '3')):
             check('Merchant ' + action, call(url, f'/stores/{store_id}/orders/{oid}/transition',
                 'POST', {'action': action, 'revision': revision}, token(merchant[1]))[0] == 200)

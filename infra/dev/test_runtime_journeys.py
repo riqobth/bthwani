@@ -4,10 +4,238 @@ import json
 import unittest
 from unittest.mock import patch
 
-from runtime_journeys import main, select, shard
+from runtime_journeys import ci_plan, main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_measured_quantity_selects_its_owners(self):
+        for path in ("backend/database/migrations/00287_measured_sale_quantities.sql",
+                     "backend/database/tests/measured_sale_lifecycle.sql",
+                     "backend/database/migrations/00288_measured_store_performance.sql",
+                     "backend/database/tests/store_performance_measured.sql",
+                     "apps/customer/src/features/stores/RecoveryPickup.tsx",
+                     "apps/merchant/src/features/orders/return-recovery.ts",
+                     "apps/merchant/src/features/catalog/measured-stock-summary.ts",
+                     "backend/internal/modules/catalog/variable_offers.go",
+                     "backend/internal/modules/inventory/measured_stock.go",
+                     "apps/customer/src/features/stores/MeasuredOffers.tsx",
+                     "apps/merchant/src/features/catalog/MeasuredStockManager.tsx",
+                     "tests/journeys/measured-quantity/browser.cjs"):
+            with self.subTest(path=path):
+                self.assertIn("measured-quantity", select([path]))
+        for section in ("/public/stores/{id}/variable-offers",
+                        "/stores/{id}/variable-offers/{itemId}/stock",
+                        "MeasuredStockCommand"):
+            diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+            self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                             ("measured-quantity",))
+
+    def test_store_agreement_gap_selects_its_owners(self):
+        for path in (
+            "backend/database/migrations/00286_store_agreement_gap_readiness.sql",
+            "backend/database/tests/store_agreement_gap_readiness.sql",
+            "backend/internal/modules/finance/store_payment_readiness.go",
+            "apps/merchant/src/features/agreements/StoreAgreementReadiness.tsx",
+            "packages/api-client/src/validation/payment-readiness.ts",
+            "tests/journeys/store-agreement-gap/browser.cjs",
+            "tests/journeys/contract/store-agreement-gap/01 public checkout decision.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("store-agreement-gap", select([path]))
+        for section in ("/public/stores/{id}/checkout-payment-readiness",
+                        "/stores/{id}/agreement-readiness", "StoreCheckoutPaymentReadiness",
+                        "MerchantStoreAgreementReadiness"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                                 ("store-agreement-gap",))
+
+    def test_coupon_refund_selects_its_own_journey(self):
+        for path in (
+            "backend/database/migrations/00282_merchant_coupon_full_refund.sql",
+            "backend/database/tests/merchant_coupon_full_refund.sql",
+            "backend/database/tests/return_coupon_evidence.sql",
+            "tests/journeys/after-delivery/merchant_coupon_refund.py",
+            "tests/journeys/after-delivery/inspected-refund-browser.cjs",
+            "tests/journeys/contract/inspected-refund/Exact replay.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("coupon-inspected-refund", select([path]))
+        selected = select(["backend/database/migrations/00284_return_coupon_evidence.sql"])
+        self.assertIn("coupon-inspected-refund", selected)
+        self.assertIn("return-payment-evidence", selected)
+
+    def test_fixed_pack_import_selects_catalogue_journey(self):
+        for path in (
+            "backend/database/migrations/00283_catalogue_import_fixed_packs.sql",
+            "backend/database/tests/catalogue_import_fixed_packs.sql",
+            "apps/merchant/src/features/catalog/CatalogImportPanel.tsx",
+            "tests/journeys/catalogue/shared-catalogue-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("shared-catalogue", select([path]))
+
+    def test_commission_policy_selects_its_own_journey(self):
+        for path in (
+            "apps/operator/src/features/policies/CommissionPolicyPanel.tsx",
+            "apps/operator/src/features/policies/commission-checkpoint.test.cjs",
+            "backend/database/migrations/00281_store_commission_authority.sql",
+            "backend/database/tests/financial_policy_authority.sql",
+            "tests/journeys/operator/policy-readback-browser.cjs",
+            "tests/journeys/operator/policy_readback_verify.py",
+            "postman/collections/commission-policy/collection.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("commission-policy", select([path]))
+        for section in ("/operator/commission-policies", "/operator/stores/{id}/commission-policy",
+                        "StoreCommissionPolicy", "SetStoreCommissionPolicyInput"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), ("commission-policy",))
+
+    def test_customer_order_recovery_selects_its_journey(self):
+        for path in (
+            "apps/customer/src/features/orders/OrderActionRecovery.tsx",
+            "apps/customer/src/features/orders/order-action.ts",
+            "apps/customer/src/features/orders/order-action.test.cjs",
+            "apps/customer/src/features/orders/useOrderActions.ts",
+            "tests/journeys/delivery/customer-order-action-recovery-browser.cjs",
+            "tests/journeys/delivery/customer_order_action_recovery.py",
+            "backend/internal/modules/finance/order_payments.go",
+            "backend/database/migrations/00285_order_payment_terms_fence.sql",
+            "backend/database/tests/order_payment_terms_fence.sql",
+            "tools/locked-migrate/order_payment_terms_concurrency.py",
+            "tests/journeys/contract/order-payment-terms/04 reviewed payment.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("customer-order-action-recovery", select([path]))
+
+    def test_payment_contract_and_scoped_fleet_select_affected_journeys(self):
+        for section in ("/orders/{id}/pay", "/orders/{id}/payment-attempts/{requestId}",
+                        "OrderPayInput", "OrderPaymentTerms", "OrderPaymentAttempt"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff),
+                                 ("customer-order-action-recovery",))
+        for path in ("apps/operator/src/features/fleet/fleet-scoped-access.ts",
+                     "apps/operator/src/features/fleet/useFleetScopedAccess.ts"):
+            with self.subTest(path=path):
+                self.assertIn("vehicle-registry", select([path]))
+                self.assertIn("vehicle-assignment", select([path]))
+                self.assertIn("commerce-admin-foundations", select([path]))
+        self.assertIn("vehicle-assignment", select(["tests/journeys/vehicle-assignment/browser.cjs"]))
+
+    def test_enterprise_services_selects_its_own_journey(self):
+        for path in (
+            "apps/customer/src/app/enterprise-services.tsx",
+            "apps/customer/src/features/service-requests/CustomerEnterpriseRequests.tsx",
+            "apps/customer/src/features/service-requests/enterprise-request-checkpoint.ts",
+            "apps/customer/src/features/service-requests/EnterpriseRequestDetail.checks.cjs",
+            "apps/operator/src/features/services/ServicePolicyPanel.tsx",
+            "apps/operator/src/features/services/ServiceRequestsPanel.tsx",
+            "backend/internal/modules/logistics/services/service_requests.go",
+            "backend/internal/modules/logistics/services/service_requests_test.go",
+            "backend/database/migrations/00273_enterprise_service_requests.sql",
+            "backend/database/tests/enterprise_service_requests.sql",
+            "backend/database/migrations/00275_service_execution.sql",
+            "backend/database/migrations/00276_service_correspondence.sql",
+            "backend/database/tests/service_correspondence.sql",
+            "apps/customer/src/features/service-requests/ServiceCorrespondence.tsx",
+            "apps/customer/src/features/service-requests/service-correspondence.checks.cjs",
+            "apps/operator/src/features/services/ServiceCorrespondence.tsx",
+            "packages/api-client/src/operations/service-correspondence.ts",
+            "backend/database/tests/service_execution.sql",
+            "backend/internal/modules/logistics/services/service_execution.go",
+            "apps/operator/src/features/services/service-execution-checkpoint.ts",
+            "packages/api-client/src/operations/enterprise-services.ts",
+            "tests/journeys/enterprise-services/postman_fixture.py",
+            "tests/journeys/contract/enterprise-services/Quote.request.yaml",
+            "tests/journeys/operator/enterprise-service-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("enterprise-services",))
+
+    def test_vehicle_registry_selects_its_own_journey(self):
+        for path in (
+            "apps/captain/src/features/fleet/VehicleRegistryPanel.tsx",
+            "apps/operator/src/features/fleet/VehicleRegistryPanel.tsx",
+            "backend/internal/modules/fulfillment/vehicle_registry.go",
+            "backend/database/migrations/00277_service_vehicle_registry.sql",
+            "backend/database/tests/service_vehicle_registry.sql",
+            "packages/api-client/src/operations/vehicle-registry.ts",
+            "packages/api-client/src/vehicle-registry.test.cjs",
+            "tests/journeys/vehicle-registry/browser.cjs",
+            "tests/journeys/vehicle-registry/verify.py",
+            "tests/journeys/contract/vehicle-registry/Review.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("vehicle-registry",))
+        for section in ("/captain/vehicle-registry/selection", "/operator/fleet/vehicle-identity-authorities",
+                        "RegisteredVehicle", "ReviewRegisteredVehicleInput"):
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), ("vehicle-registry",))
+        for path in ("apps/captain/src/features/delivery/CaptainScreen.tsx",
+                     "apps/operator/src/features/fleet/FleetPanel.tsx"):
+            self.assertIn("vehicle-registry", select([path]))
+
+    def test_parcel_policy_selects_its_own_journey(self):
+        for path in (
+            "apps/operator/src/features/logistics/ParcelPolicyPanel.tsx",
+            "apps/operator/src/features/logistics/parcel-policy-state.ts",
+            "apps/operator/src/features/logistics/parcel-policy-state.test.cjs",
+            "backend/internal/modules/logistics/parcelpolicy/policy.go",
+            "backend/internal/modules/logistics/parcelpolicy/policy_test.go",
+            "backend/database/migrations/00274_parcel_policy.sql",
+            "backend/database/tests/parcel_policy.sql",
+            "packages/api-client/src/operations/parcel-policy.ts",
+            "tests/journeys/parcel-policy/contract.py",
+            "tests/journeys/mobility/parcel-policy-browser.cjs",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("parcel-policy",))
+        for path in (
+            "apps/customer/src/features/logistics/ParcelsPanel.tsx",
+            "apps/captain/src/features/logistics/CaptainParcelsPanel.tsx",
+            "apps/operator/src/features/logistics/LogisticsPanel.tsx",
+        ):
+            with self.subTest(shared=path):
+                self.assertEqual(select([path]), ("mobility-logistics", "parcel-policy"))
+        self.assertEqual(select(["apps/operator/src/features/policies/PoliciesPanel.tsx"]),
+                         ("enterprise-services", "parcel-policy"))
+        for path in ("backend/cmd/api/composition.go", "backend/cmd/api/browser_write.go",
+                     "backend/cmd/api/browser_write_test.go"):
+            with self.subTest(shared_api=path):
+                self.assertEqual(select([path]), ("enterprise-services", "parcel-policy"))
+
+    def test_enterprise_and_parcel_openapi_changes_keep_distinct_owners(self):
+        cases = (
+            ("/logistics/service-policies", "enterprise-services"),
+            ("/operator/logistics/service-requests/{id}/quote", "enterprise-services"),
+            ("/logistics/parcel-policy", "parcel-policy"),
+            ("/operator/logistics/parcel-policy", "parcel-policy"),
+            ("ServiceRequest", "enterprise-services"),
+            ("ServicePolicyPage", "enterprise-services"),
+            ("ServiceExecutionInput", "enterprise-services"),
+            ("ServiceExecutionEvent", "enterprise-services"),
+            ("ServiceExecutionReceipt", "enterprise-services"),
+            ("ServiceCorrespondenceMessage", "enterprise-services"),
+            ("ServiceCorrespondencePage", "enterprise-services"),
+            ("SendServiceCorrespondenceInput", "enterprise-services"),
+            ("/logistics/service-requests/{id}/correspondence/messages", "enterprise-services"),
+            ("ServiceRequestLegacy", "enterprise-services"),
+            ("ServiceRequestPageLegacy", "enterprise-services"),
+            ("/operator/logistics/service-requests/{id}/execution", "enterprise-services"),
+            ("PublishParcelPolicyInput", "parcel-policy"),
+            ("ParcelPolicy", "parcel-policy"),
+            ("/logistics/parcels", "mobility-logistics"),
+            ("ParcelRequest", "mobility-logistics"),
+        )
+        for section, owner in cases:
+            with self.subTest(section=section):
+                diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+                self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), (owner,))
+
     def test_branch_pickup_preview_selects_merchant_journey(self):
         for path in ("backend/database/migrations/00245_branch_pickup_preview.sql",
                      "backend/internal/modules/merchants/branch_pickup_preview.go",
@@ -258,7 +486,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
         self.assertEqual(select(["backend/internal/modules/commerce/store_performance.go"]), ("order-history-browser",))
-        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser", "measured-quantity"))
         self.assertEqual(select(["backend/database/migrations/00106_store_performance.sql"]), ("order-history-browser",))
         self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
@@ -317,8 +545,9 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery"))
+                    "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
+                    "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "coupon-inspected-refund", "measured-quantity", "store-agreement-gap"))
 
     def test_account_recovery_owners_select_recovery(self):
         for path in ("infra/dev/identity/kratos.json", "infra/dev/identity/mail-sink.go",
@@ -331,7 +560,6 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("backend/internal/modules/mobility/rides.go",
                      "apps/customer/src/features/addresses/ServiceAddressChoices.tsx",
                      "apps/captain/src/features/delivery/transport-directions.ts",
-                     "apps/customer/src/features/logistics/ParcelsPanel.tsx",
                      "backend/database/migrations/00113_parcel_request_identity.sql",
                      "backend/database/migrations/00114_parcel_submission_readback.sql",
                      "backend/database/migrations/00192_parcel_delivery_proof.sql",
@@ -454,6 +682,119 @@ class RuntimeJourneysTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             shard(("support",), 0)
 
+    def test_local_device_tools_never_schedule_unrelated_product_runtime(self):
+        from runtime_journeys import product_scope
+        base = "c" * 40
+        for path in ("infra/dev/android.py", "infra/dev/android-journey.py", "infra/dev/check-android-runtime.py", "infra/dev/check-eas-archive.py", "infra/dev/test_android_journey.py"):
+            with self.subTest(path=path):
+                plan = product_scope("pull_request", "full", [path], base)
+                self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, {"run_tooling"})
+                self.assertEqual(plan["journey_shards"], [])
+        plan = product_scope("pull_request", "full", ["infra/dev/android.py", "apps/operator/src/features/policies/CommissionPolicyPanel.tsx"], base)
+        self.assertEqual(plan["focused_journeys"], "commission-policy")
+        self.assertTrue(plan["run_tooling"])
+        self.assertFalse(plan["run_backend"] or plan["run_database"])
+
+    def test_manual_evidence_driver_changes_do_not_run_unrelated_product_journeys(self):
+        from runtime_journeys import product_scope
+        base = "b" * 40
+        plan = product_scope("pull_request", "full", ["tests/journeys/navigation/merchant-intake-lifecycle.cjs"], base)
+        self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, {"run_frontend", "run_fast_check_only"})
+        self.assertEqual(plan["journey_shards"], [])
+
+    def test_known_leaf_owners_do_not_expand_to_unrelated_journeys(self):
+        self.assertEqual(select(["apps/customer/src/features/stores/MeasuredOffers.tsx"]), ("measured-quantity",))
+        self.assertEqual(select(["apps/customer/src/features/stores/RecoveryPickup.tsx"]), ("measured-quantity",))
+        self.assertEqual(select(["apps/merchant/src/features/agreements/StoreAgreementReadiness.tsx"]), ("merchant-agreement", "store-agreement-gap"))
+        for path in ("apps/customer/src/features/stores/StoreExperience.tsx", "apps/customer/src/features/stores/UnknownNewSharedComponent.tsx", "apps/merchant/src/features/agreements/AgreementPanel.tsx"):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), select(None))
+
+    def test_github_scope_classifies_existing_product_owners_without_skipping_gates(self):
+        from runtime_journeys import product_scope
+        base = "d" * 40
+        def flags(paths):
+            return product_scope("pull_request", "full", paths, base)
+        fast = flags(["infra/dev/check-fast.test.cjs"])
+        self.assertEqual({key for key, value in fast.items() if key.startswith("run_") and value is True},
+                         {"run_frontend", "run_fast_check_only"})
+        browser = flags(["tests/journeys/delivery/delivery-browser.cjs"])
+        self.assertEqual({key for key, value in browser.items() if key.startswith("run_") and value is True},
+                         {"run_runtime", "run_browser"})
+        frontend = flags(["apps/operator/src/features/policies/CommissionPolicyPanel.tsx"])
+        self.assertFalse(frontend["run_postman"])
+        self.assertEqual(frontend["focused_journeys"], "commission-policy")
+        self.assertTrue(frontend["journey_shards"][0]["postman"])
+        backend = flags(["backend/internal/modules/finance/commissions.go"])
+        self.assertTrue(backend["run_backend"] and backend["run_runtime"] and backend["run_browser"] and backend["run_postman"])
+        self.assertFalse(backend["run_frontend"] or backend["run_database"])
+        for paths in ([], ["infra/dev/runtime_journeys.py"], ["backend/contracts/http/openapi.json"]):
+            full = flags(paths)
+            self.assertTrue(all(full[key] for key in ("run_backend", "run_database", "run_frontend", "run_runtime", "run_postman", "run_browser")))
+
+    def test_manual_product_scopes_are_not_promoted_to_full_acceptance(self):
+        from runtime_journeys import product_scope
+        expectations = {
+            "backend": {"run_backend"}, "database": {"run_database"},
+            "frontend": {"run_frontend"}, "typecheck": {"run_typecheck_only"},
+            "postman": {"run_runtime", "run_postman"}, "browser": {"run_runtime", "run_browser"},
+            "integration": {"run_runtime", "run_browser", "run_postman"},
+        }
+        for name, expected in expectations.items():
+            with self.subTest(scope=name):
+                plan = product_scope("workflow_dispatch", name, None, "")
+                self.assertEqual({key for key, value in plan.items() if key.startswith("run_") and value is True}, expected)
+        for event in ("push", "workflow_dispatch"):
+            plan = product_scope(event, "full", None, "")
+            self.assertTrue(all(plan[key] for key in ("run_backend", "run_database", "run_frontend", "run_runtime", "run_postman", "run_browser")))
+        with self.assertRaises(ValueError):
+            product_scope("workflow_dispatch", "unknown", None, "")
+
+    def test_github_scope_cli_reads_candidate_diff_once(self):
+        base, head = "a" * 40, "b" * 40
+        result = StringIO()
+        with patch.dict("os.environ", {"EVENT_NAME":"pull_request", "INPUT_SCOPE":"full", "PR_BASE":base, "HEAD_SHA":head}):
+            with patch("runtime_journeys.subprocess.check_output",return_value=b"apps/operator/src/features/policies/CommissionPolicyPanel.tsx\0") as diff:
+                with redirect_stdout(result):
+                    main(["--github-scope"])
+                diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base+"..."+head])
+        outputs = dict(line.split("=", 1) for line in result.getvalue().splitlines())
+        self.assertEqual(outputs["run_postman"], "false")
+        self.assertEqual(outputs["focused_journeys"], "commission-policy")
+        self.assertEqual(json.loads(outputs["journey_shards"]),[{"index":0,"journeys":"commission-policy","postman":True}])
+
+    def test_scope_avoids_contract_diff_when_shared_changes_already_select_all(self):
+        from runtime_journeys import changed_inputs
+        base = "a" * 40
+        blob = b"infra/dev/runtime_journeys.py\0backend/contracts/http/openapi.json\0"
+        with patch("runtime_journeys.subprocess.check_output", return_value=blob) as diff:
+            paths, contract = changed_inputs(base)
+            diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base+"...HEAD"])
+        self.assertIsNone(contract)
+        self.assertEqual(select(paths, contract), select(None))
+
+    def test_ci_plan_resolves_postman_once_for_selected_shards(self):
+        base = "c" * 40
+        paths = (b"apps/operator/src/features/policies/CommissionPolicyPanel.tsx\0"
+                 b"apps/customer/src/features/discovery/FavoriteStores.tsx\0")
+        for global_postman in (False, True):
+            with self.subTest(global_postman=global_postman):
+                output = StringIO()
+                with patch("runtime_journeys.subprocess.check_output", return_value=paths) as diff:
+                    with redirect_stdout(output):
+                        main(["--base", base, "--shards", "3", "--postman", str(global_postman).lower()])
+                    diff.assert_called_once()
+                plan = json.loads(output.getvalue())
+                self.assertEqual(plan["focused_journeys"], "favorites commission-policy")
+                self.assertEqual(plan["journey_shards"], [
+                    {"index": 0, "journeys": "favorites", "postman": global_postman},
+                    {"index": 1, "journeys": "commission-policy", "postman": True},
+                ])
+
+    def test_ci_plan_preserves_empty_shards(self):
+        self.assertEqual(ci_plan((), 3, True), {"focused_journeys": "", "journey_shards": []})
+        self.assertEqual(ci_plan((), 3, False), {"focused_journeys": "", "journey_shards": []})
+
     def test_shards_cli_emits_compact_json_matrix(self):
         base = "b" * 40
         result = StringIO()
@@ -463,7 +804,9 @@ class RuntimeJourneysTest(unittest.TestCase):
                 main(["--base", base, "--shards", "3"])
         self.assertEqual(
             json.loads(result.getvalue()),
-            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+            {"focused_journeys": "support favorites", "journey_shards": [
+                {"index": 0, "journeys": "support", "postman": False},
+                {"index": 1, "journeys": "favorites", "postman": False}]},
         )
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--shards", "-1"])

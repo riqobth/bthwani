@@ -1,0 +1,10 @@
+$kind: collection
+name: BTHWANI synthetic order payment terms
+description: Reviewed payment terms, scoped attempt evidence and replay.
+variables:
+  baseUrl: ""
+  tokenCustomer: ""
+  tokenOther: ""
+  orderId: ""
+  requestId: ""
+  holdId: ""

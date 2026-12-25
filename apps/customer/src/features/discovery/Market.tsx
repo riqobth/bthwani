@@ -1,8 +1,9 @@
 import {applyBudgetPlan} from '../cart/budget-plan';
 import {StoreMetadata} from './StoreMetadata';
 import {PublicBannerBrowser} from './PublicBannerBrowser';
+import {usePublicContentPage} from './usePublicContentFeed';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
-import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
+import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MeasuredQuantity,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout,type VariableOffer } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
@@ -18,26 +19,39 @@ import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow 
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
+import { RecoveryPickup } from '../stores/RecoveryPickup';
+import {type MeasuredPickup} from '../stores/measured-pickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
-import { searchPublishedStores,type StoreFilters } from './store-search';
+import { acceptsOrders,searchPublishedStores,type StoreFilters } from './store-search';
+import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 
 type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 
+function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string):ReviewedCheckout{
+ return {storeId,requestId,items:[{itemId:offer.itemId,quantity:1,
+  expected:{title:offer.title,unit:`${measurement.requestedBase} ${measurement.baseUnit}`,
+   priceMinor:measurement.amountMinor,currency:measurement.currency},measuredQuantity:measurement}],
+  handoverMethod:'pickup',...(pickup.type==='branch'?{pickupSelection:{branchId:pickup.location.branchId,revision:pickup.location.revision}}:
+   {centralPickup:{name:pickup.name,city:pickup.city,address:pickup.address}})};
+}
+
 export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;quantity?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
  const shop=id??legacyShop;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
- const [banners,setBanners]=useState<MerchandisingBanner[]>([]);
  const [query,setQuery]=useState('');
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
+ const readBanners=useCallback(async()=>({items:shop===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop]);
+ const bannerFeed=usePublicContentPage(readBanners,refresh);
+ const banners=bannerFeed.state==='ready'?bannerFeed.page.items:[];
  const campaigns=useFeaturedCampaigns(api,refresh);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
@@ -53,6 +67,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
  const scopedRead=read?.shop===shop&&read?.api===api?read:undefined;
  const data=scopedRead?.refresh===refresh?scopedRead.data:undefined;
+ const acceptStore=useCallback((store:PublishedStore)=>{
+  setRead(value=>{
+   if(value?.api!==api||value.shop!==shop||value.refresh!==refresh||!value.data||typeof value.data!=='object'||Array.isArray(value.data)||value.data.store.id!==store.id)return value;
+   return {...value,data:{...value.data,store}};
+  });
+ },[api,shop,refresh]);
+ const failStore=useCallback((notFound:boolean)=>{
+  setRead(value=>value?.api===api&&value.shop===shop&&value.refresh===refresh?
+   {...value,data:notFound?'not-found':null}:value);
+ },[api,shop,refresh]);
+ const checkingStore=usePublishedStoreRefresh(api,shop,refresh,
+  !!data&&typeof data==='object'&&!Array.isArray(data),acceptStore,failStore);
  // Keep the same Store mounted during its refresh so the draft isn't reset.
  // This snapshot can never authorize checkout and is discarded on failure.
  const displayed=data===undefined?scopedRead?.data:data;
@@ -74,19 +100,23 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   return draftReady&&edit(owner,id,update);
  }
  const [recoveryView,setRecoveryView]=useState<{scope:string;requestId:string|null}>();
+ const [measuredRecovery,setMeasuredRecovery]=useState<{scope:string;body:ReviewedCheckout}>();
  const activeAttempts=scope?pending:[];
  const recovery=recoveryView?.scope===scope?recoveryView:undefined;
  // A saved attempt owns its Store, not the rest of the Customer workspace.
- const retry=shop!==undefined?activeAttempts.find(attempt=>String(attempt.storeId)===shop):
-  page!=='market'?undefined:
-  recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
+ const savedRetry=shop!==undefined?activeAttempts.find(attempt=>String(attempt.storeId)===shop):
+  page!=='market'?undefined:recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
+ const localRetry=shop===undefined&&page==='market'&&measuredRecovery?.scope===scope&&
+  recovery?.requestId===measuredRecovery?.body.requestId?measuredRecovery?.body:undefined;
+ const retry=savedRetry??localRetry;
+ const localOnly=!!localRetry&&!savedRetry;
  function showRecovery(requestId:string|null){
   if(!scope||!canCheckout)return;
   setCloseConfirmation(undefined);
   setRecoveryView({scope,requestId});router.replace('/');
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
- useEffect(()=>setRecoveryView(undefined),[owner]);
+ useEffect(()=>{setRecoveryView(undefined);setMeasuredRecovery(undefined)},[owner]);
  const [closeConfirmation,setCloseConfirmation]=useState<{scope:string;requestId:string}>();
  const confirmClose=!!scope&&!!retry&&closeConfirmation?.scope===scope&&closeConfirmation.requestId===retry.requestId;
  const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
@@ -112,7 +142,6 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
   if(shop===undefined){
    void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
-   void api.publishedBanners().then(rows=>{if(active)setBanners(rows)},()=>{if(active)setBanners([])});
   }
   return ()=>{active=false};
  },[api,shop,refresh]);
@@ -124,6 +153,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  }
  async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true,recovered=false){
   if(!scope)return 'تم تسجيل الطلب رقم '+orderId+'. راجع طلباتك.';
+  setMeasuredRecovery(undefined);
   confirmationFeedback();
   setRecentReceipt({scope,id:orderId});
   setReviewFlow(current=>recovered
@@ -132,6 +162,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    :recordReviewOutcome(current,scope,reviewed.storeId,orderId));
   let changedCart=false;
   const retiredCart=updateCart(reviewed.storeId,current=>{
+   if(reviewed.items.some(item=>item.measuredQuantity))return current;
    const next=retireReviewedCart(current,reviewed.items);
    changedCart=next===current&&Object.keys(current).length>0;
    return next;
@@ -238,24 +269,26 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   <ItemTitle>محاولة شراء محفوظة</ItemTitle>
   {receiptLink}
   <Body>المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
+  {localOnly?<Body color="warning" role="status">لم تظهر المحاولة في قائمة الخادم بعد. يمكنك إعادة تأكيد المراجعة بالمرجع نفسه.</Body>:null}
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
   <Button disabled={busy} onPress={()=>showRecovery(null)}>متابعة التسوق في متاجر أخرى</Button>
   {journey?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body emphasis="strong">{i.expected.title}</Body>
-   <Body>{i.quantity} {i.expected.unit} · {formatMoney(i.expected.priceMinor,i.expected.currency)}</Body>
+   <Body>{i.measuredQuantity?`${i.measuredQuantity.requestedBase} ${i.measuredQuantity.baseUnit}`:`${i.quantity} ${i.expected.unit}`} · {formatMoney(i.expected.priceMinor,i.expected.currency)}</Body>
   </Stack>)}
   <Body>الإجمالي {formatMoney(retry.items.reduce((sum,i)=>sum+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n),retry.items[0]!.expected.currency)}</Body>
   {retry.handoverMethod==='delivery'?<Body>جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body>توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
-   retry.handoverMethod==='pickup'?<Body>{retry.pickupSelection?'فرع استلام محفوظ لهذه المحاولة. راجع العنوان المثبت في الإيصال بعد التأكيد.':'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
+   retry.handoverMethod==='pickup'?<RecoveryPickup api={api} storeId={retry.storeId} selection={retry.pickupSelection} central={retry.centralPickup}/>:null}
   {recoveryBlocked?<Body color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
-   <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>}
+   <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,!localOnly)}>متابعة الحجز السابق</Button>}
   {confirmClose?<Stack gap="sm">
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
+    if(localOnly)await client.saveCheckoutAttempt(session,retry);
     try{await client.closeCheckoutAttempt(session,retry.requestId)}
     catch(error){
      if(error instanceof ServiceError&&error.status<500)throw error;
@@ -273,7 +306,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
     }
     if(receipt)return finishCheckout(client,session,retry,receipt.id,false,true);
-    setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
+    setMeasuredRecovery(undefined);setCloseConfirmation(undefined);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
    <Button disabled={busy} onPress={()=>setCloseConfirmation(undefined)}>رجوع</Button>
@@ -411,10 +444,11 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
-    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
+    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
+     checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id+':'+(gtin??'')+':'+(requestedQuantity??'')} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
-    busy={busy||loading||missingCart} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    <StoreExperience initialMeasuredItem={measuredItem&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id+':'+(gtin??'')+':'+(requestedQuantity??'')+':'+(measuredItem??'')} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;
      const next=addBundleToCart(cart,bundle);
@@ -437,7 +471,17 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      },true);
      return applied&&saved;
     }}
-    onCheckout={choice=>{if(!loading&&!missingCart&&review.valid)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+    onMeasuredRecovery={(offer,measurement,pickup,requestId)=>{
+     if(!scope)return;
+     setMeasuredRecovery({scope,body:measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId)});
+     showRecovery(requestId);
+    }}
+    onMeasuredCheckout={(offer,measurement,pickup,requestId)=>{
+     if(loading||checkingStore||busy||!scope||!canCheckout||!detail.store.pickupEnabled||!acceptsOrders(detail.store))return false;
+     reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId));
+     return true;
+    }}
+    onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
  </Stack>;
 }

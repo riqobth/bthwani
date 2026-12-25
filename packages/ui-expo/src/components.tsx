@@ -3,6 +3,7 @@ import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type DimensionV
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
+import type {AssignedVehicle} from '@bthwani/api-client';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
@@ -25,6 +26,13 @@ function Copy({type,heading,children,align,color,emphasis,background,radius,padd
   style={[typeStyle(emphasis??type),{textAlign:align,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
 }
 export const Body=({size='body',...p}:BodyProps&{size?:'body'|'caption'})=><Copy type={size} {...p}/>;
+export function AssignedVehicleLabel({vehicle}:{vehicle:AssignedVehicle|undefined}){
+ if(!vehicle)return null;
+ return <Stack gap="xs">
+  <Body emphasis="strong">المركبة المعتمدة للمهمة</Body>
+  <Body>{vehicle.makeModel} · {vehicle.color} · {`\u2066${vehicle.plateNumber}\u2069`}</Body>
+ </Stack>;
+}
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
 export const SectionTitle=(p:BodyProps)=><Copy type="section" heading {...p}/>;
 export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;

@@ -1,0 +1,16 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-store-agreement-gap.py
+# defect: backend/database/migrations/00286_store_agreement_gap_readiness.sql:8 edit: Allow checkout in a scheduled agreement gap
+# exit: 1
+# digest: 1327722cf9637dc2
+FAIL  store-agreement-gap. a planted defect made the check fail at backend/database/migrations/00286_store_agreement_gap_readiness.sql:8: edit: Allow checkout in a scheduled agreement gap (exit 1)
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-store-agreement-gap.py", line 61, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-store-agreement-gap.py", line 51, in main
+    run("docker", "exec", "-i", name, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "<project>/tools/locked-migrate/verify-store-agreement-gap.py", line 18, in run
+    raise RuntimeError(f"{args[0]} failed\n{result.stderr[-3000:]}")
+RuntimeError: docker failed
+ERROR:  assertion failed
+CONTEXT:  PL/pgSQL function inline_code_block line 55 at ASSERT

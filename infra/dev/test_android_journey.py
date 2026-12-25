@@ -185,9 +185,18 @@ class AndroidJourneyTests(unittest.TestCase):
 
     def test_journeys_only_use_read_navigation(self):
         device = Mock()
+        journey.journey(device, "customer")
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list],
+                         ["الرئيسية", "المتاجر", "تحديث المتاجر", "تصفّح المتجر", "الرئيسية", "السلة", "الرئيسية"])
+        device.locate.assert_any_call("سلتي")
+        self.assertEqual([entry[0] for entry in device.method_calls
+                          if entry[0] in ("search", "price")], ["price", "search", "price"])
+
+        device = Mock()
         journey.journey(device, "merchant")
         self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["نظرة عامة", "الحساب", "إغلاق", "المنتجات والمخزون"])
-        self.assertEqual(device.price.call_count, 2)
+        self.assertEqual([entry[0] for entry in device.method_calls
+                          if entry[0] in ("search", "price")], ["search", "price"])
         device.search.assert_called_once_with("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.reset_mock()
         device.nodes = Mock(return_value=[{"package": journey.PACKAGES["captain"], "text": "المزيد",

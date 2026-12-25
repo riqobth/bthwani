@@ -1,31 +1,29 @@
 #!/usr/bin/env python3
-"""Generate sqlc bindings with a parser-only view of the function rename in v224."""
+"""Generate sqlc bindings using the same isolated schema as live development."""
 import os
 from pathlib import Path
 import shutil
 import sys
-import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
 backend = root / "backend"
 sys.path.insert(0, str(root / "infra/dev"))
-from sqlc_schema import prepare_sqlc_schema
-sqlc = os.environ.get("SQLC") or shutil.which("sqlc")
+from build import publish_generated
+from sql_sources import expected_outputs, query_inputs, verify_outputs
+from sqlc_schema import generate_staged_sqlc, stage_sqlc_inputs
+
+sqlc = shutil.which(os.environ.get("SQLC") or "sqlc")
 if not sqlc:
     raise SystemExit("Set SQLC to the qualified sqlc executable or add it to PATH.")
 
 with tempfile.TemporaryDirectory(prefix="bthwani-sqlc-") as temporary:
     shadow = Path(temporary)
-    (shadow / "sqlc.yaml").write_bytes((backend / "sqlc.yaml").read_bytes())
-    (shadow / "internal").symlink_to(backend / "internal", target_is_directory=True)
-    migrations = shadow / "database" / "migrations"
-    migrations.mkdir(parents=True)
-    for source in (backend / "database" / "migrations").iterdir():
-        destination = migrations / source.name
-        if source.name == "00224_catalogue_import_updates.sql":
-            shutil.copyfile(source, destination)
-        else:
-            destination.symlink_to(source)
-    prepare_sqlc_schema(shadow)
-    subprocess.run([sqlc, "generate", "-f", str(shadow / "sqlc.yaml")], cwd=shadow, check=True)
+    stage_sqlc_inputs(backend, shadow, query_inputs(backend))
+    generate_staged_sqlc(shadow, str(Path(sqlc).resolve()))
+    generated = verify_outputs(shadow)
+    if generated != expected_outputs(backend):
+        raise SystemExit("SQL generation did not cover the original sources.")
+    for output in sorted(generated):
+        publish_generated(shadow / output, backend / output)
+    verify_outputs(backend)

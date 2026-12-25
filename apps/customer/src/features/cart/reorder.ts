@@ -14,6 +14,7 @@ export function suggestReorderQuantity(row:ReorderRow,cart:Cart){
 export function reorderRows(order:Order,offers:Offer[]):ReorderRow[]{
  const byId=new Map(offers.filter(o=>o.storeId===order.storeId).map(o=>[o.id,o]));
  return order.items.map(line=>{
+  if(line.measuredQuantity)return {line,state:'unavailable'};
   const offer=byId.get(line.itemId);
   if(!offer||offer.stockQty<1)return {line,state:'unavailable'};
   const changed=line.title!==offer.title||line.unit!==offer.unit||line.unitPriceMinor!==offer.priceMinor||order.currency!==offer.currency;
@@ -26,6 +27,7 @@ export function mergeReorder(cart:Cart,rows:ReorderRow[],selected:ReadonlySet<nu
  let next={...cart};
  for(const row of rows){
   if(!selected.has(row.line.itemId))continue;
+  if(row.line.measuredQuantity)return null;
   const offer=row.offer;
   if(!Number.isInteger(row.line.quantity)||row.line.quantity<1)return null;
   if(!offer||row.state==='unavailable')return null;

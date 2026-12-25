@@ -41,6 +41,9 @@ type Props = {
   onChangeSection: (section: StoreSettingsSection) => void;
   profile: DraftProfile | null;
   availability: StoreAvailability | null;
+  availabilityVerified: boolean;
+  availabilityBlocked: boolean;
+  availabilityRecovery: ReactNode;
   activeServiceAreas: ActiveServiceArea[] | null;
   busy: boolean;
   onProfileChange: (next: DraftProfile) => void;
@@ -59,6 +62,9 @@ export function StoreSettingsPanel({
   onChangeSection,
   profile,
   availability,
+  availabilityVerified,
+  availabilityBlocked,
+  availabilityRecovery,
   activeServiceAreas,
   busy,
   onProfileChange,
@@ -93,7 +99,8 @@ export function StoreSettingsPanel({
           settingsSection === 'delivery'
         }
       >
-        {availability ? (
+        {availabilityRecovery}
+        {availability ? <SectionContent active={availabilityVerified}>
           <AvailabilityPanel
             key={store.id}
             client={client}
@@ -106,11 +113,11 @@ export function StoreSettingsPanel({
             }
             availability={availability}
             activeServiceAreas={activeServiceAreas}
-            busy={busy}
+            busy={busy||availabilityBlocked}
             onRetryAreas={onReloadAreas}
             onSave={onSaveAvailability}
           />
-        ) : null}
+        </SectionContent> : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'appearance'}>
         {settingsSection === 'appearance' && client && session ? (
@@ -118,7 +125,7 @@ export function StoreSettingsPanel({
         ) : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'branches'}>
-        {availability ? (
+        {availability&&availabilityVerified ? (
           <BranchesPanel
             key={store.id}
             client={client}

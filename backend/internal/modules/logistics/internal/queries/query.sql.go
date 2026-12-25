@@ -181,11 +181,11 @@ type CreateParcelRequestParams struct {
 	WeightGrams       pgtype.Int4
 	Fragile           bool
 	PickupAccessNote  pgtype.Text
-	PickupLatitude    pgtype.Float8
-	PickupLongitude   pgtype.Float8
+	PickupLatitude    float64
+	PickupLongitude   float64
 	DropoffAccessNote pgtype.Text
-	DropoffLatitude   pgtype.Float8
-	DropoffLongitude  pgtype.Float8
+	DropoffLatitude   float64
+	DropoffLongitude  float64
 }
 
 func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelRequestParams) ([]byte, error) {

@@ -133,3 +133,42 @@ test('barcode matching bounds reads, preserves partial results and stops on leav
  },()=>stopped);
  assert.equal(calls,1);assert.deepEqual(cancelled.matches,{});
 });
+
+test('fixed-pack imports require explicit complete measurements and exact whole-pack prices',()=>{
+ const header='title,unit,priceMinor,currency,stockQty,available,packKind,baseAmount,rateMinor\n';
+ const table=parseOfferCSV(header+
+  'أرز,عبوة 250 غ,300,YER,٨,true,mass,٢٥٠,١٢٠٠\n'+
+  'زيت,عبوة 500 مل,250,YER,3,true,volume,500,500\n'+
+  'قماش,عبوة 1000 مم,200,YER,0,false,length,1000,200\n'+
+  'قديم,عبوة 250 غ,300,YER,8,true,,,');
+ const rows=mapOfferRows(table,table.mapping);
+ assert.deepEqual(rows.map(r=>r.error),['','','','']);
+ assert.deepEqual(rows.map(r=>r.measurement),[
+  {kind:'mass',baseAmount:250,availableBase:2000,rateMinor:1200},
+  {kind:'volume',baseAmount:500,availableBase:1500,rateMinor:500},
+  {kind:'length',baseAmount:1000,availableBase:0,rateMinor:200},undefined]);
+ const workbook=workbookOfferTable([header.trim().split(','),
+  ['أرز','عبوة 250 غ','300','YER','٨','true','mass','٢٥٠','١٢٠٠']]);
+ assert.deepEqual(mapOfferRows(workbook,workbook.mapping)[0].measurement,rows[0].measurement);
+ const invalid=parseOfferCSV(header+[
+  'A,عبوة 250 غ,300,YER,8,true,mass,250,',
+  'B,عبوة 250 غ,300,YER,8,true,other,250,1200',
+  'C,عبوة 250 غ,301,YER,8,true,mass,250,1200',
+  'D,عبوة 250 مل,300,YER,8,true,mass,250,1200',
+  'E,عبوة 250 غ,300,YER,8,true,mass,250,1201',
+  'F,عبوة 9007199254740991 غ,0,YER,2,true,mass,9007199254740991,0',
+  'G,عبوة 1 غ,0,YER,8,true,mass,0,0'
+ ].join('\n'));
+ assert.ok(mapOfferRows(invalid,invalid.mapping).every(r=>r.error));
+});
+test('measured commands survive local recovery with their exact typed identity',async()=>{
+ const s=storage(),store=offerImportStore(s,scope,1);
+ const measured={...input(1),unit:'عبوة 250 غ',priceMinor:300,
+  measurement:{kind:'mass',baseAmount:250,availableBase:500,rateMinor:1200}};
+ store.begin([{title:'Measured',input:measured}]);
+ const restored=offerImportStore(s,scope,1),sent=[];
+ assert.equal(await executeOfferImport(restored,async c=>{sent.push(c);if(sent.length===1)throw Error('lost')},
+  ()=>false,()=>{},()=>false),'unknown');
+ assert.equal(await executeOfferImport(restored,async c=>{sent.push(c)},()=>false,()=>{},()=>false),'complete');
+ assert.deepEqual(sent,[measured,measured]);
+});

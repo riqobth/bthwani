@@ -1,4 +1,15 @@
+import {measuredStockOperations} from './operations/measured-stock';
+export {validMeasuredStockCommand,parseMeasuredStockView,parseMeasuredStockResponse} from './operations/measured-stock';
+export type {MeasuredStockCommand,MeasuredStockCommandResponse,MeasuredStockView} from './operations/measured-stock';
 export {measuredPriceMinor} from './measurement-price';
+export {measurementBase,measurementInput,type MeasureUnit} from './measurement-input';
+export {
+ measurementUnit,validMeasurementKind,validOfferRevision,validBaseAmount,reviewedMeasurement,
+ type MeasurementKind,type MeasuredBaseUnit,type MeasuredQuantity,type VariableOffer,type OwnerVariableOffer,
+ type CreateVariableOfferInput,type UpdateVariableOfferInput,
+} from './measured-quantity';
+export {validVariableOfferInput} from './operations/variable-offers';
+import {variableOfferOperations} from './operations/variable-offers';
 export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
 export {
@@ -26,6 +37,10 @@ import { captainPayoutOperations } from "./operations/captain-payouts";
 import { captainEarningsOperations } from "./operations/captain-earnings";
 export type {CaptainPayPolicy,CaptainPayPolicyInput,CaptainPendingEarning,CaptainEarningReceipt,OperatorCaptainEarningReceipt,CaptainEarnings,CaptainLegacyPayCandidate,CaptainLegacyPayInput,CaptainLegacyPayResolution} from "./operations/captain-earnings";
 import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
+import { vehicleRegistryOperations } from "./operations/vehicle-registry";
+export type {RegisteredVehicle,VehicleRegistrySelection,CaptainVehicleRegistryPage,OperatorVehicleRegistryPage,VehicleIdentityAuthority,RegisterVehicleInput,UpdateRegisteredVehicleInput,SelectRegisteredVehicleInput,ReviewRegisteredVehicleInput} from "./operations/vehicle-registry";
+import { vehicleAssignmentOperations } from "./operations/vehicle-assignment";
+export type {VehicleAssignmentContext,VehicleAssignmentActivation,ActivateVehicleAssignmentInput,AssignmentDocumentType,AssignmentDocument,AssignmentDocumentPage,SubmitAssignmentDocumentInput,ReviewAssignmentDocumentInput,RegisteredVehicleHold,RegisteredVehicleHoldPage,PlaceRegisteredVehicleHoldInput,ReleaseRegisteredVehicleHoldInput,ReconcileLegacyVehicleHoldInput,LegacyVehicleHoldBinding,VehicleServicePolicyService,VehicleAssignmentDocumentRule,VehicleServicePolicyRules,VehicleServicePolicy,PublishVehicleServicePolicyInput} from "./operations/vehicle-assignment";
 import { merchantCaptainSelectionOperations } from "./operations/merchant-captain-selection";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
@@ -35,6 +50,13 @@ import { deliveryArrivalOperations } from "./operations/delivery-arrival";
 export type {DeliveryArrival,DeliveryArrivalActor} from "./operations/delivery-arrival";
 import { liveLocationOperations } from "./operations/live-location";
 import { logisticsOperations } from "./operations/logistics";
+import { parcelPolicyOperations } from "./operations/parcel-policy";
+export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./operations/parcel-policy";
+export {parcelReturnAllowed} from "./operations/parcel-policy";
+import { enterpriseServiceOperations } from "./operations/enterprise-services";
+import { serviceCorrespondenceOperations } from "./operations/service-correspondence";
+export type {ServiceCorrespondenceMessage,ServiceCorrespondencePage,SendServiceCorrespondenceInput} from "./operations/service-correspondence";
+export type {ServicePolicy,ServicePolicyPage,SaveServicePolicyInput,ServiceRequest,ServiceRequestPage,CreateServiceRequestInput,UploadServiceDocumentInput,QuoteServiceRequestInput,ServiceRequestTransitionInput,ServiceExecutionInput,ServiceExecutionEvent,ServiceExecutionReceipt} from "./operations/enterprise-services";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { accountRecoveryOperations } from "./operations/account-recovery";
 export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";
@@ -73,6 +95,7 @@ export {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,
 isValidWeeklyHours,
+validStoreAvailabilityInput,matchesStoreAvailabilityInput,
 MAX_STORE_SERVICE_AREAS
 } from "./validation/stores";
 export function productClient(
@@ -100,12 +123,17 @@ export function productClient(
     ...liveLocationOperations(context),
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
+    ...parcelPolicyOperations(context),
+    ...enterpriseServiceOperations(context),
+    ...serviceCorrespondenceOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),
+    ...variableOfferOperations(context),
+    ...measuredStockOperations(context),
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
@@ -115,6 +143,8 @@ export function productClient(
     ...inspectedWalletRefundOperations(context),
     ...partialInspectedWalletRefundOperations(context),
     ...fleetOperations(context),
+    ...vehicleRegistryOperations(context),
+    ...vehicleAssignmentOperations(context),
     ...fleetComplianceOperations(context),
     ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),

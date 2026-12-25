@@ -1,0 +1,32 @@
+[
+  {
+    "file": "apps/customer/src/features/discovery/public-content-window.ts",
+    "find": "end<=now",
+    "replace": "end<now",
+    "why": "Treat the end instant as eligible"
+  },
+  {
+    "file": "apps/customer/src/features/discovery/public-content-window.ts",
+    "find": "!Number.isFinite(end)||end<=now",
+    "replace": "end<=now",
+    "why": "Keep invalid timestamps"
+  },
+  {
+    "file": "apps/customer/src/features/discovery/public-content-window.ts",
+    "find": "Math.min(nextRefresh,end)",
+    "replace": "Math.max(nextRefresh,end)",
+    "why": "Delay refresh past earliest expiry"
+  },
+  {
+    "file": "apps/customer/src/features/discovery/public-content-window.ts",
+    "find": "now+30000",
+    "replace": "now+60000",
+    "why": "Double the withdrawal polling bound"
+  },
+  {
+    "file": "apps/customer/src/features/discovery/public-content-window.ts",
+    "find": "return {items:eligible,refreshAfter:nextRefresh-now}",
+    "replace": "return {items,refreshAfter:nextRefresh-now}",
+    "why": "Return expired items"
+  }
+]

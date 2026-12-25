@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -8,10 +9,12 @@ let phase='startup';
  const [origin,qualified,review]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,/^http:\/\/customer\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
+ const coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   phase='bundle freshness';
   await serveFixtureRole(page,origin,'customer',{gateway:true});
+  await coverage.start(page,'customer',origin);
   phase='qualified account';
   await page.goto(origin+'/?account=1');
   const login=async ([email,password])=>{
@@ -30,6 +33,6 @@ let phase='startup';
   await page.getByText('تحتاج أدلة بعض الطلبات المكتملة إلى مراجعة.',{exact:true}).waitFor();
   assert.equal(await page.getByText('اكتمل عدد الطلبات المطلوب للتأهل للطلبات المعتادة.',{exact:true}).count(),0);
   console.log('PASS Customer qualification progress, review and account switching');
-  await page.close();
- }finally{await browser.close()}
+  await coverage.finish(page);await page.close();
+ }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 })().catch(error=>{console.error('FAIL Customer qualification browser',phase,error.name);process.exitCode=1});

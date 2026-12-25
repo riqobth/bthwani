@@ -34,6 +34,7 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 		{"ledger accounts", a.ListOperatorLedgerAccounts, "/operator/ledger/accounts"},
 		{"ledger entries", a.ListOperatorLedgerEntries, "/operator/ledger/entries"},
 		{"commissions", a.ListOperatorStoreCommissions, "/operator/commissions"},
+		{"commission policies", a.ListOperatorStoreCommissionPolicies, "/operator/commission-policies"},
 		{"unsettled orders", a.ListUnsettledOrders, "/operator/orders/unsettled"},
 		{"customer wallets", a.GetCustomerWallets, "/wallet"},
 		{"merchant wallets", a.GetMerchantWallets, "/merchant/wallets"},
@@ -65,7 +66,7 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
-	a.SetStoreCommission(w, httptest.NewRequest(http.MethodPut, "/operator/stores/1/commission", nil), 1)
+	a.SetStoreCommissionPolicy(w, httptest.NewRequest(http.MethodPut, "/operator/stores/1/commission-policy", nil), 1)
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()

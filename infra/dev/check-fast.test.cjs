@@ -313,10 +313,6 @@ test('a Go test edit selects its package without loading the application graph',
   assert.deepEqual(resolveGoPackages(['backend/cmd/api/identity_test.go']), ['./cmd/api']);
 });
 
-test('CI coverage provenance changes do not run documentation or app suites', () => {
-  assert.deepEqual(planChecks(['tools/ci_coverage_origin.py']).map(x => x.id), ['ci-coverage-test']);
-});
-
 test('a theme-only edit does not compile or run product client tests', () => {
   const step = planChecks(['packages/design-tokens/src/colors.ts']).find(x => x.id === 'client');
   assert.deepEqual(step.args, ['test:client', 'theme']);
@@ -339,6 +335,52 @@ test('client test-only edits compile and run only their selected tests', () => {
   assert.deepEqual(mixed.find(x => x.id === 'client').args, ['test:client', 'client']);
   const unknown = planChecks(['packages/ui-expo/src/new.test.cjs']);
   assert.deepEqual(unknown.find(x => x.id === 'client').args, ['test:client', 'client']);
+});
+
+test('Customer service request changes run their client checks', () => {
+  const entry = 'apps/customer/src/features/service-requests/enterprise-request-state.test.cjs';
+  assert.deepEqual(planChecks([entry]).find(x => x.id === 'client').args, ['test:client', 'focused', entry]);
+  assert.deepEqual(
+    planChecks(['apps/customer/src/features/service-requests/EnterpriseRequestDetail.tsx'])
+      .find(x => x.id === 'client').args,
+    ['test:client', 'client'],
+  );
+});
+
+test('Operator parcel policy and service recovery select their owner tests', () => {
+  const policy = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
+  const service = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
+  const execution = 'apps/operator/src/features/services/service-execution-checkpoint.test.cjs';
+  const correspondence = 'apps/customer/src/features/service-requests/service-correspondence.checks.cjs';
+  for (const [source, expected] of [
+    ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', policy],
+    ['apps/operator/src/features/logistics/parcel-policy-state.ts', policy],
+    ['apps/operator/src/features/services/ServicePolicyPanel.tsx', service],
+    ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [service, execution, correspondence]],
+    ['apps/operator/src/features/services/ServiceCorrespondence.tsx', correspondence],
+    ['apps/customer/src/features/service-requests/ServiceCorrespondence.tsx', correspondence],
+    ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', service],
+    ['apps/operator/src/features/services/service-write-checkpoint.ts', service],
+    ['apps/operator/src/features/services/service-execution-checkpoint.ts', execution],
+    ['apps/operator/src/features/services/service-request-navigation.ts', execution],
+    ['apps/operator/src/features/services/use-service-execution.ts', execution],
+  ]) {
+    const steps = planChecks([source]);
+    assert.deepEqual(steps.map(s => s.id), ['biome', 'workspace', 'client', 'typecheck']);
+    assert.deepEqual(steps.find(s => s.id === 'client').args, ['test:client', 'focused', ...[expected].flat()]);
+  }
+  const mixed = planChecks([
+    'apps/operator/src/features/services/ServicePolicyPanel.tsx',
+    'apps/operator/src/features/services/service-write-checkpoint.ts',
+    'apps/operator/src/features/logistics/ParcelPolicyPanel.tsx',
+    policy,
+  ]);
+  assert.deepEqual(mixed.find(s => s.id === 'client').args, ['test:client', 'focused', service, policy]);
+  assert.deepEqual(planChecks([policy, service]).map(s => s.id), ['biome', 'client']);
+  assert.deepEqual(
+    planChecks(['apps/operator/src/features/services/NewFeature.tsx']).find(s => s.id === 'client').args,
+    ['test:client', 'client'],
+  );
 });
 
 test('large failure output keeps the opening error and final result without dumping repeated lines', async () => {

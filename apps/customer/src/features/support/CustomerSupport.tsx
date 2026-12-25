@@ -1,7 +1,8 @@
 import {uuid} from 'expo';
 import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {AppState} from 'react-native';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
@@ -9,7 +10,16 @@ import {searchSupportPage} from './support-page-search';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
 type Command={requestId:string;subject:string;body:string};
+type Draft={subject:string;body:string};
+type View={selected?:number;creating:boolean};
 const pending=new WeakMap<Session,Map<string,Command>>();
+const drafts=new WeakMap<Session,Map<string,Draft>>();
+const views=new WeakMap<Session,Map<string,View>>();
+function save<T>(owners:WeakMap<Session,Map<string,T>>,session:Session,key:string,value:T|null){
+ let entries=owners.get(session);
+ if(!entries){entries=new Map();owners.set(session,entries)}
+ if(value===null)entries.delete(key);else entries.set(key,value);
+}
 const scopeIds=new WeakMap<object,number>();
 let nextScopeId=0;
 function scopeId(value:object){
@@ -17,17 +27,21 @@ function scopeId(value:object){
  if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
  return id;
 }
-type Props={client:Client;session:Session;orderId?:number};
+type Props={client:Client;session:Session;personId:number;orderId?:number};
 export function CustomerSupport(props:Props){
  const {client,session,orderId}=props;
- return <ScopedCustomerSupport key={`${scopeId(client)}:${scopeId(session)}:${orderId??'none'}`} {...props}/>;
+ return <ScopedCustomerSupport key={`${scopeId(client)}:${scopeId(session)}:${props.personId}:${orderId??'none'}`} {...props}/>;
 }
-function ScopedCustomerSupport({client,session,orderId}:Props){
+function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  const formatDate=useProductDateTime();
- const [selected,setSelected]=useState<number>();
+ // The browser session object can outlive a cookie identity switch. Bind all
+ // retained state to the person returned by the current account read as well.
+ const viewKey=`${scopeId(client)}:${personId}:${orderId??'none'}`;
+ const savedView=views.get(session)?.get(viewKey);
+ const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
- const [creating,setCreating]=useState(!!orderId);
+ const [creating,setCreating]=useState(savedView?.creating??!!orderId);
  const [list,setList]=useState<SupportCaseList>();
  const [detail,setDetail]=useState<SupportCasePage>();
  const [before,setBefore]=useState<number>();
@@ -36,76 +50,163 @@ function ScopedCustomerSupport({client,session,orderId}:Props){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
+ const [createReady,setCreateReady]=useState(false);
+ const [scopeDenied,setScopeDenied]=useState(false);
+ const [scopeRetryBusy,setScopeRetryBusy]=useState(false);
+ const [lifecycle,setLifecycle]=useState(0);
+ const generation=useRef(0);
+ const navigation=useRef(0);
+ const navigationRevision=useCallback(()=>navigation.current,[]);
+ function refreshView(){navigation.current++;setVersion(v=>v+1)}
+ const active=useRef(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const mounted=useRef(true);
  const writing=useRef(false);
- const key=creating?`create:${orderId}`:`reply:${selected}`;
+ const draftKey=(id:number|undefined,create:boolean)=>`${viewKey}:${create?'create':`reply:${String(id??'none')}`}`;
+ const key=draftKey(selected,creating);
  const [command,setCommand]=useState<Command|null>(()=>pending.get(session)?.get(key)??null);
- const [subject,setSubject]=useState(command?.subject??'');
- const [body,setBody]=useState(command?.body??'');
+ const initialDraft=command??drafts.get(session)?.get(key);
+ const [subject,setSubject]=useState(initialDraft?.subject??'');
+ const [body,setBody]=useState(initialDraft?.body??'');
+ function changeDraft(value:Draft){
+  setSubject(value.subject);setBody(value.body);
+  save(drafts,session,key,value.subject||value.body?value:null);
+ }
+ const clearPrivate=useCallback(()=>{
+  save(pending,session,key,null);save(drafts,session,key,null);
+  setCommand(null);setSubject('');setBody('');
+ },[session,key]);
+ const denyScope=useCallback(()=>{
+  // A changed identity invalidates every retained draft for this account.
+  const prefix=`${scopeId(client)}:${personId}:`;
+  for(const owners of [pending,drafts]){
+   const entries=owners.get(session);
+   if(entries)for(const entry of entries.keys())if(entry.startsWith(prefix))entries.delete(entry);
+  }
+  navigation.current++;generation.current++;
+  setCommand(null);setSubject('');setBody('');setLookup('');setQuery('');
+  setDetail(undefined);setList(undefined);setCreateReady(false);setNotice('');setError('');setScopeDenied(true);
+ },[client,session,personId]);
+ async function retryScope(){
+  if(scopeRetryBusy||!active.current)return;
+  const attempt=generation.current;
+  setScopeRetryBusy(true);
+  try{
+   const profile=await client.me(session);
+   if(mounted.current&&active.current&&attempt===generation.current&&profile.personId===personId){
+    setScopeDenied(false);refreshView();
+   }
+  }catch{/* Keep private content hidden until the identity is verified. */}
+  finally{if(mounted.current)setScopeRetryBusy(false)}
+ }
  const remember=useCallback((value:Command|null)=>{
-  let map=pending.get(session);if(!map){map=new Map();pending.set(session,map)}
-  if(value)map.set(key,value);else map.delete(key);
+  save(pending,session,key,value);
   setCommand(value);
  },[session,key]);
  function reset(id?:number,create=false){
-  const next=create?'create:'+orderId:'reply:'+id;
+  navigation.current++;
+  const next=draftKey(id,create);
   const saved=pending.get(session)?.get(next)??null;
-  setSelected(id);setCreating(create);setCommand(saved);setSubject(saved?.subject??'');setBody(saved?.body??'');
+  const draft=saved??drafts.get(session)?.get(next);
+  save(views,session,viewKey,{selected:id,creating:create});
+  setSelected(id);setCreating(create);setCommand(saved);setSubject(draft?.subject??'');setBody(draft?.body??'');
+  setCreateReady(false);
   setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
  }
+ useLayoutEffect(()=>()=>{navigation.current++},[]);
+ useEffect(()=>{
+  mounted.current=true;
+  const sub=AppState.addEventListener('change',state=>{
+   active.current=state==='active';generation.current++;
+   setDetail(undefined);setList(undefined);setCreateReady(false);setError('');setNotice('');
+   setLifecycle(generation.current);
+  });
+  return ()=>{mounted.current=false;generation.current++;sub.remove()};
+ },[]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: version explicitly requests a fresh server read.
  useEffect(()=>{
-  let live=true;setError('');setDetail(undefined);setList(undefined);
-  if(creating)return ()=>{live=false};
-  const load=selected?client.supportCase(session,selected,false,before):client.supportCases(session,false,before);
-  void load.then(result=>{if(live){if('case' in result)setDetail(result);else setList(result)}})
-   .catch(()=>{if(live)setError('تعذّر تحميل حالات الدعم. أعد المحاولة.')});
+  if(scopeDenied)return;
+  let live=true;const attempt=generation.current;
+  setError('');setDetail(undefined);setList(undefined);setCreateReady(false);
+  const current=()=>live&&active.current&&attempt===generation.current;
+  async function load(){
+   try{
+    if(creating&&orderId){
+     const order=await client.customerOrderByID(session,orderId);
+     if(!order)throw new ServiceError(404);
+     if(current())setCreateReady(true);
+    }else{
+     const result=selected?await client.supportCase(session,selected,false,before):await client.supportCases(session,false,before);
+     if(current()){if('case' in result)setDetail(result);else setList(result)}
+    }
+   }catch(e){
+    if(!current())return;
+    if(e instanceof ServiceError&&[401,403].includes(e.status)){denyScope();return}
+    if(e instanceof ServiceError&&e.status===404)clearPrivate();
+    setError('تعذّر تحميل حالات الدعم. أعد المحاولة.');
+   }
+  }
+  if(active.current)void load();
   return ()=>{live=false};
- },[client,session,selected,creating,before,version]);
+ },[client,session,selected,creating,orderId,before,version,lifecycle,clearPrivate,scopeDenied,denyScope]);
  const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
  const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
-  if(writing.current)return;
+  if(writing.current||creating&&!createReady||!creating&&(!detail||detail.case.state!=='open'&&!command))return;
   const title=subject.trim(),message=body.trim();
   if(!validOrderMessageBody(message)||creating&&(!validOrderMessageBody(title)||Array.from(title).length>120||!orderId))return;
   const intent=command??{requestId:uuid.v4(),subject:title,body:message};
+  navigation.current++;
+  const attempt=generation.current;
+  const current=()=>mounted.current&&active.current&&attempt===generation.current;
   remember(intent);writing.current=true;setBusy(true);setNotice('');
   try{
    if(creating&&orderId){
     const c=await client.createSupportCase(session,orderId,intent.requestId,intent.subject,intent.body);
-    remember(null);reset(c.id);setNotice('سُجّلت حالة الدعم.');
+    if(!current())return;
+    clearPrivate();reset(c.id);setNotice('سُجّلت حالة الدعم.');
    }else if(selected){
     await client.replySupportCase(session,selected,false,intent.requestId,intent.body);
-    remember(null);setBody('');setBefore(undefined);setBack([]);setVersion(v=>v+1);setNotice('سُجّل الرد.');
+    if(!current())return;
+    clearPrivate();setBefore(undefined);setBack([]);refreshView();setNotice('سُجّل الرد.');
    }
   }catch(e){
+   if(!current())return;
    if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
-    remember(null);setNotice('تعذّر الإرسال. تحقق من حالة الطلب والدعم.');
+    if([401,403].includes(e.status)){denyScope();return}
+    if(e.status===404)clearPrivate();else remember(null);
+    setNotice('تعذّر الإرسال. تحقق من حالة الطلب والدعم.');
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');
-  }finally{writing.current=false;setBusy(false)}
+  }finally{writing.current=false;if(mounted.current)setBusy(false)}
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;
  const visible=list?searchSupportPage(list.items,query):[];
  const tail=page?.items.at(-1);
+ if(scopeDenied)return <Card gap="md" padding="lg" testID="customer-support">
+  <Banner tone="warning" role="alert">تعذّر التحقق من صلاحية الدعم لهذا الحساب.</Banner>
+  <Button variant="secondary" disabled={scopeRetryBusy} onPress={()=>void retryScope()}>إعادة التحقق</Button>
+  {orderId?<Button variant="ghost" onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
+ </Card>;
  return <Card gap="md" padding="lg" testID="customer-support">
   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
    <ItemTitle>دعم الطلبات</ItemTitle>
    <Row gap="xs" flexWrap="wrap">
     <Button compact variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
-    {!creating?<Button compact variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
-    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى الصفحة الرئيسية</Button>:null}
+    {!creating?<Button compact variant="ghost" disabled={busy} onPress={refreshView}>تحديث حالات الدعم</Button>:null}
+    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
     {orderId&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true)}>فتح حالة للطلب {orderId}</Button>:null}
    </Row>
   </Row>
-  {!creating?<SupportNotifications client={client} session={session} onOpen={id=>reset(id)} refresh={version}/>:null}
+  {!creating?<SupportNotifications client={client} session={session} parentBusy={busy} navigationRevision={navigationRevision}
+   onOpen={id=>{if(writing.current)return false;reset(id);return true}} onScopeDenied={denyScope} refresh={version}/>:null}
   {!creating&&!selected?<Stack gap="xs">
    <Field label="رقم حالة الدعم" value={lookup} onChangeText={setLookup} keyboardType="number-pad" disabled={busy}/>
    {lookup.trim()&&lookupId===null?<Banner tone="warning" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Banner>:null}
    <Button variant="secondary" disabled={busy||lookupId===null} onPress={()=>{if(lookupId!==null)reset(lookupId)}}>فتح الحالة بالرقم</Button>
   </Stack>:null}
   {notice?<Banner tone="info" role="status">{notice}</Banner>:null}
-  {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></Stack>:null}
-  {creating?<Body emphasis="strong">حالة دعم للطلب {orderId}</Body>:selected?
+  {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={refreshView}>إعادة القراءة</Button></Stack>:null}
+  {creating?createReady?<Body emphasis="strong">حالة دعم للطلب {orderId}</Body>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected?
    detail?<Stack gap="sm">
     <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
      <Body emphasis="strong">{detail.case.subject}</Body>
@@ -130,12 +231,12 @@ function ScopedCustomerSupport({client,session,orderId}:Props){
     </Row>)}
    </Stack>:<EmptyState title="لا توجد حالات دعم." description="يمكنك فتح حالة دعم جديدة من صفحة أي طلب."/>:!error?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:null}
   {!creating&&page&&(back.length>0||(page.more&&tail))?<Row gap="xs" flexWrap="wrap">
-   {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
-   {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
+   {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{refreshView();setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
+   {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{refreshView();setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
   </Row>:null}
-  {creating||detail?.case.state==='open'?<Stack gap="sm">
-   {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={setSubject} disabled={!!command||busy}/>:null}
-   <Field label={creating?'وصف المشكلة':'الرد'} value={body} onChangeText={setBody} disabled={!!command||busy} multiline/>
+  {creating&&createReady||detail&&(detail.case.state==='open'||!!command)?<Stack gap="sm">
+   {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={value=>changeDraft({subject:value,body})} disabled={!!command||busy}/>:null}
+   <Field label={creating?'وصف المشكلة':'الرد'} value={body} onChangeText={value=>changeDraft({subject,body:value})} disabled={!!command||busy} multiline/>
    {subject&&creating&&!titleValid?<Banner tone="warning" role="alert">أدخل عنوانًا دون فواصل أسطر أو محارف غير صالحة، حتى 120 حرفًا.</Banner>:null}
    {body&&!bodyValid?<Banner tone="warning" role="alert">أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.</Banner>:null}
    <Button variant="primary" disabled={busy||!bodyValid||creating&&!titleValid} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>

@@ -81,6 +81,20 @@ async function run(){
   const refreshed=await refresh;
   assert.equal(refreshed.status(),200);
   assert.equal((await refreshed.json()).days,30);
+  const performanceReceivedAt=page.getByText(/وقت استلام قراءة أداء المتجر ·/);
+  await performanceReceivedAt.waitFor();
+  const performancePath=url=>/^\/stores\/\d+\/performance$/.test(url.pathname);
+  const performanceRoute=url=>performancePath(url)&&url.searchParams.get('days')==='30';
+  const failPerformance=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+  await page.route(performanceRoute,failPerformance);
+  await page.getByRole('button',{name:'تحديث أداء المتجر',exact:true}).click();
+  await page.getByText('تعذّرت قراءة أداء المتجر.',{exact:true}).waitFor();
+  assert.equal(await performanceReceivedAt.count(),0,'A failed performance read must clear its receipt time');
+  await page.unroute(performanceRoute,failPerformance);
+  const recoveredPerformance=page.waitForResponse(performanceResponse(30));
+  await page.getByRole('button',{name:'تحديث أداء المتجر',exact:true}).click();
+  assert.equal((await recoveredPerformance).status(),200);
+  await performanceReceivedAt.waitFor();
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),404);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
   if(lowItemId){

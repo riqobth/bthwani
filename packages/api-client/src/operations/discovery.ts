@@ -33,6 +33,16 @@ export function discoveryOperations(context: ClientContext) {
   function validLookup(id:number,ids:readonly number[]){
     return storeId(id)&&ids.length>0&&ids.length<=50&&ids.every(value=>storeId(value))&&new Set(ids).size===ids.length;
   }
+  async function readPublishedStore(id:number,signal:AbortSignal){
+    if(!storeId(id))throw new ServiceError(400);
+    const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id},query:{
+      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,
+    }}});
+    if(!r.response.ok)throw new ServiceError(r.response.status);
+    const store=parsePublished(r.data);
+    if(store.id!==id)throw new ServiceError(503);
+    return store;
+  }
   async function readLookup(id:number,ids:readonly number[],signal:AbortSignal){
     if(!validLookup(id,ids))throw new ServiceError(400);
     const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
@@ -188,30 +198,18 @@ export function discoveryOperations(context: ClientContext) {
       return offers;
     }),
     catalogueLookup: (id:number,ids:readonly number[]) => bounded(signal=>readLookup(id,ids,signal)),
+    publicStore: (id:number)=>bounded(signal=>readPublishedStore(id,signal)),
     shop: (id: number, paged=false, ids?:readonly number[]) =>
       bounded(async (signal) => {
         if (!storeId(id)||(ids!==undefined&&!validLookup(id,ids))) throw new ServiceError(400);
         const params = { path: { id } };
-        const [profile, items] = await Promise.all([
-          api.GET("/public/stores/{id}", {
-            signal,
-            params: {
-              ...params,
-              query: {
-                includeServiceAreas: true,
-                includeDeliverySources: true,
-                includePickupLocations: true,
-              },
-            },
-          }),
+        const [store, items] = await Promise.all([
+          readPublishedStore(id,signal),
           ids!==undefined?readLookup(id,ids,signal):api.GET("/public/stores/{id}/items", {
             signal,
             params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
           }),
         ]);
-        if (!profile.response.ok) throw new ServiceError(profile.response.status);
-        const store = parsePublished(profile.data);
-        if(store.id!==id)throw new ServiceError(503);
         let offers:Offer[];
         if(Array.isArray(items))offers=items;
         else{

@@ -1,16 +1,54 @@
 import type { ClientContext } from "../client-context";
 import type { Checkout,Order,ReviewedCheckout,Session } from "../contracts";
+import type { components } from "../generated/api.generated";
 import { ServiceError } from "../service-error";
 import {
 customerOrder,
 parseReviewedCheckout,
 reviewedOrder,
 } from "../validation/commerce";
-import { isNonNilUuid,record,storeId } from "../validation/primitives";
+import { isNonNilUuid,record,storeId,validCurrencyCode } from "../validation/primitives";
+import { parseCheckoutPaymentReadiness } from "../validation/payment-readiness";
+
+type OrderPaymentAttempt = components["schemas"]["OrderPaymentAttempt"];
+function validOrderPaymentRevision(value: unknown): value is string {
+  return typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) &&
+    (value.length < 19 || value <= "9223372036854775807");
+}
+
+function parseOrderPaymentAttempt(value: unknown, id: number, requestId: string): OrderPaymentAttempt {
+  if (!record(value) || Object.keys(value).length !== 7 || value.orderId !== id ||
+      value.requestId !== requestId.toLowerCase()) throw new ServiceError(503);
+  const { state, terms, holdEntryId, releaseEntryId, settlementEntryId } = value;
+  if (state === "absent") {
+    if (terms !== null || holdEntryId !== null || releaseEntryId !== null || settlementEntryId !== null)
+      throw new ServiceError(503);
+  } else {
+    if ((state !== "held" && state !== "released" && state !== "settled") ||
+        !record(terms) || Object.keys(terms).length !== 3 || !validOrderPaymentRevision(terms.revision) ||
+        !storeId(terms.totalMinor) || !validCurrencyCode(terms.currency) || !storeId(holdEntryId))
+      throw new ServiceError(503);
+    if (state === "held" && (releaseEntryId !== null || settlementEntryId !== null) ||
+        state === "released" && (!storeId(releaseEntryId) || releaseEntryId === holdEntryId || settlementEntryId !== null) ||
+        state === "settled" && (!storeId(settlementEntryId) || settlementEntryId === holdEntryId || releaseEntryId !== null))
+      throw new ServiceError(503);
+  }
+  return value as OrderPaymentAttempt;
+}
+
 export function checkoutOperations(context: ClientContext) {
   const { api, contexts, writeHeaders: baseWriteHeaders, customerOrderHeaders, bounded } = context;
-  const writeHeaders=(s:Session)=>({...baseWriteHeaders(s),"X-BTHWANI-Delivery-Pin":"v1"});
+  const writeHeaders=(s:Session)=>({...baseWriteHeaders(s),"X-BTHWANI-Delivery-Pin":"v1","X-BTHWANI-Measured-Quantity":"v1"});
   return {
+    checkoutPaymentReadiness: (id: number, currency: string) =>
+      bounded(async signal => {
+        if (!storeId(id) || !validCurrencyCode(currency)) throw new ServiceError(400);
+        const r = await api.GET("/public/stores/{id}/checkout-payment-readiness", {
+          signal, cache: "no-store", params: { path: { id }, query: { currency } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCheckoutPaymentReadiness(r.data, id, currency);
+      }),
     checkoutCashAvailability: (id: number, currency: string) =>
       bounded(async (signal) => {
         if (!storeId(id) || !/^[A-Z]{3}$/.test(currency)) throw new ServiceError(400);
@@ -274,19 +312,29 @@ export function checkoutOperations(context: ClientContext) {
           throw new ServiceError(503);
         return reviewedOrder(receipt.order, reviewed);
       }),
+    customerOrderPaymentAttempt: (s: Session, id: number, requestId: string) =>
+      bounded(async (signal) => {
+        if (!contexts.has(s) || !storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.GET("/orders/{id}/payment-attempts/{requestId}", {
+          signal, headers: customerOrderHeaders(s), params: { path: { id, requestId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseOrderPaymentAttempt(r.data, id, requestId);
+      }),
     pay: (s: Session, order: Order, requestId: string) =>
       bounded(async (signal) => {
         if (
           !contexts.has(s) ||
           !storeId(order.id) ||
-          order.paymentStatus !== "unpaid"
+          order.paymentStatus !== "unpaid" || !isNonNilUuid(requestId) ||
+          !validOrderPaymentRevision(order.revision) || !storeId(order.totalMinor) || !validCurrencyCode(order.currency)
         )
           throw new ServiceError(400);
         const r = await api.POST("/orders/{id}/pay", {
           signal,
           headers: customerOrderHeaders(s),
           params: { path: { id: order.id } },
-          body: { requestId },
+          body: { requestId, terms: { revision: order.revision, totalMinor: order.totalMinor, currency: order.currency } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const entry = r.data;

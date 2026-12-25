@@ -1,4 +1,4 @@
-import type { ActiveServiceArea,DraftProfile,PublishedStore,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
+import type { ActiveServiceArea,DraftProfile,PublishedStore,SetStoreAvailabilityInput,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocations } from './branches';
 import { optionalTrimmedText,record,storeId,trimmedText,validDraftText } from './primitives';
@@ -174,6 +174,40 @@ export function parsePublished(value:unknown):PublishedStore{
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
+export function matchesStoreAvailabilityInput(input:SetStoreAvailabilityInput,current:StoreAvailability){
+ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+ const sorted=(ids:readonly number[])=>[...ids].sort((a,b)=>a-b);
+ const hours=(week:StoreAvailability['weeklyHours'])=>week.map(day=>day.map(period=>[period.opensAt,period.closesAt]));
+ return input.acceptingOrders===current.acceptingOrders&&input.pauseReason===current.pauseReason&&
+  input.pickupEnabled===current.pickupEnabled&&input.deliveryEnabled===current.deliveryEnabled&&
+  (input.storeDeliveryEnabled===undefined||input.storeDeliveryEnabled===current.storeDeliveryEnabled)&&
+  (input.platformDeliveryEnabled===undefined||input.platformDeliveryEnabled===current.platformDeliveryEnabled)&&
+  (input.scheduleEnabled===undefined||input.scheduleEnabled===current.scheduleEnabled)&&
+  (input.weeklyHours===undefined||same(hours(input.weeklyHours),hours(current.weeklyHours)))&&
+  (input.closedDates===undefined||same([...input.closedDates].sort(),[...current.closedDates].sort()))&&
+  (input.serviceAreaIds===undefined||same(sorted(input.serviceAreaIds),sorted(current.serviceAreas.map(a=>a.serviceAreaId))));
+}
+
+export function validStoreAvailabilityInput(value:unknown):value is SetStoreAvailabilityInput{
+ if(!record(value)||Array.isArray(value))return false;
+ const allowed=new Set(['acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision',
+  'scheduleEnabled','weeklyHours','closedDates','serviceAreaIds','storeDeliveryEnabled','platformDeliveryEnabled']);
+ if(Object.keys(value).some(key=>!allowed.has(key))||typeof value.acceptingOrders!=='boolean'||
+  typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||(!value.pickupEnabled&&!value.deliveryEnabled)||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+  (value.storeDeliveryEnabled!==undefined&&typeof value.storeDeliveryEnabled!=='boolean')||
+  (value.platformDeliveryEnabled!==undefined&&typeof value.platformDeliveryEnabled!=='boolean')||
+  (value.deliveryEnabled&&value.storeDeliveryEnabled===false&&value.platformDeliveryEnabled===false)||
+  ((value.scheduleEnabled!==undefined||value.weeklyHours!==undefined)&&
+   (typeof value.scheduleEnabled!=='boolean'||!isValidWeeklyHours(value.weeklyHours)))||
+  (value.closedDates!==undefined&&!isValidScheduleClosureDates(value.closedDates))||
+  (value.serviceAreaIds!==undefined&&!isValidServiceAreaIds(value.serviceAreaIds)))return false;
+ try{
+  const reason=optionalTrimmedText(value.pauseReason,200,false,400);
+  return !value.acceptingOrders||reason==='';
+ }catch{return false}
+}
+
 export function parseStoreAvailability(value:unknown):StoreAvailability{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const hasAreas=Object.hasOwn(value,'serviceAreas');

@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --test apps/operator/src/features/policies/commission-checkpoint.test.cjs
+# defect: apps/operator/src/features/policies/commission-checkpoint.ts:29 condition: !valid(value) || key !== start + value.requestId becomes false
+# exit: 1
+# digest: 79ba9be638356243
+FAIL  commission-policy-checkpoint. a planted defect made the check fail at apps/operator/src/features/policies/commission-checkpoint.ts:29: condition: !valid(value) || key !== start + value.requestId becomes false (exit 1)
+✔ a pending commission publication survives navigation and remains account scoped (3.416367ms)
+✖ invalid or misplaced saved commands block new writes (1.290611ms)
+✔ unresolved publications isolate stores and preserve archived intent (16.528359ms)
+✔ a maximum safe revision can be replayed or recorded as a no-op (0.258501ms)
+✔ moving or removing a checkpoint cannot manufacture or lose an intent (0.501923ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 140.034933
+
+✖ failing tests:
+
+test at apps/operator/src/features/policies/commission-checkpoint.test.cjs:29:1
+✖ invalid or misplaced saved commands block new writes (1.290611ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/policies/commission-checkpoint.test.cjs:35:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }

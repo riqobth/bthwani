@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
@@ -34,6 +35,7 @@ print(codes[0], end='')
   const [origins, sink, token, accounts] = JSON.parse(readFileSync(0, 'utf8'));
   assert.match(sink, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     for (const [index, role] of ['customer', 'merchant', 'captain', 'operator'].entries()) {
       phase = role + ' entry';
@@ -51,6 +53,7 @@ print(codes[0], end='')
           }
         });
         await serveFixtureRole(page, origin, role, { gateway: true });
+        await coverage.start(page,role,origin);
         await page.goto(origin + (role === 'customer' ? '/?account=1' : '/'));
         phase = role + ' recovery entry';
         await page.getByText('نسيت كلمة المرور', { exact: true }).click();
@@ -69,6 +72,7 @@ print(codes[0], end='')
           await page.getByText('تعذّر التحقق من الرمز. تحقّق منه أو ابدأ الاستعادة مجددًا.', { exact: true }).waitFor();
         }
         await field.fill(code);
+        await coverage.checkpoint(page);
         await Promise.all([
           page.waitForResponse(response => response.request().method() === 'POST' &&
             new URL(response.url()).pathname === '/self-service/recovery' && response.status() === 422),
@@ -98,14 +102,22 @@ print(codes[0], end='')
         await page.getByText('تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.', { exact: true }).waitFor();
         assert.equal(await page.evaluate(async () => (await fetch('/sessions/whoami')).status), 401);
         const settingsUrl = page.url();
-        await page.getByText('متابعة', { exact: true }).click();
+        await coverage.checkpoint(page);
+        await Promise.all([
+          page.waitForURL(url => url.origin === origin && url.pathname === '/', {waitUntil:'load'}),
+          page.getByText('متابعة', { exact: true }).click(),
+        ]);
+        if (index !== 0) await page.getByRole('button', {name:'دخول', exact:true}).waitFor();
         if (index === 0) {
-          await page.goto(settingsUrl);
+          await coverage.checkpoint(page);await page.goto(settingsUrl);
           await page.getByText('انتهت جلسة الاستعادة أو تغيّر الحساب. ابدأ الاستعادة مجددًا.', { exact: true }).waitFor();
           assert.equal(await page.getByLabel('كلمة المرور الجديدة', { exact: true }).count(), 0);
         }
         console.log('PASS', role, 'browser recovery');
-      } finally { await page.close(); }
+      } finally {
+        try { await coverage.finish(page); }
+        finally { await page.close(); }
+      }
     }
   } finally { await browser.close(); }
 })().catch(() => {

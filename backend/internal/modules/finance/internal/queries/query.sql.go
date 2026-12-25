@@ -101,6 +101,30 @@ func (q *Queries) ApproveCaptainPayPolicy(ctx context.Context, arg ApproveCaptai
 	return receipt, err
 }
 
+const attestReturnCouponEvidence = `-- name: AttestReturnCouponEvidence :one
+SELECT finance.attest_return_coupon_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text,true)::jsonb AS receipt
+`
+
+type AttestReturnCouponEvidenceParams struct {
+	Subject         pgtype.UUID
+	TargetOrder     int64
+	TargetItem      int64
+	ExpectedVersion string
+}
+
+func (q *Queries) AttestReturnCouponEvidence(ctx context.Context, arg AttestReturnCouponEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attestReturnCouponEvidence,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.ExpectedVersion,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const attestReturnEvidence = `-- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence($1::uuid,$2::bigint,
  $3::bigint,$4::text)::jsonb AS receipt
@@ -282,6 +306,22 @@ func (q *Queries) CustomerCheckoutCashAvailable(ctx context.Context, arg Custome
 	return availability, err
 }
 
+const customerCheckoutPaymentReadiness = `-- name: CustomerCheckoutPaymentReadiness :one
+SELECT coalesce(finance.customer_checkout_payment_readiness($1::bigint,$2::text),'unavailable')::text AS state
+`
+
+type CustomerCheckoutPaymentReadinessParams struct {
+	TargetStore int64
+	Curr        string
+}
+
+func (q *Queries) CustomerCheckoutPaymentReadiness(ctx context.Context, arg CustomerCheckoutPaymentReadinessParams) (string, error) {
+	row := q.db.QueryRow(ctx, customerCheckoutPaymentReadiness, arg.TargetStore, arg.Curr)
+	var state string
+	err := row.Scan(&state)
+	return state, err
+}
+
 const customerInspectedWalletRefund = `-- name: CustomerInspectedWalletRefund :one
 SELECT finance.customer_inspected_wallet_refund($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS receipt
@@ -440,32 +480,30 @@ func (q *Queries) GetOperatorLegacyCaptainPay(ctx context.Context, arg GetOperat
 	return receipt, err
 }
 
-const getOperatorStoreCommission = `-- name: GetOperatorStoreCommission :one
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-WHERE store_id = $1
+const holdOrderPaymentFenced = `-- name: HoldOrderPaymentFenced :one
+SELECT finance.hold_order_payment_fenced($1::uuid, $2::bigint,
+ $3::uuid, $4::bigint, $5::bigint,
+ $6::text)::bigint AS entry_id
 `
 
-func (q *Queries) GetOperatorStoreCommission(ctx context.Context, storeID int64) (FinanceOperatorStoreCommission, error) {
-	row := q.db.QueryRow(ctx, getOperatorStoreCommission, storeID)
-	var i FinanceOperatorStoreCommission
-	err := row.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps)
-	return i, err
+type HoldOrderPaymentFencedParams struct {
+	Subject          pgtype.UUID
+	TargetOrder      int64
+	RequestKey       pgtype.UUID
+	ExpectedRevision int64
+	ExpectedAmount   int64
+	ExpectedCurrency string
 }
 
-const holdOrderPayment = `-- name: HoldOrderPayment :one
-SELECT finance.hold_order_payment($1::uuid, $2::bigint,
- $3::uuid)::bigint AS entry_id
-`
-
-type HoldOrderPaymentParams struct {
-	Subject     pgtype.UUID
-	TargetOrder int64
-	RequestKey  pgtype.UUID
-}
-
-func (q *Queries) HoldOrderPayment(ctx context.Context, arg HoldOrderPaymentParams) (int64, error) {
-	row := q.db.QueryRow(ctx, holdOrderPayment, arg.Subject, arg.TargetOrder, arg.RequestKey)
+func (q *Queries) HoldOrderPaymentFenced(ctx context.Context, arg HoldOrderPaymentFencedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, holdOrderPaymentFenced,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.ExpectedRevision,
+		arg.ExpectedAmount,
+		arg.ExpectedCurrency,
+	)
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
@@ -709,30 +747,15 @@ func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntry
 	return items, nil
 }
 
-const listOperatorStoreCommissions = `-- name: ListOperatorStoreCommissions :many
-SELECT store_id, store_name, commission_bps
-FROM finance.operator_store_commissions
-ORDER BY store_id
+const listOperatorStoreCommissionPolicies = `-- name: ListOperatorStoreCommissionPolicies :one
+SELECT finance.list_operator_store_commission_policies($1::uuid)::jsonb AS policies
 `
 
-func (q *Queries) ListOperatorStoreCommissions(ctx context.Context) ([]FinanceOperatorStoreCommission, error) {
-	rows, err := q.db.Query(ctx, listOperatorStoreCommissions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []FinanceOperatorStoreCommission
-	for rows.Next() {
-		var i FinanceOperatorStoreCommission
-		if err := rows.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) ListOperatorStoreCommissionPolicies(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorStoreCommissionPolicies, subject)
+	var policies []byte
+	err := row.Scan(&policies)
+	return policies, err
 }
 
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
@@ -823,6 +846,22 @@ func (q *Queries) MerchantPartialInspectedWalletRefund(ctx context.Context, arg 
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const merchantStorePaymentReadiness = `-- name: MerchantStorePaymentReadiness :one
+SELECT finance.merchant_store_payment_readiness($1::uuid,$2::bigint)::jsonb AS readiness
+`
+
+type MerchantStorePaymentReadinessParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) MerchantStorePaymentReadiness(ctx context.Context, arg MerchantStorePaymentReadinessParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantStorePaymentReadiness, arg.Subject, arg.TargetStore)
+	var readiness []byte
+	err := row.Scan(&readiness)
+	return readiness, err
 }
 
 const merchantSyntheticPayout = `-- name: MerchantSyntheticPayout :one
@@ -1037,6 +1076,24 @@ func (q *Queries) PreviewOperatorAgreements(ctx context.Context, arg PreviewOper
 	return preview, err
 }
 
+const readActiveOrderPayment = `-- name: ReadActiveOrderPayment :one
+SELECT finance.read_active_order_payment($1::uuid, $2::bigint,
+ $3::uuid)::bigint AS entry_id
+`
+
+type ReadActiveOrderPaymentParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) ReadActiveOrderPayment(ctx context.Context, arg ReadActiveOrderPaymentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, readActiveOrderPayment, arg.Subject, arg.TargetOrder, arg.RequestKey)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
 const readInspectedWalletRefund = `-- name: ReadInspectedWalletRefund :one
 SELECT finance.read_inspected_wallet_refund($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS receipt
@@ -1050,6 +1107,24 @@ type ReadInspectedWalletRefundParams struct {
 
 func (q *Queries) ReadInspectedWalletRefund(ctx context.Context, arg ReadInspectedWalletRefundParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readInspectedWalletRefund, arg.Subject, arg.TargetOrder, arg.TargetItem)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const readOrderPaymentAttempt = `-- name: ReadOrderPaymentAttempt :one
+SELECT finance.read_order_payment_attempt($1::uuid, $2::bigint,
+ $3::uuid)::jsonb AS receipt
+`
+
+type ReadOrderPaymentAttemptParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) ReadOrderPaymentAttempt(ctx context.Context, arg ReadOrderPaymentAttemptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderPaymentAttempt, arg.Subject, arg.TargetOrder, arg.RequestKey)
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
@@ -1103,6 +1178,30 @@ type ReadReturnPaymentEvidenceParams struct {
 
 func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnPaymentEvidenceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readReturnPaymentEvidence,
+		arg.Subject,
+		arg.BeforeOrder,
+		arg.BeforeItem,
+		arg.IncludeAttestation,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
+const readReturnPaymentEvidenceWithCoupons = `-- name: ReadReturnPaymentEvidenceWithCoupons :one
+SELECT finance.read_return_payment_evidence_with_coupons($1::uuid,
+ $2::bigint,$3::bigint,$4::boolean)::jsonb AS page
+`
+
+type ReadReturnPaymentEvidenceWithCouponsParams struct {
+	Subject            pgtype.UUID
+	BeforeOrder        pgtype.Int8
+	BeforeItem         pgtype.Int8
+	IncludeAttestation bool
+}
+
+func (q *Queries) ReadReturnPaymentEvidenceWithCoupons(ctx context.Context, arg ReadReturnPaymentEvidenceWithCouponsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReturnPaymentEvidenceWithCoupons,
 		arg.Subject,
 		arg.BeforeOrder,
 		arg.BeforeItem,
@@ -1550,22 +1649,30 @@ func (q *Queries) ReviewSyntheticWalletChange(ctx context.Context, arg ReviewSyn
 	return receipt, err
 }
 
-const setStoreCommission = `-- name: SetStoreCommission :one
-SELECT finance.set_store_commission($1::uuid, $2::bigint,
- $3::integer)::bigint AS store_id
+const setStoreCommissionPolicy = `-- name: SetStoreCommissionPolicy :one
+SELECT finance.set_store_commission_policy($1::uuid,$2::bigint,
+ $3::integer,$4::bigint,$5::uuid)::jsonb AS receipt
 `
 
-type SetStoreCommissionParams struct {
-	OperatorSubject pgtype.UUID
-	TargetStore     int64
-	Bps             int32
+type SetStoreCommissionPolicyParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	Bps              int32
+	ExpectedRevision int64
+	RequestID        pgtype.UUID
 }
 
-func (q *Queries) SetStoreCommission(ctx context.Context, arg SetStoreCommissionParams) (int64, error) {
-	row := q.db.QueryRow(ctx, setStoreCommission, arg.OperatorSubject, arg.TargetStore, arg.Bps)
-	var store_id int64
-	err := row.Scan(&store_id)
-	return store_id, err
+func (q *Queries) SetStoreCommissionPolicy(ctx context.Context, arg SetStoreCommissionPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setStoreCommissionPolicy,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Bps,
+		arg.ExpectedRevision,
+		arg.RequestID,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const settleCodHandover = `-- name: SettleCodHandover :one

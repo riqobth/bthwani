@@ -1,0 +1,65 @@
+# made by 100x verify mutate
+# command: node --experimental-transform-types --test apps/customer/src/features/orders/order-action.test.cjs
+# defect: apps/customer/src/features/orders/order-action.ts:73 edit: Treat a failed attempt read as usable
+# exit: 1
+# digest: a8fb5c392d3810ca
+FAIL  customer-order-action-recovery. a planted defect made the check fail at apps/customer/src/features/orders/order-action.ts:73: edit: Treat a failed attempt read as usable (exit 1)
+(node:2828412) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ payment recovery uses the original durable attempt and never attributes another hold (2.502435ms)
+✔ order projection alone never confirms payment (0.602912ms)
+✖ legacy hold after upgrade and reload keeps its checkpoint without a retry (2.283805ms)
+✔ cancellation recovery fences changed revisions and recognizes durable cancellation (0.363778ms)
+✔ checkpoints are account and environment scoped and cannot be overwritten by a new intent (2.714461ms)
+✔ checkpoint capacity preserves existing commands and rejects the next one (0.983873ms)
+✔ invalid checkpoint storage fails closed (0.643415ms)
+✖ payment recovery checks every identity, term and terminal reference (0.574452ms)
+✔ action eligibility and persisted checkpoint validation reject malformed boundaries (4.756152ms)
+✔ pending payment can be superseded only by an explicitly saved cancellation (1.430612ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 7
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 207.823982
+
+✖ failing tests:
+
+test at apps/customer/src/features/orders/order-action.test.cjs:18:1
+✖ payment recovery uses the original durable attempt and never attributes another hold (2.502435ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'orderId')
+      at classifyOrderPaymentAttempt (<project>/apps/customer/src/features/orders/order-action.ts:75:15)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:23:15)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+test at apps/customer/src/features/orders/order-action.test.cjs:56:1
+✖ legacy hold after upgrade and reload keeps its checkpoint without a retry (2.283805ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'orderId')
+      at classifyOrderPaymentAttempt (<project>/apps/customer/src/features/orders/order-action.ts:75:15)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:64:15)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
+
+test at apps/customer/src/features/orders/order-action.test.cjs:120:1
+✖ payment recovery checks every identity, term and terminal reference (0.574452ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'orderId')
+      at classifyOrderPaymentAttempt (<project>/apps/customer/src/features/orders/order-action.ts:75:15)
+      at TestContext.<anonymous> (<project>/apps/customer/src/features/orders/order-action.test.cjs:126:15)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)

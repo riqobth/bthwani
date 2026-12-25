@@ -79,6 +79,49 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 	return result, err
 }
 
+const createMeasuredPickupOrder = `-- name: CreateMeasuredPickupOrder :one
+SELECT commerce.create_measured_pickup_order($1::uuid,$2::bigint,
+ $3::uuid,$4::bigint,$5::text,
+ $6::integer,$7::bigint,$8::bigint,
+ $9::text,$10::uuid,$11::bigint,
+ $12::jsonb)::bigint AS result
+`
+
+type CreateMeasuredPickupOrderParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	RequestKey       pgtype.UUID
+	TargetItem       int64
+	Kind             string
+	RequestedBase    int32
+	ExpectedRevision int64
+	ExpectedRate     int64
+	ExpectedCurrency string
+	PickupBranch     pgtype.UUID
+	PickupRevision   pgtype.Int8
+	CentralPickup    []byte
+}
+
+func (q *Queries) CreateMeasuredPickupOrder(ctx context.Context, arg CreateMeasuredPickupOrderParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createMeasuredPickupOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.TargetItem,
+		arg.Kind,
+		arg.RequestedBase,
+		arg.ExpectedRevision,
+		arg.ExpectedRate,
+		arg.ExpectedCurrency,
+		arg.PickupBranch,
+		arg.PickupRevision,
+		arg.CentralPickup,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createOrder = `-- name: CreateOrder :one
 SELECT commerce.create_order_with_saved_address($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
@@ -236,8 +279,8 @@ const operatorOrderItems = `-- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
   'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor) ||
-  CASE WHEN i.pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',i.pack_measurement) END ORDER BY i.item_id)
- FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor, pack_measurement FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+  CASE WHEN i.pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',i.pack_measurement) END || CASE WHEN i.measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',i.measured_quantity) END ORDER BY i.item_id)
+ FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor, pack_measurement, measured_quantity FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
 ),'[]'::jsonb)::jsonb AS items
 FROM commerce.operator_order_monitor o WHERE o.id=$1::bigint
 `
@@ -360,7 +403,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
@@ -368,7 +411,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
@@ -406,6 +449,7 @@ type ReadCustomerOrdersRow struct {
 	PickupLocation          []byte
 	DeliveryLatitude        pgtype.Float8
 	DeliveryLongitude       pgtype.Float8
+	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
@@ -447,6 +491,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.PickupLocation,
 			&i.DeliveryLatitude,
 			&i.DeliveryLongitude,
+			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,
@@ -542,7 +587,7 @@ WITH page AS MATERIALIZED (
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.store_orders o
@@ -550,7 +595,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
         'quantity', quantity, 'lineTotalMinor', line_total_minor
-    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    ) || CASE WHEN pack_measurement IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('packMeasurement',pack_measurement) END || CASE WHEN measured_quantity IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('measuredQuantity',measured_quantity) END ORDER BY item_id), '[]'::jsonb)::jsonb AS items
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
@@ -587,6 +632,7 @@ type ReadStoreOrdersRow struct {
 	RecipientName           pgtype.Text
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
+	AssignedVehicle         []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
 	AppliedCoupon           []byte
@@ -626,6 +672,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.RecipientName,
 			&i.DeliverySource,
 			&i.PickupLocation,
+			&i.AssignedVehicle,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.AppliedCoupon,

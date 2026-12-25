@@ -168,3 +168,24 @@ SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id
 -- name: MarketplaceBasketComparison :one
 SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
  sqlc.arg(after_store)::bigint)::jsonb AS comparison;
+
+-- name: PublicVariableOffers :one
+SELECT catalog.public_variable_offers(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint,
+ sqlc.narg(code)::text)::jsonb AS result;
+
+-- name: OwnerVariableOffers :one
+SELECT catalog.owner_variable_offers(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: MarketplaceVariableBarcodeOffers :one
+SELECT catalog.marketplace_variable_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: CreateVariableOffer :one
+SELECT catalog.create_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(variant)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(kind)::text,sqlc.arg(rate)::bigint,
+ sqlc.arg(currency)::text,sqlc.arg(available_base)::integer,sqlc.arg(available)::boolean)::jsonb AS result;
+
+-- name: UpdateVariableOffer :one
+SELECT catalog.update_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(kind)::text,sqlc.arg(rate)::bigint,sqlc.arg(currency)::text,sqlc.arg(available)::boolean)::jsonb AS result;

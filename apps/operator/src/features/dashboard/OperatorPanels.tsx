@@ -1,7 +1,9 @@
+import type {OperatorSectionView} from '../../ui/operator-destination';
 import { Component, lazy, Suspense, type ReactNode } from "react";
 
 import type {
   Session,
+  OperatorOrderMonitorFilters,
   StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
@@ -19,6 +21,7 @@ const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => 
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
+const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
 const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
@@ -34,6 +37,7 @@ const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmission
 const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
+const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirectory").then(module => ({ default: module.PublishedStoreDirectory })));
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
 
 // A failed workspace download can occur after deployment or a connection
@@ -83,6 +87,7 @@ export const sectionDescriptions: Record<string,string> = {
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
  logistics:"إدارة طلبات توصيل الطرود المستقلة وتسعيرها ومتابعة حالتها.",
  mobility:"متابعة رحلات نقل الركاب المستقلة للقراءة فقط.",
+ "service-requests":"راجع طلبات الخدمات والوثائق الخاصة وأصدر عروض الأسعار.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -95,6 +100,8 @@ type Props = {
   loadingQueue: boolean;
   queueFailed: boolean;
   activeKey: string;
+  sectionView?: string | null;
+  sectionNavigationKey: string;
   storeTarget?: {id:number};
   storeReviewTarget?: number;
   storeReviewNavigationKey: string;
@@ -102,7 +109,7 @@ type Props = {
   ledgerStoreId?: number;
   captainTarget?: number;
   supportTarget?: number;
-  onNavigate: (key:string,targetId?:number,storeId?:number)=>void;
+  onNavigate: (key:string,targetId?:number,storeId?:number,orderStatus?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -114,6 +121,8 @@ export function OperatorPanels({
   loadingQueue,
   queueFailed,
   activeKey,
+  sectionView,
+  sectionNavigationKey,
   storeTarget,
   storeReviewTarget,
   storeReviewNavigationKey,
@@ -144,24 +153,32 @@ export function OperatorPanels({
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={session}/>},
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel openViewKey={sectionView==="open"&&activeKey==="support"?sectionNavigationKey:undefined} initialCaseId={supportTarget} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {
             key: "stores",
             label: "اعتماد المتاجر",
             children: (
-              <StoreReviewQueue
-                key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
-                client={client}
-                session={session}
-                submissions={submissions}
-                loading={loadingQueue}
-                failed={queueFailed}
-                initialStoreId={storeReviewTarget}
-                onClearStoreFilter={() => onNavigate("stores")}
-                onReload={loadQueue}
-                onUnauthorized={onUnauthorized}
-                onForbidden={onForbidden}
-              />
+              <Space orientation="vertical" size="middle" style={{width:"100%"}}>
+                <Space wrap>
+                  <Button type={sectionView==="published"?"default":"primary"} onClick={()=>onNavigate("stores")}>طلبات النشر</Button>
+                  <Button type={sectionView==="published"?"primary":"default"} onClick={()=>onNavigate("stores",undefined,undefined,undefined,"published")}>المتاجر المنشورة</Button>
+                </Space>
+                {sectionView==="published"?
+                  <PublishedStoreDirectory client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:
+                  <StoreReviewQueue
+                    key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
+                    client={client}
+                    session={session}
+                    submissions={submissions}
+                    loading={loadingQueue}
+                    failed={queueFailed}
+                    initialStoreId={storeReviewTarget}
+                    onClearStoreFilter={() => onNavigate("stores")}
+                    onReload={loadQueue}
+                    onUnauthorized={onUnauthorized}
+                    onForbidden={onForbidden}
+                  />}
+              </Space>
             ),
           },
           {
@@ -218,6 +235,8 @@ export function OperatorPanels({
                 client={client}
                 session={session}
                 personId={captainTarget}
+                activeOnly={sectionView==="active"}
+                onShowAll={()=>onNavigate("captains")}
                 onClearTarget={()=>onNavigate('captains')}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
@@ -249,6 +268,11 @@ export function OperatorPanels({
             ),
           },
           {
+            key: "service-requests",
+            label: "طلبات الخدمات",
+            children: <ServiceRequestsPanel active={activeKey === "service-requests"} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
+          },
+          {
             key: "mobility",
             label: "نقل الركاب",
             children: (
@@ -269,6 +293,7 @@ export function OperatorPanels({
                 client={client}
                 session={session}
                 active={activeKey==="ledger"}
+                focusUnsettled={sectionView==="unsettled"&&activeKey==="ledger"?sectionNavigationKey:undefined}
                 orderId={ledgerOrderId}
                 storeId={ledgerStoreId}
                 onUnauthorized={onUnauthorized}
@@ -305,6 +330,7 @@ export function OperatorPanels({
             label: "السياسات",
             children: (
               <PoliciesPanel
+                active={activeKey === "policies"}
                 client={client}
                 session={session}
                 onNavigate={onNavigate}

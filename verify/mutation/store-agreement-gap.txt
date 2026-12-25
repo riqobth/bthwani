@@ -1,0 +1,23 @@
+$ python3 -B tools/locked-migrate/verify-store-agreement-gap.py
+mutate store-agreement-gap
+files backend/database/migrations/00286_store_agreement_gap_readiness.sql
+planted 8 edits from the list you wrote.
+killed    8. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     8 of 8 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:8  edit: Allow checkout in a scheduled agreement gap. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:14  edit: Capture a future or expired agreement. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:36  edit: Capture terms for a blocked order. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:48  edit: Expose public readiness for a missing or unpublished Store. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:88  edit: Allow another identity to read owner readiness. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:90  edit: Allow a revoked Store grant to read readiness. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:90  edit: Use an active grant for a different Store after revocation. exit 1
+  killed    backend/database/migrations/00286_store_agreement_gap_readiness.sql:82  edit: Expose currencies without a current agreement gap. exit 1

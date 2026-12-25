@@ -193,6 +193,52 @@ esac
         self.assertFalse((base / "local.json").exists())
         self.assertFalse((base / "installed").exists())
 
+    def test_dependency_install_uses_cache_first_and_records_only_success(self):
+        base, _, _, _ = self.prepare_running_fixture("operator")
+        with patch.dict(os.environ, self.env), patch.object(sys, "path", [
+            str(self.root / "infra/dev"), *sys.path
+        ]), patch.object(sys, "argv", ["live.py", "status", "api", "--profile", "fixture"]):
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(self.root)
+                namespace = runpy.run_path(str(ROOT / "infra/dev/live.py"))
+            finally:
+                os.chdir(previous_cwd)
+
+        state = base.with_name(base.name + "-fixture")
+        calls = []
+        def stop_after_install():
+            raise StopIteration
+        globals_ = namespace["ensure_shared"].__globals__
+        globals_.update({
+            "state": state,
+            "env": {"PATH": "", "BTHWANI_CACHE": str(self.home / "cache"),
+                    "BTHWANI_NODE": "/node", "BTHWANI_GO": "/go", "BTHWANI_PNPM": "/pnpm"},
+            "check_schema": lambda *args: b"schema",
+            "install_fingerprint": lambda root: b"fingerprint",
+            "active": lambda name: False,
+            "run": lambda *args, **kwargs: calls.append((args, kwargs)),
+            "config": stop_after_install,
+        })
+        with self.assertRaises(StopIteration):
+            namespace["ensure_shared"](["operator"], set())
+        command, options = calls[0]
+        self.assertEqual(command[:2], ("/pnpm", "install"))
+        for flag in ("--prefer-offline", "--frozen-lockfile", "--ignore-scripts",
+                     "--strict-peer-dependencies"):
+            self.assertIn(flag, command)
+        self.assertNotIn("--offline", command)
+        self.assertEqual(options["env"]["XDG_CACHE_HOME"], str(self.home / "cache/npm-cache"))
+        self.assertEqual((state / "installed").read_bytes(), b"fingerprint")
+
+        (state / "installed").unlink()
+        def fail_install(*args, **kwargs):
+            raise subprocess.CalledProcessError(1, args)
+        globals_["run"] = fail_install
+        with self.assertRaises(subprocess.CalledProcessError):
+            namespace["ensure_shared"](["operator"], set())
+        self.assertFalse((state / "installed").exists())
+
     def test_running_role_does_not_trigger_single_metro_restriction(self):
         base, migration, manifest, log = self.prepare_running_fixture("merchant")
         result = self.run_up()

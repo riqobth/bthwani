@@ -7,8 +7,9 @@ SyntheticWalletChangeReview,
 SyntheticMerchantPayoutInput,
 SyntheticPayoutReview,
 SyntheticProvider,
+ReturnPaymentEvidence,
 Session,
-SetStoreCommissionInput,
+SetStoreCommissionPolicyInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
 import {
@@ -29,13 +30,16 @@ parseCodCustodyRecord,
 parseCodCustodyRecords,
 parseReturnEvidenceAttestation,
 parseReturnPaymentEvidence,
-parseStoreCommission,
 parseStoreCommissions,
+parseStoreCommissionPolicy,
+parseStoreCommissionPolicies,
 parseUnsettledOrders,
 parseWallets,
 validReturnEvidenceVersion,
 } from "../validation/finance";
+import { parseMeasuredQuantity } from "../measured-quantity";
 import { isNonNilUuid,storeId } from "../validation/primitives";
+import { parseMerchantStoreAgreementReadiness } from "../validation/payment-readiness";
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
   return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
 }
@@ -81,6 +85,15 @@ export function financeOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseWallets(r.data);
+      }),
+    merchantStoreAgreementReadiness: (s: Session, id: number) =>
+      bounded(async signal => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/agreement-readiness", {
+          signal, cache: "no-store", headers: writeHeaders(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMerchantStoreAgreementReadiness(r.data, id);
       }),
     merchantAgreementVersions: (s: Session, id: number) =>
       bounded(async (signal) => {
@@ -360,23 +373,32 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseStoreCommissions(r.data);
       }),
-    setStoreCommission: (
+    operatorCommissionPolicies: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/commission-policies", {signal, headers: writeHeaders(s)});
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreCommissionPolicies(r.data);
+      }),
+    setStoreCommissionPolicy: (
       s: Session,
       id: number,
-      body: SetStoreCommissionInput,
+      body: SetStoreCommissionPolicyInput,
     ) =>
       bounded(async (signal) => {
-        if (!storeId(id) || !isValidBps(body.commissionBps))
+        if (!storeId(id) || !body || !isValidBps(body.commissionBps) ||
+          !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+          !isNonNilUuid(body.requestId) || body.requestId !== body.requestId.toLowerCase())
           throw new ServiceError(400);
-        const r = await api.PUT("/operator/stores/{id}/commission", {
+        const r = await api.PUT("/operator/stores/{id}/commission-policy", {
           signal,
-          headers: headers(s),
+          headers: writeHeaders(s),
           params: { path: { id } },
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        const saved = parseStoreCommission(r.data);
-        if (saved.storeId !== id || saved.commissionBps !== body.commissionBps)
+        const saved = parseStoreCommissionPolicy(r.data);
+        if (saved.storeId !== id || saved.commissionBps !== body.commissionBps || !saved.canManage ||
+          (saved.revision !== body.revision && saved.revision !== body.revision + 1))
           throw new ServiceError(503);
         return saved;
       }),
@@ -391,24 +413,17 @@ export function financeOperations(context: ClientContext) {
         const r = await api.GET("/operator/returns/payment-evidence", {
           signal,
           headers: headers(s),
-          ...(before || includeAttestation
-            ? {
-                params: {
-                  query: {
-                    ...(before
-                      ? {
-                          beforeOrder: before.orderId,
-                          beforeItem: before.itemId,
-                        }
-                      : {}),
-                    ...(includeAttestation ? { includeAttestation: true } : {}),
-                  },
-                },
-              }
-            : {}),
+          params: {
+            query: {
+              ...(before ? { beforeOrder: before.orderId, beforeItem: before.itemId } : {}),
+              ...(includeAttestation ? { includeAttestation: true } : {}),
+              includeCoupon: true,
+              includeMeasured: true,
+            },
+          },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        const page = parseReturnPaymentEvidence(r.data);
+        const page = parseReturnPaymentEvidence(r.data, true);
         if (
           before &&
           page.items.some(
@@ -424,11 +439,14 @@ export function financeOperations(context: ClientContext) {
       id: number,
       itemId: number,
       version: string,
+      couponReviewed = false,
+      measuredQuantity?: NonNullable<ReturnPaymentEvidence["measuredQuantity"]>,
     ) =>
       bounded(async (signal) => {
         if (
           !storeId(id) ||
           !storeId(itemId) ||
+          (couponReviewed && measuredQuantity !== undefined) ||
           !validReturnEvidenceVersion(version)
         )
           throw new ServiceError(400);
@@ -438,7 +456,8 @@ export function financeOperations(context: ClientContext) {
             signal,
             headers: writeHeaders(s),
             params: { path: { id, itemId } },
-            body: { version },
+            body: { version, ...(couponReviewed ? { couponReviewed: true as const } : {}),
+              ...(measuredQuantity === undefined ? {} : { measuredQuantity: parseMeasuredQuantity(measuredQuantity,400) }) },
           },
         );
         if (!r.response.ok) throw new ServiceError(r.response.status);

@@ -6,15 +6,19 @@ import {
   parcelQuoteExpired,
   formatParcelWeight,
   parcelQuoteTimeLabel,
+  parcelReturnAllowed,
   type CaptainParcel,
   type ParcelExceptionReason,
   type ParcelItemType,
   type ParcelSizeClass,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
+  type Session,
+  type productClient,
 } from '@bthwani/api-client';
 import {useEffect,useState} from 'react';
 import {
+  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -27,6 +31,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
+import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
@@ -82,6 +87,8 @@ type Props = {
   parcels: CaptainParcel[];
   busy: boolean;
   commit: Commit;
+  client: ReturnType<typeof productClient>;
+  session: Session;
 };
 
 function ParcelHandoff({code}:{code:string}) {
@@ -139,8 +146,9 @@ function ParcelExceptionForm({
   );
 }
 
-export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
+export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Props) {
   const theme = useDesignTheme();
+  const {selection,refresh}=useAssignmentSelection(client,session,parcels);
   const [now,setNow]=useState(Date.now);
   const [reportingId, setReportingId] = useState<number | null>(null);
   useEffect(()=>{
@@ -155,10 +163,16 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const history = parcels.filter(p => p.status === 'delivered' || p.status === 'returned' || p.status === 'cancelled');
 
   function transition(parcel: CaptainParcel, action: TransitionCaptainParcelInput['action']) {
+    if(action==='accept'&&!selectionReady(selection))return;
+    const binding=action==='accept'&&selection.status==='ready'?selection.binding:undefined;
     commit(async (client, session) => {
-      const updated = await client.transitionCaptainParcel(session, parcel.id, {revision: parcel.revision, action});
+      const updated = await client.transitionCaptainParcel(session, parcel.id, {
+        revision: parcel.revision,
+        action,
+        ...(binding ?? {}),
+      }).catch((error:unknown)=>{refresh();throw error;});
       return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
-    }, 'تغيّرت حالة الطرد أو لم يعد متاحًا. راجع القائمة المحدّثة.');
+    }, 'تغيّرت حالة الطرد أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
 
   function reportException(parcel: CaptainParcel, reason: ParcelExceptionReason, note: string) {
@@ -189,6 +203,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
             <Badge tone={statusMeta[parcel.status].tone}>{statusMeta[parcel.status].label}</Badge>
           </Row>
         </Row>
+        <AssignedVehicleLabel vehicle={'assignedVehicle' in parcel?parcel.assignedVehicle:undefined}/>
         {'recipientName' in parcel ? <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body> : null}
         {'parcelDescription' in parcel ? <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body> : null}
         {parcel.itemType || parcel.sizeClass || parcel.weightGrams || parcel.fragile ? (
@@ -245,16 +260,18 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
             <Button compact variant="primary" disabled={busy} onPress={() => transition(parcel, 'retry_delivery')}>
               إعادة المحاولة
             </Button>
-            <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
-              تم الإرجاع للمرسل
-            </Button>
+            {('parcelPolicyReturnReasons' in parcel && parcelReturnAllowed(parcel.exceptionReason, parcel.parcelPolicyReturnReasons)) ?
+              <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
+                تم الإرجاع للمرسل
+              </Button> :
+              <Body size="caption" color="muted">الإرجاع غير متاح لهذا السبب وفق سياسة الطرد. أعد المحاولة أو راجع المشغّل.</Body>}
           </Row>
         ) : null}
         {step ? (
           <Button
             compact
             variant={step.variant}
-            disabled={busy}
+            disabled={busy||(parcel.status==='quoted'&&!selectionReady(selection))}
             onPress={() => transition(parcel, step.action)}
           >
             {step.label}
@@ -285,6 +302,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
       </Card>
       <Card>
         <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
+        {openRequests.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
         {openRequests.length === 0 ? (
           <EmptyState
             icon={<Feather name="inbox" size={24} color={theme.accent} />}
