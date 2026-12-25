@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/stock-priorities?days=30"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("period and scope", () => {
+        const r=pm.response.json();
+        pm.expect(r.performance.storeId).to.eql(Number(pm.variables.get("storeId")));
+        pm.expect(r.performance.days).to.eql(30);
+        pm.expect(Date.parse(r.performance.until)-Date.parse(r.performance.from)).to.eql(30*86400000);
+        pm.expect(r.priorities).to.have.length(2);
+      });
+    language: text/javascript
+order: 2000

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{foreignId}}/stock-priorities?days=7"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(404));
+      pm.test("no foreign data", () => pm.expect(pm.response.json()).to.eql({code:"not_found"}));
+    language: text/javascript
+order: 3000

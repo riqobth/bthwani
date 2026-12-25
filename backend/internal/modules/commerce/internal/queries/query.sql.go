@@ -986,6 +986,33 @@ func (q *Queries) StorePerformance(ctx context.Context, arg StorePerformancePara
 	return performance, err
 }
 
+const storeStockPriorities = `-- name: StoreStockPriorities :one
+WITH performance AS MATERIALIZED (
+ SELECT commerce.store_performance($1::uuid,$2::bigint,
+                                   $3::integer) AS data
+)
+SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
+ SELECT jsonb_agg(jsonb_build_object('id',i.id,'title',i.title,'unit',i.unit,
+                                    'stockQty',i.stock_qty,'available',i.available) ORDER BY i.id)
+ FROM catalog.owner_items i
+ WHERE i.provider_subject=$1::uuid AND i.store_id=$2::bigint
+   AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
+),'[]'::jsonb))::jsonb AS result FROM performance p
+`
+
+type StoreStockPrioritiesParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	WindowDays int32
+}
+
+func (q *Queries) StoreStockPriorities(ctx context.Context, arg StoreStockPrioritiesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeStockPriorities, arg.Subject, arg.StoreID, arg.WindowDays)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order($1::uuid, $2::bigint,
  $3::bigint, $4::bigint, $5::text)::bigint AS revision

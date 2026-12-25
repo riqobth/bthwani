@@ -4529,3 +4529,36 @@ test('order payment sends reviewed terms and reads only the exact durable attemp
   assert.equal(calls.length,count);
  }finally{global.fetch=originalFetch}
 });
+
+test('Store stock priorities preserve scope, evidence and deterministic order',async()=>{
+ const api=client('native');
+ const performance={storeId:7,days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts:{pending:0,accepted:0,ready:0,completed:9,cancelled:0,rejected:0},
+  completedSales:[{currency:'YER',orderCount:9,totalMinor:1000}],
+  topItems:[{itemId:1,title:'خبز',unit:'رغيف',quantity:9,orderCount:9},
+   {itemId:2,title:'ماء',unit:'زجاجة',quantity:7,orderCount:7}]};
+ const a={itemId:1,title:'خبز',unit:'رغيف',stockQty:2,orderCount:9,attention:'low'};
+ const b={itemId:2,title:'ماء',unit:'زجاجة',stockQty:0,orderCount:7,attention:'empty'};
+ const result={performance,priorities:[b,a]};
+ try{
+  const calls=fixture(result);
+  assert.deepEqual(await api.storeStockPriorities(native,7,7),result);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/stock-priorities');
+  for(const invalid of [
+   {...result,performance:{...performance,storeId:8}},
+   {...result,priorities:[a,b]}, {...result,priorities:[b,b]},
+   {...result,priorities:[{...b,stockQty:1}]},
+   {...result,priorities:[{...a,orderCount:8}]},
+   {...result,priorities:[{...a,title:'تغير'}]},
+   {...result,priorities:[{...a,extra:true}]}, {...result,extra:true}
+  ]){
+   fixture(invalid);await assert.rejects(api.storeStockPriorities(native,7,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);
+  await assert.rejects(api.storeStockPriorities(native,7,7),rejected(404));
+  const blocked=fixture(result);
+  await assert.rejects(api.storeStockPriorities(native,0,7),rejected(400));
+  await assert.rejects(api.storeStockPriorities(native,7,1),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});

@@ -42,6 +42,7 @@ export type Order=components['schemas']['Order'];
 export type StoreOrderActivity=components['schemas']['StoreOrderActivity'];
 export type StorePerformance=components['schemas']['StorePerformance'];
 export type StorePerformanceDays=StorePerformance['days'];
+export type StoreStockPriorities=components['schemas']['StoreStockPriorities'];
 export type OperatorPlatformAnalytics=components['schemas']['OperatorPlatformAnalytics'];
 export type OperatorTopStore=OperatorPlatformAnalytics['topStores'][number];
 export type OperatorPlatformSnapshot=OperatorPlatformAnalytics['platform'];

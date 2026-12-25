@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test ./internal/modules/commerce -run '^TestStockPriorities' -count=1
+# defect: backend/internal/modules/commerce/store_stock_priorities.go:39 edit: A different Store must be rejected.
+# exit: 1
+# digest: eb3dd9dd588deabd
+FAIL  merchant-stock-priorities. a planted defect made the check fail at backend/internal/modules/commerce/store_stock_priorities.go:39: edit: A different Store must be rejected. (exit 1)
+--- FAIL: TestStockPrioritiesUsesCurrentScopedDiscreteOffers (0.00s)
+    store_stock_priorities_test.go:33: accepted a different Store
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/commerce	0.024s
+FAIL

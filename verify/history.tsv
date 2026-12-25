@@ -386,3 +386,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T17:05:48Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 5 of 6
 2026-12-25T17:06:54Z	mixed-order-payment	mutate	c5a8c588	da01761528dcb2e4	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/mixed-order-payment.txt	killed 6 of 6
 2026-12-25T17:22:17Z	mixed-order-payment	mutate	c5a8c588	c0146bb986e4e4ab	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/mixed-order-payment.txt	killed 7 of 7
+2026-12-25T17:51:27Z	merchant-stock-priorities	add	02a09697	860d895240eeecd7	Stock priorities use matching current Store offers, exclude measured and changed offers, and sort empty and low stock deterministically.	unchecked
+2026-12-25T17:51:31Z	merchant-stock-priorities	run	02a09697	860d895240eeecd7	exit 0, 0.9 s	holds
+2026-12-25T17:51:53Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 5 of 6
+2026-12-25T17:53:15Z	merchant-stock-priorities	mutate	02a09697	860d895240eeecd7	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/merchant-stock-priorities.txt	killed 6 of 6
+2026-12-25T17:53:15Z	merchant-stock-priorities	sync	02a09697	860d895240eeecd7	Reviewed current Store and window guards, discrete offer matching, catalogue stock attention, and deterministic ordering. Six targeted Go mutations were detected.	holds

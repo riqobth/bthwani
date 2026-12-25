@@ -411,3 +411,31 @@ export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerforman
  }
  return value as unknown as import('../contracts').OperatorPlatformAnalytics;
 }
+
+export function parseStoreStockPriorities(value:unknown,id:number,days:StorePerformanceDays):import('../contracts').StoreStockPriorities {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||!Array.isArray(value.priorities)||value.priorities.length>5)
+  throw new ServiceError(503);
+ const performance=parseStorePerformance(value.performance,id,days);
+ const seen=new Set<number>();
+ let previous:{attention:string;orderCount:number;stockQty:number;itemId:number}|undefined;
+ const priorities=value.priorities.map(row=>{
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==6||!storeId(row.itemId)||seen.has(row.itemId)||
+   !nonnegativeMinor(row.stockQty)||row.stockQty>3||!storeId(row.orderCount)||
+   (row.attention!=='empty'&&row.attention!=='low')||(row.attention==='empty')!==(row.stockQty===0))
+   throw new ServiceError(503);
+  const title=trimmedText(row.title,120,503),unit=trimmedText(row.unit,40,503);
+  if(!performance.topItems.some(item=>item.itemId===row.itemId&&item.title===title&&item.unit===unit&&
+    item.measurementKind===undefined&&item.orderCount===row.orderCount))throw new ServiceError(503);
+  const current={attention:row.attention,orderCount:row.orderCount,stockQty:row.stockQty,itemId:row.itemId};
+  if(previous){
+   const rank=(x:typeof current)=>x.attention==='empty'?0:1;
+   if(rank(previous)>rank(current)||(rank(previous)===rank(current)&&
+    (previous.orderCount<current.orderCount||(previous.orderCount===current.orderCount&&
+     (previous.stockQty>current.stockQty||(previous.stockQty===current.stockQty&&previous.itemId>=current.itemId))))))
+    throw new ServiceError(503);
+  }
+  seen.add(row.itemId);previous=current;
+  return {itemId:row.itemId,title,unit,stockQty:row.stockQty,orderCount:row.orderCount,attention:row.attention as 'empty'|'low'};
+ });
+ return {performance,priorities};
+}

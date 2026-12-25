@@ -2177,6 +2177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/stock-priorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only Store performance and current stock attention for matching discrete offers among the five most frequently ordered historical offers in the selected period. */
+        get: operations["GetStoreStockPriorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/analytics/summary": {
         parameters: {
             query?: never;
@@ -12191,6 +12208,22 @@ export interface components {
             /** Format: int64 */
             amountMinor: number;
             currency: string;
+        };
+        StoreStockPriority: {
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            orderCount: number;
+            /** @enum {string} */
+            attention: "empty" | "low";
+        };
+        StoreStockPriorities: {
+            performance: components["schemas"]["StorePerformance"];
+            priorities: components["schemas"]["StoreStockPriority"][];
         };
     };
     responses: never;
@@ -23633,6 +23666,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorePerformance"];
+                };
+            };
+            /** @description Invalid period or cutoff */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreStockPriorities: {
+        parameters: {
+            query: {
+                days: 7 | 30;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store performance and current stock priorities */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreStockPriorities"];
                 };
             };
             /** @description Invalid period or cutoff */
