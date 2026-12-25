@@ -108,3 +108,26 @@ spanned 31.02 seconds. Customer and Operator Web builds and `check:live` passed.
 The 100x check caught a seeded empty condition in a disposable backend copy.
 No external purchase was executed. Grouped custody, settlement and native
 device acceptance remain open.
+
+### Vehicle eligibility and grouped distribution design
+
+Migration 301 adds an unpublished shopping policy to the existing vehicle
+authority. Store, ride and parcel retain their activation prerequisite.
+Document submission and review now serialize with eligibility, and only the
+latest document for each binding can establish it. The Operator editor
+preserves published rules and requires review before publication; a lost
+response reads the current version. Captain sees the shopping policy.
+
+The isolated runtime-role fixture and concurrent PostgreSQL sessions cover
+publication, superseded documents, revocation and competing reservations.
+The complete migration qualification passed 636 checks with the hardened
+validator. Client validation rejects malformed and mismatched policy responses.
+The 100x client check detected a seeded missing shopping service. Chrome
+passed 37 qualification checks, including a lost shopping policy publication
+response. Operator and Captain Web builds, `check:live` and `check:fast`
+passed. The final Chrome log spans 21.36 seconds. Native device acceptance
+remains open.
+
+[Group design](group-design.md) records the Fleetbase comparison, ownership,
+legacy reconciliation and the required custody and settlement boundaries.
+Group selection, physical delivery and Finance acceptance remain open.

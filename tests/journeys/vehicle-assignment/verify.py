@@ -126,6 +126,11 @@ def verify(h, op_admin, op_safety, op_policy, op_assign, op_doc, ungranted, cap_
             "requestId": request_id(), "version": 0,
             "policy": {"vehicleTypes": ["car", "motorcycle"], "documents": [], "timeZone": "UTC"},
         })[0] == 200)
+        h.check("publish shopping policy", call(opol("shopping"), op_policy, "PUT", {
+            "requestId": request_id(), "version": 0,
+            "policy": {"vehicleTypes": ["car"], "documents": [
+                {"type": "vehicle_registration", "expiry": "inclusive"}], "timeZone": "UTC"},
+        })[0] == 200)
         status, hold = call(holds_path, op_safety, "POST", {
             "requestId": request_id(), "vehicleId": veh_id, "identityRevision": 1,
             "reason": "Brake inspection", "returnConditions": "Mechanic sign-off",
@@ -146,7 +151,7 @@ def verify(h, op_admin, op_safety, op_policy, op_assign, op_doc, ungranted, cap_
     h.check("captain context reflects active gate and selected vehicle",
             status == 200 and ctx_after["active"] is True and ctx_after["selection"]["vehicleId"] == veh_id
             and ctx_after["identityRevision"] == 1)
-    for svc in ("store", "ride", "parcel"):
+    for svc in ("store", "ride", "parcel", "shopping"):
         st, pol = call(cpol(svc), cap_a)
         h.check(f"captain reads published {svc} policy", st == 200 and pol["version"] >= 1)
     st, doc_after = call(f"{cdocs_path}?vehicleId={veh_id}", cap_a)

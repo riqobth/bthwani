@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Checkbox, Input, Select, Space, Table, Tag, Typography } from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Button, Card, Input, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
@@ -8,28 +8,24 @@ import {
   type Session,
   type VehicleAssignmentActivation,
   type VehicleServicePolicy,
+  type VehicleServicePolicyRules,
   type VehicleServicePolicyService,
   type productClient,
 } from "@bthwani/api-client";
 import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { VehiclePolicyEditor } from "./VehiclePolicyEditor";
 
 const serviceLabels: Record<VehicleServicePolicyService, string> = {
   store: "توصيل المتاجر",
   ride: "الرحلات",
   parcel: "الطرود",
+  shopping: "التسوق العالمي",
 };
 const docStateColors: Record<AssignmentDocument["state"], string> = {
   pending: "warning",
   verified: "success",
   rejected: "error",
 };
-const vehicleTypeOptions = [
-  { label: "دراجة هوائية", value: "bicycle" },
-  { label: "دراجة نارية", value: "motorcycle" },
-  { label: "سيارة", value: "car" },
-  { label: "فان", value: "van" },
-];
-type VehicleTypeValue = "bicycle" | "motorcycle" | "car" | "van";
 
 function newRequestId(): string {
   return crypto.randomUUID().toLowerCase();
@@ -66,8 +62,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
 
   // Policy publication state
   const [policyService, setPolicyService] = useState<VehicleServicePolicyService>("store");
-  const [policyTypes, setPolicyTypes] = useState<VehicleTypeValue[]>(["car", "motorcycle"]);
-  const [policyTimeZone, setPolicyTimeZone] = useState("UTC");
+  const pendingPolicy = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +77,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   }, []);
   const clearAccess = useCallback(() => {
     setActivation(null); setDocs([]); setCanReviewDocs(false); setPolicies({});
+    pendingPolicy.current = null;
     clearSafety();
   }, [clearSafety]);
   const handleAuthError = useCallback((err: unknown, area: Area): boolean => {
@@ -107,17 +103,19 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
       client.operatorVehicleServicePolicy(session, "store"),
       client.operatorVehicleServicePolicy(session, "ride"),
       client.operatorVehicleServicePolicy(session, "parcel"),
+      client.operatorVehicleServicePolicy(session, "shopping"),
     ] as const);
     if (!current()) return;
-    const [actRes, docsRes, storeP, rideP, parcelP] = results;
+    const [actRes, docsRes, storeP, rideP, parcelP, shoppingP] = results;
     if (actRes.status === "fulfilled") setActivation(actRes.value);
     if (docsRes.status === "fulfilled") { setDocs(docsRes.value.items); setCanReviewDocs(true); }
     const nextPolicies: Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>> = {};
     if (storeP.status === "fulfilled") nextPolicies.store = storeP.value;
     if (rideP.status === "fulfilled") nextPolicies.ride = rideP.value;
     if (parcelP.status === "fulfilled") nextPolicies.parcel = parcelP.value;
+    if (shoppingP.status === "fulfilled") nextPolicies.shopping = shoppingP.value;
     setPolicies(nextPolicies);
-    const areas: Area[] = ["activation", "documents", "store", "ride", "parcel"];
+    const areas: Area[] = ["activation", "documents", "store", "ride", "parcel", "shopping"];
     results.forEach((result, i) => {
       if (result.status === "rejected" && !handleAuthError(result.reason, areas[i]!)) {
         setError("تعذر تحميل بعض بيانات تعيين المركبات. حدّث البيانات للمحاولة مجددًا.");
@@ -275,34 +273,47 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     }
   }
 
-  async function publishPolicy() {
+  async function publishPolicy(rules: VehicleServicePolicyRules) {
     const current = capture();
     if (!selectedPolicyService) return;
     const version = policies[selectedPolicyService]!.version;
-    if (!policyTimeZone.trim()) {
+    if (!rules.timeZone.trim()) {
       setError("أدخل المنطقة الزمنية للسياسة.");
       return;
     }
     setBusy(true);
     setError(null);
     setNotice(null);
+    const fingerprint = JSON.stringify([selectedPolicyService, version, rules]);
+    if (pendingPolicy.current?.fingerprint !== fingerprint) {
+      pendingPolicy.current = { fingerprint, requestId: newRequestId() };
+    }
     try {
       const next = await client.publishVehicleServicePolicy(session, selectedPolicyService, {
-        requestId: newRequestId(),
+        requestId: pendingPolicy.current.requestId,
         version,
-        policy: {
-          vehicleTypes: policyTypes,
-          documents: [],
-          timeZone: policyTimeZone.trim(),
-          ...(selectedPolicyService === "ride" ? { rideClasses: { economy: policyTypes } } : {}),
-        },
+        policy: rules,
       });
       if (!current()) return;
+      pendingPolicy.current = null;
       setPolicies((prev) => ({ ...prev, [selectedPolicyService]: next }));
       setNotice(`تم نشر سياسة ${serviceLabels[selectedPolicyService]} بإصدار v${next.version}.`);
     } catch (err) {
       if (!current()) return;
-      if (!handleAuthError(err, selectedPolicyService)) setError("تعذر نشر سياسة الخدمة. تحقق من الصلاحية والإصدار.");
+      if (handleAuthError(err, selectedPolicyService)) return;
+      try {
+        const latest = await client.operatorVehicleServicePolicy(session, selectedPolicyService);
+        if (!current()) return;
+        if (latest.version > version) {
+          pendingPolicy.current = null;
+          setPolicies((prev) => ({ ...prev, [selectedPolicyService]: latest }));
+          setNotice("تغير إصدار السياسة. راجع السياسة الحالية قبل نشر إصدار آخر.");
+          return;
+        }
+      } catch (readError) {
+        if (!current() || handleAuthError(readError, selectedPolicyService)) return;
+      }
+      setError("تعذر تأكيد نشر السياسة. احتفظنا بالمدخلات؛ يمكنك إعادة المحاولة.");
     } finally {
       if (current()) setBusy(false);
     }
@@ -330,7 +341,7 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     }
   }
 
-  const availablePolicies = (["store", "ride", "parcel"] as VehicleServicePolicyService[]).filter(svc => !!policies[svc]);
+  const availablePolicies = (["store", "ride", "parcel", "shopping"] as VehicleServicePolicyService[]).filter(svc => !!policies[svc]);
   const selectedPolicyService = availablePolicies.includes(policyService) ? policyService : availablePolicies[0];
   const currentHoldVehicle = Number(vehicleIdInput);
   const columns: ColumnsType<AssignmentDocument> = [
@@ -390,19 +401,9 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
                   label: serviceLabels[s],
                 }))}
               />
-              <Input
-                placeholder="المنطقة الزمنية (مثال: UTC)"
-                value={policyTimeZone}
-                onChange={(e) => setPolicyTimeZone(e.target.value)}
-                style={{ width: 200 }}
-              />
-              <Button type="primary" disabled={busy} onClick={() => void publishPolicy()}>نشر إصدار جديد</Button>
             </Space>
-            <Checkbox.Group
-              options={vehicleTypeOptions}
-              value={policyTypes}
-              onChange={(vals) => setPolicyTypes(vals as VehicleTypeValue[])}
-            />
+            <VehiclePolicyEditor key={`${selectedPolicyService}:${policies[selectedPolicyService]!.version}`}
+              policy={policies[selectedPolicyService]!} busy={busy} onPublish={rules => void publishPolicy(rules)} />
           </Space>
         </Card> : null}
 

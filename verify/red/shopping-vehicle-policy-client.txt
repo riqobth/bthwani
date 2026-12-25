@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: pnpm run test:client focused packages/api-client/src/vehicle-assignment.test.cjs
+# defect: packages/api-client/src/operations/vehicle-assignment.ts:32 edit: Reject the independently published shopping policy
+# exit: 1
+# digest: 6a80182f824924d5
+FAIL  shopping-vehicle-policy-client. a planted defect made the check fail at packages/api-client/src/operations/vehicle-assignment.ts:32: edit: Reject the independently published shopping policy (exit 1)
+$ sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/vehicle-assignment.test.cjs
+✔ captainVehicleAssignmentContext parses valid response and rejects malformed (40.456078ms)
+✔ submitCaptainAssignmentDocument enforces paired vehicleId and identityRevision (2.126251ms)
+✔ reviewAssignmentDocument rejects missing note on rejected decision (0.767698ms)
+✖ vehicle service policy and activation endpoints validate service and revision (1.611697ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 145.408175
+
+✖ failing tests:
+
+test at packages/api-client/src/vehicle-assignment.test.cjs:83:1
+✖ vehicle service policy and activation endpoints validate service and revision (1.611697ms)
+  Error: request failed
+      at bad (<project>/.nx/bthwani-client-test/243867a4e9b2e87c8388c1da1bdd202e6f1c658ac957aa08a5c4d3a290acf5ba/packages/api-client/src/operations/vehicle-assignment.js:7:27)
+      at assertService (<project>/.nx/bthwani-client-test/243867a4e9b2e87c8388c1da1bdd202e6f1c658ac957aa08a5c4d3a290acf5ba/packages/api-client/src/operations/vehicle-assignment.js:26:9)
+      at <project>/.nx/bthwani-client-test/243867a4e9b2e87c8388c1da1bdd202e6f1c658ac957aa08a5c4d3a290acf5ba/packages/api-client/src/operations/vehicle-assignment.js:211:13
+      at bounded (<project>/.nx/bthwani-client-test/243867a4e9b2e87c8388c1da1bdd202e6f1c658ac957aa08a5c4d3a290acf5ba/packages/api-client/src/client-context.js:60:26)
+      at Object.operatorVehicleServicePolicy (<project>/.nx/bthwani-client-test/243867a4e9b2e87c8388c1da1bdd202e6f1c658ac957aa08a5c4d3a290acf5ba/packages/api-client/src/operations/vehicle-assignment.js:210:55)
+      at TestContext.<anonymous> (<project>/packages/api-client/src/vehicle-assignment.test.cjs:90:30)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    status: 400
+  }
+[ELIFECYCLE] Command failed with exit code 1.

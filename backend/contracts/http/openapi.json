@@ -72063,7 +72063,8 @@
         "enum": [
           "store",
           "ride",
-          "parcel"
+          "parcel",
+          "shopping"
         ]
       },
       "VehicleAssignmentDocumentRule": {

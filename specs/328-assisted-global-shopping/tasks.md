@@ -13,3 +13,4 @@ Owners: [#91](https://github.com/riqobth/bthwani/issues/91), [#23](https://githu
 - [x] T009 Remove the unused Go lifecycle state machine. The database owns transitions, and Go validates request and quote values.
 - [x] T010 Bind physical hub intake to verified purchase evidence and an active hub grant. Add scoped readback, replay, Operator actions and Customer stage tracking.
 - [ ] T011 Integrate grouped local assignment with Fulfillment reservations, per-request custody and Captain delivery.
+- [x] T012 Extend the shared vehicle policy to shopping, serialize document changes against eligibility, and require explicit policy review in Operator Web.

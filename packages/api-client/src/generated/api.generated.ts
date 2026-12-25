@@ -10787,7 +10787,7 @@ export interface components {
             reconciledAt: string;
         };
         /** @enum {string} */
-        VehicleServicePolicyService: "store" | "ride" | "parcel";
+        VehicleServicePolicyService: "store" | "ride" | "parcel" | "shopping";
         VehicleAssignmentDocumentRule: {
             type: components["schemas"]["AssignmentDocumentType"];
             /** @enum {string} */

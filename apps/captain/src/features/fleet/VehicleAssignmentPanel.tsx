@@ -36,9 +36,10 @@ const serviceLabels: Record<VehicleServicePolicyService, string> = {
   store: 'توصيل المتاجر',
   ride: 'الرحلات',
   parcel: 'الطرود',
+  shopping: 'التسوق العالمي',
 };
 const docTypes: AssignmentDocumentType[] = ['driver_license', 'vehicle_registration', 'insurance'];
-const services: VehicleServicePolicyService[] = ['store', 'ride', 'parcel'];
+const services: VehicleServicePolicyService[] = ['store', 'ride', 'parcel', 'shopping'];
 
 function newRequestId(): string {
   return crypto.randomUUID().toLowerCase();
@@ -69,14 +70,15 @@ export function VehicleAssignmentPanel({ client, session }: Props) {
       const ctx = await client.captainVehicleAssignmentContext(session);
       setContext(ctx);
       const selectedVehicleId = ctx.selection.vehicleId ?? undefined;
-      const [docPage, storeP, rideP, parcelP] = await Promise.all([
+      const [docPage, storeP, rideP, parcelP, shoppingP] = await Promise.all([
         client.captainAssignmentDocuments(session, selectedVehicleId ? { vehicleId: selectedVehicleId } : {}),
         client.captainVehicleServicePolicy(session, 'store'),
         client.captainVehicleServicePolicy(session, 'ride'),
         client.captainVehicleServicePolicy(session, 'parcel'),
+        client.captainVehicleServicePolicy(session, 'shopping'),
       ]);
       setDocs(docPage.items);
-      setPolicies({ store: storeP, ride: rideP, parcel: parcelP });
+      setPolicies({ store: storeP, ride: rideP, parcel: parcelP, shopping: shoppingP });
       if (ctx.selection.vehicleId !== null) {
         const holdPage = await client.captainRegisteredVehicleHolds(session, ctx.selection.vehicleId);
         setHolds(holdPage.items);

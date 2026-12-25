@@ -343,3 +343,8 @@ ts	id	event	commit	hash	note	result
 2026-12-25T10:37:09Z	shopping-quote-readback	sync	f2ffd763	b246cd3a21a8e889	Read hub projection and strict receipt input validation alongside existing quote readback.	holds
 2026-12-25T10:37:27Z	shopping-hub-receipt-input	run	f2ffd763	ceccca84aa58a7b7	exit 0, 0.5 s	holds
 2026-12-25T10:37:27Z	shopping-hub-receipt-input	sync	f2ffd763	ceccca84aa58a7b7	Read strict JSON, revision and condition validation; the seeded empty condition failed the Go test.	holds
+2026-12-25T11:06:13Z	shopping-vehicle-policy-client	add	6aafdbda	f7de66d2733ce101	Shopping vehicle policy is an independent service and readback must match the requested service	unchecked
+2026-12-25T11:06:13Z	shopping-vehicle-policy-client	run	6aafdbda	f7de66d2733ce101	exit 0, 0.3 s	holds
+2026-12-25T11:06:18Z	shopping-vehicle-policy-client	mutate	6aafdbda	f7de66d2733ce101	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-vehicle-policy-client.txt	killed 1 of 1
+2026-12-25T11:10:34Z	shopping-vehicle-policy-client	run	6aafdbda	0da27a1c42578438	exit 0, 0.5 s	holds
+2026-12-25T11:10:51Z	shopping-vehicle-policy-client	sync	6aafdbda	0da27a1c42578438	Reviewed complete policy readback validation and malformed response tests. The seeded missing shopping service still fails the focused test.	holds
