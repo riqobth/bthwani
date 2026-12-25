@@ -4,7 +4,7 @@ import { AssignedVehicleLabel, Badge, Button, Card, ItemTitle, Field, Body, Row,
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
-import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
+import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {customerOrderGuidance} from './order-guidance';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
@@ -32,8 +32,7 @@ export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showP
   {order.paymentSplit?<>
    <Body>حصة المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
    <Body>حصة النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
-   <Body>{{unpaid:'بانتظار حجز حصة المحفظة',wallet_held:'حصة المحفظة محجوزة والنقد مستحق عند التسليم',
-    cash_collected:'سُجل تحصيل النقد',settled:'تمت تسوية الحصتين',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
+   <Body>{splitPaymentLabel[order.paymentSplit.state]}</Body>
   </>:order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
 }

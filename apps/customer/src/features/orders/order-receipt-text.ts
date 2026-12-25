@@ -11,6 +11,9 @@ export const orderPaymentLabel:Record<NonNullable<Order['paymentStatus']>,string
   cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية',
 };
 
+export const splitPaymentLabel:Record<NonNullable<Order['paymentSplit']>['state'],string>={unpaid:'بانتظار حجز حصة المحفظة',wallet_held:'حصة المحفظة محجوزة والنقد مستحق عند التسليم',
+    cash_collected:'سُجل تحصيل النقد',settled:'تمت تسوية الحصتين',released:'أُعيدت حصة المحفظة'};
+
 // This is a copy of the recorded order summary. It does not establish tax or payment status.
 export function orderReceiptText(order:Order):string {
   const money=(amount:number)=>formatMoney(amount,order.currency);
@@ -23,7 +26,7 @@ export function orderReceiptText(order:Order):string {
     ...(order.appliedCoupon?['الكوبون: '+order.appliedCoupon.code+' · الخصم '+money(order.appliedCoupon.discountMinor)]:[]),
     'إجمالي الطلب: '+money(order.totalMinor),
     ...(order.paymentSplit?['حصة المحفظة: '+money(order.paymentSplit.walletMinor),
-      'حصة النقد: '+money(order.paymentSplit.cashMinor),'حالة التقسيم: '+order.paymentSplit.state]:
+      'حصة النقد: '+money(order.paymentSplit.cashMinor),'حالة التقسيم: '+splitPaymentLabel[order.paymentSplit.state]]:
       order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),
   ].join('\n');
 }

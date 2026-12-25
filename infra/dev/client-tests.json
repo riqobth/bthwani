@@ -79,6 +79,7 @@
     "packages/ui-expo/src/features/foreground-alerts/alert-state.test.cjs",
     "packages/experience/src/product-date-time.test.cjs",
     "apps/customer/src/features/orders/order-guidance.test.cjs",
+    "apps/customer/src/features/orders/order-receipt-text.test.cjs",
     "packages/api-client/src/validation/customer-order-search.test.cjs",
     "apps/customer/src/features/orders/order-action.test.cjs",
     "apps/operator/src/features/fleet/fleet-scoped-access.test.cjs",

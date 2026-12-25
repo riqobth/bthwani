@@ -9,3 +9,4 @@
 - [x] T007a Verify PostgreSQL concurrency and the four Web journeys.
 - [x] T007b Full historical migration qualification passed (`python3 -B tools/locked-migrate/verify.py`: `668 checks passed`; native device acceptance is no longer required for issue closure under `docs/DEVELOPMENT.md`).
 - [x] T008 Record evidence and remaining work in #23 and #52.
+- [x] T009 Use the same Arabic split state in Customer details and exported summaries. Check all five labels and the downloaded Web receipt before the wallet hold.
