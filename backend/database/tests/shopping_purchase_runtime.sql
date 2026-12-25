@@ -7,6 +7,8 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('a0000000-0000-4000-8000-000000000013',992913);
 INSERT INTO operators.operators(id,person_id,state) VALUES (992911,992911,'active');
 INSERT INTO shopping.grants(person_id,capability) VALUES (992911,'sourcing_manage');
+INSERT INTO geography.cities(id,country_code,name,created_by) VALUES (992920,'YE','Synthetic 992920',992911);
+INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES (992920,992920,'Synthetic area 992920',992911);
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
@@ -18,7 +20,7 @@ DECLARE
  second_command uuid := 'c0000000-0000-4000-8000-000000000012';
  rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_once(customer,key,'https://example.com/item','blue',1);
+ SELECT id INTO rid FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
  PERFORM shopping.issue_quote_with_estimate(op,rid,1,1,'USD',5000,0,0,0,
    clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.accept_quote(customer,rid,2,1);
@@ -81,8 +83,8 @@ BEGIN
   RAISE EXCEPTION 'confirmed purchase readback failed';
  END IF;
  -- A verified failure permits a new quote and requires fresh customer consent.
- SELECT id INTO rid FROM shopping.create_request_once(customer,'b0000000-0000-4000-8000-000000000012',
-   'https://example.com/item2','',1);
+ SELECT id INTO rid FROM shopping.create_request_with_destination(customer,'b0000000-0000-4000-8000-000000000012',
+   'https://example.com/item2','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
  PERFORM shopping.issue_quote_with_estimate(op,rid,1,1,'USD',5000,0,0,0,
    clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.accept_quote(customer,rid,2,1);
@@ -105,8 +107,8 @@ RESET ROLE;
 DO $$
 DECLARE rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_once('a0000000-0000-4000-8000-000000000012',
-  'b0000000-0000-4000-8000-000000000013','https://example.com/legacy','',1);
+ SELECT id INTO rid FROM shopping.create_request_with_destination('a0000000-0000-4000-8000-000000000012',
+  'b0000000-0000-4000-8000-000000000013','https://example.com/legacy','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
  PERFORM shopping.issue_quote_with_estimate('a0000000-0000-4000-8000-000000000011',rid,1,1,'USD',5000,0,0,0,
   clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.issue_quote_with_estimate('a0000000-0000-4000-8000-000000000011',rid,2,2,'USD',6000,0,0,0,
@@ -120,7 +122,7 @@ SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.customer_request_by_key('a0000000-0000-4000-8000-000000000012',
+ SELECT id INTO rid FROM shopping.customer_request_with_destination_by_key('a0000000-0000-4000-8000-000000000012',
   'b0000000-0000-4000-8000-000000000013');
  BEGIN
   PERFORM shopping.begin_purchase('a0000000-0000-4000-8000-000000000011',rid,4,gen_random_uuid());

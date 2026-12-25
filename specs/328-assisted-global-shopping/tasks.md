@@ -4,8 +4,10 @@ Owners: [#91](https://github.com/riqobth/bthwani/issues/91), [#23](https://githu
 
 - [x] T001 Inspect owning issue #91 boundaries and separation from parcel transport.
 - [x] T002 Add forward migration for `shopping` schema (`00291_assisted_global_shopping.sql`) with separate grants and revision fencing; verified on isolated PostgreSQL `0→291`.
-- [ ] T003 Implement `backend/internal/modules/shopping/` state machine (domain core + guards + 2/2 Go tests done in `5a6f0c7f`; SQL adapter/composition pending).
-- [ ] T004 Wire OpenAPI contract, generated bindings and composition.
-- [ ] T005 Build Customer request/quote/tracking flow and Operator sourcing/receipt/grouped-assignment panel.
+- [ ] T003 Complete the PostgreSQL lifecycle through authorized local custody and settlement. Request creation, quote consent and purchase intent are integrated.
+- [ ] T004 Complete OpenAPI contracts and composition for the remaining receipt and assignment lifecycle.
+- [ ] T005 Complete Customer tracking, Operator receipt and assignment, and Captain custody. Customer creation and Operator sourcing are integrated.
 - [ ] T006 Qualify SQL, Go, Postman and Real Chrome journeys (synthetic only; no real purchases).
 - [ ] T007 Record reference evidence, limits and remaining scope in #91.
+- [x] T008 Capture a scoped immutable delivery destination, bind new quotes to it, and recover historical requests before purchase. Verify runtime permissions, concurrent edits and attachment, HTTP, Postman and Chrome.
+- [x] T009 Remove the unused Go lifecycle state machine. The database owns transitions, and Go validates request and quote values.

@@ -108,9 +108,11 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
    <Space orientation="vertical" style={{width:'100%'}}>
     <Typography.Text copyable>{row.productUrl}</Typography.Text>
     <Typography.Text>{`الكمية ${row.quantity} · ${row.optionsText}`}</Typography.Text>
+    {row.destination?<Typography.Text>{'منطقة التسليم · '+row.destination.cityName+' — '+row.destination.serviceAreaName}</Typography.Text>:
+     <Alert type="warning" title="يلزم أن يحدد العميل وجهة التسليم قبل إصدار العرض"/>}
     {row.quote?<Typography.Text>{'العرض الحالي · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+
      row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}</Typography.Text>:null}
-    {['draft','quoted','accepted'].includes(row.state)&&draft?.row.id!==row.id?
+    {row.destination&&['draft','quoted','accepted'].includes(row.state)&&draft?.row.id!==row.id?
      <Button disabled={busy||!!pending} onClick={()=>{setDraft(initial(row));setNotice('')}}>مراجعة وإصدار عرض</Button>:null}
     <ShoppingPurchaseActions key={row.id+":"+row.revision} {...{client,session,scope,row,capture,handle}}
      disabled={busy||!!draft||!!pending} refresh={()=>refresh(before)}/>

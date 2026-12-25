@@ -14,6 +14,12 @@ availability, issues an itemized quote (product cost, international shipping,
 duties/fees, local delivery fee, currency and expiry), and records customer
 acceptance before any purchase is attempted.
 
+The Customer selects a saved delivery address or enters a one-time address in an
+active service area. A map pin is optional, as in Store checkout. The request
+retains an immutable destination snapshot and, for a saved address, its source
+revision. Quote and consent bind to that snapshot. Editing the saved address
+never silently changes the request.
+
 Purchase execution, international receipt, local hub custody and grouped local
 delivery assignment are tracked as separate durable stages with per-order
 custody and settlement invariants. No real external purchases are authorized in
@@ -58,5 +64,25 @@ Assisted global shopping is **not** a parcel-transport request:
   command and premature local assignment before hub receipt.
 - Verify grouped local assignment preserves per-order custody, delivery code
   and financial settlement integrity.
+- Verify saved-address ownership and revision, valid paired coordinates when
+  present, and active area and city at capture.
+  Concurrent edits, deletion and area deactivation cannot capture inconsistent
+  data. Replays retain the original destination. Revalidate service availability
+  at quote, consent and purchase. A historical request without a destination
+  requires Customer attachment and a new quote before purchase.
+- Customer reads its own full snapshot. Sourcing sees only the city and service
+  area. Fulfillment may disclose the full snapshot only through its authorized
+  assignment and custody lifecycle. Requests already in purchase or later
+  without a snapshot require explicit recovery review.
 - Verify Operator UI (`useOperatorScopedAccess`) and Customer Web journeys
   against synthetic fixtures without any real external purchase.
+
+## Destination alternatives and risks
+
+A live address reference can change after consent or disappear after deletion.
+An immutable snapshot preserves the agreed terms and limits disclosure through
+scoped projections. Historical addresses cannot be inferred reliably, so no
+automatic backfill is performed. The Customer can attach a destination before
+purchase and accept a new quote. If the captured area becomes inactive, the
+request cannot advance. The Customer can cancel and create a new request while
+no purchase is in progress. Later cases require authorized recovery review.

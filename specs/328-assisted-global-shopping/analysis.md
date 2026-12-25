@@ -64,3 +64,27 @@ HTTP, Chrome and 17 saved Postman cases with 56 assertions passed using syntheti
 data in 28.30 seconds. Chrome covered lost intent and unknown-outcome responses,
 followed by reconciliation. Hub receipt, grouped custody, settlement and native
 acceptance remain pending.
+
+### Delivery destination and ownership
+
+Migration 299 captures a saved address revision or one-time address in the
+request transaction. It binds new quotes to the captured destination and
+checks current service eligibility at issue, consent and purchase. Replays
+retain the original snapshot after address edits or deletion. Historical
+requests can attach a destination before purchase and must receive a new quote.
+Customer reads the full snapshot. Sourcing reads city and area only.
+
+Fresh design reviews identified the need for a snapshot and a separate
+Fulfillment custody mapping. The existing Store delivery foreign key cannot
+represent shopping groups. The unused Go lifecycle implementation was removed
+because it duplicated SQL rules and allowed transitions without the durable
+purchase and destination fences.
+
+The isolated PostgreSQL fixture and concurrent sessions passed for scoped
+reads, address edits and deletion, competing attachments, stale consent and
+inactive areas. Authenticated HTTP, 17 Postman cases with 56 assertions, and
+Chrome passed 40 journey checks in 35.20 seconds. Chrome covered a lost
+creation response, saved and one-time addresses, and a lost attachment response.
+Customer and Operator Web builds and `check:live` passed. The 100x verification
+check detected a seeded invalid latitude in a disposable backend copy.
+Native devices, hub receipt, grouped custody and financial settlement remain open.

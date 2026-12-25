@@ -1,0 +1,8 @@
+FAIL shopping-destination-validation. A manually seeded copy allowed latitude 91.
+Command: go -C backend test ./internal/modules/shopping -run TestShoppingDestinationValidation -count=1
+Seed: increase the latitude upper bound to 91 in destination_http.go
+--- FAIL: TestShoppingDestinationValidation (0.00s)
+    http_test.go:204: {"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Name","latitude":91,"longitude":0}: got 200 {"id":7,"state":"draft","revision":4}
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/modules/shopping	0.013s
+FAIL

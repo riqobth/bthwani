@@ -7,7 +7,8 @@ const key='b0000000-0000-4000-8000-000000000001';
 const quote={revision:1,currency:'USD',productMinor:5000,internationalShipMinor:200,dutiesFeesMinor:0,
  localDeliveryMinor:100,expiresAt:'2090-01-01T00:00:00Z',estimatedDeliveryAt:'2090-01-05T00:00:00Z'};
 const row={id:7,productUrl:'https://example.com/item',optionsText:'blue',quantity:2,state:'quoted',
- quote,acceptedQuoteRevision:null,revision:2,createdAt:'2026-12-25T00:00:00Z',updatedAt:'2026-12-25T00:00:00Z'};
+ quote,acceptedQuoteRevision:null,revision:2,createdAt:'2026-12-25T00:00:00Z',updatedAt:'2026-12-25T00:00:00Z',
+ destination:{serviceAreaId:1,serviceAreaName:'Area',cityId:2,cityName:'City',address:'Street',recipientName:'Name'}};
 const failure=status=>e=>e instanceof ServiceError&&e.status===status;
 function client(){return productClient('http://127.0.0.1:1','http://127.0.0.1:1','native')}
 test('shopping quote readback validates amounts, ownership route and cursor',async()=>{
@@ -31,7 +32,8 @@ test('shopping writes reject mismatched receipts and preserve conflicts',async()
   global.fetch=async()=>Response.json({id:8,state:'accepted',revision:3});
   await assert.rejects(api.acceptShoppingQuote(session,7,{revision:2,quoteRevision:1}),failure(503));
   global.fetch=async()=>Response.json({}, {status:409});
-  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2}),failure(409));
+  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2,
+   destination:{kind:'saved',addressId:1,addressRevision:'1'}}),failure(409));
  }finally{global.fetch=original}
 });
 test('purchase intent and reconciliation require matching scoped evidence',async()=>{
@@ -48,5 +50,21 @@ test('purchase intent and reconciliation require matching scoped evidence',async
   await assert.rejects(api.recordShoppingPurchaseOutcome(session,7,{revision:4,commandId,outcome:'unknown',externalRef:'PO',diagnosticCode:'timeout'}),failure(400));
   global.fetch=async()=>Response.json({id:7,state:'purchase_unknown',revision:5});
   assert.equal((await api.recordShoppingPurchaseOutcome(session,7,{revision:4,commandId,outcome:'unknown',diagnosticCode:'timeout'})).revision,5);
+ }finally{global.fetch=original}
+});
+test('shopping destinations keep private details out of the operator projection',async()=>{
+ const api=client(),original=global.fetch;
+ try{
+  global.fetch=async()=>Response.json({items:[row]});
+  await assert.rejects(api.operatorShoppingRequests(session),failure(503));
+  const {address,recipientName,...area}=row.destination;
+  global.fetch=async()=>Response.json({items:[{...row,destination:area}]});
+  assert.equal((await api.operatorShoppingRequests(session))[0].destination.serviceAreaId,1);
+  await assert.rejects(api.customerShoppingRequests(session),failure(503));
+  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:1,
+   destination:{kind:'manual',serviceAreaId:1,address:'Street',recipientName:'Name',latitude:0}}),failure(400));
+  global.fetch=async()=>Response.json({id:7,state:'draft',revision:3});
+  assert.equal((await api.attachShoppingDestination(session,7,{revision:2,
+   destination:{kind:'saved',addressId:1,addressRevision:'1'}})).revision,3);
  }finally{global.fetch=original}
 });

@@ -325,3 +325,13 @@ ts	id	event	commit	hash	note	result
 2026-12-25T03:31:39Z	shopping-json-contract	sync	a9269b5c	c48bd5b870ebf921	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds
 2026-12-25T03:31:40Z	shopping-quote-readback	run	a9269b5c	0593cc9fc54aee88	exit 0, 1.2 s	holds
 2026-12-25T03:31:41Z	shopping-quote-readback	sync	a9269b5c	0593cc9fc54aee88	Reviewed purchase intent and scoped quote readback changes and reran the owning contract checks.	holds
+2026-12-25T10:12:56Z	shopping-destination-validation	add	627dce5a	bbce282af75bb82c	Shopping destinations require an owned saved address revision or a complete bounded manual address with paired coordinates.	unchecked
+2026-12-25T10:12:56Z	shopping-destination-validation	run	627dce5a	bbce282af75bb82c	exit 0, 0.6 s	holds
+2026-12-25T10:12:57Z	shopping-json-contract	run	627dce5a	c7d948e9e2155420	exit 0, 0.5 s	holds
+2026-12-25T10:12:58Z	shopping-json-contract	sync	627dce5a	c7d948e9e2155420	Reviewed destination projection changes and reran the customer JSON contract test.	holds
+2026-12-25T10:12:58Z	shopping-quote-readback	run	627dce5a	cfb9cb141eab1130	exit 0, 1.4 s	holds
+2026-12-25T10:12:59Z	shopping-quote-readback	sync	627dce5a	cfb9cb141eab1130	Reviewed role scoped destination parsing and reran quote readback checks.	holds
+2026-12-25T10:13:19Z	shopping-destination-validation	run	627dce5a	bbce282af75bb82c	exit 0, 0.5 s	holds
+2026-12-25T10:13:19Z	shopping-destination-validation	sync	627dce5a	bbce282af75bb82c	Verified strict saved and manual destination input, including paired coordinate bounds.	holds
+2026-12-25T10:15:04Z	shopping-json-contract	run	627dce5a	5326421e9d263abe	exit 0, 0.6 s	holds
+2026-12-25T10:15:05Z	shopping-json-contract	sync	627dce5a	5326421e9d263abe	Reviewed the normalized URL adapter and removed the unused duplicate lifecycle; customer JSON contract still passes.	holds

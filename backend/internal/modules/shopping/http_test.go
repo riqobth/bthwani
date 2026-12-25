@@ -19,8 +19,11 @@ type stubWriter struct {
 	err     error
 }
 
-func (s stubWriter) CreateRequest(context.Context, uuid.UUID, uuid.UUID, string, string, int64) (RequestResult, error) {
+func (s stubWriter) CreateRequest(context.Context, uuid.UUID, uuid.UUID, string, string, int64, DestinationInput) (RequestResult, error) {
 	return RequestResult{ID: s.id, State: StateDraft, Revision: 1}, s.err
+}
+func (s stubWriter) AttachDestination(context.Context, uuid.UUID, int64, int64, DestinationInput) (int64, error) {
+	return s.nextRev, s.err
 }
 func (s stubWriter) CancelRequest(context.Context, uuid.UUID, int64, int64) (int64, error) {
 	return s.nextRev, s.err
@@ -100,7 +103,7 @@ func TestHandleShoppingWrites(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
-		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","optionsText":"M","quantity":2}`)))
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","optionsText":"M","quantity":2,"destination":{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Customer"}}`)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d %s", rec.Code, rec.Body.String())
 	}
@@ -121,7 +124,7 @@ func TestHandleShoppingWrites(t *testing.T) {
 	conflict := NewHandler(stubReader{}, allow).WithWriter(stubWriter{err: ErrConflict})
 	rec = httptest.NewRecorder()
 	conflict.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
-		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","quantity":1}`)))
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","quantity":1,"destination":{"kind":"saved","addressId":1,"addressRevision":"1"}}`)))
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on creation conflict, got %d", rec.Code)
 	}
@@ -175,5 +178,30 @@ func TestShoppingQuoteHandlers(t *testing.T) {
 	h.HandleQuote(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"revision":2,"quoteRevision":1}`)), 7, false)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected stale acceptance conflict, got %d", rec.Code)
+	}
+}
+
+func TestShoppingDestinationValidation(t *testing.T) {
+	allow := func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return uuid.New(), true }
+	h := NewHandler(stubReader{}, allow).WithWriter(stubWriter{nextRev: 4})
+	for _, tc := range []struct {
+		destination string
+		status      int
+	}{
+		{`{"kind":"saved","addressId":1,"addressRevision":"2"}`, 200},
+		{`{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Name","latitude":0,"longitude":-180}`, 200},
+		{`{"kind":"saved","addressId":1,"addressRevision":"01"}`, 400},
+		{`{"kind":"saved","addressId":1,"addressRevision":"9223372036854775808"}`, 400},
+		{`{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Name","latitude":0}`, 400},
+		{`{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Name","latitude":91,"longitude":0}`, 400},
+		{`{"kind":"manual","serviceAreaId":1,"address":" Street","recipientName":"Name"}`, 400},
+		{`{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Name","extra":true}`, 400},
+		{`null`, 400},
+	} {
+		rec := httptest.NewRecorder()
+		h.HandleAttachDestination(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"revision":3,"destination":`+tc.destination+`}`)), 7)
+		if rec.Code != tc.status || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: got %d %s", tc.destination, rec.Code, rec.Body.String())
+		}
 	}
 }

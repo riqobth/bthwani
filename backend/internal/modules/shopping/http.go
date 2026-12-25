@@ -49,7 +49,8 @@ func (h *Handler) HandleCustomerRequestByKey(w http.ResponseWriter, r *http.Requ
 
 // Writer abstracts authorized Customer shopping writes for HTTP handlers.
 type Writer interface {
-	CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64) (RequestResult, error)
+	CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput) (RequestResult, error)
+	AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error)
 	CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error)
 	IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error)
 	AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error)
@@ -200,28 +201,14 @@ func (h *Handler) HandleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	var req struct {
-		RequestID   uuid.UUID `json:"requestId"`
-		ProductURL  string    `json:"productUrl"`
-		OptionsText string    `json:"optionsText"`
-		Quantity    int64     `json:"quantity"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
-		return
-	}
-	if _, err := validateCreation(req.ProductURL, req.OptionsText, req.Quantity); err != nil || req.RequestID == uuid.Nil {
+	req, valid := decodeCreateRequest(r)
+	if !valid {
 		http.Error(w, "invalid shopping request", http.StatusBadRequest)
 		return
 	}
-	result, err := h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity)
+	result, err := h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.Is(err, ErrConflict) || (errors.As(err, &pgErr) && pgErr.Code == "PT409") {
-			http.Error(w, "conflict", http.StatusConflict)
-			return
-		}
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		writeFailure(w, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

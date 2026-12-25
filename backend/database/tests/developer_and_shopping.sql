@@ -13,6 +13,8 @@ BEGIN
     INSERT INTO identity.people(id) VALUES (9101), (9102), (9103), (9104);
     INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
         (op_sub, 9101), (plain_sub, 9102), (cust_sub, 9103), (other_sub, 9104);
+    INSERT INTO geography.cities(id,country_code,name,created_by) VALUES (9110,'YE','Synthetic 9110',9101);
+    INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES (9110,9110,'Synthetic area 9110',9101);
     INSERT INTO operators.operators(id, person_id, state) VALUES
         (9101, 9101, 'active'), (9102, 9102, 'active');
 
@@ -58,12 +60,12 @@ BEGIN
     VALUES (9103, 'https://store.example/item/1', 2)
     RETURNING id INTO req_id;
 
-    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_quotes(cust_sub, NULL);
+    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_destination(cust_sub, NULL);
     IF cnt <> 1 THEN
         RAISE EXCEPTION 'expected owning customer to see 1 shopping request, got %', cnt;
     END IF;
 
-    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_quotes(other_sub, NULL);
+    SELECT count(*) INTO cnt FROM shopping.list_customer_requests_with_destination(other_sub, NULL);
     IF cnt <> 0 THEN
         RAISE EXCEPTION 'expected foreign customer to see 0 shopping requests, got %', cnt;
     END IF;
@@ -111,8 +113,8 @@ BEGIN
     END IF;
 
     -- Shopping create/cancel with ownership & revision fencing.
-    SELECT id INTO req_id FROM shopping.create_request_once(cust_sub, 'b0000000-0000-4000-8000-000000000090',
-        'https://store.example/item/2', 'color:blue', 1);
+    SELECT id INTO req_id FROM shopping.create_request_with_destination(cust_sub, 'b0000000-0000-4000-8000-000000000090',
+        'https://store.example/item/2', 'color:blue', 1,jsonb_build_object('kind','manual','serviceAreaId',9110,'address','Synthetic street','recipientName','Synthetic customer'));
     denied := false;
     BEGIN
         PERFORM shopping.cancel_request(other_sub, req_id, 1);
@@ -130,8 +132,8 @@ BEGIN
         (9101, 'hub_receive', 9101),
         (9101, 'group_assign', 9101);
 
-    SELECT id INTO req_id FROM shopping.create_request_once(cust_sub, 'b0000000-0000-4000-8000-000000000091',
-        'https://store.example/item/3', 'size:L', 1);
+    SELECT id INTO req_id FROM shopping.create_request_with_destination(cust_sub, 'b0000000-0000-4000-8000-000000000091',
+        'https://store.example/item/3', 'size:L', 1,jsonb_build_object('kind','manual','serviceAreaId',9110,'address','Synthetic street','recipientName','Synthetic customer'));
     PERFORM shopping.issue_quote_with_estimate(op_sub, req_id, 1, 1, 'USD', 5000, 1200, 400, 300,
         now() + interval '1 day', now() + interval '7 days');
     PERFORM shopping.accept_quote(cust_sub, req_id, 2, 1);

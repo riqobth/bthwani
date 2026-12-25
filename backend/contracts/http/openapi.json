@@ -54194,6 +54194,58 @@
           }
         }
       }
+    },
+    "/shopping/requests/{id}/destination": {
+      "post": {
+        "operationId": "AttachCustomerShoppingDestination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachShoppingDestinationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current shopping request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingRequestMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Destination or request conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -73934,7 +73986,8 @@
           "createdAt",
           "updatedAt",
           "quote",
-          "acceptedQuoteRevision"
+          "acceptedQuoteRevision",
+          "destination"
         ],
         "additionalProperties": false,
         "properties": {
@@ -73983,6 +74036,14 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "destination": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShoppingDestination"
+              }
+            ],
+            "nullable": true
           }
         }
       },
@@ -74006,7 +74067,8 @@
         "required": [
           "requestId",
           "productUrl",
-          "quantity"
+          "quantity",
+          "destination"
         ],
         "additionalProperties": false,
         "properties": {
@@ -74028,6 +74090,9 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ShoppingDestinationInput"
           }
         }
       },
@@ -74146,6 +74211,170 @@
           "diagnosticCode": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "ShoppingSavedDestinationInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "addressId",
+          "addressRevision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "saved"
+            ],
+            "x-enum-varnames": [
+              "ShoppingDestinationSavedKind"
+            ]
+          },
+          "addressId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "addressRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
+        }
+      },
+      "ShoppingManualDestinationInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "serviceAreaId",
+          "address",
+          "recipientName"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "manual"
+            ],
+            "x-enum-varnames": [
+              "ShoppingDestinationManualKind"
+            ]
+          },
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "ShoppingDestinationInput": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ShoppingSavedDestinationInput"
+          },
+          {
+            "$ref": "#/components/schemas/ShoppingManualDestinationInput"
+          }
+        ]
+      },
+      "ShoppingDestination": {
+        "type": "object",
+        "required": [
+          "serviceAreaId",
+          "serviceAreaName",
+          "cityId",
+          "cityName"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "serviceAreaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "cityId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cityName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "AttachShoppingDestinationInput": {
+        "type": "object",
+        "required": [
+          "revision",
+          "destination"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ShoppingDestinationInput"
           }
         }
       }

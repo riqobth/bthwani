@@ -6,10 +6,12 @@ def verify(sql, writer, finish, wait, sleeping, check):
     other="'19999303-0000-4000-8000-000000000002'"
     sql(f"""BEGIN;
       INSERT INTO identity.people(id) VALUES(19999301),(19999302);
+      INSERT INTO geography.cities(id,country_code,name,created_by) VALUES(19999310,'YE','Synthetic 19999310',19999301);
+      INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES(19999310,19999310,'Synthetic area 19999310',19999301);
       INSERT INTO identity.identity_links(provider_subject,person_id) VALUES({op},19999301),({customer},19999302);
       INSERT INTO operators.operators(id,person_id,state) VALUES(19999301,19999301,'active');
       INSERT INTO shopping.grants(person_id,capability) VALUES(19999301,'sourcing_manage');
-      SELECT id FROM shopping.create_request_once({customer},'19999304-0000-4000-8000-000000000001','https://example.com/concurrency','',1);
+      SELECT id FROM shopping.create_request_with_destination({customer},'19999304-0000-4000-8000-000000000001','https://example.com/concurrency','',1,jsonb_build_object('kind','manual','serviceAreaId',19999310,'address','Synthetic street','recipientName','Synthetic customer'));
       COMMIT;""")
     rid=sql("SELECT id FROM shopping.requests WHERE customer_person_id=19999302")
     sql(f"""SELECT shopping.issue_quote_with_estimate({op},{rid},1,1,'USD',5000,0,0,0,now()+interval '1 hour',now()+interval '1 day');

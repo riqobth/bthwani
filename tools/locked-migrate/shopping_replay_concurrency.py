@@ -6,12 +6,14 @@ def verify(sql, writer, finish, wait, sleeping, check):
     key = "'19999202-0000-4000-8000-000000000001'"
     sql(f"""BEGIN;
       INSERT INTO identity.people(id) VALUES (19999201);
+      INSERT INTO geography.cities(id,country_code,name,created_by) VALUES(19999210,'YE','Synthetic 19999210',19999201);
+      INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES(19999210,19999210,'Synthetic area 19999210',19999201);
       INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ({customer},19999201);
       COMMIT;""")
 
     def create(options):
-        return (f"SELECT id FROM shopping.create_request_once({customer},{key},"
-                f"'https://example.com/product','{options}',2);")
+        return (f"SELECT id FROM shopping.create_request_with_destination({customer},{key},"
+                f"'https://example.com/product','{options}',2,jsonb_build_object('kind','manual','serviceAreaId',19999210,'address','Synthetic street','recipientName','Synthetic customer'));")
 
     first = writer("BEGIN; SET LOCAL ROLE scope_runtime; " + create("blue") +
                    " SELECT pg_sleep(3); COMMIT;")

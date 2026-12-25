@@ -11,16 +11,41 @@ import (
 
 // CustomerRequestRecord is the privacy-bounded Customer projection of a shopping request.
 type CustomerRequestRecord struct {
-	ID               int64     `json:"id"`
-	ProductURL       string    `json:"productUrl"`
-	OptionsText      string    `json:"optionsText"`
-	Quantity         int64     `json:"quantity"`
-	State            State     `json:"state"`
-	AcceptedQuoteRev *int64    `json:"acceptedQuoteRevision"`
-	Revision         int64     `json:"revision"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
-	Quote            *Quote    `json:"quote"`
+	ID               int64        `json:"id"`
+	ProductURL       string       `json:"productUrl"`
+	OptionsText      string       `json:"optionsText"`
+	Quantity         int64        `json:"quantity"`
+	State            State        `json:"state"`
+	AcceptedQuoteRev *int64       `json:"acceptedQuoteRevision"`
+	Revision         int64        `json:"revision"`
+	CreatedAt        time.Time    `json:"createdAt"`
+	UpdatedAt        time.Time    `json:"updatedAt"`
+	Quote            *Quote       `json:"quote"`
+	Destination      *Destination `json:"destination"`
+}
+
+// Destination is a captured request destination. Sourcing reads contain only
+// the area and city fields. Customer reads include the private fields.
+type Destination struct {
+	ServiceAreaID   int64    `json:"serviceAreaId"`
+	ServiceAreaName string   `json:"serviceAreaName"`
+	CityID          int64    `json:"cityId"`
+	CityName        string   `json:"cityName"`
+	Address         string   `json:"address,omitempty"`
+	RecipientName   string   `json:"recipientName,omitempty"`
+	Latitude        *float64 `json:"latitude,omitempty"`
+	Longitude       *float64 `json:"longitude,omitempty"`
+}
+
+type DestinationInput struct {
+	Kind            string   `json:"kind"`
+	AddressID       int64    `json:"addressId,omitempty"`
+	AddressRevision string   `json:"addressRevision,omitempty"`
+	ServiceAreaID   int64    `json:"serviceAreaId,omitempty"`
+	Address         string   `json:"address,omitempty"`
+	RecipientName   string   `json:"recipientName,omitempty"`
+	Latitude        *float64 `json:"latitude,omitempty"`
+	Longitude       *float64 `json:"longitude,omitempty"`
 }
 
 // RequestResult is the durable state returned by creation and its replays.
@@ -70,14 +95,14 @@ func NewStore(db *pgxpool.Pool) *Store {
 func (s *Store) ListCustomerRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
 	return s.listRequests(ctx, `
 		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote FROM shopping.list_customer_requests_with_quotes($1, $2)
+		, quote,destination FROM shopping.list_customer_requests_with_destination($1, $2)
 	`, subject, beforeID)
 }
 
 func (s *Store) ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
 	return s.listRequests(ctx, `
 		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote FROM shopping.list_operator_requests($1, $2)
+		, quote,destination FROM shopping.list_operator_requests($1, $2)
 	`, subject, beforeID)
 }
 
@@ -101,27 +126,33 @@ func (s *Store) listRequests(ctx context.Context, query string, subject uuid.UUI
 
 func scanRequest(row pgx.Row) (CustomerRequestRecord, error) {
 	var r CustomerRequestRecord
-	err := row.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.AcceptedQuoteRev, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.Quote)
+	err := row.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.AcceptedQuoteRev, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.Quote, &r.Destination)
 	return r, err
 }
 
 func (s *Store) CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID) (CustomerRequestRecord, error) {
 	return scanRequest(s.db.QueryRow(ctx, `
-		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at, quote
-		FROM shopping.customer_request_by_key($1, $2)
+		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at, quote,destination
+		FROM shopping.customer_request_with_destination_by_key($1, $2)
 	`, subject, key))
 }
 
-func (s *Store) CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64) (RequestResult, error) {
-	req, err := validateCreation(productURL, optionsText, quantity)
+func (s *Store) CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput) (RequestResult, error) {
+	normalizedURL, err := validateCreation(productURL, optionsText, quantity)
 	if err != nil || key == uuid.Nil {
 		return RequestResult{}, ErrInvalidRequest
 	}
 	var result RequestResult
 	err = s.db.QueryRow(ctx, `
-		SELECT id, state, revision FROM shopping.create_request_once($1, $2, $3, $4, $5)
-	`, subject, key, req.ProductURL, optionsText, quantity).Scan(&result.ID, &result.State, &result.Revision)
+		SELECT id, state, revision FROM shopping.create_request_with_destination($1, $2, $3, $4, $5, $6)
+	`, subject, key, normalizedURL, optionsText, quantity, destination).Scan(&result.ID, &result.State, &result.Revision)
 	return result, err
+}
+
+func (s *Store) AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error) {
+	var next int64
+	err := s.db.QueryRow(ctx, `SELECT shopping.attach_destination($1,$2,$3,$4)`, subject, id, revision, destination).Scan(&next)
+	return next, err
 }
 
 func (s *Store) CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error) {

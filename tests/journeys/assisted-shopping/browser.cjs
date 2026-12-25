@@ -6,7 +6,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function verify(){
- const [origin,operator,customer]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,operator,customer,legacy]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  let stage='login';
  const pages=[];
@@ -36,6 +36,8 @@ async function verify(){
   await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/item/browser');
   await c.getByLabel('الخيارات',{exact:true}).fill('blue');
   await c.getByLabel('الكمية',{exact:true}).fill('2');
+  await button(c,'Synthetic home · Synthetic area · Changed street').waitFor();
+  await button(c,'Synthetic home · Synthetic area · Changed street').click();
   let created;
   const createPath=u=>u.pathname==='/shopping/requests';
   await c.route(createPath,async route=>{
@@ -104,7 +106,27 @@ async function verify(){
   await card.getByRole('checkbox',{name:'راجعت دليل النتيجة'}).check();
   await card.getByRole('button',{name:'تسجيل النتيجة',exact:true}).click();
   await card.getByText('تم الشراء',{exact:true}).waitFor();
-  console.log(JSON.stringify({id:created.id}));
+  stage='one-time destination';
+  await button(c,'طلب تسوق جديد').click();
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/manual-browser');
+  await button(c,'عنوان لمرة واحدة').click();
+  await button(c,'Synthetic city — Synthetic area').click();
+  await c.getByLabel('اسم المستلم',{exact:true}).fill('Browser recipient');
+  await c.getByLabel('عنوان التوصيل',{exact:true}).fill('Browser street');
+  const manualResponse=c.waitForResponse(r=>new URL(r.url()).pathname==='/shopping/requests'&&r.request().method()==='POST');
+  await button(c,'إرسال الطلب').click();
+  const manual=await (await manualResponse).json();
+  await c.getByText('طلب رقم '+manual.id+' · بانتظار المراجعة',{exact:true}).waitFor();
+  stage='legacy attachment after lost response';
+  const legacyCard=c.getByText('طلب رقم '+legacy+' · بانتظار المراجعة',{exact:true}).locator('..');
+  await legacyCard.getByRole('button',{name:'إضافة وجهة التسليم',exact:true}).click();
+  await legacyCard.getByRole('button',{name:'Synthetic home · Synthetic area · Changed street',exact:true}).waitFor();
+  await c.route(u=>u.pathname==='/shopping/requests/'+legacy+'/destination',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await legacyCard.getByRole('button',{name:'حفظ الوجهة وطلب عرض جديد',exact:true}).click();
+  await c.getByText('تم التحقق من حفظ وجهة التسليم. يلزم عرض جديد.',{exact:true}).waitFor();
+  console.log(JSON.stringify({id:created.id,manualId:manual.id}));
  }catch(error){
   const views=await Promise.all(pages.map(p=>p.locator('body').innerText().catch(()=>'')));
   throw new Error(stage+': '+error.message+'\n'+views.map(v=>v.slice(0,2200)).join('\n---\n'));

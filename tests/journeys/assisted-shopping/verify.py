@@ -17,11 +17,17 @@ def verify(h,operator,customer,other):
           "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES "
           f"('{op}',19832801),('{buyer}',19832802),('{foreign}',19832803);"
           "INSERT INTO operators.operators(id,person_id,state) VALUES(19832801,19832801,'active');"
-          "INSERT INTO shopping.grants(person_id,capability) VALUES(19832801,'sourcing_manage');")
+          "INSERT INTO shopping.grants(person_id,capability) VALUES(19832801,'sourcing_manage');"
+          "INSERT INTO geography.cities(id,country_code,name,created_by) VALUES(19832811,'YE','Synthetic city',19832801);"
+          "INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES(19832811,19832811,'Synthetic area',19832801);"
+          "INSERT INTO geography.customer_addresses(id,person_id,label,service_area_id,address,recipient_name,is_default) "
+          "VALUES(19832812,19832802,'Synthetic home',19832811,'Synthetic street','Synthetic recipient',true),"
+          "(19832813,19832803,'Foreign home',19832811,'Foreign street','Foreign recipient',true);")
     def call(path,actor=None,method="GET",body=None):
         return h.call(path,method,body,actor.headers if actor else {})
     payload={"requestId":str(uuid.uuid4()),"productUrl":"https://example.com/item/fixture",
-             "optionsText":"blue","quantity":2}
+             "optionsText":"blue","quantity":2,
+             "destination":{"kind":"saved","addressId":19832812,"addressRevision":"1"}}
     unauth=call("/shopping/requests",method="POST",body=payload)[0]
     h.check(f"Shopping creation requires authentication (HTTP {unauth})",unauth==401)
     status,created=call("/shopping/requests",customer,"POST",payload)
@@ -29,11 +35,21 @@ def verify(h,operator,customer,other):
     rid=created["id"]
     h.check("Identical creation replays",call("/shopping/requests",customer,"POST",payload)==(201,created))
     h.check("Changed creation conflicts",call("/shopping/requests",customer,"POST",{**payload,"quantity":3})[0]==409)
+    h.check("Foreign saved address cannot be used",call("/shopping/requests",customer,"POST",{
+        **payload,"requestId":str(uuid.uuid4()),"destination":{"kind":"saved","addressId":19832813,"addressRevision":"1"}})[0]==409)
     h.check("Foreign key lookup is private",call("/shopping/requests/by-key/"+payload["requestId"],other)[0]==404)
     h.check("Owner key lookup recovers",call("/shopping/requests/by-key/"+payload["requestId"],customer)[1]["id"]==rid)
     h.check("Unscoped customer cannot review operator queue",call("/operator/shopping/requests",customer)[0]==403)
     status,queue=call("/operator/shopping/requests",operator)
     h.check("Scoped operator sees request",status==200 and queue["items"][0]["id"]==rid)
+    h.check("Operator sees only destination area",set(queue["items"][0]["destination"])=={
+        "serviceAreaId","serviceAreaName","cityId","cityName"})
+    h.sql("UPDATE geography.customer_addresses SET address='Changed street',revision=revision+1 WHERE id=19832812;")
+    status,snapshot=call("/shopping/requests/by-key/"+payload["requestId"],customer)
+    h.check("Captured address remains unchanged after address-book edit",status==200 and snapshot["destination"]["address"]=="Synthetic street")
+    h.check("Creation replays after address-book edit",call("/shopping/requests",customer,"POST",payload)==(201,created))
+    h.check("Stale saved address cannot create a new request",call("/shopping/requests",customer,"POST",{
+        **payload,"requestId":str(uuid.uuid4())})[0]==409)
     quote={"revision":1,"currency":"USD","productMinor":5000,"internationalShipMinor":200,
            "dutiesFeesMinor":0,"localDeliveryMinor":100,"expiresAt":"2090-01-01T00:00:00Z","estimatedDeliveryAt":"2090-01-05T00:00:00Z"}
     status,issued=call(f"/operator/shopping/requests/{rid}/quote",operator,"POST",{"revision":1,"quote":quote})
@@ -72,7 +88,7 @@ def verify(h,operator,customer,other):
         sys.path.insert(0,str(ROOT/"tests/journeys/merchant-store-access/qualification"))
         from postman_evidence import run_collection
         key=str(uuid.uuid4())
-        body={**payload,"requestId":key}
+        body={**payload,"requestId":key,"destination":{"kind":"saved","addressId":19832812,"addressRevision":"2"}}
         status,seed=call("/shopping/requests",customer,"POST",body)
         h.check("Postman shopping seed created",status==201 and seed["state"]=="draft")
         quote_body={"revision":1,"quote":quote}
@@ -92,13 +108,20 @@ def verify(h,operator,customer,other):
             f"SELECT count(*) FROM shopping.requests WHERE creation_key='{key}' AND state='purchased'")=="1")
     if os.environ.get("BTHWANI_BROWSER")=="1":
         h.stage="assisted shopping browser"
+        h.sql("INSERT INTO shopping.requests(customer_person_id,creation_key,product_url,quantity) VALUES "
+              "(19832802,'b0000000-0000-4000-8000-000000000099','https://example.com/legacy-browser',1);")
+        legacy=int(h.sql("SELECT id FROM shopping.requests WHERE creation_key='b0000000-0000-4000-8000-000000000099'"))
         result=subprocess.run([os.environ.get("BTHWANI_NODE","node"),str(ROOT/"tests/journeys/assisted-shopping/browser.cjs")],
-          input=json.dumps([h.url,[operator.email,operator.password],[customer.email,customer.password]]),
+          input=json.dumps([h.url,[operator.email,operator.password],[customer.email,customer.password],legacy]),
           text=True,capture_output=True,timeout=240,env={**os.environ,"BTHWANI_WORKTREE":str(h.worktree)})
         if result.returncode:raise RuntimeError(redact_diagnostic(result.stderr[-5000:]))
         receipt=json.loads([x for x in result.stdout.splitlines() if x.startswith("{")][-1])
         h.check("Browser journey persisted and reconciled one purchase",h.sql(
             f"SELECT count(*) FROM shopping.requests WHERE id={int(receipt['id'])} AND state='purchased'")=="1")
+        h.check("Browser saved the one-time destination",h.sql(
+            f"SELECT address FROM shopping.delivery_destinations WHERE request_id={int(receipt['manualId'])}")=="Browser street")
+        h.check("Browser recovered the historical destination attachment",h.sql(
+            f"SELECT count(*) FROM shopping.delivery_destinations WHERE request_id={legacy} AND attached_from_revision=1")=="1")
     print(f"PASS assisted shopping qualification ({h.checks} checks)",flush=True)
 
 

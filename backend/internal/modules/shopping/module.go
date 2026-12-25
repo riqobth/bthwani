@@ -30,6 +30,10 @@ func (s *Shopping) AcceptCustomerShoppingQuote(w http.ResponseWriter, r *http.Re
 	s.handler.HandleQuote(w, r, id, false)
 }
 
+func (s *Shopping) AttachCustomerShoppingDestination(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandleAttachDestination(w, r, id)
+}
+
 func (s *Shopping) GetCustomerShoppingRequestByKey(w http.ResponseWriter, r *http.Request, key uuid.UUID) {
 	s.handler.HandleCustomerRequestByKey(w, r, key)
 }
