@@ -69,3 +69,46 @@ func (s *Store) CancelRequest(ctx context.Context, subject uuid.UUID, requestID,
 	`, subject, requestID, expectedRevision).Scan(&nextRev)
 	return nextRev, err
 }
+
+func (s *Store) IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error) {
+	if _, err := q.TotalMinor(); err != nil {
+		return 0, err
+	}
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.issue_quote($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`, subject, requestID, expectedRevision, q.Revision, q.Currency, q.ProductMinor, q.InternationalShipMinor, q.DutiesFeesMinor, q.LocalDeliveryMinor, q.ExpiresAt).Scan(&nextRev)
+	return nextRev, err
+}
+
+func (s *Store) AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.accept_quote($1, $2, $3, $4)
+	`, subject, requestID, expectedRevision, quoteRevision).Scan(&nextRev)
+	return nextRev, err
+}
+
+func (s *Store) RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, commandID uuid.UUID, outcome PurchaseOutcome, extRef, diag string) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.record_purchase_outcome($1, $2, $3, $4, $5, $6, $7)
+	`, subject, requestID, expectedRevision, commandID, string(outcome), extRef, diag).Scan(&nextRev)
+	return nextRev, err
+}
+
+func (s *Store) RecordHubReceipt(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, note string) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.record_hub_receipt($1, $2, $3, $4)
+	`, subject, requestID, expectedRevision, note).Scan(&nextRev)
+	return nextRev, err
+}
+
+func (s *Store) AssignLocalGroup(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, groupID string, captainID int64) (int64, error) {
+	var nextRev int64
+	err := s.db.QueryRow(ctx, `
+		SELECT shopping.assign_local_group($1, $2, $3, $4, $5)
+	`, subject, requestID, expectedRevision, groupID, captainID).Scan(&nextRev)
+	return nextRev, err
+}

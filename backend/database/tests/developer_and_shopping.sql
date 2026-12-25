@@ -117,5 +117,32 @@ BEGIN
         RAISE EXCEPTION 'expected foreign customer cancel rejected';
     END IF;
     PERFORM shopping.cancel_request(cust_sub, req_id, 1);
+
+    -- Migration 00293 full global shopping lifecycle:
+    -- draft -> quoted -> accepted -> purchase_unknown -> purchased -> received_hub -> grouped_assigned.
+    INSERT INTO shopping.grants(person_id, capability, granted_by) VALUES
+        (9101, 'sourcing_manage', 9101),
+        (9101, 'hub_receive', 9101),
+        (9101, 'group_assign', 9101);
+
+    req_id := shopping.create_request(cust_sub, 'https://store.example/item/3', 'size:L', 1);
+    PERFORM shopping.issue_quote(op_sub, req_id, 1, 1, 'USD', 5000, 1200, 400, 300, now() + interval '1 day');
+    PERFORM shopping.accept_quote(cust_sub, req_id, 2, 1);
+    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 3, gen_random_uuid(), 'unknown', NULL, 'timeout');
+
+    -- Cannot assign local group before hub receipt.
+    denied := false;
+    BEGIN
+        PERFORM shopping.assign_local_group(op_sub, req_id, 4, 'GRP-1', 9104);
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN
+        denied := true;
+    END;
+    IF NOT denied THEN
+        RAISE EXCEPTION 'expected assign_local_group rejected before hub receipt';
+    END IF;
+
+    PERFORM shopping.record_purchase_outcome(op_sub, req_id, 4, gen_random_uuid(), 'confirmed', 'SYNTH-PO-91', NULL);
+    PERFORM shopping.record_hub_receipt(op_sub, req_id, 5, 'sealed box');
+    PERFORM shopping.assign_local_group(op_sub, req_id, 6, 'GRP-1', 9104);
 END;
 $$;
