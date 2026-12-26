@@ -30,6 +30,8 @@ type Props = {
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
+ attentionRevision:number;
+ attentionActive:boolean;
  onDispatchCaptain:(orderId:number,intent:CaptainDispatchIntent)=>Promise<boolean>;
  onAcknowledgeReview:(id:number)=>void;
  onRecordReturn:(orderId:number,itemId:number,input:ReturnInspectionInput)=>void;
@@ -55,7 +57,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, attentionRevision, attentionActive, onDispatchCaptain, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
@@ -68,7 +70,7 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
   <Stack gap="md">
    <SectionTitle>طلبات المتجر</SectionTitle>
    <Row gap="sm" flexWrap="wrap">
-    {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setLookupText('');onFilter(id)}}}>{label}</Button>)}
+    {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
    </Row>
    <Stack gap="xs" testID="merchant-order-lookup">
     <Field aria-label="رقم الطلب" placeholder="رقم الطلب" keyboardType="numeric"
@@ -78,14 +80,14 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
      <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
       if(lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}
      }}>البحث برقم الطلب</Button>
-     {lookup!==null?<Button variant="ghost" disabled={busy} onPress={()=>{setLookupText('');onCloseLookup()}}>العودة إلى قائمة الطلبات</Button>:null}
+     {lookup!==null?<Button variant="ghost" disabled={busy} onPress={()=>{setConfirmation(undefined);setLookupText('');onCloseLookup()}}>العودة إلى قائمة الطلبات</Button>:null}
     </Row>
    </Stack>
    {lookup!==null?<Body role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
     filter==='follow_up'?<Body color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
-   {lookup===null?<StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
-    orders={orders} busy={busy} onLookup={onLookup}/>:null}
+   {lookup===null&&attentionActive?<StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
+    revision={attentionRevision} active={attentionActive} busy={busy} onLookup={onLookup}/>:null}
    {orders===null?(busy?<Stack gap="sm">
     <Body role="status" color="muted">جارٍ قراءة طلبات المتجر…</Body>
     <SkeletonCard lines={3}/>
@@ -229,8 +231,8 @@ export function OrdersPanel({ client,session,storeId,orders, filter, lookup, onL
     })
    )}
    {onNewer||onOlder?<Row gap="sm" flexWrap="wrap">
-    {onNewer?<Button disabled={busy} variant="ghost" onPress={onNewer}>الصفحة الأحدث</Button>:null}
-    {onOlder?<Button disabled={busy} onPress={onOlder}>عرض طلبات أقدم</Button>:null}
+    {onNewer?<Button disabled={busy} variant="ghost" onPress={()=>{setConfirmation(undefined);onNewer()}}>الصفحة الأحدث</Button>:null}
+    {onOlder?<Button disabled={busy} onPress={()=>{setConfirmation(undefined);onOlder()}}>عرض طلبات أقدم</Button>:null}
    </Row>:null}
   </Stack>
  );

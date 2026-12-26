@@ -1,12 +1,12 @@
 // Merchant attention uses the full authorized Store and opens the existing order.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
+const path=require('node:path');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
-const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 
 async function run(){
- const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,email,password,storeName,storeId,actionableId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
@@ -17,8 +17,31 @@ async function run(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   const attentionPath='/stores/'+storeId+'/orders/attention';
   const matches=url=>url.pathname===attentionPath;
+  const overview=page.getByTestId('merchant-order-attention');
+  const suggestion=overview.getByRole('button',{name:/طلب #\d+ ·/}).first();
+  await suggestion.waitFor();
+  if(process.env.BTHWANI_DASHBOARD_SCREENSHOTS){
+   for(const width of [430,1200]){
+    await page.setViewportSize({width,height:850});
+    await overview.screenshot({path:path.join(process.env.BTHWANI_DASHBOARD_SCREENSHOTS,'merchant-attention-'+width+'.png')});
+   }
+   await page.setViewportSize({width:430,height:850});
+  }
+  const suggestedText=await suggestion.innerText();
+  const suggestedId=Number(suggestedText.match(/#(\d+)/)[1]);
+  assert.equal(suggestedId,actionableId,'The oldest eligible order is the dashboard action');
+  const opened=page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+storeId+'/orders/'+suggestedId);
+  await suggestion.click();
+  assert.equal((await opened).status(),200);
+  await page.getByText('نتيجة البحث عن الطلب رقم '+suggestedId,{exact:true}).waitFor();
+  const card=page.getByText(new RegExp('طلب #'+suggestedId+' —')).locator('..');
+  const accepted=page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+storeId+'/orders/'+suggestedId+'/transition'&&r.request().method()==='POST');
+  await card.getByRole('button',{name:'قبول الطلب',exact:true}).click();
+  const acceptedResponse=await accepted;
+  assert.equal(acceptedResponse.status(),200);
+  assert.equal((await acceptedResponse.json()).status,'accepted');
   const first=page.waitForResponse(r=>matches(new URL(r.url()))&&r.status()===200);
-  await openMerchantSection(page,'الطلبات',storeName);
+  await page.getByRole('button',{name:'العودة إلى قائمة الطلبات',exact:true}).click();
   const response=await first;
   const attention=await response.json();
   assert.equal(attention.storeId,storeId);
@@ -28,6 +51,15 @@ async function run(){
   const panel=page.getByTestId('merchant-order-attention');
   const open=panel.getByRole('button',{name:new RegExp('طلب #'+item.orderId+' ·')});
   await open.waitFor();
+  let attentionReads=0;
+  page.on('request',request=>{if(matches(new URL(request.url())))attentionReads++});
+  for(const label of ['طلبات المتجر السابقة','طلبات قيد التنفيذ']){
+   const read=page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+storeId+'/orders/page'&&r.status()===200);
+   await page.getByRole('button',{name:label,exact:true}).click();
+   await read;
+  }
+  await open.waitFor();
+  assert.equal(attentionReads,0,'Changing the order filter must preserve the independent attention read');
   const pageRead=await page.request.get(origin+'/stores/'+storeId+'/orders/page?state=all');
   assert.equal(pageRead.status(),200);
   const currentPage=await pageRead.json();
@@ -53,6 +85,40 @@ async function run(){
    await recovered;
    await panel.getByRole('button',{name:new RegExp('طلب #'+item.orderId+' ·')}).waitFor();
   }
+  let release,started;
+  const held=new Promise(resolve=>{release=resolve});
+  const intercepted=new Promise(resolve=>{started=resolve});
+  let delayed=false;
+  const delay=async route=>{
+   if(delayed)return route.continue();
+   delayed=true;
+   const response=await route.fetch();
+   const data=await response.json();
+   data.items[0].orderId=8999;
+   started();
+   await held;
+   await route.fulfill({response,json:data});
+  };
+  await page.route(matches,delay);
+  try{
+   await refresh.click();
+   await intercepted;
+   const latest=page.waitForResponse(r=>matches(new URL(r.url()))&&r.status()===200);
+   await refresh.click();
+   await latest;
+   const late=page.waitForResponse(r=>matches(new URL(r.url()))&&r.status()===200);
+   release();
+   await late;
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await panel.getByRole('button',{name:/طلب #8999 ·/}).count(),0);
+  }finally{release();await page.unroute(matches,delay)}
+  await page.clock.install();
+  const manual=page.waitForResponse(r=>matches(new URL(r.url()))&&r.status()===200);
+  await refresh.click();
+  await manual;
+  const automatic=page.waitForResponse(r=>matches(new URL(r.url()))&&r.status()===200);
+  await page.clock.fastForward(30000);
+  await automatic;
   assert.equal(writes,0,'Reading and navigating must not write orders');
   console.log('Merchant Store order attention, exact lookup, denial and recovery passed');
  }finally{await browser.close()}

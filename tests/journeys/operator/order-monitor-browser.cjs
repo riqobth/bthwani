@@ -6,7 +6,7 @@ const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function verify(){
- const [url,[email,password]]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,[email,password],attentionOrderId,attentionStoreId]=JSON.parse(readFileSync(0,'utf8'));
  const origin=new URL(url);
  assert.equal(origin.protocol,'http:');
  assert.ok(['operator.localhost','127.0.0.1'].includes(origin.hostname)&&origin.port);
@@ -24,14 +24,16 @@ async function verify(){
     return r.continue();
    });
   }
-  const attentionRoute='**/operator/orders/monitor*';
+  const attentionRoute='**/operator/orders/expired-offer-attention';
+  const monitorDetail=url=>url.pathname==='/operator/orders/monitor'&&url.searchParams.get('orderId')===String(attentionOrderId);
+  await page.route(monitorDetail,r=>r.fulfill({json:{items:[{id:attentionOrderId,storeId:attentionStoreId,
+   storeName:'متجر التنبيه',status:'ready',currency:'YER',totalMinor:500,revision:'3',
+   createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliveryStage:'expired'}],more:false}}));
   let attentionReads=0;
   await page.route(attentionRoute,r=>{
-   const q=new URL(r.request().url()).searchParams;
-   if(q.get('stage')!=='expired')return r.continue();
    attentionReads++;
-   return r.fulfill({json:{items:[{id:98022,storeId:71,storeName:'متجر التنبيه',status:'ready',currency:'YER',
-    totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliveryStage:'expired'}],more:false}});
+   return r.fulfill({json:{asOf:'2026-12-25T12:00:00Z',
+    items:[{id:attentionOrderId,storeId:attentionStoreId,storeName:'متجر التنبيه',createdAt:'2026-12-20T10:00:00Z'}],more:false}});
   });
   await coverage.start(page,'operator',url);
   await page.goto(url);
@@ -39,15 +41,16 @@ async function verify(){
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
-  const refreshedAttention=page.waitForResponse(r=>new URL(r.url()).searchParams.get('stage')==='expired');
+  const refreshedAttention=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/expired-offer-attention');
   await page.getByRole('button',{name:'تحديث عروض التوصيل'}).click();
   await refreshedAttention;
   assert.ok(attentionReads>=2);
-  await page.getByRole('button',{name:'الطلب #98022 · متجر التنبيه',exact:true}).click();
-  await page.getByText('سجل التوصيل',{exact:true}).waitFor();
-  assert.match(page.url(),/orderId=98022/);
+  await page.getByRole('button',{name:new RegExp('^الطلب #'+attentionOrderId+' · متجر التنبيه')}).click();
+  await page.getByText('الطلب #'+attentionOrderId,{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).hash.includes('orderId='+attentionOrderId),true);
   await page.unroute(attentionRoute);
   await coverage.checkpoint(page);await page.goBack();
+  await page.unroute(monitorDetail);
   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
   await openOperatorSection(page,'متابعة الطلبات');
   await page.getByText('قائمة الطلبات',{exact:true}).waitFor();

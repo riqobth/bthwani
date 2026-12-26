@@ -6,6 +6,9 @@
 - [x] Prioritize Operator work and preserve explicit queue selection.
 - [x] Verify the four rendered journeys at 320 and 1200 pixels.
 - [x] Record the outcome and remaining acceptance in [#29](https://github.com/riqobth/bthwani/issues/29#issuecomment-8079872822).
+- [x] Verify the settlement queue remains usable while an unrelated metric is loading.
+- [x] Verify the compact Store review queue remains usable while settlement
+  data is delayed.
 
 The browser test uses the real Web applications with synthetic, read-only
 responses. It checks Customer search, barcode failure and retry, and filters.

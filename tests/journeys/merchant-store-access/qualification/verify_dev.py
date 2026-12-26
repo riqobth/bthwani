@@ -2340,7 +2340,7 @@ try:
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:],c[2:],original[1]['id'],switched_customer[2:]]),text=True,timeout=160,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
-       input=json.dumps([url,c[2:]]),text=True,timeout=90,check=True)
+       input=json.dumps([url,c[2:],original[0]['id'],f_store_id]),text=True,timeout=90,check=True)
      return
     if mode=='order-history-browser':
      stage='focused Customer order history'
@@ -2603,6 +2603,9 @@ try:
     stage='Merchant Store order attention'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('merchant-order-attention requires BTHWANI_BROWSER=1')
+    status,actionable=call(url,'/orders','POST',{'requestId':'a0000000-0000-4000-8000-000000000031',
+     'storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+    check('Customer creates an order for dashboard action',status==200 and actionable['status']=='pending')
     sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
       SELECT n,gen_random_uuid(),2,{f_store_id},'pending','YER',250,'pickup' FROM generate_series(9200,9224) n;
       INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
@@ -2618,7 +2621,7 @@ try:
       all(item['orderId']<page['items'][-1]['id'] for item in attention['items']) and
       get(attention_path,b[1])[0]==404 and call(url,attention_path)[0]==401)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-priority-browser.cjs'],
-      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=90,check=True)
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,actionable['id']]),text=True,timeout=90,check=True)
      check('Merchant attention opens an older owned order and recovers denied and unavailable reads',True)
      if os.environ.get('BTHWANI_POSTMAN'):
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-attention',

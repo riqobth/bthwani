@@ -239,6 +239,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,
   setAvailability:value=>{setAvailability(value);setAvailabilityVerified(true)},
+  invalidateAvailability:()=>{setAvailability(null);setAvailabilityVerified(false)},
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock,onOrderChanged:orderSummary.refresh
  });
  const {loadStock,stockHistory,stockLocations,stockCounts,stockReceiving,purchases,purchaseBatches,shipments,createSharedOffer,updateCatalogItem,refreshSharedCatalogue}=useMerchantCatalog({
@@ -429,23 +430,34 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }
   finally{setBusy(false)}
  }
- async function refreshIntake(){
+ async function refreshIntake(section:StoreSettingsSection){
   if(!client||!session||!selected||busy||logoutPending)return false;
   setBusy(true);setError('');
   try{
-   const [savedProfile,savedAvailability]=await Promise.all([
+   const [profileResult,availabilityResult]=await Promise.allSettled([
     client.profile(session,selected.id),client.storeAvailability(session,selected.id)
    ]);
-   if(edit?.id===selected.id&&edit.scope===client.context(session)&&savedProfile.stage==='draft'&&edit.profile.revision===savedProfile.revision){
-    setProfile(edit.profile);
-   }else{
-    if(edit?.id===selected.id&&edit.scope===client.context(session)){
-     rememberEdit(null);setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+   const denied=[profileResult,availabilityResult].some(result=>result.status==='rejected'&&
+    result.reason instanceof ServiceError&&[401,403,404].includes(result.reason.status));
+   if(denied){setProfile(null);setAvailability(null);setAvailabilityVerified(false);clearCatalogAccess();
+    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false}
+   if(profileResult.status==='fulfilled'){
+    const savedProfile=profileResult.value;
+    if(edit?.id===selected.id&&edit.scope===client.context(session)&&savedProfile.stage==='draft'&&edit.profile.revision===savedProfile.revision){
+     setProfile(edit.profile);
+    }else{
+     if(edit?.id===selected.id&&edit.scope===client.context(session)){
+      rememberEdit(null);setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+     }
+     setProfile(savedProfile);
     }
-    setProfile(savedProfile);
+   }else setProfile(null);
+   if(availabilityResult.status==='fulfilled'){
+    setAvailability(availabilityResult.value);setAvailabilityVerified(true);
+   }else{setAvailability(null);setAvailabilityVerified(false)}
+   if((section==='details'?profileResult:availabilityResult).status==='rejected'){
+    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false
    }
-   setAvailability(savedAvailability);
-   setAvailabilityVerified(true);
    return true;
   }catch(error){
    if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
@@ -646,10 +658,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         {section==='overview'&&client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
          client={client} session={session} storeId={selected.id} active onDenied={clearAgreementAccess}
          onOpen={()=>{setSection('finance');void loadAgreements()}}/>:null}
-        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} attentionRevision={orderSummary.revision} onRefreshSummary={orderSummary.refresh}
          onOpenCatalog={openCatalog} onCatalogDenied={clearCatalogAccess}
          onSettings={async next=>{
-          const refreshed=await refreshIntake();
+          const refreshed=await refreshIntake(next);
           if(refreshed&&(!rawSectionRef.current||rawSectionRef.current==='overview')){setSettingsSection(next);setSection('store');return true}
           return false;
          }}
@@ -680,13 +692,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
         <SectionContent active={section==='orders'}>
          <Stack gap="lg">
-          {orders&&client&&session?<OrdersPanel client={client} session={session} storeId={selected.id} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
+          {orders&&client&&session?<OrdersPanel client={client} session={session} storeId={selected.id} key={selected.id} orders={orders==='unavailable'?null:orders} attentionRevision={orderSummary.revision} attentionActive={section==='orders'&&!logoutPending}
            filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
            lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
            onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
            onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
            onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
-           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={refreshOrders} onDispatchCaptain={dispatchCaptain} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
+           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={()=>{orderSummary.refresh();void refreshOrders()}} onDispatchCaptain={dispatchCaptain} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>

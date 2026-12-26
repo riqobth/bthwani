@@ -531,6 +531,15 @@ async function verify() {
    await page.unroute(route,failure);
    await button('تحديث الطلبات والتوصيل').click();
    await row(active).waitFor();
+   const availabilityRoute=u=>u.pathname===`/stores/${storeId}/availability`;
+   await page.route(availabilityRoute,failure);
+   const availabilityFailure=page.waitForResponse(r=>availabilityRoute(new URL(r.url()))&&r.status()===503);
+   await button('تحديث الطلبات والتوصيل').click();
+   await availabilityFailure;
+   await row(active).waitFor();
+   await page.unroute(availabilityRoute,failure);
+   await button('تحديث الطلبات والتوصيل').click();
+   await row(active).waitFor();
    assert.equal(await row(newest).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    const activeCard=row(active).locator('..');

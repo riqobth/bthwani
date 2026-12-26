@@ -190,8 +190,18 @@ async function verify() {
     {orderId:902,storeId:2,currency:'USD',totalMinor:200,commissionBps:null},
     {orderId:9021,storeId:3,currency:'USD',totalMinor:300,commissionBps:null}
    ]}));
-   await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
-   await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 2',{exact:true}).waitFor();
+   let releaseCaptains,captainsStarted;
+   const heldCaptains=new Promise(resolve=>{releaseCaptains=resolve});
+   const startedCaptains=new Promise(resolve=>{captainsStarted=resolve});
+   const captainRoute=url=>url.pathname==='/operator/captains';
+   const holdCaptains=async route=>{captainsStarted();await heldCaptains;await route.continue()};
+   await page.route(captainRoute,holdCaptains);
+   try{
+    await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
+    await startedCaptains;
+    await page.getByRole('button',{name:'تسوية الطلبات',exact:true}).click();
+    await page.getByText('طلبات تحتاج مطابقة شروط العمولة: 2',{exact:true}).waitFor();
+   }finally{releaseCaptains();await page.unroute(captainRoute,holdCaptains)}
    const rows=page.getByRole('row').filter({has:page.getByRole('button',{name:'عرض الدفتر',exact:true})});
    assert.match(await rows.first().innerText(),/902/);
    await rows.first().getByRole('button',{name:'عرض الدفتر',exact:true}).click();
@@ -236,6 +246,22 @@ async function verify() {
   if(process.argv[2]==='--store-shortcut'){
    const page=await openOperatorApp(operatorCreds);
    const {storeIds:[selected,other],name,city}=nonOperatorCreds;
+   await page.setViewportSize({width:390,height:844});
+   await page.getByRole('button',{name:'مراجعة المتاجر',exact:true}).waitFor();
+   let releaseOrders,ordersStarted;
+   const heldOrders=new Promise(resolve=>{releaseOrders=resolve});
+   const startedOrders=new Promise(resolve=>{ordersStarted=resolve});
+   const ordersRoute=url=>url.pathname==='/operator/orders/unsettled';
+   const holdOrders=async route=>{ordersStarted();await heldOrders;await route.continue()};
+   await page.route(ordersRoute,holdOrders);
+   try{
+    await page.getByRole('button',{name:'تحديث الرئيسية'}).click();
+    await startedOrders;
+    await page.getByRole('button',{name:'مراجعة المتاجر',exact:true}).click();
+    await page.locator('.operator-work-row').filter({hasText:'#'+selected})
+     .getByRole('button',{name:'عرض المتجر',exact:true}).waitFor();
+   }finally{releaseOrders();await page.unroute(ordersRoute,holdOrders)}
+   await page.setViewportSize({width:1280,height:800});
    const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true});
    const list=page.getByLabel('البحث في قائمة مراجعة المتاجر',{exact:true});
    const localized=String(selected).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]);

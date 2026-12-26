@@ -5,6 +5,7 @@ import {controlMetrics} from '@bthwani/design-tokens';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
+import {StoreOrderAttentionPanel} from '../orders/StoreOrderAttentionPanel';
 import {Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
@@ -25,10 +26,12 @@ const intakeLabels:Record<IntakeAction,string>={
 const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
  details:'فتح بيانات المتجر',operations:'إعداد استقبال الطلبات',hours:'مراجعة ساعات العمل',delivery:'إعداد طرق الخدمة والمناطق',
 };
+type IntakeRead<T>={client:ReturnType<typeof productClient>;session:Session;storeId:number;revision:number;value:T|null;receivedAt?:string};
 
-export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
+export function MerchantOverview({wide,orders,summary,attentionRevision,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
  wide:boolean;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
  summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;
+ attentionRevision:number;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;
  onSettings:(section:StoreSettingsSection)=>Promise<boolean>;onOpenCatalog:(id:number|StockReviewFilter|null)=>Promise<boolean>;onCatalogDenied:()=>void;
 }){
@@ -36,26 +39,32 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
  const formatDate=useProductDateTime();
  const [intakeRevision,setIntakeRevision]=useState(0);
  const [stockRevision,setStockRevision]=useState(0);
- const [intakeRead,setIntakeRead]=useState<{client:typeof client;session:Session;storeId:number;revision:number;value:{profile:DraftProfile;availability:StoreAvailability;receivedAt:string}|null}>();
+ const [profileRead,setProfileRead]=useState<IntakeRead<DraftProfile>>();
+ const [availabilityRead,setAvailabilityRead]=useState<IntakeRead<StoreAvailability>>();
  useEffect(()=>{
   let live=true;
   let timer:ReturnType<typeof setTimeout>|undefined;
+  const scope={client,session,storeId,revision:intakeRevision};
   async function load(){
-   try{
-    const [profile,availability]=await Promise.all([client.profile(session,storeId),client.storeAvailability(session,storeId)]);
-    if(live)setIntakeRead({client,session,storeId,revision:intakeRevision,value:{profile,availability,receivedAt:new Date().toISOString()}});
-   }catch{
-    if(live)setIntakeRead({client,session,storeId,revision:intakeRevision,value:null});
-   }
+   await Promise.all([
+    client.profile(session,storeId).then(value=>{
+     if(live)setProfileRead({...scope,value,receivedAt:new Date().toISOString()});
+    },()=>{if(live)setProfileRead({...scope,value:null})}),
+    client.storeAvailability(session,storeId).then(value=>{
+     if(live)setAvailabilityRead({...scope,value,receivedAt:new Date().toISOString()});
+    },()=>{if(live)setAvailabilityRead({...scope,value:null})}),
+   ]);
    if(live)timer=setTimeout(()=>void load(),30000);
   }
   void load();
   return ()=>{live=false;if(timer)clearTimeout(timer)};
  },[client,session,storeId,intakeRevision]);
- const currentIntake=intakeRead?.client===client&&intakeRead.session===session&&intakeRead.storeId===storeId&&intakeRead.revision===intakeRevision?intakeRead.value:undefined;
- const profile=currentIntake?.profile??null;
- const availability=currentIntake?.availability??null;
- const intake=storeIntakeStatus(profile,availability);
+ function current<T>(read:IntakeRead<T>|undefined){
+  return read?.client===client&&read.session===session&&read.storeId===storeId&&read.revision===intakeRevision?read:undefined;
+ }
+ const currentProfile=current(profileRead),currentAvailability=current(availabilityRead);
+ const profile=currentProfile?.value,availability=currentAvailability?.value;
+ const intake=storeIntakeStatus(profile??null,availability??null);
  const rows=Array.isArray(orders)?orders:[];
  const pendingCount=summary?.pending??0;
  const activeCount=summary?summary.accepted+summary.ready:0;
@@ -116,19 +125,21 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
     <Button disabled={busy} onPress={onRefreshSummary}>إعادة قراءة الطلبات</Button>
    </Stack>:null}
   </Stack>
+  <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
+   revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>
-    <Pressable accessibilityRole="button" accessibilityLabel="تحديث حالة الاستقبال" disabled={busy||currentIntake===undefined}
+    <Pressable accessibilityRole="button" accessibilityLabel="تحديث حالة الاستقبال" disabled={busy||profile===undefined||availability===undefined}
      onPress={()=>{setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}}
      style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.minWidth,alignItems:'center',justifyContent:'center'}}>
      <Feather name="refresh-cw" size={20} color={t.accent}/>
     </Pressable>
    </Row>
-   {currentIntake===undefined?<Body role="status" color="muted">جارٍ قراءة إعدادات الاستقبال…</Body>:
-    intake===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:
-    intake.length===0?<Body role="status" color="success">تسمح إعدادات الاستقبال الحالية بطلبات جديدة.</Body>:
-    intake.map(action=><Stack key={action} gap="xs">
+   {profile===undefined||availability===undefined?<Body role="status" color="muted">جارٍ قراءة إعدادات الاستقبال…</Body>:null}
+   {profile===null||availability===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:null}
+   {intake.complete&&intake.actions.length===0?<Body role="status" color="success">تسمح إعدادات الاستقبال الحالية بطلبات جديدة.</Body>:null}
+   {intake.actions.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
      {action==='operations'&&availability?.pauseReason?<Body color="muted">{availability.pauseReason}</Body>:null}
      {action!=='review'?<Button compact variant="ghost" disabled={busy}
@@ -138,7 +149,7 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
     <Body role="status" color="warning">لا توجد عروض مفعّلة في الكتالوج حسب آخر قراءة.</Body>
     <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
    </Stack>:null}
-   <Body size="caption" color="muted">{currentIntake?`وقت استلام قراءة الإعدادات · ${formatDate(currentIntake.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
+   <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">

@@ -29,6 +29,30 @@ async function run(){
   if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
   const current=page.getByTestId('merchant-current-orders');
   await current.getByText('بانتظار القبول',{exact:true}).waitFor();
+  if(storeId){
+   const intake=page.getByTestId('merchant-intake-status');
+   const profileRoute=url=>url.pathname===`/stores/${storeId}/draft`;
+   const availabilityRoute=url=>url.pathname===`/stores/${storeId}/availability`;
+   const draft=async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),stage:'draft'}});
+   };
+   const unavailable=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await page.route(profileRoute,draft);
+   await page.route(availabilityRoute,unavailable);
+   const refresh=intake.getByRole('button',{name:'تحديث حالة الاستقبال',exact:true});
+   try{
+    await refresh.click();
+    await intake.getByText('تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.',{exact:true}).waitFor();
+    await intake.getByRole('button',{name:'فتح بيانات المتجر',exact:true}).waitFor();
+    assert.equal(await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).count(),0);
+    await intake.getByRole('button',{name:'فتح بيانات المتجر',exact:true}).click();
+    await page.getByLabel('اسم المتجر',{exact:true}).waitFor();
+    await openMerchantSection(page,'نظرة عامة',storeName);
+   }finally{await page.unroute(profileRoute,draft);await page.unroute(availabilityRoute,unavailable)}
+   await refresh.click();
+   await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
+  }
   const summaryRoute=u=>/^\/stores\/\d+\/orders\/summary$/.test(u.pathname);
   const fail=r=>r.fulfill({status:503,json:{error:'unavailable'}});
   await page.route(summaryRoute,fail);

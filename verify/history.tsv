@@ -438,3 +438,9 @@ ts	id	event	commit	hash	note	result
 2026-12-25T23:18:00Z	store-public-html	add	1e0a5737	bbc606920aff6068	Public Store HTML uses the current authorized search metadata and rejects invalid canonical paths and robots policies.	unchecked
 2026-12-25T23:18:00Z	store-public-html	run	1e0a5737	bbc606920aff6068	exit 0, 0.6 s	holds
 2026-12-25T23:18:15Z	store-public-html	mutate	1e0a5737	bbc606920aff6068	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/store-public-html.txt	killed 3 of 3
+2026-12-26T01:09:20Z	merchant-intake-status	add	1218931c	d5b206295e9a2d06	Merchant intake presents only confirmed actions and requires both profile and availability before reporting readiness.	unchecked
+2026-12-26T01:09:21Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 1.5 s	holds
+2026-12-26T01:09:48Z	merchant-intake-status	amend	1218931c	d5b206295e9a2d06	was {"property":"Merchant intake presents only confirmed actions and requires both profile and availability before reporting readiness.","covers":"apps/merchant/src/features/dashboard/store-intake-status.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused apps/merchant/src/features/dashboard/store-intake-status.test.cjs","level":"bounded"} evidence: The focused client compiler requires ignored dependency symlinks in disposable mutation copies. Run the same tests directly with the repository Node TypeScript loader.	unchecked
+2026-12-26T01:09:48Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds
+2026-12-26T01:09:52Z	merchant-intake-status	mutate	1218931c	d5b206295e9a2d06	killed 5, survived 3, invalid 0. 8 planted of 142 possible, seed 1. Report in verify/mutation/merchant-intake-status.txt	killed 5 of 8
+2026-12-26T01:11:20Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds

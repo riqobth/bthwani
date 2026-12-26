@@ -96,7 +96,7 @@ const assert=require('node:assert/strict');
   await merchant.getByText(title,{exact:true}).waitFor();
   const merchantCard=merchant.getByTestId('merchant-campaign-'+campaign.id);
   await merchantCard.getByRole('button',{name:'عرض رابط الحملة',exact:true}).click();
-  const sharedLink=merchantCard.getByText(new RegExp('/store/'+store.id+'\\?campaign='+campaign.id+'$'));
+  const sharedLink=merchantCard.getByText(new RegExp('/store/'+store.id+'[?]campaign='+campaign.id+'$'));
   await sharedLink.waitFor();
   const campaignLink=(await sharedLink.textContent()).trim();
   assert.equal(new URL(campaignLink).pathname,'/store/'+store.id);

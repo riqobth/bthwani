@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ServiceError,type Order,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
+import {AppState} from 'react-native';
+import {ServiceError,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 
@@ -17,24 +18,34 @@ type Props={
  client:Client;
  session:Session;
  storeId:number;
- orders:Order[]|null;
+ revision:number;
+ active:boolean;
  busy:boolean;
  onLookup:(id:number)=>void;
 };
 
-export function StoreOrderAttentionPanel({client,session,storeId,orders,busy,onLookup}:Props){
+export function StoreOrderAttentionPanel({client,session,storeId,revision,active,busy,onLookup}:Props){
  const [attempt,setAttempt]=useState(0);
- const request=useMemo(()=>({client,session,storeId,orders,busy,attempt}),[client,session,storeId,orders,busy,attempt]);
+ const request=useMemo(()=>({client,session,storeId,revision,attempt,active}),[client,session,storeId,revision,attempt,active]);
  const [read,setRead]=useState<{request:typeof request;value:StoreOrderAttention|'denied'|'failed'}>();
  useEffect(()=>{
-  if(request.busy)return;
-  let active=true;
-  void request.client.storeOrderAttention(request.session,request.storeId).then(value=>{
-   if(active)setRead({request,value});
-  }).catch(error=>{
-   if(active)setRead({request,value:error instanceof ServiceError&&[401,403,404].includes(error.status)?'denied':'failed'});
+  if(!request.active)return;
+  let current=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function load(){
+   try{
+    const value=await request.client.storeOrderAttention(request.session,request.storeId);
+    if(current)setRead({request,value});
+   }catch(error){
+    if(current)setRead({request,value:error instanceof ServiceError&&[401,403,404].includes(error.status)?'denied':'failed'});
+   }
+   if(current)timer=setTimeout(()=>void load(),30000);
+  }
+  void load();
+  const subscription=AppState.addEventListener('change',state=>{
+   if(state==='active')setAttempt(n=>n+1);
   });
-  return ()=>{active=false};
+  return ()=>{current=false;clearTimeout(timer);subscription.remove()};
  },[request]);
  const value=read?.request===request?read.value:undefined;
  return <Card gap="sm" padding="md" testID="merchant-order-attention">

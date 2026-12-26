@@ -17,3 +17,6 @@ facts. Keep writes in existing transitions. No upstream code is imported.
 3. Show the five reasons in Merchant orders, opening the existing order lookup.
    Retire the page-only priority control and preserve history pagination.
 4. Verify scoped SQL, HTTP, client and real browser failure and recovery paths.
+5. Keep attention independent of the current order page. Refresh on order
+   changes, explicit refresh, app resume and the active workspace interval.
+   Discard responses from previous scopes and refresh attempts.

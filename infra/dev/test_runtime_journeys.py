@@ -638,6 +638,10 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_merchant_order_attention_selects_its_browser(self):
         for path in ("apps/merchant/src/features/orders/StoreOrderAttentionPanel.tsx",
+                     "apps/merchant/src/features/orders/OrdersPanel.tsx",
+                     "apps/merchant/src/features/orders/useMerchantOrders.ts",
+                     "apps/merchant/src/features/dashboard/MerchantWorkspace.tsx",
+                     "apps/merchant/src/features/dashboard/useStoreOrderSummary.ts",
                      "backend/internal/modules/commerce/store_order_attention.go",
                      "backend/database/migrations/00309_merchant_order_attention.sql",
                      "backend/database/tests/store_order_attention.sql",
@@ -696,7 +700,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/internal/modules/commerce/order_commands.go"]),
                          ("after-delivery-review", "order-history-browser"))
         self.assertEqual(select(["apps/merchant/src/features/orders/useMerchantOrders.ts"]),
-                         ("after-delivery-review", "order-history-browser"))
+                         ("merchant-order-attention", "after-delivery-review", "order-history-browser"))
         self.assertIn("stock-transfer", select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]))
         self.assertEqual(select(["packages/api-client/src/operations/checkout.ts"]), select(None))
         self.assertEqual(select(["apps/customer/src/features/checkout/CartReview.tsx"]), select(None))

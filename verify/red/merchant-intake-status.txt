@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --test apps/merchant/src/features/dashboard/store-intake-status.test.cjs
+# defect: apps/merchant/src/features/dashboard/store-intake-status.ts:8 compare: < becomes <=
+# exit: 1
+# digest: 0750a2e768121da7
+FAIL  merchant-intake-status. a planted defect made the check fail at apps/merchant/src/features/dashboard/store-intake-status.ts:8: compare: < becomes <= (exit 1)
+file://<project>/apps/merchant/src/features/dashboard/store-intake-status.ts:8
+export function storeIntakeStatus(
+ profile:Pick<=DraftProfile,'stage'>|null,
+              ^
+ availability:Pick<StoreAvailability,'acceptingOrders'|'scheduleEnabled'|'openNow'|'pickupEnabled'|'deliveryEnabled'|'serviceAreas'>|null,
+
+SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (
+    at parseTypeScript (node:internal/modules/typescript:72:36)
+    at processTypeScriptCode (node:internal/modules/typescript:146:42)
+    at stripTypeScriptModuleTypes (node:internal/modules/typescript:215:22)
+    at Module._compile (node:internal/modules/cjs/loader:1895:15)
+    at Object..js (node:internal/modules/cjs/loader:2072:10)
+    at Module.load (node:internal/modules/cjs/loader:1663:32)
+    at Module._load (node:internal/modules/cjs/loader:1453:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1686:12)
+    at require (node:internal/modules/helpers:157:16) {
+  code: 'ERR_INVALID_TYPESCRIPT_SYNTAX'
+}
+
+Node.js v24.24.0
+✖ apps/merchant/src/features/dashboard/store-intake-status.test.cjs (82.791751ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92.431222
+
+✖ failing tests:
+
+test at apps/merchant/src/features/dashboard/store-intake-status.test.cjs:1:1
+✖ apps/merchant/src/features/dashboard/store-intake-status.test.cjs (82.791751ms)
+  'test failed'

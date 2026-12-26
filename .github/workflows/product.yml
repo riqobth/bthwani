@@ -175,6 +175,7 @@ jobs:
         if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
         env:
           BUILD_APPS: ${{ needs.scope.outputs.build_apps }}
+          EXPO_PUBLIC_CUSTOMER_ORIGIN: http://customer.localhost:13000
         run: |
           if [ -n "$BUILD_APPS" ]; then
             pnpm exec nx run-many -t build:web --projects "$BUILD_APPS" --parallel=2 --skip-nx-cache --outputStyle=static

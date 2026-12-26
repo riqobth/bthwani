@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
    await order.getByText('12.80000, 45.00000',{exact:true}).waitFor();
   };
   await openHistoryTracking();
-  const search=page.getByLabel('البحث في طلبات الصفحة',{exact:true});
+  const search=page.getByLabel('البحث في طلبات الحالة',{exact:true});
   await search.fill('لا يوجد صنف بهذا الاسم');
   await order.waitFor({state:'hidden'});
   const assertNoTrackingRead=async()=>{

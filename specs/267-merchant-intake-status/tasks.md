@@ -10,6 +10,7 @@
 - [x] Refresh authorized settings before opening a repair action.
 - [x] Show missing enabled offers and open the refreshed catalogue.
 - [x] Verify stale responses, failure, denied access, repair and scheduled refresh in Chrome.
+- [x] Verify independent profile and availability readback during failure and recovery.
 
 The focused Chrome/runtime journey passed 13 checks in 43.88 seconds.
 Merchant Web, live and fast checks passed. The journey also covers disabled
