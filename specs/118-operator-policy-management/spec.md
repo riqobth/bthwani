@@ -32,6 +32,10 @@ read succeeds. The editor retains the uncertainty message and offers reload.
 
 ## Owner readback freshness
 
+Publishing a changed Merchant personalization policy requires confirmation.
+The confirmation explains how saved personal preferences will be applied.
+Canceling leaves the saved draft and published policy unchanged.
+
 - Returning to Policies after a Finance commission change or Merchant appearance publication reads the respective owner again and preserves the selected Store when available.
 - Refresh, window focus and becoming visible revalidate active readbacks independently. A failed read clears its previous value and can be retried.
 - Responses from an earlier visit or refresh cannot replace a newer read or trigger session handling after leaving the workspace.

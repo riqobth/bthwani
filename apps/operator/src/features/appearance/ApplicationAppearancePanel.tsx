@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Alert,Button,Card,Select,Space,Switch,Typography} from 'antd';
+import {Alert,Button,Card,Popconfirm,Select,Space,Switch,Typography} from 'antd';
 import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
 import {ApplicationPreview} from './ApplicationPreview';
@@ -65,6 +65,9 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  }
  const valid=validApplicationAccent(draft.accent);
  const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
+ const policyChanged=app==='merchant'&&data!==undefined&&data.draft.personalAllowed!==data.published.personalAllowed;
+ const publishButton=<Button type="primary" disabled={busy||needsReload||dirty||!data||data.revision==='0'}
+  onClick={policyChanged?undefined:()=>void change('publish')}>نشر المسودة</Button>;
 
  const selectedFont:AppearanceFont=draft.font??'readex';
  return <Card title="إعدادات المظهر"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
@@ -87,7 +90,9 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
    {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    <Space wrap align="center">
     <Button disabled={busy||needsReload||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
-    <Button type="primary" disabled={busy||needsReload||dirty||data.revision==='0'} onClick={()=>void change('publish')}>نشر المسودة</Button>
+    {policyChanged?<Popconfirm title="تأكيد نشر سياسة تخصيص التاجر"
+     description={data.draft.personalAllowed?'سيتمكن التجار من استخدام تفضيلاتهم الشخصية المحفوظة.':'ستُستخدم ألوان المنصة لدى جميع التجار. تبقى تفضيلاتهم محفوظة.'}
+     okText="تأكيد النشر" cancelText="إلغاء" onConfirm={()=>void change('publish')}>{publishButton}</Popconfirm>:publishButton}
     {dirty?<Typography.Text type="secondary">احفظ المسودة أولًا قبل النشر.</Typography.Text>:null}
    </Space>
    {data.history.length?<Space wrap align="end">

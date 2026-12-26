@@ -121,6 +121,10 @@ async function publish(page, store, bps, name = 'Policy Store') {
     await page.getByRole('button', {name:'حفظ المسودة', exact:true}).click();
     await page.getByText('حُفظت المسودة.', {exact:true}).waitFor();
     await page.getByRole('button', {name:'نشر المسودة', exact:true}).click();
+    await page.getByText('تأكيد نشر سياسة تخصيص التاجر',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'إلغاء',exact:true}).click();
+    await page.getByRole('button',{name:'نشر المسودة',exact:true}).click();
+    await page.getByRole('button',{name:'تأكيد النشر',exact:true}).click();
     await page.getByText('نُشر المظهر.', {exact:true}).waitFor();
     await openOperatorSection(page, 'السياسات');
     await selectStore(page, store);
