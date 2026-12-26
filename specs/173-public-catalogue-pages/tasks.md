@@ -16,6 +16,10 @@
 
 ## Marketplace text search evidence
 
+- Use a decorative Store initial when no verified Store logo is available.
+  Category illustrations remain in the category picker. Real Store logo and
+  optional cover publishing remain to be implemented under #58.
+
 - Keep the current results visible while loading another page or recovering from
   a failed page read. Chrome verifies the accessible error, retry, previous page,
   superseded search responses and product navigation.

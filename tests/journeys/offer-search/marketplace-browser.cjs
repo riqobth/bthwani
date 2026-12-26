@@ -34,6 +34,9 @@ async function verify(){
    return route.fulfill({json:[offer,...Array.from({length:23},(_,i)=>({...offer,id:905+i,title:`تمر إضافي ${i+1}`}))]});
   });
   await page.goto(origin);
+  const storeCard=page.getByTestId('market-store-'+store.id);
+  await expect(storeCard.getByText(store.name,{exact:true})).toBeVisible();
+  assert.equal(await storeCard.locator('img').count(),0,'a category illustration must not stand in for a Store logo');
   await page.getByRole('button',{name:'البحث عن منتج',exact:true}).click();
   const field=page.getByLabel('البحث عن منتج في جميع المتاجر',{exact:true});
   const submit=page.getByRole('button',{name:'بحث في كل المتاجر',exact:true});

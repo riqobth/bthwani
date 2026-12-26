@@ -9,10 +9,10 @@ import {useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii,spacing} from '@bthwani/design-tokens';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Platform,Pressable,View,useWindowDimensions} from 'react-native';
+import {Platform,Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
@@ -38,6 +38,20 @@ function activityIcon(activity:string):Icon{
  if(/سوبر|بقالة|ماركت/.test(activity))return 'shopping-cart';
  if(/صيدلية/.test(activity))return 'plus-circle';
  return 'grid';
+}
+
+// A Store has no verified public logo in the current Store contract. Keep
+// activity illustrations in the category picker, where they identify sections.
+function StoreAvatar({name,wide}:{name:string;wide:boolean}){
+ const t=useDesignTheme(),typeStyle=useDesignTypography();
+ const word=name.trim().split(/\s+/).at(-1)??'';
+ const initial=Array.from(word.replace(/^ال(?=.)/u,''))[0]??'•';
+ return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+  {...(Platform.OS==='web'?{'aria-hidden':true}:{})}
+  style={{width:wide?'100%':86,height:wide?96:76,backgroundColor:t.tint,borderRadius:12,
+   alignItems:'center',justifyContent:'center'}}>
+  <Text style={[typeStyle('title'),{color:t.accent}]}>{initial}</Text>
+ </View>;
 }
 
 function CategoryChip({category,selected,onPress}:{category:string;selected:boolean;onPress:()=>void}){
@@ -104,7 +118,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    <View style={{flexDirection:'row',gap:spacing.sm}}>
     {([
      ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
-     ['parcels','package','توصيل الطرود','أرسل طردًا من نقطة إلى نقطة',{parcels:'1'}],
+     ['parcels','package','وصل لي','أرسل غرضًا من نقطة إلى نقطة',{parcels:'1'}],
      ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
     ] as const).map(([key,icon,label,desc,params])=>
       <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
@@ -195,12 +209,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      return <View key={store.id} testID={`market-store-${store.id}`}
       style={{width:wide?'24%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,gap:8,...elevation.card}}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
-      {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} contentFit="cover"
-       accessibilityLabel={`صورة توضيحية لنشاط ${store.activity}`}
-       style={{width:wide?'100%':110,height:wide?110:86,borderRadius:10}}/>:
-       <View style={{backgroundColor:t.tint,padding:12,alignSelf:'flex-start',borderRadius:12}}>
-        <Feather name={activityIcon(store.activity)} size={25} color={t.accent}/>
-       </View>}
+      <StoreAvatar name={store.name} wide={wide}/>
       <Stack flex={1} padding="sm" gap="xs">
        <View style={{alignSelf:'flex-start'}}>
         <Body color="accent" background="tint" radius="small" padding="xs">{store.activity}</Body>
