@@ -396,7 +396,10 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
          <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.address?`${store.city} · ${store.address}`:store.city}</Text>
          {store.activity?<Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.activity}</Text>:null}
          <Row gap="xs" alignItems="center" flexWrap="wrap">
-          {activeCampaign?<Badge tone="accent">{activeCampaign.code}</Badge>:null}
+          {activeCampaign?<View style={{flexDirection:'row',alignItems:'center',gap:3,backgroundColor:t.tint,borderRadius:999,paddingHorizontal:8,paddingVertical:2}}>
+           <Feather name="tag" size={11} color={t.accent}/>
+           <Text style={[typeStyle('caption'),{color:t.accent,fontWeight:'700',fontSize:11}]}>{activeCampaign.code}</Text>
+          </View>:null}
           {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
           {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
           {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
@@ -404,7 +407,8 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
         </View>
        </Pressable>
        <View style={{justifyContent:'space-between',alignItems:'flex-end',flexShrink:0}}>
-        <View style={{backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
+         <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
          <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700',fontSize:11}]}>
           {isOpen?'مفتوح':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
          </Text>
