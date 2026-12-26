@@ -73,6 +73,7 @@ verified Operator scope and revisioned readback.
 Application appearance drafts use the same explicit conflict recovery
 pattern. Publication and restoration remain disabled while local edits are
 unresolved. Synthetic Chrome component runs verified application recovery and
-global Store draft editing, ordering and publication confirmation. The full
+global Store draft editing, ordering and publication confirmation. A second
+synthetic Chrome run verified conflict recovery, two publications and restoration. The full
 authenticated publication and restoration journey remains a separate
 acceptance requirement.
