@@ -907,7 +907,32 @@ async function verify() {
    const storeHandover=buyer.getByTestId('store-handover-choice');
    await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
    await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
+   const offerCard=buyer.getByTestId('market-offer-'+review.items[0].itemId);
+   await offerCard.getByRole('button',{name:/^تفاصيل /}).click();
+   const details=buyer.getByTestId('store-offer-details');
+   await details.waitFor();
+   await buyer.getByRole('dialog',{name:'تفاصيل المنتج',exact:true}).waitFor();
+   await buyer.waitForFunction(()=>{
+    let element=document.querySelector('[data-testid="store-offer-details"]');
+    if(!element)return false;
+    while(element){
+     if(Number(getComputedStyle(element).opacity)<0.999)return false;
+     element=element.parentElement;
+    }
+    return true;
+   });
+   if(process.env.BTHWANI_STORE_DETAILS_SCREENSHOT)await buyer.screenshot({path:process.env.BTHWANI_STORE_DETAILS_SCREENSHOT});
+   await buyer.setViewportSize({width:1100,height:850});
+   await details.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).waitFor();
+   if(process.env.BTHWANI_STORE_DETAILS_SCREENSHOT)await buyer.screenshot({path:process.env.BTHWANI_STORE_DETAILS_SCREENSHOT.replace(/\.png$/,'-wide.png')});
+   await buyer.setViewportSize({width:390,height:844});
+   await details.getByRole('button',{name:'إضافة للسلة',exact:true}).click();
+   await details.getByText('الكمية',{exact:true}).waitFor();
+   await buyer.keyboard.press('Escape');
+   await details.waitFor({state:'hidden'});
+   await offerCard.getByLabel(/كمية /).waitFor();
+   assert.equal(await offerCard.getByLabel(/كمية /).inputValue(),'1');
+   console.log('PASS Customer adds an offer in the narrow details sheet and retains the cart after dismissal');
    const handoverGroup=buyer.getByTestId('checkout-handover-choice');
    await handoverGroup.waitFor();
    await handoverGroup.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();

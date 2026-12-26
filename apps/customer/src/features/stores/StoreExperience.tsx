@@ -13,10 +13,11 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
 import { type CustomerAddress,type HandoverMethod,type Offer,type PublishedStore,type Session,type productClient,type VariableOffer,type MeasuredQuantity } from '@bthwani/api-client';
-import { controlMetrics } from '@bthwani/design-tokens';
+import { controlMetrics,layout,radii,spacing } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useCallback,useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -105,6 +106,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const inspectedUri=inspectedOffer?images.find(image=>image.itemId===inspectedOffer.id)?.uri:undefined;
  const {width}=useWindowDimensions();
  const wide=width>=1100;
+ const detailSheet=width<layout.workspace.breakpoint;
  const [cartExpanded,setCartExpanded]=useState(true);
  const [invoiceOpen,setInvoiceOpen]=useState(false);
  const setDock=useCustomerCartDock();
@@ -380,43 +382,57 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
    </View>
   </Modal>:null}
   {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
-   <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+   <View accessibilityViewIsModal role="dialog" accessibilityLabel="تفاصيل المنتج"
+    style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInspectedId(null)}/>
-    <ScrollView style={{width:'100%',maxWidth:520,maxHeight:'90%'}} contentContainerStyle={{paddingVertical:8}}>
-     <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
-      {inspectedUri&&failedModalImage!==inspectedUri?<ExpoImage source={{uri:inspectedUri}} accessibilityLabel={inspectedOffer.title}
-       onError={()=>setFailedModalImage(inspectedUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:220,borderRadius:14}}/>:
-       <View style={{height:160,borderRadius:14,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
-        <Feather name="package" size={44} color={theme.accent}/>
-       </View>}
-      <Stack gap="xs">
-       <SectionTitle>{inspectedOffer.title}</SectionTitle>
-       <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
-       <Button variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
-        onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
-       <Body color="muted">{inspectedOffer.unit}</Body>
-       <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
-       {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
-       <Body color="muted">{inspectedOffer.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {inspectedOffer.stockQty}</Body>
+    <SafeAreaView edges={detailSheet?['bottom']:[]} testID="store-offer-details" style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
+     backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
+     <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>
+      <SectionTitle>تفاصيل المنتج</SectionTitle>
+      <Button compact variant="ghost" onPress={()=>setInspectedId(null)}>إغلاق التفاصيل</Button>
+     </Row>
+     <ScrollView contentContainerStyle={{padding:spacing.lg}}>
+      <Stack gap="md">
+       <Row alignItems="flex-start" gap="md">
+        <View style={{width:112,height:112,borderRadius:radii.medium,overflow:'hidden',backgroundColor:theme.tint,
+         alignItems:'center',justifyContent:'center'}}>
+         {inspectedUri&&failedModalImage!==inspectedUri?<ExpoImage source={{uri:inspectedUri}} accessibilityLabel={inspectedOffer.title}
+          onError={()=>setFailedModalImage(inspectedUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>:
+          <Feather name="package" size={36} color={theme.accent}/>}
+        </View>
+        <Stack flex={1} gap="xs">
+         <SectionTitle>{inspectedOffer.title}</SectionTitle>
+         <Body color="muted">{inspectedOffer.unit}</Body>
+         <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
+         {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}
+         <Body color="muted">{inspectedOffer.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {inspectedOffer.stockQty}</Body>
+        </Stack>
+       </Row>
+       {inspectedOffer.pickupStock?.length?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+        <Body emphasis="strong">التوفر في فروع الاستلام</Body>
+        {inspectedOffer.pickupStock.map(ps=>{
+         const branchName=store.pickupLocations?.find(l=>l.branchId===ps.branchId)?.name??ps.branchId;
+         return <Body key={ps.branchId} color="muted">{`${branchName}: ${ps.stockQty}`}</Body>;
+        })}
+       </Stack>:null}
+       <Row gap="sm" flexWrap="wrap">
+        <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
+        <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
+         onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
+       </Row>
+       {inspectedLine?<Stack gap="sm">
+        <Body emphasis="strong">الكمية</Body>
+        <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
+         <Button compact touchTarget variant="tonal" aria-label={`إضافة ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,1)}>+</Button>
+         <View style={{flex:1,alignItems:'center'}}><Body emphasis="strong">{String(inspectedQty??0)}</Body></View>
+         <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty===0||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,-1)}>−</Button>
+        </Row>
+        <Button variant="danger" disabled={busy||locked} onPress={()=>onRemove(inspectedOffer.id)}>إزالة من السلة</Button>
+       </Stack>:<Button variant="primary" disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'}
+        onPress={()=>onChange(inspectedOffer,1)}>إضافة للسلة</Button>}
       </Stack>
-      {inspectedOffer.pickupStock?.length?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
-       <Body emphasis="strong">التوفر في فروع الاستلام</Body>
-       {inspectedOffer.pickupStock.map(ps=>{
-        const branchName=store.pickupLocations?.find(l=>l.branchId===ps.branchId)?.name??ps.branchId;
-        return <Body key={ps.branchId} color="muted">{`${branchName}: ${ps.stockQty}`}</Body>;
-       })}
-      </Stack>:null}
-      <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
-       <Button compact touchTarget variant="tonal" aria-label={`إضافة ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,1)}>+</Button>
-       <View style={{flex:1,alignItems:'center'}}>
-        <Body emphasis="strong">{String(inspectedQty??0)}</Body>
-       </View>
-       <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty===0||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,-1)}>−</Button>
-      </Row>
-      {inspectedLine?<Button variant="danger" disabled={busy||locked} onPress={()=>onRemove(inspectedOffer.id)}>إزالة من السلة</Button>:null}
-      <Button variant="secondary" onPress={()=>setInspectedId(null)}>إغلاق التفاصيل</Button>
-     </Stack>
-    </ScrollView>
+     </ScrollView>
+    </SafeAreaView>
    </View>
   </Modal>:null}
  </Stack>;
