@@ -1,5 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
-import {AppState,ScrollView,View} from 'react-native';
+import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
@@ -61,16 +63,33 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
  </Stack>;
 }
 
+function CompactPromoPill({c,onOpen}:{c:FeaturedMarketingCampaign;onOpen?:(id:number)=>void}){
+ const theme=useDesignTheme(),typeStyle=useDesignTypography();
+ return <Pressable accessibilityRole="button" accessibilityLabel={`${c.title} · ${c.storeName}`}
+  onPress={()=>onOpen?onOpen(c.storeId):router.push({pathname:'/',params:{campaigns:'1'}})}
+  style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,width:296,
+   backgroundColor:pressed?theme.control:theme.tint,borderWidth:1,borderColor:theme.border,
+   borderRadius:14,paddingHorizontal:12,paddingVertical:10})}>
+  <View style={{width:36,height:36,borderRadius:10,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
+   <Feather name="tag" size={18} color={theme.accent}/>
+  </View>
+  <View style={{flex:1,minWidth:0}}>
+   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:theme.accent,fontWeight:'700'}]}>{c.title}</Text>
+   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:theme.muted}]}>{`${c.storeName} · ${c.code}`}</Text>
+  </View>
+  <View style={{backgroundColor:theme.accent,borderRadius:999,paddingHorizontal:10,paddingVertical:5}}>
+   <Text style={[typeStyle('caption'),{color:theme.surface,fontWeight:'700',fontSize:11}]}>عرض</Text>
+  </View>
+ </Pressable>;
+}
+
 export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number)=>void}){
  if(!rows.length)return null;
- if(marketplace)return <Stack gap="xs" testID="customer-promo-campaigns-strip">
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'stretch'}}>
-   {rows.map(c=><View key={c.id} style={{width:280}}>
-    <CampaignCard api={api} c={c} marketplace onOpen={onOpen}/>
-   </View>)}
+ if(marketplace)return <View testID="customer-promo-campaigns-strip">
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
+   {rows.map(c=><CompactPromoPill key={c.id} c={c} onOpen={onOpen}/>)}
   </ScrollView>
-  <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
- </Stack>;
+ </View>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={false} onOpen={onOpen}/>)}

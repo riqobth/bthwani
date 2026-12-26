@@ -217,10 +217,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&!searching&&!filtersOpen?<Stack gap="sm">
-   <Row alignItems="center" justifyContent="space-between" gap="sm">
-    <SectionTitle>التصنيفات والخدمات</SectionTitle>
-   </Row>
+  {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:4,alignItems:'flex-start'}}>

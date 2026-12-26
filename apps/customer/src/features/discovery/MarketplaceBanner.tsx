@@ -25,7 +25,7 @@ export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:Prev
    {hasImage?<Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة اللافتة: ${imageAlt||banner.title}`}
      onPress={()=>setOpenUri(imageUri)}>
      <Image source={{uri:imageUri}} accessibilityLabel={imageAlt||banner.title} onError={()=>setFailedUri(imageUri)}
-       contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.25}}/>
+       contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.35}}/>
    </Pressable>:null}
    <View style={{paddingHorizontal:12,paddingVertical:hasImage?8:14}}>
    <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
