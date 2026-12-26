@@ -22,9 +22,9 @@ export function StorefrontIdentity({name,subtitle,appearance,logoUri,logoAlt}:{
     borderRadius:radii.medium,backgroundColor:appearance.accent,alignItems:'center',justifyContent:'center'}}>
     <Feather name="shopping-bag" size={21} color={onColor(appearance.accent)}/>
    </View>:null}
-  <Stack flex={1} gap="none"><Text accessibilityRole="header" numberOfLines={2}
+  <Stack flex={1} gap="none"><Text accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail"
    style={[typography('section'),{color:foreground}]}>{name}</Text>
-   <Text numberOfLines={1} accessibilityLabel={subtitle} style={[typography('caption'),{color:foreground}]}>{subtitle}</Text></Stack>
+   <Text numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={subtitle} style={[typography('caption'),{color:foreground,opacity:0.88}]}>{subtitle}</Text></Stack>
  </Row>;
 }
 

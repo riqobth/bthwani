@@ -48,7 +48,7 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onM
      <Button onPress={()=>setExpandedCover(undefined)}>إغلاق الصورة</Button>
     </View>
    </Modal>:null}
-   {mediaFailed||(cover&&failedCover===cover)?<Stack background="surface" radius="card" padding="xs"><Button variant="ghost" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>إعادة تحميل صور المتجر</Button></Stack>:null}
+   {mediaFailed?<View style={{alignSelf:'flex-start'}}><Button compact variant="tonal" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>تحديث صور المتجر</Button></View>:null}
    <Stack gap="sm">
      {children?<Stack background="surface" radius="card" padding="sm" gap="xs">{children}</Stack>:null}
      {onRetry?<Stack background="surface" radius="card" padding="xs"><Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button></Stack>:null}

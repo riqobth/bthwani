@@ -17,16 +17,15 @@ export function StoreFulfillment({store,method,onMethodChange,disabled=false,com
  const selected=availableHandover(store,method??localMethod);
  const change=onMethodChange??setLocalMethod;
  return <Stack gap="sm" testID="store-handover-choice">
-  <Row gap="sm" flexWrap="wrap">
+  <Row gap="xs" flexWrap="nowrap">
    {canDeliver?<Button flex={compact?1:undefined} compact touchTarget selected={selected==='delivery'} disabled={disabled}
     variant={selected==='delivery'?'primary':'secondary'} onPress={()=>change('delivery')}>التوصيل</Button>:null}
    {options.pickup?<Button flex={compact?1:undefined} compact touchTarget selected={selected==='pickup'} disabled={disabled}
-    variant={selected==='pickup'?'primary':'secondary'} onPress={()=>change('pickup')}>الاستلام من المتجر</Button>:null}
+    aria-label="الاستلام من المتجر" variant={selected==='pickup'?'primary':'secondary'} onPress={()=>change('pickup')}>{compact?'استلام شخصي':'الاستلام من المتجر'}</Button>:null}
   </Row>
-  {canDeliver||options.pickup?<Row gap="sm" alignItems="center" flexWrap="wrap">
-   <Stack flex={compact?1:undefined} gap="xs">
-   <Body color="muted">{selected==='pickup'?'عنوان الاستلام':'عنوان المتجر'} · {store.address}</Body>
-   {selected==='delivery'&&canDeliver?<Body color="muted">يُحدد عنوان التوصيل في الفاتورة</Body>:null}
+  {canDeliver||options.pickup?<Row gap="sm" alignItems="center" justifyContent="space-between" flexWrap="nowrap">
+   <Stack flex={1} gap="none">
+    <Body size="caption" color="muted">{selected==='pickup'?'عنوان الاستلام':'عنوان المتجر'} · {store.address}</Body>
    </Stack>{mapAction}
   </Row>:<Row alignItems="center" gap="sm" flexWrap="wrap"><Body color="muted">{options.deliveryReason==='disabled'
    ?'التوصيل والاستلام غير متاحين حاليًا':'لا توجد منطقة توصيل نشطة أو استلام متاح حاليًا'}</Body>{mapAction}</Row>}
