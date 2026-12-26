@@ -194,7 +194,7 @@ export function parsePublished(value:unknown):PublishedStore{
  }
  const serviceAreas=hasAreas?parseActiveServiceAreas(value.serviceAreas):[];
  return {id:value.id,categoryId:value.categoryId as number|null,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
-  activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
+  activity:optionalTrimmedText(value.activity,80,false,503),city:trimmedText(value.city,80,503),
   acceptingOrders:value.acceptingOrders,pauseReason,
   pickupEnabled:value.pickupEnabled,deliveryEnabled:value.deliveryEnabled,
   storeDeliveryEnabled:hasStoreDel?value.storeDeliveryEnabled as boolean:true,
