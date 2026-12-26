@@ -1,4 +1,5 @@
 import {MarketplaceBarcode} from './MarketplaceBarcode';
+import {MarketplaceProductSearch} from './MarketplaceProductSearch';
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
@@ -61,6 +62,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
  const wide=width>=850;
  const [order,setOrder]=useState<StoreOrder>('original');
  const [barcodeOpen,setBarcodeOpen]=useState(false);
+ const [productSearchOpen,setProductSearchOpen]=useState(false);
  const scope=JSON.stringify([query,filters,order]);
  const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
  useEffect(()=>setSelection({scope,page:0}),[scope]);
@@ -76,21 +78,28 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
  return <Stack gap="lg">
   <Stack gap="sm">
    <SearchField accessibilityLabel="البحث في المتاجر" placeholder={width<480?'ابحث عن متجر':'اسم المتجر، رقمه، المدينة أو النشاط'} value={query}
-    onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>
+    onChangeText={value=>{if(value.trim()){setBarcodeOpen(false);setProductSearchOpen(false)}onQuery(value)}}/>
    <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>{setBarcodeOpen(false);onToggleFilters()}}>تصفية</Button>
+    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>{setBarcodeOpen(false);setProductSearchOpen(false);onToggleFilters()}}>تصفية</Button>
+    <Button compact variant={productSearchOpen?'tonal':'secondary'} expanded={productSearchOpen} onPress={()=>{
+     if(filtersOpen)onToggleFilters();
+     setBarcodeOpen(false);
+     if(!productSearchOpen&&query)onQuery('');
+     setProductSearchOpen(!productSearchOpen);
+    }}>البحث عن منتج</Button>
     <Button compact variant={barcodeOpen?'tonal':'secondary'} expanded={barcodeOpen} onPress={()=>{
      if(filtersOpen)onToggleFilters();
+     setProductSearchOpen(false);
      if(!barcodeOpen&&query)onQuery('');
      setBarcodeOpen(!barcodeOpen);
     }}>البحث بالباركود</Button>
    </Row>
   </Stack>
-  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
-  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
-  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen&&banners.length>0?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
-  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<Stack gap="sm" testID="customer-services-hub">
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
    <View style={{flexDirection:'row',gap:spacing.sm}}>
     {([
@@ -114,8 +123,9 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
      )}
    </View>
   </Stack>:null}
+  {productSearchOpen?<MarketplaceProductSearch api={api} stores={allStores} busy={busy} onOpen={onOpen}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
-  {!barcodeOpen?<>
+  {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">
    <SectionTitle>الأقسام</SectionTitle>
    <Row gap="sm" flexWrap="wrap">

@@ -5085,6 +5085,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/marketplace-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchMarketplaceOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/marketplace-items": {
         parameters: {
             query?: never;
@@ -38973,6 +38989,49 @@ export interface operations {
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SearchMarketplaceOffers: {
+        parameters: {
+            query: {
+                /** @description Arabic-aware product search query across published marketplace stores. */
+                q: string;
+                /** @description Zero-based pagination offset into ranked results. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published marketplace offers matching the query, ranked by relevance, up to 24 per page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCatalogItem"][];
+                };
+            };
+            /** @description Invalid search query or offset */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

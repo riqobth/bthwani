@@ -526,6 +526,17 @@ func (q *Queries) MarketplaceBasketReview(ctx context.Context, arg MarketplaceBa
 	return result, err
 }
 
+const marketplacePublicOffers = `-- name: MarketplacePublicOffers :one
+SELECT catalog.marketplace_public_offers()::jsonb AS catalogue
+`
+
+func (q *Queries) MarketplacePublicOffers(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplacePublicOffers)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const marketplaceVariableBarcodeOffers = `-- name: MarketplaceVariableBarcodeOffers :one
 SELECT catalog.marketplace_variable_barcode_offers($1::text,$2::bigint)::jsonb AS result
 `
