@@ -7,9 +7,10 @@ import type {Client} from '@bthwani/ui-expo/delivery-board';
 
 type FavoritePageRead={key:string;saved:Set<number>|null};
 
-export function useMarketplaceFavoritePage(client:Client,session:Session|undefined,scope:string|undefined,storeIds:string){
+export function useMarketplaceFavoritePage(client:Client,session:Session|undefined,scope:string|undefined,storeIds:string,onChanged:()=>void){
  const [read,setRead]=useState<FavoritePageRead>();
  const [revision,setRevision]=useState(0);
+ const [writeFailure,setWriteFailure]=useState<{scope:string|undefined;session:Session}>();
  const [pending,setPending]=useState<ReadonlySet<string>>(()=>new Set());
  const writes=useRef(new Set<string>());
  const key=scope&&session&&storeIds?`${scope}:${storeIds}:${revision}`:undefined;
@@ -24,7 +25,7 @@ export function useMarketplaceFavoritePage(client:Client,session:Session|undefin
   return ()=>{active=false};
  },[client,key,session,storeIds]);
 
- const retry=()=>setRevision(v=>v+1);
+ const retry=()=>{setWriteFailure(undefined);setRevision(v=>v+1)};
  async function toggle(id:number){
   if(!key||!session||!current?.saved)return;
   const writeKey=`${scope}:${id}`;
@@ -35,13 +36,15 @@ export function useMarketplaceFavoritePage(client:Client,session:Session|undefin
    await client.setFavoriteStore(session,id,!current.saved.has(id));
    retry();
   }catch{
+   setWriteFailure({scope,session});
    setRead(value=>value?.key===key?{key,saved:null}:value);
   }finally{
+   onChanged();
    writes.current.delete(writeKey);
    setPending(value=>new Set([...value].filter(item=>item!==writeKey)));
   }
  }
- return {saved:current?.saved,failed:current?.saved===null,retry,toggle,isPending:(id:number)=>pending.has(`${scope}:${id}`)};
+ return {saved:current?.saved,failed:current?.saved===null||!!(writeFailure&&writeFailure.scope===scope&&writeFailure.session===session),retry,toggle,isPending:(id:number)=>pending.has(`${scope}:${id}`)};
 }
 
 export function FavoriteButton({client,session,id}:{client:Client;session:Session;id:number}){

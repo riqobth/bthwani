@@ -529,6 +529,12 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/customer/src/features/home/CustomerNavigation.tsx"]), ("addresses-browser",))
         self.assertEqual(select(["apps/customer/src/features/home/browsing-location.ts"]), ("addresses-browser",))
 
+    def test_marketplace_favorite_filter_selects_favorite_journey(self):
+        for change in ("apps/customer/src/features/discovery/useMarketplaceFavoriteIds.ts",
+                       "tests/journeys/catalogue/marketplace-browsing-browser.cjs"):
+            with self.subTest(change=change):
+                self.assertEqual(select([change]), ("favorites",))
+
     def test_appearance_selects_only_its_owned_runtime_journey(self):
         for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",
                        "backend/internal/modules/appearance/appearance.go",

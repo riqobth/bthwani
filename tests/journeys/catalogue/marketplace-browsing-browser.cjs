@@ -41,6 +41,11 @@ async function run(){
   const button=name=>page.getByRole('button',{name,exact:true});
   const location=()=>page.getByRole('button',{name:/^اختيار موقع التصفح/});
   const locationDialog=page.getByRole('dialog');
+  await button('تصفية المتاجر المفضلة').click();
+  await page.getByText('سجّل الدخول لعرض متاجرك المفضلة.',{exact:true}).waitFor();
+  await button('تسجيل الدخول').click();
+  await page.getByLabel('البريد الإلكتروني').waitFor();
+  await page.goto(`${origin}/`);
   await location().click();
   await locationDialog.getByRole('button',{name:'صنعاء',exact:true}).click();
   await locationDialog.waitFor({state:'hidden'});

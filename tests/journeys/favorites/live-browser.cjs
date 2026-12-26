@@ -67,6 +67,63 @@ async function verify(){
   assert.equal(new URL(page.url()).searchParams.get('browse'),'1');
   assert.equal((await (await request.get(origin+'/me/favorite-stores/'+store.id)).json()).saved,false);
   page.off('request',countReads);
+  // Filtering uses the complete private list and recovers from a failed read.
+  await saveFromCard.click();
+  await removeFromCard.waitFor();
+  const favoriteFilter=page.getByRole('button',{name:'تصفية المتاجر المفضلة',exact:true});
+  await page.route('**/me/favorite-stores',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+  await favoriteFilter.click();
+  await page.getByText('تعذر تحميل المتاجر المفضلة.',{exact:true}).waitFor();
+  let favoritePages=0;
+  const paginatedFavorites=/\/me\/favorite-stores(?:\?|$)/;
+  const pageFavorites=async route=>{
+   const query=new URL(route.request().url()).searchParams;
+   if(query.has('storeIds'))return route.continue();
+   favoritePages++;
+   if(query.has('before'))return route.continue();
+   const items=Array.from({length:50},(_,i)=>({storeId:Number.MAX_SAFE_INTEGER-i,name:'متجر اختباري'}));
+   return route.fulfill({json:{items,more:true}});
+  };
+  await page.route(paginatedFavorites,pageFavorites);
+  await page.getByRole('button',{name:'إعادة تحميل قائمة المفضلة',exact:true}).click();
+  await card.waitFor();
+  assert.equal(favoritePages,2);
+  await page.unroute(paginatedFavorites,pageFavorites);
+  assert.equal(await favoriteFilter.getAttribute('aria-pressed'),'true');
+  const search=page.getByLabel('البحث في المتاجر');
+  await search.fill('لا يوجد متجر تجريبي بهذا الاسم');
+  await page.getByText('لا توجد متاجر مطابقة للبحث أو التصفية الحالية.',{exact:true}).waitFor();
+  await search.fill('');
+  await card.waitFor();
+  const other=fixture?.[2];
+  if(other){
+   const account=()=>page.getByRole('button',{name:'حسابي',exact:true}).first().click();
+   const signIn=async credentials=>{
+    await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
+    await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
+    await page.getByText('دخول',{exact:true}).click();
+    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   };
+   await account();
+   await page.getByText('تسجيل الخروج',{exact:true}).click();
+   await signIn(other);
+   await browse.click();
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).waitFor();
+   assert.equal(await favoriteFilter.getAttribute('aria-pressed'),'false');
+   await favoriteFilter.click();
+   await page.getByText('لا توجد متاجر مطابقة للبحث أو التصفية الحالية.',{exact:true}).waitFor();
+   assert.equal(await card.count(),0);
+   await account();
+   await page.getByText('تسجيل الخروج',{exact:true}).click();
+   await signIn([email,password]);
+   await browse.click();
+   await favoriteFilter.click();
+   await card.waitFor();
+  }
+  await removeFromCard.click();
+  await page.getByText('لا توجد متاجر مطابقة للبحث أو التصفية الحالية.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+  await saveFromCard.waitFor();
   await coverage.checkpoint(page);await page.goto(origin+'/store/'+store.id);
   await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();
   let calls=0;

@@ -1,5 +1,6 @@
 {
   "client": [
+    "apps/customer/src/features/discovery/favorite-store-ids.test.cjs",
     "apps/customer/src/features/home/browsing-location.test.cjs",
     "apps/operator/src/features/feasibility/feasibility.test.cjs",
     "apps/operator/src/features/geography/route-map.test.cjs",

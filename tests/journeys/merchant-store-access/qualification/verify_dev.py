@@ -1563,7 +1563,7 @@ try:
         'tokenCustomer':b[1],'tokenOther':c[1]},check)
      if os.environ.get('BTHWANI_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
-       input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
+       input=json.dumps([url,b[2:],c[2:]]),text=True,timeout=150,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'offer-favorites/browser.cjs','--fixture'],
        input=json.dumps([url,b[2:],f_store_id,f_item['id'],f_item['title']]),text=True,timeout=130,check=True)
       check('Customer offer favorites, popularity and invoice browser journey',True)

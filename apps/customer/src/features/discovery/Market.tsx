@@ -28,6 +28,7 @@ import { MarketplaceResults } from './MarketplaceResults';
 import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
+import {useMarketplaceFavoriteIds} from './useMarketplaceFavoriteIds';
 
 type Props={browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
@@ -58,10 +59,15 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const productSearch=useMarketplaceProductSearch(api);
  const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
  const [otherFilters,setFilters]=useState<StoreFilters>({});
+ const [favoriteScope,setFavoriteScope]=useState<string>();
+ const favoriteOnly=!!scope&&!!session&&favoriteScope===scope;
+ const favoriteStores=useMarketplaceFavoriteIds(api,session,scope,favoriteOnly&&shop===undefined);
+ // A selection belongs to the account that made it.
+ useEffect(()=>{setFavoriteScope(value=>value===scope?value:undefined)},[scope]);
  const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
  const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
  const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
- const storePageKey=JSON.stringify([query,filters,storeOrder]);
+ const storePageKey=JSON.stringify([query,filters,storeOrder,favoriteOnly]);
  const [storePage,setStorePage]=useState({key:storePageKey,page:0});
  useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
@@ -366,7 +372,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    return editLine(prev,item,String(next));
   });
  }
- const matches=stores&&searchPublishedStores(stores,query,filters);
+ const foundStores=stores&&searchPublishedStores(stores,query,filters);
+ const matches=foundStores&&(favoriteOnly?foundStores.filter(store=>favoriteStores.ids?.has(store.id)):foundStores);
  const loading=data===undefined;
  const unavailableId=unavailable?Number(shop):0;
  const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
@@ -504,7 +511,9 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={changeFilters} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
+    filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
+    onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
+    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
     order={storeOrder} onOrder={setStoreOrder} requestedPage={storePage.key===storePageKey?storePage.page:0}
     onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:

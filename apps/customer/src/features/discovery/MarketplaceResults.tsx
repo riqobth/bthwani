@@ -59,8 +59,9 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,requestedPage,onPage}:{
+export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
+ favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
@@ -75,7 +76,8 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const result=browsePublishedStores(stores,order,requestedPage);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);
  const favorites=useMarketplaceFavoritePage(api,session,scope,
-  barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','));
+  barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','),onFavoriteRefresh);
+ const [favoritePrompt,setFavoritePrompt]=useState(false);
  const t=useDesignTheme();
  const [discoveryCategoryAttempt,setDiscoveryCategoryAttempt]=useState(0);
  const [discoveryCategoryRead,setDiscoveryCategoryRead]=useState<{api:typeof api;attempt:number;items:DiscoveryCategory[]|null}>();
@@ -107,8 +109,9 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const selectedCity=cities.find(city=>city.cityId===filters.cityId);
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?(serviceAreasState==='error'?'تعذّر التحقق من منطقة الخدمة المختارة':serviceAreasState==='loading'?'جارٍ التحقق من منطقة الخدمة المختارة...':'منطقة الخدمة المختارة غير ظاهرة حاليًا'):'';
  const cityLabel=selectedCity?`${selectedCity.cityName} · كل مناطق التوصيل`:filters.cityId!==undefined?'مدينة التوصيل المختارة غير متاحة للتحقق حاليًا':'';
- const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,cityLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
- const hasFilters=filters.categoryId!==undefined||filters.method!==undefined||filters.acceptingNow===true||filters.serviceAreaId!==undefined||filters.cityId!==undefined;
+ const filterSummary=[favoriteOnly?'المفضلة':'',methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,cityLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
+ const hasFilters=favoriteOnly||filters.categoryId!==undefined||filters.method!==undefined||filters.acceptingNow===true||filters.serviceAreaId!==undefined||filters.cityId!==undefined;
+ const favoriteUnavailable=favoriteOnly&&favoriteStatus!=='ready';
  const searching=query.trim().length>0;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
@@ -141,6 +144,17 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      setBarcodeOpen(!barcodeOpen);
     }}>البحث بالباركود</Button>
    </Row>
+   {!productSearchOpen&&!barcodeOpen?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Button compact aria-label="كل المتاجر" selected={!favoriteOnly} variant={!favoriteOnly?'tonal':'secondary'} onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}>الكل</Button>
+    <Button compact aria-label="تصفية المتاجر المفضلة" selected={favoriteOnly} variant={favoriteOnly?'tonal':'secondary'} onPress={()=>{
+     if(!session||!scope){setFavoritePrompt(true);return}
+     setFavoritePrompt(false);onFavoriteOnly(true);
+    }}>المفضلة</Button>
+   </Row>:null}
+   {favoritePrompt&&!session?<Stack gap="xs">
+    <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
+    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
+   </Stack>:null}
   </Stack>
   {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
@@ -225,29 +239,33 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   </Stack>:null}
   {hasFilters?<Row alignItems="center" gap="sm" flexWrap="wrap">
    <Body role="status" color="muted">{filterSummary||'التصفية الحالية'} ({stores.length})</Body>
-   <Button compact variant="ghost" onPress={()=>onFilters({})}>إلغاء التصفية</Button>
+   <Button compact variant="ghost" onPress={onClearFilters}>إلغاء التصفية</Button>
   </Row>:null}
   <Stack gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
    </Row>
-   <Body role="status" color="muted">{result.count} متجر</Body>
+   {favoriteUnavailable?favoriteStatus==='error'?<Row gap="sm" alignItems="center" flexWrap="wrap">
+    <Body role="alert" color="warning">تعذر تحميل المتاجر المفضلة.</Body>
+    <Button compact variant="secondary" onPress={onFavoriteRefresh}>إعادة تحميل قائمة المفضلة</Button>
+   </Row>:<Body role="status" color="muted">جارٍ تحميل المتاجر المفضلة…</Body>:
+    <Body role="status" color="muted">{result.count} متجر</Body>}
    {storeMedia.failed?<Row gap="sm" alignItems="center"><Body color="warning">تعذر تحميل صور المتاجر.</Body>
     <Button compact variant="secondary" onPress={storeMedia.retry}>إعادة تحميل الصور</Button></Row>:null}
    {favorites.failed?<Row alignItems="center" gap="sm" flexWrap="wrap">
     <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
     <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
    </Row>:null}
-   {result.count>1?<Row gap="sm" flexWrap="wrap">
+   {!favoriteUnavailable&&result.count>1?<Row gap="sm" flexWrap="wrap">
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً']] as const).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
       onPress={()=>onOrder(value)}>{label}</Button>)}
    </Row>:null}
-   {!stores.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
+   {!favoriteUnavailable&&!stores.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
     title={searching||hasFilters?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
     description={searching||hasFilters?'يمكنك مسح البحث أو إزالة التصفية لعرض جميع المتاجر المتاحة.':'أعد تحديث القائمة أو تحقق من الفئات والخدمات الأخرى.'}
-    action={searching||hasFilters?<Button compact variant="tonal" onPress={()=>{if(searching)onQuery('');if(hasFilters)onFilters({})}}>مسح البحث والتصفية</Button>:<Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>}/>
+    action={searching||hasFilters?<Button compact variant="tonal" onPress={()=>{if(searching)onQuery('');if(hasFilters)onClearFilters()}}>مسح البحث والتصفية</Button>:<Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>}/>
     {searching?<Stack gap="xs">
      <Body color="muted">هل تريد إرسال غرض تملكه؟ يمكنك إنشاء طلب توصيل مستقل ومراجعة سعره قبل الموافقة.</Body>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
