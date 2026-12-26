@@ -62101,7 +62101,8 @@
         "required": [
           "storeId",
           "count",
-          "total"
+          "total",
+          "counts"
         ],
         "properties": {
           "storeId": {
@@ -62121,6 +62122,18 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "counts": {
+            "type": "array",
+            "description": "Rating counts for scores 1 through 5, in ascending score order.",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
           }
         }
       },

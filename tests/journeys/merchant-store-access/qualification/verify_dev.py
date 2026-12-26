@@ -1742,11 +1742,15 @@ try:
      check('upgraded historical order remains readable by Customer',
       get(order_path,b[1])[1]['status']=='completed' and get(order_path,a[1])[0]==404)
     if mode=='after-delivery-review':
+     with (P/'database/tests/store_rating_breakdown.sql').open() as fixture:
+      result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],stdin=fixture,capture_output=True,text=True,timeout=60)
+     if result.returncode:print('Rating breakdown SQL fixture:',result.stderr,flush=True)
+     check('rating breakdown exposes only published aggregate counts',result.returncode==0)
      rating=f'/me/order-store-ratings/{order_id}'
      public=f'/public/stores/{f_store_id}/rating'
      check('completed order rating is private and public summary starts empty',
       get(rating,b[1])==(200,{'orderId':order_id,'storeId':f_store_id,'score':None}) and
-      get(rating,a[1])[0]==404 and call(url,rating)[0]==401 and get(public)==(200,{'storeId':f_store_id,'count':0,'total':0}))
+      get(rating,a[1])[0]==404 and call(url,rating)[0]==401 and get(public)==(200,{'storeId':f_store_id,'count':0,'total':0,'counts':[0,0,0,0,0]}))
      check('rating rejects foreign orders and invalid scores',
       call(url,rating,'PUT',{'score':4},token(a[1]))[0]==404 and
       call(url,rating,'PUT',{'score':0},token(b[1]))[0]==400 and
@@ -1760,7 +1764,7 @@ try:
       ratings=list(pool.map(rate,[4,4]))
      check('rating replay is idempotent and a conflicting score is rejected',
       ratings[0]==ratings[1] and ratings[0][0]==200 and rate(5)[0]==409 and
-      get(public)==(200,{'storeId':f_store_id,'count':1,'total':4}) and get(rating,b[1])[1]['score']==4)
+      get(public)==(200,{'storeId':f_store_id,'count':1,'total':4,'counts':[0,0,0,1,0]}) and get(rating,b[1])[1]['score']==4)
 
      review=f'/me/store-reviews/{order_id}'
      public_reviews=f'/public/stores/{f_store_id}/reviews'
@@ -4545,7 +4549,7 @@ try:
   check('merchant consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'البقالات والسوبر ماركت','categoryId':store_category_id('البقالات والسوبر ماركت'),'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'البقالات والسوبر ماركت','categoryId':store_category_id('البقالات والسوبر ماركت'),'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[],'rating':{'count':0,'total':0}}
   published_at=get(f'/public/stores/{pub_id}?includePublicationTime=true')[1]['publishedAt']
   stored_at=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={pub_id}")
   check('public Store publication time matches its owner',datetimelib.datetime.fromisoformat(published_at.replace('Z','+00:00'))==datetimelib.datetime.fromisoformat(stored_at.replace('Z','+00:00')))

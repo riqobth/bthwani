@@ -8373,6 +8373,8 @@ export interface components {
             count: number;
             /** Format: int64 */
             total: number;
+            /** @description Rating counts for scores 1 through 5, in ascending score order. */
+            counts: number[];
         };
         CustomerStoreReview: {
             /** Format: int64 */

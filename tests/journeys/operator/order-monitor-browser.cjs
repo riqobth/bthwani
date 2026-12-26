@@ -97,7 +97,7 @@ async function verify(){
   const filteredRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor'&&new URL(r.url()).searchParams.get('orderId')==='98021');
   await page.getByRole('button',{name:'بحث',exact:true}).click();
   await filteredRead;
-  await page.route('**/public/stores/71/rating',r=>r.fulfill({json:{storeId:71,count:5,total:23}}));
+  await page.route('**/public/stores/71/rating',r=>r.fulfill({json:{storeId:71,count:5,total:23,counts:[0,0,0,2,3]}}));
   const supportCase={id:99001,orderId:98021,subject:'بلاغ صنف ناقص',state:'open',
    createdAt:'2026-12-20T10:00:00Z',latestMessageId:99002,resolution:null};
   let itemsRead='error';

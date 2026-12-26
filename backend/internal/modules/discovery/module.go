@@ -170,6 +170,21 @@ func (d Discovery) SetOrderStoreRating(w http.ResponseWriter, r *http.Request, i
 	}
 	d.orderRating(w, r, id, pgtype.Int4{Int32: score, Valid: true})
 }
+func validPublishedStoreRating(v httpapi.StoreRatingSummary, id int64) bool {
+	const maxSafe = int64(9007199254740991)
+	if v.StoreId != id || v.Count < 0 || v.Count > maxSafe || v.Total < 0 || v.Total > maxSafe || len(v.Counts) != 5 {
+		return false
+	}
+	var count, total int64
+	for i, n := range v.Counts {
+		if n < 0 || n > maxSafe {
+			return false
+		}
+		count += n
+		total += int64(i+1) * n
+	}
+	return count == v.Count && total == v.Total
+}
 func (d Discovery) GetPublishedStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
@@ -178,8 +193,26 @@ func (d Discovery) GetPublishedStoreRating(w http.ResponseWriter, r *http.Reques
 	raw, err := d.queries.StoreRating(r.Context(), id)
 	respond(w, raw, err, func(raw []byte) bool {
 		var v httpapi.StoreRatingSummary
-		return json.Unmarshal(raw, &v) == nil && v.StoreId == id && v.Count >= 0 && v.Count <= 9007199254740991 &&
-			v.Total >= v.Count && v.Total <= 9007199254740991 && (v.Count > 1801439850948198 || v.Total <= 5*v.Count)
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) != nil || len(fields) != 4 {
+			return false
+		}
+		for _, key := range []string{"storeId", "count", "total"} {
+			var n *int64
+			if json.Unmarshal(fields[key], &n) != nil || n == nil {
+				return false
+			}
+		}
+		var buckets []*int64
+		if json.Unmarshal(fields["counts"], &buckets) != nil || len(buckets) != 5 {
+			return false
+		}
+		for _, bucket := range buckets {
+			if bucket == nil {
+				return false
+			}
+		}
+		return json.Unmarshal(raw, &v) == nil && validPublishedStoreRating(v, id)
 	})
 }
 

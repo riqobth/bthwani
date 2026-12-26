@@ -29,6 +29,7 @@ validateUpdateAddressInput,
 import { parseAddressBell } from "../validation/address-bell";
 import { storeId,trimmedText } from "../validation/primitives";
 import { parseActiveServiceArea,parsePublished } from "../validation/stores";
+import { validStoreRatingBreakdown } from "../validation/store-rating";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   function validLookup(id:number,ids:readonly number[]){
@@ -78,8 +79,7 @@ export function discoveryOperations(context: ClientContext) {
       const r=await api.GET('/public/stores/{id}/rating',{signal,params:{path:{id}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const v=r.data;
-      if(!v||v.storeId!==id||!Number.isSafeInteger(v.count)||!Number.isSafeInteger(v.total)||v.count<0||
-        v.total<v.count||v.total>5*v.count)throw new ServiceError(503);
+      if(!validStoreRatingBreakdown(v,id))throw new ServiceError(503);
       return v;
     }),
     orderStoreRating:(s:Session,id:number,score?:number)=>bounded(async(signal)=>{
