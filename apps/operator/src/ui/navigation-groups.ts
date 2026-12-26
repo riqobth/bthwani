@@ -24,6 +24,7 @@ export const navigationGroups=[
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
  {key:'platform',label:'إدارة المنصة',items:[
   ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
+  ['feature-feasibility','دراسات الجدوى','analytics'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 

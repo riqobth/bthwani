@@ -23,6 +23,7 @@ const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ de
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
@@ -62,6 +63,7 @@ class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boo
 }
 
 export const sectionDescriptions: Record<string,string> = {
+ "feature-feasibility":"جرّب نماذج الاشتراكات والجوائز والإعلانات والذكاء ببيانات محلية.",
  "order-monitor":"ابحث في طلبات المتاجر وتابع حالتها وبياناتها التشغيلية.",
  "dispatch-monitor":"تابع مراحل التوصيل والكباتن المسندة إليهم الطلبات.",
  'marketing-overview':"تابع الحملات الجارية والمجدولة ونتائج استخدام العروض.",
@@ -358,6 +360,11 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "feature-feasibility",
+            label: "دراسات الجدوى",
+            children: <FeatureFeasibilityPanel />,
           },
           {
             key: "global-shopping",

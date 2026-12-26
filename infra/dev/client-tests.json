@@ -1,5 +1,6 @@
 {
   "client": [
+    "apps/operator/src/features/feasibility/feasibility.test.cjs",
     "apps/operator/src/features/geography/route-map.test.cjs",
     "packages/experience/src/appearance-preview.test.cjs",
     "packages/experience/src/session.test.cjs",

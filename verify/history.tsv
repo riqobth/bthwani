@@ -444,3 +444,20 @@ ts	id	event	commit	hash	note	result
 2026-12-26T01:09:48Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds
 2026-12-26T01:09:52Z	merchant-intake-status	mutate	1218931c	d5b206295e9a2d06	killed 5, survived 3, invalid 0. 8 planted of 142 possible, seed 1. Report in verify/mutation/merchant-intake-status.txt	killed 5 of 8
 2026-12-26T01:11:20Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds
+2026-12-26T02:16:47Z	feasibility-scenarios	add	81ab1934	b630de0997f6aedc	Synthetic scenarios bound prize exposure and preserve unresolved AI cost reservations without external effects	unchecked
+2026-12-26T02:16:51Z	feasibility-scenarios	run	81ab1934	b630de0997f6aedc	exit 0, 0.2 s	holds
+2026-12-26T02:17:04Z	feasibility-scenarios	mutate	81ab1934	b630de0997f6aedc	killed 6, survived 6, invalid 0. 12 planted of 432 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 6 of 12
+2026-12-26T02:18:44Z	feasibility-scenarios	run	81ab1934	b630de0997f6aedc	exit 0, 0.2 s	holds
+2026-12-26T02:18:51Z	feasibility-scenarios	mutate	81ab1934	b630de0997f6aedc	killed 27, survived 13, invalid 0. 40 planted of 432 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 27 of 40
+2026-12-26T02:29:47Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:30:00Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 24, survived 16, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 24 of 40
+2026-12-26T02:30:00Z	feasibility-scenarios	sync	81ab1934	cec1a278a1ba1704	Added subscription consent, usage, cancellation and expiry scenarios	holds
+2026-12-26T02:30:10Z	feasibility-scenarios	sync	81ab1934	cec1a278a1ba1704	Added subscription consent, usage, cancellation and expiry scenarios	holds
+2026-12-26T02:30:22Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 24, survived 16, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 24 of 40
+2026-12-26T02:30:46Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:31:00Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 29, survived 11, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 29 of 40
+2026-12-26T02:32:11Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:32:27Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 31, survived 9, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 31 of 40
+2026-12-26T02:33:35Z	feasibility-scenarios	run	81ab1934	ef6489dac79fae0e	exit 0, 0.5 s	holds
+2026-12-26T02:33:36Z	feasibility-scenarios	sync	81ab1934	ef6489dac79fae0e	Added paid intelligence plan cost and contribution estimates	holds
+2026-12-26T02:33:55Z	feasibility-scenarios	mutate	81ab1934	ef6489dac79fae0e	killed 33, survived 7, invalid 0. 40 planted of 505 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 33 of 40
