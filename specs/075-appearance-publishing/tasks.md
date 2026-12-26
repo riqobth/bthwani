@@ -36,3 +36,10 @@ The isolated migration qualification passed 558 checks. The focused Chrome quali
 - [x] Connect the appearance preview to available Merchant offers and preserve local preview interactions.
 - [x] Add catalogue loading, failure and retry states without resetting the appearance draft.
 - [ ] Verify multi-offer preview interaction with a valid synthetic Merchant session.
+
+## Global editor and draft recovery
+
+- [x] Expose the revisioned global Store appearance editor and synthetic preview.
+- [x] Preserve Merchant and Operator appearance drafts through conflict recovery.
+- [x] Verify scoped synthetic Chrome component interaction and publication confirmation.
+- [ ] Run the authenticated global editor publication and restoration journey on a disposable profile.

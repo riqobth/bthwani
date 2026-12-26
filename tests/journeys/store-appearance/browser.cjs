@@ -215,7 +215,25 @@ async function run(){
     assert.equal((await request(customer,origins.customer,'GET',publicPath)).accent,color);
     return published;
    };
-   const first=await publishColor('#176344');
+   // Exercise the actual Operator editor before the remaining contract checks.
+   await o.keyboard.press('Escape');
+   await openOperatorSection(o,'محرر المظهر');
+   await o.getByText('المظهر العام لجميع المتاجر',{exact:true}).click();
+   const color=o.locator('#global-store-appearance-hex');
+   await color.waitFor();
+   const editor=o.locator('.ant-card').filter({has:color}).last();
+   const before=await request(customer,origins.customer,'GET',publicPath);
+   await color.fill('#176344');
+   const publish=editor.getByRole('button',{name:'نشر المظهر العام',exact:true});
+   assert.equal(await publish.isDisabled(),true);
+   await editor.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
+   await editor.getByText('حُفظت المسودة.',{exact:true}).waitFor();
+   assert.deepEqual(await request(customer,origins.customer,'GET',publicPath),before);
+   await publish.click();
+   await o.getByRole('button',{name:'تأكيد النشر',exact:true}).click();
+   await editor.getByText('نُشر المظهر العام.',{exact:true}).waitFor();
+   const first=await request(o,origins.operator,'GET',defaultsPath);
+   assert.equal((await request(customer,origins.customer,'GET',publicPath)).accent,'#176344');
    assert.notEqual(first.publishedRevision,initial.publishedRevision);
    const second=await publishColor('#633817');
    const restored=await request(o,origins.operator,'POST',defaultsPath,{
