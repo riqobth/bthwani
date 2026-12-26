@@ -4398,75 +4398,6 @@ test('Merchant pending page rejects orders that no longer await acceptance',asyn
  }finally{global.fetch=originalFetch}
 });
 
-test('enterprise services validate scoped pages, exact receipts and private PDF responses',async()=>{
- const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
- const policy={code:'test_service',revision:1,name:'خدمة',active:true,requiresLocations:false,
-  requiredDocumentKinds:['permit'],quoteTerms:'عرض',cancellationTerms:'إلغاء'};
- const request={id:7,customerPersonId:3,revision:1,status:'requested',description:'وصف',
-  pickupAddress:null,pickupLatitude:null,pickupLongitude:null,dropoffAddress:null,dropoffLatitude:null,
-  dropoffLongitude:null,policy,documents:[],quote:null,acceptedQuoteRevision:null,acceptedAt:null,
-  executionStartedAt:null,executionCompletedAt:null,createdAt:at,updatedAt:at};
- try{
-  let calls=fixture({items:[policy],more:false});
-  assert.deepEqual(await api.customerServicePolicies(native),{items:[policy],more:false});
-  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-policies');
-  calls=fixture({items:[policy],more:false});
-  await assert.rejects(api.operatorServicePolicies(native,'!'),rejected(400));
-  assert.equal(calls.length,0);
-  await assert.rejects(api.operatorServicePolicies(native,'z_service'),rejected(503));
-  fixture({items:[{...policy,active:false}],more:false});
-  await assert.rejects(api.customerServicePolicies(native),rejected(503));
-  fixture({items:[policy],more:true});
-  await assert.rejects(api.operatorServicePolicies(native),rejected(503));
-  const input={requestId:key,policyCode:policy.code,policyRevision:1,description:'وصف'};
-  calls=fixture(request);assert.deepEqual(await api.createCustomerServiceRequest(native,input),request);
-  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
-  fixture({...request,description:'تغيير'});
-  await assert.rejects(api.createCustomerServiceRequest(native,input),rejected(503));
-  calls=fixture({...request,id:8});
-  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
-  assert.equal(calls[0].headers.get('X-BTHWANI-Service-Projection'),'2');
-  fixture({...request,internalNote:'private'});
-  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
-  fixture({...request,pickupAddress:'partial'});
-  await assert.rejects(api.customerServiceRequest(native,7),rejected(503));
-  const quote={revision:2,amountMinor:100,currency:'YER',scope:'نطاق',expiresAt:'2099-01-01T00:00:00Z',createdAt:at};
-  const accepted={...request,revision:3,status:'accepted',quote,acceptedQuoteRevision:2,acceptedAt:at};
-  const started={...accepted,revision:4,status:'in_progress',executionStartedAt:at};
-  const completed={...started,revision:5,status:'completed',executionCompletedAt:at};
-  const start={commandId:key,revision:3,action:'start'};
-  const event={action:'start',revision:4,acceptedQuoteRevision:2,occurredAt:at};
-  fixture({request:started,event});
-  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:started,event});
-  fixture({request:completed,event});
-  assert.deepEqual(await api.recordOperatorServiceExecution(native,7,start),{request:completed,event});
-  fixture(completed);
-  assert.deepEqual(await api.acceptCustomerServiceQuote(native,7,{revision:2}),completed);
-  for(const receipt of [
-   {request:started,event:{...event,action:'complete'}},
-   {request:started,event:{...event,revision:5}},
-   {request:started,event:{...event,acceptedQuoteRevision:1}},
-   {request:started,event:{...event,occurredAt:'2026-12-25T00:00:00Z'}},
-   {request:{...started,revision:6},event},
-   {request:{...completed,revision:9},event},
-   {request:{...started,executionStartedAt:null},event},
-   {request:{...started,executionCompletedAt:at},event},
-   {request:started,event:{...event,operatorPersonId:9}},
-  ]){
-   fixture(receipt);
-   await assert.rejects(api.recordOperatorServiceExecution(native,7,start),rejected(503));
-  }
-  calls=fixture({request:started,event});
-  await assert.rejects(api.recordOperatorServiceExecution(native,7,{...start,commandId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
-  assert.equal(calls.length,0);
-  global.fetch=async()=>new Response('%PDF-1.7 synthetic %%EOF',{headers:{'Content-Type':'application/pdf'}});
-  const pdf=await api.readCustomerServiceDocument(native,7,8);
-  assert.equal(pdf.type,'application/pdf');assert.equal(await pdf.text(),'%PDF-1.7 synthetic %%EOF');
-  global.fetch=async()=>new Response('not a PDF payload',{headers:{'Content-Type':'text/plain'}});
-  await assert.rejects(api.readOperatorServiceDocument(native,7,8),rejected(503));
- }finally{global.fetch=originalFetch}
-});
-
 test('parcel policies preserve committed restrictions and verify publication receipts',async()=>{
  const api=client('native'),at='2026-12-24T00:00:00Z',key='12345678-1234-4234-8234-123456789abc';
  const rules={allowedItemTypes:['documents','food'],allowedSizeClasses:['small'],maxWeightGrams:1500,returnReasons:[]};
@@ -4489,54 +4420,6 @@ test('parcel policies preserve committed restrictions and verify publication rec
    {parcelPolicyReturnReasons:['unknown']},{parcelPolicyReturnReasons:['other','other']}]) {
    fixture([{...parcel,...invalid}]);await assert.rejects(api.customerParcels(native),rejected(503));
   }
- }finally{global.fetch=originalFetch}
-});
-
-test('service correspondence binds private pages and exact send receipts to the request',async()=>{
- const api=client('native'),key='12345678-1234-4234-8234-123456789abc';
- const message={id:12,serviceRequestId:7,role:'customer',body:'مرحبا',sentAt:'2026-12-24T10:00:00Z'};
- const older={...message,id:11,role:'operator',body:'رد'};
- try{
-  let calls=fixture({items:[message,older],more:false});
-  assert.deepEqual(await api.listCustomerServiceCorrespondence(native,7,13),{items:[message,older],more:false});
-  assert.equal(new URL(calls[0].url).pathname,'/logistics/service-requests/7/correspondence/messages');
-  assert.equal(new URL(calls[0].url).searchParams.get('before'),'13');
-  calls=fixture({items:[message],more:false});
-  assert.deepEqual(await api.listOperatorServiceCorrespondence(native,7),{items:[message],more:false});
-  assert.equal(new URL(calls[0].url).pathname,'/operator/logistics/service-requests/7/correspondence/messages');
-  fixture(message);
-  assert.deepEqual(await api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),message);
-  fixture({...message,role:'operator'});
-  assert.equal((await api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'})).role,'operator');
-  for(const value of [
-   {...message,serviceRequestId:8},{...message,role:'operator'},{...message,body:'changed'},
-   {...message,internalPersonId:9},{...message,id:0},{...message,sentAt:'invalid'},
-   {...message,body:'\ud800'},{...message,body:'a\nb'},
-  ]){
-   fixture(value);
-   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(503));
-  }
-  for(const value of [
-   {items:[{...message,serviceRequestId:8}],more:false},{items:[older,message],more:false},
-   {items:[message,message],more:false},{items:[message],more:true},{items:[],more:false,private:true},
-   {items:[{...message,body:"a\nb"}],more:false},{items:[{...message,body:"\ud800"}],more:false},
-  ]){
-   fixture(value);
-   await assert.rejects(api.listCustomerServiceCorrespondence(native,7),rejected(503));
-  }
-  fixture({items:[message],more:false});
-  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,12),rejected(503));
-  fixture({...message,role:"operator",body:"changed"});
-  await assert.rejects(api.sendOperatorServiceCorrespondence(native,7,{requestId:key,body:"مرحبا"}),rejected(503));
-  calls=fixture(message);
-  for(const body of ['', ' text','a\nb','\ud800','x'.repeat(1001)]){
-   await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body}),rejected(400));
-  }
-  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:'00000000-0000-0000-0000-000000000000',body:'x'}),rejected(400));
-  await assert.rejects(api.listCustomerServiceCorrespondence(native,7,0),rejected(400));
-  assert.equal(calls.length,0);
-  fixture({},429);
-  await assert.rejects(api.sendCustomerServiceCorrespondence(native,7,{requestId:key,body:'مرحبا'}),rejected(429));
  }finally{global.fetch=originalFetch}
 });
 

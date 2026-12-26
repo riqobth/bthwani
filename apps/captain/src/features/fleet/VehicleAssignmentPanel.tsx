@@ -36,7 +36,7 @@ const docStateLabels = {
 const serviceLabels: Record<VehicleServicePolicyService, string> = {
   store: 'توصيل المتاجر',
   ride: 'الرحلات',
-  parcel: 'الطرود',
+  parcel: 'وصل لي',
   shopping: 'التسوق العالمي',
 };
 const docTypes: AssignmentDocumentType[] = ['driver_license', 'vehicle_registration', 'insurance'];

@@ -1,5 +1,10 @@
 # Enterprise service requests
 
+> Retired by the owner decision of 2026-12-26. See
+> [retirement scope](../346-retire-enterprise-services/spec.md).
+> This specification remains as historical context.
+
+
 Owner [#57](https://github.com/riqobth/bthwani/issues/57), product decision 68 and quote consent decision 69.
 
 ## Scope

@@ -21,7 +21,6 @@ const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => 
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
-const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
 const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
@@ -89,9 +88,8 @@ export const sectionDescriptions: Record<string,string> = {
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
- logistics:"إدارة طلبات توصيل الطرود المستقلة وتسعيرها ومتابعة حالتها.",
+ logistics:"إدارة طلبات وصل لي وتسعيرها ومتابعة حالتها.",
  mobility:"متابعة رحلات نقل الركاب المستقلة للقراءة فقط.",
- "service-requests":"راجع طلبات الخدمات والوثائق الخاصة وأصدر عروض الأسعار.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -265,7 +263,7 @@ export function OperatorPanels({
           },
           {
             key: "logistics",
-            label: "الطرود واللوجستيات",
+            label: "وصل لي",
             children: (
               <LogisticsPanel
                 client={client}
@@ -274,11 +272,6 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
-          },
-          {
-            key: "service-requests",
-            label: "طلبات الخدمات",
-            children: <ServiceRequestsPanel active={activeKey === "service-requests"} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "mobility",

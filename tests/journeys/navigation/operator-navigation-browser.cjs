@@ -195,10 +195,10 @@ async function run(){
     await page.getByRole('heading',{name:'الأسطول والمركبات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/fleet');
     await page.getByText('الأسطول ومركبات الكباتن',{exact:true}).waitFor();
-    await openOperatorSection(page,'الطرود واللوجستيات');
-    await page.getByRole('heading',{name:'الطرود واللوجستيات',exact:true}).waitFor();
+    await openOperatorSection(page,'وصل لي');
+    await page.getByRole('heading',{name:'وصل لي',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/logistics');
-    await page.getByText('طلبات توصيل الطرود المستقلة',{exact:true}).waitFor();
+    await page.getByText('طلبات وصل لي',{exact:true}).waitFor();
     await openOperatorSection(page,'نقل الركاب');
     await page.getByRole('heading',{name:'نقل الركاب',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/mobility');

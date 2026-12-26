@@ -194,36 +194,6 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertIn("commerce-admin-foundations", select([path]))
         self.assertIn("vehicle-assignment", select(["tests/journeys/vehicle-assignment/browser.cjs"]))
 
-    def test_enterprise_services_selects_its_own_journey(self):
-        for path in (
-            "apps/customer/src/app/enterprise-services.tsx",
-            "apps/customer/src/features/service-requests/CustomerEnterpriseRequests.tsx",
-            "apps/customer/src/features/service-requests/enterprise-request-checkpoint.ts",
-            "apps/customer/src/features/service-requests/EnterpriseRequestDetail.checks.cjs",
-            "apps/operator/src/features/services/ServicePolicyPanel.tsx",
-            "apps/operator/src/features/services/ServiceRequestsPanel.tsx",
-            "backend/internal/modules/logistics/services/service_requests.go",
-            "backend/internal/modules/logistics/services/service_requests_test.go",
-            "backend/database/migrations/00273_enterprise_service_requests.sql",
-            "backend/database/tests/enterprise_service_requests.sql",
-            "backend/database/migrations/00275_service_execution.sql",
-            "backend/database/migrations/00276_service_correspondence.sql",
-            "backend/database/tests/service_correspondence.sql",
-            "apps/customer/src/features/service-requests/ServiceCorrespondence.tsx",
-            "apps/customer/src/features/service-requests/service-correspondence.checks.cjs",
-            "apps/operator/src/features/services/ServiceCorrespondence.tsx",
-            "packages/api-client/src/operations/service-correspondence.ts",
-            "backend/database/tests/service_execution.sql",
-            "backend/internal/modules/logistics/services/service_execution.go",
-            "apps/operator/src/features/services/service-execution-checkpoint.ts",
-            "packages/api-client/src/operations/enterprise-services.ts",
-            "tests/journeys/enterprise-services/postman_fixture.py",
-            "tests/journeys/contract/enterprise-services/Quote.request.yaml",
-            "tests/journeys/operator/enterprise-service-browser.cjs",
-        ):
-            with self.subTest(path=path):
-                self.assertEqual(select([path]), ("enterprise-services",))
-
     def test_vehicle_registry_selects_its_own_journey(self):
         for path in (
             "apps/captain/src/features/fleet/VehicleRegistryPanel.tsx",
@@ -271,30 +241,16 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(shared=path):
                 self.assertEqual(select([path]), ("mobility-logistics", "parcel-policy"))
         self.assertEqual(select(["apps/operator/src/features/policies/PoliciesPanel.tsx"]),
-                         ("enterprise-services", "parcel-policy"))
+                         ("parcel-policy",))
         for path in ("backend/cmd/api/composition.go", "backend/cmd/api/browser_write.go",
                      "backend/cmd/api/browser_write_test.go"):
             with self.subTest(shared_api=path):
-                self.assertEqual(select([path]), ("enterprise-services", "parcel-policy"))
+                self.assertEqual(select([path]), ("parcel-policy",))
 
     def test_enterprise_and_parcel_openapi_changes_keep_distinct_owners(self):
         cases = (
-            ("/logistics/service-policies", "enterprise-services"),
-            ("/operator/logistics/service-requests/{id}/quote", "enterprise-services"),
             ("/logistics/parcel-policy", "parcel-policy"),
             ("/operator/logistics/parcel-policy", "parcel-policy"),
-            ("ServiceRequest", "enterprise-services"),
-            ("ServicePolicyPage", "enterprise-services"),
-            ("ServiceExecutionInput", "enterprise-services"),
-            ("ServiceExecutionEvent", "enterprise-services"),
-            ("ServiceExecutionReceipt", "enterprise-services"),
-            ("ServiceCorrespondenceMessage", "enterprise-services"),
-            ("ServiceCorrespondencePage", "enterprise-services"),
-            ("SendServiceCorrespondenceInput", "enterprise-services"),
-            ("/logistics/service-requests/{id}/correspondence/messages", "enterprise-services"),
-            ("ServiceRequestLegacy", "enterprise-services"),
-            ("ServiceRequestPageLegacy", "enterprise-services"),
-            ("/operator/logistics/service-requests/{id}/execution", "enterprise-services"),
             ("PublishParcelPolicyInput", "parcel-policy"),
             ("ParcelPolicy", "parcel-policy"),
             ("/logistics/parcels", "mobility-logistics"),
@@ -623,7 +579,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "store-index-html", "merchant-order-attention", "marketplace-consent", "branch-bundle", "shipment-unit", "replenishment", "captain-earnings", "merchant-payout", "customer-order-qualification", "dispatch-safety", "vehicle-registry", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "enterprise-services", "parcel-policy",
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security", "account-recovery", "parcel-policy",
                     "customer-order-action-recovery", "vehicle-assignment", "commission-policy", "inspected-refund", "partial-inspected-refund", "multiline-inspected-refund", "coupon-inspected-refund", "measured-quantity", "measured-procurement", "store-agreement-gap", "shopping-attention", "operator-expired-offer-attention", "customer-order-history-search"))
 
     def test_shopping_attention_selects_its_browser_and_contract(self):

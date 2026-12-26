@@ -7,7 +7,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
  customer:[
   {value:'/',label:'الرئيسية'},{value:'/?browse=1',label:'المتاجر'},{value:'/?favorites=1',label:'المفضلة'},
   {value:'/?orders=1',label:'الطلبات'},{value:'/?cart=1',label:'السلة'},{value:'/?account=1',label:'الحساب'},
-  {value:'/?support=1',label:'الدعم'},{value:'/?parcels=1',label:'الطرود'},{value:'/?rides=1',label:'الرحلات'},
+  {value:'/?support=1',label:'الدعم'},{value:'/?parcels=1',label:'وصل لي'},{value:'/?rides=1',label:'الرحلات'},
  ],
  merchant:[
   {value:'/',label:'نظرة عامة'},{value:'/?section=orders',label:'الطلبات'},
@@ -16,7 +16,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
   {value:'/?section=staff',label:'الموظفون'},{value:'/?section=captains',label:'الكباتن'},
  ],
  captain:[
-  {value:'/',label:'المهمات'},{value:'/?page=rides',label:'الرحلات'},{value:'/?page=parcels',label:'الطرود'},
+  {value:'/',label:'المهمات'},{value:'/?page=rides',label:'الرحلات'},{value:'/?page=parcels',label:'وصل لي'},
   {value:'/?page=cod',label:'العهدة'},{value:'/?page=earnings',label:'الأرباح'},{value:'/?page=payout',label:'سحب الأرباح'},{value:'/?page=history',label:'السجل'},
   {value:'/?page=vehicle',label:'المركبة'},{value:'/?page=account',label:'الحساب'},
  ],
@@ -25,7 +25,7 @@ const screens:Record<AppearanceApp,{value:string;label:string}[]>={
   {value:'/promotions',label:'العروض والكوبونات'},{value:'/content-banners',label:'لافتات الواجهة'},
   {value:'/content-reviews',label:'مراجعات المتاجر'},{value:'/merchants',label:'إدارة التجار'},
   {value:'/support',label:'دعم الطلبات'},{value:'/captains',label:'إدارة الكباتن'},{value:'/fleet',label:'الأسطول والمركبات'},
-  {value:'/logistics',label:'الطرود واللوجستيات'},{value:'/mobility',label:'نقل الركاب'},
+  {value:'/logistics',label:'وصل لي'},{value:'/mobility',label:'نقل الركاب'},
   {value:'/geography',label:'المدن ومناطق الخدمة'},{value:'/policies',label:'السياسات'},
   {value:'/wallets',label:'مطابقة شحن المحافظ'},{value:'/payouts',label:'سحب المستحقات'},{value:'/captain-payouts',label:'سحب أرباح الكباتن'},{value:'/wallet-changes',label:'مراجعة تغيير المحافظ'},{value:'/merchant-wallet-changes',label:'مراجعة تغيير محافظ التجار'},{value:'/captain-wallet-changes',label:'مراجعة تغيير محافظ الكباتن'},{value:'/ledger',label:'دفتر الأستاذ'},{value:'/captain-pay',label:'أجور الكباتن'},
   {value:'/return-payment-evidence',label:'أدلة دفع المرتجعات'},{value:'/security',label:'أمان الحساب'},

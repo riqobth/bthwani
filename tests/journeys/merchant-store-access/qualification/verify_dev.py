@@ -16,7 +16,7 @@ from commission_policy import configure_synthetic_commission
 from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('merchant-order-attention','enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
+BATCHABLE_JOURNEYS += ('merchant-order-attention','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
 BATCHABLE_JOURNEYS += ('store-index-html',)
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -952,46 +952,6 @@ try:
     fixture=SimpleNamespace(url=url,stage=stage,sql=assignment_sql,check=check,
      call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
     runpy.run_path(str(JOURNEYS/'vehicle-assignment/verify.py'))['verify'](fixture,*actors)
-    return
-   if mode=='enterprise-services':
-    stage='enterprise service contracts and browser journeys'
-    runpy.run_path(str(JOURNEYS/'enterprise-services/contract.py'))['verify_enterprise_services'](url,b[1],a[1],c[1],call,token,check,sql)
-    if os.environ.get('BTHWANI_POSTMAN'):
-     runpy.run_path(str(JOURNEYS/'enterprise-services/postman_fixture.py'))['qualify_enterprise_postman'](pathlib.Path(os.environ['BTHWANI_WORKTREE']),
-      pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),url,b[1],a[1],c[1],call,token,check)
-    else:
-     print('NOT RUN optional enterprise service Postman checks (BTHWANI_POSTMAN unset)',flush=True)
-    st,policy=call(url,'/operator/logistics/service-policies','PUT',{
-     'code':'synthetic_service','revision':0,'name':'خدمة الاختبار','active':True,
-     'requiresLocations':True,'requiredDocumentKinds':['manifest'],
-     'quoteTerms':'شروط عرض اصطناعية','cancellationTerms':'شروط إلغاء اصطناعية'},token(c[1]))
-    check('synthetic service policy published',st==200)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/customer-browser.cjs'],
-     input=json.dumps([url,b[2:],c[2:],policy]),text=True,timeout=180,check=True)
-    check('Customer enterprise request, document, quote and cancellation browser',True)
-    st,request=call(url,'/logistics/service-requests','POST',{
-     'requestId':str(uuidlib.uuid4()),'policyCode':policy['code'],'policyRevision':policy['revision'],
-     'description':'طلب اختبار المشغّل','pickupAddress':'شارع الاستلام','pickupLatitude':15.3,'pickupLongitude':44.2,
-     'dropoffAddress':'شارع التسليم','dropoffLatitude':15.4,'dropoffLongitude':44.3},token(b[1]))
-    check('Operator browser request created',st==200)
-    import base64
-    st,uploaded=call(url,f"/logistics/service-requests/{request['id']}/documents",'POST',{
-     'requestId':str(uuidlib.uuid4()),'revision':request['revision'],'kind':'manifest',
-     'base64':base64.b64encode(b'%PDF-1.7 synthetic manifest %%EOF').decode()},token(b[1]))
-    check('Operator browser private document seeded',st==200 and len(uploaded['documents'])==1)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/enterprise-service-browser.cjs'],
-     input=json.dumps([url,c[2:],request['id'],b[1]]),text=True,timeout=180,check=True)
-    status,quoted=call(url,f"/logistics/service-requests/{request['id']}",
-     headers={**token(b[1]),'X-BTHWANI-Service-Projection':'2'})
-    check('Operator execution is durable and visible to Customer',status==200 and
-     quoted['status']=='completed' and quoted['quote']['amountMinor']==1750 and
-     quoted['executionStartedAt'] is not None and quoted['executionCompletedAt'] is not None)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/execution-customer-browser.cjs'],
-     input=json.dumps([url,b[2:],a[2:],request['id']]),text=True,timeout=180,check=True)
-    check('Customer sees scoped completed enterprise execution',True)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/correspondence-browser.cjs'],
-     input=json.dumps([url,b[2:],a[2:],c[2:]]),text=True,timeout=180,check=True)
-    check('Customer and Operator recover private service correspondence',True)
     return
    if mode=='parcel-policy':
     stage='parcel policy authorization and browser journey'
@@ -2927,6 +2887,10 @@ try:
      check('coupon preview, staff revocation and fleet review verified through the actual workspaces',True)
     return
    if mode=='mobility-logistics':
+    with (P/'database/tests/enterprise_service_retirement.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+      stdin=fixture,capture_output=True,text=True,timeout=30)
+    check('retired enterprise privileges and parcel quote access verified',result.returncode==0)
     stage='independent passenger rides and parcel lifecycle'
     customer, other, operator = b[1], a[1], c[1]
     address={'pickupAreaId':f_zone['id'],'pickupAddress':'شارع اختبار الانطلاق',

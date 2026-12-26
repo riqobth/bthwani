@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from enterprise_service_retirement import verify as verify_enterprise_service_retirement
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
 from measured_order_concurrency import verify as verify_measured_order_concurrency
@@ -2378,11 +2379,19 @@ try:
             "(19999801,'https://example.com/legacy-delivered',1,'delivered','old-delivery',19999802,9);")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
+        result=finish(start(migrations,316))
+        check("v316 is ready for enterprise service retirement",result[0]==0 and version()=="316")
+        verify_enterprise_service_retirement(sql,lambda target:finish(start(migrations,target)),version,check)
         result=finish(start(migrations))
         if result[0]: print("Current migration diagnostic:",result[2][-2500:],flush=True)
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/enterprise_service_retirement.sql").open() as fixture:
+            retirement=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                              "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if retirement.returncode: print("Retirement fixture:",retirement.stderr[-2500:],flush=True)
+        check("Retirement preserves historical data and parcel quote privileges",retirement.returncode==0)
         with (SOURCE.parent/"tests/fulfillment_vehicle_claim.sql").open() as fixture:
             claim=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
                           "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
@@ -2407,7 +2416,6 @@ try:
         if parcel_pins.returncode: print("Required parcel pin fixture:",parcel_pins.stderr[-2500:],flush=True)
         check("Required parcel pins preserve runtime scope, replay and historical readback",parcel_pins.returncode==0)
         for filename, description in (
-            ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
             ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
             ("financial_policy_authority.sql", "Financial policy requires current scoped authority and immutable receipts"),
             ("merchant_coupon_full_refund.sql", "Full coupon refunds preserve captured net, settlement, scope and replay"),
@@ -2419,8 +2427,6 @@ try:
             ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
             ("mixed_order_payment.sql", "Mixed payments preserve both sources, custody, settlement and scoped readback"),
             ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
-            ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
-            ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
             ("shopping_runtime.sql", "Shopping replay, runtime access and current quote consent"),

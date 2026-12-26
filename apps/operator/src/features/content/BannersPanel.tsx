@@ -30,7 +30,7 @@ const toneMeta: Record<BannerTone, string> = {
 const routeOptions = [
   { value: 'none', label: 'بدون رابط' },
   { value: 'browse', label: 'تصفح المتاجر' },
-  { value: 'parcels', label: 'توصيل الطرود' },
+  { value: 'parcels', label: 'وصل لي' },
   { value: 'rides', label: 'نقل الركاب' },
   { value: 'store', label: 'متجر محدد' },
 ];

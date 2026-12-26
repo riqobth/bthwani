@@ -301,7 +301,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
         )}
       </Card>
       <Card>
-        <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
+        <SectionTitle>طلبات وصل لي المتاحة</SectionTitle>
         {openRequests.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
         {openRequests.length === 0 ? (
           <EmptyState
@@ -315,7 +315,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
       </Card>
       {history.length ? (
         <Card>
-          <SectionTitle>سجل الطرود</SectionTitle>
+          <SectionTitle>سجل طلبات وصل لي</SectionTitle>
           {history.map(renderParcel)}
         </Card>
       ) : null}

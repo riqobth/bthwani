@@ -43,7 +43,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
       stage = kind + ' customer readback';
       const buyer = await login('customer', customer, '/?account=1');
       await buyer.getByText('تسجيل الخروج', { exact: true }).waitFor();
-      await button(buyer, kind === 'rides' ? 'خدمة نقل الركاب' : 'خدمة الطرود').click();
+      await button(buyer, kind === 'rides' ? 'خدمة نقل الركاب' : 'وصل لي').click();
       const customerPanel = buyer.getByTestId('customer-' + kind + '-panel');
       await customerPanel.getByText('المركبة المعتمدة للمهمة', { exact: true }).waitFor();
       await customerPanel.getByText(new RegExp('Sedan.*white.*' + plate)).waitFor();

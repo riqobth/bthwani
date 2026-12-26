@@ -198,10 +198,15 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
       onPress={()=>onOrder(value)}>{label}</Button>)}
    </Row>:null}
-   {!stores.length?<EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
+   {!stores.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
     title={searching||filterSummary?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
     description={searching||filterSummary?'يمكنك مسح البحث أو إزالة التصفية لعرض جميع المتاجر المتاحة.':'أعد تحديث القائمة أو تحقق من الفئات والخدمات الأخرى.'}
-    action={searching||filterSummary?<Button compact variant="tonal" onPress={()=>{if(searching)onQuery('');if(filterSummary)onFilters({})}}>مسح البحث والتصفية</Button>:<Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>}/>:null}
+    action={searching||filterSummary?<Button compact variant="tonal" onPress={()=>{if(searching)onQuery('');if(filterSummary)onFilters({})}}>مسح البحث والتصفية</Button>:<Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>}/>
+    {searching?<Stack gap="xs">
+     <Body color="muted">هل تريد إرسال غرض تملكه؟ يمكنك إنشاء طلب توصيل مستقل ومراجعة سعره قبل الموافقة.</Body>
+     <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
+    </Stack>:null}
+   </Stack>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;

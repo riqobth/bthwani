@@ -6,7 +6,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
-const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
+const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
 export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
@@ -34,8 +34,8 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
  </Stack>;
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
- const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
- const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الطرود وتسليمها.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
+ const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'وصل لي':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
+ const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الطرود وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
  return <WorkspaceHeading context="مساحة الكابتن" title={title} description={description}/>;
 }
 

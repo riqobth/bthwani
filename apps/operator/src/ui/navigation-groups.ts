@@ -10,8 +10,7 @@ export const navigationGroups=[
  {key:'operations',label:'التشغيل',items:[
   ['dispatch-monitor','متابعة التوصيل','geography'],
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
-  ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],
-  ['service-requests','طلبات الخدمات','catalog'],
+  ['logistics','وصل لي','catalog'],['mobility','نقل الركاب','captains'],
   ['global-shopping','التسوق العالمي المساعد','catalog'],
  ]},
  {key:'finance',label:'المالية',items:[

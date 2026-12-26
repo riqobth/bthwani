@@ -76,11 +76,11 @@ async function screenshot(page, name) {
     await openOperatorSection(op, 'السياسات');
     await op.getByRole('button', { name: 'استعادة الطلب', exact: true }).click();
     await op.getByRole('button', { name: 'إعادة إرسال الطلب نفسه', exact: true }).click();
-    await op.getByText('تم اعتماد إصدار سياسة الطرود رقم ' + published.version + '.', { exact: true }).waitFor();
+    await op.getByText('تم اعتماد إصدار سياسة وصل لي رقم ' + published.version + '.', { exact: true }).waitFor();
     assert.deepEqual(attempts[0], attempts[1]);
     console.log('PASS Operator publishes and recovers the exact parcel policy after reload');
 
-    await buyer.getByRole('button', { name: 'خدمة الطرود', exact: true }).click();
+    await buyer.getByRole('button', { name: 'وصل لي', exact: true }).click();
     await buyer.getByRole('button', { name: 'مستندات', exact: true }).waitFor();
     await accessibility(buyer, '[data-testid="customer-parcels-panel"]');
     await screenshot(buyer, 'customer-parcel-policy');
@@ -91,24 +91,24 @@ async function screenshot(page, name) {
     await areas.nth(1).click();
     for (const [label, value] of [
       ['عنوان الاستلام', 'شارع استلام السياسة'], ['عنوان التسليم', 'شارع تسليم السياسة'],
-      ['اسم المستلم', 'مستلم السياسة'], ['وصف الطرد', 'طرد سياسة ' + randomUUID()],
+      ['اسم المستلم', 'مستلم السياسة'], ['وصف الغرض', 'طرد سياسة ' + randomUUID()],
       ['خط عرض الاستلام', '15.3'], ['خط طول الاستلام', '44.2'],
       ['خط عرض التسليم', '15.4'], ['خط طول التسليم', '44.3'],
     ]) await buyer.getByLabel(label, { exact: true }).fill(value);
     await buyer.getByRole('button', { name: 'مستندات', exact: true }).click();
     await buyer.getByRole('button', { name: 'صغير', exact: true }).click();
     await buyer.getByLabel('الوزن بالكيلوجرام', { exact: true }).fill('1.001');
-    await buyer.getByRole('button', { name: 'إرسال طلب الطرد', exact: true }).click();
+    await buyer.getByRole('button', { name: 'إرسال طلب وصل لي', exact: true }).click();
     await buyer.getByText('اختر النوع والحجم المسموحين وأدخل وزنًا ضمن الحد المحدد.', { exact: true }).waitFor();
     await buyer.getByLabel('الوزن بالكيلوجرام', { exact: true }).fill('0.9');
     const creating = buyer.waitForResponse(r => new URL(r.url()).pathname === '/logistics/parcels' && r.request().method() === 'POST');
-    await buyer.getByRole('button', { name: 'إرسال طلب الطرد', exact: true }).click();
+    await buyer.getByRole('button', { name: 'إرسال طلب وصل لي', exact: true }).click();
     const created = await creating;
     assert.equal(created.status(), 201);
     let parcel = await created.json();
     assert.equal(parcel.parcelPolicyVersion, published.version);
     assert.deepEqual(parcel.parcelPolicyReturnReasons, ['recipient_refused']);
-    await buyer.getByText('طرد #' + parcel.id, { exact: true }).waitFor();
+    await buyer.getByText('طلب وصل لي #' + parcel.id, { exact: true }).waitFor();
     // A newer policy must leave this request's original return authority intact.
     await write(op, policyPath, {
       requestId: randomUUID(), expectedVersion: published.version, allowedItemTypes: ['electronics'],
@@ -142,7 +142,7 @@ async function screenshot(page, name) {
     await screenshot(captain, 'captain-parcel-policy');
     assert.equal(await panel.getByRole('button', { name: 'تم الإرجاع للمرسل', exact: true }).count(), 0);
     await coverage.checkpoint(op);await op.reload();
-    await openOperatorSection(op, 'الطرود واللوجستيات');
+    await openOperatorSection(op, 'وصل لي');
     const row = op.getByRole('row').filter({ hasText: '#' + parcel.id });
     await row.getByRole('button', { name: 'إغلاق التعذّر', exact: true }).click();
     const dialog = op.getByRole('dialog');

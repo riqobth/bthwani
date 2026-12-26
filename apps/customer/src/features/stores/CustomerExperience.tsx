@@ -32,7 +32,7 @@ export function CustomerExperience(){
  const previewStore:PublishedStore={id:1,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
  const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
- const extra:Record<string,string>={support:'الدعم',parcels:'الطرود',rides:'الرحلات'};
+ const extra:Record<string,string>={support:'الدعم',parcels:'وصل لي',rides:'الرحلات'};
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
  function navigate(next:CustomerPage){setInspected(null);setStore(false);dispatch({type:'navigate',screen:next})}
