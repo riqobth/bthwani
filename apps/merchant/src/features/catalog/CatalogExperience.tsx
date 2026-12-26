@@ -1,7 +1,7 @@
 import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
 import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
 import {StoreOverview} from '@bthwani/ui-expo/storefront-overview';
-import {StorefrontRatingButton} from '@bthwani/ui-expo/storefront-rating';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
 import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui-expo/storefront-categories';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
@@ -51,9 +51,7 @@ export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>v
     {store&&!store.snapshot?<Body color="muted">بيانات المتجر المنشورة غير متاحة للمعاينة.</Body>:null}
     {panel==='search'?<Field label="عبارة بحث منتجات المتجر" value={query} onChangeText={v=>{setQuery(v);setCollection('all')}}/>:null}
     {panel==='account'||panel==='share'?<Body role="status">{panel==='account'?'الحساب غير متاح في المعاينة.':'مشاركة الروابط الخارجية غير مفعّلة في المعاينة.'}</Body>:null}
-    {panel==='rating'&&store?.rating?<Card gap="xs"><Body emphasis="strong">تقييمات العملاء</Body>
-     {[5,4,3,2,1].map(n=><Body key={n}>{n} من 5 · {store.rating!.counts[n-1]??0}</Body>)}
-    </Card>:null}
+    {panel==='rating'&&store?.rating?<StorefrontRatingDialog rating={store.rating} onClose={()=>setPanel(null)}/>:null}
     {panel==='cart'?<Card gap="sm"><SectionTitle>سلة المتجر</SectionTitle>
      <Body>{quantity?`${item.title} × ${quantity}`:'السلة فارغة.'}</Body><Button onPress={()=>setPanel(null)}>إغلاق الفاتورة</Button>
     </Card>:null}

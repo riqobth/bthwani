@@ -66,6 +66,9 @@ async function run(){
   await sample.getByText('مشاركة الروابط الخارجية غير مفعّلة في المعاينة.',{exact:true}).waitFor();
   await sample.getByRole('button',{name:'حسابي',exact:true}).click();
   await sample.getByText('الحساب غير متاح في المعاينة.',{exact:true}).waitFor();
+  await sample.getByRole('button',{name:/عرض توزيع التقييمات/}).click();
+  await m.getByText('تقييمات العملاء',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إغلاق',exact:true}).click();
   await sample.getByTestId('store-handover-choice').waitFor();
   await sample.getByRole('button',{name:/الخريطة/}).click();
   await sample.getByText('فتح الخرائط الخارجية غير مفعّل في المعاينة.',{exact:true}).waitFor();

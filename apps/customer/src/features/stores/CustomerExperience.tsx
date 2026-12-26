@@ -1,11 +1,11 @@
 import {useReducer,useState} from 'react';
 import {ScrollView,useWindowDimensions,View} from 'react-native';
 import {createExperience,updateExperience} from '@bthwani/experience';
-import {Body,BrandIconAction,Button,Card,Field,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,BrandIconAction,Button,Card,Field,Row,SectionTitle,Title} from '@bthwani/ui-expo/components';
 import Feather from '@expo/vector-icons/Feather';
 import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
 import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui-expo/storefront-categories';
-import {StorefrontRatingButton} from '@bthwani/ui-expo/storefront-rating';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
 import {DiscoveryHero} from '../discovery/DiscoveryHero';
@@ -92,7 +92,7 @@ export function CustomerExperience(){
     </StorefrontSurface>
     {panel==='search'?<Field label="عبارة بحث منتجات المتجر" value={query} onChangeText={setQuery}/>:null}
     {panel==='share'?<Body role="status">مشاركة الروابط غير مفعّلة في المعاينة.</Body>:null}
-    {panel==='rating'?<Body role="status">لا توجد تقييمات في بيانات المعاينة.</Body>:null}
+    {panel==='rating'?<StorefrontRatingDialog rating={{count:0,total:0,counts:[0,0,0,0,0]}} onClose={()=>setPanel(null)}/>:null}
     {panel==='cart'?<Card gap="sm"><SectionTitle>سلة المتجر</SectionTitle>
      {review.lines.length?review.items.map(i=><Body key={i.itemId}>{i.expected.title} × {i.quantity}</Body>):<Body>السلة فارغة.</Body>}
      <Button onPress={()=>setPanel(null)}>إغلاق الفاتورة</Button></Card>:null}

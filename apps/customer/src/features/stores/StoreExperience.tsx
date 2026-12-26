@@ -393,15 +393,20 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
    </View>:null}
   </Stack>
   {invoiceOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
-   <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+   <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:detailSheet?0:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInvoiceOpen(false)}/>
-    <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{paddingVertical:8}}>
+    <SafeAreaView edges={detailSheet?['top','bottom']:[]} style={{width:'100%',maxWidth:detailSheet?undefined:560,flex:detailSheet?1:undefined,backgroundColor:theme.surface}}>
+    <ScrollView style={{width:'100%',maxHeight:detailSheet?'100%':'90%'}} contentContainerStyle={{paddingVertical:8}}>
      <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
-      <Button variant="secondary" onPress={()=>setInvoiceOpen(false)}>إغلاق الفاتورة</Button>
+      <Row alignItems="center" justifyContent="space-between" gap="sm">
+       <SectionTitle>{cartPanel?'تأكيد الطلب':'فاتورة المتجر'}</SectionTitle>
+       <Button variant="secondary" onPress={()=>setInvoiceOpen(false)}>إغلاق الفاتورة</Button>
+      </Row>
       {cartPanel??<><SectionTitle>سلة المتجر</SectionTitle><Body color="muted">السلة فارغة. أضف منتجًا لمراجعة فاتورتك.</Body></>}
       <Button variant="ghost" onPress={()=>{setInvoiceOpen(false);router.push({pathname:'/',params:{cart:'1'}})}}>كل السلات</Button>
      </Stack>
     </ScrollView>
+    </SafeAreaView>
    </View>
   </Modal>:null}
   {searchOpen||inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={closeProductDialog}>

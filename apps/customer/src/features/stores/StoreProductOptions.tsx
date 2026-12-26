@@ -51,9 +51,10 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
    const changed=!!line&&!sameOffer(line,offer);
    const limit=!line&&Object.keys(cart).length>=50;
    const disabled=busy||locked||status!=='ready'||quantity===null||quantity>=Math.min(offer.stockQty,10000)||changed||limit;
-   const description=<View key="description" style={{flex:1,minWidth:110,flexBasis:150}}><Stack gap="xs">
+   const price=<Body key="price" color="accent" background="tint" radius="control" padding="xs">{formatMoney(offer.priceMinor,offer.currency)}</Body>;
+   const description=<View key="description" style={{flex:1,minWidth:selectionSheet?64:110,flexBasis:selectionSheet?0:150}}><Stack gap="xs">
     {grouped||selectionSheet?<Body emphasis="strong">{offer.optionLabel??offer.title}</Body>:null}
-    <Body color="accent" background="tint" radius="control" padding="xs">{formatMoney(offer.priceMinor,offer.currency)}</Body>
+    {!selectionSheet?price:null}
     <Body size="caption" color="muted">{offer.unit} · المتاح {offer.stockQty}</Body>
     {changed&&line?<Body color="warning">تغير العرض المحفوظ. السابق {line.expected.title} · {line.expected.unit} · {formatMoney(line.expected.priceMinor,line.expected.currency)}</Body>:null}
    </Stack></View>;
@@ -68,7 +69,7 @@ export function StoreProductOptions({api,storeId,anchor,cart,busy,locked,selecti
    </Stack>;
    return selectionSheet?
     <Row key={offer.id} testID={`store-product-option-${offer.id}`} alignItems="center" flexWrap="wrap" gap="sm" padding="sm" borderTopWidth={1} borderColor="border">
-     {description}{actions}
+     {description}{price}{actions}
     </Row>:
     <Stack key={offer.id} testID={`store-product-option-${offer.id}`} gap="sm" padding="sm" radius="control" background={grouped?'tint':undefined}>
      {description}{actions}

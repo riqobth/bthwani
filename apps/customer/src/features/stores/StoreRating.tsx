@@ -1,70 +1,26 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type Session} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 import {CustomerReviewPanel,StoreReviewList} from './StoreReviews';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
-import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {StorefrontRatingButton} from '@bthwani/ui-expo/storefront-rating';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
 
 export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:number;compact?:boolean}){
  const [rating,setRating]=useState<Awaited<ReturnType<Client['storeRating']>>|null>();
  const [version,setVersion]=useState(0);
  const [open,setOpen]=useState(false);
- const theme=useDesignTheme();
  useEffect(()=>{
   void version;let live=true;setRating(undefined);
   void client.storeRating(id).then(r=>{if(live)setRating(r)}).catch(()=>{if(live)setRating(null)});
   return ()=>{live=false};
  },[client,id,version]);
- useEffect(()=>{
-  if(!open||Platform.OS!=='web')return;
-  const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();setOpen(false)}};
-  document.addEventListener('keydown',close);
-  return ()=>document.removeEventListener('keydown',close);
- },[open]);
  if(rating===undefined)return <Body role="status" color="muted">جارٍ تحميل التقييم…</Body>;
  if(rating===null)return <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>;
- const average=rating.count?rating.total/rating.count:0;
  return <>
   <StorefrontRatingButton count={rating.count} total={rating.total} compact={compact} onPress={()=>setOpen(true)}/>
-  <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
-   <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
-    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setOpen(false)}/>
-    <ScrollView style={{width:'100%',maxWidth:480,maxHeight:'90%'}} contentContainerStyle={{paddingVertical:8}}>
-     <Stack background="elevated" radius="panel" padding="lg" gap="md" borderWidth={1} borderColor="border">
-      <Row alignItems="center" justifyContent="space-between" gap="sm">
-       <SectionTitle>تقييمات العملاء</SectionTitle>
-       <Button compact variant="ghost" onPress={()=>setOpen(false)}>إغلاق</Button>
-      </Row>
-      <Stack gap="xs">
-       <SectionTitle align="center">{rating.count?`${average.toFixed(2)} / 5`:'لا توجد تقييمات للمتجر بعد.'}</SectionTitle>
-       {rating.count>0?<View accessibilityLabel={`${average.toFixed(2)} من 5`} style={{flexDirection:'row',justifyContent:'center',gap:3}}>
-        {[1,2,3,4,5].map(n=><MaterialCommunityIcons key={n} accessible={false}
-         name={average>=n?'star':average>=n-0.5?'star-half-full':'star-outline'} size={25} color={theme.warning}/>)}
-       </View>:null}
-       <Body align="center" color="muted">{`إجمالي التقييمات (${rating.count})`}</Body>
-      </Stack>
-      <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
-       {[5,4,3,2,1].map(score=>{
-        const count=rating.counts[score-1]??0;
-        const percent=rating.count?count/rating.count*100:0;
-        return <Row key={score} alignItems="center" gap="sm">
-         <Body emphasis="strong">{score}</Body>
-         <MaterialCommunityIcons name="star" size={19} color={theme.warning} accessible={false}/>
-         <View accessible={false} style={{flex:1,height:10,borderRadius:8,overflow:'hidden',backgroundColor:theme.control}}>
-          <View style={{height:'100%',width:`${percent}%`,borderRadius:8,backgroundColor:theme.warning}}/>
-         </View>
-         <Body>{`${count}`}</Body>
-        </Row>;
-       })}
-      </Stack>
-      <StoreReviewList client={client} id={id}/>
-     </Stack>
-    </ScrollView>
-   </View>
-  </Modal>
+  {open?<StorefrontRatingDialog rating={rating} onClose={()=>setOpen(false)}>
+   <StoreReviewList client={client} id={id}/>
+  </StorefrontRatingDialog>:null}
  </>;
 }
 
