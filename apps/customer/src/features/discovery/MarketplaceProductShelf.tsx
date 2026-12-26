@@ -73,6 +73,7 @@ export function MarketplaceProductShelf({api,categories,stores,disabled,onOpen,o
       </View>
       <Text numberOfLines={2} style={[typeStyle('body'),{color:theme.text,fontWeight:'700'}]}>{item.title}</Text>
       <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{store?.name??`متجر #${item.storeId}`}</Text>
+      <Text numberOfLines={1} style={[typeStyle('caption'),{color:theme.muted}]}>{item.unit}</Text>
       <Text style={[typeStyle('body'),{color:theme.accent,fontWeight:'700'}]}>{formatMoney(item.priceMinor,item.currency)}</Text>
      </Pressable>;
     })}

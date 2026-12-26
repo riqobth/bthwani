@@ -30,3 +30,9 @@ Consistency: the isolation requirement maps to `apps/{merchant,captain}/src/app/
 - [ ] Native device acceptance and independent exact-candidate review remain outstanding.
 
 The isolated migration qualification passed 558 checks. The focused Chrome qualification passed 25 checks. The live source check and affected Web builds passed.
+
+## Merchant catalogue preview refinement
+
+- [x] Connect the appearance preview to available Merchant offers and preserve local preview interactions.
+- [x] Add catalogue loading, failure and retry states without resetting the appearance draft.
+- [ ] Verify multi-offer preview interaction with a valid synthetic Merchant session.

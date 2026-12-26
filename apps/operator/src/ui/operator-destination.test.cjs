@@ -44,3 +44,9 @@ test('expired offer attention opens the matching dispatch filters',()=>{
   '/dispatch-monitor?status=ready&stage=expired');
  assert.equal(operatorDestination('dispatch-monitor',42),'/dispatch-monitor?orderId=42&open=1');
 });
+
+test('overview shortcuts open the pending and unassigned queues',()=>{
+ assert.equal(operatorDestination('order-monitor',undefined,undefined,'pending'),'/order-monitor?status=pending');
+ assert.equal(operatorDestination('dispatch-monitor',undefined,undefined,undefined,'unassigned-deliveries'),
+  '/dispatch-monitor?status=ready&stage=unassigned');
+});

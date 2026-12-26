@@ -127,6 +127,11 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   </Stack>
   <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
    revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
+  <Card gap="sm">
+   <SectionTitle>واجهة المتجر</SectionTitle>
+   <Body color="muted">افتح إعدادات المظهر لمعاينة واجهة العميل وتعديل المسودة وإرسالها للمراجعة.</Body>
+   <Button variant="secondary" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة مظهر المتجر</Button>
+  </Card>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>

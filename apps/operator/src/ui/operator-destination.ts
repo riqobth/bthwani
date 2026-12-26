@@ -1,6 +1,6 @@
 import type {OperatorOrderMonitorFilters} from '@bthwani/api-client';
 
-export type OperatorSectionView='published'|'active'|'unsettled'|'open'|'shopping-evidence'|'expired-offers';
+export type OperatorSectionView='published'|'active'|'unsettled'|'open'|'shopping-evidence'|'expired-offers'|'unassigned-deliveries';
 
 export function operatorDestination(
  key:string,targetId?:number,storeId?:number,
@@ -13,6 +13,8 @@ export function operatorDestination(
  if((key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined)
   return `/${key}?orderId=${targetId}&open=1`;
  if(key==='dispatch-monitor'&&view==='expired-offers')return '/dispatch-monitor?status=ready&stage=expired';
+ if(key==='dispatch-monitor'&&view==='unassigned-deliveries')return '/dispatch-monitor?status=ready&stage=unassigned';
+ if(key==='order-monitor'&&status)return `/order-monitor?status=${status}`;
  if(key==='ledger'&&view==='shopping-evidence'){
   const query=new URLSearchParams({view,...(targetId!==undefined?{evidenceId:String(targetId)}:{})});
   return `/ledger?${query}`;

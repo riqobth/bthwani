@@ -19,3 +19,13 @@ For the embedded isolation correction, use the existing `isEmbeddedAppearancePre
 
 ## Store section ordering
 Extend the existing appearance value with an optional permutation of campaigns and bundles. Keep legacy values valid. Validate at the database and HTTP boundaries, render the same order in Customer and synthetic previews, and use accessible move buttons in both editors. Verify publication, conflict and restoration with the existing appearance journey.
+
+## Merchant catalogue preview refinement
+
+The Store appearance editor loads the Merchant's available offers through the
+existing authorized catalogue read. The preview uses the Customer product
+cards and responsive grid, with per-offer local quantities, favorites, search
+and image reads. The preview does not reserve stock or write orders. A failed
+catalogue read can be retried without replacing the appearance draft. The
+preview still uses illustrative campaign and bundle sections and does not
+represent the complete live Store checkout.

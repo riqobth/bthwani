@@ -23,3 +23,10 @@ Exercise SQL consent and visibility, source and target ambiguity, missing and
 insufficient offers, unit/currency mismatches, exact totals and pagination.
 Verify client validation and the real Customer comparison, including failure
 and recovery. Keep delivery and discounts outside the merchandise total.
+
+## Basket item detail refinement
+
+For a successfully reviewed Store basket, show up to three item lines with
+quantity, sale unit, unit price and line total. Expand to inspect the remaining
+lines. Changed or unavailable baskets do not display the previous amounts as
+verified. The existing Store checkout remains the commitment boundary.

@@ -13,6 +13,11 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;
+const nextStep={offered:'راجع منطقة التوصيل والمركبة قبل قبول العرض.',
+ assigned:'انتظر إذن المتجر قبل استلام الطلب.',
+ authorized:'تحقق من نقطة الاستلام واستلم الطلب من المتجر.',
+ picked_up:'سلّم الطلب ثم اعرض رمز التسليم للعميل.',
+ delivered:'اكتملت المهمة.',expired:'انتهت صلاحية العرض.',withdrawn:'سُحب العرض.'} as const;
 export function Mission({task,send,busy,seconds,session,client,simulation=false,claimBlocked=false,vehicleBlocked=false,staleVehicle=false}:{client?:ReturnType<typeof productClient>;simulation?:boolean;claimBlocked?:boolean;vehicleBlocked?:boolean;staleVehicle?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
@@ -44,6 +49,10 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
    <ItemTitle>طلب رقم {orderId}</ItemTitle>
    <AssignedVehicleLabel vehicle={task.assignedVehicle}/>
    <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>
+   <Stack gap="xs" padding="sm" radius="control" background="tint">
+    <Body color="accent" emphasis="strong">الخطوة التالية</Body>
+    <Body>{nextStep[stage]}</Body>
+   </Stack>
   </Stack>
   {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Row gap="xs" flexWrap="wrap">
    {([

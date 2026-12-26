@@ -9,6 +9,9 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [preview,setPreview]=useState(false);
  const [published,setPublished]=useState<StoreAppearance>();
  const [previewItem,setPreviewItem]=useState<Offer>();
+ const [previewItems,setPreviewItems]=useState<Offer[]>([]);
+ const [itemsState,setItemsState]=useState<'loading'|'ready'|'error'>('loading');
+ const [itemsRefresh,setItemsRefresh]=useState(0);
  const [publicStore,setPublicStore]=useState<PublishedStore>();
  const [media,setMedia]=useState<PublicStoreMedia>();
  const [rating,setRating]=useState<Awaited<ReturnType<typeof client.storeRating>>>();
@@ -22,19 +25,28 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [refresh,setRefresh]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly retries the appearance read.
  useEffect(()=>{
-  let live=true;setData(undefined);setPreviewItem(undefined);setPublicStore(undefined);setMedia(undefined);setRating(undefined);setLoadState('loading');setMessage('');
+  let live=true;setData(undefined);setPreviewItem(undefined);setPreviewItems([]);setPublicStore(undefined);setMedia(undefined);setRating(undefined);setLoadState('loading');setMessage('');
   void client.publicStore(id).then(v=>{if(live)setPublicStore(v)},()=>{});
   void client.publicStoreMedia([id]).then(v=>{if(live)setMedia(v[0])},()=>{});
   void client.storeRating(id).then(v=>{if(live)setRating(v)},()=>{});
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
-  void client.items(session,id).then(items=>{
-   if(!live)return;
-   const chosen=items.find(item=>item.available)??items[0];
-   setPreviewItem(chosen?{id:chosen.id,storeId:chosen.storeId,title:chosen.title,unit:chosen.unit,priceMinor:chosen.priceMinor,currency:chosen.currency,stockQty:chosen.stockQty}:undefined);
-  },()=>{if(live)setPreviewItem(undefined)});
   void client.storeAppearance(session,id).then(v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false);setLoadState('ready')}},()=>{if(live){setLoadState('error');setMessage('تعذر تحميل المظهر.')}});
   return ()=>{live=false};
  },[client,session,id,refresh]);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: itemsRefresh explicitly retries the catalogue read.
+ useEffect(()=>{
+  let live=true;
+  setItemsState('loading');setPreviewItem(undefined);setPreviewItems([]);
+  void client.items(session,id).then(items=>{
+   if(!live)return;
+   const chosen=items.find(item=>item.available)??items[0];
+   setPreviewItems(items.filter(item=>item.available).map(item=>({id:item.id,storeId:item.storeId,title:item.title,
+    unit:item.unit,priceMinor:item.priceMinor,currency:item.currency,stockQty:item.stockQty})));
+   setPreviewItem(chosen?{id:chosen.id,storeId:chosen.storeId,title:chosen.title,unit:chosen.unit,priceMinor:chosen.priceMinor,currency:chosen.currency,stockQty:chosen.stockQty}:undefined);
+   setItemsState('ready');
+  },()=>{if(live)setItemsState('error')});
+  return ()=>{live=false};
+ },[client,session,id,itemsRefresh]);
  async function change(command:'save'|'submit'){
   if(!data||busy||needsReload||command==='save'&&!validStoreAppearance(draft))return;
   setBusy(true);setMessage('');
@@ -79,8 +91,13 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
     <StorefrontIdentity name={name} subtitle={publicStore?`${publicStore.activity} · ${publicStore.city}`:'واجهة المتجر'} appearance={draft}
      logoUri={media?.logo?client.storeMediaImageUri(id,'logo',media.logo.digest):undefined} logoAlt={media?.logo?.alt}/>
    </StorefrontSurface></>:<Banner tone="warning" role="alert">أدخل لونًا بصيغة HEX صحيحة.</Banner>}
-   <Button disabled={!validStoreAppearance(draft)} onPress={()=>setPreview(true)}>تجربة واجهة المتجر</Button>
+   {itemsState==='loading'?<Body role="status" color="muted">جارٍ تحميل منتجات المعاينة.</Body>:null}
+   {itemsState==='error'?<Banner tone="warning" role="alert">تعذّر تحميل منتجات المتجر للمعاينة.
+    <Button variant="secondary" onPress={()=>setItemsRefresh(n=>n+1)}>إعادة تحميل منتجات المعاينة</Button>
+   </Banner>:null}
+   <Button disabled={!validStoreAppearance(draft)||itemsState!=='ready'} onPress={()=>setPreview(true)}>تجربة واجهة المتجر</Button>
    {preview&&validStoreAppearance(draft)?<CatalogExperience onClose={()=>setPreview(false)}
+    items={previewItems} imageAccess={{client,session,storeId:id,active:true}}
     store={{name,appearance:draft,published,snapshot:publicStore,media,rating,mediaImageUri:client.storeMediaImageUri}} item={previewItem??{id:1,storeId:id,title:'منتج تجريبي',unit:'قطعة',priceMinor:250,currency:'YER',stockQty:12}}/>:null}
    {!previewItem?<Body size="caption" color="muted">تستخدم المعاينة منتجًا تجريبيًا عند عدم توفر صنف محمّل من المتجر.</Body>:null}
    <Button disabled={busy||needsReload||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>

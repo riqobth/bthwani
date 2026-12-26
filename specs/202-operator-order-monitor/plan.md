@@ -22,3 +22,9 @@ The browser journey covers failed reads, successful retry, reopening the list an
 ## Quick order filters
 
 Use the existing status and delivery-stage query parameters for three shortcuts. A stage filter applies to delivery orders only. Reset the cursor when changing filters, keep the form synchronized with the URL and leave all mutations with their existing owners. Verify each query and clearing in the Operator browser.
+
+## Overview shortcuts
+
+The Operator overview links to the existing pending acceptance, unassigned
+delivery and expired offer filters. These links perform navigation only.
+The route helper test covers the pending and unassigned query parameters.

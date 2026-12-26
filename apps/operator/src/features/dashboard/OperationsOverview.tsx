@@ -135,6 +135,13 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
     <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>
    </Card>
   </div>
+  <Card title="متابعة الطلبات والتوصيل">
+   <Space wrap>
+    <Button onClick={()=>onNavigate('order-monitor',undefined,undefined,'pending')}>طلبات بانتظار قبول المتجر</Button>
+    <Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'unassigned-deliveries')}>طلبات جاهزة بلا كابتن</Button>
+    <Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'expired-offers')}>عروض توصيل منتهية</Button>
+   </Space>
+  </Card>
   <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
