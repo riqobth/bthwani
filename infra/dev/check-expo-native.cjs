@@ -51,9 +51,17 @@ for(const role of roles){
  assert.equal(background,role==='captain',role+': unexpected background location setting');
  assert.equal((info.UIBackgroundModes??[]).includes('location'),role==='captain');
  assert.ok(info.NSMicrophoneUsageDescription,role+': missing microphone explanation');
- const profile=JSON.parse(readFileSync(path.join(cwd,'eas.json'),'utf8')).build.development;
+ const profiles=JSON.parse(readFileSync(path.join(cwd,'eas.json'),'utf8')).build;
+ const profile=profiles.development;
  assert.equal(profile.developmentClient,true);
  assert.equal(profile.distribution,'internal');
  assert.equal(profile.android?.buildType,'apk');
+ const qualification=profiles.qualification;
+ assert.equal(qualification.developmentClient,false);
+ assert.equal(qualification.distribution,'internal');
+ assert.equal(qualification.environment,'development');
+ assert.equal(qualification.android?.buildType,'apk');
+ assert.equal(qualification.ios?.simulator,false);
+ assert.equal(qualification.autoSubmit,undefined);
  console.log('PASS '+role+' native configuration');
 }

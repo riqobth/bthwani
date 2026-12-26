@@ -49,6 +49,16 @@ def missing_native_module(nodes, package):
     return None
 
 
+def resumed_activity(output):
+    # Android releases use different labels. Prefer the top-resumed record
+    # when present so a background activity cannot authorize input.
+    for label in ("topResumedActivity=", "mResumedActivity:", "ResumedActivity:"):
+        match = re.search(r"^\s*" + re.escape(label) + r"\s*([^\n]+)", output, re.MULTILINE)
+        if match:
+            return match[1]
+    return ""
+
+
 ADB_OPTIONS = dict(capture_output=True, text=True, timeout=25)
 MAX_RECORD_ID = 9223372036854775807
 
@@ -109,10 +119,8 @@ class Device:
 
     def nodes(self):
         activity = self.foreground()
-        resumed = next((line for line in activity.splitlines() if "topResumedActivity=" in line), "")
-        if not resumed:
-            resumed = next((line for line in activity.splitlines() if "mResumedActivity:" in line), "")
-        if not re.search(r"\b" + re.escape(self.package) + r"/", resumed):
+        resumed = resumed_activity(activity)
+        if not re.search(r"(?<![A-Za-z0-9_.])" + re.escape(self.package) + r"/", resumed):
             raise RuntimeError("Expected BTHWANI development client is not foreground")
         nodes = hierarchy(self.accessibility_xml())
         missing = missing_native_module(nodes, self.package)
