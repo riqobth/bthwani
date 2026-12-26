@@ -61,15 +61,19 @@ async function run(){
      await page.getByRole('button',{name:'دخول',exact:true}).click();
     }
     if(role==='customer'){
+     await page.getByRole('button',{name:'البحث في المتاجر والمنتجات',exact:true}).click();
      const search=page.getByLabel('البحث في المتاجر',{exact:true});
      await search.waitFor();
      await capture();
      assert.ok((await search.boundingBox()).y<(await page.getByText('اكتشف متاجرك القريبة',{exact:true}).boundingBox()).y);
      await search.fill('اختبار');
      await page.getByTestId('market-store-1').waitFor();
-     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor({state:'detached'});
+     await page.getByTestId('marketplace-availability-strip').waitFor({state:'detached'});
      await page.getByRole('button',{name:'مسح البحث',exact:true}).click();
-     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'العودة من البحث',exact:true}).click();
+     await page.getByTestId('marketplace-availability-strip').waitFor();
+     assert.equal(await page.getByRole('button',{name:'البحث بالباركود',exact:true}).count(),0);
+     await page.getByRole('button',{name:'البحث في المتاجر والمنتجات',exact:true}).click();
      await page.getByRole('button',{name:'البحث بالباركود',exact:true}).click();
      await page.getByLabel('باركود المنتج',{exact:true}).fill('4006381333931');
      await page.getByRole('button',{name:'البحث عن عروض الباركود',exact:true}).click();
@@ -77,13 +81,13 @@ async function run(){
      barcodeFails=false;
      await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
      await page.getByText('لا توجد عروض متاحة لهذا الباركود.',{exact:true}).waitFor();
-     await page.getByRole('button',{name:'البحث بالباركود',exact:true}).click();
-     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'العودة إلى البحث',exact:true}).click();
      await page.getByRole('button',{name:'تصفية',exact:true}).click();
      await page.getByText('تصفية حسب الخدمة',{exact:true}).waitFor();
      await page.getByRole('button',{name:'يستقبل الطلبات الآن',exact:true}).click();
      await page.getByRole('button',{name:'تصفية',exact:true}).click();
-     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'العودة من البحث',exact:true}).click();
+     await page.getByTestId('marketplace-availability-strip').waitFor();
     }else if(role==='merchant'){
      const focus=page.getByTestId('merchant-current-orders');
      await focus.getByText('بانتظار القبول',{exact:true}).waitFor();

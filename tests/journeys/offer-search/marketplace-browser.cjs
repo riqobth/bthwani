@@ -3,7 +3,7 @@ const {expect}=require('playwright/test');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 
 const origin='http://customer.localhost:'+(process.env.BTHWANI_PREVIEW_PORT||'60279');
-const store={id:789,name:'متجر رحلة البحث',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
+const store={id:789,categoryId:null,name:'متجر رحلة البحث',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
  acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,
  openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
 const offer={id:903,storeId:store.id,title:'تمر رحلة البحث',priceMinor:450,currency:'YER',unit:'علبة',stockQty:5};
@@ -51,7 +51,8 @@ async function verify(){
   const storeCard=page.getByTestId('market-store-'+store.id);
   await expect(storeCard.getByText(store.name,{exact:true})).toBeVisible();
   assert.equal(await storeCard.locator('img').count(),0,'a category illustration must not stand in for a Store logo');
-  await page.getByRole('button',{name:'البحث عن منتج',exact:true}).click();
+  await page.goto(origin+'/?browse=1&search=1');
+  await page.getByRole('tab',{name:'المنتجات',exact:true}).click();
   const field=page.getByLabel('البحث عن منتج في جميع المتاجر',{exact:true});
   const submit=page.getByRole('button',{name:'بحث في كل المتاجر',exact:true});
   await field.fill('بحث بطيء');
@@ -81,7 +82,7 @@ async function verify(){
   await page.getByRole('button',{name:'عرض تفاصيل '+offer.title,exact:true}).click();
   await page.waitForURL(url=>url.pathname===`/store/${store.id}`&&url.searchParams.get('item')===String(offer.id));
   await expect(page.getByRole('button',{name:'إغلاق التفاصيل',exact:true})).toBeVisible();
-  await expect(page.getByLabel('إضافة '+offer.title+' من التفاصيل',{exact:true})).toBeVisible();
+  await expect(page.getByTestId('store-product-option-'+offer.id).getByRole('button',{name:'إضافة للسلة',exact:true})).toBeEnabled();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).click();
   await page.getByRole('button',{name:'العودة إلى نتائج المنتجات',exact:true}).click();
@@ -110,8 +111,8 @@ async function verifyLive(){
   const published=await stores.json();
   const target=published.find(store=>store.name==='متجر البحث النصي 101');
   assert.ok(target&&published.filter(store=>store.id<target.id).length>=100);
-  await page.goto(origin+'/?browse=1');
-  await page.getByRole('button',{name:'البحث عن منتج',exact:true}).click();
+  await page.goto(origin+'/?browse=1&search=1');
+  await page.getByRole('tab',{name:'المنتجات',exact:true}).click();
   await page.getByLabel('البحث عن منتج في جميع المتاجر',{exact:true}).fill('ارز تجربة البحث النصي');
   const result=page.waitForResponse(response=>new URL(response.url()).pathname==='/public/marketplace-offers');
   await page.getByRole('button',{name:'بحث في كل المتاجر',exact:true}).click();

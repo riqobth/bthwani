@@ -214,7 +214,7 @@ async function verify(){
   assert.deepEqual(writes,[]);
   c.off('request',recordWrite);
   stage='marketplace measured barcode pagination and return';
-  await coverage.checkpoint(c);await c.goto(origin+'/?browse=1');
+  await coverage.checkpoint(c);await c.goto(origin+'/?browse=1&search=1');
   let barcodeRows;
   const barcodePath=url=>url.pathname==='/public/marketplace/variable-offers';
   await c.route(barcodePath,async route=>{

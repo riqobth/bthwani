@@ -82,6 +82,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer"/>
    <View style={{flex:1}}/>
+   {searchButton}
    {utilities}
    {!accountLocation?locationButton:null}
    <PwaInstall/>

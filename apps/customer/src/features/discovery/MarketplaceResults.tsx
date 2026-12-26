@@ -96,7 +96,9 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
- const [barcodeOpen,setBarcodeOpen]=useState(false);
+ const [barcodeRequested,setBarcodeOpen]=useState(false);
+ const barcodeOpen=searchMode&&barcodeRequested;
+ useEffect(()=>{if(!searchMode)setBarcodeOpen(false)},[searchMode]);
  const [categoriesOpen,setCategoriesOpen]=useState(false);
  const [productCategoriesOpen,setProductCategoriesOpen]=useState(false);
  const [nearbyOpen,setNearbyOpen]=useState(false);
@@ -165,7 +167,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
-  {searchMode?<Stack gap="sm" testID="marketplace-search-header">
+  {searchMode&&!barcodeOpen?<Stack gap="sm" testID="marketplace-search-header">
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
     <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"
      onPress={()=>{onQuery('');setProductSearchOpen(false);if(filtersOpen)onToggleFilters();router.replace('/')}}
@@ -226,8 +228,8 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
   </Stack>:null}
   {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
-  {!barcodeOpen&&!productSearchOpen&&!browseOnly?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
-  {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى المتاجر</Button>
+  {searchMode&&!barcodeOpen&&!productSearchOpen?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
+  {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}

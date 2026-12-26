@@ -24,6 +24,8 @@ async function run(){
   await require('../_shared/store-search.cjs').searchStore(page,'00000000000024');
   await page.getByTestId('market-offer-'+itemId).waitFor({state:'hidden'});
   await page.goto(origin+'/');
+  assert.equal(await page.getByRole('button',{name:'البحث بالباركود',exact:true}).count(),0);
+  await page.goto(origin+'/?browse=1&search=1');
   await page.getByRole('button',{name:'البحث بالباركود',exact:true}).click();
   const barcode=page.getByLabel('باركود المنتج',{exact:true});
   await barcode.fill('٠٠٠٠٠٠٠٠٠٠٠٠١٧');
