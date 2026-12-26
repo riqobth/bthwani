@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/me/favorite-offers/{{itemId}}"
+method: PUT
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response evidence", () => { const r=pm.response.json(); pm.expect(r.itemId).to.eql(Number(pm.variables.get("itemId"))); pm.expect(r.saved).to.eql(true); });
+    language: text/javascript
+order: 2000

@@ -68,6 +68,23 @@ func (q *Queries) FavoriteState(ctx context.Context, arg FavoriteStateParams) ([
 	return result, err
 }
 
+const offerFavoriteState = `-- name: OfferFavoriteState :one
+SELECT discovery.offer_favorite_state($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type OfferFavoriteStateParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Desired pgtype.Bool
+}
+
+func (q *Queries) OfferFavoriteState(ctx context.Context, arg OfferFavoriteStateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, offerFavoriteState, arg.Subject, arg.Target, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const orderStoreRating = `-- name: OrderStoreRating :one
 SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer)::jsonb AS result
 `
@@ -80,6 +97,17 @@ type OrderStoreRatingParams struct {
 
 func (q *Queries) OrderStoreRating(ctx context.Context, arg OrderStoreRatingParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderStoreRating, arg.Subject, arg.Target, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const popularOffers = `-- name: PopularOffers :one
+SELECT discovery.popular_offers($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PopularOffers(ctx context.Context, storeID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, popularOffers, storeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -130,6 +158,30 @@ type SelectFavoritesParams struct {
 
 func (q *Queries) SelectFavorites(ctx context.Context, arg SelectFavoritesParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, selectFavorites, arg.Subject, arg.BeforeID, arg.StoreIds)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const selectOfferFavorites = `-- name: SelectOfferFavorites :one
+SELECT discovery.select_offer_favorites($1::uuid,$2::bigint,
+ $3::bigint[],$4::bigint)::jsonb AS result
+`
+
+type SelectOfferFavoritesParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+	OfferIds []int64
+	StoreID  pgtype.Int8
+}
+
+func (q *Queries) SelectOfferFavorites(ctx context.Context, arg SelectOfferFavoritesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, selectOfferFavorites,
+		arg.Subject,
+		arg.BeforeID,
+		arg.OfferIds,
+		arg.StoreID,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

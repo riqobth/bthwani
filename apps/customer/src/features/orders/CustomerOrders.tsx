@@ -30,13 +30,14 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
  const [search,setSearch]=useState('');
+ const [handover,setHandover]=useState<'delivery'|'pickup'>();
  const draft=query.trim();
  const invalid=!!draft&&!validCustomerOrderSearch(draft);
  const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const [retry,setRetry]=useState(0);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
- const key=`${filter}:${before??'newest'}:${search}:${retry}:${actions.version}`;
+ const key=`${filter}:${handover??'all'}:${before??'newest'}:${search}:${retry}:${actions.version}`;
  const current=!invalid&&draft===search&&read?.key===key&&read.client===client&&read.session===session?read.result:undefined;
 
  useEffect(()=>{
@@ -51,7 +52,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   let timer:ReturnType<typeof setTimeout>|undefined;
   async function fetchPage(){
    try{
-    const result=await client.customerOrderPage(session,filter,before,search||undefined);
+    const result=await client.customerOrderPage(session,filter,before,search||undefined,handover);
     if(!current)return;
     setRead({key,client,session,result});
     if(filter!=='past')timer=setTimeout(()=>void fetchPage(),12000);
@@ -65,7 +66,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   }
   void fetchPage();
   return ()=>{current=false;if(timer!==undefined)clearTimeout(timer)};
- },[client,session,filter,before,key,busy,actions.busy,invalid,draft,search]);
+ },[client,session,filter,handover,before,key,busy,actions.busy,invalid,draft,search]);
 
  const theme=useDesignTheme();
  const page=current&&current!=='unavailable'?current:undefined;
@@ -83,6 +84,13 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   <Row gap="xs" flexWrap="wrap">
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
+  </Row>
+  <Row gap="xs" flexWrap="wrap" testID="customer-order-handover-filter">
+   {([['all','كل طرق التسليم'],['delivery','التوصيل'],['pickup','الاستلام من المتجر']] as const).map(([id,label])=>{
+    const selected=id==='all'?handover===undefined:handover===id;
+    return <Button key={id} selected={selected} disabled={busy}
+     variant={selected?'tonal':'secondary'} onPress={()=>{setCursors([]);setHandover(id==='all'?undefined:id)}}>{label}</Button>;
+   })}
   </Row>
   {current===undefined&&!invalid?<Stack gap="sm">
    <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>

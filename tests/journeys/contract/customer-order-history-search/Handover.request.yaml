@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/orders/page?state=all&handover=delivery"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenCustomer}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("only owned deliveries", () => { const rows=pm.response.json().items; pm.expect(rows.map(r=>r.id)).to.eql([9392,9390]); rows.forEach(r=>pm.expect(r.handoverMethod).to.eql("delivery")); });
+    language: text/javascript
+order: 1000

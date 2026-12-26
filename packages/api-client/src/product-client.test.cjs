@@ -4621,3 +4621,76 @@ test('category icon library validates uploads, results and image URLs',async()=>
   await assert.rejects(api.uploadOperatorCategoryIcon(browser,input),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('Store media validates publication authority, private previews and public metadata', async () => {
+ const api=client('browser'),digest='a'.repeat(64);
+ const asset={digest,alt:'شعار',rightsReference:'مرجع',preview:'YWJj'};
+ const state={revision:'1',state:'draft',publishedRevision:null,history:[],draft:{logo:asset,cover:null}};
+ try {
+  let calls=fixture(state);
+  assert.deepEqual(await api.storeMedia(browser,7),state);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/media');
+  calls=fixture(state);
+  for(const command of ['publish','return','restore'])
+   await assert.rejects(api.changeStoreMedia(browser,7,{revision:'0',command}),rejected(400));
+  await assert.rejects(api.changeStoreMedia(browser,7,{revision:'0',command:'submit'},true),rejected(400));
+  await assert.rejects(api.changeStoreMedia(browser,7,{revision:'0',command:'upload',kind:'logo',
+   base64:'YWJj',alt:'شعار',rightsReference:'مرجع',rightsConfirmed:false}),rejected(400));
+  assert.equal(calls.length,0);
+  fixture({...state,revision:'3'});
+  await assert.rejects(api.changeStoreMedia(browser,7,{revision:'1',command:'submit'}),rejected(503));
+  const publicAsset={digest,alt:'شعار'};
+  fixture([{storeId:7,logo:publicAsset,cover:null}]);
+  assert.equal((await api.publicStoreMedia([7]))[0].logo.digest,digest);
+  fixture([{storeId:7,logo:asset,cover:null}]);
+  await assert.rejects(api.publicStoreMedia([7]),rejected(503));
+  fixture([{storeId:8,logo:publicAsset,cover:null}]);
+  await assert.rejects(api.publicStoreMedia([7]),rejected(503));
+  calls=fixture([]);
+  await assert.rejects(api.publicStoreMedia([7,7]),rejected(400));
+  assert.equal(calls.length,0);
+  assert.equal(api.storeMediaImageUri(7,'logo',digest),'http://127.0.0.1:1/store-media/7/logo/'+digest);
+  assert.throws(()=>api.storeMediaImageUri(7,'logo','../invalid'),rejected(400));
+ } finally {global.fetch=originalFetch}
+});
+
+test('Offer favorites reject mismatched private readback and popularity results', async () => {
+ const api=client('browser'),row={itemId:9,storeId:7,title:'خبز'};
+ try {
+  let calls=fixture({items:[row],more:false});
+  assert.deepEqual([...await api.favoriteOfferPageStatus(browser,[9])],[9]);
+  assert.equal(new URL(calls[0].url).searchParams.get('offerIds'),'9');
+  fixture({items:[{...row,storeId:8}],more:false});
+  await assert.rejects(api.favoriteOffers(browser,undefined,7),rejected(503));
+  fixture({items:[{...row,itemId:10}],more:false});
+  await assert.rejects(api.favoriteOfferPageStatus(browser,[9]),rejected(503));
+  fixture({itemId:9,saved:false});
+  await assert.rejects(api.setFavoriteOffer(browser,9,true),rejected(503));
+  calls=fixture([]);
+  assert.deepEqual(await api.popularStoreOffers(7),[]);
+  assert.equal(new URL(calls[0].url).pathname,'/public/stores/7/popular-offers');
+  fixture([9,9]);
+  await assert.rejects(api.popularStoreOffers(7),rejected(503));
+  calls=fixture([]);
+  assert.throws(()=>api.favoriteOfferPageStatus(browser,[9,9]),rejected(400));
+  assert.equal(calls.length,0);
+ } finally {global.fetch=originalFetch}
+});
+
+test('Customer order handover filters reject mismatched results and invalid inputs',async()=>{
+ const api=client('browser');
+ const pickup={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',
+  currency:'YER',totalMinor:250,handoverMethod:'pickup',
+  items:[{itemId:1,title:'خبز',unit:'قطعة',unitPriceMinor:250,quantity:1,lineTotalMinor:250}]};
+ try{
+  global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':'a'.repeat(64)}});
+  await api.list(browser);
+  let calls=fixture({items:[pickup],more:false});
+  assert.deepEqual((await api.customerOrderPage(browser,'all',undefined,'خبز','pickup')).items,[pickup]);
+  assert.equal(new URL(calls[0].url).searchParams.get('handover'),'pickup');
+  await assert.rejects(api.customerOrderPage(browser,'all',undefined,undefined,'delivery'),rejected(503));
+  calls=fixture({items:[],more:false});
+  await assert.rejects(api.customerOrderPage(browser,'all',undefined,undefined,'other'),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});

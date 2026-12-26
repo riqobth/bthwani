@@ -1426,6 +1426,12 @@ try:
     return
    if mode=='store-appearance':
     stage='focused store appearance'
+    sql((JOURNEYS/'store-media/qualify.sql').read_text())
+    check('Store media SQL authority, history and cleanup',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-media',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id,
+       'tokenMerchant':a[1],'tokenOperator':c[1],'tokenCustomer':b[1]},check)
     path=f'/stores/{f_store_id}/appearance'
     initial=get(path,a[1])
     check('appearance starts at the default revision',initial[0]==200 and initial[1]['revision']=='0')
@@ -1470,8 +1476,11 @@ try:
      check('Section ordering fixture publishes its order',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
-            input=json.dumps([url,a[2:],c[2:],section_store]),text=True,timeout=130,check=True)
+            input=json.dumps([url,a[2:],c[2:],section_store,store_category_id('البقالات والسوبر ماركت')]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-media/browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=160,check=True)
+     check('Merchant, Operator and Customer media review and recovery journey',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
      check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
@@ -1541,9 +1550,18 @@ try:
     return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
+     sql((JOURNEYS/'offer-favorites/qualify.sql').read_text())
+     check('Offer favorites and popularity SQL boundaries',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/offer-favorites',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id,'itemId':f_item['id'],
+        'tokenCustomer':b[1],'tokenOther':c[1]},check)
      if os.environ.get('BTHWANI_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'offer-favorites/browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:],f_store_id,f_item['id'],f_item['title']]),text=True,timeout=130,check=True)
+      check('Customer offer favorites, popularity and invoice browser journey',True)
      stage='private Store favorites'
      base='/me/favorite-stores'; path=base+'/'+str(f_store_id)
      put=lambda who:call(url,path,'PUT',None,token(who[1]))
@@ -2530,6 +2548,17 @@ try:
      WHERE o.id BETWEEN 9400 AND 9425 AND i.id={f_item['id']};
      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
      SELECT 9400,i.id,i.stock_id,i.stock_id,'خبز بُرّ','رغيف',250,1,250 FROM catalog.store_items i WHERE i.id={second_item['id']};""")
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة تصفية الطلبات')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة تصفية الطلبات')")
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
+      handover_method,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name,delivery_source)
+      SELECT n,gen_random_uuid(),CASE WHEN n=9391 THEN 1 ELSE 2 END,{f_store_id},
+       CASE WHEN n=9392 THEN 'completed' ELSE 'pending' END,'YER',250,'delivery',
+       {area},'مدينة تصفية الطلبات','منطقة تصفية الطلبات','عنوان تجريبي','مستلم تجريبي','bthwani'
+      FROM generate_series(9390,9392) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'طلب توصيل اختباري','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9390 AND 9392 AND i.id={f_item['id']};""")
     try:
      route='/orders/page'
      def search(text,**params):
@@ -2545,6 +2574,18 @@ try:
      check('Search paginates newest first with an exclusive cursor',
       first[0]==second[0]==200 and first[1]['more'] and not second[1]['more'] and
       ids(first)==list(range(9424,9404,-1)) and ids(second)==[9404,9403,9402])
+     check('Handover filters combine with state and search before pagination and enforce ownership',
+      ids(get(route+'?state=all&handover=delivery',b[1]))==[9392,9390] and
+      ids(get(route+'?state=active&handover=delivery',b[1]))==[9390] and
+      ids(get(route+'?state=past&handover=delivery',b[1]))==[9392] and
+      ids(search('توصيل',handover='delivery'))==[9392,9390] and
+      ids(search('توصيل',handover='pickup'))==[] and
+      ids(get(route+'?state=all&handover=delivery',a[1]))==[9391] and
+      ids(get(route+'?state=all&handover=pickup',b[1]))==ids(get(route+'?state=all',b[1])))
+     check('Handover filters reject invalid and duplicate values',
+      get(route+'?state=all&handover=',b[1])[0]==400 and
+      get(route+'?state=all&handover=delivery&handover=pickup',b[1])[0]==400 and
+      get(route+'?state=all&handover=unknown',b[1])[0]==400)
      check('Search rejects duplicates, excess words, controls and anonymous callers',
       get(route+'?state=all&search=one&search=two',b[1])[0]==400 and search('a'*81)[0]==400 and
       search('1 2 3 4 5 6 7 8 9')[0]==400 and search('a\nb')[0]==400 and call(url,route+'?state=all')[0]==401)
@@ -2555,7 +2596,7 @@ try:
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/customer-order-history-search',
        P/'contracts/http/openapi.json',{'baseUrl':url,'tokenCustomer':b[1]},check)
     finally:
-     sql('DELETE FROM commerce.order_items WHERE order_id BETWEEN 9400 AND 9425; DELETE FROM commerce.orders WHERE id BETWEEN 9400 AND 9425')
+     sql('DELETE FROM commerce.order_items WHERE order_id BETWEEN 9390 AND 9392 OR order_id BETWEEN 9400 AND 9425; DELETE FROM commerce.orders WHERE id BETWEEN 9390 AND 9392 OR id BETWEEN 9400 AND 9425')
     return
    if mode=='operator-expired-offer-attention':
     stage='Operator expired offer attention'

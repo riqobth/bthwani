@@ -8,17 +8,32 @@ async function run(){
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
-  const base={id:1,name:'متجر',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
+  const base={id:1,categoryId:2,name:'متجر',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
    acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,
    openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
+  await page.route(/\/discovery-categories(?:\?|$)/,route=>route.fulfill({json:[
+   {id:1,nameAr:'مطاعم',icon:'restaurant',destination:'stores',active:true,revision:'1',sortOrder:10},
+   {id:2,nameAr:'بقالات',icon:'groceries',destination:'stores',active:true,revision:'1',sortOrder:20},
+   ...[
+    ['وصل لي','parcel','parcels'],['حلويات','bakery','stores'],['خضروات وفواكه','produce','stores'],
+    ['لحوم','meat','stores'],['صيدليات','pharmacy','stores'],['ملابس','clothing','stores'],
+    ['إلكترونيات','electronics','stores'],['عطور','perfume','stores'],['إكسسوارات','accessories','stores'],
+    ['قرطاسيات','stationery','stores'],['منظفات','cleaning','stores'],['هدايا','gift','stores'],
+    ['عسل','honey','stores'],['منزلية','household','stores'],['رحلات','ride','rides'],
+   ].map(([nameAr,icon,destination],index)=>({id:index+3,nameAr,icon,destination,active:true,revision:'1',sortOrder:(index+3)*10})),
+  ]}));
   await page.route(/\/public\/stores(?:\?|$)/,async route=>{
    await route.fulfill({json:Array.from({length:25},(_,i)=>({
-    ...base,id:9001+i,name:'متجر '+String(i+1).padStart(2,'0'),activity:i===24?'مطاعم':base.activity,
+    ...base,id:9001+i,name:`متجر ${String(i+1).padStart(2,'0')}`,categoryId:i===24?1:2,activity:i===24?'مطاعم':base.activity,
    }))});
   });
-  await page.goto(origin+'/');
+  await page.goto(`${origin}/`);
   const button=name=>page.getByRole('button',{name,exact:true});
   await button('كل التصنيفات').click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'وصل لي',exact:true}).waitFor();
+  const tiles=await Promise.all(['مطاعم','بقالات','وصل لي'].map(name=>dialog.getByRole('button',{name,exact:true}).boundingBox()));
+  assert.ok(tiles.every(tile=>tile&&Math.abs(tile.y-tiles[0].y)<2),'first three categories share a row');
   if(process.env.BTHWANI_CATEGORY_PREVIEW){
    await page.getByRole('dialog').waitFor();
    await page.screenshot({path:process.env.BTHWANI_CATEGORY_PREVIEW});
@@ -31,7 +46,7 @@ async function run(){
   await page.getByTestId('market-store-9025').waitFor();
   assert.equal(await page.getByTestId(/^market-store-/).count(),1);
   await button('إلغاء التصفية').click();
-  await page.goto(origin+'/?browse=1');
+  await page.goto(`${origin}/?browse=1`);
   const cards=page.getByTestId(/^market-store-/);
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
@@ -65,7 +80,7 @@ async function run(){
   await page.waitForURL(url=>url.pathname==='/store/9013');
   await page.goBack();
   await second.waitFor();
-  await page.goto(origin+'/store/9013?from=marketplace');
+  await page.goto(`${origin}/store/9013?from=marketplace`);
   await button('العودة إلى المتاجر').click();
   await page.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('browse')==='1');
   await cards.first().waitFor();
@@ -75,6 +90,14 @@ async function run(){
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
   await page.route(/\/public\/marketplace-offers(?:\?|$)/,route=>route.fulfill({json:[]}));
+  await page.getByLabel('البحث في المتاجر').fill('بحث تجريبي');
+  const searchRequest=page.waitForRequest(request=>new URL(request.url()).pathname==='/public/marketplace-offers');
+  await button('البحث عن منتج').click();
+  await searchRequest;
+  assert.equal(await page.getByLabel('البحث عن منتج في جميع المتاجر').inputValue(),'بحث تجريبي');
+  await page.getByLabel('البحث عن منتج في جميع المتاجر').fill('بحث آخر');
+  await button('بحث المتاجر').click();
+  assert.equal(await page.getByLabel('البحث في المتاجر').inputValue(),'بحث آخر');
   await button('البحث عن منتج').click();
   await page.getByLabel('البحث عن منتج في جميع المتاجر').fill('بحث تجريبي');
   await button('بحث في كل المتاجر').click();
@@ -82,7 +105,25 @@ async function run(){
   await button('فتح وصل لي').click();
   await page.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('parcels')==='1');
   assert.equal(new URL(page.url()).searchParams.has('q'),false);
-  console.log('Marketplace paging, search reset, ordering and return navigation passed');
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto(`${origin}/`);
+  const categories=button('كل التصنيفات');
+  await categories.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await page.setViewportSize({width:320,height:750});
+  await page.goto(`${origin}/`);
+  await button('إشعارات الطلبات').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'narrow header fits');
+  await button('إشعارات الطلبات').click();
+  await page.waitForURL(url=>url.searchParams.get('orders')==='1');
+  await page.goto(`${origin}/`);
+  await button('الدعم').click();
+  await page.waitForURL(url=>url.searchParams.get('support')==='1');
+  console.log('Marketplace search, paging, responsive navigation, utilities and keyboard dialog passed');
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

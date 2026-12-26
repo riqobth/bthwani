@@ -50,7 +50,7 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 	}
 
 	metroLive := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
-	for _, path := range []string{"/captain/availability", "/captain/mission-history", "/content/banners", "/category-icons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/image", "/operator/category-icons", "/customer/orders/1/items/2/synthetic-refund", "/delivery-locations/7", "/delivery-arrivals/7/challenge", "/logistics/parcels", "/mobility/rides"} {
+	for _, path := range []string{"/store-media/public/1,2", "/store-media/1/logo/abc", "/captain/availability", "/captain/mission-history", "/content/banners", "/category-icons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/image", "/operator/category-icons", "/customer/orders/1/items/2/synthetic-refund", "/delivery-locations/7", "/delivery-arrivals/7/challenge", "/logistics/parcels", "/mobility/rides"} {
 		if w := req(metroLive, publicURL.Host, "GET", path, "", ""); w.Code != 204 {
 			t.Fatalf("product route %s expected API 204 got %d", path, w.Code)
 		}

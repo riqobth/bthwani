@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {formatMoney,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {Image} from 'expo-image';
@@ -69,13 +69,13 @@ export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>
   setTerm(value);setCategory(null);setPage(undefined);
  }
 
- async function run(nextOffset=0,categoryId=category?.id){
-  if(categoryId===undefined&&!valid)return;
+ async function run(nextOffset=0,categoryId:number|null=category?.id??null,searchTerm=term){
+  if(categoryId===null&&(!searchTerm.trim()||[...searchTerm.trim()].length>120))return;
   const current=++generation.current;
   const previous=page?.status==='ready'?{offset:page.offset,items:page.items}:page?.previous;
   setPage({status:'loading',offset:nextOffset,previous});
   try{
-   const items=categoryId===undefined?await api.searchMarketplaceOffers(term.trim(),nextOffset):await api.browseMarketplaceCategoryOffers(categoryId,nextOffset);
+   const items=categoryId===null?await api.searchMarketplaceOffers(searchTerm.trim(),nextOffset):await api.browseMarketplaceCategoryOffers(categoryId,nextOffset);
    if(current===generation.current)setPage({status:'ready',offset:nextOffset,items});
   }catch{
    if(current===generation.current)setPage({status:'error',offset:nextOffset,previous});
@@ -106,8 +106,6 @@ export function MarketplaceProductSearch({api,search,stores,busy,onOpen}:{
  return <Card testID="marketplace-product-search" padding="md" gap="md">
   {category?<Row gap="sm" alignItems="center"><Body emphasis="strong">{category.name}</Body>
    <Button compact variant="ghost" onPress={()=>change('')}>مسح التصنيف</Button></Row>:null}
-  <SearchField accessibilityLabel="البحث عن منتج في جميع المتاجر" placeholder="اسم المنتج أو الوحدة أو التصنيف" value={term}
-   clearLabel="مسح البحث عن المنتجات" onChangeText={change}/>
   <Row gap="sm" flexWrap="wrap">
    <Button compact variant="primary" disabled={busy||loading||!valid} onPress={()=>void run(page?.status==='error'?offset:0)}>
     {loading?'جارٍ البحث…':'بحث في كل المتاجر'}

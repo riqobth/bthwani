@@ -65,6 +65,38 @@ func (q *Queries) ChangeStoreAppearance(ctx context.Context, arg ChangeStoreAppe
 	return result, err
 }
 
+const changeStoreMedia = `-- name: ChangeStoreMedia :one
+SELECT merchants.change_store_media($1::uuid,$2::bigint,$3::boolean,
+ $4::bigint,$5::text,$6::jsonb,$7::bytea,$8::bigint)::jsonb AS result
+`
+
+type ChangeStoreMediaParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+	Expected     int64
+	Command      string
+	Value        []byte
+	Image        []byte
+	Restore      pgtype.Int8
+}
+
+func (q *Queries) ChangeStoreMedia(ctx context.Context, arg ChangeStoreMediaParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeStoreMedia,
+		arg.Subject,
+		arg.Target,
+		arg.OperatorMode,
+		arg.Expected,
+		arg.Command,
+		arg.Value,
+		arg.Image,
+		arg.Restore,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createStoreDraft = `-- name: CreateStoreDraft :one
 SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
 `
@@ -716,6 +748,34 @@ func (q *Queries) PublicStoreAppearance(ctx context.Context, target int64) ([]by
 	return result, err
 }
 
+const publicStoreMedia = `-- name: PublicStoreMedia :one
+SELECT merchants.public_store_media($1::bigint[])::jsonb AS result
+`
+
+func (q *Queries) PublicStoreMedia(ctx context.Context, targets []int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreMedia, targets)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicStoreMediaImage = `-- name: PublicStoreMediaImage :one
+SELECT merchants.public_store_media_image($1::bigint,$2::text,$3::text)::bytea AS image
+`
+
+type PublicStoreMediaImageParams struct {
+	Target int64
+	Kind   string
+	Digest string
+}
+
+func (q *Queries) PublicStoreMediaImage(ctx context.Context, arg PublicStoreMediaImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreMediaImage, arg.Target, arg.Kind, arg.Digest)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
 const readStoreAppearance = `-- name: ReadStoreAppearance :one
 SELECT merchants.read_appearance($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -728,6 +788,23 @@ type ReadStoreAppearanceParams struct {
 
 func (q *Queries) ReadStoreAppearance(ctx context.Context, arg ReadStoreAppearanceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readStoreAppearance, arg.Subject, arg.Target, arg.OperatorMode)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreMedia = `-- name: ReadStoreMedia :one
+SELECT merchants.read_store_media($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type ReadStoreMediaParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+}
+
+func (q *Queries) ReadStoreMedia(ctx context.Context, arg ReadStoreMediaParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreMedia, arg.Subject, arg.Target, arg.OperatorMode)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -932,6 +1009,23 @@ type StoreCategoryAssignmentsParams struct {
 
 func (q *Queries) StoreCategoryAssignments(ctx context.Context, arg StoreCategoryAssignmentsParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, storeCategoryAssignments, arg.Subject, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeMediaRevision = `-- name: StoreMediaRevision :one
+SELECT merchants.store_media_revision($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type StoreMediaRevisionParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Revision int64
+}
+
+func (q *Queries) StoreMediaRevision(ctx context.Context, arg StoreMediaRevisionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeMediaRevision, arg.Subject, arg.Target, arg.Revision)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

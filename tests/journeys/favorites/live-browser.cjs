@@ -80,7 +80,8 @@ async function verify(){
   await page.getByText('تحديث المفضلة',{exact:true}).click();
   await page.getByText('إزالة من المفضلة',{exact:true}).waitFor();
   await page.getByText('كل المتاجر',{exact:true}).click();
-  await page.getByRole('button',{name:'المفضلة',exact:true}).click();
+  await page.getByRole('button',{name:'المفضلة',exact:true}).first().click();
+  await page.waitForURL(url=>url.searchParams.get('favorites')==='1');
   await page.getByRole('button',{name:store.name,exact:true}).click();
   await page.getByText('إزالة من المفضلة',{exact:true}).click();
   await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();

@@ -532,6 +532,39 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(select([change]), ("store-appearance",))
 
+    def test_store_media_and_offer_collections_select_their_journeys(self):
+        for path in (
+            "apps/merchant/src/features/stores/StoreMediaEditor.tsx",
+            "apps/operator/src/features/stores/StoreMediaEditor.tsx",
+            "backend/internal/modules/merchants/media.go",
+            "backend/internal/mediaimage/stored.go",
+            "backend/database/migrations/00325_store_media_review.sql",
+            "packages/api-client/src/operations/store-media.ts",
+            "tests/journeys/store-media/browser.cjs",
+            "tests/journeys/contract/store-media/01 merchant draft.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("store-appearance", select([path]))
+        for path in (
+            "apps/customer/src/features/stores/useStoreOfferCollection.ts",
+            "packages/api-client/src/operations/offer-favorites.ts",
+            "backend/database/migrations/00326_offer_favorites.sql",
+            "tests/journeys/offer-favorites/browser.cjs",
+            "tests/journeys/contract/offer-favorites/01 initial state.request.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("favorites", select([path]))
+        for section, journey in (
+            ("/stores/{id}/media", "store-appearance"),
+            ("/store-media/public/{ids}", "store-appearance"),
+            ("StoreMediaState", "store-appearance"),
+            ("/me/favorite-offers", "favorites"),
+            ("/public/stores/{id}/popular-offers", "favorites"),
+            ("PopularOfferIds", "favorites"),
+        ):
+            diff = f'@@ -1,0 +1,1 @@ "{section}": {{\n+ "changed": true\n'
+            self.assertEqual(select(["backend/contracts/http/openapi.json"], openapi_diff=diff), (journey,))
+
     def test_marketplace_visibility_selects_its_runtime_journey(self):
         for change in ("backend/internal/modules/merchants/marketplace_consent.go",
                        "backend/database/migrations/00240_marketplace_consent.sql",
@@ -847,7 +880,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                 plan = json.loads(output.getvalue())
                 self.assertEqual(plan["focused_journeys"], "favorites commission-policy")
                 self.assertEqual(plan["journey_shards"], [
-                    {"index": 0, "journeys": "favorites", "postman": global_postman},
+                    {"index": 0, "journeys": "favorites", "postman": True},
                     {"index": 1, "journeys": "commission-policy", "postman": True},
                 ])
 
@@ -866,7 +899,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             json.loads(result.getvalue()),
             {"focused_journeys": "support favorites", "journey_shards": [
                 {"index": 0, "journeys": "support", "postman": False},
-                {"index": 1, "journeys": "favorites", "postman": False}]},
+                    {"index": 1, "journeys": "favorites", "postman": True}]},
         )
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--shards", "-1"])

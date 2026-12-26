@@ -18,6 +18,7 @@ import { AvailabilityPanel } from './AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from './BranchesPanel';
 import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from './StoreAppearanceEditor';
+import { StoreMediaEditor } from './StoreMediaEditor';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
 
@@ -121,7 +122,10 @@ export function StoreSettingsPanel({
       </SectionContent>
       <SectionContent active={settingsSection === 'appearance'}>
         {settingsSection === 'appearance' && client && session ? (
-          <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+          <Stack gap="md">
+            <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+            <StoreMediaEditor key={`media-${store.id}`} client={client} session={session} id={store.id} />
+          </Stack>
         ) : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'branches'}>

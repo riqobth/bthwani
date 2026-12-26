@@ -108,4 +108,23 @@ func TestCustomerOrderSearch(t *testing.T) {
 	}
 }
 
+func TestCustomerOrderHandover(t *testing.T) {
+	for _, tc := range []struct {
+		query, want string
+		valid       bool
+	}{
+		{"state=all", "", true},
+		{"state=all&handover=delivery", "delivery", true},
+		{"state=all&handover=pickup", "pickup", true},
+		{"state=all&handover=", "", false},
+		{"state=all&handover=other", "", false},
+		{"state=all&handover=delivery&handover=pickup", "", false},
+	} {
+		got, valid := customerOrderHandover(httptest.NewRequest("GET", "/orders/page?"+tc.query, nil))
+		if got != tc.want || valid != tc.valid {
+			t.Errorf("query %q returned %q, %v", tc.query, got, valid)
+		}
+	}
+}
+
 func stringPointer(s string) *string { return &s }

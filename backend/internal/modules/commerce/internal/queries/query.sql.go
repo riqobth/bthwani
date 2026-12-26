@@ -484,19 +484,21 @@ WITH search AS MATERIALIZED (
     SELECT nullif(btrim(translate(lower(normalize($6::text,NFC)),
       'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
 ), page AS MATERIALIZED (
-    SELECT CASE WHEN $6::text='' THEN
+    SELECT CASE WHEN $6::text='' AND $7::text='' THEN
       commerce.customer_order_page_ids($3::uuid,$5::text,
-        $7::bigint)
+        $8::bigint)
     ELSE ARRAY(
       SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
-      WHERE candidate.provider_subject=$3::uuid AND s.value IS NOT NULL
-        AND ($7::bigint IS NULL OR candidate.id<$7::bigint)
+      WHERE candidate.provider_subject=$3::uuid
+        AND ($7::text='' OR candidate.handover_method::text=$7::text)
+        AND ($6::text='' OR s.value IS NOT NULL)
+        AND ($8::bigint IS NULL OR candidate.id<$8::bigint)
         AND CASE $5::text
           WHEN 'all' THEN true
           WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
           WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
           ELSE false END
-        AND (candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+        AND ($6::text='' OR candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
           SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
           WHERE NOT EXISTS (
             SELECT 1 FROM commerce.customer_order_items i
@@ -537,6 +539,7 @@ type ReadCustomerOrdersParams struct {
 	OrderID         pgtype.Int8
 	PageState       string
 	SearchText      string
+	HandoverMethod  string
 	BeforeID        pgtype.Int8
 }
 
@@ -575,6 +578,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 		arg.OrderID,
 		arg.PageState,
 		arg.SearchText,
+		arg.HandoverMethod,
 		arg.BeforeID,
 	)
 	if err != nil {

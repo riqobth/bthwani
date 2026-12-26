@@ -1,3 +1,4 @@
+import {StoreMediaEditor} from './StoreMediaEditor';
 import {ApplicationPreview} from '../appearance/ApplicationPreview';
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Select,Space,Typography} from 'antd';
@@ -47,7 +48,7 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
  }
  const valid=validStoreAppearance(draft);
  const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
- return <Card title={'مظهر المتجر #'+id}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+ return <><Card title={`مظهر المتجر #${id}`}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   {message?<Alert title={message} type="info" showIcon/>:null}
   {data?<>
    <Typography.Text>الحالة {data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Typography.Text>
@@ -89,11 +90,13 @@ export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onF
     <Space orientation="vertical" size="small">
      <label htmlFor="store-appearance-restore"><Typography.Text strong>الإصدار السابق</Typography.Text></label>
      <Select id="store-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={busy||needsReload}
-      style={{minWidth:180}} options={data.history.map(v=>({value:v,label:'إصدار '+v}))}/>
+      style={{minWidth:180}} options={data.history.map(v=>({value:v,label:`إصدار ${v}`}))}/>
     </Space>
     <Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
    </Space>:null}
   </>:null}
   <Button disabled={busy} onClick={()=>{setRestore(undefined);setReload(n=>n+1)}}>إعادة التحميل</Button>
- </Space></Card>;
+ </Space></Card>
+ <StoreMediaEditor client={client} session={session} id={id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+ </>;
 }

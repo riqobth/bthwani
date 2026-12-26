@@ -26,11 +26,24 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
   </Pressable>)}
  </Stack>;
 }
-export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
+type Utility='notifications'|'support';
+export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void}){
  const t=useDesignTheme();
  const {width}=useWindowDimensions();
  const wide=width>=850;
  function location(){if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',location:'1'}})}
+ function utility(destination:Utility){
+  if(onOpenUtility){onOpenUtility(destination);return}
+  if(onNavigate){onNavigate(destination==='notifications'?'orders':'account');return}
+  router.replace({pathname:'/',params:destination==='notifications'?{orders:'1'}:{support:'1'}});
+ }
+ const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
+  {([['notifications','إشعارات الطلبات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
+   <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} onPress={()=>utility(id)}
+    style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
+    <Feather name={icon} size={21} color={t.muted}/>
+   </Pressable>)}
+ </Stack>;
  const locationButton=<Pressable accessibilityRole="button" accessibilityLabel="مناطق التوصيل" onPress={location}
   style={{minHeight:controlMetrics.compactHeight,paddingHorizontal:spacing.sm,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
   <Feather name="map-pin" size={20} color={t.accent}/>
@@ -43,6 +56,7 @@ export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPag
    <BrandSignature appRole="customer" compact/>
    <View style={{flex:1}}/>
   </Stack>
+  {utilities}
   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
    <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
   </Pressable>
@@ -51,6 +65,7 @@ export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPag
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer"/>
    <View style={{flex:1}}/>
+   {utilities}
    {locationButton}
    <PwaInstall/>
   </Stack>

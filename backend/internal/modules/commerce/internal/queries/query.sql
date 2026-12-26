@@ -11,19 +11,21 @@ WITH search AS MATERIALIZED (
     SELECT nullif(btrim(translate(lower(normalize(sqlc.arg(search_text)::text,NFC)),
       'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
 ), page AS MATERIALIZED (
-    SELECT CASE WHEN sqlc.arg(search_text)::text='' THEN
+    SELECT CASE WHEN sqlc.arg(search_text)::text='' AND sqlc.arg(handover_method)::text='' THEN
       commerce.customer_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(page_state)::text,
         sqlc.narg(before_id)::bigint)
     ELSE ARRAY(
       SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
-      WHERE candidate.provider_subject=sqlc.arg(provider_subject)::uuid AND s.value IS NOT NULL
+      WHERE candidate.provider_subject=sqlc.arg(provider_subject)::uuid
+        AND (sqlc.arg(handover_method)::text='' OR candidate.handover_method::text=sqlc.arg(handover_method)::text)
+        AND (sqlc.arg(search_text)::text='' OR s.value IS NOT NULL)
         AND (sqlc.narg(before_id)::bigint IS NULL OR candidate.id<sqlc.narg(before_id)::bigint)
         AND CASE sqlc.arg(page_state)::text
           WHEN 'all' THEN true
           WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
           WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
           ELSE false END
-        AND (candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+        AND (sqlc.arg(search_text)::text='' OR candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
           SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
           WHERE NOT EXISTS (
             SELECT 1 FROM commerce.customer_order_items i

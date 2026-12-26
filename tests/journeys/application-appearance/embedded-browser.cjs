@@ -62,6 +62,8 @@ const assert=require('node:assert/strict');
     await frame.getByRole('button',{name:'قبول المهمة',exact:true}).click();
     await frame.getByRole('button',{name:'محاكاة إذن المتجر',exact:true}).click();
     await frame.getByRole('button',{name:'استلمت الطلب من المتجر',exact:true}).click();
+    await frame.getByText('تواصل مع المتجر وتحقق من نقطة الاستلام واستلام الطلب فعليًا قبل المتابعة.',{exact:true}).waitFor();
+    await frame.getByRole('button',{name:'أكدت الموقع مع المتجر واستلمت الطلب',exact:true}).click();
     await frame.getByText(/سلّم الطلب للعميل/).waitFor();
     await frame.getByRole('button',{name:'إعادة المهمة التجريبية',exact:true}).click();
     await frame.getByRole('button',{name:'قبول المهمة',exact:true}).waitFor();

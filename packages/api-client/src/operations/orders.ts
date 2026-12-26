@@ -228,24 +228,29 @@ export function ordersOperations(context: ClientContext) {
       state: CustomerOrderFilter,
       before?: number,
       search?: string,
+      handover?: "delivery" | "pickup",
     ) =>
       bounded(async (signal): Promise<OrderPage> => {
         if (
           !contexts.has(s) ||
           !["all", "active", "past"].includes(state) ||
           (before !== undefined && !storeId(before)) ||
-          (search !== undefined && !validCustomerOrderSearch(search))
+          (search !== undefined && !validCustomerOrderSearch(search)) ||
+          (handover !== undefined && handover !== "delivery" && handover !== "pickup")
         )
           throw new ServiceError(400);
         const r = await api.GET("/orders/page", {
           signal,
           headers: customerOrderHeaders(s),
           params: {
-            query: { state, ...(before === undefined ? {} : { before }), ...(search === undefined ? {} : { search }) },
+            query: { state, ...(before === undefined ? {} : { before }), ...(search === undefined ? {} : { search }), ...(handover === undefined ? {} : { handover }) },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseOrderPage(r.data, state, before, customerOrder);
+        const page = parseOrderPage(r.data, state, before, customerOrder);
+        if (handover !== undefined && page.items.some(order => order.handoverMethod !== handover))
+          throw new ServiceError(503);
+        return page;
       }),
     customerOrderByID: (
       s: Session,

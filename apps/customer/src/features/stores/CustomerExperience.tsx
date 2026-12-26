@@ -32,14 +32,15 @@ export function CustomerExperience(){
  const previewStore:PublishedStore={id:1,categoryId:null,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
  const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
- const extra:Record<string,string>={support:'الدعم',parcels:'وصل لي',rides:'الرحلات'};
+ const extra:Record<string,string>={support:'الدعم',notifications:'إشعارات الطلبات',parcels:'وصل لي',rides:'الرحلات'};
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
  function navigate(next:CustomerPage){setInspected(null);setStore(false);dispatch({type:'navigate',screen:next})}
  function quantity(o:Offer,n:number){dispatch({type:'quantity',id:o.id,quantity:n,available:o.stockQty})}
  return <View style={{flex:1}}>
   <ScrollView contentContainerStyle={{padding:16,gap:16}}>
-   <CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>
+   <CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}
+    onOpenUtility={destination=>{setStore(false);dispatch({type:'navigate',screen:destination})}}/>
    <Body color="muted">تجربة ببيانات اصطناعية · لا يمكن إنشاء طلب فعلي</Body>
    {extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>

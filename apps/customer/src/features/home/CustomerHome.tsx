@@ -11,6 +11,7 @@ import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/del
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
+import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
 import {WalletChangePanel} from "../account/WalletChangePanel";
@@ -119,10 +120,10 @@ export default function Customer() {
 
 
   return (
-    <DeliveryBoard<Account|null> showAccountSecurity
+    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
-      workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
+      workspaceFooter={<><CustomerCartDock/><CustomerMobileNavigation page={page} cartCount={cartCount}/></>}
       workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
       title={showOrders?'طلباتي':'المتاجر'}
@@ -215,6 +216,6 @@ export default function Customer() {
           );
         })
       }
-    />
+    /></CustomerCartDockProvider>
   );
 }

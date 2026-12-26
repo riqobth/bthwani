@@ -137,3 +137,19 @@ SELECT merchants.assign_store_category(sqlc.arg(subject)::uuid,sqlc.arg(target):
  sqlc.arg(category_id)::bigint)::jsonb AS result;
 -- name: OrderDiscoveryCategories :one
 SELECT merchants.order_discovery_categories(sqlc.arg(subject)::uuid,sqlc.arg(ordered)::jsonb)::jsonb AS result;
+
+-- name: ReadStoreMedia :one
+SELECT merchants.read_store_media(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(operator_mode)::boolean)::jsonb AS result;
+
+-- name: ChangeStoreMedia :one
+SELECT merchants.change_store_media(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(operator_mode)::boolean,
+ sqlc.arg(expected)::bigint,sqlc.arg(command)::text,sqlc.narg(value)::jsonb,sqlc.narg(image)::bytea,sqlc.narg(restore)::bigint)::jsonb AS result;
+
+-- name: PublicStoreMedia :one
+SELECT merchants.public_store_media(sqlc.arg(targets)::bigint[])::jsonb AS result;
+
+-- name: PublicStoreMediaImage :one
+SELECT merchants.public_store_media_image(sqlc.arg(target)::bigint,sqlc.arg(kind)::text,sqlc.arg(digest)::text)::bytea AS image;
+
+-- name: StoreMediaRevision :one
+SELECT merchants.store_media_revision(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(revision)::bigint)::jsonb AS result;

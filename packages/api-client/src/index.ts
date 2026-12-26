@@ -43,6 +43,8 @@ import { checkoutOperations } from "./operations/checkout";
 import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
+import {offerFavoriteOperations} from './operations/offer-favorites';
+export type {FavoriteOffer,FavoriteOfferSummary,FavoriteOfferPage} from './operations/offer-favorites';
 import { financeOperations } from "./operations/finance";
 import { partialInspectedWalletRefundOperations } from "./operations/partial-inspected-wallet-refund";
 import { inspectedWalletRefundOperations } from "./operations/inspected-wallet-refund";
@@ -86,6 +88,8 @@ import { storesOperations } from "./operations/stores";
 import { applicationAppearanceOperations } from "./operations/application-appearance";
 export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./operations/application-appearance";
 import { storeAppearanceOperations } from "./operations/store-appearance";
+import { storeMediaOperations } from "./operations/store-media";
+export type {StoreMediaState,StoreMediaRevision,StoreMediaChange,PublicStoreMedia,StoreMediaKind} from "./operations/store-media";
 export { validStoreAppearance,defaultStoreAppearance } from "./operations/store-appearance";
 export type { StoreAppearance,StoreAppearanceState,StoreAppearanceChange } from "./operations/store-appearance";
 export type * from "./contracts";
@@ -118,6 +122,7 @@ export function productClient(
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
     ...storeAppearanceOperations(context),
+    ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...inventoryOperations(context),
@@ -150,6 +155,7 @@ export function productClient(
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
+    ...offerFavoriteOperations(context),
     ...financeOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),

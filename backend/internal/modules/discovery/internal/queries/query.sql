@@ -17,3 +17,11 @@ SELECT discovery.review_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigi
 SELECT discovery.decide_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(decision)::text,sqlc.arg(note)::text)::jsonb AS result;
 -- name: PublicReviews :one
 SELECT discovery.public_reviews(sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OfferFavoriteState :one
+SELECT discovery.offer_favorite_state(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(desired)::boolean)::jsonb AS result;
+-- name: SelectOfferFavorites :one
+SELECT discovery.select_offer_favorites(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
+ sqlc.narg(offer_ids)::bigint[],sqlc.narg(store_id)::bigint)::jsonb AS result;
+-- name: PopularOffers :one
+SELECT discovery.popular_offers(sqlc.arg(store_id)::bigint)::jsonb AS result;

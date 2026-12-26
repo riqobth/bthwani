@@ -17,11 +17,23 @@ import (
 
 const orderPageSize = 20
 
+// Search and handover are validated before the scoped order projection.
+func customerOrderHandover(r *http.Request) (string, bool) {
+	values, present := r.URL.Query()["handover"]
+	if !present {
+		return "", true
+	}
+	if len(values) != 1 || (values[0] != "delivery" && values[0] != "pickup") {
+		return "", false
+	}
+	return values[0], true
+}
+
 // Search is bounded before it reaches the scoped order projection.
 func customerOrderSearch(r *http.Request, value *string) (string, bool) {
 	query := r.URL.Query()
 	for key, entries := range query {
-		if (key != "state" && key != "before" && key != "search") || len(entries) != 1 {
+		if (key != "state" && key != "before" && key != "search" && key != "handover") || len(entries) != 1 {
 			return "", false
 		}
 	}
@@ -49,12 +61,13 @@ func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, 
 	filter := string(params.State)
 	before, ok := parseOrderPage(r, params.Before)
 	search, validSearch := customerOrderSearch(r, params.Search)
-	if !ok || !validSearch || !standardOrderPageFilter(filter) {
+	handover, validHandover := customerOrderHandover(r)
+	if !ok || !validSearch || !validHandover || !standardOrderPageFilter(filter) {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	rows, err := a.readCustomerOrderRows(r.Context(), commercequeries.ReadCustomerOrdersParams{
-		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before, SearchText: search,
+		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before, SearchText: search, HandoverMethod: handover,
 	}, customerPaymentCapabilities(r))
 	if err != nil {
 		httpapi.WriteError(w, 503)
