@@ -41,7 +41,7 @@ async function run(){
    (new URL(r.url()).searchParams.get('itemIds')??'').split(',').includes(String(lastId)));
   assert.equal(pages.length,3);
   const searched=page.waitForResponse(r=>new URL(r.url()).searchParams.get('q')==='صنف الصفحة 49');
-  await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('صنف الصفحة 49');
+  await require('../_shared/store-search.cjs').searchStore(page,'صنف الصفحة 49');
   assert.equal((await searched).status(),200);
   await last.waitFor();
   await searchedImage;
@@ -56,6 +56,7 @@ async function run(){
   const lookup=await restored;
   assert.equal(lookup.status(),200);
   assert.equal((await lookup.json())[0].id,lastId);
+  await page.getByRole('button',{name:'خيارات العرض',exact:true}).click();
   await page.getByRole('button',{name:'ترتيب المنتجات',exact:true}).click();
   await page.getByRole('button',{name:'الأقل سعرًا لكل عملة',exact:true}).click();
   await last.waitFor();

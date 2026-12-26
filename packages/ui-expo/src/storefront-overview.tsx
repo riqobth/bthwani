@@ -1,12 +1,11 @@
-import {defaultStoreAppearance,type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type StoreAppearance,type HandoverMethod} from '@bthwani/api-client';
-import {StoreHeader} from '@bthwani/ui-expo/store-header';
-import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type HandoverMethod} from '@bthwani/api-client';
+import {Body,Button,Stack} from './components';
 import {useState,type ReactNode} from 'react';
 import {Modal,Pressable,View} from 'react-native';
 import {Image} from 'expo-image';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {StoreFulfillment} from './StoreFulfillment';
-import {StoreMapAction} from './StoreMapAction';
+import {useDesignTheme} from './theme/provider';
+import {StoreFulfillment} from './storefront-fulfillment';
+import {StoreMapAction} from './storefront-map-action';
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
@@ -30,15 +29,13 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,onSearch,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;appearance?:StoreAppearance;
- media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;onSearch?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
+export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
  const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
- const logo=media?.logo&&mediaImageUri?mediaImageUri(store.id,'logo',media.logo.digest):undefined;
  return <>
-  <Stack radius="panel" background="surface" padding="md" gap="sm" borderWidth={1} borderColor="border">
+  <Stack radius="panel" gap="sm">
    {cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
     onPress={()=>setExpandedCover(cover)}>
     <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="cover" cachePolicy="none"
@@ -51,17 +48,16 @@ export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,medi
      <Button onPress={()=>setExpandedCover(undefined)}>إغلاق الصورة</Button>
     </View>
    </Modal>:null}
-   {mediaFailed||(cover&&failedCover===cover)?<Button variant="ghost" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>إعادة تحميل صور المتجر</Button>:null}
+   {mediaFailed||(cover&&failedCover===cover)?<Stack background="surface" radius="card" padding="xs"><Button variant="ghost" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>إعادة تحميل صور المتجر</Button></Stack>:null}
    <Stack gap="sm">
-     <StoreHeader name={store.name} subtitle={`${store.activity} · ${store.city}`}
-      appearance={appearance??defaultStoreAppearance} logoUri={logo} logoAlt={media?.logo?.alt}/>
-     {onSearch?<Button compact variant="secondary" onPress={onSearch}>البحث في المنتجات</Button>:null}
-     {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
-     <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}/>
-     <StoreMapAction store={store} preview={!mapNavigation}/>
+     {children?<Stack background="surface" radius="card" padding="sm" gap="xs">{children}</Stack>:null}
+     {onRetry?<Stack background="surface" radius="card" padding="xs"><Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button></Stack>:null}
+     <Stack background="surface" radius="card" padding="sm" gap="xs">
+      <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}
+       compact mapAction={<StoreMapAction store={store} preview={!mapNavigation} compact/>}/>
+     </Stack>
    </Stack>
-   {children?<Row flexWrap="wrap" alignItems="center" gap="sm">{children}</Row>:null}
-   {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
+   {store.scheduleEnabled?<Stack background="surface" radius="card" padding="xs"><StoreHours hours={store.weeklyHours}/></Stack>:null}
   </Stack>
  </>;
 }

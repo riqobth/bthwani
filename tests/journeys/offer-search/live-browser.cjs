@@ -31,8 +31,7 @@ async function verify(){
   await page.goto(origin+'/store/'+store.id);
   await page.getByLabel('إضافة '+offer.title,{exact:true}).click();
   await page.getByText('سلة المتجر',{exact:true}).waitFor();
-  const search=page.getByLabel('البحث في منتجات المتجر',{exact:true});
-  await search.fill('zzzz-no-matching-offer');
+  await require('../_shared/store-search.cjs').searchStore(page,'zzzz-no-matching-offer');
   await page.getByText('لا توجد منتجات مطابقة للبحث.',{exact:true}).waitFor();
   await page.getByText('سلة المتجر',{exact:true}).waitFor();
   await page.getByText('مسح بحث المنتجات',{exact:true}).click();

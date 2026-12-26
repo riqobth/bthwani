@@ -29,13 +29,15 @@ def verify(h, operator, merchant, customer, other):
     city = int(h.sql(f"SELECT geography.create_city('{op}','YE','Measured city')"))
     area = int(h.sql(f"SELECT geography.create_service_area('{op}',{city},'Measured area')"))
     store = int(h.sql(f"SELECT merchants.create_draft('{owner}',gen_random_uuid(),'متجر القياس')"))
+    category = int(h.sql("SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'"))
     h.check("Store submitted", h.sql(
-        f"SELECT merchants.save_draft('{owner}',{store},1,'متجر القياس','Aden','Street','Grocery','submitted')") == "2")
+        f"SELECT merchants.save_categorized_draft('{owner}',{store},1,'متجر القياس','Aden','Street',{category},'submitted')") == "2")
     h.check("Store published", h.sql(f"SELECT merchants.review_submission('{op}',{store},2,'publish','')") == "3")
     h.check("Pickup enabled", h.sql(
         f"SELECT merchants.set_store_availability('{owner}',{store},1,true,'',true,true,next_service_area_ids=>ARRAY[{area}]::bigint[])") == "2")
-    product = json.loads(h.sql(f"SELECT catalog.save_shared_product('{op}',0,0,'أرز القياس','Synthetic','Bulk','{{}}','00000000000017')"))
-    ui_product = json.loads(h.sql(f"SELECT catalog.save_shared_product('{op}',0,0,'أرز واجهة القياس','Synthetic','Bulk','{{}}','')"))
+    product_category = int(h.sql("SELECT id FROM catalog.product_categories WHERE active AND name_ar='الحبوب والبقول'"))
+    product = json.loads(h.sql(f"SELECT catalog.create_categorized_shared_product('{op}',gen_random_uuid(),{product_category},'أرز القياس','Synthetic','Bulk','{{}}','00000000000017')"))
+    ui_product = json.loads(h.sql(f"SELECT catalog.create_categorized_shared_product('{op}',gen_random_uuid(),{product_category},'أرز واجهة القياس','Synthetic','Bulk','{{}}','')"))
     h.check("Synthetic wallet funded", int(h.sql(f"SELECT finance.credit_customer_wallet('{op}',19832603,gen_random_uuid(),100000,'YER')")) > 0)
 
     def call(path, method="GET", body=None, actor=None, measured=False):

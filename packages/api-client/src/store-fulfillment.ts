@@ -1,4 +1,4 @@
-import type {HandoverMethod,PublishedStore} from '@bthwani/api-client';
+import type {HandoverMethod,PublishedStore} from './contracts';
 
 export function storeFulfillment(store: PublishedStore) {
  const delivery=store.deliveryEnabled&&store.serviceAreas.length>0;

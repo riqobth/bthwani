@@ -32,10 +32,11 @@ async function run(){
   await offers.first().getByText('0.50 YER',{exact:true}).waitFor();
   await button('الصفحة التالية للمنتجات').click();
   await page.getByTestId('market-offer-9025').waitFor();
-  await page.getByLabel('البحث في منتجات المتجر').fill('صنف 50');
+  await require('../_shared/store-search.cjs').searchStore(page,'صنف 50');
   await page.getByTestId('market-offer-9050').waitFor();
   assert.equal(await offers.count(),1);
   await button('مسح بحث المنتجات').click();
+  await button('خيارات العرض').click();
   await button('ترتيب المنتجات').click();
   await button('الأقل سعرًا لكل عملة').click();
   await page.getByTestId('market-offer-9050').waitFor();

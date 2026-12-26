@@ -11,6 +11,15 @@ async function run(){
   const page=await browser.newPage({viewport:{width:430,height:850}});
   await serveFixtureRole(page,origin,'customer');
   await coverage.start(page,'customer',origin);
+  await page.goto(origin+'/store/'+storeId);
+  const guestFavorite=page.getByRole('button',{name:'حفظ في المفضلة',exact:true});
+  await guestFavorite.waitFor();
+  await guestFavorite.click();
+  await page.waitForURL(url=>url.searchParams.get('account')==='1');
+  await page.getByLabel('البريد الإلكتروني',{exact:true}).waitFor();
+  await page.goBack();
+  await guestFavorite.waitFor();
+  console.log('PASS Guest Store favorite opens sign-in and preserves browser return');
   await page.goto(origin+'/?account=1');
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -19,8 +28,19 @@ async function run(){
   await coverage.checkpoint(page);
   await page.goto(origin+'/store/'+storeId);
   await page.getByRole('button',{name:'البحث في المنتجات',exact:true}).waitFor();
+  await page.getByRole('button',{name:'كل المنتجات',exact:true}).waitFor();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)
    await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-store-overview.png'});
+  await page.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
+  await page.getByText('السلة فارغة. أضف منتجًا لمراجعة فاتورتك.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إغلاق الفاتورة',exact:true}).click();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.getByRole('button',{name:'مشاركة المتجر',exact:true}).click();
+  await page.getByText('تم نسخ الرابط',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'حسابي',exact:true}).click();
+  await page.waitForURL(url=>url.searchParams.get('account')==='1');
+  await page.goBack();
+  await page.getByRole('button',{name:'البحث في المنتجات',exact:true}).waitFor();
   let searchFail=true;
   await page.route(url=>url.pathname===`/public/stores/${storeId}/items`&&
    url.searchParams.get('q')==='حليب الخيارات التجريبي',async route=>{
@@ -51,14 +71,18 @@ async function run(){
   const details=page.getByTestId('store-offer-details');
   await details.getByText('الخيارات المتاحة',{exact:true}).waitFor();
   await details.getByRole('button',{name:'العودة إلى البحث',exact:true}).click();
+  await details.waitFor({state:'hidden'});
   await searchField.waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS){
+   await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-search-return.png'});
+  }
   assert.equal(await searchField.inputValue(),'حليب الخيارات التجريبي');
   await searchDialog.getByRole('button',{name:'مسح عبارة البحث',exact:true}).click();
   await searchDialog.getByText('اكتب اسم المنتج أو وحدته أو رقمه أو الباركود.',{exact:true}).waitFor();
   await page.keyboard.press('Escape');
   await searchDialog.waitFor({state:'hidden'});
   console.log('PASS Customer header search focus, retry, selection, clearing and keyboard dismissal');
-  await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('حليب الخيارات التجريبي');
+  await require('../_shared/store-search.cjs').searchStore(page,'حليب الخيارات التجريبي');
   const card=page.getByTestId('market-offer-'+anchor);
   await card.waitFor();
   let fail=true,requests=0;
@@ -105,6 +129,9 @@ async function run(){
   await searchField.waitFor();
   await searchDialog.getByRole('button',{name:'إغلاق البحث',exact:true}).click();
   await searchDialog.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+  await page.waitForURL(url=>url.pathname==='/');
+  console.log('PASS Customer Store header account, share, invoice and return navigation');
   console.log('PASS Customer Store search opens and closes on wide screens');
   console.log('PASS Customer linked options, retry, quantity changes and cart identity');
  }finally{try{await coverage.finishAll();}finally{await browser.close();}}

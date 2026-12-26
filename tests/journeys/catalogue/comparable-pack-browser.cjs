@@ -13,8 +13,7 @@ async function run(){
   await serveFixtureRole(page,origin,'customer');
   await coverage.start(page,'customer',origin);
   await page.goto(origin+'/store/'+storeId);
-  const search=page.getByLabel('البحث في منتجات المتجر',{exact:true});
-  await search.fill('أرز المقارنة');
+  await require('../_shared/store-search.cjs').searchStore(page,'أرز المقارنة');
   const card=page.getByTestId('market-offer-'+itemId);
   await card.getByText('سعر المقارنة لكل كغ · 10.00 YER',{exact:true}).waitFor();
   await card.getByText('3.00 YER',{exact:true}).waitFor();
@@ -22,6 +21,7 @@ async function run(){
   await page.getByText('سعر المقارنة لكل كغ · 10.00 YER',{exact:true}).last().waitFor();
   assert.equal(await page.getByText('سعر المقارنة لكل كغ · 10.00 YER',{exact:true}).count(),2);
   await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'خيارات العرض',exact:true}).click();
   await page.getByRole('button',{name:'ترتيب المنتجات',exact:true}).click();
   await page.getByRole('button',{name:'سعر المقارنة حسب الوحدة والعملة',exact:true}).click();
   await page.waitForFunction(([first,second])=>{

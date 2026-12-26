@@ -11,16 +11,22 @@ import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from './components';
 type OfferCardProps={
  imageUri?:string;item:Offer;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
- favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;
+ favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;storefront?:boolean;
 };
-export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions}:OfferCardProps){
+export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions,storefront=false}:OfferCardProps){
  const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?parseIntegerInput(line.raw,0,10000):0;
  const max=Math.min(item.stockQty,10000);
  const theme=useDesignTheme();
- return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap="sm">
+ const action=onOptions?<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
+  عرض الخيارات
+ </Button>:<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`إضافة ${item.title}`}
+  disabled={busy||locked||max===0||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
+  إضافة للسلة
+ </Button>;
+ return <Stack testID={`market-offer-${item.id}`} padding={storefront?'xs':'sm'} radius="card" background="surface" borderWidth={1} borderColor="border" gap={storefront?'xs':'sm'}>
   <Row gap="sm" alignItems="flex-start">
-   <View style={{width:'31%',minWidth:82,maxWidth:160,height:112,borderRadius:12,overflow:'hidden'}}>
+   <View style={{width:'31%',minWidth:82,maxWidth:160,height:storefront?104:112,borderRadius:12,overflow:'hidden'}}>
    <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل ${item.title}`} onPress={onInspect}
     style={{flex:1,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
     {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
@@ -35,18 +41,18 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
    </Pressable>:null}
    </View>
    <Stack flex={1} gap="xs">
-    <ItemTitle>{item.title}</ItemTitle>
+    {storefront?<Row alignItems="flex-start" gap="xs">
+     <View style={{flex:1,minWidth:0}}><Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect}>
+      <ItemTitle>{item.title}</ItemTitle>
+     </Pressable></View>
+     <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
+    </Row>:<ItemTitle>{item.title}</ItemTitle>}
     <Body size="caption" color="muted">{item.unit}</Body>
-    <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
+    {!storefront?<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>:null}
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
      item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
-    {!line&&onOptions?<Button compact touchTarget variant="tonal" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
-     عرض الخيارات
-    </Button>:!line?<Button compact touchTarget variant="tonal" aria-label={`إضافة ${item.title}`}
-     disabled={busy||locked||max===0||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
-     إضافة للسلة
-    </Button>:null}
+    {!line?(storefront?<View style={{alignSelf:'flex-end'}}>{action}</View>:action):null}
    </Stack>
   </Row>
   {line?<View style={{width:190,maxWidth:'100%'}}>
@@ -62,7 +68,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
    </Row>
   </View>:null}
   {line&&onOptions?<Button compact variant="secondary" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>عرض الخيارات</Button>:null}
-  <Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>
+  {!storefront?<Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>:null}
   {item.stockQty<=3||line?<Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>:null}
   {line?<Stack gap="xs">
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}

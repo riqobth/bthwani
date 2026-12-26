@@ -125,7 +125,7 @@ async function verify(){
   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
   await saveFromCard.waitFor();
   await coverage.checkpoint(page);await page.goto(origin+'/store/'+store.id);
-  await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'حفظ في المفضلة',exact:true}).waitFor();
   let calls=0;
   await page.route('**/me/favorite-stores/'+store.id,async route=>{
    if(route.request().method()!=='PUT')return route.continue();
@@ -133,15 +133,15 @@ async function verify(){
    assert.equal((await route.fetch()).status(),200);
    return route.abort();
   });
-  await page.getByText('حفظ في المفضلة',{exact:true}).click();
+  await page.getByRole('button',{name:'حفظ في المفضلة',exact:true}).click();
   await page.getByText('تحديث المفضلة',{exact:true}).click();
-  await page.getByText('إزالة من المفضلة',{exact:true}).waitFor();
-  await page.getByText('كل المتاجر',{exact:true}).click();
+  await page.getByRole('button',{name:'إزالة من المفضلة',exact:true}).waitFor();
+  await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
   await page.getByRole('button',{name:'المفضلة',exact:true}).first().click();
   await page.waitForURL(url=>url.searchParams.get('favorites')==='1');
   await page.getByRole('button',{name:store.name,exact:true}).click();
-  await page.getByText('إزالة من المفضلة',{exact:true}).click();
-  await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إزالة من المفضلة',exact:true}).click();
+  await page.getByRole('button',{name:'حفظ في المفضلة',exact:true}).waitFor();
   assert.equal(calls,1);
   const final=await request.get(origin+'/me/favorite-stores/'+store.id);
   assert.equal((await final.json()).saved,false);

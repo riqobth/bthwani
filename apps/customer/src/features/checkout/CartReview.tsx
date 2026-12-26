@@ -11,7 +11,7 @@ import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { type reviewCart,shortageAtLocation } from '../cart/cart';
 import { acceptsOrders } from "../discovery/store-search";
-import {storeFulfillment} from "../stores/store-fulfillment";
+import {storeFulfillment} from "@bthwani/api-client";
 import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
 import {BudgetPreview} from './BudgetPreview';
 import {MarketplaceBasketComparison} from './MarketplaceBasketComparison';

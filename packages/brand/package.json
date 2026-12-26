@@ -6,7 +6,6 @@
     "./fonts/regular.ttf": "./src/fonts/ReadexPro_400Regular.ttf",
     "./fonts/semibold.ttf": "./src/fonts/ReadexPro_600SemiBold.ttf",
     "./fonts/bold.ttf": "./src/fonts/ReadexPro_700Bold.ttf",
-    "./store-header-web": "./src/store-header-web.tsx",
     "./fonts/cairo/regular.ttf": "./src/fonts/Cairo_400Regular.ttf",
     "./fonts/cairo/semibold.ttf": "./src/fonts/Cairo_600SemiBold.ttf",
     "./fonts/cairo/bold.ttf": "./src/fonts/Cairo_700Bold.ttf",

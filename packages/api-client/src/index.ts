@@ -210,3 +210,5 @@ export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,D
 export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategoryRequestDecision} from './contracts';
 
 export type {BuiltinProductCategoryIcon,BuiltinDiscoveryCategoryIcon,CategoryIconAsset,CategoryIconUpload} from './contracts';
+
+export {storeFulfillment,availableHandover} from './store-fulfillment';

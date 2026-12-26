@@ -21,6 +21,7 @@ export function StoreProductSearch({query,rows,failed,onChange,onRetry,onClose,o
      <Field autoFocus aria-label="عبارة بحث منتجات المتجر" value={query} onChangeText={change} maxLength={120}
       placeholder="اسم المنتج أو الوحدة أو الرقم أو الباركود"/>
      {query?<Button compact variant="ghost" onPress={()=>change('')}>مسح عبارة البحث</Button>:null}
+     {query.trim()&&rows&&!failed?<Button compact variant="secondary" onPress={onClose}>عرض النتائج في المتجر</Button>:null}
      {!query.trim()?<Body color="muted">اكتب اسم المنتج أو وحدته أو رقمه أو الباركود.</Body>:
       failed?<Stack gap="xs"><Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
        <Button variant="secondary" onPress={onRetry}>إعادة البحث</Button></Stack>:

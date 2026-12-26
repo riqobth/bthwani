@@ -11,7 +11,7 @@ registerHooks({resolve(specifier,context,next){
  }
 }});
 test('fulfillment choices reflect coverage and independent sources',async()=>{
- const file=path.resolve(__dirname,'../../../apps/customer/src/features/stores/store-fulfillment.ts');
+ const file=path.resolve(__dirname,'../../../packages/api-client/src/store-fulfillment.ts');
  const {storeFulfillment}=await import(pathToFileURL(file).href);
  const base={pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:false,
   serviceAreas:[],acceptingOrders:false,scheduleEnabled:false,openNow:true};

@@ -12,7 +12,7 @@
     "packages/api-client/src/measured-stock.test.cjs",
     "packages/api-client/src/measured-purchases.test.cjs",
     "apps/customer/src/features/stores/measured-pickup.test.cjs",
-    "apps/customer/src/features/stores/store-map.test.cjs",
+    "packages/ui-expo/src/store-map.test.cjs",
     "packages/api-client/src/validation/return-inspection.test.cjs",
     "apps/captain/src/features/delivery/mission-priority.test.cjs",
     "apps/captain/src/features/delivery/mission-directions.test.cjs",

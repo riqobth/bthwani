@@ -1,7 +1,7 @@
 import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 
 import {searchText} from '../../search-text';
-import {storeFulfillment} from '../stores/store-fulfillment';
+import {storeFulfillment} from '@bthwani/api-client';
 import {straightLineKm,type NearbyOrigin} from './nearby-stores';
 
 export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; cityId?:number; categoryId?: number };

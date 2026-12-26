@@ -6,8 +6,9 @@ import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {StorefrontRatingButton} from '@bthwani/ui-expo/storefront-rating';
 
-export function StoreRatingSummary({client,id}:{client:Client;id:number}){
+export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:number;compact?:boolean}){
  const [rating,setRating]=useState<Awaited<ReturnType<Client['storeRating']>>|null>();
  const [version,setVersion]=useState(0);
  const [open,setOpen]=useState(false);
@@ -26,16 +27,8 @@ export function StoreRatingSummary({client,id}:{client:Client;id:number}){
  if(rating===undefined)return <Body role="status" color="muted">جارٍ تحميل التقييم…</Body>;
  if(rating===null)return <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>;
  const average=rating.count?rating.total/rating.count:0;
- const label=rating.count?`تقييم المتجر ${average.toFixed(2)} من 5 · ${rating.count} تقييم`:'لا توجد تقييمات للمتجر بعد.';
  return <>
-  <Pressable accessibilityRole="button" accessibilityLabel={`${label}، عرض توزيع التقييمات`}
-   onPress={()=>setOpen(true)} style={{minHeight:44,justifyContent:'center',borderRadius:12,
-    paddingHorizontal:12,paddingVertical:6,backgroundColor:theme.tint}}>
-   <Row alignItems="center" gap="xs">
-    <MaterialCommunityIcons name="star" size={22} color={theme.warning} accessible={false}/>
-    <Body emphasis="strong">{label}</Body>
-   </Row>
-  </Pressable>
+  <StorefrontRatingButton count={rating.count} total={rating.total} compact={compact} onPress={()=>setOpen(true)}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setOpen(false)}/>

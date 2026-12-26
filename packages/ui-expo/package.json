@@ -54,7 +54,11 @@
     "./push-devices": "./src/features/push-devices/index.ts",
     "./coupon-preview": "./src/coupon-preview.tsx",
     "./offer-card": "./src/offer-card.tsx",
-    "./store-header": "./src/store-header.tsx",
+    "./storefront-categories": "./src/storefront-categories.tsx",
+    "./storefront-header": "./src/storefront-header.tsx",
+    "./storefront-overview": "./src/storefront-overview.tsx",
+    "./storefront-rating": "./src/storefront-rating.tsx",
+    "./storefront-fulfillment": "./src/storefront-fulfillment.tsx",
     "./store-sections": "./src/store-sections.tsx",
     "./location-pin-picker": "./src/features/location-pin/LocationPinPicker.tsx",
     "./device-position": "./src/features/location-pin/DevicePositionButton.tsx"

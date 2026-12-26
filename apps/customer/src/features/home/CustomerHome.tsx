@@ -103,6 +103,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
+  const storeRoute=id!==undefined||shop!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -125,9 +126,9 @@ export default function Customer() {
   return (
     <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
-      workspaceHeader={(client,session,scope)=><CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+      workspaceHeader={(client,session,scope)=>storeRoute?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation}/>}
-      workspaceFooter={<><CustomerCartDock/><CustomerMobileNavigation page={page} cartCount={cartCount}/></>}
+      workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
       workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
       title={showOrders?'طلباتي':'المتاجر'}

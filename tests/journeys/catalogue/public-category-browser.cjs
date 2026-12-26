@@ -16,6 +16,7 @@ async function run(){
    !url.searchParams.has('afterId')&&!url.searchParams.has('q'),async route=>{
    if(fail){fail=false;await route.abort('failed')}else await route.continue();
   });
+  await page.getByRole('button',{name:'خيارات العرض',exact:true}).click();
   await page.getByRole('button',{name:'تصفح حسب التصنيف',exact:true}).click();
   await page.getByText('تعذر تحميل التصنيفات.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'إعادة تحميل التصنيفات',exact:true}).click();
@@ -25,7 +26,7 @@ async function run(){
   if(await page.getByTestId(/^market-offer-/).count()!==1)throw new Error('Category must contain only its assigned offer');
   await page.getByRole('button',{name:'كل المنتجات',exact:true}).click();
   await item.waitFor({state:'hidden'});
-  await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('حبوب خاصة');
+  await require('../_shared/store-search.cjs').searchStore(page,'حبوب خاصة');
   await item.waitFor();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)
    await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-categories.png'});
