@@ -38,7 +38,7 @@ Bundle additions affect the preview basket only, with stock and price checks
 against the loaded catalogue. Empty sections show a labeled illustrative
 sample. A failed section read exposes retry without changing the draft.
 
-A synthetic Chrome component preview verified section ordering, campaign terms
+A synthetic Chrome component preview verified rendered sections, campaign terms
 and simulated bundle feedback using an isolated temporary route. The full
 authenticated editor and publication journey still requires its existing
 Store appearance qualification environment.
