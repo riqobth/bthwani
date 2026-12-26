@@ -39,8 +39,8 @@ type Account = {
   serviceAreasReady: boolean;
   unavailable: string[];
 };
-// Service panels own their reads. The board still verifies the account first.
-async function loadServiceWorkspace(): Promise<null[]> {
+// These workspaces own their reads. The board still verifies the account first.
+async function loadVerifiedWorkspace(): Promise<null[]> {
   return [null];
 }
 async function loadCustomer(
@@ -98,6 +98,7 @@ export default function Customer() {
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
+  const showOrders=page==='orders';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -123,12 +124,12 @@ export default function Customer() {
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
       workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
-      workspacePage={orders==='1'||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
+      workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
-      title={orders==='1'?'طلباتي':'المتاجر'}
-      subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
+      title={showOrders?'طلباتي':'المتاجر'}
+      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -141,13 +142,13 @@ export default function Customer() {
           commit={commit}
           owner={draftOwner}
           canEditDraft={canEditDraft}
-          canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
+          canCheckout={!scope||!!rows?.[0]&&!rows[0].unavailable.includes("محاولات الشراء")}
           onRetryCheckoutRead={retryRead}
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={parcels!==undefined||rides!==undefined?loadServiceWorkspace:loadCustomer}
+      load={showOrders||parcels!==undefined||rides!==undefined?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
         parcels!==undefined||rides!==undefined?(
@@ -158,7 +159,14 @@ export default function Customer() {
               <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
               <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
           </Stack>
-        ):account!=='1'&&orders!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
+        ):showOrders?(reader.scope?<CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
+          cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
+          setCursors={update=>setOrderPages(previous=>{
+            const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
+            return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
+          })}
+          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/>:null):
+        account!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
               {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
@@ -205,15 +213,6 @@ export default function Customer() {
               </Stack>:null}
               {account==='1'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {orders==='1'&&reader.scope ? (
-                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
-                  cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
-                  setCursors={update=>setOrderPages(previous=>{
-                    const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
-                    return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
-                  })}
-                  onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope??''} />
-              ) : null}
             </Stack>
           );
         })

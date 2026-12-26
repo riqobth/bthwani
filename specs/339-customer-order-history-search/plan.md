@@ -15,3 +15,9 @@ Order history has its own matching and access rules. No upstream code is importe
 2. Apply matching to owned order snapshots before selecting the page.
 3. Replace page-only filtering with debounced server search, resetting cursors.
 4. Verify authorization, Arabic matching, pagination and the real Web journey.
+
+Load the order workspace through the existing verified-account path used by
+independent Customer services. `CustomerOrders` owns the order page and its
+recovery. A wallet or checkout read does not decide whether order history can
+load. On return to Store or basket, require a verified checkout attempt read
+before enabling a signed-in checkout.

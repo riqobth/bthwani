@@ -17,3 +17,6 @@ before pagination and preserves the existing order detail and recovery flows.
   explicit unavailable and retry states.
 - Verify matching beyond the first page, ownership, pagination and the
   rendered Customer journey.
+- Open the signed-in order history independently of wallet, address and
+  checkout recovery reads. Verify scope before showing orders. A subsequent
+  checkout still requires its own verified recovery reads.

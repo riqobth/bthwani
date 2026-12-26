@@ -18,6 +18,15 @@ async function run(){
   const card=id=>page.getByTestId('customer-history-order-'+id);
   const search=page.getByLabel('البحث في طلبات الحالة',{exact:true});
   await card(9424).waitFor();
+  // Open order history from a cold route while account-only reads are unavailable.
+  const unrelated=url=>['/wallet','/orders/checkout-attempts'].includes(url.pathname);
+  let unrelatedReads=0;
+  const unavailable=route=>{unrelatedReads++;return route.fulfill({status:403,json:{code:'forbidden'}})};
+  await page.route(unrelated,unavailable);
+  await page.reload();
+  await card(9424).waitFor({timeout:10000});
+  assert.equal(unrelatedReads,0,'order history should start without account or checkout reads');
+  await page.unroute(unrelated,unavailable);
   assert.equal(await card(9400).count(),0);
   let writes=0;
   page.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method()))writes++});
