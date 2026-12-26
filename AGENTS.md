@@ -15,6 +15,8 @@ The active product repository is `/home/bthwani-dev/bthwani`. Make repository ch
 
 ## Product and engineering
 
+For Customer, Merchant and Captain, prefer qualified [official Expo packages](docs/ARCHITECTURE.md#selected-technical-foundations) for platform capabilities and [`@expo/ui` for suitable native controls](docs/ARCHITECTURE.md#design-system). Keep React Native for general layout and BTHWANI's design system authoritative.
+
 - Implement complete, low-effort journeys across Customer, Merchant, Captain and Operator. Reuse authorized context, useful defaults and next actions. Preserve consent, accessibility, authorization and recovery. Verify affected applications and domain contracts under [user-effort verification](docs/DEVELOPMENT.md#verification-of-user-effort). Operator evidence cannot substitute for the other applications. Track unmet applicable criteria.
 - Keep policy management separate from daily operations. Business rules, writes and enforcement belong to the owning domain. Preserve financial, custody and security invariants.
 - Follow [product vocabulary](docs/PRODUCT.md#product-vocabulary), [technical foundations](docs/ARCHITECTURE.md#selected-technical-foundations) and [design system](docs/ARCHITECTURE.md#design-system). Customer, Merchant and Captain use Expo/Metro/TypeScript for Web/Android/iOS. Operator uses React/TypeScript/Vite Web. The Customer Store route serves direct and marketplace discovery. No standalone storefront, Rider or Next.js. Go and SQL are primary, with qualified exceptions.
