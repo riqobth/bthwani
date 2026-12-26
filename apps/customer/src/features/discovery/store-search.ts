@@ -45,13 +45,21 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
   .sort((a,b)=>b.score-a.score||a.store.id-b.store.id).map(({store})=>store);
 }
 
-export type StoreOrder='original'|'name'|'available';
+export type StoreOrder='original'|'name'|'available'|'recent';
 export const storePageSize=12;
 const storeNames=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
+function publicationKey(value:string|undefined){
+ return value?value.slice(0,19)+'.'+value.slice(19,-1).replace('.','').padEnd(9,'0'):'';
+}
 export function browsePublishedStores(stores:PublishedStore[],order:StoreOrder,requested:number){
- const ordered=order==='original'?[...stores]:[...stores].sort((a,b)=>
-  (order==='available'?Number(acceptsOrders(b))-Number(acceptsOrders(a)):0)||
-  storeNames.compare(a.name,b.name)||a.id-b.id);
+ const ordered=order==='original'?[...stores]:[...stores].sort((a,b)=>{
+  if(order==='recent'){
+   const left=publicationKey(a.publishedAt),right=publicationKey(b.publishedAt);
+   return left===right?a.id-b.id:left>right?-1:1;
+  }
+  return (order==='available'?Number(acceptsOrders(b))-Number(acceptsOrders(a)):0)||
+   storeNames.compare(a.name,b.name)||a.id-b.id;
+ });
  const pages=Math.max(1,Math.ceil(ordered.length/storePageSize));
  const page=Math.max(0,Math.min(Math.trunc(requested)||0,pages-1));
  return {count:ordered.length,pages,page,items:ordered.slice(page*storePageSize,(page+1)*storePageSize)};

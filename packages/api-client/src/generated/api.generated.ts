@@ -7133,6 +7133,11 @@ export interface components {
             note: string;
         };
         PublishedStore: {
+            /**
+             * Format: date-time
+             * @description Time of the current Store profile publication. Opt in with includePublicationTime. Older servers omit it.
+             */
+            publishedAt?: string;
             /** @description Whether the published Store independently permits external search indexing. Present on direct detail reads. */
             indexable?: boolean;
             /** Format: int64 */
@@ -13563,6 +13568,8 @@ export interface operations {
     ListPublishedStores: {
         parameters: {
             query?: {
+                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
+                includePublicationTime?: boolean;
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
                 /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
@@ -13599,6 +13606,8 @@ export interface operations {
     GetPublishedStore: {
         parameters: {
             query?: {
+                /** @description Opt in to the current Store publication time; omission preserves the legacy response. */
+                includePublicationTime?: boolean;
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
                 /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */

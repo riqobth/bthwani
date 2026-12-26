@@ -96,6 +96,16 @@ test('marketplace pages are stable, bounded and prioritize currently orderable s
  assert.deepEqual(stores,copy);
 });
 
+test('recent publication order preserves fractional precision, stable ties and unknown times',()=>{
+ const {browsePublishedStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/store-search.js'));
+ const stores=[{id:1},{id:4,publishedAt:'2026-12-26T12:00:00Z'},
+  {id:3,publishedAt:'2026-12-26T12:00:00.000002Z'},{id:2,publishedAt:'2026-12-26T12:00:00.000001Z'},
+  {id:5,publishedAt:'2026-12-26T12:00:00.000002Z'}];
+ assert.deepEqual(browsePublishedStores(stores,'recent',0).items.map(s=>s.id),[3,5,2,4,1]);
+ assert.deepEqual(browsePublishedStores(stores,'original',0).items,stores);
+});
+
 test('search ranks exact store numbers and names before prefixes and other matches',()=>{
  const stores=[
   {id:90,name:'سوق عدن ٢',city:'عدن',activity:'بقالة'},

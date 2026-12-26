@@ -146,10 +146,11 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
  const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
+ const hasPublishedAt=Object.hasOwn(value,'publishedAt');
  const hasIndexable=Object.hasOwn(value,'indexable');
  const hasSearchMetadata=Object.hasOwn(value,'searchMetadata');
  const hasRating=Object.hasOwn(value,'rating');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==14+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+Number(hasSearchMetadata)+Number(hasRating)+(hasStoreDel?2:0)||!storeId(value.id)||
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==14+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasPublishedAt)+Number(hasIndexable)+Number(hasSearchMetadata)+Number(hasRating)+(hasStoreDel?2:0)||!storeId(value.id)||
   (value.categoryId!==null&&!storeId(value.categoryId))||(hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
@@ -157,6 +158,12 @@ export function parsePublished(value:unknown):PublishedStore{
   typeof value.nextOpeningAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value.nextOpeningAt)||
   !Number.isFinite(Date.parse(value.nextOpeningAt))||
   new Date(value.nextOpeningAt).toISOString()!==value.nextOpeningAt.replace('Z','.000Z')))throw new ServiceError(503);
+ if(hasPublishedAt){
+  const instant=value.publishedAt;
+  if(typeof instant!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(instant)||
+   !Number.isFinite(Date.parse(instant.slice(0,19)+'Z'))||
+   new Date(instant.slice(0,19)+'Z').toISOString().slice(0,19)!==instant.slice(0,19))throw new ServiceError(503);
+ }
  if(hasStoreDel&&(typeof value.storeDeliveryEnabled!=='boolean'||typeof value.platformDeliveryEnabled!=='boolean'||
   (value.deliveryEnabled&&!value.storeDeliveryEnabled&&!value.platformDeliveryEnabled)))throw new ServiceError(503);
  let searchMetadata:PublishedStore['searchMetadata'];
@@ -194,6 +201,7 @@ export function parsePublished(value:unknown):PublishedStore{
   ...(searchMetadata?{searchMetadata}:{}),
   ...(rating?{rating}:{}),
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
+  ...(hasPublishedAt?{publishedAt:value.publishedAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
 export function matchesStoreAvailabilityInput(input:SetStoreAvailabilityInput,current:StoreAvailability){

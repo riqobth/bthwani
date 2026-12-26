@@ -225,8 +225,8 @@ CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
-discovery.store_rating(direct.id)::text AS rating_json,direct.category_id
-FROM merchants.direct_stores direct WHERE direct.id = $1
+discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at
+FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id WHERE direct.id = $1
 `
 
 type GetPublishedStoreParams struct {
@@ -255,6 +255,7 @@ type GetPublishedStoreRow struct {
 	Indexable               bool
 	RatingJson              string
 	CategoryID              pgtype.Int8
+	PublishedAt             pgtype.Timestamptz
 }
 
 func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
@@ -281,6 +282,7 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.Indexable,
 		&i.RatingJson,
 		&i.CategoryID,
+		&i.PublishedAt,
 	)
 	return i, err
 }
@@ -442,8 +444,8 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperat
 
 const listPublishedStores = `-- name: ListPublishedStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
-discovery.store_rating(p.id)::text AS rating_json,p.category_id
-FROM merchants.published_stores p ORDER BY p.id
+discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at
+FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id ORDER BY p.id
 `
 
 type ListPublishedStoresRow struct {
@@ -465,6 +467,7 @@ type ListPublishedStoresRow struct {
 	PlatformDeliveryEnabled bool
 	RatingJson              string
 	CategoryID              pgtype.Int8
+	PublishedAt             pgtype.Timestamptz
 }
 
 func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStoresRow, error) {
@@ -495,6 +498,7 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStore
 			&i.PlatformDeliveryEnabled,
 			&i.RatingJson,
 			&i.CategoryID,
+			&i.PublishedAt,
 		); err != nil {
 			return nil, err
 		}

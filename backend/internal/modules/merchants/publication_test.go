@@ -3,9 +3,24 @@ package merchants
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+func TestStorePublicationTime(t *testing.T) {
+	instant := time.Date(2026, 12, 26, 12, 30, 0, 123456000, time.FixedZone("Aden", 3*60*60))
+	got, ok := storePublicationTime(pgtype.Timestamptz{Time: instant, Valid: true})
+	if !ok || got == nil || !got.Equal(instant) || got.Location() != time.UTC {
+		t.Fatalf("invalid publication time: %v, %v", got, ok)
+	}
+	for _, value := range []pgtype.Timestamptz{{}, {Valid: true}, {Valid: true, Time: instant, InfinityModifier: pgtype.Infinity}} {
+		if _, ok := storePublicationTime(value); ok {
+			t.Fatalf("accepted invalid publication time: %+v", value)
+		}
+	}
+}
 
 func TestDecodeReviewDecision(t *testing.T) {
 	validCases := []struct {

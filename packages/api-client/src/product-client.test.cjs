@@ -1353,6 +1353,13 @@ test('store operating availability and published store eligibility enforce contr
   }
   fixture([{...pubOpen,serviceAreas:[area]},pubPaused]);
   assert.deepEqual(await client('browser').marketplace(),[{...pubOpen,serviceAreas:[area]},pubPaused]);
+  const publishedAt='2026-12-26T12:30:00.123456Z';
+  fixture([{...pubOpen,publishedAt}]);
+  assert.equal((await client('browser').marketplace())[0].publishedAt,publishedAt);
+  for(const invalid of ['2026-02-30T12:30:00Z','2026-12-26T12:30:00','2026-12-26T12:30:00+03:00','yesterday',null]){
+   fixture([{...pubOpen,publishedAt:invalid}]);
+   await assert.rejects(client('browser').marketplace(),rejected(503));
+  }
   for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}],[{...pubOpen,serviceAreas:[{...area,countryCode:'ye'}]}],[{...pubOpen,serviceAreas:[area,area]}],[{...pubOpen,storeDeliveryEnabled:'yes'}],[{...pubOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]]){
    fixture(bad);
    await assert.rejects(client('browser').marketplace(),rejected(503));

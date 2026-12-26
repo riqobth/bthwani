@@ -32,6 +32,7 @@ async function run(){
    await route.fulfill({json:Array.from({length:25},(_,i)=>({
     ...base,id:9001+i,name:`متجر ${String(i+1).padStart(2,'0')}`,categoryId:i===24?1:2,activity:i===24?'مطاعم':base.activity,
     serviceAreas:[areas[i<12?0:i<24?1:2]],
+    publishedAt:new Date(Date.UTC(2026,0,i+1)).toISOString().replace('.000Z','Z'),
    }))});
   });
   let areasFail=false;
@@ -44,7 +45,7 @@ async function run(){
   await button('تصفية المتاجر المفضلة').click();
   await page.getByText('سجّل الدخول لعرض متاجرك المفضلة.',{exact:true}).waitFor();
   await button('تسجيل الدخول').click();
-  await page.getByLabel('البريد الإلكتروني').waitFor();
+  await page.waitForURL(url=>url.searchParams.get('account')==='1');
   await page.goto(`${origin}/`);
   await location().click();
   await locationDialog.getByRole('button',{name:'صنعاء',exact:true}).click();
@@ -109,6 +110,13 @@ async function run(){
   const cards=page.getByTestId(/^market-store-/);
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
+  await button('الأحدث نشرًا').click();
+  await page.getByTestId('market-store-9025').waitFor();
+  await expect(button('الأحدث نشرًا')).toHaveAttribute('aria-pressed','true');
+  await button('الصفحة التالية للمتاجر').click();
+  await page.getByTestId('market-store-9013').waitFor();
+  await button('الترتيب الافتراضي').click();
+  await page.getByTestId('market-store-9001').waitFor();
   await button('الصفحة التالية للمتاجر').click();
   await page.getByTestId('market-store-9013').waitFor();
   await page.getByLabel('البحث في المتاجر').fill('متجر 25');

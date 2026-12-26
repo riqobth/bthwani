@@ -140,12 +140,17 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 	for _, v := range rows {
 		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
 		serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
-		if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
+		publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
+		if !ok || !areasOK || !publishedOK || v.TimeZone != "Asia/Aden" {
 			httpapi.WriteError(w, 503)
 			return
 		}
+		if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
+			publishedAt = nil
+		}
 		storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 		out = append(out, httpapi.PublishedStore{
+			PublishedAt:             publishedAt,
 			Id:                      v.ID,
 			Name:                    v.Name,
 			City:                    v.City,
@@ -169,6 +174,14 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 	httpapi.WriteJSON(w, 200, out)
 }
 
+func storePublicationTime(value pgtype.Timestamptz) (*time.Time, bool) {
+	if !value.Valid || value.InfinityModifier != pgtype.Finite || value.Time.IsZero() {
+		return nil, false
+	}
+	instant := value.Time.UTC()
+	return &instant, true
+}
+
 func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetPublishedStoreParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
@@ -185,9 +198,13 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	}
 	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
 	serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
-	if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
+	publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
+	if !ok || !areasOK || !publishedOK || v.TimeZone != "Asia/Aden" {
 		httpapi.WriteError(w, 503)
 		return
+	}
+	if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
+		publishedAt = nil
 	}
 	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 	var pickups *[]httpapi.PickupLocation
@@ -212,6 +229,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 
 	metadata := storeSearchMetadata(v.ID, v.Name, v.Indexable)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
+		PublishedAt:             publishedAt,
 		SearchMetadata:          &metadata,
 		Indexable:               &v.Indexable,
 		NextOpeningAt:           nextOpening,

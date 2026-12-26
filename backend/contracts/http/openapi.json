@@ -1782,6 +1782,15 @@
         "security": [],
         "parameters": [
           {
+            "name": "includePublicationTime",
+            "in": "query",
+            "description": "Opt in to the current Store publication time; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
             "name": "includeServiceAreas",
             "in": "query",
             "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
@@ -1861,6 +1870,15 @@
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "includePublicationTime",
+            "in": "query",
+            "description": "Opt in to the current Store publication time; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           },
           {
@@ -57091,6 +57109,11 @@
           "categoryId"
         ],
         "properties": {
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time of the current Store profile publication. Opt in with includePublicationTime. Older servers omit it."
+          },
           "indexable": {
             "type": "boolean",
             "description": "Whether the published Store independently permits external search indexing. Present on direct detail reads."

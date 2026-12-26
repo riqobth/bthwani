@@ -535,6 +535,13 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(select([change]), ("favorites",))
 
+    def test_publication_time_selects_store_discovery_qualification(self):
+        for change in ("backend/database/migrations/00327_public_store_publication_dates.sql",
+                       "backend/database/tests/public_store_publication_dates.sql"):
+            with self.subTest(change=change):
+                self.assertEqual(select([change]), ("favorites",))
+        self.assertIn("favorites", select(["backend/internal/modules/merchants/publication.go"]))
+
     def test_appearance_selects_only_its_owned_runtime_journey(self):
         for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",
                        "backend/internal/modules/appearance/appearance.go",

@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores?includePublicationTime=true"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("list publication time is UTC", () => {
+        const row = pm.response.json().find(item => item.id === Number(pm.variables.get("storeId")));
+        pm.expect(row).to.exist;
+        pm.expect(row.publishedAt).to.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/);
+        pm.expect(Number.isFinite(Date.parse(row.publishedAt))).to.eql(true);
+      });
+    language: text/javascript
+order: 2000

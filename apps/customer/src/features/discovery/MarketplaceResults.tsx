@@ -112,6 +112,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const filterSummary=[favoriteOnly?'المفضلة':'',methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,cityLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
  const hasFilters=favoriteOnly||filters.categoryId!==undefined||filters.method!==undefined||filters.acceptingNow===true||filters.serviceAreaId!==undefined||filters.cityId!==undefined;
  const favoriteUnavailable=favoriteOnly&&favoriteStatus!=='ready';
+ const publicationOrderAvailable=allStores.some(store=>!!store.publishedAt);
  const searching=query.trim().length>0;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
@@ -257,11 +258,13 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
     <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
     <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
    </Row>:null}
-   {!favoriteUnavailable&&result.count>1?<Row gap="sm" flexWrap="wrap">
-    {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً']] as const).map(([value,label])=>
+   {!favoriteUnavailable&&(result.count>1||order!=='original')?<Row gap="sm" flexWrap="wrap">
+    {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا']] as const)
+     .filter(([value])=>value!=='recent'||publicationOrderAvailable||order==='recent').map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
       onPress={()=>onOrder(value)}>{label}</Button>)}
    </Row>:null}
+   {order==='recent'&&!publicationOrderAvailable?<Body role="status" color="muted">وقت النشر غير متاح حاليًا.</Body>:null}
    {!favoriteUnavailable&&!stores.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
     title={searching||hasFilters?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
     description={searching||hasFilters?'يمكنك مسح البحث أو إزالة التصفية لعرض جميع المتاجر المتاحة.':'أعد تحديث القائمة أو تحقق من الفئات والخدمات الأخرى.'}

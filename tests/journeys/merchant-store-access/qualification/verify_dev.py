@@ -1556,6 +1556,18 @@ try:
    if mode in ('favorites','account-security'):
     if mode=='favorites':
      sql((JOURNEYS/'offer-favorites/qualify.sql').read_text())
+    sql((P/'database/tests/public_store_publication_dates.sql').read_text())
+    publication=get(f'/public/stores/{f_store_id}?includePublicationTime=true')[1]['publishedAt']
+    stored=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={f_store_id}")
+    public_list=get('/public/stores?includePublicationTime=true')[1]
+    check('public Store publication dates match the Store owner',
+     datetimelib.datetime.fromisoformat(publication.replace('Z','+00:00'))==datetimelib.datetime.fromisoformat(stored.replace('Z','+00:00'))
+     and next(s for s in public_list if s['id']==f_store_id)['publishedAt']==publication
+     and 'publishedAt' not in get(f'/public/stores/{f_store_id}')[1]
+     and all('publishedAt' not in s for s in get('/public/stores')[1]))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-publication-time',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id},check)
      check('Offer favorites and popularity SQL boundaries',True)
      if os.environ.get('BTHWANI_POSTMAN'):
       run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/offer-favorites',
@@ -4513,6 +4525,9 @@ try:
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
   expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'البقالات والسوبر ماركت','categoryId':store_category_id('البقالات والسوبر ماركت'),'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  published_at=get(f'/public/stores/{pub_id}?includePublicationTime=true')[1]['publishedAt']
+  stored_at=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={pub_id}")
+  check('public Store publication time matches its owner',datetimelib.datetime.fromisoformat(published_at.replace('Z','+00:00'))==datetimelib.datetime.fromisoformat(stored_at.replace('Z','+00:00')))
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
   check('marketplace consent does not grant search indexing',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is False)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
