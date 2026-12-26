@@ -58132,6 +58132,28 @@
           },
           "searchMetadata": {
             "$ref": "#/components/schemas/StoreSearchMetadata"
+          },
+          "rating": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "total"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
           }
         }
       },

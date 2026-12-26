@@ -7046,6 +7046,12 @@ export interface components {
             platformDeliveryEnabled?: boolean;
             pickupLocations?: components["schemas"]["PickupLocation"][];
             searchMetadata?: components["schemas"]["StoreSearchMetadata"];
+            rating?: {
+                /** Format: int64 */
+                count: number;
+                /** Format: int64 */
+                total: number;
+            };
         };
         StoreAvailability: {
             acceptingOrders: boolean;

@@ -121,6 +121,27 @@ func (a Merchants) DecideStoreSubmission(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+func ratingProjection(raw string, storeID int64) *struct {
+	Count int64 `json:"count"`
+	Total int64 `json:"total"`
+} {
+	if raw == "" || raw == "404" {
+		return nil
+	}
+	var parsed struct {
+		StoreId int64 `json:"storeId"`
+		Count   int64 `json:"count"`
+		Total   int64 `json:"total"`
+	}
+	if json.Unmarshal([]byte(raw), &parsed) != nil || parsed.StoreId != storeID || parsed.Count < 0 || parsed.Total < 0 || parsed.Total > parsed.Count*5 {
+		return nil
+	}
+	return &struct {
+		Count int64 `json:"count"`
+		Total int64 `json:"total"`
+	}{Count: parsed.Count, Total: parsed.Total}
+}
+
 func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, params httpapi.ListPublishedStoresParams) {
 	rows, err := a.queries.ListPublishedStores(r.Context())
 	if err != nil {
@@ -153,6 +174,7 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 			ServiceAreas:            serviceAreas,
 			StoreDeliveryEnabled:    storeDelivery,
 			PlatformDeliveryEnabled: platformDelivery,
+			Rating:                  ratingProjection(v.RatingJson, v.ID),
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -221,6 +243,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		ServiceAreas:            serviceAreas,
 		StoreDeliveryEnabled:    storeDelivery,
 		PlatformDeliveryEnabled: platformDelivery,
+		Rating:                  ratingProjection(v.RatingJson, v.ID),
 	})
 }
 

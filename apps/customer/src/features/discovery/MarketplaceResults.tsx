@@ -194,6 +194,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
        <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
        <Row gap="xs" flexWrap="wrap">
         {acceptsOrders(store)?<Badge tone="success">مفتوح للطلبات</Badge>:null}
+        {store.rating&&store.rating.count>0?<Badge tone="neutral">{`★ ${(store.rating.total/store.rating.count).toFixed(1)} (${store.rating.count})`}</Badge>:null}
         {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
         {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
         {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}

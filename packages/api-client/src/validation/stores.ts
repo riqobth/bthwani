@@ -148,7 +148,8 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
  const hasIndexable=Object.hasOwn(value,'indexable');
  const hasSearchMetadata=Object.hasOwn(value,'searchMetadata');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+Number(hasSearchMetadata)+(hasStoreDel?2:0)||!storeId(value.id)||
+ const hasRating=Object.hasOwn(value,'rating');
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+Number(hasSearchMetadata)+Number(hasRating)+(hasStoreDel?2:0)||!storeId(value.id)||
   (hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
@@ -172,6 +173,15 @@ export function parsePublished(value:unknown):PublishedStore{
  const weeklyHours=parseWeeklyHours(value.weeklyHours);
  if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  if(hasNextOpening&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
+ let rating:PublishedStore['rating'];
+ if(hasRating){
+  const raw=value.rating;
+  if(!record(raw)||Object.keys(raw).length!==2||
+   typeof raw.count!=='number'||!Number.isSafeInteger(raw.count)||raw.count<0||
+   typeof raw.total!=='number'||!Number.isSafeInteger(raw.total)||raw.total<0||raw.total>raw.count*5)
+   throw new ServiceError(503);
+  rating={count:raw.count,total:raw.total};
+ }
  const serviceAreas=hasAreas?parseActiveServiceAreas(value.serviceAreas):[];
  return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
   activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
@@ -182,6 +192,7 @@ export function parsePublished(value:unknown):PublishedStore{
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
   ...(hasIndexable?{indexable:value.indexable as boolean}:{}),
   ...(searchMetadata?{searchMetadata}:{}),
+  ...(rating?{rating}:{}),
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
