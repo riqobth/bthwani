@@ -288,7 +288,7 @@ async function verify(){
   await panel.getByRole('button',{name:'المستلم غير متاح',exact:true}).click();
   await panel.getByLabel('ملاحظة (اختيارية)',{exact:true}).fill('لم يرد المستلم');
   await panel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
-  await captain.getByText('تم تسجيل تعذّر التسليم للطلب وصل لي #'+second.id+'.',{exact:true}).waitFor({timeout:30000});
+  await captain.getByText('تم تسجيل تعذّر التسليم لطلب وصل لي #'+second.id+'.',{exact:true}).waitFor({timeout:30000});
   await panel.getByText('تعذّر التسليم',{exact:true}).waitFor();
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   await customerCard.getByText('تعذّر التسليم (1): المستلم غير متاح — لم يرد المستلم',{exact:true}).waitFor({timeout:30000});
@@ -329,7 +329,7 @@ async function verify(){
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor();
   await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
   await expect(parcelSearch).toHaveValue('');
-  await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طرد',
+  await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طلب وصل لي',
     more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطلب في السجل',
     denied:'انتهت صلاحية الوصول إلى سجل طلبات وصل لي.',reload:'إعادة تحميل سجل طلبات وصل لي'});
   console.log('PASS Customer parcel delivery updates automatically');
@@ -422,7 +422,7 @@ async function verify(){
   await retCapPanel.getByRole('button',{name:'تعذّر التسليم',exact:true}).click();
   await retCapPanel.getByRole('button',{name:'رفض الاستلام',exact:true}).click();
   await retCapPanel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
-  await captain.getByText('تم تسجيل تعذّر التسليم للطلب وصل لي #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
+  await captain.getByText('تم تسجيل تعذّر التسليم لطلب وصل لي #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
 
   await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
   await retOpRow.getByText('رفض المستلم الاستلام (1)',{exact:true}).waitFor({timeout:30000});
@@ -444,7 +444,7 @@ async function verify(){
   await retCapPanel.getByRole('button',{name:'عنوان غير صحيح',exact:true}).click();
   await retCapPanel.getByLabel('ملاحظة (اختيارية)',{exact:true}).fill('العنوان غير موجود');
   await retCapPanel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
-  await captain.getByText('تم تسجيل تعذّر التسليم للطلب وصل لي #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
+  await captain.getByText('تم تسجيل تعذّر التسليم لطلب وصل لي #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
 
   await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
   await retOpRow.getByText('العنوان غير واضح أو غير صحيح (2) — العنوان غير موجود',{exact:true}).waitFor({timeout:30000});

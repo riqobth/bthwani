@@ -171,7 +171,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
         action,
         ...(binding ?? {}),
       }).catch((error:unknown)=>{refresh();throw error;});
-      return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
+      return `تم تحديث حالة طلب وصل لي #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الطرد أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
 
@@ -183,7 +183,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
         ...(note ? {note} : {}),
       });
       setReportingId(null);
-      return `تم تسجيل تعذّر التسليم للطرد #${updated.id}.`;
+      return `تم تسجيل تعذّر التسليم لطلب وصل لي #${updated.id}.`;
     }, 'تغيّرت حالة الطرد أو تعذّر تسجيل الاستثناء. راجع القائمة المحدّثة.');
   }
 
@@ -195,7 +195,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
     return (
       <Stack key={parcel.id} testID={`captain-parcel-${parcel.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <ItemTitle>{`طرد #${parcel.id}`}</ItemTitle>
+          <ItemTitle>{`طلب وصل لي #${parcel.id}`}</ItemTitle>
           <Row gap="xs" flexWrap="wrap">
             {hasQuote ? (
               <Badge tone="accent">{formatMoney(parcel.quoteMinor as number, parcel.quoteCurrency as string)}</Badge>

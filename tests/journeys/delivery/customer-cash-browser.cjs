@@ -38,7 +38,36 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'أؤكد تفاصيل الطلب النقدي',exact:true}).waitFor();
   assert.ok(await confirm.isDisabled());
   await page.getByRole('button',{name:'أؤكد تفاصيل الطلب النقدي',exact:true}).click();
+  await page.getByRole('button',{name:'تحديد دبوس التوصيل اختياريًا',exact:true}).click();
+  await page.getByLabel('خط عرض التوصيل',{exact:true}).fill('15');
+  await page.getByLabel('خط طول التوصيل',{exact:true}).fill('44');
+  // Supply a synthetic location. No device location is read.
+  await page.evaluate(()=>{
+   window.locationTestResult='far';
+   Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+    getCurrentPosition(success,error){
+     if(window.locationTestResult==='denied'){error({code:1});return;}
+     success({coords:{latitude:15.02,longitude:44,accuracy:20}});
+    }
+   }});
+  });
+  const compare=page.getByRole('button',{name:'مقارنة العنوان بموقعي',exact:true});
+  await compare.click();
+  const mismatch=page.getByText(/موقعك مختلف عن عنوان التوصيل/);
+  await mismatch.waitFor();
+  assert.ok(await confirm.isDisabled(),'a distant selected destination needs an explicit review');
+  await page.evaluate(()=>{window.locationTestResult='denied'});
+  await compare.click();
+  await page.getByText('لم يُسمح باستخدام الموقع. يمكنك إعادة المحاولة.',{exact:true}).waitFor();
+  await mismatch.waitFor();
+  assert.ok(await confirm.isDisabled(),'a failed retry must not clear the existing review');
+  await page.getByRole('button',{name:'متابعة بالعنوان المحدد',exact:true}).click();
+  // Adding the destination pin also invalidates the earlier cash consent.
+  await cash.click();
+  await page.getByRole('button',{name:'أؤكد تفاصيل الطلب النقدي',exact:true}).click();
+  assert.ok(await confirm.isEnabled(),'delivery to another recipient can be confirmed');
   await page.getByLabel('عنوان التوصيل',{exact:true}).fill('شارع آخر');
+  await page.getByTestId('checkout-location-check').waitFor({state:'hidden'});
   assert.ok(await confirm.isDisabled());
   await page.getByTestId('checkout-cash-confirmation').waitFor({state:'hidden'});
   await page.getByLabel('عنوان التوصيل',{exact:true}).fill('شارع الاختبار');

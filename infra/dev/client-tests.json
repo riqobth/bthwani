@@ -62,6 +62,7 @@
     "apps/customer/src/features/cart/reorder.test.cjs",
     "apps/customer/src/features/checkout/cash-confirmation.test.cjs",
     "apps/customer/src/features/checkout/saved-destination.test.cjs",
+    "apps/customer/src/features/checkout/destination-distance.test.cjs",
     "apps/customer/src/features/transport/service-history-search.test.cjs",
     "apps/customer/src/features/cart/cart-checkpoint.test.cjs",
     "apps/customer/src/features/checkout/basket-review.test.cjs",

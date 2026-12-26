@@ -4,6 +4,7 @@ import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,Stack
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {Image} from 'expo-image';
+import {router} from 'expo-router';
 import {View} from 'react-native';
 
 type SearchResults={offset:number;items:Offer[]};
@@ -111,9 +112,14 @@ export function MarketplaceProductSearch({api,search,stores,busy,onOpen}:{
    تعذّر البحث عن المنتجات الآن. أعد المحاولة.
    {page.previous?<Button compact variant="secondary" disabled={busy} onPress={()=>void run(page.offset)}>إعادة محاولة الصفحة</Button>:null}
   </Banner>:null}
-  {page?.status==='ready'&&!results.length?<EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}
+  {page?.status==='ready'&&!results.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}
    title={offset>0?'لا توجد نتائج إضافية.':'لا توجد منتجات مطابقة في المتاجر المشاركة.'}
-   description={offset>0?undefined:'جرّب كلمة أخرى أو ابحث بالباركود.'}/>:null}
+   description={offset>0?undefined:'جرّب كلمة أخرى أو ابحث بالباركود.'}/>
+   {offset===0?<Stack gap="xs">
+    <Body color="muted">تحتاج توصيل غرض تملكه؟ يمكنك إنشاء طلب مستقل في وصل لي.</Body>
+    <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>فتح وصل لي</Button>
+   </Stack>:null}
+  </Stack>:null}
   {results.length>0?<Stack gap="sm">
    <Body role="status" color="muted">{`عرض ${results.length} نتيجة${offset>0?` (بدءًا من ${offset+1})`:''}`}</Body>
    {results.map(item=>{

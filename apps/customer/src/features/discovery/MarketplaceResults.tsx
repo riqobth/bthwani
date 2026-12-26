@@ -12,7 +12,7 @@ import {elevation,radii,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Platform,Pressable,Text,View,useWindowDimensions} from 'react-native';
+import {Modal,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
@@ -25,15 +25,20 @@ const categoryImages={
 };
 function categoryImage(activity:string){
  if(/مخبز|مخابز|حلويات|فرن/.test(activity))return categoryImages.bakery;
- if(/مطعم|مأكولات/.test(activity))return categoryImages.restaurant;
+ if(/مطعم|مطاعم|مأكولات/.test(activity))return categoryImages.restaurant;
  if(/خضار|فواكه/.test(activity))return categoryImages.produce;
  if(/سوبر|بقالة|ماركت/.test(activity))return categoryImages.grocery;
  return undefined;
 }
 type Icon=React.ComponentProps<typeof Feather>['name'];
+const services=[
+ ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
+ ['parcels','package','وصل لي','أرسل غرضًا من نقطة إلى نقطة',{parcels:'1'}],
+ ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
+] as const;
 function activityIcon(activity:string):Icon{
  if(/مخبز|مخابز|حلويات|فرن/.test(activity))return 'coffee';
- if(/مطعم|مأكولات/.test(activity))return 'shopping-bag';
+ if(/مطعم|مطاعم|مأكولات/.test(activity))return 'shopping-bag';
  if(/خضار|فواكه/.test(activity))return 'sun';
  if(/سوبر|بقالة|ماركت/.test(activity))return 'shopping-cart';
  if(/صيدلية/.test(activity))return 'plus-circle';
@@ -54,16 +59,16 @@ function StoreAvatar({name,wide}:{name:string;wide:boolean}){
  </View>;
 }
 
-function CategoryChip({category,selected,onPress}:{category:string;selected:boolean;onPress:()=>void}){
+function CategoryChip({category,selected,onPress,tile=false}:{category:string;selected:boolean;onPress:()=>void;tile?:boolean}){
  const t=useDesignTheme();
  const [focused,setFocused]=useState(false);
- return <Pressable {...(Platform.OS==='web'?{'aria-pressed':selected}:{})} accessibilityRole="button" accessibilityState={{selected}}
+ return <Pressable {...(Platform.OS==='web'?{'aria-pressed':selected}:{})} accessibilityRole="button" accessibilityLabel={category||'الكل'} accessibilityState={{selected}}
   onPress={onPress} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
   style={{backgroundColor:selected?t.tint:t.surface,borderColor:focused?t.focus:selected?t.accent:t.border,borderWidth:1,
-   borderRadius:14,padding:12,minWidth:88,alignItems:'center',gap:6}}>
+   borderRadius:14,padding:12,...(tile?{flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,justifyContent:'center' as const}:{minWidth:88}),alignItems:'center',gap:6}}>
   {categoryImage(category)?<Image source={categoryImage(category)} contentFit="cover"
-   accessibilityLabel="صورة توضيحية للقسم" style={{width:56,height:38,borderRadius:8}}/>:
-   <Feather name={activityIcon(category)} size={23} color={t.accent}/>}
+   accessibilityLabel="صورة توضيحية للقسم" style={{width:tile?64:56,height:tile?44:38,borderRadius:8}}/>:
+   <Feather name={activityIcon(category)} size={tile?30:23} color={t.accent}/>}
   <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
  </Pressable>;
 }
@@ -79,6 +84,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const [barcodeOpen,setBarcodeOpen]=useState(false);
+ const [categoriesOpen,setCategoriesOpen]=useState(false);
  const result=browsePublishedStores(stores,order,requestedPage);
  const favorites=useMarketplaceFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','));
@@ -116,11 +122,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
    <View style={{flexDirection:'row',gap:spacing.sm}}>
-    {([
-     ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
-     ['parcels','package','وصل لي','أرسل غرضًا من نقطة إلى نقطة',{parcels:'1'}],
-     ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
-    ] as const).map(([key,icon,label,desc,params])=>
+    {services.map(([key,icon,label,desc,params])=>
       <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
        onPress={()=>router.replace({pathname:'/',params})}
        style={({pressed})=>({flex:1,minWidth:0,alignItems:wide?'flex-start':'center',gap:spacing.sm,
@@ -141,14 +143,48 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">
-   <SectionTitle>الأقسام</SectionTitle>
+   <Row alignItems="center" justifyContent="space-between" gap="sm">
+    <SectionTitle>الأقسام</SectionTitle>
+    <Button compact variant="secondary" onPress={()=>setCategoriesOpen(true)}>كل التصنيفات</Button>
+   </Row>
    <Row gap="sm" flexWrap="wrap">
-    {['',...categories].map(category=>{
+    {['',...categories.slice(0,4)].map(category=>{
      const selected=(filters.activity??'')===category;
      return <CategoryChip key={category||'all'} category={category} selected={selected}
       onPress={()=>onFilters({...filters,activity:category||undefined})}/>;
     })}
    </Row>
+   <Modal visible={categoriesOpen} transparent animationType="fade" onRequestClose={()=>setCategoriesOpen(false)}>
+    <View style={{flex:1,backgroundColor:t.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
+     <View accessibilityViewIsModal style={{width:'100%',maxWidth:560,maxHeight:'85%',backgroundColor:t.surface,
+      borderRadius:radii.card,padding:16,gap:12}}>
+      <Row alignItems="center" justifyContent="space-between" gap="sm">
+       <SectionTitle>كل التصنيفات</SectionTitle>
+       <Button compact variant="ghost" onPress={()=>setCategoriesOpen(false)}>إغلاق التصنيفات</Button>
+      </Row>
+      <ScrollView contentContainerStyle={{gap:12}}>
+       <Body emphasis="strong">الخدمات</Body>
+       <Row gap="sm" flexWrap="wrap">
+        {services.map(([key,icon,label,,params])=><Pressable key={key} accessibilityRole="button"
+         accessibilityLabel={label}
+         onPress={()=>{setCategoriesOpen(false);router.replace({pathname:'/',params})}}
+         style={({pressed})=>({flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,
+          alignItems:'center',justifyContent:'center',gap:6,padding:12,borderRadius:14,
+          borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface})}>
+         <Feather name={icon} size={30} color={t.accent}/>
+         <Body align="center">{label}</Body>
+        </Pressable>)}
+       </Row>
+       <Body emphasis="strong">تصنيفات المتاجر</Body>
+       <Row gap="sm" flexWrap="wrap">
+        {['',...categories].map(category=><CategoryChip key={category||'all'} category={category} tile
+         selected={(filters.activity??'')===category}
+         onPress={()=>{onFilters({...filters,activity:category||undefined});setCategoriesOpen(false)}}/>)}
+       </Row>
+      </ScrollView>
+     </View>
+    </View>
+   </Modal>
   </Stack>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>

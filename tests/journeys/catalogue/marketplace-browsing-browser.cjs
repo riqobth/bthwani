@@ -13,12 +13,26 @@ async function run(){
    openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
   await page.route(/\/public\/stores(?:\?|$)/,async route=>{
    await route.fulfill({json:Array.from({length:25},(_,i)=>({
-    ...base,id:9001+i,name:'متجر '+String(i+1).padStart(2,'0'),
+    ...base,id:9001+i,name:'متجر '+String(i+1).padStart(2,'0'),activity:i===24?'مطاعم':base.activity,
    }))});
   });
+  await page.goto(origin+'/');
+  const button=name=>page.getByRole('button',{name,exact:true});
+  await button('كل التصنيفات').click();
+  if(process.env.BTHWANI_CATEGORY_PREVIEW){
+   await page.getByRole('dialog').waitFor();
+   await page.screenshot({path:process.env.BTHWANI_CATEGORY_PREVIEW});
+  }
+  await page.getByRole('dialog').getByRole('button',{name:'إغلاق التصنيفات',exact:true}).click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await button('كل التصنيفات').click();
+  await page.getByRole('dialog').getByRole('button',{name:'مطاعم',exact:true}).click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await page.getByTestId('market-store-9025').waitFor();
+  assert.equal(await page.getByTestId(/^market-store-/).count(),1);
+  await button('إلغاء التصفية').click();
   await page.goto(origin+'/?browse=1');
   const cards=page.getByTestId(/^market-store-/);
-  const button=name=>page.getByRole('button',{name,exact:true});
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
   await button('الصفحة التالية للمتاجر').click();
@@ -60,6 +74,14 @@ async function run(){
   await button('المتاح أولاً').click();
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
+  await page.route(/\/public\/marketplace-offers(?:\?|$)/,route=>route.fulfill({json:[]}));
+  await button('البحث عن منتج').click();
+  await page.getByLabel('البحث عن منتج في جميع المتاجر').fill('بحث تجريبي');
+  await button('بحث في كل المتاجر').click();
+  await page.getByText('لا توجد منتجات مطابقة في المتاجر المشاركة.',{exact:true}).waitFor();
+  await button('فتح وصل لي').click();
+  await page.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('parcels')==='1');
+  assert.equal(new URL(page.url()).searchParams.has('q'),false);
   console.log('Marketplace paging, search reset, ordering and return navigation passed');
  }finally{await browser.close()}
 }
