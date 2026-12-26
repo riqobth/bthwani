@@ -14,6 +14,9 @@
   [controlled API responses](../../tests/journeys/offer-search/marketplace-browser.cjs).
 - [x] Preserve live announcement roles for banners containing actions and text.
   Verify the Customer search failure and Merchant inventory recovery in Chrome.
+- [x] Offer an immediate retry for a failed shared account read. Customer
+  Chrome verifies retry, a subsequent signed-out response, and continued
+  public browsing. Captain uses the same read control.
 
 The browser test uses the real Web applications with synthetic, read-only
 responses. It checks Customer search, barcode failure and retry, and filters.

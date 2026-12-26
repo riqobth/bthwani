@@ -12,6 +12,8 @@ async function verify(){
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
+  let accountReads=0;
+  await page.route('**/me',route=>route.fulfill({status:++accountReads===1?503:401,json:{code:'unavailable'}}));
   await page.route(/\/public\/stores(?:\/789(?:\/items)?)?\?/,route=>{
    const path=new URL(route.request().url()).pathname;
    return route.fulfill({json:path.endsWith('/items')?[offer]:path.endsWith('/789')?store:[store]});
@@ -42,6 +44,10 @@ async function verify(){
    return route.fulfill({json:[offer,...Array.from({length:23},(_,i)=>({...offer,id:905+i,title:`تمر إضافي ${i+1}`}))]});
   });
   await page.goto(origin);
+  await expect(page.getByRole('button',{name:'إعادة المحاولة الآن',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'إعادة المحاولة الآن',exact:true}).click();
+  await expect(page.getByRole('button',{name:'إعادة المحاولة الآن',exact:true})).toHaveCount(0);
+  assert.ok(accountReads>=2,'manual retry must reread the account');
   const storeCard=page.getByTestId('market-store-'+store.id);
   await expect(storeCard.getByText(store.name,{exact:true})).toBeVisible();
   assert.equal(await storeCard.locator('img').count(),0,'a category illustration must not stand in for a Store logo');

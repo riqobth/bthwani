@@ -37,6 +37,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const [account,setAccount]=useState<AccountState>(undefined);
  const [message,setMessage]=useState('');
  const [messageTone,setMessageTone]=useState<'success'|'warning'>('warning');
+ const [readFailure,setReadFailure]=useState(false);
  const [busy,setBusy]=useState(false);
  const [logoutPending,setLogoutPending]=useState(false);
  const [refresh,setRefresh]=useState(0);
@@ -45,6 +46,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const showMessage=useCallback((text:string,tone:'success'|'warning'='warning')=>{
   setMessage(text);
   setMessageTone(tone);
+  setReadFailure(false);
  },[]);
 
  useEffect(()=>{
@@ -66,13 +68,14 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    isCurrent:()=>current===generation.current,
    account:setAccount,
    rows:setRows,
-   recovered:()=>setMessage(value=>value===retryMessage?'':value),
+   recovered:()=>{setMessage(value=>value===retryMessage?'':value);setReadFailure(false)},
    failure:(e,retrying)=>{
     if(!retrying){setRows(null);setAccount(undefined)}
     if(e instanceof ServiceError&&e.status===401){
      stored.remember(null);setSession(null);showMessage('');return;
     }
     showMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
+    setReadFailure(true);
    },
   });
   return ()=>{stop();generation.current++};
@@ -133,6 +136,6 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  };
  function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
  function retryRead(){showMessage('');setRefresh(n=>n+1)}
- return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
+ return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead};
 }
