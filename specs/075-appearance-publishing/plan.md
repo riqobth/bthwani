@@ -42,3 +42,16 @@ A synthetic Chrome component preview verified rendered sections, campaign terms
 and simulated bundle feedback using an isolated temporary route. The full
 authenticated editor and publication journey still requires its existing
 Store appearance qualification environment.
+
+## Merchant draft recovery
+
+After a failed or uncertain save, reload the current revision before any
+further write. Retain the local draft while the editor remains mounted.
+If the current revision differs, offer explicit local restoration or
+discard. Restoration requires a separate save against the current revision.
+A matching readback needs no additional write. A failed reload retains the
+recovery candidate for another attempt.
+
+A synthetic Chrome component run verified conflict, current revision
+readback, explicit restore and save. The authenticated publication and
+restore journey remains separately qualified.

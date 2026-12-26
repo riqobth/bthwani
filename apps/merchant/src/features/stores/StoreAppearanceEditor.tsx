@@ -1,9 +1,14 @@
 import {CatalogExperience} from '../catalog/CatalogExperience';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {defaultStoreAppearance,storeSections,moveStoreSection,ServiceError,validStoreAppearance,type Offer,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui-expo/components';
 import {StorefrontIdentity,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
 import {AccentPresets} from '../appearance/AccentPresets';
+
+function sameAppearance(a:StoreAppearance,b:StoreAppearance){
+ return a.template===b.template&&a.accent===b.accent&&
+  storeSections(a).join(',')===storeSections(b).join(',');
+}
 
 export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}){
  const [preview,setPreview]=useState(false);
@@ -22,6 +27,8 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [reorderMessage,setReorderMessage]=useState('');
  const [busy,setBusy]=useState(false);
  const [needsReload,setNeedsReload]=useState(false);
+ const pendingRecovery=useRef<StoreAppearance|null>(null);
+ const [recoveryDraft,setRecoveryDraft]=useState<StoreAppearance|null>(null);
  const [refresh,setRefresh]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly retries the appearance read.
  useEffect(()=>{
@@ -30,7 +37,13 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   void client.publicStoreMedia([id]).then(v=>{if(live)setMedia(v[0])},()=>{});
   void client.storeRating(id).then(v=>{if(live)setRating(v)},()=>{});
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
-  void client.storeAppearance(session,id).then(v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false);setLoadState('ready')}},()=>{if(live){setLoadState('error');setMessage('تعذر تحميل المظهر.')}});
+  void client.storeAppearance(session,id).then(v=>{if(live){
+   const previous=pendingRecovery.current;
+   setRecoveryDraft(previous&&!sameAppearance(previous,v.draft)?previous:null);
+   pendingRecovery.current=null;
+   setData(v);setDraft(v.draft);setNeedsReload(false);setLoadState('ready');
+   if(previous)setMessage(sameAppearance(previous,v.draft)?'تطابق النسخة الحالية تعديلاتك.':'تم تحميل النسخة الحالية. راجع خيار استعادة تعديلاتك.');
+  }},()=>{if(live){setLoadState('error');setMessage('تعذر تحميل المظهر.')}});
   return ()=>{live=false};
  },[client,session,id,refresh]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: itemsRefresh explicitly retries the catalogue read.
@@ -53,10 +66,16 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   try{
    const next=await client.changeStoreAppearance(session,id,{revision:data.revision,command,...(command==='save'?{value:draft}:{})});
    setData(next);setDraft(next.draft);setMessage(command==='save'?'حُفظت المسودة.':'أُرسلت للمراجعة.');
-  }catch(error){setNeedsReload(true);setMessage(error instanceof ServiceError&&error.status===409?'تغيرت المسودة. أعد التحميل قبل المحاولة.':'تعذر تأكيد العملية. أعد التحميل للتحقق.')}
+  }catch(error){if(command==='save')pendingRecovery.current=draft;setNeedsReload(true);setMessage(error instanceof ServiceError&&error.status===409?'تغيرت المسودة. أعد التحميل قبل المحاولة.':'تعذر تأكيد العملية. أعد التحميل للتحقق.')}
   finally{setBusy(false)}
  }
- const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
+ const dirty=data!==undefined&&!sameAppearance(draft,data.draft);
+ const locked=busy||needsReload||!!recoveryDraft;
+ function reload(){
+  if(dirty&&!recoveryDraft)pendingRecovery.current=draft;
+  else if(recoveryDraft)pendingRecovery.current=recoveryDraft;
+  setRefresh(n=>n+1);
+ }
  return <Card gap="md">
   <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
    <ItemTitle>مظهر المتجر</ItemTitle>
@@ -65,9 +84,14 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {!data?<Body role={loadState==='error'?'alert':'status'} color={loadState==='error'?'warning':'muted'}>{loadState==='error'?'تعذر تحميل إعدادات المظهر. أعد المحاولة.':'جارٍ تحميل المظهر…'}</Body>:<>
+   {recoveryDraft?<Banner tone="info" role="status">
+    توجد تعديلات محلية لم تطابق النسخة الحالية. استعادتها تستبدل قيم المسودة المعروضة عند الحفظ التالي.
+    <Button variant="secondary" onPress={()=>{setDraft(recoveryDraft);setRecoveryDraft(null);setMessage('استُعيدت تعديلاتك محليًا. راجعها قبل الحفظ.')}}>استعادة تعديلاتك</Button>
+    <Button variant="ghost" onPress={()=>{setRecoveryDraft(null);setMessage('تم الاحتفاظ بالنسخة الحالية.')}}>استخدام النسخة الحالية</Button>
+   </Banner>:null}
    {data.state==='published'&&data.publishedRevision===null?<Banner tone="info">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Banner>:null}
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
-    variant={draft.template===template?'tonal':'secondary'} disabled={busy||needsReload} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
+    variant={draft.template===template?'tonal':'secondary'} disabled={locked} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
    <Body emphasis="strong">ترتيب الأقسام الاختيارية</Body>
    {reorderMessage?<Banner tone="info" role="status">{reorderMessage}</Banner>:null}
    {(()=>{const sections=storeSections(draft);return sections.map((section,index)=>{
@@ -81,12 +105,12 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
     };
     return <Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
      <Body>{label}</Body>
-     <Button compact variant="secondary" disabled={busy||needsReload||index===0} onPress={()=>move(-1)}>تقديم {short}</Button>
-     <Button compact variant="secondary" disabled={busy||needsReload||index===sections.length-1} onPress={()=>move(1)}>تأخير {short}</Button>
+     <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم {short}</Button>
+     <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير {short}</Button>
     </Row>;
    });})()}
-   <Field label="اللون بصيغة HEX" value={draft.accent} disabled={busy||needsReload} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
-   <AccentPresets value={draft.accent} disabled={busy||needsReload} onSelect={accent=>setDraft({...draft,accent})}/>
+   <Field label="اللون بصيغة HEX" value={draft.accent} disabled={locked} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
+   <AccentPresets value={draft.accent} disabled={locked} onSelect={accent=>setDraft({...draft,accent})}/>
    {validStoreAppearance(draft)?<><Body emphasis="strong">معاينة رأس المتجر</Body><StorefrontSurface appearance={draft}>
     <StorefrontIdentity name={name} subtitle={publicStore?`${publicStore.activity} · ${publicStore.city}`:'واجهة المتجر'} appearance={draft}
      logoUri={media?.logo?client.storeMediaImageUri(id,'logo',media.logo.digest):undefined} logoAlt={media?.logo?.alt}/>
@@ -100,10 +124,10 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
     items={previewItems} imageAccess={{client,session,storeId:id,active:true}}
     store={{name,appearance:draft,published,snapshot:publicStore,media,rating,mediaImageUri:client.storeMediaImageUri}} item={previewItem??{id:1,storeId:id,title:'منتج تجريبي',unit:'قطعة',priceMinor:250,currency:'YER',stockQty:12}}/>:null}
    {!previewItem?<Body size="caption" color="muted">تستخدم المعاينة منتجًا تجريبيًا عند عدم توفر صنف محمّل من المتجر.</Body>:null}
-   <Button disabled={busy||needsReload||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>
-   <Button disabled={busy||needsReload||data.state!=='draft'||dirty||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
+   <Button disabled={locked||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>
+   <Button disabled={locked||data.state!=='draft'||dirty||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
    {data.state==='draft'&&dirty?<Body color="muted">احفظ المسودة أولًا قبل الإرسال للمراجعة.</Body>:null}
   </>}
-  <Button disabled={busy} variant="ghost" onPress={()=>setRefresh(n=>n+1)}>إعادة التحميل</Button>
+  <Button disabled={busy} variant="ghost" onPress={reload}>إعادة التحميل</Button>
  </Card>;
 }
