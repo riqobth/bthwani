@@ -8,16 +8,18 @@ import '../features/delivery/live-location';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
+import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui-expo/theme';
 
 
 
 function AppRoutes(){
  const theme=useDesignTheme();
+ const {scheme}=useDesignAppearance();
  const preview=Platform.OS==='web'&&isEmbeddedAppearancePreview();
  return <SafeAreaView style={{flex:1,backgroundColor:theme.canvas}}>
+  <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/>
   {isAccountRecoveryPage()?<AccountRecovery/>:preview?<CaptainExperience/>:<Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />}
  </SafeAreaView>;
 }

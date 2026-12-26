@@ -24,7 +24,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   </Stack>
   {links.map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
- return <Stack background="surface" padding="md" radius="card" gap="sm">
+ return <Stack background="surface" borderWidth={1} borderColor="border" padding="sm" radius="card" gap="sm">
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <BrandSignature appRole="captain" compact/><Body size="caption" color="muted">للكابتن</Body>
    <View style={{flex:1}}/>
@@ -54,7 +54,7 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
   <Body size={compact?'caption':'body'} align={compact?'center':undefined}
    color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
  </Pressable>;
- return <Stack background="surface" padding="xs" gap="xs">
+ return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:4,paddingVertical:4}}>
   {more?<Stack gap="xs">{secondary.map(item=>link(item))}</Stack>:null}
   <Stack flexDirection="row" gap="xs">
    {links.slice(0,3).map(item=>link(item,true))}
@@ -67,5 +67,5 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
   </Stack>
- </Stack>;
+ </View>;
 }

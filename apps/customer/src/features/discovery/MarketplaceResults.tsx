@@ -188,27 +188,10 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     </Text>
    </View>
   </View>:null}
-  <Stack gap="sm">
-   {!productSearchOpen&&!barcodeOpen?<View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
-    <Pressable accessibilityRole="tab" accessibilityLabel="كل المتاجر" accessibilityState={{selected:!favoriteOnly}}
-     onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}
-     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:!favoriteOnly?t.accent:'transparent'}}>
-     <Text style={[typeStyle('body'),{color:!favoriteOnly?t.accent:t.muted,fontWeight:!favoriteOnly?'700':'500'}]}>الكل</Text>
-    </Pressable>
-    <Pressable accessibilityRole="tab" accessibilityLabel="تصفية المتاجر المفضلة" accessibilityState={{selected:favoriteOnly}}
-     onPress={()=>{
-      if(!session||!scope){setFavoritePrompt(true);return}
-      setFavoritePrompt(false);onFavoriteOnly(true);
-     }}
-     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:favoriteOnly?t.accent:'transparent'}}>
-     <Text style={[typeStyle('body'),{color:favoriteOnly?t.accent:t.muted,fontWeight:favoriteOnly?'700':'500'}]}>المفضلة</Text>
-    </Pressable>
-   </View>:null}
-   {favoritePrompt&&!session?<Stack gap="xs">
-    <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
-    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
-   </Stack>:null}
-  </Stack>
+  {favoritePrompt&&!session?<Stack gap="xs">
+   <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
+   <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
+  </Stack>:null}
   {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
@@ -298,6 +281,21 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    <Button compact variant="ghost" onPress={onClearFilters}>إلغاء التصفية</Button>
   </Row>:null}
   <Stack gap="md">
+   <View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
+    <Pressable accessibilityRole="tab" accessibilityLabel="كل المتاجر" accessibilityState={{selected:!favoriteOnly}}
+     onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}
+     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:!favoriteOnly?t.accent:'transparent'}}>
+     <Text style={[typeStyle('body'),{color:!favoriteOnly?t.accent:t.muted,fontWeight:!favoriteOnly?'700':'500'}]}>الكل</Text>
+    </Pressable>
+    <Pressable accessibilityRole="tab" accessibilityLabel="تصفية المتاجر المفضلة" accessibilityState={{selected:favoriteOnly}}
+     onPress={()=>{
+      if(!session||!scope){setFavoritePrompt(true);return}
+      setFavoritePrompt(false);onFavoriteOnly(true);
+     }}
+     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:favoriteOnly?t.accent:'transparent'}}>
+     <Text style={[typeStyle('body'),{color:favoriteOnly?t.accent:t.muted,fontWeight:favoriteOnly?'700':'500'}]}>المفضلة</Text>
+    </Pressable>
+   </View>
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
@@ -313,12 +311,12 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
     <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
    </Row>:null}
-   {!favoriteUnavailable&&(result.count>0||order!=='original')?<Row gap="sm" flexWrap="wrap">
+   {!favoriteUnavailable&&(result.count>0||order!=='original')?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا'],['nearby','الأقرب']] as const)
      .filter(([value])=>(value!=='recent'||publicationOrderAvailable||order==='recent')&&(value!=='nearby'||allStores.length>0||order==='nearby')).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
       onPress={()=>value==='nearby'&&!nearby?setNearbyOpen(true):onOrder(value)}>{label}</Button>)}
-   </Row>:null}
+   </ScrollView>:null}
    {nearby?<Row alignItems="center" gap="sm" flexWrap="wrap">
     <Body color="muted">المسافة من {nearby.label} · خط مستقيم تقريبي</Body>
     <Button compact variant="secondary" onPress={()=>setNearbyOpen(true)}>تغيير موقع الترتيب</Button>
