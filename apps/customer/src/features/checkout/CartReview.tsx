@@ -63,11 +63,10 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 export type CheckoutChoice={campaignId?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
-export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
- api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
+export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
- const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
  const fulfillment=storeFulfillment(store);
  const storeDeliveryOk=fulfillment.storeDelivery;
  const platformDeliveryOk=fulfillment.platformDelivery;

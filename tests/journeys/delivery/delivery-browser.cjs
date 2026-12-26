@@ -884,9 +884,18 @@ async function verify() {
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   const storeHandover=buyer.getByTestId('store-handover-choice');
+   await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+   await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    const handoverGroup=buyer.getByTestId('checkout-handover-choice');
    await handoverGroup.waitFor();
+   await handoverGroup.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
+   await handoverGroup.getByRole('button',{name:'كابتن بثواني',exact:true}).click();
+   await storeHandover.getByRole('button',{name:'التوصيل',exact:true,pressed:true}).waitFor();
+   await handoverGroup.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+   await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
+   await storeHandover.getByRole('button',{name:'التوصيل',exact:true}).click();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),0);
 

@@ -12,7 +12,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { type CustomerAddress,type Offer,type PublishedStore,type Session,type productClient,type VariableOffer,type MeasuredQuantity } from '@bthwani/api-client';
+import { type CustomerAddress,type HandoverMethod,type Offer,type PublishedStore,type Session,type productClient,type VariableOffer,type MeasuredQuantity } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useCallback,useEffect,useMemo,useState,type ReactNode } from 'react';
@@ -26,6 +26,8 @@ import { browseStoreOffers,filterProductCategory,storeProductCategories,type Off
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from './StoreOverview';
+import {preferredHandover} from './StoreFulfillment';
+import {availableHandover} from './store-fulfillment';
 import { NextOpening } from './NextOpening';
 import {useCustomerCartDock} from '../home/CustomerCartDock';
 import {useOfferFavorites} from '../discovery/FavoriteOffers';
@@ -45,6 +47,11 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
+ const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(()=>preferredHandover(store));
+ const availableMethod=availableHandover(store,handoverMethod);
+ useEffect(()=>{
+  if(availableMethod!==handoverMethod)setHandoverMethod(availableMethod);
+ },[availableMethod,handoverMethod]);
  const [query,setQuery]=useState(initialQuery??'');
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
@@ -137,7 +144,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
    </>}
   </Stack>:null}
-  <CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+  <CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
    onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
  </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
@@ -227,7 +234,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
   setOrder(value);setRequestedPage(0);
  }
  return <Stack gap="lg">
-  <StoreOverview store={store} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri} appearance={appearance?.id===store.id?appearance.value:undefined}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {favoriteControl}{ratingControl}<StoreShare storeId={store.id}/>

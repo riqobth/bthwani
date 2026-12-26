@@ -1,4 +1,4 @@
-import {defaultStoreAppearance,type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type StoreAppearance} from '@bthwani/api-client';
+import {defaultStoreAppearance,type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type StoreAppearance,type HandoverMethod} from '@bthwani/api-client';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
 import {useState,type ReactNode} from 'react';
@@ -29,8 +29,8 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,children}:{store:PublishedStore;appearance?:StoreAppearance;
- media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;children?:ReactNode}){
+export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,children}:{store:PublishedStore;appearance?:StoreAppearance;
+ media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
@@ -55,8 +55,7 @@ export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,medi
      <StoreHeader name={store.name} subtitle={`${store.activity} · ${store.city}`}
       appearance={appearance??defaultStoreAppearance} logoUri={logo} logoAlt={media?.logo?.alt}/>
      {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
-     <Body color="muted">{store.address}</Body>
-     <StoreFulfillment store={store}/>
+     <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}/>
    </Stack>
    {children?<Row flexWrap="wrap" alignItems="center" gap="sm">{children}</Row>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}

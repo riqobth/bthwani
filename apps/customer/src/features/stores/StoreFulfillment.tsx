@@ -1,22 +1,32 @@
-import type {PublishedStore} from '@bthwani/api-client';
-import {Body,Stack} from '@bthwani/ui-expo/components';
-import {storeFulfillment} from './store-fulfillment';
+import type {HandoverMethod,PublishedStore} from '@bthwani/api-client';
+import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {useState} from 'react';
+import {availableHandover,storeFulfillment} from './store-fulfillment';
 
-export function StoreFulfillment({store}:{store:PublishedStore}){
+export function preferredHandover(store:PublishedStore):HandoverMethod{
  const options=storeFulfillment(store);
- return <Stack gap="xs" testID="store-fulfillment">
-  <Body emphasis="strong">طرق التسليم المهيأة</Body>
-  <Body color={options.pickup?'accent':'muted'}>
-   {options.pickup?'الاستلام من المتجر مفعّل':'الاستلام من المتجر غير مفعّل'}
-  </Body>
-  {options.delivery?<>
-   <Body color="accent">التوصيل مفعّل للمناطق المحددة</Body>
-   <Body color="muted">جهة التوصيل {[
-    ...(options.platformDelivery?['كابتن بثواني']:[]),
-    ...(options.storeDelivery?['كابتن المتجر']:[]),
-   ].join(' أو ')}</Body>
-   <Body color="muted">مناطق التوصيل: {store.serviceAreas.map(a=>`${a.cityName} — ${a.serviceAreaName}`).join(' · ')}</Body>
-  </>:<Body color="muted">{options.deliveryReason==='disabled'
-   ?'التوصيل غير مفعّل في المتجر':'لا توجد مناطق توصيل نشطة لهذا المتجر حاليًا'}</Body>}
+ return options.delivery&&(options.platformDelivery||options.storeDelivery)?'delivery':options.pickup?'pickup':'delivery';
+}
+
+export function StoreFulfillment({store,method,onMethodChange,disabled=false}:{
+ store:PublishedStore;method?:HandoverMethod;onMethodChange?:(method:HandoverMethod)=>void;disabled?:boolean;
+}){
+ const options=storeFulfillment(store);
+ const [localMethod,setLocalMethod]=useState<HandoverMethod>(()=>preferredHandover(store));
+ const canDeliver=options.delivery&&(options.platformDelivery||options.storeDelivery);
+ const selected=availableHandover(store,method??localMethod);
+ const change=onMethodChange??setLocalMethod;
+ return <Stack gap="sm" testID="store-handover-choice">
+  <Row gap="sm" flexWrap="wrap">
+   {canDeliver?<Button compact touchTarget selected={selected==='delivery'} disabled={disabled}
+    variant={selected==='delivery'?'primary':'secondary'} onPress={()=>change('delivery')}>التوصيل</Button>:null}
+   {options.pickup?<Button compact touchTarget selected={selected==='pickup'} disabled={disabled}
+    variant={selected==='pickup'?'primary':'secondary'} onPress={()=>change('pickup')}>الاستلام من المتجر</Button>:null}
+  </Row>
+  {canDeliver||options.pickup?<Stack gap="xs">
+   <Body color="muted">{selected==='pickup'?'عنوان الاستلام':'عنوان المتجر'} · {store.address}</Body>
+   {selected==='delivery'&&canDeliver?<Body color="muted">يُحدد عنوان التوصيل في الفاتورة</Body>:null}
+  </Stack>:<Body color="muted">{options.deliveryReason==='disabled'
+   ?'التوصيل والاستلام غير متاحين حاليًا':'لا توجد منطقة توصيل نشطة أو استلام متاح حاليًا'}</Body>}
  </Stack>;
 }
