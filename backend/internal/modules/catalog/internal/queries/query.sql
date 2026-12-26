@@ -220,3 +220,10 @@ SELECT catalog.category_request_page(sqlc.arg(subject)::uuid,sqlc.narg(store_id)
 -- name: ResolveProductCategoryRequest :one
 SELECT catalog.resolve_category_request(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(decision)::text,sqlc.narg(category_id)::bigint,sqlc.arg(note)::text)::jsonb AS result;
+
+-- name: PublicRelatedCatalogue :one
+SELECT catalog.public_related_catalogue(sqlc.arg(target_store)::bigint,
+ sqlc.arg(anchor_id)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
+
+-- name: PublicOfferOptionIDs :one
+SELECT catalog.public_offer_option_ids(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::bigint[] AS items;

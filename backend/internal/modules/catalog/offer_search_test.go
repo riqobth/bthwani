@@ -38,14 +38,51 @@ type gtinReadback struct {
 	statement string
 	args      []any
 	barcode   []byte
+	optionIDs []int64
+	optionErr error
 }
 
 func (r *gtinReadback) QueryRow(_ context.Context, statement string, args ...any) pgx.Row {
+	if strings.Contains(statement, "public_offer_option_ids") {
+		return optionReadback{ids: r.optionIDs, err: r.optionErr}
+	}
 	r.statement, r.args = statement, args
 	if r.barcode != nil && strings.Contains(statement, "public_gtin_catalogue") {
 		return searchReadback{raw: r.barcode}
 	}
 	return r.searchReadback
+}
+
+type optionReadback struct {
+	ids []int64
+	err error
+}
+
+func (r optionReadback) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	*(dest[0].(*[]int64)) = r.ids
+	return nil
+}
+
+func TestPublicCatalogueAdvertisesOnlyAvailableOptions(t *testing.T) {
+	raw := []byte(`[{"id":1,"storeId":42,"title":"حليب","unit":"عبوة","priceMinor":100,"currency":"YER","stockQty":2},{"id":2,"storeId":42,"title":"خبز","unit":"قطعة","priceMinor":200,"currency":"YER","stockQty":3}]`)
+	db := &gtinReadback{searchReadback: searchReadback{raw: raw}, optionIDs: []int64{1}}
+	a := Catalog{queries: catalogqueries.New(db), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
+	w := httptest.NewRecorder()
+	a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/42/items", nil), 42, httpapi.ListPublicStoreItemsParams{})
+	var items []httpapi.PublicCatalogItem
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &items) != nil || len(items) != 2 ||
+		items[0].HasOptions == nil || !*items[0].HasOptions || items[1].HasOptions != nil {
+		t.Fatalf("unexpected options: %d %s", w.Code, w.Body.String())
+	}
+	db.optionErr = context.DeadlineExceeded
+	w = httptest.NewRecorder()
+	a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/42/items", nil), 42, httpapi.ListPublicStoreItemsParams{})
+	if w.Code != 503 {
+		t.Fatalf("option read failure: got %d", w.Code)
+	}
 }
 
 func TestPublicGTINFallsBackToExistingItemNumber(t *testing.T) {

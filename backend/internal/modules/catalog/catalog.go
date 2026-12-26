@@ -208,6 +208,35 @@ func publicItemIDs(raw string) ([]int64, bool) {
 	return ids, true
 }
 
+func (a Catalog) writePublicStoreCatalogue(w http.ResponseWriter, r *http.Request, store int64, items []httpapi.PublicCatalogItem) {
+	if len(items) == 0 {
+		httpapi.WriteJSON(w, 200, items)
+		return
+	}
+	ids := make([]int64, len(items))
+	for i, item := range items {
+		ids[i] = item.Id
+	}
+	withOptions, err := a.queries.PublicOfferOptionIDs(r.Context(), catalogqueries.PublicOfferOptionIDsParams{
+		TargetStore: store, Items: ids,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	flags := make(map[int64]bool, len(withOptions))
+	for _, id := range withOptions {
+		flags[id] = true
+	}
+	for i := range items {
+		if flags[items[i].Id] {
+			available := true
+			items[i].HasOptions = &available
+		}
+	}
+	httpapi.WriteJSON(w, 200, items)
+}
+
 func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicStoreItemsParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
@@ -224,9 +253,36 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	values := r.URL.Query()
 	query := values.Get("q")
-	if len(values["includePickupStock"]) > 1 || len(values["q"]) > 1 || len(values["afterId"]) > 1 || len(values["itemIds"]) > 1 ||
+	if len(values["includePickupStock"]) > 1 || len(values["q"]) > 1 || len(values["afterId"]) > 1 || len(values["itemIds"]) > 1 || len(values["relatedTo"]) > 1 ||
 		!utf8.ValidString(query) || strings.ContainsRune(query, '\x00') || utf8.RuneCountInString(query) > 120 {
 		httpapi.WriteError(w, 400)
+		return
+	}
+	if params.RelatedTo != nil {
+		if !httpapi.ValidSafeID(*params.RelatedTo) || params.AfterId == nil ||
+			*params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
+			params.IncludePickupStock == nil || !*params.IncludePickupStock ||
+			strings.TrimSpace(query) != "" || values.Has("itemIds") {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, readErr := a.queries.PublicRelatedCatalogue(r.Context(), catalogqueries.PublicRelatedCatalogueParams{
+			TargetStore: id, AnchorID: *params.RelatedTo, AfterID: *params.AfterId,
+		})
+		if readErr != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if len(raw) == 0 || string(raw) == "null" {
+			httpapi.WriteError(w, 404)
+			return
+		}
+		var items []httpapi.PublicCatalogItem
+		if json.Unmarshal(raw, &items) != nil || items == nil || len(items) > 24 {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, items)
 		return
 	}
 	if itemIDs, present := values["itemIds"]; present {
@@ -244,7 +300,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, items)
+		a.writePublicStoreCatalogue(w, r, id, items)
 		return
 	}
 	if params.AfterId != nil {
@@ -261,7 +317,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, items)
+		a.writePublicStoreCatalogue(w, r, id, items)
 		return
 	}
 	if code, ok := publicGTINQuery(query); ok {
@@ -275,7 +331,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			return
 		}
 		if len(items) > 0 || code[0] == '0' {
-			httpapi.WriteJSON(w, 200, items)
+			a.writePublicStoreCatalogue(w, r, id, items)
 			return
 		}
 		// A valid numeric item ID can also pass the GTIN checksum. Preserve
@@ -298,5 +354,5 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, items)
+	a.writePublicStoreCatalogue(w, r, id, items)
 }

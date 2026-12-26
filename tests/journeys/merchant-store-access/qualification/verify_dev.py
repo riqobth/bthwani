@@ -725,6 +725,9 @@ try:
   def qualify_catalogue_pages(d,b,pub_id,item1,op):
    global stage
    stage='focused public catalogue pages'
+   run('docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores',
+       input=(P/'database/tests/public_product_options.sql').read_text(),timeout=90)
+   check('Public product options SQL identity, publication, stock and pagination',True)
    subject=d[0]
    sql(f"""DO $$ DECLARE i integer; BEGIN
     FOR i IN 1..49 LOOP
@@ -777,6 +780,36 @@ try:
      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/public-product-categories',
       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':pub_id,'itemId':offer['itemId'],
        'categoryId':category['id'],'uncategorizedId':item1['id']},check)
+   category=json.loads(sql(f"""SELECT catalog.manage_product_category('{op[0]}'::uuid,'create',0,gen_random_uuid(),NULL,
+    '{{"nameAr":"تصنيف خيارات التجربة","nameEn":"Option test","aliases":[],"active":true,"parentId":null,"sortOrder":100,"icon":"layers"}}')"""))
+   product=json.loads(sql(f"SELECT catalog.create_categorized_shared_product('{op[0]}'::uuid,gen_random_uuid(),{category['id']},'حليب الخيارات التجريبي','','لتر','{{}}','')"))
+   variant=json.loads(sql(f"SELECT catalog.add_shared_product_variant('{op[0]}'::uuid,{product['productId']},2,'حليب الخيارات التجريبي','','نصف لتر','{{}}','')"))
+   def option(v,price):
+    return json.loads(sql(f"SELECT catalog.create_shared_catalogue_offer('{subject}'::uuid,{pub_id},{v},gen_random_uuid(),'عبوة',{price},'YER',10,true)"))['itemId']
+   anchor=option(product['variantId'],300)
+   sibling=option(variant['variantId'],180)
+   path=f'/public/stores/{pub_id}/items?includePickupStock=true&relatedTo={anchor}&afterId='
+   status,options=call(url,path+'0')
+   check('Public product options return only linked saleable offers',
+    status==200 and [o['id'] for o in options]==[anchor,sibling] and
+    [o['priceMinor'] for o in options]==[300,180])
+   browse_status,browse=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId={anchor-1}')
+   check('Store browse advertises options for both linked offers',
+    browse_status==200 and [o['id'] for o in browse[:2]]==[anchor,sibling] and
+    all(o.get('hasOptions') is True for o in browse[:2]))
+   search_path=f'/public/stores/{pub_id}/items?'+urllib.parse.urlencode({'includePickupStock':'true','q':'حليب الخيارات التجريبي'})
+   search_status,search=call(url,search_path)
+   check('Store search advertises options for linked offers',
+    search_status==200 and len(search)==2 and all(o.get('hasOptions') is True for o in search))
+   check('Public product options advance and reject invalid combinations',
+    call(url,path+str(anchor))[1][0]['id']==sibling and
+    call(url,path+'0&q=milk')[0]==400 and call(url,path+'0&relatedTo='+str(sibling))[0]==400 and
+    call(url,f'/public/stores/{pub_id}/items?relatedTo={anchor}&afterId=0')[0]==400 and
+    call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&relatedTo=9007199254740991&afterId=0')[0]==404)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-options-browser.cjs'],
+     input=json.dumps([url,pub_id,anchor,sibling,b[2:]]),text=True,timeout=90,check=True)
+    check('Customer option selection, recovery and cart in browser',True)
   def qualify_branch_bundle(owner,customer,operator,store,store_name):
    global stage
    stage='branch bundle assembly'

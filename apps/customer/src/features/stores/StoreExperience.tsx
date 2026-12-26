@@ -27,6 +27,7 @@ import { browseStoreOffers,filterProductCategory,storeProductCategories,type Off
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from './StoreOverview';
+import {StoreProductOptions} from './StoreProductOptions';
 import {preferredHandover} from './StoreFulfillment';
 import {availableHandover} from './store-fulfillment';
 import { NextOpening } from './NextOpening';
@@ -65,6 +66,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const categoryRead=useProductCategories(api,true);
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
+ const [optionsMode,setOptionsMode]=useState(false);
  const [shared,setShared]=useState<Offer|'failed'|'missing'>();
  const needsLookup=sharedId!==undefined&&inspectedId===sharedId&&!offers.some(o=>o.id===sharedId);
  useEffect(()=>{
@@ -80,11 +82,6 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)??collectionRead.rows.find(o=>o.id===inspectedId)??(typeof shared==='object'&&shared.id===inspectedId?shared:undefined)):undefined;
  const [pageBusy,setPageBusy]=useState(false);
  const [pageFailure,setPageFailure]=useState<{kind:'next'}|{kind:'order';value:OfferOrder}|{kind:'category';id:number}|null>(null);
- const inspectedLine=inspectedOffer?cart[inspectedOffer.id]:undefined;
- const inspectedQty=inspectedLine?draftQuantity(inspectedLine):0;
- const inspectedMax=inspectedOffer?Math.min(inspectedOffer.stockQty,10000):0;
- const inspectedIssue=inspectedOffer?review.errors[inspectedOffer.id]:undefined;
- const inspectedLimitReached=inspectedOffer?!cart[inspectedOffer.id]&&review.lines.length>=50:false;
  useEffect(()=>{
   if(Platform.OS!=='web'||!inspectedOffer)return;
   const onKeyDown=(event:KeyboardEvent)=>{
@@ -335,7 +332,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
        favorite={offerFavorites.saved?.has(item.id)} favoriteBusy={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(item.id))}
        onFavorite={()=>void toggleFavorite(item.id)}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
-       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setInspectedId(item.id)}}/>
+       onOptions={item.hasOptions?()=>{setFailedModalImage(undefined);setOptionsMode(true);setInspectedId(item.id)}:undefined}
+       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setOptionsMode(false);setInspectedId(item.id)}}/>
       {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
        const line=cart[item.id];
        const existing=line?draftQuantity(line):0;
@@ -382,17 +380,18 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
    </View>
   </Modal>:null}
   {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
-   <View accessibilityViewIsModal role="dialog" accessibilityLabel="تفاصيل المنتج"
+   <View accessibilityViewIsModal role="dialog" accessibilityLabel={optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
     style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInspectedId(null)}/>
     <SafeAreaView edges={detailSheet?['bottom']:[]} testID="store-offer-details" style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
      backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
      <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>
-      <SectionTitle>تفاصيل المنتج</SectionTitle>
-      <Button compact variant="ghost" onPress={()=>setInspectedId(null)}>إغلاق التفاصيل</Button>
+      <SectionTitle>{optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}</SectionTitle>
+      <Button compact variant="ghost" onPress={()=>setInspectedId(null)}>{optionsMode?'إغلاق الخيارات':'إغلاق التفاصيل'}</Button>
      </Row>
      <ScrollView contentContainerStyle={{padding:spacing.lg}}>
       <Stack gap="md">
+       {optionsMode?null:<>
        <Row alignItems="flex-start" gap="md">
         <View style={{width:112,height:112,borderRadius:radii.medium,overflow:'hidden',backgroundColor:theme.tint,
          alignItems:'center',justifyContent:'center'}}>
@@ -420,16 +419,9 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
         <Button compact variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
          onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        </Row>
-       {inspectedLine?<Stack gap="sm">
-        <Body emphasis="strong">الكمية</Body>
-        <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
-         <Button compact touchTarget variant="tonal" aria-label={`إضافة ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,1)}>+</Button>
-         <View style={{flex:1,alignItems:'center'}}><Body emphasis="strong">{String(inspectedQty??0)}</Body></View>
-         <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty===0||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,-1)}>−</Button>
-        </Row>
-        <Button variant="danger" disabled={busy||locked} onPress={()=>onRemove(inspectedOffer.id)}>إزالة من السلة</Button>
-       </Stack>:<Button variant="primary" disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'}
-        onPress={()=>onChange(inspectedOffer,1)}>إضافة للسلة</Button>}
+       </>}
+       <StoreProductOptions key={inspectedOffer.id} api={api} storeId={store.id} anchor={inspectedOffer}
+        selectionSheet={optionsMode} cart={cart} busy={busy} locked={locked} onChange={onChange} onReview={onReview} onRemove={onRemove}/>
       </Stack>
      </ScrollView>
     </SafeAreaView>

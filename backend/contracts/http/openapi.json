@@ -2716,6 +2716,17 @@
               "maximum": 9007199254740991
             },
             "description": "Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search."
+          },
+          {
+            "in": "query",
+            "name": "relatedTo",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "Return saleable offers of the anchor's explicit shared product in this Store. Requires includePickupStock and afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404."
           }
         ],
         "responses": {
@@ -57907,6 +57918,22 @@
           },
           "category": {
             "$ref": "#/components/schemas/PublicProductCategory"
+          },
+          "hasOptions": {
+            "type": "boolean",
+            "description": "Another currently saleable offer in this Store shares this offer's explicit product identity. Present on Store browsing results when true."
+          },
+          "productTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Shared product title on related-offer reads, when the offer has an explicit shared identity."
+          },
+          "optionLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The shared variant's label on related-offer reads."
           }
         }
       },

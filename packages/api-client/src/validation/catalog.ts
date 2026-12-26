@@ -9,6 +9,11 @@ export function parseOffer(value:unknown):Offer{
   !storeId(value.stockQty)||value.stockQty>2147483647)throw new ServiceError(503);
  const base={id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,stockQty:value.stockQty};
+ const hasOptions=Object.hasOwn(value,'hasOptions');
+ if(hasOptions&&typeof value.hasOptions!=='boolean')throw new ServiceError(503);
+ const hasLabel=Object.hasOwn(value,'optionLabel'),hasProduct=Object.hasOwn(value,'productTitle');
+ if(hasLabel!==hasProduct)throw new ServiceError(503);
+ const identity=hasLabel?{productTitle:trimmedText(value.productTitle,120,503),optionLabel:trimmedText(value.optionLabel,120,503)}:{};
  const hasComparison=Object.hasOwn(value,'comparisonPrice');
  let comparisonPrice:Offer['comparisonPrice'];
  if(hasComparison){
@@ -29,9 +34,10 @@ export function parseOffer(value:unknown):Offer{
   if(aliases.some(alias=>Array.from(alias).length<3))throw new ServiceError(503);
   category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases,parentId:c.parentId as number|null,sortOrder:c.sortOrder as number,icon:c.icon};
  }
- const offer={...base,...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
- if(Object.keys(value).length===7+Number(hasCategory)+Number(hasComparison))return offer;
- if(Object.keys(value).length!==9+Number(hasCategory)+Number(hasComparison)||typeof value.centralStockQty!=='number'||!Number.isInteger(value.centralStockQty)||
+ const offer={...base,...identity,...(hasOptions?{hasOptions:value.hasOptions as boolean}:{}),...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
+ const extras=Number(hasCategory)+Number(hasComparison)+Number(hasOptions)+2*Number(hasLabel);
+ if(Object.keys(value).length===7+extras)return offer;
+ if(Object.keys(value).length!==9+extras||typeof value.centralStockQty!=='number'||!Number.isInteger(value.centralStockQty)||
   value.centralStockQty<0||value.centralStockQty>value.stockQty||!Array.isArray(value.pickupStock)||value.pickupStock.length>30)throw new ServiceError(503);
  const maximum=value.stockQty;
  const ids=new Set<string>();

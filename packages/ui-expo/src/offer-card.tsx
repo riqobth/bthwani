@@ -11,9 +11,9 @@ import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from './components';
 type OfferCardProps={
  imageUri?:string;item:Offer;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
- favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;
+ favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;
 };
-export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite}:OfferCardProps){
+export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions}:OfferCardProps){
  const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?parseIntegerInput(line.raw,0,10000):0;
  const max=Math.min(item.stockQty,10000);
@@ -41,7 +41,9 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
      item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
-    {!line?<Button compact touchTarget variant="tonal" aria-label={`إضافة ${item.title}`}
+    {!line&&onOptions?<Button compact touchTarget variant="tonal" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
+     عرض الخيارات
+    </Button>:!line?<Button compact touchTarget variant="tonal" aria-label={`إضافة ${item.title}`}
      disabled={busy||locked||max===0||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
      إضافة للسلة
     </Button>:null}
@@ -59,6 +61,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
      disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>
    </Row>
   </View>:null}
+  {line&&onOptions?<Button compact variant="secondary" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>عرض الخيارات</Button>:null}
   <Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>
   {item.stockQty<=3||line?<Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>:null}
   {line?<Stack gap="xs">

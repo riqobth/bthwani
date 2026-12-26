@@ -85,6 +85,7 @@
     "apps/customer/src/features/orders/order-guidance.test.cjs",
     "apps/customer/src/features/orders/order-receipt-text.test.cjs",
     "packages/api-client/src/validation/customer-order-search.test.cjs",
+    "packages/api-client/src/validation/catalog-options.test.cjs",
     "apps/customer/src/features/orders/order-action.test.cjs",
     "apps/operator/src/features/fleet/fleet-scoped-access.test.cjs",
     "apps/operator/src/features/session/operator-scoped-access.test.cjs",

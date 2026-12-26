@@ -914,6 +914,22 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	return images, err
 }
 
+const publicOfferOptionIDs = `-- name: PublicOfferOptionIDs :one
+SELECT catalog.public_offer_option_ids($1::bigint,$2::bigint[])::bigint[] AS items
+`
+
+type PublicOfferOptionIDsParams struct {
+	TargetStore int64
+	Items       []int64
+}
+
+func (q *Queries) PublicOfferOptionIDs(ctx context.Context, arg PublicOfferOptionIDsParams) ([]int64, error) {
+	row := q.db.QueryRow(ctx, publicOfferOptionIDs, arg.TargetStore, arg.Items)
+	var items []int64
+	err := row.Scan(&items)
+	return items, err
+}
+
 const publicProductCategories = `-- name: PublicProductCategories :one
 SELECT catalog.public_product_categories($1::bigint)::jsonb AS categories
 `
@@ -923,6 +939,24 @@ func (q *Queries) PublicProductCategories(ctx context.Context, afterID int64) ([
 	var categories []byte
 	err := row.Scan(&categories)
 	return categories, err
+}
+
+const publicRelatedCatalogue = `-- name: PublicRelatedCatalogue :one
+SELECT catalog.public_related_catalogue($1::bigint,
+ $2::bigint,$3::bigint)::jsonb AS catalogue
+`
+
+type PublicRelatedCatalogueParams struct {
+	TargetStore int64
+	AnchorID    int64
+	AfterID     int64
+}
+
+func (q *Queries) PublicRelatedCatalogue(ctx context.Context, arg PublicRelatedCatalogueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicRelatedCatalogue, arg.TargetStore, arg.AnchorID, arg.AfterID)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
 }
 
 const publicVariableOffers = `-- name: PublicVariableOffers :one

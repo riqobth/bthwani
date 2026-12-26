@@ -7282,6 +7282,12 @@ export interface components {
                 priceMinor: number;
             };
             category?: components["schemas"]["PublicProductCategory"];
+            /** @description Another currently saleable offer in this Store shares this offer's explicit product identity. Present on Store browsing results when true. */
+            hasOptions?: boolean;
+            /** @description Shared product title on related-offer reads, when the offer has an explicit shared identity. */
+            productTitle?: string;
+            /** @description The shared variant's label on related-offer reads. */
+            optionLabel?: string;
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -14048,6 +14054,8 @@ export interface operations {
                 itemIds?: string;
                 /** @description Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search. */
                 afterId?: number;
+                /** @description Return saleable offers of the anchor's explicit shared product in this Store. Requires includePickupStock and afterId, without search or itemIds. The first page always includes the anchor. For the next cursor use the greatest returned ID other than the anchor. An unavailable anchor returns 404. */
+                relatedTo?: number;
             };
             header?: never;
             path: {
