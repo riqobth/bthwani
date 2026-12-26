@@ -116,7 +116,8 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
    :<Stack gap="sm">
     <Body color="warning" role="status">لم يُسجّل عنوان الاستلام. تأكد من موقع الاستلام مع المتجر قبل تسجيل استلام الطلب.</Body>
     {confirmingPickup===revision?<>
-     <Button variant="primary" disabled={busy} onPress={()=>{setConfirmingPickup(undefined);send(orderId,{action:'pickup',revision})}}>تأكيد موقع الاستلام وتسجيل الاستلام</Button>
+     <Body>تواصل مع المتجر وتحقق من نقطة الاستلام واستلام الطلب فعليًا قبل المتابعة.</Body>
+     <Button variant="primary" disabled={busy} onPress={()=>{setConfirmingPickup(undefined);send(orderId,{action:'pickup',revision})}}>أكدت الموقع مع المتجر واستلمت الطلب</Button>
      <Button variant="ghost" disabled={busy} onPress={()=>setConfirmingPickup(undefined)}>رجوع</Button>
     </>:<Button variant="secondary" disabled={busy} onPress={()=>setConfirmingPickup(revision)}>استلمت الطلب من المتجر</Button>}
    </Stack>):null}

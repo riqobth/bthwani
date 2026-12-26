@@ -47,6 +47,32 @@ async function run(){
   assert.equal(new URL(external).searchParams.get('destination'),'شارع الاختبار، صنعاء');
   assert.equal(external.includes(encodeURIComponent('مستلم تجريبي')),false);
   await popup.close();
+  // Historical missions may have no published pickup snapshot. Confirm the
+  // actual handoff explicitly and invalidate confirmation on revision changes.
+  delete task.pickupLocation;
+  await page.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+  const pickup=page.getByRole('button',{name:'استلمت الطلب من المتجر',exact:true});
+  const confirmPickup=page.getByRole('button',{name:'أكدت الموقع مع المتجر واستلمت الطلب',exact:true});
+  const writes=[];
+  const pickupRoute=u=>u.pathname==='/orders/901/delivery';
+  await page.route(pickupRoute,async route=>{
+   writes.push(route.request().postDataJSON());await route.fulfill({status:409,body:'conflict'});
+  });
+  await pickup.click();
+  await page.getByText('تواصل مع المتجر وتحقق من نقطة الاستلام واستلام الطلب فعليًا قبل المتابعة.',{exact:true}).waitFor();
+  assert.deepEqual(writes,[]);
+  await page.getByRole('button',{name:'رجوع',exact:true}).click();
+  await pickup.click();task.revision='2';
+  await page.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+  await pickup.waitFor();assert.equal(await confirmPickup.count(),0);
+  await pickup.click();
+  const rejected=page.waitForResponse(r=>new URL(r.url()).pathname==='/orders/901/delivery'&&r.status()===409);
+  await confirmPickup.click();await rejected;
+  assert.deepEqual(writes,[{action:'pickup',revision:'2'}]);
+  await page.unroute(pickupRoute);
+  task.pickupLocation={name:'متجر تجريبي',city:'صنعاء',address:'شارع الاختبار'};
+  await page.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+  await directions.waitFor();
   await directions.click();
   task.stage='picked_up';
   delete task.pickupLocation;
