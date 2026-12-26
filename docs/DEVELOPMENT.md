@@ -365,20 +365,20 @@ and negative cases so faster feedback cannot silently omit required checks.
 
 ### Development and test data
 
-Synthetic development and test data are fictional and disposable. This includes
-seeded accounts, orders, inventory, classifications and simulated transactions.
+All development and test data are treated as fictional and disposable. This
+includes accounts, orders, inventory, classifications, transactions, fixtures,
+generated data and copies of development and test data, regardless of format.
 When correcting the product structure, replace or regenerate these data as
 needed. Do not preserve obsolete fixtures or create migrations solely to retain
 their contents. Verify the new structure and business invariants with current
 fixtures. Historical migration verification still uses fixtures appropriate to
 the schema being tested.
 
-This rule applies only to confirmed synthetic data in the authorized development
-or test scope. It does not authorize deleting production data, real personal
-data, secrets, backups or others' work. Confirm the target and authorization
-before a destructive operation. Keep persistent development environments intact
-by default and never reset volumes silently. Applied migration history remains
-immutable on persistent environments.
+No category of development or test data requires preservation for product
+compatibility. Confirm the target environment and authorization before a
+destructive operation. Never reset volumes silently. Applied migration history
+remains immutable on persistent environments. Production systems and operational
+access controls remain governed by [SECURITY](../SECURITY.md).
 
 ### Dependency-aware update loop
 
