@@ -702,7 +702,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
-         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} storeName={selected.name} disabled={busy}/>:null}
+         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} storeName={selected.name} disabled={busy} onOpenStock={id=>{void openCatalog(id)}} onOpenOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          {client&&session&&profile?.stage==='published'?<StoreAgreementReadiness

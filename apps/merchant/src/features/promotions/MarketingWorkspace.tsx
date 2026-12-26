@@ -11,7 +11,7 @@ import {CouponsPanel} from './CouponsPanel';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
-type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean};
+type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean;onOpenStock?:(itemId:number)=>void;onOpenOrders?:()=>void};
 type Tab='coupons'|'campaigns'|'results'|'share';
 
 export function MarketingWorkspace(props:Props){
@@ -200,7 +200,7 @@ function CampaignShare({client,storeId,campaignId}:{client:Client;storeId:number
  </Stack>;
 }
 
-function GrowthTip({client,session,storeId,days}:Pick<Props,'client'|'session'|'storeId'>&{days:MarketingDays}){
+function GrowthTip({client,session,storeId,days,onOpenStock,onOpenOrders}:Pick<Props,'client'|'session'|'storeId'|'onOpenStock'|'onOpenOrders'>&{days:MarketingDays}){
  const [snapshot,setSnapshot]=useState<StoreStockPriorities|null>();
  useEffect(()=>{
   let live=true;
@@ -212,13 +212,22 @@ function GrowthTip({client,session,storeId,days}:Pick<Props,'client'|'session'|'
  if(!snapshot)return null;
  const {counts,topItems}=snapshot.performance;
  const item=snapshot.priorities[0];
+ const cancelled=counts.cancelled+counts.rejected>counts.completed;
+ const top=topItems[0];
  const tip=item?`راجع مخزون «${item.title}» قبل الترويج. ظهر في ${item.orderCount} طلب مكتمل والمتبقي ${item.stockQty} ${item.unit}.`
-  :counts.cancelled+counts.rejected>counts.completed?`راجع أسباب الإلغاء والرفض قبل توسيع العرض. أُلغي ${counts.cancelled} ورُفض ${counts.rejected} واكتمل ${counts.completed}.`
-  :topItems[0]?`ظهر «${topItems[0].title}» في ${topItems[0].orderCount} طلب مكتمل. تأكد من توفره وفكّر في مشاركة رابط المتجر.`:null;
- return tip?<Banner tone="info">{`من جميع طلبات المتجر خلال ${days===7?'آخر 7 أيام':'آخر 30 يومًا'} · ${tip}`}</Banner>:null;
+  :cancelled?`راجع أسباب الإلغاء والرفض قبل توسيع العرض. أُلغي ${counts.cancelled} ورُفض ${counts.rejected} واكتمل ${counts.completed}.`
+  :top?`ظهر «${top.title}» في ${top.orderCount} طلب مكتمل. تأكد من توفره وفكّر في مشاركة رابط المتجر.`:null;
+ if(!tip)return null;
+ const periodLabel=days===7?'آخر 7 أيام':'آخر 30 يومًا';
+ return <Stack gap="xs">
+  <Banner tone="info">{`من جميع طلبات المتجر خلال ${periodLabel} · ${tip}`}</Banner>
+  {item&&onOpenStock?<Button compact variant="tonal" onPress={()=>onOpenStock(item.itemId)}>{`مراجعة مخزون ${item.title}`}</Button>:
+   cancelled&&onOpenOrders?<Button compact variant="tonal" onPress={onOpenOrders}>مراجعة الطلبات</Button>:
+   top&&onOpenStock?<Button compact variant="secondary" onPress={()=>onOpenStock(top.itemId)}>{`مراجعة مخزون ${top.title}`}</Button>:null}
+ </Stack>;
 }
 
-function Results({client,session,storeId,active}:Props){
+function Results({client,session,storeId,active,onOpenStock,onOpenOrders}:Props){
  const [days,setDays]=useState<MarketingDays>(7),[data,setData]=useState<MarketingResults|null>(null);
  const [names,setNames]=useState<StoreMarketingCampaign[]>([]),[namesError,setNamesError]=useState(false),[error,setError]=useState(false),[revision,setRevision]=useState(0);
  useEffect(()=>{
@@ -241,7 +250,7 @@ function Results({client,session,storeId,active}:Props){
   <Stack flexDirection="row" gap="sm">
    {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'ghost'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
   </Stack>
-  {active?<GrowthTip key={[storeId,days,revision].join('-')} client={client} session={session} storeId={storeId} days={days}/>:null}
+  {active?<GrowthTip key={[storeId,days,revision].join('-')} client={client} session={session} storeId={storeId} days={days} onOpenStock={onOpenStock} onOpenOrders={onOpenOrders}/>:null}
   {namesError&&!error?<Banner tone="warning" role="status">تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة مع تسمية عامة.</Banner>:null}
   {error?<Banner tone="warning">تعذرت قراءة النتائج.</Banner>:!data||data.days!==days?<Body role="status">جارٍ التحميل…</Body>:
    data.rows.length===0?<Body color="muted">لا توجد طلبات مكتملة مرتبطة في الفترة.</Body>:
