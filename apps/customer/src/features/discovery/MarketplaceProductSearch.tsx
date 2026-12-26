@@ -4,7 +4,8 @@ import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,Stack
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 
-type ProductSearchPage={status:'loading'|'error';offset:number}|{status:'ready';offset:number;items:Offer[]};
+type SearchResults={offset:number;items:Offer[]};
+type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
 
 export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>){
  const [term,setTerm]=useState('');
@@ -21,12 +22,13 @@ export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>
  async function run(nextOffset=0){
   if(!valid||page?.status==='loading')return;
   const current=++generation.current;
-  setPage({status:'loading',offset:nextOffset});
+  const previous=page?.status==='ready'?{offset:page.offset,items:page.items}:page?.previous;
+  setPage({status:'loading',offset:nextOffset,previous});
   try{
    const items=await api.searchMarketplaceOffers(term.trim(),nextOffset);
    if(current===generation.current)setPage({status:'ready',offset:nextOffset,items});
   }catch{
-   if(current===generation.current)setPage({status:'error',offset:nextOffset});
+   if(current===generation.current)setPage({status:'error',offset:nextOffset,previous});
   }
  }
  return {term,page,valid,change,run};
@@ -41,8 +43,9 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
  const theme=useDesignTheme();
  const {term,page,valid,change,run}=search;
  const loading=page?.status==='loading';
- const results=page?.status==='ready'?page.items:[];
- const offset=page?.offset??0;
+ const displayed=page?.status==='ready'?page:page?.previous;
+ const results=displayed?.items??[];
+ const offset=displayed?.offset??0;
  const storeById=new Map(stores.map(store=>[store.id,store]));
 
  return <Card testID="marketplace-product-search" padding="md" gap="md">
@@ -54,7 +57,10 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
    </Button>
   </Row>
   {term.trim()&&!valid?<Body color="warning">اختصر عبارة البحث إلى 120 حرفًا أو أقل.</Body>:null}
-  {page?.status==='error'?<Banner tone="warning" role="alert">تعذّر البحث عن المنتجات الآن. أعد المحاولة.</Banner>:null}
+  {page?.status==='error'?<Banner tone="warning">
+   <Body role="alert" color="warning">تعذّر البحث عن المنتجات الآن. أعد المحاولة.</Body>
+   {page.previous?<Button compact variant="secondary" disabled={busy} onPress={()=>void run(page.offset)}>إعادة محاولة الصفحة</Button>:null}
+  </Banner>:null}
   {page?.status==='ready'&&!results.length?<EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}
    title={offset>0?'لا توجد نتائج إضافية.':'لا توجد منتجات مطابقة في المتاجر المشاركة.'}
    description={offset>0?undefined:'جرّب كلمة أخرى أو ابحث بالباركود.'}/>:null}
@@ -78,9 +84,10 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
     </Stack>;
    })}
   </Stack>:null}
-  {!loading&&(offset>0||results.length===24)?<Row gap="sm" flexWrap="wrap">
+  {(offset>0||results.length===24)?<Row gap="sm" flexWrap="wrap">
     {offset>0?<Button compact variant="secondary" disabled={loading||busy} onPress={()=>void run(Math.max(0,offset-24))}>النتائج السابقة</Button>:null}
     {results.length===24&&offset+24<=1000?<Button compact variant="secondary" disabled={loading||busy} onPress={()=>void run(offset+24)}>النتائج التالية</Button>:null}
   </Row>:null}
+  {results.length===24&&offset+24>1000?<Body color="muted">للوصول إلى نتائج أدق، أضف كلمة إلى البحث.</Body>:null}
  </Card>;
 }

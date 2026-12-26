@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {expect}=require('playwright/test');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 
-const origin='http://customer.localhost:60279';
+const origin='http://customer.localhost:'+(process.env.BTHWANI_PREVIEW_PORT||'60279');
 const store={id:789,name:'متجر رحلة البحث',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
  acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,
  openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
@@ -19,6 +19,7 @@ async function verify(){
   let releaseOld;
   const oldResponse=new Promise(resolve=>{releaseOld=resolve});
   let attempts=0;
+  let nextAttempts=0;
   await page.route('**/public/marketplace-offers?*',async route=>{
    const query=new URL(route.request().url()).searchParams.get('q');
    if(query==='بحث بطيء'){
@@ -26,7 +27,10 @@ async function verify(){
     return route.fulfill({json:[{...offer,id:904,title:'نتيجة البحث القديم'}]});
    }
    if(++attempts===1)return route.fulfill({status:503,json:{code:'unavailable'}});
-   if(Number(new URL(route.request().url()).searchParams.get('offset'))>0)return route.fulfill({json:[]});
+   if(Number(new URL(route.request().url()).searchParams.get('offset'))>0){
+    if(++nextAttempts===1)return route.fulfill({status:503,json:{code:'unavailable'}});
+    return route.fulfill({json:[]});
+   }
    return route.fulfill({json:[offer,...Array.from({length:23},(_,i)=>({...offer,id:905+i,title:`تمر إضافي ${i+1}`}))]});
   });
   await page.goto(origin);
@@ -46,6 +50,9 @@ async function verify(){
   await submit.click();
   await expect(page.getByText(offer.title,{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'النتائج التالية',exact:true}).click();
+  await expect(page.getByRole('alert').filter({hasText:'تعذّر البحث عن المنتجات'})).toBeVisible();
+  await expect(page.getByText(offer.title,{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'إعادة محاولة الصفحة',exact:true}).click();
   await expect(page.getByRole('button',{name:'النتائج السابقة',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'النتائج السابقة',exact:true}).click();
   await expect(page.getByText(offer.title,{exact:true})).toBeVisible();
@@ -108,4 +115,4 @@ async function verifyLive(){
  }finally{await browser.close()}
 }
 
-(process.argv.includes('--live')?verifyLive():verify()).catch(error=>{console.error(error.message);process.exitCode=1});
+(process.argv.includes('--live')?verifyLive():verify()).catch(error=>{console.error(error.stack);process.exitCode=1});

@@ -16,6 +16,10 @@
 
 ## Marketplace text search evidence
 
+- Keep the current results visible while loading another page or recovering from
+  a failed page read. Chrome verifies the accessible error, retry, previous page,
+  superseded search responses and product navigation.
+
 - The legacy Marketplace projection failed to find a matching offer beyond the first 100 consenting Stores. An isolated PostgreSQL upgrade to v315 passed `marketplace_text_search.sql`, `marketplace_barcode_discovery.sql` and `marketplace_consent.sql` on a fresh database.
 - `BTHWANI_BROWSER_CHANNEL=chrome node tests/journeys/offer-search/marketplace-browser.cjs --live` passed on an isolated local Customer profile. The browser read the actual API and database, showed the seller in Store 101, opened the exact item, then restored the search when returning to the browse route. The live fixture uses the SQL verification data with the last Store's market consent restored after the withdrawal assertion.
 - Scoped Go tests and `pnpm run check:live` passed. No HTTP schema or product database state needs to change when an older API is rolled back. Large production-catalogue performance remains to be measured before release.
