@@ -55,3 +55,9 @@ recovery candidate for another attempt.
 A synthetic Chrome component run verified conflict, current revision
 readback, explicit restore and save. The authenticated publication and
 restore journey remains separately qualified.
+
+The Operator Store editor uses the same appearance comparison and recovery
+behavior. Its editor is bound to the verified Operator account and Store.
+Publishing, returning and restoring require resolving local edits first.
+Synthetic Chrome component runs verified conflict, restore and save for both
+renderers. The client suite passed 255 tests, including appearance comparison.

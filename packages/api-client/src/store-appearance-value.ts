@@ -5,6 +5,9 @@ export const defaultStoreSections:readonly StoreSection[]=['campaigns','bundles'
 export function storeSections(value:StoreAppearance):readonly StoreSection[]{
  return value.sections??defaultStoreSections;
 }
+export function sameStoreAppearance(a:StoreAppearance,b:StoreAppearance):boolean{
+ return a.template===b.template&&a.accent===b.accent&&storeSections(a).join(',')===storeSections(b).join(',');
+}
 export function moveStoreSection(value:StoreAppearance,section:StoreSection,offset:-1|1):StoreAppearance{
  const sections=[...storeSections(value)];
  const from=sections.indexOf(section),to=from+offset;

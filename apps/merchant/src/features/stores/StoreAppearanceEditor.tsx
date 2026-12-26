@@ -1,14 +1,9 @@
 import {CatalogExperience} from '../catalog/CatalogExperience';
 import {useEffect,useRef,useState} from 'react';
-import {defaultStoreAppearance,storeSections,moveStoreSection,ServiceError,validStoreAppearance,type Offer,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
+import {defaultStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection,ServiceError,validStoreAppearance,type Offer,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui-expo/components';
 import {StorefrontIdentity,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
 import {AccentPresets} from '../appearance/AccentPresets';
-
-function sameAppearance(a:StoreAppearance,b:StoreAppearance){
- return a.template===b.template&&a.accent===b.accent&&
-  storeSections(a).join(',')===storeSections(b).join(',');
-}
 
 export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}){
  const [preview,setPreview]=useState(false);
@@ -39,10 +34,10 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
   void client.storeAppearance(session,id).then(v=>{if(live){
    const previous=pendingRecovery.current;
-   setRecoveryDraft(previous&&!sameAppearance(previous,v.draft)?previous:null);
+   setRecoveryDraft(previous&&!sameStoreAppearance(previous,v.draft)?previous:null);
    pendingRecovery.current=null;
    setData(v);setDraft(v.draft);setNeedsReload(false);setLoadState('ready');
-   if(previous)setMessage(sameAppearance(previous,v.draft)?'تطابق النسخة الحالية تعديلاتك.':'تم تحميل النسخة الحالية. راجع خيار استعادة تعديلاتك.');
+   if(previous)setMessage(sameStoreAppearance(previous,v.draft)?'تطابق النسخة الحالية تعديلاتك.':'تم تحميل النسخة الحالية. راجع خيار استعادة تعديلاتك.');
   }},()=>{if(live){setLoadState('error');setMessage('تعذر تحميل المظهر.')}});
   return ()=>{live=false};
  },[client,session,id,refresh]);
@@ -69,7 +64,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   }catch(error){if(command==='save')pendingRecovery.current=draft;setNeedsReload(true);setMessage(error instanceof ServiceError&&error.status===409?'تغيرت المسودة. أعد التحميل قبل المحاولة.':'تعذر تأكيد العملية. أعد التحميل للتحقق.')}
   finally{setBusy(false)}
  }
- const dirty=data!==undefined&&!sameAppearance(draft,data.draft);
+ const dirty=data!==undefined&&!sameStoreAppearance(draft,data.draft);
  const locked=busy||needsReload||!!recoveryDraft;
  function reload(){
   if(dirty&&!recoveryDraft)pendingRecovery.current=draft;

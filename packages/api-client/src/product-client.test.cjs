@@ -4333,13 +4333,16 @@ test('public fixed pack comparisons validate exact optional prices',async()=>{
 });
 
 test('Store sections accept only the supported permutation and move within bounds',()=>{
- const {validStoreAppearance,storeSections,moveStoreSection}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const {validStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
  const legacy={template:'classic',accent:'#176344'};
  assert.equal(validStoreAppearance(legacy),true);
  assert.deepEqual(storeSections(legacy),['campaigns','bundles']);
  const moved=moveStoreSection(legacy,'bundles',-1);
  assert.deepEqual(moved.sections,['bundles','campaigns']);
  assert.equal(validStoreAppearance(moved),true);
+ assert.equal(sameStoreAppearance(legacy,{...legacy,sections:['campaigns','bundles']}),true);
+ assert.equal(sameStoreAppearance(legacy,moved),false);
+ assert.equal(sameStoreAppearance(legacy,{...legacy,accent:'#2455E6'}),false);
  assert.equal(moveStoreSection(moved,'bundles',-1),moved);
  for(const sections of [null,[],['bundles','bundles'],['campaigns','other'],['campaigns','bundles','other']])
   assert.equal(validStoreAppearance({...legacy,sections}),false);
