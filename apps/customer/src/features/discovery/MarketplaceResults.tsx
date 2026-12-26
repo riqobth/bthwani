@@ -332,7 +332,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
     <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
    </Row>:null}
-   {!favoriteUnavailable&&(result.count>0||order!=='original')?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
+   {!favoriteUnavailable&&(browseOnly||searching||hasFilters)&&(result.count>0||order!=='original')?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا'],['nearby','الأقرب']] as const)
      .filter(([value])=>(value!=='recent'||publicationOrderAvailable||order==='recent')&&(value!=='nearby'||allStores.length>0||order==='nearby')).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
@@ -365,20 +365,21 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
       style={{width:wide?'32%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,
        padding:12,gap:8,...elevation.card}}>
       <View style={{flexDirection:'row',alignItems:'flex-start',gap:12}}>
-       <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}>
+       <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
+        style={{flex:1,flexDirection:'row',alignItems:'flex-start',gap:12}}>
         <StoreAvatar name={store.name} imageAlt={logo?.alt}
          imageUri={logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined}/>
+        <Stack flex={1} gap="xs">
+         <ItemTitle>{store.name}</ItemTitle>
+         <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
+         {nearby?<Body color="muted">{store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):'المسافة غير متاحة'}</Body>:null}
+         <Row gap="xs" alignItems="center" flexWrap="wrap">
+          {store.rating&&store.rating.count>0?<Badge tone="neutral">{`★ ${(store.rating.total/store.rating.count).toFixed(1)} (${store.rating.count})`}</Badge>:null}
+          {acceptsOrders(store)?<Badge tone="success">مفتوح</Badge>:
+           <Badge tone="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل':'لا توجد طريقة خدمة متاحة'}</Badge>}
+         </Row>
+        </Stack>
        </Pressable>
-       <Stack flex={1} gap="xs">
-        <ItemTitle>{store.name}</ItemTitle>
-        <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
-        {nearby?<Body color="muted">{store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):'المسافة غير متاحة'}</Body>:null}
-        <Row gap="xs" alignItems="center" flexWrap="wrap">
-         {store.rating&&store.rating.count>0?<Badge tone="neutral">{`★ ${(store.rating.total/store.rating.count).toFixed(1)} (${store.rating.count})`}</Badge>:null}
-         {acceptsOrders(store)?<Badge tone="success">مفتوح للطلبات</Badge>:
-          <Badge tone="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل':'لا توجد طريقة خدمة متاحة'}</Badge>}
-        </Row>
-       </Stack>
        {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
         accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
         disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
