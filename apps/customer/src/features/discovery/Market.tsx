@@ -472,7 +472,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore} productSearch={productSearch}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">

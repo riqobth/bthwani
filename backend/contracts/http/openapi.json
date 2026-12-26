@@ -16176,7 +16176,17 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "Exclusive Store ID cursor"
+            "description": "Exclusive Store ID cursor. Cannot be combined with storeIds."
+          },
+          {
+            "name": "storeIds",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 849
+            },
+            "description": "Comma-separated selection of up to 50 unique Store IDs. Returns only the caller's eligible saved Stores within that selection, with more set to false. Cannot be combined with before."
           }
         ]
       }

@@ -68,22 +68,6 @@ func (q *Queries) FavoriteState(ctx context.Context, arg FavoriteStateParams) ([
 	return result, err
 }
 
-const listFavorites = `-- name: ListFavorites :one
-SELECT discovery.list_favorites($1::uuid,$2::bigint)::jsonb AS result
-`
-
-type ListFavoritesParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) ListFavorites(ctx context.Context, arg ListFavoritesParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listFavorites, arg.Subject, arg.BeforeID)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const orderStoreRating = `-- name: OrderStoreRating :one
 SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer)::jsonb AS result
 `
@@ -128,6 +112,24 @@ type ReviewQueueParams struct {
 
 func (q *Queries) ReviewQueue(ctx context.Context, arg ReviewQueueParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, reviewQueue, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const selectFavorites = `-- name: SelectFavorites :one
+SELECT discovery.select_favorites($1::uuid,$2::bigint,
+ $3::bigint[])::jsonb AS result
+`
+
+type SelectFavoritesParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+	StoreIds []int64
+}
+
+func (q *Queries) SelectFavorites(ctx context.Context, arg SelectFavoritesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, selectFavorites, arg.Subject, arg.BeforeID, arg.StoreIds)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -32,6 +32,41 @@ async function verify(){
    if(r.ok()&&!(await r.json()).saved){store=candidate;break;}
   }
   assert.ok(store,'A synthetic Store not already saved is required');
+  const browse=page.getByRole('button',{name:'المتاجر',exact:true});
+  const card=page.getByTestId('market-store-'+store.id);
+  const saveFromCard=card.getByRole('button',{name:'حفظ '+store.name+' في المفضلة',exact:true});
+  const removeFromCard=card.getByRole('button',{name:'إزالة '+store.name+' من المفضلة',exact:true});
+  let pageReads=0,individualReads=0;
+  const countReads=req=>{
+   if(req.method()!=='GET')return;
+   const url=new URL(req.url());
+   if(url.pathname==='/me/favorite-stores'&&url.searchParams.has('storeIds'))pageReads++;
+   if(/^\/me\/favorite-stores\/\d+$/.test(url.pathname))individualReads++;
+  };
+  page.on('request',countReads);
+  await browse.click();
+  await saveFromCard.waitFor({timeout:8000});
+  assert.equal(pageReads,1);
+  assert.equal(individualReads,0);
+  assert.ok((await saveFromCard.boundingBox()).height>=44);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.BTHWANI_FAVORITES_SCREENSHOT)await card.screenshot({path:process.env.BTHWANI_FAVORITES_SCREENSHOT});
+  let cardSaves=0;
+  await page.route('**/me/favorite-stores/'+store.id,async route=>{
+   assert.equal(route.request().method(),'PUT');
+   cardSaves++;
+   assert.equal((await route.fetch()).status(),200);
+   await route.abort();
+  },{times:1});
+  await saveFromCard.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button',{name:'إعادة تحميل المفضلة',exact:true}).click();
+  await removeFromCard.click();
+  await saveFromCard.waitFor();
+  assert.equal(cardSaves,1);
+  assert.equal(new URL(page.url()).searchParams.get('browse'),'1');
+  assert.equal((await (await request.get(origin+'/me/favorite-stores/'+store.id)).json()).saved,false);
+  page.off('request',countReads);
   await coverage.checkpoint(page);await page.goto(origin+'/store/'+store.id);
   await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();
   let calls=0;

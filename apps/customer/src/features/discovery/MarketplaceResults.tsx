@@ -4,8 +4,9 @@ import {MarketingCampaigns} from './MarketingCampaigns';
 import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
+import {useMarketplaceFavoritePage} from './FavoriteStores';
 import {useEffect,useState} from 'react';
-import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
+import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -53,8 +54,9 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
+ session?:Session;scope?:string;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;
  productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
@@ -63,11 +65,13 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
  const wide=width>=850;
  const [order,setOrder]=useState<StoreOrder>('original');
  const [barcodeOpen,setBarcodeOpen]=useState(false);
- const scope=JSON.stringify([query,filters,order]);
- const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
- useEffect(()=>setSelection({scope,page:0}),[scope]);
- const result=browsePublishedStores(stores,order,selection.scope===scope?selection.page:0);
- function changePage(page:number){setSelection({scope,page})}
+ const pageKey=JSON.stringify([query,filters,order]);
+ const [selection,setSelection]=useState<{key:string;page:number}>({key:pageKey,page:0});
+ useEffect(()=>setSelection({key:pageKey,page:0}),[pageKey]);
+ const result=browsePublishedStores(stores,order,selection.key===pageKey?selection.page:0);
+ const favorites=useMarketplaceFavoritePage(api,session,scope,
+  barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','));
+ function changePage(page:number){setSelection({key:pageKey,page})}
  const t=useDesignTheme();
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
@@ -175,6 +179,10 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
     <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
    </Row>
    <Body role="status" color="muted">{result.count} متجر</Body>
+   {favorites.failed?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
+    <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
+   </Row>:null}
    {result.count>1?<Row gap="sm" flexWrap="wrap">
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً']] as const).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
@@ -187,6 +195,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;
+     const saved=favorites.saved?.has(store.id);
      return <View key={store.id} testID={`market-store-${store.id}`}
       style={{width:wide?'24%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,gap:8,...elevation.card}}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
@@ -213,7 +222,14 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
      </View>
      <Stack padding="sm" gap="sm">
       {!acceptsOrders(store)?<Body color="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>:null}
-      <Button compact variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
+      <Row gap="xs" flexWrap="wrap">
+       <Button compact touchTarget flex={1} variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
+       {saved!==undefined?<Button compact touchTarget selected={saved} variant={saved?'tonal':'secondary'}
+        aria-label={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
+        disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}>
+        {favorites.isPending(store.id)?'جارٍ التحديث…':saved?'محفوظ':'حفظ'}
+       </Button>:null}
+      </Row>
      </Stack>
     </View>;
     })}

@@ -20766,8 +20766,10 @@ export interface operations {
     ListFavoriteStores: {
         parameters: {
             query?: {
-                /** @description Exclusive Store ID cursor */
+                /** @description Exclusive Store ID cursor. Cannot be combined with storeIds. */
                 before?: number;
+                /** @description Comma-separated selection of up to 50 unique Store IDs. Returns only the caller's eligible saved Stores within that selection, with more set to false. Cannot be combined with before. */
+                storeIds?: string;
             };
             header?: never;
             path?: never;

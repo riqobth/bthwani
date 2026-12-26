@@ -1556,6 +1556,16 @@ try:
      check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
       get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
      check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
+     selection=base+'?storeIds='+str(f_store_id)
+     empty_favorites={'items':[],'more':False}
+     check('favorite selection returns only the caller’s requested published Stores',
+      get(selection,b[1])==(200,{'items':[{'storeId':f_store_id,'name':'متجر سريع'}],'more':False}) and
+      get(selection,c[1])==(200,empty_favorites) and get(base+'?storeIds=9007199254740991',b[1])==(200,empty_favorites) and
+      call(url,selection)[0]==401)
+     check('favorite selection rejects malformed, repeated or combined inputs',
+      all(get(base+'?'+query,b[1])[0]==400 for query in (
+       'storeIds=', 'storeIds=01', 'storeIds=1,1', 'storeIds=1&storeIds=2', 'storeIds=1&before=2',
+       'storeIds='+','.join(map(str,range(1,52))))))
      consent_path=f'/stores/{f_store_id}/marketplace-consent'
      consent=get(consent_path,a[1])[1]
      check('owner withdraws marketplace visibility',call(url,consent_path,'PUT',
@@ -1563,7 +1573,8 @@ try:
      check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
       get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
      sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
-     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and get(path,b[1])[0]==404 and put(b)[0]==404)
+     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and
+      get(selection,b[1])==(200,empty_favorites) and get(path,b[1])[0]==404 and put(b)[0]==404)
      sql(f"UPDATE merchants.merchants SET state='active' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
      check('restored Store returns to favorites and exclusive cursor works',get(path,b[1])[1]['saved'] and
       get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)

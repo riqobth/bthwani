@@ -5,6 +5,45 @@ import {Banner,Body,Button,Card,EmptyState,SkeletonCard,Stack} from '@bthwani/ui
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
+type FavoritePageRead={key:string;saved:Set<number>|null};
+
+export function useMarketplaceFavoritePage(client:Client,session:Session|undefined,scope:string|undefined,storeIds:string){
+ const [read,setRead]=useState<FavoritePageRead>();
+ const [revision,setRevision]=useState(0);
+ const [pending,setPending]=useState<ReadonlySet<string>>(()=>new Set());
+ const writes=useRef(new Set<string>());
+ const key=scope&&session&&storeIds?`${scope}:${storeIds}:${revision}`:undefined;
+ const current=read?.key===key?read:undefined;
+ useEffect(()=>{
+  if(!key||!session)return;
+  let active=true;
+  void client.favoriteStorePageStatus(session,storeIds.split(',').map(Number)).then(
+   saved=>{if(active)setRead({key,saved})},
+   ()=>{if(active)setRead({key,saved:null})},
+  );
+  return ()=>{active=false};
+ },[client,key,session,storeIds]);
+
+ const retry=()=>setRevision(v=>v+1);
+ async function toggle(id:number){
+  if(!key||!session||!current?.saved)return;
+  const writeKey=`${scope}:${id}`;
+  if(writes.current.has(writeKey))return;
+  writes.current.add(writeKey);
+  setPending(value=>new Set([...value,writeKey]));
+  try{
+   await client.setFavoriteStore(session,id,!current.saved.has(id));
+   retry();
+  }catch{
+   setRead(value=>value?.key===key?{key,saved:null}:value);
+  }finally{
+   writes.current.delete(writeKey);
+   setPending(value=>new Set([...value].filter(item=>item!==writeKey)));
+  }
+ }
+ return {saved:current?.saved,failed:current?.saved===null,retry,toggle,isPending:(id:number)=>pending.has(`${scope}:${id}`)};
+}
+
 export function FavoriteButton({client,session,id}:{client:Client;session:Session;id:number}){
  const [saved,setSaved]=useState<boolean>();
  const [error,setError]=useState('');
