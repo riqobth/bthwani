@@ -8,7 +8,7 @@ import {useStoreMedia} from './useStoreMedia';
 import {useEffect,useState} from 'react';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
 import {useProductCategories} from './useProductCategories';
-import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
+import type {productClient,ActiveServiceArea,CityOperatingHours,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
@@ -96,6 +96,12 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [discoveryCategoryAttempt,setDiscoveryCategoryAttempt]=useState(0);
  const [discoveryCategoryRead,setDiscoveryCategoryRead]=useState<{api:typeof api;attempt:number;items:DiscoveryCategory[]|null}>();
+ const [cityHours,setCityHours]=useState<CityOperatingHours[]>([]);
+ useEffect(()=>{
+  let live=true;
+  void api.listCityOperatingHours().then(items=>{if(live)setCityHours(items)},()=>{if(live)setCityHours([])});
+  return ()=>{live=false};
+ },[api]);
  useEffect(()=>{
   let live=true;
   void api.publicDiscoveryCategories().then(items=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items})},
@@ -130,6 +136,18 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
  const publicationOrderAvailable=allStores.some(store=>!!store.publishedAt);
  const searching=query.trim().length>0;
  const openStoreCount=allStores.filter(acceptsOrders).length;
+ const activeCityHours=(selectedCity?cityHours.find(h=>h.cityId===selectedCity.cityId):undefined)
+  ??(selectedArea?cityHours.find(h=>h.cityId===selectedArea.cityId):undefined)
+  ??cityHours.find(h=>h.scheduleEnabled)
+  ??cityHours[0];
+ const todayPeriods=activeCityHours?.scheduleEnabled?activeCityHours.weeklyHours[new Date().getDay()]??[]:[];
+ const cityHoursLabel=activeCityHours?.scheduleEnabled&&todayPeriods.length>0
+  ?`أوقات دوام ${activeCityHours.cityName}: ${todayPeriods.map(p=>`${p.opensAt} - ${p.closesAt}`).join('، ')}`
+  :activeCityHours?.scheduleEnabled
+   ?`${activeCityHours.cityName}: مغلق اليوم`
+   :undefined;
+ const stripOpen=activeCityHours?.scheduleEnabled?activeCityHours.openNow:openStoreCount>0;
+ const stripKnown=!!activeCityHours?.scheduleEnabled||allStores.length>0;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
   setProductSearchOpen(false);
@@ -180,13 +198,14 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
     backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
-    {allStores.length===0
-     ?(selectedCity?`دوام ${selectedCity.cityName}: غير محدد بعد`:'أوقات دوام المدينة غير محددة بعد')
-     :openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا'}
+    {cityHoursLabel
+     ??(allStores.length===0
+      ?(selectedCity?`دوام ${selectedCity.cityName}: غير محدد بعد`:'أوقات دوام المدينة غير محددة بعد')
+      :openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا')}
    </Text>
-   <View style={{backgroundColor:openStoreCount>0?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
-    <Text style={[typeStyle('caption'),{color:openStoreCount>0?t.accent:t.muted,fontWeight:'700'}]}>
-     {allStores.length===0?'غير محدد':openStoreCount>0?'مفتوح':'مغلق'}
+   <View style={{backgroundColor:stripOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
+    <Text style={[typeStyle('caption'),{color:stripOpen?t.accent:t.muted,fontWeight:'700'}]}>
+     {!stripKnown?'غير محدد':stripOpen?'مفتوح':'مغلق'}
     </Text>
    </View>
   </View>:null}

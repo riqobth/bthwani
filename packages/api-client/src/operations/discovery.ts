@@ -10,6 +10,7 @@ Session,
 UpdateCityInput,
 UpdateCustomerAddressInput,
 UpdateServiceAreaInput,
+WeeklyHours,
 } from "../contracts";
 import {canonicalGtin} from "../validation/gtin";
 import { ServiceError } from "../service-error";
@@ -269,6 +270,34 @@ export function discoveryOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseActiveServiceArea);
+      }),
+    listCityOperatingHours: () =>
+      bounded(async (signal) => {
+        const r = await api.GET("/public/city-hours", { signal });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data;
+      }),
+    setCityOperatingHours: (
+      s: Session,
+      cityId: number,
+      body: {
+        scheduleEnabled: boolean;
+        weeklyHours: WeeklyHours;
+        expectedRevision?: string;
+      },
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(cityId)) throw new ServiceError(400);
+        const r = await api.PUT("/operator/cities/{cityId}/hours", {
+          signal,
+          headers: headers(s),
+          params: { path: { cityId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.data) throw new ServiceError(503);
+        return r.data;
       }),
     operatorServiceAreas: (s: Session) =>
       bounded(async (signal) => {
