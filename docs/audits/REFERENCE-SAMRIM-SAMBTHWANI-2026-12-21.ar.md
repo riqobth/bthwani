@@ -40,3 +40,12 @@
 ## حدود الاستفادة
 
 هذه توصيات تصميم وسلوك للمراجعة. المستودعات العامة لا تمنح بذاتها حق نسخ الشيفرة أو الصور. تُراجع الحقوق والأمن والتبعيات عند أي اقتراح لإعادة استخدام مباشر. لا تُنقل حوكمة المرجع أو هوياته أو إعداداته أو حالة قبوله إلى بثواني. تبقى متطلبات [المنتج](../PRODUCT.md) و[قرارات المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) و[العمارة](../ARCHITECTURE.md) هي السلطات المعتمدة.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+
+[#24](https://github.com/riqobth/bthwani/issues/24)، [#29](https://github.com/riqobth/bthwani/issues/29)، [#53](https://github.com/riqobth/bthwani/issues/53)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#60](https://github.com/riqobth/bthwani/issues/60).
+<!-- bthwani-current-owners:end -->

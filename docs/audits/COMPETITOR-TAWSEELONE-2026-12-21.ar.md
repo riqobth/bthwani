@@ -124,3 +124,12 @@
 المشاهدة المباشرة تثبت ظهور عناصر الواجهة وإمكان فتح الشاشات المذكورة فقط. لا تثبت تطابق BTHWANI الحالي معها أو وجود جميع الحالات لدى المنافس. المقارنة أعلاه مع اتجاه المنتج ووثائق قرارات المالك، ولم تُجرَ مراجعة تنفيذية شاملة لمصادر BTHWANI ضمن هذا التقرير. قبل تحويل أي فرصة إلى عمل، راجع المصدر والعقد والاختبارات والرحلة الفعلية لدى مالك المجال، ثم سجل الفجوة ومعايير القبول في GitHub Issue المعني.
 
 المراجع الداخلية [اتجاه المنتج](../PRODUCT.md) و[قرارات المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) و[العمارة](../ARCHITECTURE.md). المرجع العام [صفحة التطبيق في Google Play](https://play.google.com/store/apps/details?id=com.smartapps.tawseel&hl=ar) و[صفحة التطبيق في App Store](https://apps.apple.com/us/app/id1523170839). لا تمثل صفحات المتاجر إثباتًا مستقلًا لنتائج التشغيل.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+
+[#54](https://github.com/riqobth/bthwani/issues/54)، [#57](https://github.com/riqobth/bthwani/issues/57)، [#55](https://github.com/riqobth/bthwani/issues/55)، [#59](https://github.com/riqobth/bthwani/issues/59)، [#29](https://github.com/riqobth/bthwani/issues/29).
+<!-- bthwani-current-owners:end -->

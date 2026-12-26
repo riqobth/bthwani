@@ -481,6 +481,8 @@ evidence cannot substitute for Customer, Merchant or Captain evidence. Include
 role-specific usability and safety, particularly Captain interaction while
 driving. Staffing assumptions do not determine acceptance.
 
+Record each material acceptance result with its source revision, affected role and scenario, environment, observed result, and remaining limits. Identify uncommitted source changes when evidence was collected from a working tree. Reuse evidence only when its source and relevant inputs still apply. A project status or closed issue with a not-planned reason does not establish product acceptance.
+
 For material journey changes, compare the affected task with its existing baseline or a documented first-use path. Record meaningful user actions, required manual fields, navigation, completion time where measurable, and errors or recovery steps. Verify the actual rendered journey with authorized synthetic accounts, including relevant roles, accessibility, stale context and failures. Explain trade-offs when a confirmation or additional step protects a consequential action. Record evidence and remaining gaps at the owning work item. Do not claim a reduction from screen counts alone.
 
 ## Design verification

@@ -66,3 +66,12 @@
 - [صفحة كيو على Google Play](https://play.google.com/store/apps/details?id=sa.qeu1.app)
 - [صفحة كيو على App Store](https://apps.apple.com/ye/app/q-%D9%83%D9%8A%D9%88/id6754709202)
 - [قرارات المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) و[العمارة](../ARCHITECTURE.md)
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+
+[#24](https://github.com/riqobth/bthwani/issues/24)، [#52](https://github.com/riqobth/bthwani/issues/52)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#29](https://github.com/riqobth/bthwani/issues/29).
+<!-- bthwani-current-owners:end -->

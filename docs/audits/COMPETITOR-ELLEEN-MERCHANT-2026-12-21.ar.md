@@ -97,3 +97,12 @@
 مصادر إضافية للمقارنة [إعدادات المتجر](../../apps/merchant/src/features/dashboard/StoreSettingsNavigation.tsx) و[مساحة التسويق](../../apps/merchant/src/features/promotions/MarketingWorkspace.tsx) و[اختيار الكتالوج](../../apps/merchant/src/features/catalog/SharedCataloguePicker.tsx) و[تقارير الأداء](../../apps/merchant/src/features/dashboard/StorePerformance.tsx). يلزم اختبار الرحلات والصلاحيات والنتائج في بثواني قبل وصف أي منها بالمكتمل.
 
 هذه نتائج تدقيق ومقترحات، ولم تعتمد ميزانيات أو اشتراكات أو خدمات خارجية. تبقى [متطلبات المنتج](../PRODUCT.md) و[قرارات المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) مرجع النطاق. التحقق التفصيلي من الفروع المقفلة يحتاج حسابًا مخولًا بباقة تتيحها.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+
+[#29](https://github.com/riqobth/bthwani/issues/29)، [#24](https://github.com/riqobth/bthwani/issues/24)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#60](https://github.com/riqobth/bthwani/issues/60)، [#53](https://github.com/riqobth/bthwani/issues/53).
+<!-- bthwani-current-owners:end -->
