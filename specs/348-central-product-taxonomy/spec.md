@@ -29,3 +29,12 @@ Independent services retain their own meanings.
    assignments, preview and select icons, change visibility and reorder the
    complete registry atomically. Stale changes must be rejected. New categories
    receive an editable icon suggestion and an end-of-list position.
+
+## Custom category icons
+
+Operators can upload a transparent PNG, confirm usage rights, preview it and
+select it for product or discovery categories. Uploaded icons can be reused
+from the platform library. Built-in icons remain selectable. Category
+identities and assignments remain unchanged when icons are replaced. Only
+icons referenced by active categories are publicly readable. Invalid, oversized
+or unauthorized uploads are rejected.

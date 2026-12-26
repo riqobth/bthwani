@@ -54271,6 +54271,270 @@
           }
         }
       }
+    },
+    "/operator/category-icons": {
+      "get": {
+        "operationId": "ListOperatorCategoryIcons",
+        "responses": {
+          "200": {
+            "description": "Platform icon library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 1000,
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryIconAsset"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "UploadOperatorCategoryIcon",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryIconUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryIconAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/category-icons/{digest}/image": {
+      "get": {
+        "operationId": "GetOperatorCategoryIconImage",
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/category-icons/{digest}/image": {
+      "get": {
+        "operationId": "PublicCategoryIconImage",
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -69058,7 +69322,7 @@
             "maximum": 10000
           },
           "icon": {
-            "$ref": "#/components/schemas/ProductCategoryIcon"
+            "$ref": "#/components/schemas/ProductCategoryIconChoice"
           }
         }
       },
@@ -69114,7 +69378,7 @@
             "maximum": 10000
           },
           "icon": {
-            "$ref": "#/components/schemas/ProductCategoryIcon"
+            "$ref": "#/components/schemas/ProductCategoryIconChoice"
           }
         }
       },
@@ -69170,7 +69434,7 @@
             "maximum": 10000
           },
           "icon": {
-            "$ref": "#/components/schemas/ProductCategoryIcon"
+            "$ref": "#/components/schemas/ProductCategoryIconChoice"
           }
         }
       },
@@ -69309,7 +69573,7 @@
             "maximum": 10000
           },
           "icon": {
-            "$ref": "#/components/schemas/ProductCategoryIcon"
+            "$ref": "#/components/schemas/ProductCategoryIconChoice"
           }
         }
       },
@@ -75849,7 +76113,7 @@
             "maxLength": 80
           },
           "icon": {
-            "$ref": "#/components/schemas/DiscoveryCategoryIcon"
+            "$ref": "#/components/schemas/DiscoveryCategoryIconChoice"
           },
           "sortOrder": {
             "type": "integer",
@@ -75890,7 +76154,7 @@
             "maxLength": 80
           },
           "icon": {
-            "$ref": "#/components/schemas/DiscoveryCategoryIcon"
+            "$ref": "#/components/schemas/DiscoveryCategoryIconChoice"
           },
           "sortOrder": {
             "type": "integer",
@@ -75927,7 +76191,7 @@
             "maxLength": 80
           },
           "icon": {
-            "$ref": "#/components/schemas/DiscoveryCategoryIcon"
+            "$ref": "#/components/schemas/DiscoveryCategoryIconChoice"
           },
           "sortOrder": {
             "type": "integer",
@@ -76298,6 +76562,86 @@
           "accessories",
           "honey"
         ]
+      },
+      "UploadedCategoryIcon": {
+        "type": "string",
+        "pattern": "^image:[0-9a-f]{64}$",
+        "description": "Content-addressed, platform-managed PNG icon."
+      },
+      "ProductCategoryIconChoice": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ProductCategoryIcon"
+          },
+          {
+            "$ref": "#/components/schemas/UploadedCategoryIcon"
+          }
+        ]
+      },
+      "DiscoveryCategoryIconChoice": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DiscoveryCategoryIcon"
+          },
+          {
+            "$ref": "#/components/schemas/UploadedCategoryIcon"
+          }
+        ]
+      },
+      "CategoryIconAsset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "digest",
+          "label",
+          "rightsReference"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "rightsReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      },
+      "CategoryIconUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base64",
+          "label",
+          "rightsReference",
+          "rightsConfirmed"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 699052
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "rightsReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "rightsConfirmed": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "securitySchemes": {

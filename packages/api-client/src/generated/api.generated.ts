@@ -6571,6 +6571,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/category-icons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorCategoryIcons"];
+        put?: never;
+        post: operations["UploadOperatorCategoryIcon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/category-icons/{digest}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorCategoryIconImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/category-icons/{digest}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicCategoryIconImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10429,7 +10477,7 @@ export interface components {
             /** Format: int64 */
             parentId: number | null;
             sortOrder: number;
-            icon: components["schemas"]["ProductCategoryIcon"];
+            icon: components["schemas"]["ProductCategoryIconChoice"];
         };
         ProductCategoryCreate: {
             /** Format: uuid */
@@ -10441,7 +10489,7 @@ export interface components {
             /** Format: int64 */
             parentId: number | null;
             sortOrder: number;
-            icon: components["schemas"]["ProductCategoryIcon"];
+            icon: components["schemas"]["ProductCategoryIconChoice"];
         };
         ProductCategoryUpdate: {
             revision: string;
@@ -10452,7 +10500,7 @@ export interface components {
             /** Format: int64 */
             parentId: number | null;
             sortOrder: number;
-            icon: components["schemas"]["ProductCategoryIcon"];
+            icon: components["schemas"]["ProductCategoryIconChoice"];
         };
         ProductCategoryAssignment: {
             revision: string;
@@ -10479,7 +10527,7 @@ export interface components {
             /** Format: int64 */
             parentId: number | null;
             sortOrder: number;
-            icon: components["schemas"]["ProductCategoryIcon"];
+            icon: components["schemas"]["ProductCategoryIconChoice"];
         };
         ReplenishmentEvidence: {
             /** Format: int64 */
@@ -12133,7 +12181,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             nameAr: string;
-            icon: components["schemas"]["DiscoveryCategoryIcon"];
+            icon: components["schemas"]["DiscoveryCategoryIconChoice"];
             sortOrder: number;
             active: boolean;
             revision: string;
@@ -12143,7 +12191,7 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             nameAr: string;
-            icon: components["schemas"]["DiscoveryCategoryIcon"];
+            icon: components["schemas"]["DiscoveryCategoryIconChoice"];
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
@@ -12151,7 +12199,7 @@ export interface components {
         DiscoveryCategoryUpdate: {
             revision: string;
             nameAr: string;
-            icon: components["schemas"]["DiscoveryCategoryIcon"];
+            icon: components["schemas"]["DiscoveryCategoryIconChoice"];
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
@@ -12232,6 +12280,21 @@ export interface components {
         };
         /** @enum {string} */
         DiscoveryCategoryIcon: "grid" | "shopping-bag" | "shopping-cart" | "coffee" | "heart" | "smartphone" | "home" | "droplet" | "book" | "package" | "briefcase" | "gift" | "truck" | "map" | "plus-circle" | "sun" | "monitor" | "shirt" | "star" | "tool" | "layers" | "music" | "camera" | "tag" | "restaurant" | "produce" | "meat" | "pharmacy" | "bakery" | "perfume" | "clothing" | "electronics" | "groceries" | "stationery" | "household" | "parcel" | "ride" | "cleaning" | "accessories" | "honey";
+        /** @description Content-addressed, platform-managed PNG icon. */
+        UploadedCategoryIcon: string;
+        ProductCategoryIconChoice: components["schemas"]["ProductCategoryIcon"] | components["schemas"]["UploadedCategoryIcon"];
+        DiscoveryCategoryIconChoice: components["schemas"]["DiscoveryCategoryIcon"] | components["schemas"]["UploadedCategoryIcon"];
+        CategoryIconAsset: {
+            digest: string;
+            label: string;
+            rightsReference: string;
+        };
+        CategoryIconUpload: {
+            base64: string;
+            label: string;
+            rightsReference: string;
+            rightsConfirmed: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -45925,6 +45988,238 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorCategoryIcons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform icon library */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryIconAsset"][];
+                };
+            };
+            /** @description 401 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 403 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 503 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UploadOperatorCategoryIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryIconUpload"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryIconAsset"];
+                };
+            };
+            /** @description 400 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 401 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 403 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 409 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 503 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOperatorCategoryIconImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description 400 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 401 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 403 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 404 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 503 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    PublicCategoryIconImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description 400 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 404 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 503 */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,InputNumber,Modal,Popconfirm,Select,Space,Switch,Table,Tabs} from 'antd';
-import {isDiscoveryCategoryIcon,ServiceError,type productClient,type Session,type DiscoveryCategory,type StoreCategoryAssignment,type DiscoveryCategoryIcon,type DiscoveryDestination} from '@bthwani/api-client';
+import {categoryIconDigest,ServiceError,type productClient,type Session,type DiscoveryCategory,type StoreCategoryAssignment,type DiscoveryCategoryIcon,type DiscoveryDestination} from '@bthwani/api-client';
 import {discoveryIconLabels,discoveryIconOptions,suggestDiscoveryIcon} from '../../ui/category-icons';
 import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
+import {CategoryIconField} from '../../ui/CategoryIconField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب'};
@@ -122,7 +123,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
      <Table<DiscoveryCategory> rowKey="id" loading={busy} dataSource={categories.filter(c=>
       (c.nameAr+' '+destinationLabels[c.destination]).includes(search.trim()))} pagination={false} columns={[
       {title:'التصنيف',dataIndex:'nameAr'},{title:'الوجهة',render:(_,c)=>destinationLabels[c.destination]},
-      {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon}/>{discoveryIconLabels[c.icon]}</Space>},
+      {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon} imageUri={client.operatorCategoryIconImageUri}/>{categoryIconDigest(c.icon)?'أيقونة مخصصة':discoveryIconLabels[c.icon as keyof typeof discoveryIconLabels]}</Space>},
       {title:'الترتيب',render:(_,c)=>{
        const index=categories.findIndex(row=>row.id===c.id);
        return <Space>
@@ -153,7 +154,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
     {editor!=='new'?<Button disabled={busy} onClick={()=>void recover()}>تحقق من الحالة</Button>:null}
     <Button type="primary" loading={busy} onClick={()=>void save()}>حفظ</Button></Space>}>
    {error?<Alert type="warning" title={error} showIcon/>:null}
-   <Form form={form} layout="vertical" disabled={!!pending.current} onValuesChange={(changed,values)=>{
+   <Form name="operatorDiscoveryCategory" form={form} layout="vertical" disabled={!!pending.current} onValuesChange={(changed,values)=>{
     if(editor!=='new')return;
     if(changed.icon!==undefined)iconChosen.current=true;
     if(!iconChosen.current&&(changed.nameAr!==undefined||changed.destination!==undefined)){
@@ -163,9 +164,8 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
     <Form.Item name="nameAr" label="اسم التصنيف" rules={[{required:true,whitespace:true,max:80}]}><Input/></Form.Item>
     <Form.Item name="destination" label="وجهة التصنيف" rules={[{required:true}]}><Select options={Object.entries(destinationLabels).map(([value,label])=>({value,label}))}/></Form.Item>
     <Form.Item name="icon" label="الأيقونة" extra={editor==='new'?'تُقترح الأيقونة من الاسم والوجهة. يمكنك تغييرها.':undefined}
-     rules={[{required:true}]}><Select showSearch={{optionFilterProp:'label'}} options={discoveryIconOptions}
-      labelRender={({value,label})=><Space>{isDiscoveryCategoryIcon(value)?<CategoryIconPreview name={value}/>:null}{label}</Space>}
-      optionRender={option=><Space><CategoryIconPreview name={option.value as DiscoveryCategoryIcon}/>{option.label}</Space>}/></Form.Item>
+     rules={[{required:true}]}><CategoryIconField client={client} session={session} options={discoveryIconOptions}
+      disabled={busy||!!pending.current} onError={report}/></Form.Item>
     <Form.Item name="sortOrder" label="ترتيب الظهور" rules={[{required:true,type:'number',min:0,max:10000}]}><InputNumber precision={0}/></Form.Item>
     {editor!=='new'?<Form.Item name="active" label="نشط" valuePropName="checked"><Switch/></Form.Item>:null}
    </Form>

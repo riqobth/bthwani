@@ -6,13 +6,14 @@ import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useMarketplaceFavoritePage} from './FavoriteStores';
 import {useEffect,useState} from 'react';
-import {isProductCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
+import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
 import {useProductCategories} from './useProductCategories';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {elevation,radii,spacing} from '@bthwani/design-tokens';
+import {elevation,radii} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
+import {Image} from 'expo-image';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {discoveryCategoryGlyphs} from './discovery-category-glyphs';
 import {router} from 'expo-router';
@@ -32,16 +33,24 @@ function StoreAvatar({name,wide}:{name:string;wide:boolean}){
  </View>;
 }
 
-function CategoryTile({category,onPress,tile=false}:{category:{id:number;nameAr:string;icon:DiscoveryCategoryIcon};onPress:()=>void;tile?:boolean}){
+function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:number;nameAr:string;icon:DiscoveryCategoryIcon};
+ onPress:()=>void;imageUri:(digest:string)=>string;tile?:boolean}){
  const t=useDesignTheme();
  const icon=category.icon;
+ const digest=categoryIconDigest(icon);
+ const uri=digest?imageUri(digest):null;
+ const [failedUri,setFailedUri]=useState<string|null>(null);
  return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
   style={({pressed})=>({backgroundColor:pressed?t.tint:t.surface,borderColor:t.border,borderWidth:1,
    borderRadius:14,padding:12,...(tile?{flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,justifyContent:'center' as const}:{minWidth:88}),
    alignItems:'center',gap:6})}>
-  {isProductCategoryIcon(icon)?
-   <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?30:23} color={t.accent}/>:
-   <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon]} size={tile?30:23} color={t.accent}/>}
+  {uri&&failedUri!==uri?<Image source={{uri}} contentFit="contain" cachePolicy="none"
+    onError={()=>setFailedUri(uri)} style={{width:tile?30:23,height:tile?30:23}}/>:
+   isBuiltinProductCategoryIcon(icon)?
+    <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?30:23} color={t.accent}/>:
+   isBuiltinDiscoveryCategoryIcon(icon)&&!digest?
+    <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon as keyof typeof discoveryCategoryGlyphs]} size={tile?30:23} color={t.accent}/>:
+    <Feather name="grid" size={tile?30:23} color={t.accent}/>}
   <Body align="center">{category.nameAr}</Body>
  </Pressable>;
 }
@@ -127,7 +136,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
     <Row gap="sm" flexWrap="wrap">{discoveryCategories.slice(0,4).map(c=>
-     <CategoryTile key={c.id} category={c} onPress={()=>openDiscoveryCategory(c)}/>)}</Row>}
+     <CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}</Row>}
    <Modal visible={categoriesOpen} transparent animationType="fade" onRequestClose={()=>setCategoriesOpen(false)}>
     <View style={{flex:1,backgroundColor:t.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
      <View accessibilityViewIsModal style={{width:'100%',maxWidth:560,maxHeight:'85%',backgroundColor:t.surface,
@@ -138,7 +147,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
       </Row>
       <ScrollView contentContainerStyle={{gap:12}}>
        <Row gap="sm" flexWrap="wrap">
-        {(discoveryCategories??[]).map(c=><CategoryTile key={c.id} category={c} tile onPress={()=>openDiscoveryCategory(c)}/>)}
+        {(discoveryCategories??[]).map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} tile onPress={()=>openDiscoveryCategory(c)}/>)}
        </Row>
       </ScrollView>
      </View>
@@ -149,7 +158,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    <SectionTitle>تصنيفات المنتجات</SectionTitle>
    {categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
     <Button variant="secondary" onPress={categoryRead.retry}>إعادة تحميل تصنيفات المنتجات</Button>:
-    <Row gap="sm" flexWrap="wrap">{rootCategories.map(c=><CategoryTile key={c.id} category={c} onPress={()=>openCategory(c)}/>)}</Row>}
+    <Row gap="sm" flexWrap="wrap">{rootCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openCategory(c)}/>)}</Row>}
   </Stack>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>

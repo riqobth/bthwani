@@ -11,6 +11,12 @@ models to Customer discovery and scoped management operations to Operator and
 Merchant applications. Product taxonomy and Store merchandising sections retain
 their own identities.
 
+Content owns the immutable, rights-recorded category icon library. Operators
+upload PNGs with bounded dimensions and size. The API decodes and re-encodes
+them while preserving transparency. Category owners validate library references
+within their existing revision and audit operations. Public image access follows
+active category references. Built-in icons remain available without an upload.
+
 ## Foundation
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.

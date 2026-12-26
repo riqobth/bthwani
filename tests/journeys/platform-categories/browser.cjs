@@ -17,7 +17,29 @@ async function verify(){
    await page.screenshot({path:join(artifacts,name+'.png')});
   }
  }
- let phase='startup',op;
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP4z8AARCDwn+E/iAMAL+IF+0BO6YQAAAAASUVORK5CYII=','base64');
+ let phase='startup',op,icon;
+ async function uploadIcon(page){
+  await page.getByRole('button',{name:'رفع أيقونة جديدة',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'رفع أيقونة مخصصة',exact:true});
+  await dialog.locator('input[type=file]').setInputFiles({name:'test-icon.png',mimeType:'image/png',buffer:png});
+  await dialog.getByAltText('معاينة الأيقونة').waitFor();
+  await dialog.getByLabel('اسم الأيقونة في المكتبة').fill('أيقونة اختبار مشتركة');
+  await dialog.getByLabel('مرجع حق الاستخدام').fill('مرجع اختبار داخلي');
+  await dialog.getByRole('checkbox').check();
+  await dialog.locator('input[type=file]').setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('invalid')});
+  await dialog.getByText('اختر ملف PNG لا يتجاوز 512 كيلوبايت.').waitFor();
+  assert.equal(await dialog.getByRole('checkbox').isChecked(),false);
+  assert.equal(await dialog.getByRole('button',{name:'رفع واختيار',exact:true}).isDisabled(),true);
+  await dialog.locator('input[type=file]').setInputFiles({name:'test-icon.png',mimeType:'image/png',buffer:png});
+  await dialog.getByAltText('معاينة الأيقونة').waitFor();
+  await dialog.getByRole('checkbox').check();
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/operator/category-icons')&&r.request().method()==='POST');
+  await dialog.getByRole('button',{name:'رفع واختيار',exact:true}).click();
+  const result=await response;assert.equal(result.status(),200);
+  const asset=await result.json();assert.match(asset.digest,/^[0-9a-f]{64}$/);
+  await dialog.waitFor({state:'hidden'});return asset;
+ }
  async function pageFor(role,account){
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   await serveFixtureRole(page,origins[role],role,{gateway:true});
@@ -43,6 +65,9 @@ async function verify(){
   await op.getByLabel('اسم التصنيف',{exact:true}).fill('مطاعم اختبار المنصة');
   await op.locator('.ant-modal:visible').last().getByText('مطاعم',{exact:true}).waitFor();
   await capture(op,'operator-category-editor');
+  icon=await uploadIcon(op);
+  const unpublished=await customer.request.get(origins.customer+'/category-icons/'+icon.digest+'/image');
+  assert.equal(unpublished.status(),404);
   await op.getByLabel('ترتيب الظهور',{exact:true}).fill('9999');
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByText('تم حفظ التصنيف.',{exact:true}).waitFor();
@@ -101,9 +126,26 @@ async function verify(){
   await requestRow.getByRole('button',{name:'مراجعة',exact:true}).click();
   await op.getByRole('button',{name:'تأكيد القرار',exact:true}).click();
   await requestRow.getByText('معتمد',{exact:true}).waitFor();
+  await op.getByRole('dialog',{name:'طلبات تصنيفات المنتجات',exact:true}).locator('.ant-modal-close').click();
+  phase='Operator reuses uploaded icon for product category';
+  await op.getByRole('button',{name:'إدارة تصنيفات المنتجات',exact:true}).click();
+  await op.getByRole('button',{name:'إضافة تصنيف',exact:true}).click();
+  const productEditor=op.locator('.ant-modal:visible').last();
+  await productEditor.getByLabel('الاسم العربي',{exact:true}).fill('منتجات بأيقونة مخصصة');
+  const iconSearch=productEditor.locator('.ant-select').last().getByRole('combobox');
+  await iconSearch.click();await iconSearch.fill('أيقونة اختبار مشتركة');
+  await op.locator('.ant-select-item-option').filter({hasText:'أيقونة اختبار مشتركة'}).click();
+  await productEditor.getByRole('button',{name:'حفظ',exact:true}).click();
+  const productCategories=op.getByRole('dialog',{name:'تصنيفات المنتجات',exact:true});
+  const productRow=productCategories.getByRole('row').filter({hasText:'منتجات بأيقونة مخصصة'});
+  await productRow.waitFor();
+  await productRow.locator('img').evaluate(img=>img.decode());
+  await op.getByRole('dialog',{name:'تصنيفات المنتجات',exact:true}).locator('.ant-modal-close').click();
   phase='Customer discovery';
   await customer.goto(origins.customer+'/');
   await customer.getByRole('button',{name:'كل التصنيفات',exact:true}).click();
+  await customer.getByRole('button',{name:'مطاعم مخصصة للمنصة',exact:true}).last().waitFor();
+  await customer.waitForFunction(d=>Array.from(document.querySelectorAll('img')).some(i=>i.src.includes(d)&&i.naturalWidth>0),icon.digest);
   await customer.getByRole('button',{name:'مطاعم مخصصة للمنصة',exact:true}).last().click();
   await customer.getByText(storeName,{exact:true}).first().waitFor();
   await customer.goto(origins.customer+'/');
@@ -113,8 +155,11 @@ async function verify(){
   await customer.goto(origins.customer+'/');
   await customer.getByText('تصنيفات المنتجات',{exact:true}).waitFor();
   await customer.getByText('تصنيف اختبار مقترح',{exact:true}).waitFor();
+  await customer.getByRole('button',{name:'منتجات بأيقونة مخصصة',exact:true}).waitFor();
+  await customer.waitForFunction(d=>Array.from(document.querySelectorAll('img')).some(i=>i.src.includes(d)&&i.naturalWidth>0),icon.digest);
   console.log('PASS Operator management and assignment, Merchant request and approval, Customer discovery');
- }catch(e){throw new Error('Platform categories browser failed during '+phase,{cause:e})}
+ }catch(e){if(op)console.error('Visible modal text:',await op.locator('.ant-modal:visible').allTextContents());
+  throw new Error('Platform categories browser failed during '+phase,{cause:e})}
  finally{await browser.close()}
 }
 verify().catch(e=>{console.error(e);process.exitCode=1});

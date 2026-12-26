@@ -1,8 +1,8 @@
 import type {ComponentProps} from 'react';
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type {DiscoveryCategoryIcon,ProductCategoryIcon} from '@bthwani/api-client';
+import type {BuiltinDiscoveryCategoryIcon,BuiltinProductCategoryIcon} from '@bthwani/api-client';
 
-export const discoveryCategoryGlyphs:Record<Exclude<DiscoveryCategoryIcon,ProductCategoryIcon>,
+export const discoveryCategoryGlyphs:Record<Exclude<BuiltinDiscoveryCategoryIcon,BuiltinProductCategoryIcon>,
  ComponentProps<typeof MaterialCommunityIcons>['name']>={
  restaurant:'silverware-fork-knife',produce:'food-apple',meat:'food-drumstick',
  pharmacy:'medical-bag',bakery:'food-croissant',perfume:'spray',clothing:'hanger',

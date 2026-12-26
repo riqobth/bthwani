@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from category_icon_concurrency import verify as verify_category_icon_concurrency
 from enterprise_service_retirement import verify as verify_enterprise_service_retirement
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
@@ -2392,10 +2393,16 @@ try:
                             "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if taxonomy.returncode: print("Central taxonomy fixture:",taxonomy.stderr[-2500:],flush=True)
         check("Platform categories enforce ownership, hierarchy, assignment and discovery",taxonomy.returncode==0)
+        with (SOURCE.parent/"tests/category_icon_library.sql").open() as fixture:
+            icons=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                          "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if icons.returncode: print("Category icon fixture:",icons.stderr[-2500:],flush=True)
+        check("Category icons enforce ownership, replay, visibility and category revisions",icons.returncode==0)
         sql("INSERT INTO identity.people(id) VALUES (92671); "
             "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('92671000-0000-4000-8000-000000000001',92671); "
             "INSERT INTO operators.operators(id,person_id,state) VALUES (92671,92671,'active')")
         discovery_operator="92671000-0000-4000-8000-000000000001"
+        verify_category_icon_concurrency(sql,cash_writer,finish,wait,sleeping,check,discovery_operator)
         discovery_payload='{"nameAr":"تصنيف تزامن الظهور","destination":"stores","icon":"meat","sortOrder":9999,"active":true}'
         discovery_id=json.loads(sql(f"SELECT merchants.manage_discovery_category('{discovery_operator}',0,gen_random_uuid(),NULL,'{discovery_payload}')"))["id"]
         discovery_order=sql("SELECT jsonb_agg(jsonb_build_object('id',id,'revision',revision::text) ORDER BY sort_order DESC,id DESC) FROM merchants.discovery_categories")

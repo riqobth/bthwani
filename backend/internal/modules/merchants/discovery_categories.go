@@ -93,7 +93,7 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 		}
 		expected = pgtype.Int8{Int64: revision, Valid: true}
 	}
-	if !ok || !n || name == "" || !httpapi.ValidTextField(name, 80) || !d || !httpapi.DiscoveryDestination(destination).Valid() || !i || !httpapi.DiscoveryCategoryIcon(icon).Valid() || !b || !pos {
+	if !ok || !n || name == "" || !httpapi.ValidTextField(name, 80) || !d || !httpapi.DiscoveryDestination(destination).Valid() || !i || !httpapi.ValidDiscoveryCategoryIcon(icon) || !b || !pos {
 		httpapi.WriteError(w, 400)
 		return
 	}

@@ -191,6 +191,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/delivery-locations/", ap)
 	mux.Handle("/delivery-arrivals/", ap)
 	mux.Handle("/content/", ap)
+	mux.Handle("/category-icons/", ap)
 	mux.Handle("/logistics/", ap)
 	mux.Handle("/mobility/", ap)
 	mux.Handle("/wallet", ap)

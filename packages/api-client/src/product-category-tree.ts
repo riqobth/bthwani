@@ -1,12 +1,18 @@
-import type {PublicProductCategory,ProductCategoryIcon} from './contracts';
+import type {PublicProductCategory,ProductCategoryIcon,BuiltinProductCategoryIcon} from './contracts';
 
-export const productCategoryIcons:readonly ProductCategoryIcon[]=[
+export const productCategoryIcons:readonly BuiltinProductCategoryIcon[]=[
  'grid','shopping-bag','shopping-cart','coffee','heart','smartphone','home','droplet',
  'book','package','briefcase','gift','truck','map','plus-circle','sun','monitor','shirt',
  'star','tool','layers','music','camera','tag',
 ];
-export function isProductCategoryIcon(value:unknown):value is ProductCategoryIcon{
+export function categoryIconDigest(value:unknown):string|null{
+ return typeof value==='string'&&value.length===70&&/^image:[0-9a-f]{64}$/.test(value)?value.slice(6):null;
+}
+export function isBuiltinProductCategoryIcon(value:unknown):value is BuiltinProductCategoryIcon{
  return typeof value==='string'&&productCategoryIcons.some(icon=>icon===value);
+}
+export function isProductCategoryIcon(value:unknown):value is ProductCategoryIcon{
+ return isBuiltinProductCategoryIcon(value)||categoryIconDigest(value)!==null;
 }
 
 type CategoryNode=Pick<PublicProductCategory,'id'|'parentId'|'sortOrder'|'nameAr'>;

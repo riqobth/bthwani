@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/category-icons"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("asset in library", () => pm.expect(pm.response.json().some(x=>x.digest===pm.variables.get("iconDigest"))).to.eql(true));
+    language: text/javascript
+order: 2005

@@ -25,3 +25,26 @@
   only the main executor. Source, contract, SQL and integration review were
   performed by the main executor. External CodeRabbit review was not authorized
   for private source.
+
+## Custom category icons
+
+- [x] Add the authorized, validated, immutable icon library and category references.
+- [x] Connect Operator upload, preview and reuse with Customer rendering.
+- [x] Verify permissions, validation, concurrency, readback and Web journeys.
+
+## Custom icon verification
+
+- PostgreSQL migration qualification passed 675 checks before the new icon
+  fixture was added to the runner. The icon SQL fixture and concurrent upload
+  checks passed separately against a fresh isolated database.
+- Go tests passed across the backend and development gateway. Client tests
+  passed 536 checks. Live and fast checks and documentation tests passed.
+- The saved Postman collection passed 11 requests and 17 assertions, including
+  unauthorized access, invalid images, replay, preview and publication.
+- The Web journey passed Operator upload, invalid-file recovery, reuse in a
+  product category, image readback, Store assignment, Merchant requests and
+  Customer rendering. Customer, Merchant and Operator Web builds and local
+  runtime checks passed. Native device acceptance was not run.
+- The main executor reviewed the source, contracts, SQL and integrated journey.
+  An independent Goldfish review and external CodeRabbit review were unavailable
+  under the session's delegation and private-source restrictions.

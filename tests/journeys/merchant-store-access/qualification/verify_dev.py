@@ -887,6 +887,10 @@ try:
    if mode=='platform-categories':
     if os.environ.get('BTHWANI_BROWSER')!='1':raise RuntimeError('platform-categories requires BTHWANI_BROWSER=1')
     stage='platform categories fixture'
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/category-icons',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'iconRequest':str(uuidlib.uuid4())},check)
     name='متجر فئات الاختبار'
     st,store=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':name},token(a[1]))
     check('category fixture Store created',st==200)

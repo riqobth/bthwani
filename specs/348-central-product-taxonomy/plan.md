@@ -26,3 +26,23 @@ and [collections](https://help.shopify.com/en/manual/products/collections) infor
 the separation of product classification and merchandising. The implementation
 uses BTHWANI contracts and design tokens. Icon sources and licenses are recorded
 in [third-party notices](../../THIRD_PARTY_NOTICES.md).
+
+The Content domain owns the immutable, rights-recorded category icon library.
+It accepts bounded PNG uploads, decodes and re-encodes them, and serves public
+images only while an active category references them. Category owners validate
+references and retain their existing revision and audit rules. Operator
+provides upload, preview and selection, and Customer renders the selected image.
+
+For icon uploads, Fleetbase Storefront at
+`1b6c0b07a850e8253ec6609632b9af8165a0c3f5` provides the preview and upload
+interaction in `addon/components/storefront/product/category-form.hbs` and
+the file-link behavior in `tests/unit/controllers/products/category-icon-upload-test.js`.
+Fleetbase Core API at `7e06d9c47c8ea7fc0a12c7858be93df46d2dcc04` exposes
+the file relation in `src/Models/Category.php` and its URL in
+`src/Http/Resources/Category.php`. Adapt the interaction while retaining
+BTHWANI's platform ownership. Shopify documents standard product categories
+and product media as separate responsibilities in its
+[taxonomy](https://help.shopify.com/en/manual/products/details/product-category)
+and [media](https://help.shopify.com/en/manual/products/product-media/add-media)
+guides. BTHWANI uses a bounded, reusable PNG library with recorded usage rights
+and active-category publication. No reference source or hosted service is imported.

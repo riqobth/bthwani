@@ -27,7 +27,7 @@ func categoryPayload(fields map[string]any) ([]byte, bool) {
 		}
 		parent = id
 	}
-	if !a || !e || !b || !l || !i || !httpapi.ProductCategoryIcon(icon).Valid() || !pos || ar == "" || !httpapi.ValidTextField(ar, 120) || !httpapi.ValidTextField(en, 120) || len(aliases) > 8 {
+	if !a || !e || !b || !l || !i || !httpapi.ValidProductCategoryIcon(icon) || !pos || ar == "" || !httpapi.ValidTextField(ar, 120) || !httpapi.ValidTextField(en, 120) || len(aliases) > 8 {
 		return nil, false
 	}
 	for _, v := range aliases {

@@ -4594,3 +4594,28 @@ test('discovery categories accept semantic icons and confirm complete ordered re
   assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('category icon library validates uploads, results and image URLs',async()=>{
+ const api=client('browser'),digest='a'.repeat(64);
+ const asset={digest,label:'أيقونة',rightsReference:'مرجع'};
+ const input={base64:'YWJj',label:asset.label,rightsReference:asset.rightsReference,rightsConfirmed:true};
+ try{
+  const calls=fixture(asset);
+  for(const body of [{...input,rightsConfirmed:false},{...input,base64:'bad'},
+   {...input,label:' '},{...input,base64:'A'.repeat(699056)}]){
+   await assert.rejects(api.uploadOperatorCategoryIcon(browser,body),rejected(400));
+  }
+  assert.equal(calls.length,0);
+  assert.deepEqual(await api.uploadOperatorCategoryIcon(browser,input),asset);
+  assert.equal(new URL(calls[0].url).pathname,'/operator/category-icons');
+  assert.equal(api.categoryIconImageUri(digest),'http://127.0.0.1:1/category-icons/'+digest+'/image');
+  assert.equal(api.operatorCategoryIconImageUri(digest),'http://127.0.0.1:1/operator/category-icons/'+digest+'/image');
+  assert.throws(()=>api.categoryIconImageUri('../bad'),rejected(400));
+  assert.throws(()=>api.categoryIconImageUri(digest+'\n'),rejected(400));
+  fixture([asset,asset]);
+  await assert.rejects(api.operatorCategoryIcons(browser),rejected(503));
+  fixture([asset]);assert.deepEqual(await api.operatorCategoryIcons(browser),[asset]);
+  fixture({...asset,rightsReference:'مرجع مختلف'});
+  await assert.rejects(api.uploadOperatorCategoryIcon(browser,input),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

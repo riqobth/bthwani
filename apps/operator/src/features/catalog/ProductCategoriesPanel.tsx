@@ -2,6 +2,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Form,Input,InputNumber,Modal,Select,Space,Switch,Table,Typography} from 'antd';
 import {ServiceError,productCategoryTree,categoryIsWithin,type ProductCategoryIcon,type Session,type ProductCategory,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
 import {categoryIconLabels,categoryIconOptions} from '../../ui/category-icons';
+import {categoryIconDigest} from '@bthwani/api-client';
+import {CategoryIconField} from '../../ui/CategoryIconField';
 import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -163,7 +165,7 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
    {error?<Alert type="warning" title={error} showIcon/>:null}
    {editor?<>
     {pending.current&&error?<Typography.Paragraph>أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.</Typography.Paragraph>:null}
-    <Form form={form} layout="vertical" disabled={uncertain}>
+    <Form name="operatorProductCategory" form={form} layout="vertical" disabled={uncertain}>
      <Form.Item name="nameAr" label="الاسم العربي" rules={[{required:true,whitespace:true,max:120}]}><Input/></Form.Item>
      <Form.Item name="nameEn" label="الاسم الإنجليزي" rules={[{max:120}]}><Input/></Form.Item>
      <Form.Item name="parentId" label="التصنيف الأعلى" getValueProps={v=>({value:v??undefined})} normalize={v=>v??null}>
@@ -172,10 +174,9 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
         .map(({category:c,path})=>({value:c.id,label:path}))}/>
      </Form.Item>
      <Form.Item name="sortOrder" label="ترتيب الظهور" rules={[{required:true,type:'number',min:0,max:10000}]}><InputNumber min={0} max={10000} precision={0}/></Form.Item>
-     <Form.Item name="icon" label="الأيقونة" rules={[{required:true}]}><Select showSearch={{optionFilterProp:'label'}} options={categoryIconOptions}
-      labelRender={({value,label})=><Space>{typeof value==='string'&&categoryIconLabels[value as ProductCategoryIcon]?
-       <CategoryIconPreview name={value as ProductCategoryIcon}/>:null}{label}</Space>}
-      optionRender={option=><Space><CategoryIconPreview name={option.value as ProductCategoryIcon}/>{option.label}</Space>}/></Form.Item>
+     <Form.Item name="icon" label="الأيقونة" rules={[{required:true}]}>
+      <CategoryIconField client={client} session={session} options={categoryIconOptions} disabled={uncertain||busy} onError={report}/>
+     </Form.Item>
      <Form.List name="aliases">{(fields,{add,remove})=><Space orientation="vertical">
       <Typography.Text>الأسماء البديلة</Typography.Text>
       {fields.map(f=><Space key={f.key}><Form.Item name={f.name} rules={[{required:true,whitespace:true,min:3,max:80}]}><Input aria-label="اسم بديل"/></Form.Item>
@@ -188,7 +189,7 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
     <Typography.Paragraph>تظهر التصنيفات النشطة للتجار والعملاء حسب ترتيبها. أوقف التصنيفات الفرعية قبل إيقاف التصنيف الأعلى.</Typography.Paragraph>
     <Table rowKey="id" loading={busy} dataSource={tree.map(r=>({...r.category,path:r.path}))} pagination={{pageSize:10}} columns={[
      {title:'التصنيف',render:(_,c)=>c.path},
-     {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon}/>{categoryIconLabels[c.icon]}</Space>},
+     {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon} imageUri={client.operatorCategoryIconImageUri}/>{categoryIconDigest(c.icon)?'أيقونة مخصصة':categoryIconLabels[c.icon as keyof typeof categoryIconLabels]}</Space>},
      {title:'الترتيب',dataIndex:'sortOrder'},
      {title:'الحالة',render:(_,c)=>c.active?'نشط':'متوقف'},
      {title:'إجراء',render:(_,c)=><Button disabled={busy} onClick={()=>edit(c)}>تعديل</Button>},
