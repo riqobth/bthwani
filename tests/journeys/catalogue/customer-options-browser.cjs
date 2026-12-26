@@ -18,6 +18,46 @@ async function run(){
   await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
   await coverage.checkpoint(page);
   await page.goto(origin+'/store/'+storeId);
+  await page.getByRole('button',{name:'البحث في المنتجات',exact:true}).waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)
+   await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-store-overview.png'});
+  let searchFail=true;
+  await page.route(url=>url.pathname===`/public/stores/${storeId}/items`&&
+   url.searchParams.get('q')==='حليب الخيارات التجريبي',async route=>{
+    if(searchFail){searchFail=false;await route.fulfill({status:503,contentType:'application/json',body:'{}'});}
+    else await route.continue();
+   });
+  const openSearch=page.getByRole('button',{name:'البحث في المنتجات',exact:true});
+  await openSearch.click();
+  const searchDialog=page.getByTestId('store-product-search');
+  const searchField=searchDialog.getByLabel('عبارة بحث منتجات المتجر',{exact:true});
+  await searchField.waitFor();
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='عبارة بحث منتجات المتجر');
+  await searchField.fill('صنف الصفحة');
+  const pageResults=searchDialog.getByRole('button',{name:/^عرض صنف الصفحة/});
+  await pageResults.first().waitFor();
+  assert.equal(await pageResults.count(),24);
+  await searchDialog.getByRole('button',{name:'عرض المزيد من النتائج',exact:true}).click();
+  assert.equal(await pageResults.count(),48);
+  await searchDialog.getByRole('button',{name:'عرض المزيد من النتائج',exact:true}).click();
+  assert.equal(await pageResults.count(),49);
+  await searchField.fill('حليب الخيارات التجريبي');
+  await searchDialog.getByText('تعذر البحث حاليًا.',{exact:true}).waitFor();
+  await searchDialog.getByRole('button',{name:'إعادة البحث',exact:true}).click();
+  await searchDialog.getByRole('button',{name:/^عرض حليب الخيارات التجريبي/}).first().waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)
+   await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-store-search.png'});
+  await searchDialog.getByRole('button',{name:/^عرض حليب الخيارات التجريبي/}).first().click();
+  const details=page.getByTestId('store-offer-details');
+  await details.getByText('الخيارات المتاحة',{exact:true}).waitFor();
+  await details.getByRole('button',{name:'العودة إلى البحث',exact:true}).click();
+  await searchField.waitFor();
+  assert.equal(await searchField.inputValue(),'حليب الخيارات التجريبي');
+  await searchDialog.getByRole('button',{name:'مسح عبارة البحث',exact:true}).click();
+  await searchDialog.getByText('اكتب اسم المنتج أو وحدته أو رقمه أو الباركود.',{exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+  await searchDialog.waitFor({state:'hidden'});
+  console.log('PASS Customer header search focus, retry, selection, clearing and keyboard dismissal');
   await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('حليب الخيارات التجريبي');
   const card=page.getByTestId('market-offer-'+anchor);
   await card.waitFor();
@@ -29,7 +69,6 @@ async function run(){
    else await route.continue();
   });
   await card.getByRole('button',{name:/^عرض خيارات /}).click();
-  const details=page.getByTestId('store-offer-details');
   await details.getByText('تعذر تحميل خيارات المنتج.',{exact:true}).waitFor();
   await details.getByRole('button',{name:'إعادة تحميل الخيارات',exact:true}).click();
   await details.getByText('الخيارات المتاحة',{exact:true}).waitFor();
@@ -57,6 +96,16 @@ async function run(){
   await siblingCard.getByLabel(/^كمية /).waitFor();
   assert.equal(await siblingCard.getByLabel(/^كمية /).inputValue(),'1');
   assert.equal(requests,2);
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS){
+   await siblingCard.scrollIntoViewIfNeeded();
+   await page.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/customer-store-products.png'});
+  }
+  await page.setViewportSize({width:1280,height:850});
+  await openSearch.click();
+  await searchField.waitFor();
+  await searchDialog.getByRole('button',{name:'إغلاق البحث',exact:true}).click();
+  await searchDialog.waitFor({state:'hidden'});
+  console.log('PASS Customer Store search opens and closes on wide screens');
   console.log('PASS Customer linked options, retry, quantity changes and cart identity');
  }finally{try{await coverage.finishAll();}finally{await browser.close();}}
 }

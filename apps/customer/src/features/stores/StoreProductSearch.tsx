@@ -1,0 +1,43 @@
+import {useState} from 'react';
+import {Pressable,ScrollView} from 'react-native';
+import {formatMoney,type Offer} from '@bthwani/api-client';
+import {Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {radii,spacing} from '@bthwani/design-tokens';
+
+type Props={query:string;rows?:Offer[];failed:boolean;onChange:(value:string)=>void;
+ onRetry:()=>void;onClose:()=>void;onSelect:(offer:Offer)=>void};
+
+export function StoreProductSearch({query,rows,failed,onChange,onRetry,onClose,onSelect}:Props){
+ const theme=useDesignTheme();
+ const [limit,setLimit]=useState(24);
+ function change(value:string){setLimit(24);onChange(value)}
+ return <>
+    <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md">
+     <SectionTitle>بحث منتجات المتجر</SectionTitle>
+     <Button compact variant="ghost" onPress={onClose}>إغلاق البحث</Button>
+    </Row>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.sm}}>
+     <Field autoFocus aria-label="عبارة بحث منتجات المتجر" value={query} onChangeText={change} maxLength={120}
+      placeholder="اسم المنتج أو الوحدة أو الرقم أو الباركود"/>
+     {query?<Button compact variant="ghost" onPress={()=>change('')}>مسح عبارة البحث</Button>:null}
+     {!query.trim()?<Body color="muted">اكتب اسم المنتج أو وحدته أو رقمه أو الباركود.</Body>:
+      failed?<Stack gap="xs"><Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
+       <Button variant="secondary" onPress={onRetry}>إعادة البحث</Button></Stack>:
+      !rows?<Body role="status" color="muted">جارٍ البحث…</Body>:
+      rows.length===0?<Body role="status" color="muted">لا توجد منتجات مطابقة للبحث.</Body>:
+      <Stack gap="xs">
+       <Body role="status" color="muted">النتائج {rows.length}</Body>
+       {rows.slice(0,limit).map(offer=><Pressable key={offer.id} accessibilityRole="button" accessibilityLabel={`عرض ${offer.title}`}
+        onPress={()=>onSelect(offer)} style={({pressed})=>({padding:spacing.md,borderWidth:1,borderColor:theme.border,
+         borderRadius:radii.medium,backgroundColor:pressed?theme.tint:theme.surface})}>
+        <Stack gap="xs"><Body emphasis="strong">{offer.title}</Body>
+         <Body color="accent">{formatMoney(offer.priceMinor,offer.currency)}</Body>
+         <Body size="caption" color="muted">{offer.unit} · المتاح {offer.stockQty}</Body>
+        </Stack>
+       </Pressable>)}
+       {rows.length>limit?<Button variant="secondary" onPress={()=>setLimit(value=>value+24)}>عرض المزيد من النتائج</Button>:null}
+      </Stack>}
+    </ScrollView>
+ </>;
+}

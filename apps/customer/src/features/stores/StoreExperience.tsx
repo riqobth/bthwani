@@ -28,6 +28,7 @@ import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from './StoreOverview';
 import {StoreProductOptions} from './StoreProductOptions';
+import {StoreProductSearch} from './StoreProductSearch';
 import {preferredHandover} from './StoreFulfillment';
 import {availableHandover} from './store-fulfillment';
 import { NextOpening } from './NextOpening';
@@ -67,6 +68,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
  const [optionsMode,setOptionsMode]=useState(false);
+ const [searchOpen,setSearchOpen]=useState(false);
+ const [fromSearch,setFromSearch]=useState(false);
  const [shared,setShared]=useState<Offer|'failed'|'missing'>();
  const needsLookup=sharedId!==undefined&&inspectedId===sharedId&&!offers.some(o=>o.id===sharedId);
  useEffect(()=>{
@@ -83,13 +86,13 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const [pageBusy,setPageBusy]=useState(false);
  const [pageFailure,setPageFailure]=useState<{kind:'next'}|{kind:'order';value:OfferOrder}|{kind:'category';id:number}|null>(null);
  useEffect(()=>{
-  if(Platform.OS!=='web'||!inspectedOffer)return;
+  if(Platform.OS!=='web'||(!inspectedOffer&&!searchOpen))return;
   const onKeyDown=(event:KeyboardEvent)=>{
-   if(event.key==='Escape'){event.preventDefault();setInspectedId(null);}
+   if(event.key==='Escape'){event.preventDefault();setSearchOpen(false);setFromSearch(false);setInspectedId(null);}
   };
   document.addEventListener('keydown',onKeyDown);
   return ()=>document.removeEventListener('keydown',onKeyDown);
- },[inspectedOffer]);
+ },[inspectedOffer,searchOpen]);
  const [appearance,setAppearance]=useState<{id:number;value:StoreAppearance}|null>();
  const [appearanceRetry,setAppearanceRetry]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: appearanceRetry explicitly retries the appearance read.
@@ -187,6 +190,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
   return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
  },[api,store.id,visibleImageIds]);
  function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0);setPageFailure(null);setCollection('all')}
+ function retrySearch(){setSearchFailed(null);setSearchResult(null);setSearchRetry(n=>n+1)}
+ function closeProductDialog(){setSearchOpen(false);setFromSearch(false);setInspectedId(null)}
  async function openCategories(){
   if(categoriesBusy)return;
   if(categoriesOpen&&!categoriesFailed){setCategoriesOpen(false);return}
@@ -233,7 +238,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
   setOrder(value);setRequestedPage(0);
  }
  return <Stack gap="lg">
-  <StoreOverview store={store} mapNavigation handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview store={store} mapNavigation onSearch={()=>setSearchOpen(true)} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri} appearance={appearance?.id===store.id?appearance.value:undefined}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {favoriteControl}{ratingControl}<StoreShare storeId={store.id}/>
@@ -322,7 +327,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     {collection!=='all'&&collectionRead.loading?<Body role="status" color="muted">جارٍ تحميل القائمة…</Body>:
      normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
-     <Button variant="secondary" onPress={()=>{setSearchFailed(null);setSearchResult(null);setSearchRetry(n=>n+1)}}>إعادة البحث</Button>
+     <Button variant="secondary" onPress={retrySearch}>إعادة البحث</Button>
     </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
@@ -332,8 +337,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
        favorite={offerFavorites.saved?.has(item.id)} favoriteBusy={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(item.id))}
        onFavorite={()=>void toggleFavorite(item.id)}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
-       onOptions={item.hasOptions?()=>{setFailedModalImage(undefined);setOptionsMode(true);setInspectedId(item.id)}:undefined}
-       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setOptionsMode(false);setInspectedId(item.id)}}/>
+       onOptions={item.hasOptions?()=>{setFromSearch(false);setFailedModalImage(undefined);setOptionsMode(true);setInspectedId(item.id)}:undefined}
+       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFromSearch(false);setFailedModalImage(undefined);setOptionsMode(false);setInspectedId(item.id)}}/>
       {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
        const line=cart[item.id];
        const existing=line?draftQuantity(line):0;
@@ -379,15 +384,21 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     </ScrollView>
    </View>
   </Modal>:null}
-  {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
-   <View accessibilityViewIsModal role="dialog" accessibilityLabel={optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
+  {searchOpen||inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={closeProductDialog}>
+   <View accessibilityViewIsModal role="dialog" accessibilityLabel={searchOpen?'بحث منتجات المتجر':optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}
     style={{flex:1,justifyContent:detailSheet?'flex-end':'center',alignItems:'center',padding:detailSheet?0:spacing.lg,backgroundColor:theme.overlay}}>
-    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInspectedId(null)}/>
-    <SafeAreaView edges={detailSheet?['bottom']:[]} testID="store-offer-details" style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
+    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeProductDialog}/>
+    <SafeAreaView edges={detailSheet?['bottom']:[]} testID={searchOpen?'store-product-search':'store-offer-details'} style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
      backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
+     {searchOpen?<StoreProductSearch query={query} rows={currentSearch?.rows} failed={failedSearch}
+      onChange={value=>{search(value);setCategoryId(null)}} onRetry={retrySearch} onClose={closeProductDialog}
+      onSelect={offer=>{setSearchOpen(false);setFromSearch(true);setFailedModalImage(undefined);setOptionsMode(!!offer.hasOptions);setInspectedId(offer.id)}}/>:inspectedOffer?<>
      <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>
       <SectionTitle>{optionsMode?'الخيارات المتاحة':'تفاصيل المنتج'}</SectionTitle>
-      <Button compact variant="ghost" onPress={()=>setInspectedId(null)}>{optionsMode?'إغلاق الخيارات':'إغلاق التفاصيل'}</Button>
+      <Row gap="xs" flexWrap="wrap">
+       {fromSearch?<Button compact variant="secondary" onPress={()=>{setInspectedId(null);setFromSearch(false);setSearchOpen(true)}}>العودة إلى البحث</Button>:null}
+       <Button compact variant="ghost" onPress={closeProductDialog}>{optionsMode?'إغلاق الخيارات':'إغلاق التفاصيل'}</Button>
+      </Row>
      </Row>
      <ScrollView contentContainerStyle={{padding:spacing.lg}}>
       <Stack gap="md">
@@ -424,6 +435,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
         selectionSheet={optionsMode} cart={cart} busy={busy} locked={locked} onChange={onChange} onReview={onReview} onRemove={onRemove}/>
       </Stack>
      </ScrollView>
+     </>:null}
     </SafeAreaView>
    </View>
   </Modal>:null}

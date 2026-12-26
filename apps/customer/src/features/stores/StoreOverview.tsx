@@ -30,8 +30,8 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;appearance?:StoreAppearance;
- media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
+export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,onSearch,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;appearance?:StoreAppearance;
+ media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;onSearch?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
@@ -55,6 +55,7 @@ export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,medi
    <Stack gap="sm">
      <StoreHeader name={store.name} subtitle={`${store.activity} · ${store.city}`}
       appearance={appearance??defaultStoreAppearance} logoUri={logo} logoAlt={media?.logo?.alt}/>
+     {onSearch?<Button compact variant="secondary" onPress={onSearch}>البحث في المنتجات</Button>:null}
      {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
      <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}/>
      <StoreMapAction store={store} preview={!mapNavigation}/>
