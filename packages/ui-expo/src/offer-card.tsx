@@ -19,40 +19,40 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
  const max=Math.min(item.stockQty,10000);
  const theme=useDesignTheme();
  const action=onOptions?<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
-  عرض الخيارات
+  {storefront?'الخيارات':'عرض الخيارات'}
  </Button>:<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`إضافة ${item.title}`}
   disabled={busy||locked||max===0||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
-  إضافة للسلة
+  {storefront?'+ إضافة':'إضافة للسلة'}
  </Button>;
- return <Stack testID={`market-offer-${item.id}`} padding={storefront?'xs':'sm'} radius="card" background="surface" borderWidth={1} borderColor="border" gap={storefront?'xs':'sm'}>
-  <Row gap="sm" alignItems="flex-start">
-   <View style={{width:'31%',minWidth:82,maxWidth:160,height:storefront?104:112,borderRadius:12,overflow:'hidden'}}>
+ return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap={storefront?'xs':'sm'}>
+  <Row gap="sm" alignItems="center">
+   <View style={{width:storefront?88:'31%',minWidth:storefront?88:82,maxWidth:storefront?88:160,height:storefront?88:112,borderRadius:14,overflow:'hidden',flexShrink:0}}>
    <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل ${item.title}`} onPress={onInspect}
     style={{flex:1,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
     {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
      onError={()=>setFailedImage(imageUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>:
-     <Feather name="package" size={28} color={theme.accent}/>}
+     <Feather name="package" size={26} color={theme.accent}/>}
    </Pressable>
    {onFavorite?<Pressable accessibilityRole="button" accessibilityState={{selected:favorite===true,disabled:favoriteBusy===true}}
     accessibilityLabel={favorite?`إزالة ${item.title} من المفضلة`:`حفظ ${item.title} في المفضلة`}
-    disabled={favoriteBusy} onPress={onFavorite} style={{position:'absolute',top:0,right:0,width:42,height:42,
-     borderBottomLeftRadius:12,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
-    <MaterialCommunityIcons name={favorite?'heart':'heart-outline'} size={23} color={favorite?theme.accent:theme.muted}/>
+    disabled={favoriteBusy} onPress={onFavorite} style={{position:'absolute',top:6,end:6,width:32,height:32,
+     borderRadius:16,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:theme.border}}>
+    <MaterialCommunityIcons name={favorite?'heart':'heart-outline'} size={18} color={favorite?theme.accent:theme.muted}/>
    </Pressable>:null}
    </View>
    <Stack flex={1} gap="xs">
-    {storefront?<Row alignItems="flex-start" gap="xs">
-     <View style={{flex:1,minWidth:0}}><Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect}>
-      <ItemTitle>{item.title}</ItemTitle>
-     </Pressable></View>
-     <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
-    </Row>:<ItemTitle>{item.title}</ItemTitle>}
+    {storefront?<Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect}>
+     <ItemTitle>{item.title}</ItemTitle>
+    </Pressable>:<ItemTitle>{item.title}</ItemTitle>}
     <Body size="caption" color="muted">{item.unit}</Body>
-    {!storefront?<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>:null}
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
      item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
-    {!line?(storefront?<View style={{alignSelf:'flex-end'}}>{action}</View>:action):null}
+    {storefront?<Row alignItems="center" justifyContent="space-between" gap="xs">
+     <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
+     {!line?action:null}
+    </Row>:<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>}
+    {!line&&!storefront?action:null}
    </Stack>
   </Row>
   {line?<View style={{width:190,maxWidth:'100%'}}>
