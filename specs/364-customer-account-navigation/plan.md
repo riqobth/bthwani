@@ -1,0 +1,22 @@
+# Plan
+
+Adapt the account directory shown in the supplied Tawseel One screenshots.
+Use BTHWANI's Arabic typography, color tokens, and existing destinations.
+Keep location selection in the existing browsing-location picker. Financial
+terms for a potential subscription remain a product decision. Any future
+prototype should use synthetic prices and an explicit renewal choice.
+
+Customer owns the account menu and the existing account, order, wallet,
+address, and support routes. Operator can preview the same menu through the
+embedded Customer app. Merchant and Captain retain their role-specific
+settings and account permissions. No shared account contract changes.
+
+Verify read-only access and navigation using the live synthetic profile.
+Run the isolated saved-address, account-security, and embedded-preview journeys.
+
+All four Web builds passed. The live synthetic Customer reached the wallet,
+addresses, and order history at a narrow viewport. Isolated saved-address,
+embedded-preview, and account-security journeys passed, including Captain
+arrival and Operator escalation, preview write isolation, and browser
+reauthentication for all four roles. TypeScript, check:live and check:fast
+passed. Native app rendering and manual screen readers were outside this run.

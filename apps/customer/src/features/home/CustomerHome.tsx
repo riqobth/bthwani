@@ -14,6 +14,7 @@ import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
+import {CustomerAccountLinks} from "../account/CustomerAccountLinks";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
 import {WalletChangePanel} from "../account/WalletChangePanel";
@@ -93,7 +94,7 @@ export default function Customer() {
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
   const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
@@ -103,6 +104,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet')?accountSection:null;
   const storeRoute=id!==undefined||shop!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
@@ -124,7 +126,7 @@ export default function Customer() {
 
 
   return (
-    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity
+    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={!accountPanel}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation}/>}
@@ -175,15 +177,20 @@ export default function Customer() {
         account!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-               <SectionTitle>حسابي</SectionTitle>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
+              {accountPanel?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>:null}
+              {!accountPanel?<CustomerAccountLinks onOpen={destination=>{
+               if(destination==='addresses'||destination==='wallet')router.push({pathname:'/',params:{account:'1',accountSection:destination}});
+               else if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
+               else router.push({pathname:'/',params:{support:'1'}});
+              }}/>:null}
+              {!accountPanel?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+               <SectionTitle>خدمات بثواني</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>وصل لي</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{shopping:'1'}})}>التسوق العالمي المساعد</Button>
               </Stack>:null}
-              {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {account==='1'?<AddressesPanel
+              {!accountPanel&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {accountPanel!=='wallet'?<AddressesPanel
                 key={reader.scope??'unlinked'}
                 client={reader.scope?reader.client:undefined}
                 session={reader.scope?reader.session:undefined}
@@ -208,7 +215,7 @@ export default function Customer() {
                   </Body>
                 </Stack>
               ) : null}
-              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+              {accountPanel!=='addresses'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
                <SectionTitle>المحفظة</SectionTitle>
                {wallet.length?wallet.map((w) => (
                 <Body key={w.accountId}>
@@ -216,8 +223,8 @@ export default function Customer() {
                 </Body>
                )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
               </Stack>:null}
-              {account==='1'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {account==='1'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {accountPanel!=='addresses'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {accountPanel!=='addresses'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
             </Stack>
           );
         })

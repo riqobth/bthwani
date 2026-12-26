@@ -16,6 +16,7 @@ import {useDesignPreview} from '@bthwani/ui-expo/theme';
 import {formatMoney,type Offer,type PublishedStore} from '@bthwani/api-client';
 import {CustomerNavigation,CustomerMobileNavigation,type CustomerPage} from '../home/CustomerNavigation';
 import {editLine,reviewCart,type Cart} from '../cart/cart';
+import {CustomerAccountLinks,type AccountDestination} from '../account/CustomerAccountLinks';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
 
 const offers:Offer[]=[
@@ -33,6 +34,7 @@ export function CustomerExperience(){
  const [state,dispatch]=useReducer(updateExperience,undefined,()=>createExperience(start));
  const preview=useDesignPreview();
  const [inspected,setInspected]=useState<Offer|null>(null);
+ const [accountPanel,setAccountPanel]=useState<AccountDestination|null>(null);
  const [location,setLocation]=useState(false);
  const [store,setStore]=useState(()=>new URLSearchParams(window.location.search).has('previewStore'));
  const [panel,setPanel]=useState<'search'|'cart'|'share'|'rating'|null>(null);
@@ -47,7 +49,7 @@ export function CustomerExperience(){
  const extra:Record<string,string>={support:'الدعم',notifications:'إشعارات الطلبات',parcels:'وصل لي',rides:'الرحلات',location:'موقع التصفح'};
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
- function navigate(next:CustomerPage){setInspected(null);setStore(false);setPanel(null);setQuery('');setCollection('all');dispatch({type:'navigate',screen:next})}
+ function navigate(next:CustomerPage){setAccountPanel(null);setInspected(null);setStore(false);setPanel(null);setQuery('');setCollection('all');dispatch({type:'navigate',screen:next})}
  function quantity(o:Offer,n:number){dispatch({type:'quantity',id:o.id,quantity:n,available:o.stockQty})}
  return <View style={{flex:1}}>
   <ScrollView contentContainerStyle={{padding:16,gap:16}}>
@@ -114,7 +116,12 @@ export function CustomerExperience(){
     {review.total!==null&&review.currency?<SectionTitle>الإجمالي {formatMoney(review.total,review.currency)}</SectionTitle>:null}
     <Button onPress={()=>{setStore(true);dispatch({type:'navigate',screen:'browse'})}}>متابعة التسوق</Button>
    </Card>:null}
-   {(page==='orders'||page==='account')?<Card><Title>{page==='orders'?'طلباتي':'حسابي'}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
+   {page==='orders'?<Card><Title>طلباتي</Title><Body color="muted">لا توجد طلبات بعد.</Body></Card>:null}
+   {page==='account'?(accountPanel?<Card gap="sm">
+    <Title>{accountPanel==='wallet'?'المحفظة':accountPanel==='addresses'?'العناوين':'الدعم'}</Title>
+    <Body color="muted">لا توجد بيانات شخصية في التجربة.</Body>
+    <Button variant="ghost" onPress={()=>setAccountPanel(null)}>العودة إلى إدارة الحساب</Button>
+   </Card>:<CustomerAccountLinks onOpen={destination=>destination==='orders'?navigate('orders'):setAccountPanel(destination)}/>):null}
   </ScrollView>
   {width<850&&!store?<CustomerMobileNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>:null}
  </View>;

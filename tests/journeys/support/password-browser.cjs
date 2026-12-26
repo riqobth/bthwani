@@ -167,7 +167,7 @@ const assert=require('node:assert/strict');
     await coverage.start(page,app,url);
     await page.goto(url+'/store/'+storeId);
     await page.getByText('متجر سريع',{exact:true}).first().waitFor();
-    await page.getByText('كل المتاجر',{exact:true}).click();
+    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
     await openSecurity();
     await passwordToggle.waitFor();
     await page.setViewportSize({width:390,height:844});await checkHeight();
