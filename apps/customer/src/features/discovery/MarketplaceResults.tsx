@@ -41,23 +41,35 @@ function StoreAvatar({name,imageUri,imageAlt}:{name:string;imageUri?:string;imag
 
 function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:number;nameAr:string;icon:DiscoveryCategoryIcon};
  onPress:()=>void;imageUri:(digest:string)=>string;tile?:boolean}){
- const t=useDesignTheme();
+ const t=useDesignTheme(),typeStyle=useDesignTypography();
  const icon=category.icon;
  const digest=categoryIconDigest(icon);
  const uri=digest?imageUri(digest):null;
  const [failedUri,setFailedUri]=useState<string|null>(null);
- return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
-  style={({pressed})=>({backgroundColor:pressed?t.tint:tile?t.control:t.surface,borderColor:tile?t.control:t.border,borderWidth:1,
-   borderRadius:14,padding:8,...(tile?{flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,justifyContent:'center' as const}:{width:88,minHeight:88,justifyContent:'center' as const}),
+ const boxSize=tile?64:58;
+ const glyph=uri&&failedUri!==uri?<Image source={{uri}} contentFit="contain" cachePolicy="none"
+   onError={()=>setFailedUri(uri)} style={{width:tile?34:28,height:tile?34:28}}/>:
+  isBuiltinProductCategoryIcon(icon)?
+   <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?28:24} color={t.accent}/>:
+  isBuiltinDiscoveryCategoryIcon(icon)&&!digest?
+   <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon as keyof typeof discoveryCategoryGlyphs]} size={tile?30:26} color={t.accent}/>:
+   <Feather name="grid" size={tile?28:24} color={t.accent}/>;
+ if(tile)return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
+  style={({pressed})=>({backgroundColor:pressed?t.tint:t.control,borderColor:t.border,borderWidth:1,
+   borderRadius:14,padding:10,flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:98,justifyContent:'center',
    alignItems:'center',gap:6})}>
-  {uri&&failedUri!==uri?<Image source={{uri}} contentFit="contain" cachePolicy="none"
-    onError={()=>setFailedUri(uri)} style={{width:tile?38:23,height:tile?38:23}}/>:
-   isBuiltinProductCategoryIcon(icon)?
-    <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?36:23} color={t.accent}/>:
-   isBuiltinDiscoveryCategoryIcon(icon)&&!digest?
-    <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon as keyof typeof discoveryCategoryGlyphs]} size={tile?36:23} color={t.accent}/>:
-    <Feather name="grid" size={tile?36:23} color={t.accent}/>}
-  <Body align="center" color={tile?'accent':undefined} emphasis={tile?'strong':undefined}>{category.nameAr}</Body>
+  {glyph}
+  <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600'}]}>{category.nameAr}</Text>
+ </Pressable>;
+ return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
+  style={{width:86,alignItems:'center',gap:6}}>
+  {({pressed})=><>
+   <View style={{width:boxSize,height:boxSize,borderRadius:16,backgroundColor:pressed?t.tint:t.surface,
+    borderColor:t.border,borderWidth:1,alignItems:'center',justifyContent:'center'}}>
+    {glyph}
+   </View>
+   <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.text,fontWeight:'600',lineHeight:16,width:'100%'}]}>{category.nameAr}</Text>
+  </>}
  </Pressable>;
 }
 
@@ -81,7 +93,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const favorites=useMarketplaceFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','),onFavoriteRefresh);
  const [favoritePrompt,setFavoritePrompt]=useState(false);
- const t=useDesignTheme();
+ const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [discoveryCategoryAttempt,setDiscoveryCategoryAttempt]=useState(0);
  const [discoveryCategoryRead,setDiscoveryCategoryRead]=useState<{api:typeof api;attempt:number;items:DiscoveryCategory[]|null}>();
  useEffect(()=>{
@@ -121,14 +133,14 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   onQuery(productSearch.term);
   setProductSearchOpen(false);
  }
- return <Stack gap="lg">
+ return <Stack gap="md">
   <Stack gap="sm">
    {productSearchOpen?<SearchField key="products" accessibilityLabel="البحث عن منتج في جميع المتاجر"
     placeholder="اسم المنتج أو الوحدة أو التصنيف" value={productSearch.term} clearLabel="مسح البحث عن المنتجات"
     onChangeText={productSearch.change}/>:<SearchField key="stores" accessibilityLabel="البحث في المتاجر"
     placeholder={width<480?'ابحث عن متجر':'اسم المتجر، رقمه، المدينة أو النشاط'} value={query}
     onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>}
-   <Row alignItems="center" gap="sm" flexWrap="wrap">
+   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
     {productSearchOpen?<Button compact variant="secondary" onPress={returnToStoreSearch}>بحث المتاجر</Button>:null}
     <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>{
      setBarcodeOpen(false);if(productSearchOpen)returnToStoreSearch();onToggleFilters();
@@ -147,14 +159,22 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      if(!barcodeOpen&&query)onQuery('');
      setBarcodeOpen(!barcodeOpen);
     }}>البحث بالباركود</Button>
-   </Row>
-   {!productSearchOpen&&!barcodeOpen?<Row alignItems="center" gap="sm" flexWrap="wrap">
-    <Button compact aria-label="كل المتاجر" selected={!favoriteOnly} variant={!favoriteOnly?'tonal':'secondary'} onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}>الكل</Button>
-    <Button compact aria-label="تصفية المتاجر المفضلة" selected={favoriteOnly} variant={favoriteOnly?'tonal':'secondary'} onPress={()=>{
-     if(!session||!scope){setFavoritePrompt(true);return}
-     setFavoritePrompt(false);onFavoriteOnly(true);
-    }}>المفضلة</Button>
-   </Row>:null}
+   </ScrollView>
+   {!productSearchOpen&&!barcodeOpen?<View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
+    <Pressable accessibilityRole="tab" accessibilityLabel="كل المتاجر" accessibilityState={{selected:!favoriteOnly}}
+     onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}
+     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:!favoriteOnly?t.accent:'transparent'}}>
+     <Text style={[typeStyle('body'),{color:!favoriteOnly?t.accent:t.muted,fontWeight:!favoriteOnly?'700':'500'}]}>الكل</Text>
+    </Pressable>
+    <Pressable accessibilityRole="tab" accessibilityLabel="تصفية المتاجر المفضلة" accessibilityState={{selected:favoriteOnly}}
+     onPress={()=>{
+      if(!session||!scope){setFavoritePrompt(true);return}
+      setFavoritePrompt(false);onFavoriteOnly(true);
+     }}
+     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:favoriteOnly?t.accent:'transparent'}}>
+     <Text style={[typeStyle('body'),{color:favoriteOnly?t.accent:t.muted,fontWeight:favoriteOnly?'700':'500'}]}>المفضلة</Text>
+    </Pressable>
+   </View>:null}
    {favoritePrompt&&!session?<Stack gap="xs">
     <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
     <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
@@ -169,10 +189,13 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    </Row>
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:2}}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:4,alignItems:'flex-start'}}>
      <Pressable accessibilityRole="button" accessibilityLabel="كل التصنيفات" onPress={()=>setCategoriesOpen(true)}
-      style={{width:88,minHeight:88,borderRadius:14,backgroundColor:t.tint,alignItems:'center',justifyContent:'center',gap:6,padding:8}}>
-      <Feather name="grid" size={24} color={t.accent}/><Body align="center" color="accent">كل التصنيفات</Body>
+      style={{width:86,alignItems:'center',gap:6}}>
+      <View style={{width:58,height:58,borderRadius:16,backgroundColor:t.tint,alignItems:'center',justifyContent:'center'}}>
+       <Feather name="grid" size={24} color={t.accent}/>
+      </View>
+      <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:16,width:'100%'}]}>كل التصنيفات</Text>
      </Pressable>
      {discoveryCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}
     </ScrollView>}

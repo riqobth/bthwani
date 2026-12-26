@@ -1,10 +1,10 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Pressable,View,useWindowDimensions} from 'react-native';
+import {Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Body,Stack} from '@bthwani/ui-expo/components';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export type CustomerPage='market'|'browse'|'favorites'|'orders'|'cart'|'account';
@@ -29,6 +29,7 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
 type Utility='notifications'|'support';
 export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,locationLabel,onOpenLocation}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void}){
  const t=useDesignTheme();
+ const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const accountLocation=page==='account'&&!!onOpenLocation;
@@ -41,27 +42,27 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
   {([['notifications','إشعارات الطلبات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
    <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} onPress={()=>utility(id)}
-    style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
-    <Feather name={icon} size={21} color={t.muted}/>
+    style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+    <Feather name={icon} size={18} color={t.text}/>
    </Pressable>)}
  </Stack>;
  const locationButton=<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
-  style={{minHeight:controlMetrics.compactHeight,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
-   borderRadius:controlMetrics.radius,backgroundColor:accountLocation?t.tint:undefined,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
-  <Feather name="map-pin" size={20} color={t.accent}/>
-  <View style={{flexShrink:1}}><Body color="accent">{accountLocation?'موقع التصفح · ':''}{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Body></View>
+  style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:150,paddingHorizontal:spacing.sm,
+   borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
+  <Feather name="map-pin" size={15} color={t.accent}/>
+  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Text>
  </Pressable>;
- if(!wide)return <Stack gap="xs"><Stack background="surface" radius="card" padding="xs" flexDirection="row" alignItems="center">
-  {!accountLocation?locationButton:null}
-  <Stack flex={1} flexDirection="row" alignItems="center" gap="xs">
-   <View style={{flex:1}}/>
+ if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
+  <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
    <BrandSignature appRole="customer" compact/>
-   <View style={{flex:1}}/>
+   {!accountLocation?locationButton:null}
   </Stack>
-  {utilities}
-  <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
-   <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
-  </Pressable>
+  <Stack flexDirection="row" alignItems="center" gap="xs">
+   {utilities}
+   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='favorites'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+    <Feather name="heart" size={18} color={page==='favorites'?t.accent:t.text}/>
+   </Pressable>
+  </Stack>
  </Stack>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
@@ -76,6 +77,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  </Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
+ const t=useDesignTheme();
  const {width}=useWindowDimensions();
- return width<850?<Stack background="surface" padding="xs"><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></Stack>:null;
+ return width<850?<View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:spacing.xs,paddingVertical:spacing.xxs}}><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></View>:null;
 }
