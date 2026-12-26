@@ -673,7 +673,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
         <SectionContent active={section==='store'}>
-         <StoreSettingsPanel client={client} session={session} store={selected} settingsSection={settingsSection}
+         <StoreSettingsPanel key={client&&session?`${client.context(session)??'unverified'}:${selected.id}`:`unavailable:${selected.id}`}
+          client={client} session={session} store={selected} settingsSection={settingsSection}
           onChangeSection={setSettingsSection} profile={profile} availability={availability} activeServiceAreas={activeServiceAreas}
           availabilityVerified={!!availability&&availabilityVerified} availabilityBlocked={!!pendingAvailability||!availabilityVerified} availabilityRecovery={<AvailabilityRecovery
            pending={pendingAvailability} verified={!!availability&&availabilityVerified} busy={busy}
