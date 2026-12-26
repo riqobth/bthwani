@@ -250,13 +250,12 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     </View>
    </Modal>
   </Stack>:null}
-  {!browseOnly&&!searching&&!filtersOpen?<Stack gap="sm">
-   <Button compact variant="ghost" expanded={productCategoriesOpen} onPress={()=>setProductCategoriesOpen(!productCategoriesOpen)}>تصفح تصنيفات المنتجات</Button>
-   {productCategoriesOpen?(categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
+  {!browseOnly&&!searching&&!filtersOpen&&productCategoriesOpen?<Stack gap="sm">
+   {categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
     <Button variant="secondary" onPress={categoryRead.retry}>إعادة تحميل تصنيفات المنتجات</Button>:
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
      {productCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openCategory(c)}/>)}
-    </ScrollView>):null}
+    </ScrollView>}
   </Stack>:null}
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<Stack gap="xs">
    <MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>
@@ -303,26 +302,25 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    <Body role="status" color="muted">{filterSummary||'التصفية الحالية'} ({stores.length})</Body>
    <Button compact variant="ghost" onPress={onClearFilters}>إلغاء التصفية</Button>
   </Row>:null}
-  <Stack gap="md">
+  <Stack gap="sm">
    <View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
-    <Pressable accessibilityRole="tab" accessibilityLabel="كل المتاجر" accessibilityState={{selected:!favoriteOnly}}
-     onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}
-     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:!favoriteOnly?t.accent:'transparent'}}>
-     <Text style={[typeStyle('body'),{color:!favoriteOnly?t.accent:t.muted,fontWeight:!favoriteOnly?'700':'500'}]}>الكل</Text>
-    </Pressable>
-    <Pressable accessibilityRole="tab" accessibilityLabel="تصفية المتاجر المفضلة" accessibilityState={{selected:favoriteOnly}}
-     onPress={()=>{
-      if(!session||!scope){setFavoritePrompt(true);return}
-      setFavoritePrompt(false);onFavoriteOnly(true);
-     }}
-     style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:favoriteOnly?t.accent:'transparent'}}>
-     <Text style={[typeStyle('body'),{color:favoriteOnly?t.accent:t.muted,fontWeight:favoriteOnly?'700':'500'}]}>المفضلة</Text>
-    </Pressable>
+    {([
+     ['all','الكل',!favoriteOnly&&order==='original',()=>{setFavoritePrompt(false);onFavoriteOnly(false);onOrder('original')}],
+     ['nearby','الأقرب',!favoriteOnly&&order==='nearby',()=>{setFavoritePrompt(false);onFavoriteOnly(false);if(!nearby)setNearbyOpen(true);else onOrder('nearby')}],
+     ['recent','الجديدة',!favoriteOnly&&order==='recent',()=>{setFavoritePrompt(false);onFavoriteOnly(false);onOrder('recent')}],
+     ['favorites','المفضلة',favoriteOnly,()=>{if(!session||!scope){setFavoritePrompt(true);return}setFavoritePrompt(false);onFavoriteOnly(true)}],
+    ] as const).filter(([id])=>id!=='recent'||publicationOrderAvailable||order==='recent').map(([id,label,selected,action])=>(
+     <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected}}
+      onPress={action}
+      style={{flex:1,alignItems:'center',paddingVertical:10,borderBottomWidth:2,borderBottomColor:selected?t.accent:'transparent'}}>
+      <Text style={[typeStyle('body'),{color:selected?t.accent:t.muted,fontWeight:selected?'700':'500'}]}>{label}</Text>
+     </Pressable>
+    ))}
    </View>
-   <Row alignItems="center" gap="sm">
+   {browseOnly||searching||hasFilters?<Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
-   </Row>
+   </Row>:null}
    {favoriteUnavailable?favoriteStatus==='error'?<Row gap="sm" alignItems="center" flexWrap="wrap">
     <Body role="alert" color="warning">تعذر تحميل المتاجر المفضلة.</Body>
     <Button compact variant="secondary" onPress={onFavoriteRefresh}>إعادة تحميل قائمة المفضلة</Button>
