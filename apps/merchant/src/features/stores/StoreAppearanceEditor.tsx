@@ -9,6 +9,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [preview,setPreview]=useState(false);
  const [published,setPublished]=useState<StoreAppearance>();
  const [data,setData]=useState<StoreAppearanceState>();
+ const [loadState,setLoadState]=useState<'loading'|'ready'|'error'>('loading');
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
  const [reorderMessage,setReorderMessage]=useState('');
@@ -17,9 +18,9 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  const [refresh,setRefresh]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly retries the appearance read.
  useEffect(()=>{
-  let live=true;setData(undefined);setMessage('');
+  let live=true;setData(undefined);setLoadState('loading');setMessage('');
   void client.publicStoreAppearance(id).then(v=>{if(live)setPublished(v)},()=>{if(live)setPublished(undefined)});
-  void client.storeAppearance(session,id).then(v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},()=>{if(live)setMessage('تعذر تحميل المظهر.')});
+  void client.storeAppearance(session,id).then(v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false);setLoadState('ready')}},()=>{if(live){setLoadState('error');setMessage('تعذر تحميل المظهر.')}});
   return ()=>{live=false};
  },[client,session,id,refresh]);
  async function change(command:'save'|'submit'){
@@ -39,7 +40,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   </Row>
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
-  {!data?<Body color="muted">جارٍ تحميل المظهر أو تعذر تحميله.</Body>:<>
+  {!data?<Body role={loadState==='error'?'alert':'status'} color={loadState==='error'?'warning':'muted'}>{loadState==='error'?'تعذر تحميل إعدادات المظهر. أعد المحاولة.':'جارٍ تحميل المظهر…'}</Body>:<>
    {data.state==='published'&&data.publishedRevision===null?<Banner tone="info">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Banner>:null}
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
     variant={draft.template===template?'tonal':'secondary'} disabled={busy||needsReload} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
