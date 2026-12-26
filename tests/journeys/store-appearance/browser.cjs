@@ -236,9 +236,13 @@ async function run(){
    assert.equal((await request(customer,origins.customer,'GET',publicPath)).accent,'#176344');
    assert.notEqual(first.publishedRevision,initial.publishedRevision);
    const second=await publishColor('#633817');
-   const restored=await request(o,origins.operator,'POST',defaultsPath,{
-    revision:second.revision,command:'restore',restoreRevision:first.publishedRevision
-   });
+   await editor.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+   await editor.getByRole('combobox',{name:'الإصدار العام السابق'}).click();
+   await o.getByText('إصدار '+first.publishedRevision,{exact:true}).click();
+   await editor.getByRole('button',{name:'استرجاع الإصدار',exact:true}).click();
+   await o.getByRole('button',{name:'تأكيد الاسترجاع',exact:true}).click();
+   await editor.getByText('اُستعيد المظهر العام.',{exact:true}).waitFor();
+   const restored=await request(o,origins.operator,'GET',defaultsPath);
    assert.notEqual(restored.publishedRevision,second.publishedRevision);
    assert.deepEqual(restored.published,first.published);
    assert.deepEqual(await request(customer,origins.customer,'GET',publicPath),first.published);
