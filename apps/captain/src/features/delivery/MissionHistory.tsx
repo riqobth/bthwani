@@ -38,8 +38,7 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
     title="لا توجد مهام مكتملة في هذه الصفحة."
     description="ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب."/>:null}
   {page?.items.length?<Stack gap="xs">
-   <SearchField label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric"/>
-   {query?<Button compact variant="ghost" disabled={loading} onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
+   <SearchField label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric" clearLabel="مسح بحث المهام"/>
    {query&&!visible.length?<Body role="status">لا توجد مهام مطابقة في هذه الصفحة.</Body>:null}
   </Stack>:null}
   {visible.map(item=><Card key={item.orderId} padding="lg" gap="xs">

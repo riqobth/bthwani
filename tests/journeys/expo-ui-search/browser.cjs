@@ -9,8 +9,8 @@ async function run(){
  for(const origin of origins)assert.match(origin,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
  try{
-  for(const width of [430,1200])for(const [index,role] of ['customer','merchant','captain'].entries()){
-   const page=await browser.newPage({viewport:{width,height:850}});
+  for(const width of [320,430,1200])for(const [index,role] of ['customer','merchant','captain'].entries()){
+   const page=await browser.newPage({viewport:{width,height:850},colorScheme:width===320?'dark':'light'});
    let signedIn=false;
    try{
     await page.route('**/*',async route=>{
@@ -32,7 +32,7 @@ async function run(){
      if(path==='/public/service-areas')return json([]);
      return route.continue();
     });
-    await page.goto(origins[index]+(role==='customer'?'/?browse=1':role==='captain'?'/?page=history':'/'));
+    await page.goto(origins[index]+(role==='captain'?'/?page=history':'/'));
     if(role!=='customer'){
      await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('fixture@example.test');
      await page.getByLabel('كلمة المرور',{exact:true}).fill('fixture-password');
@@ -45,6 +45,11 @@ async function run(){
     const label={customer:'البحث في المتاجر',merchant:'البحث في المتاجر المصرح بها',captain:'البحث برقم الطلب أو المتجر في هذه الصفحة'}[role];
     const search=page.getByLabel(label,{exact:true});
     await search.waitFor({timeout:45000});
+    if(role==='customer'){
+     const hero=page.getByText('اكتشف متاجرك القريبة',{exact:true});
+     await hero.waitFor();
+     assert.ok((await search.boundingBox()).y<(await hero.boundingBox()).y,'Search must precede the hero');
+    }
     await search.focus();
     await search.fill(role==='captain'?'١٢':'اختبار');
     assert.equal(await search.inputValue(),role==='captain'?'١٢':'اختبار');
@@ -55,11 +60,14 @@ async function run(){
      assert.equal(await search.inputValue(),'');
      await page.getByText('طلب رقم 11 · متجر رقم 2',{exact:true}).waitFor();
     }else if(role==='customer'){
+     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor({state:'detached'});
      await page.getByTestId('market-store-1').waitFor();
      await search.fill('اختبار');
      await page.getByTestId('market-store-1').waitFor();
      await page.getByTestId('market-store-2').waitFor({state:'detached'});
-     await search.fill('');
+     await page.getByRole('button',{name:'مسح البحث',exact:true}).click();
+     assert.equal(await search.inputValue(),'');
+     await page.getByText('اكتشف متاجرك القريبة',{exact:true}).waitFor();
      await page.getByTestId('market-store-2').waitFor();
     }else{
      await page.getByRole('button',{name:'متجر الاختبار',exact:true}).waitFor();
@@ -68,6 +76,11 @@ async function run(){
      assert.equal(await search.inputValue(),'');
      await page.getByRole('button',{name:'متجر آخر',exact:true}).waitFor();
     }
+    await search.fill('99999');
+    const clear=page.getByRole('button',{name:role==='captain'?'مسح بحث المهام':'مسح البحث',exact:true});
+    await clear.focus();await clear.press('Enter');
+    assert.equal(await search.inputValue(),'');
+    assert.equal(await search.evaluate(el=>document.activeElement===el),true,'Clearing must return focus to search');
     if(process.env.BTHWANI_EXPO_UI_SCREENSHOTS)await search.screenshot({path:`${process.env.BTHWANI_EXPO_UI_SCREENSHOTS}/${role}-${width}.png`});
     console.log(`PASS ${role} search at ${width}px`);
    }finally{await page.close()}

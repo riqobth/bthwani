@@ -195,6 +195,7 @@ async function verify(){
    }
    return route.fulfill({json:barcodeRows});
   });
+  await button(c,'البحث بالباركود').click();
   await c.getByLabel('باركود المنتج',{exact:true}).fill('00000000000017');
   await button(c,'البحث عن عروض الباركود').click();
   await button(c,'عروض القياس التالية').click();

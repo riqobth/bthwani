@@ -34,7 +34,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
  return <Stack gap="sm" padding="md" radius="card" background="surface">
   <ItemTitle>البحث بالباركود في السوق</ItemTitle>
   <Body color="muted">قارن عروض الباركود نفسه في المتاجر المشاركة. راجع وحدة البيع والتوصيل قبل الشراء.</Body>
-  <Field aria-label="باركود المنتج" value={raw} keyboardType="numeric" onChangeText={value=>{
+  <Field autoFocus aria-label="باركود المنتج" value={raw} keyboardType="numeric" onChangeText={value=>{
    setRaw(value.slice(0,20));setSearch(undefined);setResult(null);setFailed(null);setCurrency(null);setBudget('');
   }} placeholder="أدخل باركود المنتج"/>
   {raw&&!code?<Body color="warning">تحقق من أرقام الباركود ورقم التحقق.</Body>:null}

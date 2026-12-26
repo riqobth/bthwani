@@ -7,7 +7,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
@@ -58,44 +58,30 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  };
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
+ const availability=<AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>;
  return <Stack gap="lg">
-  <Row gap="md" flexWrap="wrap">
-   <MetricTile label="المهام الجارية" value={active.length} tone={active.length>0?'accent':'neutral'}/>
-   <MetricTile label="العروض المتاحة" value={offers.length} tone={offers.length>0?'warning':'neutral'}/>
-   <MetricTile label="الوقت المتبقي" value={minutes>0?`${minutes} د`:'متوقف'} tone={minutes>0?'success':'neutral'}/>
-  </Row>
-  <AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>
-  <MaintenanceDueNotice client={client} session={session} onOpen={onReminder}/>
-  <Stack flexDirection={wide?'row':'column'} gap="lg">
-   <Stack flex={1} gap="md">
+  {!active.length&&!offers.length?availability:null}
+  {!active.length&&!offers.length?<Card gap="sm">
+   <SectionTitle>المهمة الحالية</SectionTitle>
+   <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد مهام أو عروض الآن"
+    description={minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>
+  </Card>:null}
+  {active.length||offers.length?<Stack flexDirection={wide?'row':'column'} gap="lg">
+   {active.length?<Stack flex={wide?1:undefined} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
-    {active.length?active.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
-     <Card padding="xl" gap="sm">
-      <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
-       <Feather name="navigation" size={26} color={theme.accent}/>
-       <Body color="accent" emphasis="strong">مسار المهمة</Body>
-      </Stack>
-      <Body emphasis="strong">لا توجد مهمة جارية</Body>
-      <Body color="muted">ستظهر تفاصيل الاستلام والتسليم هنا بعد قبول مهمة.</Body>
-      <Stack gap="md" padding="md">
-       {([['shopping-bag','استلام الطلب من المتجر'],['map-pin','التوجه إلى العميل'],['check-circle','تأكيد التسليم']] as const).map(([icon,label])=>
-        <Stack key={icon} flexDirection="row" alignItems="center" gap="md">
-         <Feather name={icon} size={22} color={theme.accent}/><Body color="muted">{label}</Body>
-        </Stack>)}
-      </Stack>
-     </Card>}
-   </Stack>
-   <View style={{flex:wide?0.7:undefined,minWidth:0}}>
+    {active.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>)}
+   </Stack>:null}
+   {offers.length?<View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
-     {offers.length?offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={sendWithVehicle} busy={busy} session={session}
-      claimBlocked={active.length>0} vehicleBlocked={!selectionReady(selection)} staleVehicle={selection.status==='ready'&&!matchesOffer(selection,task)}/>):
-      <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
-       description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
+     <VehicleConfirmation selection={selection} refresh={refresh}/>
+     {offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={sendWithVehicle} busy={busy} session={session}
+      claimBlocked={active.length>0} vehicleBlocked={!selectionReady(selection)} staleVehicle={selection.status==='ready'&&!matchesOffer(selection,task)}/>)}
     </Stack>
-   </View>
-  </Stack>
+   </View>:null}
+  </Stack>:null}
+  {active.length||offers.length?availability:null}
+  <MaintenanceDueNotice client={client} session={session} onOpen={onReminder}/>
  </Stack>;
 }
 export default function Captain(){

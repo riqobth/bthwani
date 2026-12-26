@@ -706,8 +706,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
        </>:<>
       <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
-       onQueryChange={value=>{setQuery(value);clearSelection()}}
-       onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
+       onQueryChange={value=>{setQuery(value);clearSelection()}} onSelect={detail}/>
       {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm" maxWidth={wide?480:undefined}>
        <SectionTitle>متجر جديد</SectionTitle>
        <Field aria-label="اسم المتجر الجديد" value={pending?.name??draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&canCreate&&(pending||draftName.trim()))void createDraft()}}/>

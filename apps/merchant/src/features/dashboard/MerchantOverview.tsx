@@ -1,12 +1,13 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
+import {Pressable} from 'react-native';
+import {controlMetrics} from '@bthwani/design-tokens';
 import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
-import {Badge,Banner,Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
-import {MerchantOverviewIntro} from './MerchantOverviewIntro';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
 import {stockReviewCounts,type StockReviewFilter} from '../catalog/catalog-list';
 import type {StoreSettingsSection} from './StoreSettingsNavigation';
@@ -55,7 +56,6 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
  const profile=currentIntake?.profile??null;
  const availability=currentIntake?.availability??null;
  const intake=storeIntakeStatus(profile,availability);
- const bakery=/مخبز|مخابز|أفران|فرن/.test(profile?.activity??'');
  const rows=Array.isArray(orders)?orders:[];
  const pendingCount=summary?.pending??0;
  const activeCount=summary?summary.accepted+summary.ready:0;
@@ -87,11 +87,43 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
   void onSettings(section).then(opened=>{if(!opened){setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}});
  }
  return <Stack gap="lg">
-  <MerchantOverviewIntro wide={wide} bakery={bakery}/>
+  <Stack testID="merchant-current-orders" background="brand" radius="panel" padding="xl" gap="md">
+   <Row alignItems="center" gap="md">
+    <Stack flex={1} gap="xs">
+     <Body size="caption" color="onBrandMuted">مساحة المتجر</Body>
+     <Title color="onBrand">الطلبات الحالية</Title>
+    </Stack>
+    <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
+     onPress={onRefreshSummary} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.minWidth,alignItems:'center',justifyContent:'center'}}>
+     <Feather name="refresh-cw" size={22} color={t.onBrandMuted}/>
+    </Pressable>
+   </Row>
+   {summary?<Row gap="sm">
+    <Stack flex={1} background="brandActive" radius="medium" padding="md" gap="xs">
+     <Title color="onBrand" align="center">{pendingCount}</Title><Body color="onBrandMuted" align="center">بانتظار القبول</Body>
+    </Stack>
+    <Stack flex={1} background="brandActive" radius="medium" padding="md" gap="xs">
+     <Title color="onBrand" align="center">{activeCount}</Title><Body color="onBrandMuted" align="center">قيد التجهيز والتسليم</Body>
+    </Stack>
+   </Row>:<Body role="status" color="onBrandMuted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+   {summary?<Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} gap="sm">
+    {pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
+     activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
+     <Button disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>}
+    {pendingCount>0&&activeCount>0?<Button disabled={busy} onPress={onActiveOrders}>عرض الطلبات الجارية</Button>:null}
+    <Body size="caption" color="onBrandMuted">آخر قراءة · {formatDate(summary.asOf)}</Body>
+   </Stack>:summary===null?<Stack alignItems={wide?'flex-start':'stretch'}>
+    <Button disabled={busy} onPress={onRefreshSummary}>إعادة قراءة الطلبات</Button>
+   </Stack>:null}
+  </Stack>
   <Card testID="merchant-intake-status" padding="lg" gap="md">
-   <Row alignItems="center" gap="sm" flexWrap="wrap">
+   <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>
-    <Button compact variant="ghost" disabled={busy||currentIntake===undefined} onPress={()=>{setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}}>تحديث حالة الاستقبال</Button>
+    <Pressable accessibilityRole="button" accessibilityLabel="تحديث حالة الاستقبال" disabled={busy||currentIntake===undefined}
+     onPress={()=>{setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}}
+     style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.minWidth,alignItems:'center',justifyContent:'center'}}>
+     <Feather name="refresh-cw" size={20} color={t.accent}/>
+    </Pressable>
    </Row>
    {currentIntake===undefined?<Body role="status" color="muted">جارٍ قراءة إعدادات الاستقبال…</Body>:
     intake===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:
@@ -107,22 +139,6 @@ export function MerchantOverview({wide,orders,summary,onRefreshSummary,busy,onOr
     <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
    </Stack>:null}
    <Body size="caption" color="muted">{currentIntake?`وقت استلام قراءة الإعدادات · ${formatDate(currentIntake.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
-  </Card>
-  <Card testID="merchant-current-orders" padding="lg" gap="md">
-   <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <Stack flex={1}><SectionTitle>الطلبات الحالية</SectionTitle></Stack>
-    <Button compact variant="ghost" disabled={busy} onPress={onRefreshSummary}>تحديث أعداد الطلبات</Button>
-   </Row>
-   {summary?<><Row gap="md" flexWrap="wrap">
-    <MetricTile label="بانتظار القبول" value={pendingCount} tone={pendingCount>0?'warning':'neutral'}/>
-    <MetricTile label="قيد التجهيز والتسليم" value={activeCount} tone={activeCount>0?'accent':'neutral'}/>
-   </Row>
-   <Body size="caption" color="muted">جميع طلبات المتجر الحالية · {formatDate(summary.asOf)}</Body>
-   <Row gap="sm" flexWrap="wrap">
-    {pendingCount>0?<Button variant="secondary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:null}
-    <Button variant="secondary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>
-   </Row></>:
-    <Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
   </Card>
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">

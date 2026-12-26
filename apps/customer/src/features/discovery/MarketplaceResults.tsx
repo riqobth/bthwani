@@ -5,12 +5,13 @@ import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useEffect,useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
-import {Badge,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {elevation} from '@bthwani/design-tokens';
+import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {elevation,radii,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Image,Platform,Pressable,View,useWindowDimensions} from 'react-native';
+import {Platform,Pressable,View,useWindowDimensions} from 'react-native';
+import {Image} from 'expo-image';
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 
@@ -44,7 +45,7 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
   onPress={onPress} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
   style={{backgroundColor:selected?t.tint:t.surface,borderColor:focused?t.focus:selected?t.accent:t.border,borderWidth:1,
    borderRadius:14,padding:12,minWidth:88,alignItems:'center',gap:6}}>
-  {categoryImage(category)?<Image source={categoryImage(category)} resizeMode="cover"
+  {categoryImage(category)?<Image source={categoryImage(category)} contentFit="cover"
    accessibilityLabel="صورة توضيحية للقسم" style={{width:56,height:38,borderRadius:8}}/>:
    <Feather name={activityIcon(category)} size={23} color={t.accent}/>}
   <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
@@ -59,6 +60,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const [order,setOrder]=useState<StoreOrder>('original');
+ const [barcodeOpen,setBarcodeOpen]=useState(false);
  const scope=JSON.stringify([query,filters,order]);
  const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
  useEffect(()=>setSelection({scope,page:0}),[scope]);
@@ -70,43 +72,51 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  const selectedArea=serviceAreas.find(a=>a.serviceAreaId===filters.serviceAreaId);
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?'منطقة الخدمة المختارة غير ظاهرة حاليًا':'';
  const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,filters.activity].filter(Boolean).join(' · ');
+ const searching=query.trim().length>0;
  return <Stack gap="lg">
-  {!browseOnly?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
-  {!browseOnly?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
-  {!browseOnly&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
-  {!browseOnly?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
-  {!browseOnly?<Stack gap="sm" testID="customer-services-hub">
+  <Stack gap="sm">
+   <SearchField accessibilityLabel="البحث في المتاجر" placeholder={width<480?'ابحث عن متجر':'اسم المتجر، رقمه، المدينة أو النشاط'} value={query}
+    onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>
+   <Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>{setBarcodeOpen(false);onToggleFilters()}}>تصفية</Button>
+    <Button compact variant={barcodeOpen?'tonal':'secondary'} expanded={barcodeOpen} onPress={()=>{
+     if(filtersOpen)onToggleFilters();
+     if(!barcodeOpen&&query)onQuery('');
+     setBarcodeOpen(!barcodeOpen);
+    }}>البحث بالباركود</Button>
+   </Row>
+  </Stack>
+  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<DiscoveryHero onBrowse={()=>router.replace({pathname:'/',params:{browse:'1'}})}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen&&banners.length>0?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
+  {!browseOnly&&!searching&&!barcodeOpen&&!filtersOpen?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
-   <View style={{flexDirection:wide?'row':'column',gap:12}}>
+   <View style={{flexDirection:'row',gap:spacing.sm}}>
     {([
      ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
      ['parcels','package','توصيل الطرود','أرسل طردًا من نقطة إلى نقطة',{parcels:'1'}],
      ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
     ] as const).map(([key,icon,label,desc,params])=>
-     <Card key={key} flex={wide?1:undefined} padding="md" gap="sm">
-      <Pressable accessibilityRole="button" accessibilityLabel={label}
+      <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
        onPress={()=>router.replace({pathname:'/',params})}
-       style={{flexDirection:'row',alignItems:'center',gap:12}}>
+       style={({pressed})=>({flex:1,minWidth:0,alignItems:wide?'flex-start':'center',gap:spacing.sm,
+        padding:wide?spacing.lg:spacing.sm,borderRadius:radii.card,borderWidth:1,borderColor:t.border,
+        backgroundColor:pressed?t.tint:t.surface,...elevation.card})}>
        <Stack background="tint" radius="medium" padding="sm" alignItems="center" justifyContent="center">
         <Feather name={icon} size={22} color={t.accent}/>
        </Stack>
-       <Stack flex={1} gap="xxs">
-        <ItemTitle>{label}</ItemTitle>
-        <Body size="caption" color="muted">{desc}</Body>
+       <Stack gap="xxs">
+        {wide?<ItemTitle>{label}</ItemTitle>:<Body size="caption" emphasis="strong" align="center">{label}</Body>}
+        {wide?<Body size="caption" color="muted">{desc}</Body>:null}
        </Stack>
-       <Feather name="chevron-left" size={18} color={t.muted}/>
       </Pressable>
-     </Card>)}
+     )}
    </View>
   </Stack>:null}
-  <Stack gap="sm">
-   <Row alignItems="center" gap="sm">
-    <View style={{flex:1}}><SearchField accessibilityLabel="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
-    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={onToggleFilters}>تصفية</Button>
-   </Row>
-  </Stack>
-  <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>
-  {!browseOnly&&categories.length>0?<Stack gap="sm">
+  {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
+  {!barcodeOpen?<>
+  {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">
    <SectionTitle>الأقسام</SectionTitle>
    <Row gap="sm" flexWrap="wrap">
     {['',...categories].map(category=>{
@@ -156,14 +166,14 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
       onPress={()=>setOrder(value)}>{label}</Button>)}
    </Row>:null}
    {!stores.length?<EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
-    title="لا توجد متاجر مطابقة." action={query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:undefined}/>:null}
+    title="لا توجد متاجر مطابقة."/>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;
      return <View key={store.id} testID={`market-store-${store.id}`}
       style={{width:wide?'24%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,gap:8,...elevation.card}}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
-      {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} resizeMode="cover"
+      {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} contentFit="cover"
        accessibilityLabel={`صورة توضيحية لنشاط ${store.activity}`}
        style={{width:wide?'100%':110,height:wide?110:86,borderRadius:10}}/>:
        <View style={{backgroundColor:t.tint,padding:12,alignSelf:'flex-start',borderRadius:12}}>
@@ -196,5 +206,6 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
     <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>changePage(result.page+1)}>الصفحة التالية للمتاجر</Button>
    </Row>:null}
   </Stack>
+  </>:null}
  </Stack>;
 }
