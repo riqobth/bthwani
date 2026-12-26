@@ -83,6 +83,10 @@ their owners before adding dependent behavior, remove superseded paths after
 verification, and apply the [development data policy](#development-and-test-data)
 to authorized resets. Record material findings and remaining acceptance in the
 owning issue. Closing requires evidence for the affected integrated behavior.
+Use the [work issue template](../.github/ISSUE_TEMPLATE/work.md) for new issues.
+When starting an existing issue, add the structural review checklist if absent.
+Record evidence and reasons for non-applicable items in the issue. The template
+links to this policy and does not establish acceptance by itself.
 
 Issue updates are mandatory during material work. At the start, identify the owning issue and confirm its scope and current state. Update its status when work actually starts if the existing workflow supports it. Record each coherent material outcome, newly discovered blocker or scope change, and the current state before switching to an independent task or ending the session. At a related local commit, check whether the issue already reflects the outcome and record it if needed. One concise comment may cover related changes. Routine edits and repeated unchanged test runs do not require comments. Updates do not require a push or PR.
 
