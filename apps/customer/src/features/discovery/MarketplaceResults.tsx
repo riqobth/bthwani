@@ -24,6 +24,17 @@ import {serviceCities} from '../home/browsing-location';
 import {NearbyLocationPicker} from './NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from './nearby-stores';
 
+function StoreLogoBadge({uri,alt}:{uri:string;alt:string}){
+ const t=useDesignTheme();
+ const [failed,setFailed]=useState<string>();
+ if(failed===uri)return null;
+ return <View style={{position:'absolute',bottom:-4,start:-4,width:34,height:34,borderRadius:17,
+  borderWidth:2,borderColor:t.surface,overflow:'hidden',backgroundColor:t.surface}}>
+  <Image source={{uri}} accessibilityLabel={alt} onError={()=>setFailed(uri)}
+   contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>
+ </View>;
+}
+
 function StoreAvatar({name,imageUri,imageAlt,size=88}:{name:string;imageUri?:string;imageAlt?:string;size?:number}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [failed,setFailed]=useState<string>();
@@ -373,11 +384,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
         style={{flex:1,flexDirection:'row',alignItems:'center',gap:10,minWidth:0}}>
         <View style={{width:88,height:88,position:'relative',flexShrink:0}}>
          <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={88}/>
-         {cover&&logo?<View style={{position:'absolute',bottom:-4,start:-4,width:34,height:34,borderRadius:17,
-          borderWidth:2,borderColor:t.surface,overflow:'hidden',backgroundColor:t.surface}}>
-          <Image source={{uri:api.storeMediaImageUri(store.id,'logo',logo.digest)}} accessibilityLabel={logo.alt||store.name}
-           contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>
-         </View>:null}
+         {cover&&logo?<StoreLogoBadge uri={api.storeMediaImageUri(store.id,'logo',logo.digest)} alt={logo.alt||store.name}/>:null}
          {(store.rating&&store.rating.count>0)||distanceText?<View style={{position:'absolute',bottom:4,end:4,flexDirection:'row',
           alignItems:'center',gap:4,backgroundColor:t.overlay,borderRadius:8,paddingHorizontal:6,paddingVertical:2}}>
           {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'700'}]}>{`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}</Text>:null}
