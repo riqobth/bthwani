@@ -2,7 +2,7 @@
 
 - [x] Record owner decisions (per-city hours, per-store enforcement policy).
 - [x] Add `backend/database/migrations/00331_city_platform_hours.sql`.
-- [x] Update `infra/dev/migrations.sha256` (PostgreSQL up/down verification pending live DB).
+- [x] Update `infra/dev/migrations.sha256` and verify migration up/down + 8/8 `city_platform_open` boundary & overnight tests on live PostgreSQL (`stores`).
 - [ ] Wire sqlc queries, OpenAPI contract, generated api-client, and Go handlers.
 - [ ] Enforce `outside_platform_hours_policy` at checkout/order creation for delivery vs pickup.
 - [ ] Add Operator city-hours editor (`ServiceAreaPanel.tsx`).
