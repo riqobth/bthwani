@@ -28,9 +28,9 @@ const intakeLinks:Record<Exclude<IntakeAction,'review'>,string>={
 };
 type IntakeRead<T>={client:ReturnType<typeof productClient>;session:Session;storeId:number;revision:number;value:T|null;receivedAt?:string};
 
-export function MerchantOverview({wide,orders,summary,attentionRevision,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
+export function MerchantOverview({wide,orders,summary,attentionRevision,onRefreshSummary,busy,onOrders,onActiveOrders,onPendingOrders,onPastOrders,onOrder,client,session,storeId,onSettings,onOpenCatalog,onCatalogDenied}:{
  wide:boolean;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;
- summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;
+ summary:Awaited<ReturnType<ReturnType<typeof productClient>['storeOrderSummary']>>|null|undefined;onRefreshSummary:()=>void;onActiveOrders:()=>void;onPendingOrders:()=>void;onPastOrders:()=>void;
  attentionRevision:number;
  client:ReturnType<typeof productClient>;session:Session;storeId:number;
  onSettings:(section:StoreSettingsSection)=>Promise<boolean>;onOpenCatalog:(id:number|StockReviewFilter|null)=>Promise<boolean>;onCatalogDenied:()=>void;
@@ -151,7 +151,8 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    </Stack>:null}
    <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>
-  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
+  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
+   onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:

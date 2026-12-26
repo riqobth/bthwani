@@ -666,7 +666,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           return false;
          }}
          busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
-         onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}} onOrder={id=>{
+         onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}}
+         onPastOrders={()=>{setSection('orders');void refreshOrders('past',[],false,null)}} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
         <SectionContent active={section==='store'}>

@@ -11,3 +11,7 @@ Definitions are explicit and reproducible:
 An active Store owner with a non-revoked Store grant has the same read access as Store order reads. Delegated staff capabilities remain separately scoped. Missing or invalid periods are rejected. These figures are not settlement, payout, revenue recognition or conversion metrics.
 
 The open Merchant overview rechecks performance every 30 seconds after a read completes. A failed refresh clears the prior figures. Backgrounding clears the snapshot and foregrounding reauthorizes it. An obsolete response cannot replace a newer period or Store.
+
+The status section opens the existing authorized order board for pending,
+active, past or all orders. These lists include all dates, as indicated in the
+overview. The status counts remain restricted to the selected period.

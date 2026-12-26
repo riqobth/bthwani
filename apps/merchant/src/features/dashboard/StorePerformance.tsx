@@ -12,7 +12,7 @@ const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'}
 
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:StoreStockPriorities|null;receivedAt?:string};
 
-export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number|'low'|'empty'|null)=>void;busy:boolean}){
+export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrders,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number|'low'|'empty'|null)=>void;onOpenOrders:(filter:'all'|'active'|'pending'|'past')=>void;busy:boolean}){
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -115,6 +115,13 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
         </Stack>)}
       </Stack>)}
      <Body size="caption" color="muted">التصنيف حسب الحالة الحالية للطلبات المنشأة خلال الفترة.</Body>
+     <Body size="caption" color="muted">تفتح قوائم الطلبات لجميع التواريخ.</Body>
+     <Row gap="xs" flexWrap="wrap">
+      {data.counts.pending>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('pending')}>طلبات بانتظار القبول</Button>:null}
+      {data.counts.accepted+data.counts.ready>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('active')}>طلبات قيد التنفيذ</Button>:null}
+      {data.counts.completed+data.counts.cancelled+data.counts.rejected>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('past')}>طلبات المتجر السابقة</Button>:null}
+      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenOrders('all')}>كل طلبات المتجر</Button>
+     </Row>
     </Stack>
     <Stack gap="sm">
      <SectionTitle>قيمة الطلبات المكتملة</SectionTitle>
