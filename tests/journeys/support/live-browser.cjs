@@ -36,11 +36,19 @@ const order=fixture?orders.items.find(item=>item.id===fixture[3]):orders.items[0
 assert.ok(order,'Expected synthetic order for the signed-in Customer');
 await coverage.checkpoint(buyer);await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
+await buyer.getByText('حالة دعم للطلب '+order.id,{exact:true}).waitFor();
+await buyer.getByText('متجر رقم '+order.storeId+' · ',{exact:false}).waitFor();
+await buyer.getByText(order.items[0].title+' · '+order.items[0].unit,{exact:true}).first().waitFor();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('سطر أول\nسطر ثان');
 await buyer.getByText('أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.',{exact:true}).waitFor();
 assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isDisabled(),true);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
+await buyer.getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
+await buyer.getByLabel('عنوان المشكلة',{exact:true}).waitFor();
+assert.equal(await buyer.getByLabel('عنوان المشكلة',{exact:true}).inputValue(),title);
+assert.equal(await buyer.getByLabel('وصف المشكلة',{exact:true}).inputValue(),'وصف اختبار الدعم المحلي');
 assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isEnabled(),true);
 let createKey,createCalls=0;
 await buyer.route('**/me/support/cases',async route=>{
