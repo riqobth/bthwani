@@ -102,7 +102,13 @@
 <!-- bthwani-current-owners:start -->
 ## متابعة التوصيات
 
-تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
 
-[#29](https://github.com/riqobth/bthwani/issues/29)، [#24](https://github.com/riqobth/bthwani/issues/24)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#60](https://github.com/riqobth/bthwani/issues/60)، [#53](https://github.com/riqobth/bthwani/issues/53).
+- لوحة التاجر والمهام والتنقل — [#29](https://github.com/riqobth/bthwani/issues/29)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#60](https://github.com/riqobth/bthwani/issues/60).
+- الكتالوج والاستيراد والجرد — [#24](https://github.com/riqobth/bthwani/issues/24).
+- الإشعارات ومتابعتها — [#59](https://github.com/riqobth/bthwani/issues/59).
+- المال والاتفاقيات والتسوية — [#23](https://github.com/riqobth/bthwani/issues/23).
+- المظهر والتسويق — [#58](https://github.com/riqobth/bthwani/issues/58).
+- الموظفون وسحب الصلاحية — [#53](https://github.com/riqobth/bthwani/issues/53).
+- الإرشاد إلى الإجراء التالي — [#60](https://github.com/riqobth/bthwani/issues/60).
 <!-- bthwani-current-owners:end -->

@@ -129,7 +129,13 @@
 <!-- bthwani-current-owners:start -->
 ## متابعة التوصيات
 
-تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
 
-[#54](https://github.com/riqobth/bthwani/issues/54)، [#57](https://github.com/riqobth/bthwani/issues/57)، [#55](https://github.com/riqobth/bthwani/issues/55)، [#59](https://github.com/riqobth/bthwani/issues/59)، [#29](https://github.com/riqobth/bthwani/issues/29).
+- الاكتشاف والبحث والبطاقات — [#24](https://github.com/riqobth/bthwani/issues/24)، [#29](https://github.com/riqobth/bthwani/issues/29)، [#58](https://github.com/riqobth/bthwani/issues/58).
+- الموقع والعنوان وأهلية المتجر — [#54](https://github.com/riqobth/bthwani/issues/54).
+- السلة والفاتورة واستعادة الطلب — [#52](https://github.com/riqobth/bthwani/issues/52)، [#23](https://github.com/riqobth/bthwani/issues/23).
+- نقل الأغراض ونقطتا الاستلام والتسليم — [#57](https://github.com/riqobth/bthwani/issues/57).
+- الحيازة والتوزيع — [#55](https://github.com/riqobth/bthwani/issues/55).
+- الإشعارات والدعم — [#59](https://github.com/riqobth/bthwani/issues/59).
+- التسوق العالمي — [#91](https://github.com/riqobth/bthwani/issues/91).
 <!-- bthwani-current-owners:end -->

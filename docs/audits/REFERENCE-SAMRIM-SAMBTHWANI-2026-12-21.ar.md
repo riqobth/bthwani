@@ -45,7 +45,13 @@
 <!-- bthwani-current-owners:start -->
 ## متابعة التوصيات
 
-تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
 
-[#24](https://github.com/riqobth/bthwani/issues/24)، [#29](https://github.com/riqobth/bthwani/issues/29)، [#53](https://github.com/riqobth/bthwani/issues/53)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#60](https://github.com/riqobth/bthwani/issues/60).
+- بطاقات الاكتشاف والبنرات والتصنيفات — [#29](https://github.com/riqobth/bthwani/issues/29)، [#58](https://github.com/riqobth/bthwani/issues/58).
+- استيراد الكتالوج والمخزون — [#24](https://github.com/riqobth/bthwani/issues/24).
+- العروض وتمويلها — [#23](https://github.com/riqobth/bthwani/issues/23)، [#58](https://github.com/riqobth/bthwani/issues/58).
+- عزل السياق وأهلية المتجر — [#53](https://github.com/riqobth/bthwani/issues/53)، [#54](https://github.com/riqobth/bthwani/issues/54).
+- إسناد الكابتن والحيازة — [#55](https://github.com/riqobth/bthwani/issues/55).
+- المشغل والسياسات — [#29](https://github.com/riqobth/bthwani/issues/29)، [#85](https://github.com/riqobth/bthwani/issues/85).
+- الإشارات الذكية ومصادرها — [#60](https://github.com/riqobth/bthwani/issues/60).
 <!-- bthwani-current-owners:end -->

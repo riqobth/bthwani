@@ -73,7 +73,11 @@
 <!-- bthwani-current-owners:start -->
 ## متابعة التوصيات
 
-تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
 
-[#56](https://github.com/riqobth/bthwani/issues/56)، [#55](https://github.com/riqobth/bthwani/issues/55)، [#29](https://github.com/riqobth/bthwani/issues/29)، [#23](https://github.com/riqobth/bthwani/issues/23).
+- اختيار المواقع والرحلة والأجرة — [#56](https://github.com/riqobth/bthwani/issues/56).
+- تسجيل الكابتن وأهلية المركبة والحيازة — [#53](https://github.com/riqobth/bthwani/issues/53)، [#55](https://github.com/riqobth/bthwani/issues/55).
+- السلامة وخصوصية التتبع — [#55](https://github.com/riqobth/bthwani/issues/55)، [#59](https://github.com/riqobth/bthwani/issues/59).
+- الأموال والتسوية — [#23](https://github.com/riqobth/bthwani/issues/23).
+- وضوح رحلة العميل والكابتن — [#29](https://github.com/riqobth/bthwani/issues/29).
 <!-- bthwani-current-owners:end -->

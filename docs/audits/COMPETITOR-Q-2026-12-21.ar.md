@@ -71,7 +71,11 @@
 <!-- bthwani-current-owners:start -->
 ## متابعة التوصيات
 
-تبقى هذه الوثيقة مصدرًا تاريخيًا للمقارنة. تتبع القضايا التالية العمل الفعلي وحدود القبول بحسب المجال، وتبقى قرارات المنتج في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md). وجود الرابط لا يثبت قبول الرحلة.
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
 
-[#24](https://github.com/riqobth/bthwani/issues/24)، [#52](https://github.com/riqobth/bthwani/issues/52)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#58](https://github.com/riqobth/bthwani/issues/58)، [#29](https://github.com/riqobth/bthwani/issues/29).
+- المنتج ووحدة البيع والبحث والباركود — [#24](https://github.com/riqobth/bthwani/issues/24).
+- الأقسام وبطاقات العرض — [#58](https://github.com/riqobth/bthwani/issues/58)، [#29](https://github.com/riqobth/bthwani/issues/29).
+- الموقع وأهلية الخدمة — [#54](https://github.com/riqobth/bthwani/issues/54).
+- السلة والميزانية وتغير الشروط — [#52](https://github.com/riqobth/bthwani/issues/52)، [#23](https://github.com/riqobth/bthwani/issues/23).
+- الاقتراحات الاختيارية والمسار اليدوي — [#60](https://github.com/riqobth/bthwani/issues/60).
 <!-- bthwani-current-owners:end -->
