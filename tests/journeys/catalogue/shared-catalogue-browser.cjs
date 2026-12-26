@@ -31,11 +31,15 @@ async function main(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   return page;
  }
- async function chooseOperatorCategory(page){
-  const select=page.getByRole('combobox',{name:'تصنيف المنتج',exact:true});
-  await select.click();await select.fill('الألبان والبيض');
-   const root=typeof page.page==='function'?page.page():page;
-   await root.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({hasText:'الألبان والبيض'}).click();
+ async function chooseOperatorCategory(page,index=0){
+  const select=page.getByRole('combobox',{name:'تصنيف المنتج',exact:true}).nth(index);
+  await select.click();
+  await select.fill('الألبان والبيض');
+  const root=typeof page.page==='function'?page.page():page;
+  const option=root.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({hasText:'الألبان والبيض'});
+  await expect(option).toBeVisible();
+  await select.press('Enter');
+  await expect(select).toHaveAttribute('aria-expanded','false');
  }
  async function request(page,path){
   const r=await page.request.get(url+path,{headers:{Origin:url}});
@@ -453,16 +457,16 @@ async function main(){
   assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const importer=op.getByRole('dialog');
-  await chooseOperatorCategory(importer);
   await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,\n\n');
   await importer.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
+  await expect(importer.getByText('اختر تصنيفًا صالحًا لكل صف قبل الإضافة.')).toBeVisible();
+  await chooseOperatorCategory(importer);
   await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await importer.getByText('أُضيف',{exact:true}).waitFor();
   await importer.getByRole('button',{name:'إغلاق',exact:true}).last().click();
   // Verify partial-failure pinpointing and retry skipping already-added rows.
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const recoveryImporter=op.getByRole('dialog');
-  await chooseOperatorCategory(recoveryImporter);
   await recoveryImporter.locator('textarea').fill('title,brand,label,gtin,category\nشاي أول,علامة أ,عبوة,,الأغذية والمشروبات / المشروبات\nشاي ثاني,علامة ب,عبوة,,الأغذية والمشروبات / المشروبات');
   await recoveryImporter.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
   const attempts=[];
