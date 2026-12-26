@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {AppState} from 'react-native';
+import {AppState,ScrollView,View} from 'react-native';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
@@ -63,10 +63,17 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
 
 export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number)=>void}){
  if(!rows.length)return null;
+ if(marketplace)return <Stack gap="xs" testID="customer-promo-campaigns-strip">
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'stretch'}}>
+   {rows.map(c=><View key={c.id} style={{width:280}}>
+    <CampaignCard api={api} c={c} marketplace onOpen={onOpen}/>
+   </View>)}
+  </ScrollView>
+  <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
+ </Stack>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
-  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={marketplace} onOpen={onOpen}/>)}
-  {marketplace?<Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>:null}
+  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={false} onOpen={onOpen}/>)}
  </Stack>;
 }
 
