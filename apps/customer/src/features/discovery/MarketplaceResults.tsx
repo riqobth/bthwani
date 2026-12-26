@@ -191,7 +191,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
         <Body color="accent" background="tint" radius="small" padding="xs">{store.activity}</Body>
        </View>
        <ItemTitle>{store.name}</ItemTitle>
-       <Body color="muted">{store.city}</Body>
+       <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
        <Row gap="xs" flexWrap="wrap">
         {acceptsOrders(store)?<Badge tone="success">مفتوح للطلبات</Badge>:null}
         {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}

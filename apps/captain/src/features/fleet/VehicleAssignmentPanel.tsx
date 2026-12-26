@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import {
   ServiceError,
@@ -63,42 +63,71 @@ export function VehicleAssignmentPanel({ client, session }: Props) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const reads = useRef(0);
+  const active = useRef(true);
 
   const load = useCallback(async () => {
+    const request = ++reads.current;
     setLoading(true);
     setError('');
     try {
       const ctx = await client.captainVehicleAssignmentContext(session);
+      if (!active.current || request !== reads.current) return;
       setContext(ctx);
       const selectedVehicleId = ctx.selection.vehicleId ?? undefined;
-      const [docPage, storeP, rideP, parcelP, shoppingP] = await Promise.all([
+      const [docRes, storeRes, rideRes, parcelRes, shoppingRes, holdRes] = await Promise.allSettled([
         client.captainAssignmentDocuments(session, selectedVehicleId ? { vehicleId: selectedVehicleId } : {}),
         client.captainVehicleServicePolicy(session, 'store'),
         client.captainVehicleServicePolicy(session, 'ride'),
         client.captainVehicleServicePolicy(session, 'parcel'),
         client.captainVehicleServicePolicy(session, 'shopping'),
+        ctx.selection.vehicleId !== null
+          ? client.captainRegisteredVehicleHolds(session, ctx.selection.vehicleId)
+          : Promise.resolve({ items: [] as RegisteredVehicleHold[] }),
       ]);
-      setDocs(docPage.items);
-      setPolicies({ store: storeP, ride: rideP, parcel: parcelP, shopping: shoppingP });
-      if (ctx.selection.vehicleId !== null) {
-        const holdPage = await client.captainRegisteredVehicleHolds(session, ctx.selection.vehicleId);
-        setHolds(holdPage.items);
-      } else {
-        setHolds([]);
+      if (!active.current || request !== reads.current) return;
+      const failedLabels: string[] = [];
+      if (docRes.status === 'fulfilled') setDocs(docRes.value.items);
+      else { setDocs([]); failedLabels.push('المستندات'); }
+      const nextPolicies: Partial<Record<VehicleServicePolicyService, VehicleServicePolicy>> = {};
+      if (storeRes.status === 'fulfilled') nextPolicies.store = storeRes.value;
+      if (rideRes.status === 'fulfilled') nextPolicies.ride = rideRes.value;
+      if (parcelRes.status === 'fulfilled') nextPolicies.parcel = parcelRes.value;
+      if (shoppingRes.status === 'fulfilled') nextPolicies.shopping = shoppingRes.value;
+      setPolicies(nextPolicies);
+      if ([storeRes, rideRes, parcelRes, shoppingRes].some((r) => r.status === 'rejected')) {
+        failedLabels.push('سياسات الخدمة');
+      }
+      if (holdRes.status === 'fulfilled') setHolds(holdRes.value.items);
+      else { setHolds([]); failedLabels.push('تعليقات المركبة'); }
+      if (failedLabels.length > 0) {
+        setError(`تعذّر تحميل: ${failedLabels.join('، ')}. بقية بيانات التعيين معروضة.`);
       }
     } catch {
+      if (!active.current || request !== reads.current) return;
       setContext(null);
       setDocs([]);
       setHolds([]);
       setPolicies({});
       setError('تعذّر تحميل سياق تعيين المركبة ومستنداته.');
     } finally {
-      setLoading(false);
+      if (active.current && request === reads.current) setLoading(false);
     }
   }, [client, session]);
 
   useEffect(() => {
+    active.current = true;
+    setContext(null);
+    setDocs([]);
+    setHolds([]);
+    setPolicies({});
+    setNotice('');
+    setError('');
     void load();
+    return () => {
+      active.current = false;
+      reads.current++;
+    };
   }, [load]);
 
   async function submitDoc() {

@@ -1,6 +1,6 @@
 import {parseIntegerInput,ServiceError,validCountReason,type StockLotCountPage,type StockLotCountInput,type StockLotCountReceipt,type StockLocationBalances} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import type {LotCountCommand} from './lot-count-slot';
 export type LotCountActions={
@@ -19,6 +19,12 @@ export function LotCountPanel({storeId,itemId,root,actions,locations,busy}:{
  const [evidence,setEvidence]=useState<StockLotCountReceipt|null>(null);
  const [running,setRunning]=useState(false),[message,setMessage]=useState('');
  const lock=useRef(false);
+ const reads=useRef(0);
+ const alive=useRef(true);
+ useEffect(()=>{
+  alive.current=true;
+  return ()=>{alive.current=false;reads.current++};
+ },[]);
  const recovery=actions.recovery(itemId,root),pending=typeof recovery==='object'?recovery:null;
  const blocked=busy||running;
  const selected=lot===null?page?.untracked:page?.lots.find(l=>l.lotId===lot);
@@ -26,14 +32,20 @@ export function LotCountPanel({storeId,itemId,root,actions,locations,busy}:{
  const valid=!!page&&!page.blocked&&!!selected&&qty!==null&&BigInt(qty)>=BigInt(selected.held)&&validCountReason(reason.trim())&&supportsMerchantRequestId();
  async function load(id:string,after?:string){
   if(lock.current||busy)return;
+  const request=++reads.current;
   lock.current=true;setRunning(true);setMessage('');setReview(false);
   try{
-   const [p,l]=await Promise.all([actions.read(itemId,id,after),locations.read(itemId)]);
+   const [pRes,lRes]=await Promise.allSettled([actions.read(itemId,id,after),locations.read(itemId)]);
+   if(!alive.current||request!==reads.current)return;
+   if(pRes.status==='rejected'){setMessage('تعذر تحميل أساس جرد الدفعات. أعد المحاولة.');return}
+   const p=pRes.value;
    if(after&&page?.expectedMovement!==p.expectedMovement){setPage(null);setLot(undefined);setMessage('تغيّر الرصيد. أعد تحميل الجرد.');return}
-   setPlaces(l);setStock(id);setPage(after&&page?{...p,lots:[...page.lots,...p.lots]}:p);
+   if(lRes.status==='fulfilled')setPlaces(lRes.value);
+   else setMessage('تعذر تحميل أرصدة الفروع. يمكنك متابعة جرد الموقع الحالي.');
+   setStock(id);setPage(after&&page?{...p,lots:[...page.lots,...p.lots]}:p);
    if(!after){setLot(undefined);setRaw('');setReason('')}
-  }catch{setMessage('تعذر تحميل أساس جرد الدفعات. أعد المحاولة.')}
-  finally{lock.current=false;setRunning(false)}
+  }catch{if(alive.current&&request===reads.current)setMessage('تعذر تحميل أساس جرد الدفعات. أعد المحاولة.')}
+  finally{if(alive.current&&request===reads.current){lock.current=false;setRunning(false)}}
  }
  async function submit(){
   if(lock.current||busy||recovery==='unavailable')return;
