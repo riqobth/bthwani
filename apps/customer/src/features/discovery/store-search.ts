@@ -27,7 +27,7 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
   if (filters.method === 'delivery' && !areas.length) return false;
   if (filters.serviceAreaId !== undefined && !areas.some(area => area.serviceAreaId === filters.serviceAreaId)) return false;
   if (!text || store.id === id) return true;
-  const fields = [store.name, store.city, store.activity, ...areas.flatMap(area => [area.cityName, area.serviceAreaName])].map(searchText);
+  const fields = [store.name, store.city, store.address ?? '', store.activity, ...areas.flatMap(area => [area.cityName, area.serviceAreaName])].map(searchText);
   return terms.every(term => fields.some(field => field.includes(term)));
  });
  if(!text)return matches;

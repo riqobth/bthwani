@@ -80,13 +80,34 @@ export function VehicleRegistryPanel({ client, session, onUnauthorized, onForbid
     const request = ++reads.current;
     clear(); setDenied(false); setLoading(true); setError("");
     try {
-      const [page, scopes, profile] = await Promise.all([client.operatorVehicleRegistry(session), client.vehicleIdentityAuthorities(session), client.me(session)]);
+      const [pageRes, scopesRes, profileRes] = await Promise.allSettled([
+        client.operatorVehicleRegistry(session),
+        client.vehicleIdentityAuthorities(session),
+        client.me(session),
+      ]);
+      if (scopeRef.current !== scope || !scope.active || request !== reads.current) return;
+      const authError = [pageRes, scopesRes, profileRes].find(
+        (r): r is PromiseRejectedResult =>
+          r.status === "rejected" &&
+          r.reason instanceof ServiceError &&
+          (r.reason.status === 401 || r.reason.status === 403),
+      );
+      if (authError) throw authError.reason;
+      if (profileRes.status === "rejected") throw profileRes.reason;
+      const profile = profileRes.value;
       if (!profile.isOperator) throw new ServiceError(403);
       const key = `bthwani:vehicle-registry-review:v1:${profile.personId}`;
       const saved = readMarker(key);
       if (scopeRef.current !== scope || !scope.active || request !== reads.current) return;
       setStorageKey(key); setPending(saved);
-      setItems(page.items); setMore(page.more); setAuthorities(scopes);
+      const failedLabels: string[] = [];
+      if (pageRes.status === "fulfilled") { setItems(pageRes.value.items); setMore(pageRes.value.more); }
+      else { setItems([]); setMore(false); failedLabels.push("سجل المركبات"); }
+      if (scopesRes.status === "fulfilled") { setAuthorities(scopesRes.value); }
+      else { setAuthorities([]); failedLabels.push("صلاحيات المراجعة"); }
+      if (failedLabels.length > 0) {
+        setError(`تعذر تحميل: ${failedLabels.join("، ")}.`);
+      }
     } catch (err) {
       if (scopeRef.current !== scope || !scope.active || request !== reads.current) return;
       clear();
