@@ -197,29 +197,46 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setParcelPolicy(undefined);
     setError('');
     try {
-      const [parcels, serviceAreas, policy] = await Promise.all([
+      const [parcelsRes, areasRes, policyRes] = await Promise.allSettled([
         fetchPage(),
         client.listActiveServiceAreas(),
         client.customerParcelPolicy(session),
       ]);
-      history.firstPage(parcels);
-      setAreas(serviceAreas);
-      setParcelPolicy(policy);
-      if (policy) {
-        setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
-        setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+      const errors: string[] = [];
+      if (parcelsRes.status === 'fulfilled') {
+        history.firstPage(parcelsRes.value);
+      } else {
+        const err = parcelsRes.reason;
+        if (err instanceof ServiceError && [401, 403].includes(err.status)) setRows(null);
+        errors.push('تعذّر تحميل طلبات الطرود.');
       }
-      const firstArea = serviceAreas[0];
-      const initialize = !areaDefaultsInitialized.current;
-      if (firstArea) areaDefaultsInitialized.current = true;
-      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setError(message);
-    } catch (e) {
-      if (e instanceof ServiceError && [401, 403].includes(e.status)) setRows(null);
-      setError('تعذّر تحميل طلبات الطرود.');
+      if (areasRes.status === 'fulfilled') {
+        const serviceAreas = areasRes.value;
+        setAreas(serviceAreas);
+        const firstArea = serviceAreas[0];
+        const initialize = !areaDefaultsInitialized.current;
+        if (firstArea) areaDefaultsInitialized.current = true;
+        setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+        setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      } else {
+        setAreas([]);
+        setPickupAreaId(undefined);
+        setDropoffAreaId(undefined);
+        errors.push('تعذّر تحميل مناطق الخدمة.');
+      }
+      if (policyRes.status === 'fulfilled') {
+        const policy = policyRes.value;
+        setParcelPolicy(policy);
+        if (policy) {
+          setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
+          setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+        }
+      } else {
+        errors.push('تعذّر تحميل سياسة الطرود.');
+      }
+      setError(errors.length ? errors.join(' ') : message);
     } finally {
       setLoading(false);
     }

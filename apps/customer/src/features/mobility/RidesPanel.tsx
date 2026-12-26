@@ -191,26 +191,34 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setLoading(true);
     setError('');
     try {
-      const [rides, serviceAreas] = await Promise.all([
+      const [ridesRes, areasRes] = await Promise.allSettled([
         fetchPage(),
         client.listActiveServiceAreas(),
       ]);
-      history.firstPage(rides);
-      setAreas(serviceAreas);
-      const firstArea = serviceAreas[0];
-      const initialize = !areaDefaultsInitialized.current;
-      if (firstArea) areaDefaultsInitialized.current = true;
-      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setError(message);
-    } catch {
-      setRows(null);
-      setAreas([]);
-      setPickupAreaId(undefined);
-      setDropoffAreaId(undefined);
-      setError('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.');
+      const errors: string[] = [];
+      if (ridesRes.status === 'fulfilled') {
+        history.firstPage(ridesRes.value);
+      } else {
+        setRows(null);
+        errors.push('تعذّر تحميل سجل الرحلات.');
+      }
+      if (areasRes.status === 'fulfilled') {
+        const serviceAreas = areasRes.value;
+        setAreas(serviceAreas);
+        const firstArea = serviceAreas[0];
+        const initialize = !areaDefaultsInitialized.current;
+        if (firstArea) areaDefaultsInitialized.current = true;
+        setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+        setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      } else {
+        setAreas([]);
+        setPickupAreaId(undefined);
+        setDropoffAreaId(undefined);
+        errors.push('تعذّر تحميل مناطق الخدمة.');
+      }
+      setError(errors.length ? `${errors.join(' ')} أعد المحاولة.` : message);
     } finally {
       setLoading(false);
     }
