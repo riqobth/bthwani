@@ -229,6 +229,8 @@ function planChecks(files, options = {}) {
     /^apps\/operator\/src\/features\/services\//.test(file) ||
     OPERATOR_SOURCE_TESTS.has(file) ||
     file === OPERATOR_POLICY_TEST ||
+    file === 'apps/customer/src/features/home/browsing-location.ts' ||
+    file === 'apps/customer/src/features/home/browsing-location.test.cjs' ||
     /^(?:packages\/(?:api-client|ui-expo|experience)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores|service-requests)\/)/.test(
       file,
     ) ||

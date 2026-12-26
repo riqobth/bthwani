@@ -1012,6 +1012,20 @@ async function verify() {
    const chosenArea=buyer.getByRole('button',{name:areaLabel,exact:true});
    await chosenArea.waitFor();
    await expect(chosenArea).toHaveAttribute('aria-pressed','true',{timeout:5000});
+   // A city selection drops the private label, and choosing the address restores it.
+   const chosenCity=buyer.getByRole('button',{name:areaLabel.split(' — ')[0],exact:true});
+   await chosenCity.click();
+   await expect(chosenCity).toHaveAttribute('aria-pressed','true');
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · .* · كل مناطق التوصيل/}).waitFor();
+   await locationButton().click();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'تصفية',exact:true}).click();
+   const pickupFilter=buyer.getByRole('button',{name:'يدعم الاستلام',exact:true});
+   await pickupFilter.click();
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await pickupFilter.click();
    await locationButton().click();
    await locationDialog.getByRole('button',{name:'إلغاء تحديد الموقع',exact:true}).click();
    await locationDialog.waitFor({state:'hidden'});

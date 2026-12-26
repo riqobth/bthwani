@@ -14,7 +14,7 @@ import { useCallback,useEffect,useRef,useState } from 'react';
 import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
-import type {BrowsingLocation} from '../home/CustomerBrowsingLocation';
+import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -58,7 +58,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const productSearch=useMarketplaceProductSearch(api);
  const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
  const [otherFilters,setFilters]=useState<StoreFilters>({});
- const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area.serviceAreaId};
+ const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
  const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
  const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
  const storePageKey=JSON.stringify([query,filters,storeOrder]);
@@ -173,11 +173,20 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const serviceAreas=scopedServiceAreas?.status==='ready'?scopedServiceAreas.items:[];
  const serviceAreasState=scopedServiceAreas?.status??'loading';
  function changeFilters(next:StoreFilters){
-  setFilters({...next,serviceAreaId:undefined});
-  if(next.serviceAreaId===browsingLocation?.area.serviceAreaId)return;
-  if(next.serviceAreaId===undefined){onBrowsingLocation(null);return}
-  const area=serviceAreas.find(item=>item.serviceAreaId===next.serviceAreaId);
-  if(area)onBrowsingLocation({area});
+  setFilters({...next,serviceAreaId:undefined,cityId:undefined});
+  if(next.serviceAreaId!==undefined){
+   if(next.serviceAreaId===browsingLocation?.area?.serviceAreaId)return;
+   const area=serviceAreas.find(item=>item.serviceAreaId===next.serviceAreaId);
+   if(area)onBrowsingLocation({area});
+   return;
+  }
+  if(next.cityId!==undefined){
+   if(next.cityId===browsingLocation?.city?.cityId)return;
+   const city=serviceCities(serviceAreas).find(item=>item.cityId===next.cityId);
+   if(city)onBrowsingLocation({city});
+   return;
+  }
+  if(browsingLocation)onBrowsingLocation(null);
  }
  function resumeJourney(selected:Props['journey']){
   if(!scope||!selected)return;

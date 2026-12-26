@@ -6,15 +6,7 @@ import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';
-
-export type BrowsingLocation={
- area:ActiveServiceArea;
- address?:{id:number;label:string;scope:string};
-};
-
-export function visibleBrowsingLocation(location:BrowsingLocation|null,scope:string|undefined){
- return location&&(!location.address||location.address.scope===scope)?location:null;
-}
+import {serviceCities,visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 
 type LocationRead={
  scope:string|undefined;attempt:number;
@@ -51,8 +43,9 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  useEffect(()=>{
   if(location?.address&&(!session||(scope!==undefined&&location.address.scope!==scope))){onChange(null);return}
   if(!open||!location||!current?.areas)return;
-  const area=current.areas.find(item=>item.serviceAreaId===location.area.serviceAreaId);
-  if(!area||(location.address&&current.addresses!==null&&
+  const area=current.areas.find(item=>item.serviceAreaId===location.area?.serviceAreaId);
+  const available=location.city?current.areas.some(item=>item.cityId===location.city?.cityId):!!area;
+  if(!available||(location.address&&area&&current.addresses!==null&&
    !current.addresses.some(item=>item.id===location.address?.id&&item.serviceAreaActive&&item.serviceAreaId===area.serviceAreaId))){
    onChange(null);setNotice('لم يعد الموقع المحدد متاحًا. اختر موقعًا جديدًا.');
   }
@@ -62,8 +55,9 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
   router.replace({pathname:'/',params:{browse:'1'}});
  }
  const label=selected?
-  selected.address?`${selected.address.label} · ${selected.area.cityName}`:
-   `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
+  selected.city?`${selected.city.cityName} · كل مناطق التوصيل`:
+   selected.address?`${selected.address.label} · ${selected.area.cityName}`:
+    `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
  return <>
   <CustomerNavigation page={page} cartCount={cartCount} locationLabel={label}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
@@ -71,7 +65,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
     <View accessibilityViewIsModal style={{width:'100%',maxWidth:560,maxHeight:'85%',backgroundColor:theme.surface,borderRadius:18,padding:16,gap:12}}>
      <SectionTitle>موقع التصفح</SectionTitle>
-     <Body color="muted">اختر منطقة لعرض المتاجر التي توصل إليها. يبقى عنوان الطلب من اختيارك عند الدفع.</Body>
+     <Body color="muted">اختر مدينة أو منطقة لعرض المتاجر التي توصل إليها. يبقى عنوان الطلب من اختيارك عند الدفع.</Body>
      {notice?<Body role="alert" color="warning">{notice}</Body>:null}
      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
       {!current?<Body role="status">جارٍ تحميل المواقع…</Body>:<>
@@ -89,10 +83,13 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
         </Button>
        }):null}
        {!scope?<Button variant="ghost" onPress={()=>{setOpen(false);router.replace({pathname:'/',params:{account:'1'}})}}>الدخول لاستخدام العناوين المحفوظة</Button>:null}
+       {!!current.areas?.length?<SectionTitle>مدن التوصيل</SectionTitle>:null}
+       {current.areas?serviceCities(current.areas).map(city=><Button key={city.cityId} variant="secondary"
+        selected={selected?.city?.cityId===city.cityId} onPress={()=>choose({city})}>{city.cityName}</Button>):null}
        {current.areas?<SectionTitle>مناطق التوصيل</SectionTitle>:null}
        {current.areas?.length===0?<Body color="muted">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
        {current.areas?.map(area=><Button key={area.serviceAreaId} variant="secondary"
-        selected={!selected?.address&&selected?.area.serviceAreaId===area.serviceAreaId}
+        selected={!selected?.address&&selected?.area?.serviceAreaId===area.serviceAreaId}
         onPress={()=>choose({area})}>{`${area.cityName} — ${area.serviceAreaName}`}</Button>)}
       </>}
      </ScrollView>

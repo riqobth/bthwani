@@ -527,6 +527,7 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_customer_location_selects_saved_address_journey(self):
         self.assertEqual(select(["apps/customer/src/features/home/CustomerBrowsingLocation.tsx"]), ("addresses-browser",))
         self.assertEqual(select(["apps/customer/src/features/home/CustomerNavigation.tsx"]), ("addresses-browser",))
+        self.assertEqual(select(["apps/customer/src/features/home/browsing-location.ts"]), ("addresses-browser",))
 
     def test_appearance_selects_only_its_owned_runtime_journey(self):
         for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",

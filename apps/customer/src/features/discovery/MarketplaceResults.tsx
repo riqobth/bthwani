@@ -20,6 +20,7 @@ import {router} from 'expo-router';
 import {Modal,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
+import {serviceCities} from '../home/browsing-location';
 
 function StoreAvatar({name,imageUri,imageAlt}:{name:string;imageUri?:string;imageAlt?:string}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
@@ -102,9 +103,12 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  }
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
  const selectedArea=serviceAreas.find(a=>a.serviceAreaId===filters.serviceAreaId);
+ const cities=serviceCities(serviceAreas);
+ const selectedCity=cities.find(city=>city.cityId===filters.cityId);
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?(serviceAreasState==='error'?'تعذّر التحقق من منطقة الخدمة المختارة':serviceAreasState==='loading'?'جارٍ التحقق من منطقة الخدمة المختارة...':'منطقة الخدمة المختارة غير ظاهرة حاليًا'):'';
- const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
- const hasFilters=filters.categoryId!==undefined||filters.method!==undefined||filters.acceptingNow===true||filters.serviceAreaId!==undefined;
+ const cityLabel=selectedCity?`${selectedCity.cityName} · كل مناطق التوصيل`:filters.cityId!==undefined?'مدينة التوصيل المختارة غير متاحة للتحقق حاليًا':'';
+ const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,cityLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
+ const hasFilters=filters.categoryId!==undefined||filters.method!==undefined||filters.acceptingNow===true||filters.serviceAreaId!==undefined||filters.cityId!==undefined;
  const searching=query.trim().length>0;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
@@ -201,11 +205,19 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
     {onRetryServiceAreas?<Button compact variant="secondary" disabled={busy} onPress={onRetryServiceAreas}>إعادة تحميل المناطق</Button>:null}
    </Row>:null}
    {serviceAreasState==='ready'&&serviceAreas.length===0?<Body color="muted">لا توجد مناطق توصيل معروضة حالياً.</Body>:null}
+   {serviceAreasState==='ready'&&cities.length>0?<Stack gap="xs">
+    <Body emphasis="strong">مدن التوصيل</Body>
+    <Row gap="sm" flexWrap="wrap">{cities.map(city=>{
+     const selected=filters.cityId===city.cityId;
+     return <Button key={city.cityId} compact selected={selected} variant={selected?'tonal':'ghost'}
+      onPress={()=>onFilters({...filters,cityId:selected?undefined:city.cityId,serviceAreaId:undefined})}>{city.cityName}</Button>;
+    })}</Row>
+   </Stack>:null}
    {serviceAreasState==='ready'&&serviceAreas.length>0?<Row gap="sm" flexWrap="wrap">
     {serviceAreas.map(area=>{
      const selected=filters.serviceAreaId===area.serviceAreaId;
      return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'ghost'}
-      onPress={()=>onFilters({...filters,serviceAreaId:selected?undefined:area.serviceAreaId})}>
+      onPress={()=>onFilters({...filters,serviceAreaId:selected?undefined:area.serviceAreaId,cityId:undefined})}>
       {`${area.cityName} — ${area.serviceAreaName}`}
      </Button>
     })}

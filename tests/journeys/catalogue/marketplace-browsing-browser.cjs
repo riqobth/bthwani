@@ -10,8 +10,13 @@ async function run(){
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   const base={id:1,categoryId:2,name:'متجر',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
-   acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,
+   acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:false,
    openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
+  const areas=[
+   {cityId:1,countryCode:'YE',cityName:'صنعاء',serviceAreaId:7,serviceAreaName:'المدينة'},
+   {cityId:1,countryCode:'YE',cityName:'صنعاء',serviceAreaId:8,serviceAreaName:'التحرير'},
+   {cityId:2,countryCode:'YE',cityName:'عدن',serviceAreaId:9,serviceAreaName:'المعلا'},
+  ];
   await page.route(/\/discovery-categories(?:\?|$)/,route=>route.fulfill({json:[
    {id:1,nameAr:'مطاعم',icon:'restaurant',destination:'stores',active:true,revision:'1',sortOrder:10},
    {id:2,nameAr:'بقالات',icon:'groceries',destination:'stores',active:true,revision:'1',sortOrder:20},
@@ -26,16 +31,37 @@ async function run(){
   await page.route(/\/public\/stores(?:\?|$)/,async route=>{
    await route.fulfill({json:Array.from({length:25},(_,i)=>({
     ...base,id:9001+i,name:`متجر ${String(i+1).padStart(2,'0')}`,categoryId:i===24?1:2,activity:i===24?'مطاعم':base.activity,
+    serviceAreas:[areas[i<12?0:i<24?1:2]],
    }))});
   });
   let areasFail=false;
   await page.route(/\/public\/service-areas(?:\?|$)/,route=>route.fulfill(areasFail?
-   {status:503,json:{code:'unavailable'}}:{json:[{cityId:1,countryCode:'YE',cityName:'صنعاء',serviceAreaId:7,serviceAreaName:'المدينة'}]}));
+   {status:503,json:{code:'unavailable'}}:{json:areas}));
   await page.goto(`${origin}/`);
   const button=name=>page.getByRole('button',{name,exact:true});
   const location=()=>page.getByRole('button',{name:/^اختيار موقع التصفح/});
-  await location().click();
   const locationDialog=page.getByRole('dialog');
+  await location().click();
+  await locationDialog.getByRole('button',{name:'صنعاء',exact:true}).click();
+  await locationDialog.waitFor({state:'hidden'});
+  await page.waitForURL(url=>url.searchParams.get('browse')==='1');
+  await page.getByRole('button',{name:/^اختيار موقع التصفح · صنعاء · كل مناطق التوصيل/}).waitFor();
+  await button('تصفية').click();
+  await expect(button('صنعاء')).toHaveAttribute('aria-pressed','true');
+  await page.getByLabel('البحث في المتاجر').fill('متجر 13');
+  await page.getByTestId('market-store-9013').waitFor();
+  await page.getByLabel('البحث في المتاجر').fill('');
+  await button('صنعاء — المدينة').click();
+  await expect(button('صنعاء')).toHaveAttribute('aria-pressed','false');
+  await page.getByLabel('البحث في المتاجر').fill('متجر 13');
+  await page.getByText('لا توجد متاجر مطابقة للبحث أو التصفية الحالية.',{exact:true}).waitFor();
+  await button('عدن').click();
+  await page.getByLabel('البحث في المتاجر').fill('متجر 25');
+  await page.getByTestId('market-store-9025').waitFor();
+  await button('إلغاء التصفية').click();
+  await page.getByRole('button',{name:/^اختيار موقع التصفح · اختر الموقع/}).waitFor();
+  await page.goto(`${origin}/`);
+  await location().click();
   await locationDialog.getByRole('button',{name:'صنعاء — المدينة',exact:true}).click();
   await locationDialog.waitFor({state:'hidden'});
   await page.waitForURL(url=>url.searchParams.get('browse')==='1');

@@ -57,6 +57,21 @@ test('configured delivery needs active coverage, while browsing and pickup remai
  assert.deepEqual(searchPublishedStores(stores,'المعلا'),[]);
 });
 
+test('city browsing matches active delivery coverage across areas and combines with other filters',()=>{
+ const a={cityId:1,serviceAreaId:5},b={cityId:1,serviceAreaId:6},c={cityId:2,serviceAreaId:7};
+ const stores=[
+  {id:1,deliveryEnabled:true,serviceAreas:[a],pickupEnabled:true},
+  {id:2,deliveryEnabled:true,serviceAreas:[b,c],pickupEnabled:false},
+  {id:3,deliveryEnabled:false,serviceAreas:[a],pickupEnabled:true},
+  {id:4,deliveryEnabled:true,serviceAreas:[],pickupEnabled:true},
+ ];
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1}),[stores[0],stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:2}),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1,serviceAreaId:6}),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1,method:'pickup'}),[stores[0]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:99}),[]);
+});
+
 test('platform category selection combines with search and resets without changing store data', () => {
  assert.deepEqual(searchPublishedStores(rows,'',{categoryId:2}),[rows[1],rows[2]]);
  assert.deepEqual(searchPublishedStores(rows,'عدن',{categoryId:2}),[rows[1]]);
