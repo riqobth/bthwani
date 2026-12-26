@@ -24,7 +24,7 @@ import {type MeasuredPickup} from '../stores/measured-pickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
 import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
-import { acceptsOrders,searchPublishedStores,type StoreFilters } from './store-search';
+import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 
 type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
@@ -56,6 +56,11 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const productSearch=useMarketplaceProductSearch(api);
  const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
  const [filters,setFilters]=useState<StoreFilters>({});
+ const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
+ const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
+ const storePageKey=JSON.stringify([query,filters,storeOrder]);
+ const [storePage,setStorePage]=useState({key:storePageKey,page:0});
+ useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
  const readBanners=useCallback(async()=>({items:shop===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop]);
  const bannerFeed=usePublicContentPage(readBanners,refresh);
@@ -350,6 +355,10 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
  function openStore(id:number,gtin?:string,quantity?:number){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin,...(quantity!==undefined&&Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=10000?{quantity:String(quantity)}:{})}})}else openCanonicalStore(id)}
+ function openMarketplaceStore(id:number){
+  setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(id);
+  router.push({pathname:'/store/[id]',params:{id:String(id),from:'marketplace'}});
+ }
  function openProduct(storeId:number,itemId:number){
   setDiscard(undefined);setReviewFlow(undefined);
   setOpenedProduct({storeId,itemId});
@@ -358,6 +367,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===sharedId;
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
+  else if(from==='marketplace'&&openedMarketplaceStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='marketplace')router.replace({pathname:'/',params:{browse:'1'}});
   else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
   else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
   else router.replace('/');
@@ -454,7 +465,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>{fromProductSearch?'العودة إلى نتائج المنتجات':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>
+   <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>{fromProductSearch?'العودة إلى نتائج المنتجات':from==='marketplace'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
@@ -473,7 +484,9 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore} productSearch={productSearch}
+    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
+    order={storeOrder} onOrder={setStoreOrder} requestedPage={storePage.key===storePageKey?storePage.page:0}
+    onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:

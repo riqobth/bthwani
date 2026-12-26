@@ -5,7 +5,7 @@ import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useMarketplaceFavoritePage} from './FavoriteStores';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii,spacing} from '@bthwani/design-tokens';
@@ -54,24 +54,20 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,requestedPage,onPage}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  session?:Session;scope?:string;
+ order:StoreOrder;onOrder:(order:StoreOrder)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
- onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;
+ onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;
  productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
- const [order,setOrder]=useState<StoreOrder>('original');
  const [barcodeOpen,setBarcodeOpen]=useState(false);
- const pageKey=JSON.stringify([query,filters,order]);
- const [selection,setSelection]=useState<{key:string;page:number}>({key:pageKey,page:0});
- useEffect(()=>setSelection({key:pageKey,page:0}),[pageKey]);
- const result=browsePublishedStores(stores,order,selection.key===pageKey?selection.page:0);
+ const result=browsePublishedStores(stores,order,requestedPage);
  const favorites=useMarketplaceFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','));
- function changePage(page:number){setSelection({key:pageKey,page})}
  const t=useDesignTheme();
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
@@ -186,7 +182,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    {result.count>1?<Row gap="sm" flexWrap="wrap">
     {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً']] as const).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
-      onPress={()=>setOrder(value)}>{label}</Button>)}
+      onPress={()=>onOrder(value)}>{label}</Button>)}
    </Row>:null}
    {!stores.length?<EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
     title={searching||filterSummary?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
@@ -223,7 +219,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      <Stack padding="sm" gap="sm">
       {!acceptsOrders(store)?<Body color="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>:null}
       <Row gap="xs" flexWrap="wrap">
-       <Button compact touchTarget flex={1} variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
+       <Button compact touchTarget flex={1} variant="tonal" disabled={busy} onPress={()=>onOpenCard(store.id)}>تصفّح المتجر</Button>
        {saved!==undefined?<Button compact touchTarget selected={saved} variant={saved?'tonal':'secondary'}
         aria-label={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
         disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}>
@@ -235,9 +231,9 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
     })}
    </View>
    {result.pages>1?<Row alignItems="center" gap="sm">
-    <Button compact variant="secondary" disabled={result.page===0} onPress={()=>changePage(result.page-1)}>الصفحة السابقة للمتاجر</Button>
+    <Button compact variant="secondary" disabled={result.page===0} onPress={()=>onPage(result.page-1)}>الصفحة السابقة للمتاجر</Button>
     <Body role="status">صفحة {result.page+1} من {result.pages}</Body>
-    <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>changePage(result.page+1)}>الصفحة التالية للمتاجر</Button>
+    <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>onPage(result.page+1)}>الصفحة التالية للمتاجر</Button>
    </Row>:null}
   </Stack>
   </>:null}
