@@ -36,6 +36,7 @@ export function CustomerExperience(){
  const [inspected,setInspected]=useState<Offer|null>(null);
  const [accountPanel,setAccountPanel]=useState<AccountDestination|null>(null);
  const [location,setLocation]=useState(false);
+ const [locationFromAccount,setLocationFromAccount]=useState(false);
  const [store,setStore]=useState(()=>new URLSearchParams(window.location.search).has('previewStore'));
  const [panel,setPanel]=useState<'search'|'cart'|'share'|'rating'|null>(null);
  const [query,setQuery]=useState('');
@@ -55,14 +56,14 @@ export function CustomerExperience(){
   <ScrollView contentContainerStyle={{padding:16,gap:16}}>
    {!store?<CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}
     locationLabel={location?'عدن · منطقة التجربة':'اختر الموقع'}
-    onOpenLocation={()=>{setStore(false);dispatch({type:'navigate',screen:'location'})}}
+    onOpenLocation={()=>{setLocationFromAccount(page==='account');setStore(false);dispatch({type:'navigate',screen:'location'})}}
     onOpenUtility={destination=>{setStore(false);dispatch({type:'navigate',screen:destination})}}/>:null}
    <Body color="muted">تجربة ببيانات اصطناعية · لا يمكن إنشاء طلب فعلي</Body>
    {state.screen==='location'?<Card gap="sm"><Title>موقع التصفح</Title>
     <Body color="muted">بيانات اصطناعية للتجربة.</Body>
-    <Button selected={location} onPress={()=>{setLocation(true);navigate('browse')}}>عدن · منطقة التجربة</Button>
-    <Button variant="ghost" onPress={()=>{setLocation(false);navigate('browse')}}>إلغاء تحديد الموقع</Button>
-    <Button variant="secondary" onPress={()=>navigate('market')}>إغلاق اختيار الموقع</Button>
+    <Button selected={location} onPress={()=>{setLocation(true);navigate(locationFromAccount?'account':'browse')}}>عدن · منطقة التجربة</Button>
+    <Button variant="ghost" onPress={()=>{setLocation(false);navigate(locationFromAccount?'account':'browse')}}>إلغاء تحديد الموقع</Button>
+    <Button variant="secondary" onPress={()=>navigate(locationFromAccount?'account':'market')}>إغلاق اختيار الموقع</Button>
    </Card>:extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
     {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}

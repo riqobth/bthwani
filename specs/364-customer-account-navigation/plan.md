@@ -20,3 +20,21 @@ embedded-preview, and account-security journeys passed, including Captain
 arrival and Operator escalation, preview write isolation, and browser
 reauthentication for all four roles. TypeScript, check:live and check:fast
 passed. Native app rendering and manual screen readers were outside this run.
+
+## Account browsing location
+
+On the connected Android reference, the account menu shows the current city
+and opens a city chooser. REA frame
+`ev_6d28138112c2db972416576c9f3c4cdad35ed20613d3afc2fba4d2a5db812234`
+records the chooser. The observed flow ended by closing it without selecting
+a city. BTHWANI gives its existing location control room for the full label
+on the account page. Selecting a city, service area, or saved address from
+the account keeps that page open. Discovery still uses the chosen context.
+The Operator's embedded Customer preview exercises the same transition
+with a synthetic location.
+
+The narrow Web preview passed at 390 px. The isolated saved-address journey
+passed with the account route preserved and no address writes during the
+location change. The four embedded previews passed their isolation checks.
+All four Web builds, check:live and check:fast passed. Native app rendering
+and manual assistive-technology checks remain open.

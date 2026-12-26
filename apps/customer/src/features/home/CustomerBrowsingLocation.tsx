@@ -52,7 +52,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  },[location,session,scope,open,current,onChange]);
  function choose(next:BrowsingLocation|null){
   onChange(next);setOpen(false);
-  router.replace({pathname:'/',params:{browse:'1'}});
+  if(page!=='account')router.replace({pathname:'/',params:{browse:'1'}});
  }
  const label=selected?
   selected.city?`${selected.city.cityName} · كل مناطق التوصيل`:

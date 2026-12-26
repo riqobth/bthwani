@@ -1056,7 +1056,8 @@ async function verify() {
    await locationDialog.getByRole('button',{name:/^المنزل ·/}).waitFor();
    await locationDialog.getByRole('button',{name:/^المنزل ·/}).click();
    await locationDialog.waitFor({state:'hidden'});
-   await buyer.waitForURL(u=>u.searchParams.get('browse')==='1');
+   assert.equal(new URL(buyer.url()).searchParams.get('account'),'1');
+   await buyer.getByText('إدارة الحساب',{exact:true}).waitFor();
    await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
    await buyer.getByRole('button',{name:'الدعم',exact:true}).click();
    await buyer.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();

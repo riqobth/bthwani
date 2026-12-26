@@ -31,6 +31,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
  const t=useDesignTheme();
  const {width}=useWindowDimensions();
  const wide=width>=850;
+ const accountLocation=page==='account'&&!!onOpenLocation;
  function location(){if(onOpenLocation){onOpenLocation();return}if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',location:'1'}})}
  function utility(destination:Utility){
   if(onOpenUtility){onOpenUtility(destination);return}
@@ -45,12 +46,13 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    </Pressable>)}
  </Stack>;
  const locationButton=<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
-  style={{minHeight:controlMetrics.compactHeight,maxWidth:wide?300:132,paddingHorizontal:spacing.sm,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
+  style={{minHeight:controlMetrics.compactHeight,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
+   borderRadius:controlMetrics.radius,backgroundColor:accountLocation?t.tint:undefined,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
   <Feather name="map-pin" size={20} color={t.accent}/>
-  <View style={{flexShrink:1}}><Body color="accent">{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Body></View>
+  <View style={{flexShrink:1}}><Body color="accent">{accountLocation?'موقع التصفح · ':''}{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Body></View>
  </Pressable>;
  if(!wide)return <Stack gap="xs"><Stack background="surface" radius="card" padding="xs" flexDirection="row" alignItems="center">
-  {locationButton}
+  {!accountLocation?locationButton:null}
   <Stack flex={1} flexDirection="row" alignItems="center" gap="xs">
    <View style={{flex:1}}/>
    <BrandSignature appRole="customer" compact/>
@@ -60,16 +62,17 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
    <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
   </Pressable>
- </Stack><PwaInstall/></Stack>;
+ </Stack>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer"/>
    <View style={{flex:1}}/>
    {utilities}
-   {locationButton}
+   {!accountLocation?locationButton:null}
    <PwaInstall/>
   </Stack>
   <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate}/>
+  {accountLocation?locationButton:null}
  </Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
