@@ -69,15 +69,9 @@ SELECT geography.delete_customer_address(
 )::bigint AS result;
 
 -- name: ListCityOperatingHours :many
-SELECT c.id AS city_id, c.country_code, c.name AS city_name,
-       COALESCE(h.schedule_enabled, false) AS schedule_enabled,
-       geography.city_platform_open(c.id, now()) AS open_now,
-       COALESCE(h.weekly_hours, '[[],[],[],[],[],[],[]]'::jsonb) AS weekly_hours,
-       COALESCE(h.revision, 1)::bigint AS revision
-FROM geography.cities c
-LEFT JOIN geography.city_operating_hours h ON h.city_id = c.id
-WHERE c.active = true
-ORDER BY c.country_code, c.name COLLATE "C", c.id;
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+ORDER BY country_code, city_name COLLATE "C", city_id;
 
 -- name: ReadCityOperatingHours :one
 SELECT c.id AS city_id, c.country_code, c.name AS city_name,

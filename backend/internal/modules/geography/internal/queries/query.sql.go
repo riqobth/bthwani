@@ -185,36 +185,20 @@ func (q *Queries) ListActiveServiceAreas(ctx context.Context) ([]GeographyActive
 }
 
 const listCityOperatingHours = `-- name: ListCityOperatingHours :many
-SELECT c.id AS city_id, c.country_code, c.name AS city_name,
-       COALESCE(h.schedule_enabled, false) AS schedule_enabled,
-       geography.city_platform_open(c.id, now()) AS open_now,
-       COALESCE(h.weekly_hours, '[[],[],[],[],[],[],[]]'::jsonb) AS weekly_hours,
-       COALESCE(h.revision, 1)::bigint AS revision
-FROM geography.cities c
-LEFT JOIN geography.city_operating_hours h ON h.city_id = c.id
-WHERE c.active = true
-ORDER BY c.country_code, c.name COLLATE "C", c.id
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+ORDER BY country_code, city_name COLLATE "C", city_id
 `
 
-type ListCityOperatingHoursRow struct {
-	CityID          int64
-	CountryCode     string
-	CityName        string
-	ScheduleEnabled bool
-	OpenNow         bool
-	WeeklyHours     []byte
-	Revision        int64
-}
-
-func (q *Queries) ListCityOperatingHours(ctx context.Context) ([]ListCityOperatingHoursRow, error) {
+func (q *Queries) ListCityOperatingHours(ctx context.Context) ([]GeographyPublicCityOperatingHour, error) {
 	rows, err := q.db.Query(ctx, listCityOperatingHours)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListCityOperatingHoursRow
+	var items []GeographyPublicCityOperatingHour
 	for rows.Next() {
-		var i ListCityOperatingHoursRow
+		var i GeographyPublicCityOperatingHour
 		if err := rows.Scan(
 			&i.CityID,
 			&i.CountryCode,
