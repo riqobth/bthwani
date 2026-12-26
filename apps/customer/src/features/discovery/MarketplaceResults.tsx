@@ -24,14 +24,14 @@ import {serviceCities} from '../home/browsing-location';
 import {NearbyLocationPicker} from './NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from './nearby-stores';
 
-function StoreAvatar({name,imageUri,imageAlt}:{name:string;imageUri?:string;imageAlt?:string}){
+function StoreAvatar({name,imageUri,imageAlt,size=88}:{name:string;imageUri?:string;imageAlt?:string;size?:number}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const [failed,setFailed]=useState<string>();
  const word=name.trim().split(/\s+/).at(-1)??'';
  const initial=Array.from(word.replace(/^ال(?=.)/u,''))[0]??'•';
  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
   {...(Platform.OS==='web'?{'aria-hidden':true}:{})}
-  style={{width:76,height:76,backgroundColor:t.tint,borderRadius:14,overflow:'hidden',
+  style={{width:size,height:size,backgroundColor:t.tint,borderRadius:14,overflow:'hidden',
    alignItems:'center',justifyContent:'center'}}>
   {imageUri&&failed!==imageUri?<Image source={{uri:imageUri}} accessibilityLabel={imageAlt||name}
    onError={()=>setFailed(imageUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>:
@@ -357,40 +357,59 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;
      const saved=favorites.saved?.has(store.id);
-     const logo=storeMedia.rows.find(media=>media.storeId===store.id)?.logo;
+     const media=storeMedia.rows.find(row=>row.storeId===store.id);
+     const logo=media?.logo;
+     const cover=media?.cover;
+     const primaryImage=cover?api.storeMediaImageUri(store.id,'cover',cover.digest):logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined;
+     const primaryAlt=cover?.alt??logo?.alt;
+     const activeCampaign=campaigns.find(c=>c.storeId===store.id);
+     const isOpen=acceptsOrders(store);
+     const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`market-store-${store.id}`}
-      style={{width:wide?'32%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,
-       padding:12,gap:8,...elevation.card}}>
-      <View style={{flexDirection:'row',alignItems:'flex-start',gap:12}}>
+      style={{width:wide?'32%':'100%',borderRadius:16,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,
+       padding:10,...elevation.card}}>
+      <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>
        <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
-        style={{flex:1,flexDirection:'row',alignItems:'flex-start',gap:12}}>
-        <StoreAvatar name={store.name} imageAlt={logo?.alt}
-         imageUri={logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined}/>
-        <Stack flex={1} gap="xs">
-         <ItemTitle>{store.name}</ItemTitle>
-         <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
-         {nearby?<Body color="muted">{store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):'المسافة غير متاحة'}</Body>:null}
+        style={{flex:1,flexDirection:'row',alignItems:'center',gap:10,minWidth:0}}>
+        <View style={{width:88,height:88,position:'relative',flexShrink:0}}>
+         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={88}/>
+         {cover&&logo?<View style={{position:'absolute',bottom:-4,start:-4,width:34,height:34,borderRadius:17,
+          borderWidth:2,borderColor:t.surface,overflow:'hidden',backgroundColor:t.surface}}>
+          <Image source={{uri:api.storeMediaImageUri(store.id,'logo',logo.digest)}} accessibilityLabel={logo.alt||store.name}
+           contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>
+         </View>:null}
+         {(store.rating&&store.rating.count>0)||distanceText?<View style={{position:'absolute',bottom:4,end:4,flexDirection:'row',
+          alignItems:'center',gap:4,backgroundColor:t.overlay,borderRadius:8,paddingHorizontal:6,paddingVertical:2}}>
+          {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'700'}]}>{`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}</Text>:null}
+          {distanceText?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'600'}]}>{distanceText}</Text>:null}
+         </View>:null}
+        </View>
+        <View style={{flex:1,minWidth:0,gap:4}}>
+         <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
+         <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.address?`${store.city} · ${store.address}`:store.city}</Text>
+         {store.activity?<Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.activity}</Text>:null}
          <Row gap="xs" alignItems="center" flexWrap="wrap">
-          {store.rating&&store.rating.count>0?<Badge tone="neutral">{`★ ${(store.rating.total/store.rating.count).toFixed(1)} (${store.rating.count})`}</Badge>:null}
-          {acceptsOrders(store)?<Badge tone="success">مفتوح</Badge>:
-           <Badge tone="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل':'لا توجد طريقة خدمة متاحة'}</Badge>}
+          {activeCampaign?<Badge tone="accent">{activeCampaign.code}</Badge>:null}
+          {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
+          {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
+          {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
          </Row>
-        </Stack>
+        </View>
        </Pressable>
-       {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
-        accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
-        disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
-        style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}>
-        <Feather name="heart" size={21} color={saved?t.accent:t.muted}/>
-       </Pressable>:null}
+       <View style={{justifyContent:'space-between',alignItems:'flex-end',flexShrink:0}}>
+        <View style={{backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
+         <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700',fontSize:11}]}>
+          {isOpen?'مفتوح':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
+         </Text>
+        </View>
+        {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
+         accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
+         disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
+         style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}>
+         <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
+        </Pressable>:null}
+       </View>
       </View>
-      <Row alignItems="center" gap="xs" flexWrap="wrap">
-       <Body color="muted">{store.activity}</Body>
-       {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
-       {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
-       {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
-      </Row>
-      <Button compact touchTarget variant="tonal" disabled={busy} onPress={()=>onOpenCard(store.id)}>تصفّح المتجر</Button>
      </View>;
     })}
    </View>
