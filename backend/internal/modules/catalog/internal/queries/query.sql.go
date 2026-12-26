@@ -749,6 +749,40 @@ func (q *Queries) OwnerVariableOffers(ctx context.Context, arg OwnerVariableOffe
 	return result, err
 }
 
+const privateItemImage = `-- name: PrivateItemImage :one
+SELECT catalog.private_item_image($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type PrivateItemImageParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	Item    int64
+}
+
+func (q *Queries) PrivateItemImage(ctx context.Context, arg PrivateItemImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, privateItemImage, arg.Subject, arg.StoreID, arg.Item)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const privateVariantImage = `-- name: PrivateVariantImage :one
+SELECT catalog.private_variant_image($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type PrivateVariantImageParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	Variant int64
+}
+
+func (q *Queries) PrivateVariantImage(ctx context.Context, arg PrivateVariantImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, privateVariantImage, arg.Subject, arg.StoreID, arg.Variant)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const productCategoryPage = `-- name: ProductCategoryPage :one
 SELECT catalog.product_category_page($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -1177,6 +1211,66 @@ func (q *Queries) SetOperatorVariantImage(ctx context.Context, arg SetOperatorVa
 		arg.Variant,
 		arg.Expected,
 		arg.Content,
+	)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
+const setPrivateItemImage = `-- name: SetPrivateItemImage :one
+SELECT catalog.set_private_item_image($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bytea,$6::text,$7::boolean)::integer AS status
+`
+
+type SetPrivateItemImageParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	Item      int64
+	Expected  string
+	Content   []byte
+	Rights    string
+	Confirmed bool
+}
+
+func (q *Queries) SetPrivateItemImage(ctx context.Context, arg SetPrivateItemImageParams) (int32, error) {
+	row := q.db.QueryRow(ctx, setPrivateItemImage,
+		arg.Subject,
+		arg.StoreID,
+		arg.Item,
+		arg.Expected,
+		arg.Content,
+		arg.Rights,
+		arg.Confirmed,
+	)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
+const setPrivateVariantImage = `-- name: SetPrivateVariantImage :one
+SELECT catalog.set_private_variant_image($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bytea,$6::text,$7::boolean)::integer AS status
+`
+
+type SetPrivateVariantImageParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	Variant   int64
+	Expected  string
+	Content   []byte
+	Rights    string
+	Confirmed bool
+}
+
+func (q *Queries) SetPrivateVariantImage(ctx context.Context, arg SetPrivateVariantImageParams) (int32, error) {
+	row := q.db.QueryRow(ctx, setPrivateVariantImage,
+		arg.Subject,
+		arg.StoreID,
+		arg.Variant,
+		arg.Expected,
+		arg.Content,
+		arg.Rights,
+		arg.Confirmed,
 	)
 	var status int32
 	err := row.Scan(&status)

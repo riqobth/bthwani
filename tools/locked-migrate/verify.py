@@ -2552,6 +2552,9 @@ try:
         verify_shopping_group_concurrency(sql,cash_writer,finish,wait,sleeping,check)
 
         latest=int(version())
+        with (SOURCE.parent/"tests/private_catalogue_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Private catalogue images enforce Store access, rights and revision recovery",images.returncode==0)
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
         (migrations/f"{probe1:05d}_lock_probe.sql").write_text("-- +goose Up\nCREATE TABLE public.lock_probe (id integer PRIMARY KEY);\nINSERT INTO public.lock_probe VALUES (1);\nSELECT pg_sleep(5);\n-- +goose Down\nDROP TABLE public.lock_probe;\n")

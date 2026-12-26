@@ -327,7 +327,7 @@ async function main(){
   const orderWrites=[];
   const recordOrder=request=>{if(new URL(request.url()).pathname==='/orders'&&request.method()!=='GET')orderWrites.push(request.url())};
   customer.on('request',recordOrder);
-  await customer.getByRole('button',{name:'مقارنة السلة بميزانيتي',exact:true}).click();
+  await customer.getByRole('button',{name:'مقارنة الميزانية',exact:true}).click();
   await customer.getByLabel('ميزانية الأصناف',{exact:true}).fill('1.25');
   await customer.getByRole('button',{name:'مقارنة الأسعار الحالية',exact:true}).click();
   await customer.getByText(/تتجاوز السلة الميزانية بمقدار/).waitFor();
@@ -525,10 +525,8 @@ async function main(){
   await proposalRow.waitFor({state:'hidden'});
   await op.getByRole('button',{name:'جميع الاقتراحات',exact:true}).click();
   await proposalRow.getByRole('button',{name:'الصورة',exact:true}).click();
-  await op.getByRole('dialog').locator('input[type=file]').setInputFiles({name:'sample.png',mimeType:'image/png',
-   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR4nGP4z8AARGDiPwMAHfAD/aAzCYkAAAAASUVORK5CYII=','base64')});
-  await op.getByRole('button',{name:'حفظ الصورة',exact:true}).click();
-  await op.getByText('تم حفظ الصورة.',{exact:true}).waitFor();
+  await op.getByText('يدير التاجر صورة المنتج الخاص بالمتجر.',{exact:true}).waitFor();
+  assert.equal(await op.getByRole('button',{name:'حفظ الصورة',exact:true}).count(),0);
   await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
   await op.getByRole('button',{name:'قيد المراجعة',exact:true}).click();
   await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
@@ -539,6 +537,16 @@ async function main(){
   const added=m.waitForResponse(r=>r.url().endsWith('/shared-catalogue-offers')&&r.request().method()==='POST');
   await m.getByRole('button',{name:'إضافة إلى المتجر',exact:true}).click();
   assert.equal((await added).status(),200);
+  await m.getByRole('button',{name:/^تحرير العرض — .*خبز خاص بالمتجر/}).first().click();
+  const imageChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار صورة المنتج',exact:true}).click();
+  await (await imageChooser).setFiles({name:'synthetic.png',mimeType:'image/png',
+   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR4nGP4z8AARGDiPwMAHfAD/aAzCYkAAAAASUVORK5CYII=','base64')});
+  await m.getByRole('button',{name:'أؤكد حق استخدام الصورة للمتجر',exact:true}).click();
+  await m.getByLabel('مرجع حق الاستخدام').fill('Synthetic promotion fixture');
+  await m.getByRole('button',{name:'حفظ صورة المنتج',exact:true}).click();
+  await m.getByText('حُفظت صورة المنتج.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إلغاء التحرير',exact:true}).click();
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByLabel('اسم المنتج أو الباركود').fill('خبز خاص بالمتجر');
   await m.getByRole('button',{name:'بحث في الكتالوج',exact:true}).click();

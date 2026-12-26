@@ -1,8 +1,9 @@
 import {CatalogueProposals} from './CatalogueProposals';
+import {PrivateVariantImageEditor} from './PrivateVariantImageEditor';
 import {FixedPackForm,type PackMeasurement} from './FixedPackForm';
 import {normalizeGTIN,ServiceError,validSharedCatalogueOffer,parseIntegerInput,type SharedCatalogueOfferInput,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
-import {useMemo,useRef,useState} from 'react';
+import {useCallback,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
@@ -27,7 +28,9 @@ function offerSlot(scope:string|undefined,storeId:number){
  }catch{return null}
 }
 
-export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAccess;blocked:boolean;onChanged:()=>Promise<void>}){
+export function SharedCataloguePicker({access,blocked,onChanged,onImagePendingChange }:{access:GTINAccess;blocked:boolean;onChanged:()=>Promise<void>;onImagePendingChange:(pending:boolean)=>void}){
+ const [imagePending,setImagePending]=useState(false);
+ const imagePendingChange=useCallback((value:boolean)=>{setImagePending(value);onImagePendingChange(value)},[onImagePendingChange]);
  const scope=access.client.context(access.session);
  const slot=useMemo(()=>offerSlot(scope,access.storeId),[scope,access.storeId]);
  const [pending,setPending]=useState<SharedCatalogueOfferInput|null|'unavailable'>(()=>slot?.read()??(slot?null:'unavailable'));
@@ -89,13 +92,15 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
   {pending==='unavailable'?<Banner tone="warning">تعذر قراءة مرجع العملية السابقة. لا تبدأ عملية جديدة حتى تستعيد سياق الحساب.</Banner>:null}
   {pending&&pending!=='unavailable'?<Button disabled={busy||blocked} onPress={()=>void submit()}>إعادة تأكيد إضافة المتغير #{pending.variantId}</Button>:null}
   {!pending?<>
-   <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked}/>
-   <Button variant="secondary" disabled={busy||blocked} onPress={()=>void search()}>بحث في الكتالوج</Button>
-   {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked}
+   <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked||imagePending}/>
+   <Button variant="secondary" disabled={busy||blocked||imagePending} onPress={()=>void search()}>بحث في الكتالوج</Button>
+   {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked||imagePending}
     onPress={()=>{if(selected?.variantId!==row.variantId)resetPack();setSelected(row);setError('')}}>{row.scopeStoreId===null?'مشترك':'خاص بمتجرك'} · {row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
-   {rows.length>0&&rows.length%50===0?<Button variant="secondary" disabled={busy||blocked} onPress={()=>void search(rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
+   {rows.length>0&&rows.length%50===0?<Button variant="secondary" disabled={busy||blocked||imagePending} onPress={()=>void search(rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
    {selected?<Stack gap="sm">
     <Badge tone="accent">{selected.scopeStoreId===null?'منتج مشترك':'خاص بمتجرك'}</Badge><Body>{selected.title} · {selected.label}</Body>
+    {selected.scopeStoreId===access.storeId?<PrivateVariantImageEditor key={selected.variantId} access={access}
+     variantId={selected.variantId} blocked={busy||blocked||!!pending} onPendingChange={imagePendingChange}/>:<Body color="muted">صور المنتجات المشتركة يديرها المشغّل.</Body>}
     <Button variant="secondary" disabled={busy||blocked||!!pending} onPress={()=>setPackOpen(v=>!v)}>حساب عبوات ثابتة القياس</Button>
     {packOpen?<FixedPackForm busy={busy||blocked} currency={currency.trim()} onClose={()=>setPackOpen(false)}
      onApply={(pack,definition)=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setQty(String(pack.stockQty));setMeasurement(definition);setPackOpen(false)}}/>:null}
@@ -108,9 +113,9 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
     <Field label="العملة" value={currency} onChangeText={setCurrency} disabled={busy||blocked||!!measurement}/>
     <Field label="المخزون الأولي" keyboardType="numeric" value={qty} onChangeText={setQty} disabled={busy||blocked||!!measurement}/>
     <Row gap="sm"><Button variant="secondary" selected={available} disabled={busy||blocked} onPress={()=>setAvailable(v=>!v)}>{available?'متاح للبيع':'غير متاح للبيع'}</Button></Row>
-    <Button disabled={busy||blocked||!canSave} onPress={()=>void submit()}>إضافة إلى المتجر</Button>
+    <Button disabled={busy||blocked||imagePending||!canSave} onPress={()=>void submit()}>إضافة إلى المتجر</Button>
    </Stack>:null}
   </>:null}
-  <CatalogueProposals access={access} selected={selected} blocked={blocked||busy} onSelect={v=>{if(selected?.variantId!==v.variantId)resetPack();setSelected(v);setError('')}}/>
+  <CatalogueProposals access={access} selected={selected} blocked={blocked||busy||imagePending} onSelect={v=>{if(selected?.variantId!==v.variantId)resetPack();setSelected(v);setError('')}}/>
  </Stack>;
 }

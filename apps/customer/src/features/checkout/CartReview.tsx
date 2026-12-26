@@ -70,13 +70,8 @@ function cartItemsCountLabel(count:number){
  return `${count} صنفًا`;
 }
 
-export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
- api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
-}){
- const [confirmClear,setConfirmClear]=useState(false);
- const fulfillment=storeFulfillment(store);
- const storeDeliveryOk=fulfillment.storeDelivery;
- const platformDeliveryOk=fulfillment.platformDelivery;
+// Keep checkout inputs when the Store invoice is dismissed and reopened.
+export function useCartReviewDraft(store:PublishedStore){
  const [deliverySource,setDeliverySource]=useState<DeliverySource>();
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
@@ -86,8 +81,28 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const [showDestinationPin,setShowDestinationPin]=useState(false);
  const [locationReview,setLocationReview]=useState<{key:string;confirmed:boolean}|null>(null);
  const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
- const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const [couponState,setCouponState]=useState<{scope:string;coupon:AppliedCouponPreview}|null>(null);
+ const [confirmedCash,setConfirmedCash]=useState<string|null>(null);
+ const [walletInput,setWalletInput]=useState('');
+ const [cashSelection,setCashSelection]=useState<string|null>(null);
+ return {deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
+  savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
+  pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,cashSelection,setCashSelection};
+}
+
+export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,draft,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
+ draft:ReturnType<typeof useCartReviewDraft>;
+ api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
+}){
+ const [confirmClear,setConfirmClear]=useState(false);
+ const fulfillment=storeFulfillment(store);
+ const storeDeliveryOk=fulfillment.storeDelivery;
+ const platformDeliveryOk=fulfillment.platformDelivery;
+ const {deliverySource,setDeliverySource,selectedAreaId,setSelectedAreaId,recipientName,setRecipientName,street,setStreet,
+  savedSelection,setSavedSelection,selectedPin,setSelectedPin,showDestinationPin,setShowDestinationPin,locationReview,setLocationReview,
+  pickupSelection,setPickupSelection,couponState,setCouponState,confirmedCash,setConfirmedCash,walletInput,setWalletInput,
+  cashSelection,setCashSelection}=draft;
+ const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??review.total)===0;
@@ -106,16 +121,13 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const [attempt,setAttempt]=useState(0);
  const requestScope=useMemo(()=>eligibilityScope?{key:eligibilityScope,attempt,api}:null,[eligibilityScope,attempt,api]);
  const [availability,setAvailability]=useState<{scope:NonNullable<typeof requestScope>;state:'wallet'|'cash'|'mixed'|'agreement_gap'}|{scope:NonNullable<typeof requestScope>;failed:true}|null>(null);
- const [confirmedCash,setConfirmedCash]=useState<string|null>(null);
- const [walletInput,setWalletInput]=useState('');
  const walletMinor=review.currency?parseMoneyInput(walletInput,review.currency):null;
  const mixedRequired=availability?.scope===requestScope&&!!availability&&'state' in availability&&availability.state==='mixed'&&payableTotal!==null&&payableTotal>0;
  const validWalletShare=walletMinor!==null&&walletMinor>0&&payableTotal!==null&&walletMinor<payableTotal;
  const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'&&(!mixedRequired||validWalletShare)
   ? JSON.stringify([eligibilityScope,payableTotal,mixedRequired?walletMinor:'cash',review.items,
      effectiveAreaId,address,recipientName,selectedPin,savedSelection]) : null;
- const [cashSelection,setCashSelection]=useState<string|null>(null);
- useEffect(()=>{void eligibilityScope;setWalletInput('');setCashSelection(null);setConfirmedCash(null)},[eligibilityScope]);
+ useEffect(()=>{void eligibilityScope;setWalletInput('');setCashSelection(null);setConfirmedCash(null)},[eligibilityScope, setConfirmedCash, setWalletInput, setCashSelection]);
  const previousBusy=useRef(busy);
  const recheckAvailability=()=>{
   setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
@@ -125,10 +137,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
    setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
   }
   previousBusy.current=busy;
- },[busy]);
+ },[busy, setCashSelection]);
  useEffect(()=>{
   setCashSelection(value=>value===selectionScope?value:null);
- },[selectionScope]);
+ },[selectionScope, setCashSelection]);
  useEffect(()=>{
   if(!requestScope||!api||!review.currency)return;
   let active=true;
@@ -146,7 +158,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
 
  useEffect(()=>{
   setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
- },[effectiveAreaId]);
+ },[effectiveAreaId, setStreet]);
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
  const deliveryValid=effectiveSource!==undefined&&effectiveAreaId!==undefined&&
@@ -165,7 +177,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const selectedAddress=staleAddress?undefined:selectedSnapshot;
  const locationKey=effectiveMethod==='delivery'&&pin&&!staleAddress?
   JSON.stringify([scope,store.id,effectiveSource,effectiveAreaId,trimmedAddress,trimmedRecipient,pin.latitude,pin.longitude]):null;
- useEffect(()=>{setLocationReview(current=>current?.key===locationKey?current:null)},[locationKey]);
+ useEffect(()=>{setLocationReview(current=>current?.key===locationKey?current:null)},[locationKey, setLocationReview]);
  const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,...(selectedAddress?{savedAddressId:selectedAddress.id}:{}),deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient,...(pin?{latitude:pin.latitude,longitude:pin.longitude}:{})}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
@@ -192,7 +204,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const needsCashConfirmation=!!currentQualification&&'value' in currentQualification&&
   currentQualification.value.verifiedSuccessfulOrderCount<3;
  const confirmationKey=cashSelected&&scope?cashConfirmationKey(scope,store.id,review.items,baseCheckout,payableTotal):null;
- useEffect(()=>setConfirmedCash(current=>current===confirmationKey?current:null),[confirmationKey]);
+ useEffect(()=>setConfirmedCash(current=>current===confirmationKey?current:null),[confirmationKey, setConfirmedCash]);
  const cashConfirmed=!!confirmationKey&&confirmedCash===confirmationKey;
  const riskBlocked=cashSelected&&(!currentQualification||'failed' in currentQualification||
   (needsCashConfirmation&&!cashConfirmed));

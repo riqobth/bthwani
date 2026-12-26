@@ -1,5 +1,6 @@
 import {type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type HandoverMethod} from '@bthwani/api-client';
-import {Body,Button,Stack} from './components';
+import {Badge,Body,Button,Row,Stack} from './components';
+import Feather from '@expo/vector-icons/Feather';
 import {useState,type ReactNode} from 'react';
 import {Modal,Pressable,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
@@ -29,20 +30,21 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
+export function StoreOverview({store,media,mediaImageUri,onRetry,onRefresh,refreshDisabled,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,shopping=false,children}:{store:PublishedStore;media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;onRefresh?:()=>void;refreshDisabled?:boolean;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;shopping?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
  const {width}=useWindowDimensions();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
+ const [details,setDetails]=useState(false);
  const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
  return <>
   <Stack radius="panel" gap="sm">
-   {cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
+   {!shopping&&cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
     onPress={()=>setExpandedCover(cover)}>
     <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="cover" cachePolicy="none"
      onError={()=>setFailedCover(cover)} style={{width:'100%',aspectRatio:width<600?1.9:2.8,maxHeight:320,borderRadius:16}}/>
    </Pressable>:null}
-   {cover?<Modal visible={expandedCover===cover} transparent animationType="fade" onRequestClose={()=>setExpandedCover(undefined)}>
+   {!shopping&&cover?<Modal visible={expandedCover===cover} transparent animationType="fade" onRequestClose={()=>setExpandedCover(undefined)}>
     <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
      <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="contain" cachePolicy="none"
       style={{width:'100%',height:'65%'}}/>
@@ -50,15 +52,29 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onM
     </View>
    </Modal>:null}
    {mediaFailed?<View style={{alignSelf:'flex-start'}}><Button compact variant="tonal" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>تحديث صور المتجر</Button></View>:null}
-   <Stack gap="sm">
-     {children?<Stack background="surface" radius="card" padding="sm" gap="xs">{children}</Stack>:null}
+   <Stack gap="sm" {...(shopping?{padding:"md" as const}:{})}>
+     {shopping?<Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="xs">
+      <Badge tone={store.acceptingOrders&&(!store.scheduleEnabled||store.openNow)?'success':'neutral'}>
+       {store.acceptingOrders&&(!store.scheduleEnabled||store.openNow)?'مفتوح للطلبات':'مغلق حاليًا'}
+      </Badge>
+      {children}
+     </Row>:children?<Stack background="surface" radius="card" padding="sm" gap="xs">{children}</Stack>:null}
+     {shopping?<Row alignItems="center" justifyContent="space-between" gap="xs">
+      <Button compact touchTarget variant="ghost" expanded={details} onPress={()=>setDetails(v=>!v)}>
+       {details?'إخفاء معلومات المتجر والتوصيل':'معلومات المتجر والتوصيل'}
+      </Button>
+      {onRefresh?<Pressable accessibilityRole="button" accessibilityLabel="تحديث المتجر والعروض" disabled={refreshDisabled} onPress={onRefresh}
+       style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}>
+       <Feather name="refresh-cw" size={20} color={theme.accent}/>
+      </Pressable>:null}
+     </Row>:null}
      {onRetry?<Stack background="surface" radius="card" padding="xs"><Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button></Stack>:null}
-     <Stack background="surface" radius="card" padding="sm" gap="xs">
+     {!shopping||details?<Stack background="surface" radius="card" padding="sm" gap="xs">
       <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}
        compact mapAction={<StoreMapAction store={store} preview={!mapNavigation} compact/>}/>
-     </Stack>
+     </Stack>:null}
    </Stack>
-   {store.scheduleEnabled?<Stack background="surface" radius="card" padding="xs"><StoreHours hours={store.weeklyHours}/></Stack>:null}
+   {store.scheduleEnabled&&(!shopping||details)?<Stack background="surface" radius="card" padding="xs"><StoreHours hours={store.weeklyHours}/></Stack>:null}
   </Stack>
  </>;
 }

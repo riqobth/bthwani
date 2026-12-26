@@ -83,12 +83,12 @@ export function CustomerExperience(){
     <Body>المتاح {inspected.stockQty}</Body><Button onPress={()=>setInspected(null)}>إغلاق التفاصيل</Button>
    </Card>:null}
    {store?<>
-    <StorefrontSurface appearance={preview?.store??defaultStoreAppearance}>
-     <StorefrontHeader name={previewStore.name} subtitle={`${previewStore.activity} · ${previewStore.city}`} appearance={preview?.store??defaultStoreAppearance}
+    <StorefrontSurface shopping appearance={preview?.store??defaultStoreAppearance}>
+     <StorefrontHeader shopping name={previewStore.name} subtitle={`${previewStore.activity} · ${previewStore.city}`} appearance={preview?.store??defaultStoreAppearance}
       backLabel="العودة إلى المتاجر" onBack={()=>navigate('browse')} busy={false} cartCount={review.lines.length}
       onSearch={()=>setPanel(panel==='search'?null:'search')} onCart={()=>setPanel(panel==='cart'?null:'cart')} onAccount={()=>navigate('account')}
       shareAction={<BrandIconAction label="مشاركة المتجر" icon={<Feather name="upload" size={21} color={theme.onBrand}/>} onPress={()=>setPanel('share')}/>}/>
-     <StoreOverview store={previewStore}>
+     <StoreOverview shopping store={previewStore}>
       <StorefrontRatingButton count={0} total={0} compact onPress={()=>setPanel('rating')}/>
       <Button compact variant="secondary" selected={storeSaved} onPress={()=>setStoreSaved(v=>!v)}>{storeSaved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
      </StoreOverview>

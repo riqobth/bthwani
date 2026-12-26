@@ -1,5 +1,6 @@
 import {MarketplaceBarcode} from './MarketplaceBarcode';
 import {MarketplaceProductSearch,type useMarketplaceProductSearch} from './MarketplaceProductSearch';
+import {MarketplaceProductShelf} from './MarketplaceProductShelf';
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
@@ -29,7 +30,7 @@ function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()
  const [failed,setFailed]=useState<string>();
  if(failed===uri)return null;
  return <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${alt}`} disabled={disabled} onPress={onPress}
-  style={{width:'100%',aspectRatio:2.15,borderRadius:radii.medium,overflow:'hidden',backgroundColor:t.tint}}>
+  style={{width:'38%',maxWidth:200,height:100,borderRadius:radii.medium,overflow:'hidden',backgroundColor:t.tint}}>
   <Image source={{uri}} accessibilityLabel={alt} onError={()=>setFailed(uri)} contentFit="cover" cachePolicy="none"
    style={{width:'100%',height:'100%'}}/>
  </Pressable>;
@@ -225,7 +226,9 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    <Button compact variant="secondary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
   </Stack>:null}
   {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
-  {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
+  {!barcodeOpen&&!productSearchOpen&&!browseOnly?<Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(true)}>البحث بالباركود</Button>:null}
+  {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى المتاجر</Button>
+   <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
@@ -377,53 +380,42 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
      const isOpen=acceptsOrders(store);
      const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`market-store-${store.id}`}
-      style={{width:wide?'32%':'100%',borderRadius:16,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,
-       padding:10,...elevation.card}}>
-      {cover?<StoreCover uri={api.storeMediaImageUri(store.id,'cover',cover.digest)} alt={store.name}
-       disabled={busy} onPress={()=>onOpenCard(store.id)}/>:null}
-      <View style={{flexDirection:cover?'column':'row',alignItems:'stretch',gap:10}}>
-       <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
-        style={{flex:1,flexDirection:'row',alignItems:'center',gap:10,minWidth:0}}>
-        <View style={{width:cover?52:88,height:cover?52:88,position:'relative',flexShrink:0}}>
-         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={cover?52:88}/>
-         {!cover&&((store.rating&&store.rating.count>0)||distanceText)?<View style={{position:'absolute',bottom:4,end:4,flexDirection:'row',
-          alignItems:'center',gap:4,backgroundColor:t.overlay,borderRadius:8,paddingHorizontal:6,paddingVertical:2}}>
-          {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'700'}]}>{`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}</Text>:null}
-          {distanceText?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'600'}]}>{distanceText}</Text>:null}
-         </View>:null}
-        </View>
-        <View style={{flex:1,minWidth:0,gap:4}}>
-         <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
-         <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.address?`${store.city} · ${store.address}`:store.city}</Text>
-         {cover&&((store.rating&&store.rating.count>0)||distanceText)?<Text style={[typeStyle('caption'),{color:t.muted}]}>
-          {store.rating&&store.rating.count>0?`★ ${(store.rating.total/store.rating.count).toFixed(1)}`:''}{distanceText?` · ${distanceText}`:''}
-         </Text>:null}
-         {store.activity?<Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.activity}</Text>:null}
-         <Row gap="xs" alignItems="center" flexWrap="wrap">
-          {activeCampaign?<View style={{flexDirection:'row',alignItems:'center',gap:3,backgroundColor:t.tint,borderRadius:999,paddingHorizontal:8,paddingVertical:2}}>
-           <Feather name="tag" size={11} color={t.accent}/>
-           <Text style={[typeStyle('caption'),{color:t.accent,fontWeight:'700',fontSize:11}]}>{activeCampaign.code}</Text>
-          </View>:null}
-          {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
-          {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
-          {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
-         </Row>
-        </View>
-       </Pressable>
-       <View style={{flexDirection:cover?'row':'column',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
-         <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
-         <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700',fontSize:11}]}>
-          {isOpen?'مفتوح':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
-         </Text>
-        </View>
-        {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
-         accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
-         disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
-         style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}>
-         <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
-        </Pressable>:null}
+      style={{width:wide?(width>=1200?'32%':'49%'):'100%',borderRadius:radii.card,backgroundColor:t.surface,
+       borderWidth:1,borderColor:t.border,padding:10,...elevation.card}}>
+      <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>
+       <View style={{flex:1,minWidth:0,gap:6}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
+         style={{flexDirection:'row',alignItems:'center',gap:8}}>
+         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={cover?44:64}/>
+         <View style={{flex:1,minWidth:0,gap:2}}>
+          <Text numberOfLines={2} style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
+          <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.muted}]}>{`${store.activity} · ${store.city}`}</Text>
+          {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.accent,fontWeight:'700'}]}>
+           {`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}{distanceText?` · ${distanceText}`:''}
+          </Text>:distanceText?<Text style={[typeStyle('caption'),{color:t.muted}]}>{distanceText}</Text>:null}
+         </View>
+        </Pressable>
+        <Row gap="xs" alignItems="center" flexWrap="wrap">
+         <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
+          <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
+          <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700'}]}>
+           {isOpen?'مفتوح للطلبات':!store.acceptingOrders?'مغلق':store.scheduleEnabled&&!store.openNow?'مغلق':'غير متاح'}
+          </Text>
+         </View>
+         {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
+         {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
+         {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
+         {activeCampaign?<Badge tone="accent">{activeCampaign.code}</Badge>:null}
+         {saved!==undefined?<Pressable accessibilityRole="button" accessibilityState={{selected:saved,disabled:busy||favorites.isPending(store.id)}}
+          accessibilityLabel={saved?`إزالة ${store.name} من المفضلة`:`حفظ ${store.name} في المفضلة`}
+          disabled={busy||favorites.isPending(store.id)} onPress={()=>void favorites.toggle(store.id)}
+          style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'}}>
+          <Feather name="heart" size={20} color={saved?t.accent:t.muted}/>
+         </Pressable>:null}
+        </Row>
        </View>
+       {cover?<StoreCover uri={api.storeMediaImageUri(store.id,'cover',cover.digest)} alt={store.name}
+        disabled={busy} onPress={()=>onOpenCard(store.id)}/>:null}
       </View>
      </View>;
     })}
@@ -434,6 +426,9 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>onPage(result.page+1)}>الصفحة التالية للمتاجر</Button>
    </Row>:null}
   </Stack>
+  {!searchMode&&!browseOnly&&!searching&&!hasFilters&&!filtersOpen&&!barcodeOpen&&categoryRead.items.length>0?
+   <MarketplaceProductShelf api={api} categories={productCategories} stores={allStores} disabled={busy}
+    onOpen={onOpenProduct} onCategory={openCategory}/>:null}
   </>:null}
  </Stack>;
 }

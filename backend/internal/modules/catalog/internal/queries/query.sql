@@ -227,3 +227,15 @@ SELECT catalog.public_related_catalogue(sqlc.arg(target_store)::bigint,
 
 -- name: PublicOfferOptionIDs :one
 SELECT catalog.public_offer_option_ids(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::bigint[] AS items;
+
+-- name: PrivateVariantImage :one
+SELECT catalog.private_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(variant)::bigint)::jsonb AS result;
+-- name: SetPrivateVariantImage :one
+SELECT catalog.set_private_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(variant)::bigint,
+ sqlc.arg(expected)::text,sqlc.arg(content)::bytea,sqlc.arg(rights)::text,sqlc.arg(confirmed)::boolean)::integer AS status;
+
+-- name: PrivateItemImage :one
+SELECT catalog.private_item_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(item)::bigint)::jsonb AS result;
+-- name: SetPrivateItemImage :one
+SELECT catalog.set_private_item_image(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(item)::bigint,
+ sqlc.arg(expected)::text,sqlc.arg(content)::bytea,sqlc.arg(rights)::text,sqlc.arg(confirmed)::boolean)::integer AS status;

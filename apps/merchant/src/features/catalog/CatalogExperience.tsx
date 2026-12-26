@@ -5,7 +5,8 @@ import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/st
 import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui-expo/storefront-categories';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import type {GTINAccess} from './GTINLookup';
 import {Modal,ScrollView} from 'react-native';
 import {formatMoney,type Offer,type StoreAppearance,type PublishedStore,type PublicStoreMedia,type StoreMediaKind} from '@bthwani/api-client';
 import {Body,BrandIconAction,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
@@ -13,7 +14,7 @@ import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {createExperience,updateExperience} from '@bthwani/experience';
 
 /** Preview the current form values with the same product card used by Customer. */
-export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>void;store?:{name:string;appearance:StoreAppearance;published?:StoreAppearance;
+export function CatalogExperience({item,onClose,store,imageAccess}:{item:Offer;onClose:()=>void;imageAccess?:GTINAccess;store?:{name:string;appearance:StoreAppearance;published?:StoreAppearance;
  snapshot?:PublishedStore;media?:PublicStoreMedia;rating?:{count:number;total:number;counts:number[]};mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string}}){
  const [details,setDetails]=useState(false);
  const [baseline,setBaseline]=useState(false);
@@ -22,6 +23,20 @@ export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>v
  const [favorite,setFavorite]=useState(false);
  const [storeFavorite,setStoreFavorite]=useState(false);
  const [collection,setCollection]=useState<StoreOfferCollection>('all');
+ const [imageUri,setImageUri]=useState<string>();
+ useEffect(()=>{
+  let live=true;
+  setImageUri(undefined);
+  if(imageAccess)void (async()=>{
+   try{
+    const image=await imageAccess.client.storePrivateItemImage(imageAccess.session,item.storeId,item.id);
+    if(live&&image.base64)setImageUri('data:image/jpeg;base64,'+image.base64);
+   }catch{
+    try{const images=await imageAccess.client.publicCatalogImages(item.storeId,[item.id]);if(live)setImageUri(images[0]?.uri)}catch{}
+   }
+  })();
+  return ()=>{live=false};
+ },[imageAccess,item.storeId,item.id]);
  const theme=useDesignTheme();
  const appearance=baseline&&store?.published?store.published:store?.appearance;
  const [session,setSession]=useState(()=>createExperience('product'));
@@ -37,13 +52,14 @@ export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>v
  return <Modal visible transparent={false} onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}>
    <Stack testID="catalog-experience" gap="md">
-    {store?<StorefrontSurface appearance={appearance??store.appearance}>
-     <StorefrontHeader name={store.name} subtitle={store.snapshot?`${store.snapshot.activity} · ${store.snapshot.city}`:'واجهة المتجر'}
+    {store?<StorefrontSurface shopping appearance={appearance??store.appearance}>
+     <StorefrontHeader shopping coverUri={store.media?.cover&&store.mediaImageUri&&store.snapshot?store.mediaImageUri(store.snapshot.id,'cover',store.media.cover.digest):undefined}
+      coverAlt={store.media?.cover?.alt} name={store.name} subtitle={store.snapshot?`${store.snapshot.activity} · ${store.snapshot.city}`:'واجهة المتجر'}
       appearance={appearance??store.appearance} logoUri={store.media?.logo&&store.mediaImageUri&&store.snapshot?store.mediaImageUri(store.snapshot.id,'logo',store.media.logo.digest):undefined}
       logoAlt={store.media?.logo?.alt} cartCount={quantity} backLabel="العودة من المعاينة" onBack={onClose} busy={false}
       onSearch={()=>setPanel(panel==='search'?null:'search')} onCart={()=>setPanel(panel==='cart'?null:'cart')} onAccount={()=>setPanel('account')}
       shareAction={<BrandIconAction label="مشاركة المتجر" icon={<Feather name="upload" size={21} color={theme.onBrand}/>} onPress={()=>setPanel('share')}/>}/>
-     {store.snapshot?<StoreOverview store={store.snapshot} media={store.media} mediaImageUri={store.mediaImageUri}>
+     {store.snapshot?<StoreOverview shopping store={store.snapshot} media={store.media} mediaImageUri={store.mediaImageUri}>
       {store.rating?<StorefrontRatingButton {...store.rating} compact onPress={()=>setPanel('rating')}/>:null}
       <Button compact variant="secondary" selected={storeFavorite} onPress={()=>setStoreFavorite(v=>!v)}>{storeFavorite?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
      </StoreOverview>:null}
@@ -62,7 +78,7 @@ export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>v
      onCollection={v=>{setCollection(v);setQuery('')}} onCategory={()=>{setCollection('all');setQuery('')}}/>:null}
     {store&&collection==='popular'?<Body role="status">بيانات الأكثر طلبًا غير متاحة في معاينة المنتج.</Body>:
      store&&collection==='favorites'&&!favorite?<Body role="status">لا توجد منتجات مفضلة في المعاينة.</Body>:
-     (!query||item.title.includes(query))?<OfferCard storefront={!!store} item={item} line={quantity?{raw:String(quantity),expected:item}:undefined} issue={undefined}
+     (!query||item.title.includes(query))?<OfferCard storefront={!!store} imageUri={imageUri} item={item} line={quantity?{raw:String(quantity),expected:item}:undefined} issue={undefined}
      favorite={favorite} onFavorite={store?()=>setFavorite(v=>!v):undefined}
      busy={false} locked={false} limitReached={false}
      onChange={delta=>change(quantity+delta)} onEdit={raw=>{if(/^\d+$/.test(raw))change(Number(raw))}}

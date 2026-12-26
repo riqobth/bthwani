@@ -883,7 +883,8 @@ async function verify() {
    assert.ok(await serviceAreas.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true}).isDisabled());
 
    const buyer=await open('customer',customer);
-   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'فتح '+storeName,exact:true}).first().click();
+   await buyer.getByRole('button',{name:'معلومات المتجر والتوصيل',exact:true}).click();
    const mapButton=buyer.getByRole('button',{name:'فتح الخريطة',exact:true});
    await mapButton.waitFor();
    let mapRequests=0,resolveMap;
@@ -933,6 +934,7 @@ async function verify() {
    await offerCard.getByLabel(/كمية /).waitFor();
    assert.equal(await offerCard.getByLabel(/كمية /).inputValue(),'1');
    console.log('PASS Customer adds an offer in the narrow details sheet and retains the cart after dismissal');
+   await buyer.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
    const handoverGroup=buyer.getByTestId('checkout-handover-choice');
    await handoverGroup.waitFor();
    await handoverGroup.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
@@ -940,7 +942,9 @@ async function verify() {
    await storeHandover.getByRole('button',{name:'التوصيل',exact:true,pressed:true}).waitFor();
    await handoverGroup.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
    await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();
+   await buyer.getByRole('button',{name:'إغلاق الفاتورة',exact:true}).click();
    await storeHandover.getByRole('button',{name:'التوصيل',exact:true}).click();
+   await buyer.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),0);
 
@@ -952,6 +956,7 @@ async function verify() {
    assert.equal(enabledJson.platformDeliveryEnabled,true);
 
    await coverage.checkpoint(buyer);await buyer.reload();
+   await buyer.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
    await handoverGroup.waitFor();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
@@ -970,7 +975,9 @@ async function verify() {
     assert.equal((await response.json()).storeDeliveryEnabled,enabled);
    };
    await toggleStoreSource(false);
+   await buyer.getByRole('button',{name:'إغلاق الفاتورة',exact:true}).click();
    await buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true}).click();
+   await buyer.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
    await handoverGroup.getByRole('button',{name:'كابتن المتجر',exact:true}).waitFor({state:'hidden'});
    await handoverGroup.getByText('جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.',{exact:true}).waitFor({timeout:5000});
    assert.ok(await confirm.isDisabled());
@@ -1636,7 +1643,7 @@ async function verify() {
   assert.ok(review?.storeId && review.item?.id && review.item.title,'checkout requires the published fixture identity');
   assert.equal(review.item.storeId,review.storeId);
   const addOffer=buyer.getByRole('button',{name:'إضافة '+review.item.title,exact:true});
-  const reopenStore=()=>buyer.getByTestId(`market-store-${review.storeId}`).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+  const reopenStore=()=>buyer.getByTestId(`market-store-${review.storeId}`).getByRole('button',{name:'فتح '+storeName,exact:true}).first().click();
   const expectStore=()=>buyer.waitForURL(u=>u.pathname===`/store/${review.storeId}`);
   await customerTab('الرئيسية');
   await reopenStore();

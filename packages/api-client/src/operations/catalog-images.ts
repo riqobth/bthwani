@@ -16,6 +16,36 @@ function imageResult(data:unknown){
 export function catalogImageOperations({api,apiUrl,headers,writeHeaders,bounded}:ClientContext){
  const valid=(store:number,item:number)=>storeId(store)&&storeId(item);
  return {
+  storePrivateVariantImage:(session:Session,id:number,variantId:number)=>bounded(async signal=>{
+   if(!valid(id,variantId))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/catalogue/variants/{variantId}/image',{signal,headers:headers(session),params:{path:{id,variantId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return imageResult(r.data);
+  }),
+  setStorePrivateVariantImage:(session:Session,id:number,variantId:number,expected:string,base64:string,rightsReference:string,rightsConfirmed:boolean)=>bounded(async signal=>{
+   if(!valid(id,variantId)||(expected!==''&&!digestPattern.test(expected))||(base64!==''&&(!validCatalogBase64(base64)||!rightsConfirmed||!rightsReference.trim()||rightsReference.length>240)))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/catalogue/variants/{variantId}/image',{signal,headers:writeHeaders(session),
+    params:{path:{id,variantId}},body:{expected,base64,rightsReference,rightsConfirmed}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const image=imageResult(r.data);
+   if((base64==='')!==(image.digest===''))throw new ServiceError(503);
+   return image;
+  }),
+  storePrivateItemImage:(session:Session,id:number,itemId:number)=>bounded(async signal=>{
+   if(!valid(id,itemId))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/catalogue/items/{itemId}/image',{signal,headers:headers(session),params:{path:{id,itemId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return imageResult(r.data);
+  }),
+  setStorePrivateItemImage:(session:Session,id:number,itemId:number,expected:string,base64:string,rightsReference:string,rightsConfirmed:boolean)=>bounded(async signal=>{
+   if(!valid(id,itemId)||(expected!==''&&!digestPattern.test(expected))||(base64!==''&&(!validCatalogBase64(base64)||!rightsConfirmed||!rightsReference.trim()||rightsReference.length>240)))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/catalogue/items/{itemId}/image',{signal,headers:writeHeaders(session),
+    params:{path:{id,itemId}},body:{expected,base64,rightsReference,rightsConfirmed}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const image=imageResult(r.data);
+   if((base64==='')!==(image.digest===''))throw new ServiceError(503);
+   return image;
+  }),
   operatorSharedVariantImage:(session:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/operator/catalogue/variants/{id}/image',{signal,headers:headers(session),params:{path:{id}}});

@@ -22,7 +22,7 @@ function ProductThumbnail({uri,title}:{uri?:string;title:string}){
 
 // The catalogue owns image eligibility. Group the visible results by Store
 // and bound concurrent requests when a search spans many Stores.
-function useSearchProductImages(api:ReturnType<typeof productClient>,items:Offer[]){
+export function useSearchProductImages(api:ReturnType<typeof productClient>,items:Offer[]){
  const scope=items.map(item=>`${item.storeId}:${item.id}`).join(',');
  const [read,setRead]=useState<{api:typeof api;scope:string;images:Map<number,string>}>();
  useEffect(()=>{

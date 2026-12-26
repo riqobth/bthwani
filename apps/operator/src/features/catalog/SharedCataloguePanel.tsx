@@ -182,7 +182,8 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
     onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
   ]}/>
   <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>
-   {imageVariant?<SharedVariantImageEditor key={imageVariant.variantId} client={client} session={session} variantId={imageVariant.variantId}/>:null}
+   {imageVariant?<SharedVariantImageEditor key={imageVariant.variantId} client={client} session={session} variantId={imageVariant.variantId}
+    readOnly={imageVariant.scopeStoreId!==null}/>:null}
   </Modal>
   <Modal open={!!storeVariant} title={'المتاجر المرتبطة'+(storeVariant?' · '+storeVariant.title+' · '+storeVariant.label:'')}
    onCancel={()=>{generation.current++;setStoreVariant(null);setError('')}} footer={<Button onClick={()=>{generation.current++;setStoreVariant(null);setError('')}}>إغلاق</Button>}>

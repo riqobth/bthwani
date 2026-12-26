@@ -2,8 +2,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Image,Space,Upload} from 'antd';
 import {ServiceError,type Session,type productClient} from '@bthwani/api-client';
 
-type Props={client:ReturnType<typeof productClient>;session:Session;variantId:number};
-export function SharedVariantImageEditor({client,session,variantId}:Props){
+type Props={client:ReturnType<typeof productClient>;session:Session;variantId:number;readOnly?:boolean};
+export function SharedVariantImageEditor({client,session,variantId,readOnly=false}:Props){
  const [saved,setSaved]=useState<{digest:string;base64:string}|null>(null);
  const [draft,setDraft]=useState('');
  const [busy,setBusy]=useState(false);
@@ -30,7 +30,7 @@ export function SharedVariantImageEditor({client,session,variantId}:Props){
  return <Space orientation="vertical" style={{width:'100%'}}>
   {message?<Alert title={message} type="info" showIcon/>:null}
   {preview?<Image alt="معاينة صورة المتغير" width={220} src={'data:image/jpeg;base64,'+preview}/>:null}
-  {saved?<Space wrap>
+  {saved&&readOnly?<Alert type="info" title="يدير التاجر صورة المنتج الخاص بالمتجر."/>:saved?<Space wrap>
    <Upload accept="image/jpeg,image/png" showUploadList={false} disabled={busy} beforeUpload={file=>{
     if(file.size>2097152||!['image/jpeg','image/png'].includes(file.type)){setMessage('اختر صورة JPEG أو PNG لا تتجاوز 2 ميغابايت.');return Upload.LIST_IGNORE}
     const reader=new FileReader();

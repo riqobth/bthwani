@@ -16,9 +16,8 @@ async function verify(){
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByText('المنتجات والمخزون',{exact:true}).first().click();
-  const response=page.waitForResponse(r=>r.request().method()==='GET'&&/\/stores\/\d+\/items\/\d+\/image$/.test(new URL(r.url()).pathname));
-  await page.getByRole('button',{name:/إجراءات إضافية/}).first().click();
-  await page.getByRole('button',{name:'إدارة صورة المنتج'}).first().click();
+  const response=page.waitForResponse(r=>r.request().method()==='GET'&&/\/stores\/\d+\/catalogue\/items\/\d+\/image$/.test(new URL(r.url()).pathname));
+  await page.getByRole('button',{name:/تحرير العرض —/}).first().click();
   const initial=await response;
   assert.equal(initial.status(),200);
   const before=await initial.json();
@@ -30,16 +29,18 @@ async function verify(){
    return canvas.toDataURL('image/png').split(',')[1];
   });
   const chooserPromise=page.waitForEvent('filechooser');
-  await page.getByRole('button',{name:'اختيار صورة',exact:true}).click();
+  await page.getByRole('button',{name:'اختيار صورة المنتج',exact:true}).click();
   const chooser=await chooserPromise;
   await chooser.setFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.getByRole('button',{name:'أؤكد حق استخدام الصورة للمتجر',exact:true}).click();
+  await page.getByLabel('مرجع حق الاستخدام').fill('Synthetic browser fixture');
   const put=page.waitForResponse(r=>r.url()===resource&&r.request().method()==='PUT');
   await page.getByRole('button',{name:'حفظ صورة المنتج',exact:true}).click();
   const saved=await put;assert.equal(saved.status(),200);
   digest=(await saved.json()).digest;
   assert.match(digest,/^[0-9a-f]{64}$/);
   await page.getByText('حُفظت صورة المنتج.',{exact:true}).waitFor();
-  const ids=new URL(resource).pathname.match(/\/stores\/(\d+)\/items\/(\d+)\/image$/);
+  const ids=new URL(resource).pathname.match(/\/stores\/(\d+)\/catalogue\/items\/(\d+)\/image$/);
   assert.ok(ids);
   const publicUrl=url+'/public/stores/'+ids[1]+'/items/'+ids[2]+'/images/'+digest;
   const publicImage=await context.request.get(publicUrl);
@@ -52,12 +53,12 @@ async function verify(){
   assert.equal((await cleared.json()).digest,'');
   digest=undefined;
   assert.equal((await context.request.get(publicUrl)).status(),404);
-  await page.getByText('أزيلت الصورة.',{exact:true}).waitFor();
+  await page.getByText('أزيلت صورة المنتج.',{exact:true}).waitFor();
   console.log('PASS synthetic catalog image select, save and remove');
  }finally{
   // Restore only the exact image written by this test if the UI failed.
   if(context&&resource&&digest){
-   const restored=await context.request.put(resource,{headers:{Origin:url},data:{expected:digest,base64:''}});
+   const restored=await context.request.put(resource,{headers:{Origin:url},data:{expected:digest,base64:'',rightsReference:'',rightsConfirmed:false}});
    assert.equal(restored.status(),200,'Synthetic image cleanup failed');
   }
   await browser.close();

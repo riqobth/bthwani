@@ -66,9 +66,10 @@ async function run(){
   const add=page.getByRole('button',{name:'إضافة الكمية المقارنة إلى السلة',exact:true});
   await add.waitFor();
   await page.getByText('الكمية التي قارنتها · 2',{exact:true}).waitFor();
-  assert.equal(await page.getByTestId('store-cart-summary-bar').count(),0);
+  await page.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
+  await page.getByText('السلة فارغة. أضف منتجًا لمراجعة فاتورتك.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إغلاق الفاتورة',exact:true}).click();
   await add.click();
-  await page.getByTestId('store-cart-summary-bar').waitFor();
   // Repeated explicit additions preserve the existing quantity and stop at stock.
   for(let n=0;n<4;n++)await add.click();
   await page.waitForFunction(()=>{
@@ -77,6 +78,9 @@ async function run(){
    return button?.getAttribute('aria-disabled')==='true'||button?.disabled===true;
   });
   assert.equal(await add.isDisabled(),true);
+  await page.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
+  await page.getByText('تأكيد الطلب',{exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'إغلاق الفاتورة',exact:true}).click();
   console.log('Published barcode search and marketplace retry/navigation passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

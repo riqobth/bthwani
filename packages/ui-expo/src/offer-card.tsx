@@ -11,7 +11,7 @@ import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from './components';
 // Measure the available pane so the grid also fits beside the cart on wide screens.
 export function StorefrontOfferGrid({children}:{children:ReactNode}){
  const [width,setWidth]=useState(0);
- const columns=width>=720?3:width>=320?2:1;
+ const columns=Children.count(children)===1?1:width>=720?3:width>=320?2:1;
  const cellWidth=width>0?(width-spacing.md*(columns-1))/columns:undefined;
  return <View onLayout={event=>setWidth(event.nativeEvent.layout.width)}
   style={{flexDirection:'row',flexWrap:'wrap',alignItems:'flex-start',gap:spacing.md}}>
@@ -19,17 +19,28 @@ export function StorefrontOfferGrid({children}:{children:ReactNode}){
  </View>;
 }
 
+// A variant label equal to the sale unit is already shown below the title.
+export function offerDisplayTitle(item:Pick<Offer,'title'|'unit'>){
+ const suffix=' · '+item.unit;
+ return item.unit&&item.title.endsWith(suffix)?item.title.slice(0,-suffix.length):item.title;
+}
+
 type OfferCardProps={
  imageUri?:string;item:Offer;line:{raw:string;expected:{title:string;unit:string;priceMinor:number;currency:string}}|undefined;issue:'missing'|'changed'|'quantity'|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
- favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;storefront?:boolean;
+ favorite?:boolean;favoriteBusy?:boolean;onFavorite?:()=>void;onOptions?:()=>void;storefront?:boolean;single?:boolean;
 };
-export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions,storefront=false}:OfferCardProps){
+export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect,favorite,favoriteBusy,onFavorite,onOptions,storefront=false,single=false}:OfferCardProps){
  const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?parseIntegerInput(line.raw,0,10000):0;
  const max=Math.min(item.stockQty,10000);
  const theme=useDesignTheme();
- const action=onOptions?<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
+ const action=storefront?<Pressable accessibilityRole="button" accessibilityLabel={onOptions?`عرض خيارات ${item.title}`:`إضافة ${item.title}`}
+  accessibilityState={{disabled:!onOptions&&(busy||locked||max===0||limitReached||issue==='changed')}}
+  disabled={!onOptions&&(busy||locked||max===0||limitReached||issue==='changed')} onPress={onOptions??(()=>onChange(1))}
+  style={{width:44,height:44,borderRadius:radii.pill,backgroundColor:theme.action,alignItems:'center',justifyContent:'center',opacity:!onOptions&&(busy||locked||max===0||limitReached||issue==='changed')?0.5:1}}>
+  <Feather name={onOptions?'sliders':'plus'} size={22} color={theme.onAction}/>
+ </Pressable>:onOptions?<Button compact touchTarget variant="tonal" aria-label={`عرض خيارات ${item.title}`} onPress={onOptions}>
   {storefront?'الخيارات':'عرض الخيارات'}
  </Button>:<Button compact touchTarget variant={storefront?'primary':'tonal'} aria-label={`إضافة ${item.title}`}
   disabled={busy||locked||max===0||limitReached||issue==='changed'} onPress={()=>onChange(1)}>
@@ -37,7 +48,7 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
  </Button>;
  return <Stack testID={`market-offer-${item.id}`} padding="sm" radius="card" background="surface" borderWidth={1} borderColor="border" gap="sm">
   <Row gap="sm" alignItems={storefront?"stretch":"center"} flexDirection={storefront?"column":"row"}>
-   <View style={storefront?{width:"100%",aspectRatio:1.4,borderRadius:radii.medium,overflow:"hidden"}:{width:"31%",minWidth:82,maxWidth:160,height:112,borderRadius:radii.medium,overflow:"hidden",flexShrink:0}}>
+   <View style={storefront?{width:"100%",aspectRatio:single?1.9:1.4,maxHeight:single?220:undefined,borderRadius:radii.medium,overflow:"hidden"}:{width:"31%",minWidth:82,maxWidth:160,height:112,borderRadius:radii.medium,overflow:"hidden",flexShrink:0}}>
    <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل ${item.title}`} onPress={onInspect}
     style={{flex:1,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
     {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
@@ -52,22 +63,27 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
    </Pressable>:null}
    </View>
    <Stack {...(storefront?{}:{flex:1})} gap="xs">
-    {storefront?<Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect}>
-     <ItemTitle>{item.title}</ItemTitle>
+    {storefront?<Pressable accessibilityRole="button" accessibilityLabel={`تفاصيل ${item.title}`} onPress={onInspect} style={{minHeight:44,justifyContent:'center'}}>
+     <ItemTitle>{offerDisplayTitle(item)}</ItemTitle>
     </Pressable>:<ItemTitle>{item.title}</ItemTitle>}
     <Body size="caption" color="muted">{item.unit}</Body>
     {item.comparisonPrice?<Body size="caption" color="muted">{formatComparisonPrice(item.comparisonPrice,item.currency)}</Body>:null}
     {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
      item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
     {storefront?<Stack gap="xs">
-     <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
-     {!line?action:null}
+     {!line?<Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap"><Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>{action}</Row>:<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>}
+     {line&&issue!=='quantity'?<Row alignItems="center" justifyContent="space-between" gap="none">
+      <QuantityControl label={`إنقاص ${item.title}`} icon="minus" disabled={busy||locked||quantity===null||issue==='changed'} onPress={()=>onChange(-1)}/>
+      <View style={{width:44}}><Field touchTarget aria-label={`كمية ${item.title}`} align="center" keyboardType="numeric"
+       value={line.raw} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/></View>
+      <QuantityControl label={`إضافة ${item.title}`} icon="plus" disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}/>
+     </Row>:null}
     </Stack>:<Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>}
     {!line&&!storefront?action:null}
    </Stack>
   </Row>
-  {line?<View style={{width:storefront?'100%':190,maxWidth:'100%'}}>
-   <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm" flexWrap={storefront?'wrap':'nowrap'}>
+  {line&&!storefront?<View style={{width:190,maxWidth:'100%'}}>
+   <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm" flexWrap="nowrap">
     <Button compact touchTarget variant="tonal" aria-label={`إضافة ${item.title}`}
      disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
     <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
@@ -88,6 +104,14 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
    </Stack>:null}
   </Stack>:null}
-  {line?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
+  {line&&(!storefront||issue==='changed'||issue==='quantity')?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
  </Stack>;
+}
+
+function QuantityControl({label,icon,disabled,onPress}:{label:string;icon:'plus'|'minus';disabled?:boolean;onPress:()=>void}){
+ const theme=useDesignTheme();
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={onPress}
+  style={{width:44,height:44,borderRadius:radii.medium,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center',opacity:disabled?0.5:1}}>
+  <Feather name={icon} size={19} color={theme.accent}/>
+ </Pressable>;
 }
