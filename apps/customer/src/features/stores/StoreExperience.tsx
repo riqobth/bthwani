@@ -396,7 +396,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeProductDialog}/>
     <SafeAreaView edges={detailSheet?['bottom']:[]} testID={searchOpen?'store-product-search':'store-offer-details'} style={{width:'100%',maxWidth:520,maxHeight:'90%',overflow:'hidden',
      backgroundColor:theme.surface,borderRadius:detailSheet?radii.none:radii.card,borderTopLeftRadius:radii.card,borderTopRightRadius:radii.card}}>
-     {searchOpen?<StoreProductSearch query={query} rows={currentSearch?.rows} failed={failedSearch}
+     {searchOpen?<StoreProductSearch api={api} query={query} rows={currentSearch?.rows} failed={failedSearch}
       onChange={value=>{search(value);setCategoryId(null)}} onRetry={retrySearch} onClose={closeProductDialog}
       onSelect={offer=>{setSearchOpen(false);setFromSearch(true);setFailedModalImage(undefined);setImageExpanded(false);setOptionsMode(!!offer.hasOptions);setInspectedId(offer.id)}}/>:inspectedOffer?<>
      <Row alignItems="center" justifyContent="space-between" gap="sm" padding="md" borderTopWidth={0}>

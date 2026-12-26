@@ -27,3 +27,11 @@ The focused `catalogue-public` Web journey passed 41 cumulative checks,
 including 49 matching results, keyboard dismissal, retry and cart changes.
 Customer type checking and Web export passed. The mobile-width preview was
 visually inspected. `check:live` and `check:fast` cover the accumulated edits.
+
+## Search thumbnails
+
+Reuse the Customer discovery image loader and thumbnail in Store search.
+Split requests into batches of at most 24 identifiers and retain the existing
+image fallback. The synthetic Web journey in
+`tests/journeys/storefront/search-images-browser.cjs` verifies 49 results,
+image loading, request bounds and return to the original search.
