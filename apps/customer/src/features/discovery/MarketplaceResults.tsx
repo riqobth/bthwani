@@ -171,7 +171,9 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
       onPress={()=>setOrder(value)}>{label}</Button>)}
    </Row>:null}
    {!stores.length?<EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
-    title="لا توجد متاجر مطابقة."/>:null}
+    title={searching||filterSummary?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
+    description={searching||filterSummary?'يمكنك مسح البحث أو إزالة التصفية لعرض جميع المتاجر المتاحة.':'أعد تحديث القائمة أو تحقق من الفئات والخدمات الأخرى.'}
+    action={searching||filterSummary?<Button compact variant="tonal" onPress={()=>{if(searching)onQuery('');if(filterSummary)onFilters({})}}>مسح البحث والتصفية</Button>:<Button compact variant="secondary" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>}/>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;

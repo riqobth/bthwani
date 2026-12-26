@@ -30,6 +30,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const theme=useDesignTheme();
  const [rows,setRows]=useState<StoreMarketingCampaign[]|null>(null);
  const [coupons,setCoupons]=useState<StoreCoupon[]>([]);
+ const [couponsError,setCouponsError]=useState(false);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState(false);
  const [selected,setSelected]=useState<number|null>(null),[title,setTitle]=useState('');
  const [start,setStart]=useState(''),[end,setEnd]=useState(''),[optIn,setOptIn]=useState(false),[review,setReview]=useState(false);
@@ -38,19 +39,33 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  live.current=active;
  const load=useCallback(async(message='')=>{
   const n=++generation.current;
-  try{
-   const [c,k]=await Promise.all([client.storeCampaigns(session,storeId),client.storeCoupons(session,storeId)]);
-   if(n===generation.current&&live.current){
-    setRows(c);setCoupons(k);
-    const pending=pendingCreate.current;
-    if(pending&&c.some(item=>item.couponId===pending)){
-     setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);
-     setError('وجدنا حملة مرتبطة بهذا الكوبون. راجع بياناتها قبل أي تعديل. لم نرسل طلب إنشاء آخر.');
-    }else setError(message|| (pending?'تعذر تأكيد الإنشاء. راجع القائمة قبل المحاولة مجددًا.':''));
-    pendingCreate.current=null;
-    return c;
+  const [campaignsResult,couponsResult]=await Promise.allSettled([
+   client.storeCampaigns(session,storeId),
+   client.storeCoupons(session,storeId),
+  ]);
+  if(n!==generation.current||!live.current)return null;
+  if(couponsResult.status==='fulfilled'){
+   setCoupons(couponsResult.value);
+   setCouponsError(false);
+  }else{
+   setCoupons([]);
+   setCouponsError(true);
+  }
+  if(campaignsResult.status==='fulfilled'){
+   const c=campaignsResult.value;
+   setRows(c);
+   const pending=pendingCreate.current;
+   if(pending&&c.some(item=>item.couponId===pending)){
+    setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);
+    setError('وجدنا حملة مرتبطة بهذا الكوبون. راجع بياناتها قبل أي تعديل. لم نرسل طلب إنشاء آخر.');
+   }else{
+    setError(message||(pending?'تعذر تأكيد الإنشاء. راجع القائمة قبل المحاولة مجددًا.':''));
    }
-  }catch{if(n===generation.current&&live.current){setRows(null);setError('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.')}}
+   pendingCreate.current=null;
+   return c;
+  }
+  setRows(null);
+  setError('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.');
   return null;
  },[client,session,storeId]);
  useEffect(()=>{if(active)void load();return ()=>{generation.current++}},[active,load]);
@@ -90,12 +105,13 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   <SectionTitle>حملات المتجر</SectionTitle>
   <Body color="muted">تحدد الحملة وقت ظهور الكوبون في المتجر. إيقافها لا يغيّر صلاحية الكوبون عند الدفع.</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
+  {couponsError?<Banner tone="warning" role="status">تعذّرت قراءة شروط الكوبونات حاليًا. يمكنك مراجعة الحملات الحالية، لكن إنشاء حملة جديدة متوقف حتى تنجح القراءة.</Banner>:null}
   {rows===null?<Button variant="ghost" onPress={()=>void load()}>تحميل الحملات</Button>:<>
-   <Button disabled={busy||disabled||!available.length} onPress={()=>{
+   <Button disabled={busy||disabled||couponsError||!available.length} onPress={()=>{
     setStart(couponDateAfter(0)??'');setEnd(couponDateAfter(7)??'');setForm(true);setReview(false);setPreviewOpen(false);
    }}>إنشاء حملة</Button>
-   {!available.length?<Body size="caption" color="muted">اختر كوبونًا مفعّلًا لم تنتهِ صلاحيته أو استخداماته وغير مرتبط بحملة.</Body>:null}
-   {!form&&available.length?<Body color="muted">فرصة للنمو · لديك {available.length} من الكوبونات المتاحة بلا حملة. راجع حدودها قبل عرضها.</Body>:null}
+   {!couponsError&&!available.length?<Body size="caption" color="muted">اختر كوبونًا مفعّلًا لم تنتهِ صلاحيته أو استخداماته وغير مرتبط بحملة.</Body>:null}
+   {!couponsError&&!form&&available.length?<Body color="muted">فرصة للنمو · لديك {available.length} من الكوبونات المتاحة بلا حملة. راجع حدودها قبل عرضها.</Body>:null}
    {form?<Stack gap="md">
     <SectionTitle>اختيار الكوبون</SectionTitle>
     {available.map(c=><Button key={c.id} selected={selected===c.id} variant={selected===c.id?'tonal':'ghost'} disabled={busy}
@@ -204,13 +220,19 @@ function GrowthTip({client,session,storeId,days}:Pick<Props,'client'|'session'|'
 
 function Results({client,session,storeId,active}:Props){
  const [days,setDays]=useState<MarketingDays>(7),[data,setData]=useState<MarketingResults|null>(null);
- const [names,setNames]=useState<StoreMarketingCampaign[]>([]),[error,setError]=useState(false),[revision,setRevision]=useState(0);
+ const [names,setNames]=useState<StoreMarketingCampaign[]>([]),[namesError,setNamesError]=useState(false),[error,setError]=useState(false),[revision,setRevision]=useState(0);
  useEffect(()=>{
   if(!active)return;
   void revision;
-  let live=true;setData(null);setError(false);
-  void Promise.all([client.storeMarketingResults(session,storeId,days),client.storeCampaigns(session,storeId)])
-   .then(([r,c])=>{if(live){setData(r);setNames(c)}},()=>{if(live)setError(true)});
+  let live=true;setData(null);setError(false);setNamesError(false);
+  void Promise.allSettled([client.storeMarketingResults(session,storeId,days),client.storeCampaigns(session,storeId)])
+   .then(([r,c])=>{
+    if(!live)return;
+    if(c.status==='fulfilled')setNames(c.value);
+    else{setNames([]);setNamesError(true)}
+    if(r.status==='fulfilled')setData(r.value);
+    else setError(true);
+   });
   return ()=>{live=false};
  },[client,session,storeId,days,active,revision]);
  return <Card gap="md">
@@ -220,6 +242,7 @@ function Results({client,session,storeId,active}:Props){
    {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'ghost'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
   </Stack>
   {active?<GrowthTip key={[storeId,days,revision].join('-')} client={client} session={session} storeId={storeId} days={days}/>:null}
+  {namesError&&!error?<Banner tone="warning" role="status">تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة مع تسمية عامة.</Banner>:null}
   {error?<Banner tone="warning">تعذرت قراءة النتائج.</Banner>:!data||data.days!==days?<Body role="status">جارٍ التحميل…</Body>:
    data.rows.length===0?<Body color="muted">لا توجد طلبات مكتملة مرتبطة في الفترة.</Body>:
    data.rows.map(r=><Stack key={r.campaignId+'-'+r.currency} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
