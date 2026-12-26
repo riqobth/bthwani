@@ -225,8 +225,9 @@ CASE WHEN $2::boolean THEN
  coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
-discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at
-FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id WHERE direct.id = $1
+discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1
 `
 
 type GetPublishedStoreParams struct {
@@ -256,6 +257,8 @@ type GetPublishedStoreRow struct {
 	RatingJson              string
 	CategoryID              pgtype.Int8
 	PublishedAt             pgtype.Timestamptz
+	Latitude                pgtype.Float8
+	Longitude               pgtype.Float8
 }
 
 func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
@@ -283,6 +286,8 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.RatingJson,
 		&i.CategoryID,
 		&i.PublishedAt,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
@@ -317,6 +322,39 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewab
 		&i.Revision,
 		&i.ReviewNote,
 		&i.CategoryID,
+	)
+	return i, err
+}
+
+const getStoreDiscoveryLocation = `-- name: GetStoreDiscoveryLocation :one
+SELECT city,address,profile_revision,revision,latitude,longitude
+FROM merchants.owner_store_discovery_locations WHERE provider_subject=$1::uuid AND store_id=$2::bigint
+`
+
+type GetStoreDiscoveryLocationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+type GetStoreDiscoveryLocationRow struct {
+	City            string
+	Address         string
+	ProfileRevision int64
+	Revision        int64
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+}
+
+func (q *Queries) GetStoreDiscoveryLocation(ctx context.Context, arg GetStoreDiscoveryLocationParams) (GetStoreDiscoveryLocationRow, error) {
+	row := q.db.QueryRow(ctx, getStoreDiscoveryLocation, arg.Subject, arg.Target)
+	var i GetStoreDiscoveryLocationRow
+	err := row.Scan(
+		&i.City,
+		&i.Address,
+		&i.ProfileRevision,
+		&i.Revision,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
@@ -444,8 +482,9 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperat
 
 const listPublishedStores = `-- name: ListPublishedStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
-discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at
-FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id ORDER BY p.id
+discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
 `
 
 type ListPublishedStoresRow struct {
@@ -468,6 +507,8 @@ type ListPublishedStoresRow struct {
 	RatingJson              string
 	CategoryID              pgtype.Int8
 	PublishedAt             pgtype.Timestamptz
+	Latitude                pgtype.Float8
+	Longitude               pgtype.Float8
 }
 
 func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStoresRow, error) {
@@ -499,6 +540,8 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStore
 			&i.RatingJson,
 			&i.CategoryID,
 			&i.PublishedAt,
+			&i.Latitude,
+			&i.Longitude,
 		); err != nil {
 			return nil, err
 		}
@@ -972,6 +1015,35 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.ServiceAreaIds,
 		arg.StoreDeliveryEnabled,
 		arg.PlatformDeliveryEnabled,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setStoreDiscoveryLocation = `-- name: SetStoreDiscoveryLocation :one
+SELECT merchants.set_store_discovery_location($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::double precision,
+ $6::double precision)::bigint AS revision
+`
+
+type SetStoreDiscoveryLocationParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Expected  int64
+	Profile   int64
+	Latitude  pgtype.Float8
+	Longitude pgtype.Float8
+}
+
+func (q *Queries) SetStoreDiscoveryLocation(ctx context.Context, arg SetStoreDiscoveryLocationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreDiscoveryLocation,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Profile,
+		arg.Latitude,
+		arg.Longitude,
 	)
 	var revision int64
 	err := row.Scan(&revision)

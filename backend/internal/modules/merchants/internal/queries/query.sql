@@ -37,8 +37,9 @@ SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(ta
 
 -- name: ListPublishedStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
-discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at
-FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id ORDER BY p.id;
+discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id;
 
 -- name: GetPublishedStore :one
 SELECT direct.id, direct.name, direct.city, direct.address, direct.activity, direct.accepting_orders, direct.pause_reason, direct.pickup_enabled, direct.delivery_enabled, direct.schedule_enabled, direct.open_now, direct.time_zone, direct.weekly_hours, direct.service_areas::text AS service_areas, direct.store_delivery_enabled, direct.platform_delivery_enabled,
@@ -46,8 +47,9 @@ CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
-discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at
-FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id WHERE direct.id = $1;
+discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
 SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
@@ -153,3 +155,12 @@ SELECT merchants.public_store_media_image(sqlc.arg(target)::bigint,sqlc.arg(kind
 
 -- name: StoreMediaRevision :one
 SELECT merchants.store_media_revision(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(revision)::bigint)::jsonb AS result;
+
+-- name: GetStoreDiscoveryLocation :one
+SELECT city,address,profile_revision,revision,latitude,longitude
+FROM merchants.owner_store_discovery_locations WHERE provider_subject=sqlc.arg(subject)::uuid AND store_id=sqlc.arg(target)::bigint;
+
+-- name: SetStoreDiscoveryLocation :one
+SELECT merchants.set_store_discovery_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(profile)::bigint,sqlc.narg(latitude)::double precision,
+ sqlc.narg(longitude)::double precision)::bigint AS revision;

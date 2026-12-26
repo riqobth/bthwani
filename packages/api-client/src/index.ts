@@ -93,6 +93,7 @@ export type {StoreMediaState,StoreMediaRevision,StoreMediaChange,PublicStoreMedi
 export { validStoreAppearance,defaultStoreAppearance } from "./operations/store-appearance";
 export type { StoreAppearance,StoreAppearanceState,StoreAppearanceChange } from "./operations/store-appearance";
 export type * from "./contracts";
+export {isStoreDiscoveryPoint,validStoreDiscoveryLocationInput} from "./validation/store-discovery-location";
 export type { PushRole } from "./operations/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
 export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";

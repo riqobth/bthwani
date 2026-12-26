@@ -297,3 +297,7 @@ export type ProductCategoryRequestCreate=components['schemas']['ProductCategoryR
 export type ProductCategoryRequestDecision=components['schemas']['ProductCategoryRequestDecision'];
 
 export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
+
+export type StoreDiscoveryPoint=components['schemas']['StoreDiscoveryPoint'];
+export type StoreDiscoveryLocation=components['schemas']['StoreDiscoveryLocation'];
+export type StoreDiscoveryLocationInput=components['schemas']['StoreDiscoveryLocationInput'];

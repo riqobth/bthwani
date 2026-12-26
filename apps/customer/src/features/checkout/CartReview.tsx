@@ -20,7 +20,7 @@ import {NextOpening} from '../stores/NextOpening';
 import {savedDestinationAvailable} from './saved-destination';
 import {DestinationLocationCheck} from './DestinationLocationCheck';
 import {destinationReviewBlocks} from './destination-distance';
-import {LocationPinPicker} from '../addresses/LocationPinPicker';
+import {LocationPinPicker} from '@bthwani/ui-expo/location-pin-picker';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){

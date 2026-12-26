@@ -29,6 +29,7 @@ import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 import {useMarketplaceFavoriteIds} from './useMarketplaceFavoriteIds';
+import type {NearbyOrigin} from './nearby-stores';
 
 type Props={browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
@@ -67,7 +68,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
  const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
  const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
- const storePageKey=JSON.stringify([query,filters,storeOrder,favoriteOnly]);
+ const [nearby,setNearby]=useState<NearbyOrigin|null>(null);
+ const [nearbyRevision,setNearbyRevision]=useState(0);
+ const visibleNearby=nearby&&nearby.scope===scope?nearby:null;
+ const visibleOrder=storeOrder==='nearby'&&!visibleNearby?'original':storeOrder;
+ useEffect(()=>{setNearby(current=>current?.scope===scope?current:null);
+  setStoreOrder(current=>current==='nearby'&&nearby?.scope!==scope?'original':current)},[scope,nearby]);
+ const storePageKey=JSON.stringify([query,filters,visibleOrder,favoriteOnly,nearbyRevision]);
+ const selectNearby=useCallback((origin:NearbyOrigin|null)=>{
+  if(origin&&origin.scope!==scope)return;
+  setNearby(origin);setNearbyRevision(n=>n+1);
+  setStoreOrder(current=>origin?'nearby':current==='nearby'?'original':current);
+ },[scope]);
  const [storePage,setStorePage]=useState({key:storePageKey,page:0});
  useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
@@ -514,7 +526,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
     onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
     onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
-    order={storeOrder} onOrder={setStoreOrder} requestedPage={storePage.key===storePageKey?storePage.page:0}
+    order={visibleOrder} onOrder={setStoreOrder} nearby={visibleNearby} onNearby={selectNearby} requestedPage={storePage.key===storePageKey?storePage.page:0}
     onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">

@@ -8,7 +8,7 @@ async function run(){
  assert.match(origin,/^http:\/\/customer\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
  try{
-  const page=await browser.newPage({viewport:{width:430,height:850}});
+  const page=await browser.newPage({viewport:{width:430,height:850},permissions:['geolocation'],geolocation:{latitude:15,longitude:44}});
   const base={id:1,categoryId:2,name:'متجر',city:'صنعاء',address:'شارع الاختبار',activity:'بقالة',
    acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:false,scheduleEnabled:false,
    openNow:true,timeZone:'Asia/Aden',weeklyHours:Array.from({length:7},()=>[])};
@@ -33,6 +33,7 @@ async function run(){
     ...base,id:9001+i,name:`متجر ${String(i+1).padStart(2,'0')}`,categoryId:i===24?1:2,activity:i===24?'مطاعم':base.activity,
     serviceAreas:[areas[i<12?0:i<24?1:2]],
     publishedAt:new Date(Date.UTC(2026,0,i+1)).toISOString().replace('.000Z','Z'),
+    discoveryLocation:{latitude:15,longitude:44+(25-i)*0.01},
    }))});
   });
   let areasFail=false;
@@ -110,6 +111,14 @@ async function run(){
   const cards=page.getByTestId(/^market-store-/);
   await cards.first().waitFor();
   assert.equal(await cards.count(),12);
+  await button('الأقرب').click();
+  await page.getByRole('dialog').getByRole('button',{name:'استخدام موقع الجهاز للترتيب'}).click();
+  await page.getByTestId('market-store-9025').waitFor();
+  await page.getByText('المسافة من موقع الجهاز · خط مستقيم تقريبي',{exact:true}).waitFor();
+  await button('الصفحة التالية للمتاجر').click();
+  await page.getByTestId('market-store-9013').waitFor();
+  await button('إلغاء موقع الترتيب').click();
+  await page.getByTestId('market-store-9001').waitFor();
   await button('الأحدث نشرًا').click();
   await page.getByTestId('market-store-9025').waitFor();
   await expect(button('الأحدث نشرًا')).toHaveAttribute('aria-pressed','true');

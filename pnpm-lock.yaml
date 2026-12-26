@@ -760,6 +760,9 @@ importers:
       expo-location:
         specifier: ~58.0.24
         version: 58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo-task-manager@58.0.17(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.1.2)
+      expo-maps:
+        specifier: ~58.0.11
+        version: 58.0.11(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-notifications:
         specifier: ~58.1.12
         version: 58.1.12(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.1.2)

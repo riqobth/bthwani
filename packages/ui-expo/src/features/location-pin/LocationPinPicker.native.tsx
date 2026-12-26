@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { Platform } from 'react-native';
-import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
+import { Body, Button, Row, Stack } from '../../components';
 import { parseCoordinatePairInput } from '@bthwani/api-client';
 import { LocationPinFields } from './LocationPinFields';
 import type { LocationPinPickerProps } from './location-pin-types';

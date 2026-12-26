@@ -5,7 +5,7 @@ import { parseCoordinatePairInput, validDraftText, type ActiveServiceArea, type 
 import { AddressBellPanel } from './AddressBellPanel';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import type {Session} from '@bthwani/api-client';
-import { LocationPinPicker } from './LocationPinPicker';
+import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props = {

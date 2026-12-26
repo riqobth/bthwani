@@ -21,6 +21,8 @@ import {Modal,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 import {serviceCities} from '../home/browsing-location';
+import {NearbyLocationPicker} from './NearbyLocationPicker';
+import {distanceLabel,straightLineKm,type NearbyOrigin} from './nearby-stores';
 
 function StoreAvatar({name,imageUri,imageAlt}:{name:string;imageUri?:string;imageAlt?:string}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
@@ -59,11 +61,11 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
- order:StoreOrder;onOrder:(order:StoreOrder)=>void;requestedPage:number;onPage:(page:number)=>void;
+ order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;
  productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
@@ -73,7 +75,8 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const [barcodeOpen,setBarcodeOpen]=useState(false);
  const [categoriesOpen,setCategoriesOpen]=useState(false);
  const [productCategoriesOpen,setProductCategoriesOpen]=useState(false);
- const result=browsePublishedStores(stores,order,requestedPage);
+ const [nearbyOpen,setNearbyOpen]=useState(false);
+ const result=browsePublishedStores(stores,order,requestedPage,nearby);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);
  const favorites=useMarketplaceFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','),onFavoriteRefresh);
@@ -258,12 +261,20 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
     <Body role="alert" color="warning">لم تتأكد حالة المفضلة.</Body>
     <Button compact variant="secondary" onPress={favorites.retry}>إعادة تحميل المفضلة</Button>
    </Row>:null}
-   {!favoriteUnavailable&&(result.count>1||order!=='original')?<Row gap="sm" flexWrap="wrap">
-    {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا']] as const)
-     .filter(([value])=>value!=='recent'||publicationOrderAvailable||order==='recent').map(([value,label])=>
+   {!favoriteUnavailable&&(result.count>0||order!=='original')?<Row gap="sm" flexWrap="wrap">
+    {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً'],['recent','الأحدث نشرًا'],['nearby','الأقرب']] as const)
+     .filter(([value])=>(value!=='recent'||publicationOrderAvailable||order==='recent')&&(value!=='nearby'||allStores.length>0||order==='nearby')).map(([value,label])=>
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
-      onPress={()=>onOrder(value)}>{label}</Button>)}
+      onPress={()=>value==='nearby'&&!nearby?setNearbyOpen(true):onOrder(value)}>{label}</Button>)}
    </Row>:null}
+   {nearby?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Body color="muted">المسافة من {nearby.label} · خط مستقيم تقريبي</Body>
+    <Button compact variant="secondary" onPress={()=>setNearbyOpen(true)}>تغيير موقع الترتيب</Button>
+    <Button compact variant="ghost" onPress={()=>onNearby(null)}>إلغاء موقع الترتيب</Button>
+   </Row>:null}
+   {nearbyOpen?<NearbyLocationPicker key={scope??'guest'} api={api} session={session} scope={scope} origin={nearby}
+    onSelect={origin=>{onNearby(origin);setNearbyOpen(false)}} onStale={()=>onNearby(null)} onClose={()=>setNearbyOpen(false)}/>:null}
+   {order==='nearby'&&!allStores.some(store=>store.discoveryLocation)?<Body role="status" color="muted">لا توجد مواقع متاجر منشورة لحساب المسافة حاليًا.</Body>:null}
    {order==='recent'&&!publicationOrderAvailable?<Body role="status" color="muted">وقت النشر غير متاح حاليًا.</Body>:null}
    {!favoriteUnavailable&&!stores.length?<Stack gap="sm"><EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
     title={searching||hasFilters?'لا توجد متاجر مطابقة للبحث أو التصفية الحالية.':'لا توجد متاجر معروضة حاليًا.'}
@@ -290,6 +301,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
        <Stack flex={1} gap="xs">
         <ItemTitle>{store.name}</ItemTitle>
         <Body color="muted">{store.address ? `${store.city} · ${store.address}` : store.city}</Body>
+        {nearby?<Body color="muted">{store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):'المسافة غير متاحة'}</Body>:null}
         <Row gap="xs" alignItems="center" flexWrap="wrap">
          {store.rating&&store.rating.count>0?<Badge tone="neutral">{`★ ${(store.rating.total/store.rating.count).toFixed(1)} (${store.rating.count})`}</Badge>:null}
          {acceptsOrders(store)?<Badge tone="success">مفتوح للطلبات</Badge>:

@@ -1,4 +1,4 @@
-import { Button, Field, Row } from '@bthwani/ui-expo/components';
+import { Button, Field, Row } from '../../components';
 import type { LocationPinPickerProps } from './location-pin-types';
 
 export function LocationPinFields({ latitude, longitude, latitudeLabel, longitudeLabel, disabled, onSelect }: LocationPinPickerProps) {

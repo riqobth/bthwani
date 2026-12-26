@@ -2,6 +2,7 @@ import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 
 import {searchText} from '../../search-text';
 import {storeFulfillment} from '../stores/store-fulfillment';
+import {straightLineKm,type NearbyOrigin} from './nearby-stores';
 
 export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; cityId?:number; categoryId?: number };
 
@@ -45,14 +46,19 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
   .sort((a,b)=>b.score-a.score||a.store.id-b.store.id).map(({store})=>store);
 }
 
-export type StoreOrder='original'|'name'|'available'|'recent';
+export type StoreOrder='original'|'name'|'available'|'recent'|'nearby';
 export const storePageSize=12;
 const storeNames=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
 function publicationKey(value:string|undefined){
  return value?value.slice(0,19)+'.'+value.slice(19,-1).replace('.','').padEnd(9,'0'):'';
 }
-export function browsePublishedStores(stores:PublishedStore[],order:StoreOrder,requested:number){
+export function browsePublishedStores(stores:PublishedStore[],order:StoreOrder,requested:number,origin?:NearbyOrigin|null){
  const ordered=order==='original'?[...stores]:[...stores].sort((a,b)=>{
+  if(order==='nearby'&&origin){
+   const left=a.discoveryLocation?straightLineKm(origin.point,a.discoveryLocation):Number.POSITIVE_INFINITY;
+   const right=b.discoveryLocation?straightLineKm(origin.point,b.discoveryLocation):Number.POSITIVE_INFINITY;
+   return left===right?a.id-b.id:left<right?-1:1;
+  }
   if(order==='recent'){
    const left=publicationKey(a.publishedAt),right=publicationKey(b.publishedAt);
    return left===right?a.id-b.id:left>right?-1:1;

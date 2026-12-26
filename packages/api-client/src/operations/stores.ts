@@ -15,6 +15,8 @@ StoreSchedulePreviewInput,
 StoreSchedulePreview,
 } from "../contracts";
 import type { components } from "../generated/api.generated";
+import type {StoreDiscoveryLocationInput} from "../contracts";
+import {parseStoreDiscoveryLocation,validStoreDiscoveryLocationInput} from "../validation/store-discovery-location";
 import { ServiceError } from "../service-error";
 import {
 parseStoreBranch,
@@ -49,6 +51,21 @@ function parsePublicationConsent(value: unknown): {allowed:boolean|null;revision
 export function storesOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    storeDiscoveryLocation:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStoreDiscoveryLocation(r.data);
+    }),
+    setStoreDiscoveryLocation:(s:Session,id:number,body:StoreDiscoveryLocationInput)=>bounded(async signal=>{
+      if(!storeId(id)||!validStoreDiscoveryLocationInput(body))throw new ServiceError(400);
+      const r=await api.PUT('/stores/{id}/discovery-location',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const result=parseStoreDiscoveryLocation(r.data);
+      if(result.profileRevision!==body.profileRevision||result.latitude!==body.latitude||result.longitude!==body.longitude||
+       (result.revision!==body.revision&&result.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
+      return result;
+    }),
     marketplaceConsent: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

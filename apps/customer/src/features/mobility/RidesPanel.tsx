@@ -27,7 +27,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
-import { LocationPinPicker } from '../addresses/LocationPinPicker';
+import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';

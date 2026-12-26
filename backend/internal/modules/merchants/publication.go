@@ -141,15 +141,20 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
 		serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
 		publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
-		if !ok || !areasOK || !publishedOK || v.TimeZone != "Asia/Aden" {
+		location, locationOK := discoveryPoint(v.Latitude, v.Longitude)
+		if !ok || !areasOK || !publishedOK || !locationOK || v.TimeZone != "Asia/Aden" {
 			httpapi.WriteError(w, 503)
 			return
 		}
 		if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
 			publishedAt = nil
 		}
+		if params.IncludeDiscoveryLocation == nil || !*params.IncludeDiscoveryLocation {
+			location = nil
+		}
 		storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 		out = append(out, httpapi.PublishedStore{
+			DiscoveryLocation:       location,
 			PublishedAt:             publishedAt,
 			Id:                      v.ID,
 			Name:                    v.Name,
@@ -199,12 +204,16 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
 	serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
 	publishedAt, publishedOK := storePublicationTime(v.PublishedAt)
-	if !ok || !areasOK || !publishedOK || v.TimeZone != "Asia/Aden" {
+	location, locationOK := discoveryPoint(v.Latitude, v.Longitude)
+	if !ok || !areasOK || !publishedOK || !locationOK || v.TimeZone != "Asia/Aden" {
 		httpapi.WriteError(w, 503)
 		return
 	}
 	if params.IncludePublicationTime == nil || !*params.IncludePublicationTime {
 		publishedAt = nil
+	}
+	if params.IncludeDiscoveryLocation == nil || !*params.IncludeDiscoveryLocation {
+		location = nil
 	}
 	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 	var pickups *[]httpapi.PickupLocation
@@ -229,6 +238,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 
 	metadata := storeSearchMetadata(v.ID, v.Name, v.Indexable)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
+		DiscoveryLocation:       location,
 		PublishedAt:             publishedAt,
 		SearchMetadata:          &metadata,
 		Indexable:               &v.Indexable,

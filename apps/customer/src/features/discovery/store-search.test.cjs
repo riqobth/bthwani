@@ -119,3 +119,24 @@ test('search ranks exact store numbers and names before prefixes and other match
  assert.deepEqual(searchPublishedStores(stores,'فرع 2').map(s=>s.id),[2]);
  assert.deepEqual(stores.map(s=>s.id),[90,80,70,60,2]);
 });
+
+test('nearby ordering uses the whole filtered list, stable ties and unknown locations last',()=>{
+ const {browsePublishedStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/store-search.js'));
+ const {straightLineKm,addressOrigin,stillAuthorizedOrigin}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/nearby-stores.js'));
+ const point={latitude:15,longitude:44};
+ assert.equal(straightLineKm(point,point),0);
+ assert.ok(straightLineKm({latitude:0,longitude:179},{latitude:0,longitude:-179})<223);
+ const stores=Array.from({length:15},(_,i)=>({id:i+1,...(i===14?{}:{discoveryLocation:{latitude:15,longitude:44+(14-i)*0.01}})}));
+ const origin={scope:'a',label:'home',point};
+ const first=browsePublishedStores(stores,'nearby',0,origin);
+ assert.equal(first.items[0].id,14);
+ assert.equal(browsePublishedStores(stores,'nearby',1,origin).items.at(-1).id,15);
+ const address={id:4,revision:'2',label:'home',serviceAreaActive:true,...point};
+ const privateOrigin=addressOrigin(address,'a');
+ assert.ok(stillAuthorizedOrigin(privateOrigin,[address],'a'));
+ assert.equal(stillAuthorizedOrigin(privateOrigin,[address],'b'),false);
+ assert.equal(stillAuthorizedOrigin(privateOrigin,[{...address,revision:'3'}],'a'),false);
+ assert.equal(addressOrigin({...address,latitude:null},'a'),null);
+});

@@ -1557,6 +1557,27 @@ try:
     if mode=='favorites':
      sql((JOURNEYS/'offer-favorites/qualify.sql').read_text())
     sql((P/'database/tests/public_store_publication_dates.sql').read_text())
+    if mode=='favorites':
+     sql((P/'database/tests/store_discovery_locations.sql').read_text())
+     check('Store discovery location authorization and lifecycle SQL',True)
+     location_path=f'/stores/{f_store_id}/discovery-location'
+     location=get(location_path,a[1])
+     check('Store discovery location starts private',location[0]==200 and location[1]['latitude'] is None and location[1]['revision']=='0')
+     location_input={'revision':location[1]['revision'],'profileRevision':location[1]['profileRevision'],'latitude':15.3,'longitude':44.2}
+     check('foreign Store location is protected',get(location_path,b[1])[0]==404 and
+       call(url,location_path,'PUT',location_input,token(b[1]))[0]==404)
+     saved_location=call(url,location_path,'PUT',location_input,token(a[1]))
+     check('Store location publishes explicitly and retries safely',saved_location[0]==200 and
+       call(url,location_path,'PUT',location_input,token(a[1]))==saved_location and
+       get(f'/public/stores/{f_store_id}')[1].get('discoveryLocation') is None and
+       get(f'/public/stores/{f_store_id}?includeDiscoveryLocation=true')[1]['discoveryLocation']=={'latitude':15.3,'longitude':44.2})
+     clear={**location_input,'revision':saved_location[1]['revision'],'latitude':None,'longitude':None}
+     check('Store location withdrawal is durable',call(url,location_path,'PUT',clear,token(a[1]))[0]==200 and
+       'discoveryLocation' not in get(f'/public/stores/{f_store_id}?includeDiscoveryLocation=true')[1])
+     if os.environ.get('BTHWANI_NEARBY_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'nearby-stores/merchant-operator-browser.cjs','--fixture'],
+       input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=150,check=True)
+      check('Merchant location publishing and Operator readback browser journey',True)
     publication=get(f'/public/stores/{f_store_id}?includePublicationTime=true')[1]['publishedAt']
     stored=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={f_store_id}")
     public_list=get('/public/stores?includePublicationTime=true')[1]
