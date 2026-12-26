@@ -24,15 +24,15 @@ import {serviceCities} from '../home/browsing-location';
 import {NearbyLocationPicker} from './NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from './nearby-stores';
 
-function StoreLogoBadge({uri,alt}:{uri:string;alt:string}){
+function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()=>void;disabled:boolean}){
  const t=useDesignTheme();
  const [failed,setFailed]=useState<string>();
  if(failed===uri)return null;
- return <View style={{position:'absolute',bottom:-4,start:-4,width:34,height:34,borderRadius:17,
-  borderWidth:2,borderColor:t.surface,overflow:'hidden',backgroundColor:t.surface}}>
-  <Image source={{uri}} accessibilityLabel={alt} onError={()=>setFailed(uri)}
-   contentFit="cover" cachePolicy="none" style={{width:'100%',height:'100%'}}/>
- </View>;
+ return <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${alt}`} disabled={disabled} onPress={onPress}
+  style={{width:'100%',aspectRatio:2.15,borderRadius:radii.medium,overflow:'hidden',backgroundColor:t.tint}}>
+  <Image source={{uri}} accessibilityLabel={alt} onError={()=>setFailed(uri)} contentFit="cover" cachePolicy="none"
+   style={{width:'100%',height:'100%'}}/>
+ </Pressable>;
 }
 
 function StoreAvatar({name,imageUri,imageAlt,size=88}:{name:string;imageUri?:string;imageAlt?:string;size?:number}){
@@ -371,21 +371,22 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
      const media=storeMedia.rows.find(row=>row.storeId===store.id);
      const logo=media?.logo;
      const cover=media?.cover;
-     const primaryImage=cover?api.storeMediaImageUri(store.id,'cover',cover.digest):logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined;
-     const primaryAlt=cover?.alt??logo?.alt;
+     const primaryImage=logo?api.storeMediaImageUri(store.id,'logo',logo.digest):undefined;
+     const primaryAlt=logo?.alt;
      const activeCampaign=campaigns.find(c=>c.storeId===store.id);
      const isOpen=acceptsOrders(store);
      const distanceText=nearby&&store.discoveryLocation?distanceLabel(straightLineKm(nearby.point,store.discoveryLocation)):undefined;
      return <View key={store.id} testID={`market-store-${store.id}`}
       style={{width:wide?'32%':'100%',borderRadius:16,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,
        padding:10,...elevation.card}}>
-      <View style={{flexDirection:'row',alignItems:'stretch',gap:10}}>
+      {cover?<StoreCover uri={api.storeMediaImageUri(store.id,'cover',cover.digest)} alt={store.name}
+       disabled={busy} onPress={()=>onOpenCard(store.id)}/>:null}
+      <View style={{flexDirection:cover?'column':'row',alignItems:'stretch',gap:10}}>
        <Pressable accessibilityRole="button" accessibilityLabel={`فتح ${store.name}`} disabled={busy} onPress={()=>onOpenCard(store.id)}
         style={{flex:1,flexDirection:'row',alignItems:'center',gap:10,minWidth:0}}>
-        <View style={{width:88,height:88,position:'relative',flexShrink:0}}>
-         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={88}/>
-         {cover&&logo?<StoreLogoBadge uri={api.storeMediaImageUri(store.id,'logo',logo.digest)} alt={logo.alt||store.name}/>:null}
-         {(store.rating&&store.rating.count>0)||distanceText?<View style={{position:'absolute',bottom:4,end:4,flexDirection:'row',
+        <View style={{width:cover?52:88,height:cover?52:88,position:'relative',flexShrink:0}}>
+         <StoreAvatar name={store.name} imageAlt={primaryAlt} imageUri={primaryImage} size={cover?52:88}/>
+         {!cover&&((store.rating&&store.rating.count>0)||distanceText)?<View style={{position:'absolute',bottom:4,end:4,flexDirection:'row',
           alignItems:'center',gap:4,backgroundColor:t.overlay,borderRadius:8,paddingHorizontal:6,paddingVertical:2}}>
           {store.rating&&store.rating.count>0?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'700'}]}>{`★ ${(store.rating.total/store.rating.count).toFixed(1)}`}</Text>:null}
           {distanceText?<Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,fontWeight:'600'}]}>{distanceText}</Text>:null}
@@ -394,6 +395,9 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
         <View style={{flex:1,minWidth:0,gap:4}}>
          <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('body'),{color:t.text,fontWeight:'700'}]}>{store.name}</Text>
          <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.address?`${store.city} · ${store.address}`:store.city}</Text>
+         {cover&&((store.rating&&store.rating.count>0)||distanceText)?<Text style={[typeStyle('caption'),{color:t.muted}]}>
+          {store.rating&&store.rating.count>0?`★ ${(store.rating.total/store.rating.count).toFixed(1)}`:''}{distanceText?` · ${distanceText}`:''}
+         </Text>:null}
          {store.activity?<Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.muted}]}>{store.activity}</Text>:null}
          <Row gap="xs" alignItems="center" flexWrap="wrap">
           {activeCampaign?<View style={{flexDirection:'row',alignItems:'center',gap:3,backgroundColor:t.tint,borderRadius:999,paddingHorizontal:8,paddingVertical:2}}>
@@ -406,7 +410,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
          </Row>
         </View>
        </Pressable>
-       <View style={{justifyContent:'space-between',alignItems:'flex-end',flexShrink:0}}>
+       <View style={{flexDirection:cover?'row':'column',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:isOpen?t.tint:t.control,borderRadius:999,paddingHorizontal:9,paddingVertical:3}}>
          <View style={{width:6,height:6,borderRadius:3,backgroundColor:isOpen?t.accent:t.muted}}/>
          <Text style={[typeStyle('caption'),{color:isOpen?t.accent:t.muted,fontWeight:'700',fontSize:11}]}>

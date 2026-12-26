@@ -6,7 +6,7 @@ import {StoreSections} from '@bthwani/ui-expo/store-sections';
 import {StoreBundles} from './StoreBundles';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
-import {OfferCard} from '@bthwani/ui-expo/offer-card';
+import {OfferCard,StorefrontOfferGrid} from '@bthwani/ui-expo/offer-card';
 import {formatMoney,formatComparisonPrice,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
@@ -345,8 +345,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
     </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
-     {results.items.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
+    <StorefrontOfferGrid>
+     {results.items.map(item=><View key={item.id} style={{gap:12}}>
       <OfferCard storefront item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        favorite={offerFavorites.saved?.has(item.id)} favoriteBusy={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(item.id))}
        onFavorite={()=>void toggleFavorite(item.id)}
@@ -367,7 +367,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
        </Stack>;
       })():null}
      </View>)}
-    </View>
+    </StorefrontOfferGrid>
     {pageFailure?<Stack gap="xs"><Body role="alert" color="warning">تعذر تحديث المنتجات.</Body>
      <Button variant="secondary" disabled={pageBusy} onPress={()=>{
       if(pageFailure.kind==='next')void nextPage();

@@ -43,3 +43,9 @@ These criteria cover discovery, Store browsing, the invoice entry point and
 controlled Store media. They do not establish parity for checkout scheduling,
 subscriptions, global shopping, tracking, account or every competitor state.
 Existing transactional and support flows retain their own acceptance criteria.
+
+## Published Store covers
+
+Discovery cards show an image-led cover when published. The Store logo,
+availability, rating, service methods and favorite action remain available.
+Stores without a cover retain the compact presentation.

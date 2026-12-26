@@ -1,7 +1,7 @@
 import {type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type HandoverMethod} from '@bthwani/api-client';
 import {Body,Button,Stack} from './components';
 import {useState,type ReactNode} from 'react';
-import {Modal,Pressable,View} from 'react-native';
+import {Modal,Pressable,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import {useDesignTheme} from './theme/provider';
 import {StoreFulfillment} from './storefront-fulfillment';
@@ -31,6 +31,7 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 
 export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
+ const {width}=useWindowDimensions();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
  const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
@@ -39,7 +40,7 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,mediaFailed,onM
    {cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
     onPress={()=>setExpandedCover(cover)}>
     <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="cover" cachePolicy="none"
-     onError={()=>setFailedCover(cover)} style={{width:'100%',aspectRatio:2.8,maxHeight:260,borderRadius:16}}/>
+     onError={()=>setFailedCover(cover)} style={{width:'100%',aspectRatio:width<600?1.9:2.8,maxHeight:320,borderRadius:16}}/>
    </Pressable>:null}
    {cover?<Modal visible={expandedCover===cover} transparent animationType="fade" onRequestClose={()=>setExpandedCover(undefined)}>
     <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>

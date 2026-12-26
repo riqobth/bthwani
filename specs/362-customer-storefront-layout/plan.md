@@ -34,3 +34,17 @@ cumulative checks and the embedded-preview journey passed 6 checks.
 `pnpm run check:live` and `pnpm run check:fast` passed. The Web screenshots were
 inspected at a narrow viewport. Android, iOS, and manual screen-reader testing
 remain unverified. No real competitor orders were placed.
+
+## Image-led refinement
+
+Reuse the shared OfferCard and StoreOverview, and measure the Store content
+pane for responsive columns. Adapt the image-led composition from
+bthwani-suite-next at 416336db7f42c7131e214bfe72d7e3eaf6353869
+(services/dsh/frontend/app-client/store/StoreHero.tsx and StoreCardPremium.tsx)
+and bthwani-suite at 0f4a0fc
+(dsh/frontend/app-client/parts/store/StoreMenuItemCard.tsx).
+These historical sources provide design ideas only. Keep BTHWANI tokens,
+published media and the existing cart and authorization contracts. The
+existing Fleetbase header comparison remains applicable. Do not import
+historical code or assets. Verify narrow and wide Web, keyboard actions and
+the Merchant preview alongside Customer behavior.

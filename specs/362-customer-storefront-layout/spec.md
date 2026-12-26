@@ -14,3 +14,13 @@ information and readable product cards, following the supplied Store reference.
 - Keep category and favorite navigation usable on narrow and wide screens.
 - Preserve discovery return context, Store preview, accessibility and BTHWANI
   design tokens. The invoice remains available after adding products.
+
+## Image-led browsing refinement
+
+The Customer Store uses a responsive product grid with published product images,
+visible sale units and prices, and separate cart, options, detail and favorite
+actions. The grid measures the available content pane beside the cart. Narrow
+panes retain a single column when two cards cannot fit. Store covers use a
+wider presentation on small screens and remain independently enlargeable.
+Missing or failed images retain the existing fallback. Published appearance,
+availability, price and stock authorities remain unchanged.
