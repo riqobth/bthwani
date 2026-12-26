@@ -61,6 +61,10 @@ browser exercises Operator management, Merchant requests and Customer discovery.
 The catalogue product contract passed eight Postman cases with twelve assertions.
 The client suite passed 539 tests. The PostgreSQL fixture verifies permissions,
 classification and stale variants. Concurrent creation returns one receipt.
+The full isolated migration qualification passed 680 checks. The shared
+catalogue journey passed 34 checks, including the saved product-category
+contract with ten requests and 24 assertions. Its stale-assignment case uses
+a valid category to exercise the revision conflict.
 
 CSV import runs in the open Operator workspace. When the page is reloaded, the
 operator can import the same file again and review already existing identities.
