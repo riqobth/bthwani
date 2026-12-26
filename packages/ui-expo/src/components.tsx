@@ -1,4 +1,4 @@
-import {useEffect,useState,type ReactNode} from 'react';
+import {Children,useEffect,useState,type ReactNode} from 'react';
 import {ActivityIndicator,Platform,Pressable,Text,View,type DimensionValue,type ViewStyle,type TextProps} from 'react-native';
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
@@ -11,11 +11,11 @@ type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
 
 type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'justifyContent'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'|'minHeight'> & {
- children?:ReactNode;testID?:string;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;
+ children?:ReactNode;testID?:string;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;liveRole?:'alert'|'status';
 };
-export function Stack({children,testID,gap,padding,radius,background,borderColor,...layout}:LayoutProps){
+export function Stack({children,testID,gap,padding,radius,background,borderColor,liveRole,...layout}:LayoutProps){
  const t=useDesignTheme();
- return <View testID={testID} style={{flexDirection:'column',...layout,gap:gap===undefined?undefined:spacing[gap],padding:padding===undefined?undefined:spacing[padding],borderRadius:radius===undefined?undefined:radii[radius],backgroundColor:background?t[background]:undefined,borderColor:borderColor?t[borderColor]:undefined}}>{children}</View>;
+ return <View testID={testID} role={liveRole} accessibilityLiveRegion={liveRole==='alert'?'assertive':liveRole==='status'?'polite':undefined} style={{flexDirection:'column',...layout,gap:gap===undefined?undefined:spacing[gap],padding:padding===undefined?undefined:spacing[padding],borderRadius:radius===undefined?undefined:radii[radius],backgroundColor:background?t[background]:undefined,borderColor:borderColor?t[borderColor]:undefined}}>{children}</View>;
 }
 export function Row(props:LayoutProps){return <Stack flexDirection="row" {...props}/>;}
 
@@ -112,8 +112,8 @@ const bannerTones:Record<BannerTone,{color:ThemeColorRole;background:ThemeColorR
 export function Banner({children,tone='info',role}:{children?:ReactNode;tone?:BannerTone;role?:'alert'|'status'}){
  const style=bannerTones[tone];
  const resolvedRole=role??(tone==='warning'||tone==='danger'?'alert':'status');
- return <Stack background={style.background} borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
-  {typeof children==='string'?<Body role={resolvedRole} color={style.color}>{children}</Body>:children}
+ return <Stack liveRole={resolvedRole} background={style.background} borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {Children.map(children,child=>typeof child==='string'||typeof child==='number'?<Body color={style.color}>{child}</Body>:child)}
  </Stack>;
 }
 const skeletonWidths:DimensionValue[]=['45%','85%','65%','75%','55%'];

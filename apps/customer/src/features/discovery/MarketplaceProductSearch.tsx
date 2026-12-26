@@ -57,8 +57,8 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
    </Button>
   </Row>
   {term.trim()&&!valid?<Body color="warning">اختصر عبارة البحث إلى 120 حرفًا أو أقل.</Body>:null}
-  {page?.status==='error'?<Banner tone="warning">
-   <Body role="alert" color="warning">تعذّر البحث عن المنتجات الآن. أعد المحاولة.</Body>
+  {page?.status==='error'?<Banner tone="warning" role="alert">
+   تعذّر البحث عن المنتجات الآن. أعد المحاولة.
    {page.previous?<Button compact variant="secondary" disabled={busy} onPress={()=>void run(page.offset)}>إعادة محاولة الصفحة</Button>:null}
   </Banner>:null}
   {page?.status==='ready'&&!results.length?<EmptyState align="center" icon={<Feather name="search" size={22} color={theme.accent}/>}

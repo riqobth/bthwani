@@ -12,6 +12,8 @@
 - [x] Open exact Marketplace product details, retain results on return, and
   verify stale replies, retry and empty-page recovery in Customer Chrome with
   [controlled API responses](../../tests/journeys/offer-search/marketplace-browser.cjs).
+- [x] Preserve live announcement roles for banners containing actions and text.
+  Verify the Customer search failure and Merchant inventory recovery in Chrome.
 
 The browser test uses the real Web applications with synthetic, read-only
 responses. It checks Customer search, barcode failure and retry, and filters.
