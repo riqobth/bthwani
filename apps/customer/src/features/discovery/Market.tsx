@@ -23,6 +23,7 @@ import { RecoveryPickup } from '../stores/RecoveryPickup';
 import {type MeasuredPickup} from '../stores/measured-pickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
+import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 
@@ -51,6 +52,9 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const [serviceAreasRead,setServiceAreasRead]=useState<ServiceAreasRead>();
  const [serviceAreasRefresh,setServiceAreasRefresh]=useState(0);
  const [query,setQuery]=useState('');
+ const [productSearchOpen,setProductSearchOpen]=useState(false);
+ const productSearch=useMarketplaceProductSearch(api);
+ const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
  const readBanners=useCallback(async()=>({items:shop===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop]);
@@ -346,6 +350,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
  function openStore(id:number,gtin?:string,quantity?:number){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin,...(quantity!==undefined&&Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=10000?{quantity:String(quantity)}:{})}})}else openCanonicalStore(id)}
+ function openProduct(storeId:number,itemId:number){
+  setDiscard(undefined);setReviewFlow(undefined);
+  setOpenedProduct({storeId,itemId});
+  router.push({pathname:'/store/[id]',params:{id:String(storeId),item:String(itemId),from:'product-search'}});
+ }
+ const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===sharedId;
+ function returnToDiscovery(){
+  if(fromProductSearch&&router.canGoBack())router.back();
+  else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
+  else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
+  else router.replace('/');
+ }
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -438,7 +454,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='banner-offers'?router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}}):from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>{fromProductSearch?'العودة إلى نتائج المنتجات':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
@@ -457,7 +473,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
+    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore} productSearch={productSearch}
+    productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
      checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}

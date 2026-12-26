@@ -1,5 +1,5 @@
 import {MarketplaceBarcode} from './MarketplaceBarcode';
-import {MarketplaceProductSearch} from './MarketplaceProductSearch';
+import {MarketplaceProductSearch,type useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import {MarketingCampaigns} from './MarketingCampaigns';
 import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
@@ -53,16 +53,16 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;
+ productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const [order,setOrder]=useState<StoreOrder>('original');
  const [barcodeOpen,setBarcodeOpen]=useState(false);
- const [productSearchOpen,setProductSearchOpen]=useState(false);
  const scope=JSON.stringify([query,filters,order]);
  const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
  useEffect(()=>setSelection({scope,page:0}),[scope]);
@@ -123,7 +123,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAre
      )}
    </View>
   </Stack>:null}
-  {productSearchOpen?<MarketplaceProductSearch api={api} stores={allStores} busy={busy} onOpen={onOpen}/>:null}
+  {productSearchOpen?<MarketplaceProductSearch search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">

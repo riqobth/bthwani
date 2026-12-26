@@ -15,6 +15,11 @@ state through a presentation decision.
 ## Acceptance
 
 - Search precedes promotional content and hides that content while filtering.
+- Marketplace product results open the selected product in its Store. Returning
+  through the app or browser restores the submitted results. An edited query
+  immediately clears the obsolete result, error and loading state. A late
+  response for the old query cannot restore them. Failed pages can be retried,
+  and an empty next page still allows return to the previous page.
 - Merchant order actions follow confirmed summary counts and recover from read
   failure. Captain work precedes availability when work exists.
 - Operator initially selects store reviews when the settlement queue is empty

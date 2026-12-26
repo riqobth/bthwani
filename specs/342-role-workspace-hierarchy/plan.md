@@ -31,3 +31,14 @@ path opens search on Home and filters in place. Merchant previously required
 finding the orders card below intake status. Captain previously placed metrics
 and availability above current work. Operator previously displayed metrics
 before the work table. Each role now uses its existing data and action handlers.
+
+## Marketplace product results
+
+Keep the public search state in the mounted Customer workspace. Reuse the
+canonical Store link with the existing item parameter and Store-owned item
+lookup. Only openings from the current search use its navigation history.
+Direct links retain the marketplace fallback. Invalidate the search generation
+on edits and keep the page offset on failure. This changes Customer navigation
+and recovery without changing API inputs, publication rules, price, availability
+or cart authority. The pinned reference comparison above still applies to the
+search entry and layout. BTHWANI already provides the precise product route.
