@@ -1,7 +1,9 @@
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,type productClient,type Session,type ShoppingGroup,type ShoppingGroupDeliveryDetails} from '@bthwani/api-client';
-import {Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import {Banner,Body,Button,Card,EmptyState,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui-expo/shopping-group-command';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;scope:string};
@@ -12,17 +14,26 @@ const labels:Record<string,string>={offered:'عرض بانتظار ردك',accep
  at_hub:'في المركز',release_pending:'بانتظار تأكيد استلامك',in_transit:'في عهدتك',return_pending:'بانتظار استلام المركز',delivered:'تم التسليم',
  returned:'عاد للمركز'};
 export function CaptainShoppingGroups({client,session,scope}:Props){
+ const theme=useDesignTheme();
  const [groups,setGroups]=useState<ShoppingGroup[]>([]),[before,setBefore]=useState<number>(),[next,setNext]=useState<number|null>(null);
  const [details,setDetails]=useState<ShoppingGroupDeliveryDetails>(),[notice,setNotice]=useState('');
+ const [loading,setLoading]=useState(true),[failed,setFailed]=useState(false);
  const [busy,setBusy]=useState(false),[pending,setPending]=useState<Command>();
  const live=useRef(true),writing=useRef(false),generation=useRef(0);
  const load=useCallback(async()=>{
   const n=++generation.current;
+  setLoading(true);
   try{
    const page=await client.captainShoppingGroups(session,before);
    if(!live.current||n!==generation.current)return;
-   setGroups(page.items);setNext(page.next);setDetails(undefined);
-  }catch{if(live.current&&n===generation.current){setGroups([]);setDetails(undefined);setNotice('تعذر تحميل مجموعات التسوق. أعد التحقق.');}}
+   setGroups(page.items);setNext(page.next);setDetails(undefined);setFailed(false);
+  }catch{
+   if(live.current&&n===generation.current){
+    setGroups([]);setDetails(undefined);setFailed(true);setNotice('تعذر تحميل مجموعات التسوق. أعد التحقق.');
+   }
+  }finally{
+   if(live.current&&n===generation.current)setLoading(false);
+  }
  },[client,session,before]);
  useEffect(()=>{live.current=true;void load();return()=>{live.current=false;generation.current++}},[load]);
  async function send(c:Command,retry=false){
@@ -67,10 +78,17 @@ export function CaptainShoppingGroups({client,session,scope}:Props){
  return <Stack gap="md">
   <SectionTitle>مجموعات التسوق المحلي</SectionTitle>
   <Body color="muted">اقبل المجموعة بعد التحقق من المركبة. أكّد استلام كل طرد من المركز قبل عرض وجهته ورمز تسليمه.</Body>
-  {notice?<Body color="muted">{notice}</Body>:null}
+  {notice?<Banner tone={failed||pending?'warning':'info'} role={failed||pending?'alert':'status'}>{notice}</Banner>:null}
   {pending?<Button disabled={busy} onPress={()=>void send(pending,true)}>إعادة محاولة العملية نفسها</Button>:null}
-  <Button disabled={busy} onPress={()=>void load()}>تحديث المجموعات</Button>
-  {!groups.length?<Body color="muted">لا توجد مجموعات في هذه الصفحة.</Body>:null}
+  <Button disabled={busy||loading} onPress={()=>void load()}>تحديث المجموعات</Button>
+  {loading?<Stack gap="sm" testID="captain-shopping-loading">
+   <Body role="status" color="muted">جارٍ تحميل مجموعات التسوق…</Body>
+   <SkeletonCard lines={2}/>
+  </Stack>:!failed&&!groups.length?<EmptyState
+   icon={<Feather name="package" size={24} color={theme.accent}/>}
+   role="status"
+   title="لا توجد مجموعات تسوق في هذه الصفحة"
+   description="عندما تُسند لك مجموعة تسوق محلي ستظهر هنا لقبولها وتأكيد استلام طرودها من المركز."/>:null}
   {groups.map(g=><Card key={g.id} gap="sm">
    <Body emphasis="strong">{'مجموعة '+g.id+' · '+labels[g.state]}</Body>
    <Body color="muted">{'المركبة '+g.vehicleId}</Body>
