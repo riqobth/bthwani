@@ -1,10 +1,11 @@
 import {useEffect,useState,type ReactNode} from 'react';
-import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type DimensionValue,type ViewStyle,type TextInputProps,type TextProps} from 'react-native';
+import {ActivityIndicator,Platform,Pressable,Text,View,type DimensionValue,type ViewStyle,type TextProps} from 'react-native';
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 import type {AssignedVehicle} from '@bthwani/api-client';
 export {SearchField} from './SearchField';
+export {Field} from './Field';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
@@ -72,22 +73,6 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
    {({pressed})=><Text style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
   </Pressable>
  </Animated.View>;
-}
-type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:'center';disabled?:boolean;touchTarget?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
-export function Field({align,disabled=false,touchTarget=false,flex,minWidth,label,error,hint,...props}:FieldProps){
- const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
- const input=<TextInput {...props} {...(Platform.OS==='web'?{disabled}: {})} editable={!disabled}
-  accessibilityLabel={props.accessibilityLabel??props['aria-label']??label}
-  accessibilityHint={error??hint??props.accessibilityHint}
-  aria-disabled={disabled} accessibilityState={{disabled}} placeholderTextColor={t.muted}
-  onFocus={e=>{setFocus(true);props.onFocus?.(e)}} onBlur={e=>{setFocus(false);props.onBlur?.(e)}}
-  style={[typeStyle('body'),{minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?40:controlMetrics.minHeight,minWidth:touchTarget?Math.max(minWidth??0,controlMetrics.minWidth):minWidth,flex:label||error||hint?undefined:flex,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:Platform.OS==='web'?spacing.sm:controlMetrics.paddingVertical,textAlign:align,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
- if(!label&&!error&&!hint)return input;
- return <View style={{gap:spacing.xs,flex,minWidth}}>
-  {label?<Text style={[typeStyle('strong'),{color:t.text}]}>{label}</Text>:null}
-  {input}
-  {error||hint?<Text accessibilityRole={error?'alert':undefined} style={[typeStyle('caption'),{color:error?t.danger:t.muted}]}>{error??hint}</Text>:null}
- </View>;
 }
 export function Loading({'aria-label':label}:{'aria-label'?:string}){
  const t=useDesignTheme();return <ActivityIndicator accessibilityLabel={label??'جارٍ التحميل'} color={t.focus}/>;
