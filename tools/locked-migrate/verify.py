@@ -2443,6 +2443,12 @@ try:
         if barcode.returncode: print("Marketplace barcode fixture:",barcode.stderr[-2500:],flush=True)
         check("Current marketplace barcode projection respects consent and withdrawal",barcode.returncode==0)
 
+        with (SOURCE.parent/"tests/marketplace_text_search.sql").open() as fixture:
+            search=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if search.returncode: print("Marketplace text fixture:",search.stderr[-2500:],flush=True)
+        check("Marketplace text reaches all consenting Stores and preserves direct search scope",search.returncode==0)
+
         with (SOURCE.parent/"tests/marketplace_basket_comparison.sql").open() as fixture:
             basket=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
                           stdin=fixture,capture_output=True,text=True,timeout=30)

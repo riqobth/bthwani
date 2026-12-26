@@ -1,33 +1,44 @@
 package catalog
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 
+	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func TestPaginateRankedOffersArabicAndBounds(t *testing.T) {
-	items := []httpapi.PublicCatalogItem{
-		{Id: 1, StoreId: 10, Title: "أرز بسمتي هندي", Unit: "كيلو"},
-		{Id: 2, StoreId: 11, Title: "ارز ابيض مصري", Unit: "كيلو"},
-		{Id: 3, StoreId: 10, Title: "حليب طازج", Unit: "لتر"},
+func TestMarketplaceSearchDelegatesRankingAndPageToCatalogue(t *testing.T) {
+	db := &gtinReadback{searchReadback: searchReadback{raw: []byte(`[{"id":8,"storeId":101,"title":"أرز","unit":"كيلو","priceMinor":100,"currency":"YER","stockQty":1}]`)}}
+	a := Catalog{queries: catalogqueries.New(db)}
+	offset := int64(24)
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/public/marketplace-offers?q=ارز&offset=24", nil)
+	a.SearchMarketplaceOffers(w, r, httpapi.SearchMarketplaceOffersParams{Q: " ارز ", Offset: &offset})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"storeId":101`) ||
+		!strings.Contains(db.statement, "catalog.marketplace_search_offers") || !reflect.DeepEqual(db.args, []any{"ارز", offset}) {
+		t.Fatalf("unexpected catalogue read: %d %s %v", w.Code, w.Body.String(), db.args)
 	}
+}
 
-	got := paginateRankedOffers(items, "ارز", 0)
-	if len(got) != 2 {
-		t.Fatalf("expected 2 Arabic-normalized rice matches, got %d", len(got))
-	}
-	if got[0].StoreId == 0 || got[1].StoreId == 0 {
-		t.Fatalf("expected store IDs preserved on cross-store results")
-	}
-
-	empty := paginateRankedOffers(items, "ارز", 10)
-	if len(empty) != 0 {
-		t.Fatalf("expected empty page past end offset, got %d", len(empty))
-	}
-
-	exact := paginateRankedOffers(items, "2", 0)
-	if len(exact) != 1 || exact[0].Id != 2 {
-		t.Fatalf("expected exact ID match for offer 2, got %+v", exact)
+func TestMarketplaceSearchRejectsInvalidParameters(t *testing.T) {
+	a := Catalog{}
+	for _, tc := range []struct {
+		url, query string
+		offset     int64
+	}{
+		{"q=a&q=b", "a", 0}, {"q=a&offset=0&offset=24", "a", 0}, {"q=", "", 0},
+		{"q=%FF", "\xff", 0}, {"q=%00", "\x00", 0}, {"q=a", strings.Repeat("أ", 121), 0},
+		{"q=a&offset=-1", "a", -1}, {"q=a&offset=1001", "a", 1001},
+	} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/public/marketplace-offers?"+tc.url, nil)
+		a.SearchMarketplaceOffers(w, r, httpapi.SearchMarketplaceOffersParams{Q: tc.query, Offset: &tc.offset})
+		if w.Code != 400 {
+			t.Errorf("%q: status %d", tc.url, w.Code)
+		}
 	}
 }

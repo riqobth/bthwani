@@ -75,4 +75,37 @@ async function verify(){
   console.log('PASS marketplace search ignores superseded replies, retries, pages back, opens exact product details and preserves results on return');
  }finally{await browser.close()}
 }
-verify().catch(error=>{console.error(error.message);process.exitCode=1});
+// The live mode expects marketplace_text_search.sql in an owned synthetic profile.
+async function verifyLive(){
+ const browser=await launchBrowser();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const stores=await page.request.get(`${origin}/public/stores`);
+  assert.equal(stores.status(),200);
+  const published=await stores.json();
+  const target=published.find(store=>store.name==='متجر البحث النصي 101');
+  assert.ok(target&&published.filter(store=>store.id<target.id).length>=100);
+  await page.goto(origin+'/?browse=1');
+  await page.getByRole('button',{name:'البحث عن منتج',exact:true}).click();
+  await page.getByLabel('البحث عن منتج في جميع المتاجر',{exact:true}).fill('ارز تجربة البحث النصي');
+  const result=page.waitForResponse(response=>new URL(response.url()).pathname==='/public/marketplace-offers');
+  await page.getByRole('button',{name:'بحث في كل المتاجر',exact:true}).click();
+  const response=await result;
+  assert.equal(response.status(),200);
+  const [item,...others]=await response.json();
+  assert.equal(others.length,0);
+  assert.equal(item.storeId,target.id);
+  await expect(page.getByText(`${target.name} · ${item.unit}`,{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'عرض تفاصيل '+item.title,exact:true}).click();
+  await expect(page.getByLabel('إضافة '+item.title+' من التفاصيل',{exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText(`${target.name} · ${item.unit}`,{exact:true})).toBeVisible();
+  assert.equal(new URL(page.url()).searchParams.get('browse'),'1');
+  const scoped=await page.request.get(`${origin}/public/stores/${target.id}/items`,{params:{q:'ارز'}});
+  assert.equal(scoped.status(),200);
+  assert.deepEqual((await scoped.json()).map(row=>row.id),[item.id]);
+  console.log('PASS real Customer, HTTP and PostgreSQL marketplace search beyond 100 Stores and exact direct item read');
+ }finally{await browser.close()}
+}
+
+(process.argv.includes('--live')?verifyLive():verify()).catch(error=>{console.error(error.message);process.exitCode=1});

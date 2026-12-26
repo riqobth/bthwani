@@ -526,12 +526,17 @@ func (q *Queries) MarketplaceBasketReview(ctx context.Context, arg MarketplaceBa
 	return result, err
 }
 
-const marketplacePublicOffers = `-- name: MarketplacePublicOffers :one
-SELECT catalog.marketplace_public_offers()::jsonb AS catalogue
+const marketplaceSearchOffers = `-- name: MarketplaceSearchOffers :one
+SELECT catalog.marketplace_search_offers($1::text,$2::bigint)::jsonb AS catalogue
 `
 
-func (q *Queries) MarketplacePublicOffers(ctx context.Context) ([]byte, error) {
-	row := q.db.QueryRow(ctx, marketplacePublicOffers)
+type MarketplaceSearchOffersParams struct {
+	Query      string
+	PageOffset int64
+}
+
+func (q *Queries) MarketplaceSearchOffers(ctx context.Context, arg MarketplaceSearchOffersParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, marketplaceSearchOffers, arg.Query, arg.PageOffset)
 	var catalogue []byte
 	err := row.Scan(&catalogue)
 	return catalogue, err
@@ -967,6 +972,24 @@ func (q *Queries) SaveSharedProduct(ctx context.Context, arg SaveSharedProductPa
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const searchPublicStoreCatalogue = `-- name: SearchPublicStoreCatalogue :one
+SELECT catalog.search_public_store_catalogue($1::bigint,
+ $2::boolean,$3::text)::jsonb AS catalogue
+`
+
+type SearchPublicStoreCatalogueParams struct {
+	TargetStore   int64
+	IncludePickup bool
+	Query         string
+}
+
+func (q *Queries) SearchPublicStoreCatalogue(ctx context.Context, arg SearchPublicStoreCatalogueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, searchPublicStoreCatalogue, arg.TargetStore, arg.IncludePickup, arg.Query)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
 }
 
 const setBundlePublication = `-- name: SetBundlePublication :one
