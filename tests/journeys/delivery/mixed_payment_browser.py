@@ -33,7 +33,7 @@ fixture = json.loads(sp.check_output(command, input=query, text=True))
 credentials = {role: (state / (role + ".txt")).read_text().splitlines()
                for role in ("customer", "merchant", "captain", "operator")}
 payload = {**fixture, "credentials": credentials, "resumeOrder": args.resume_order}
-environment = {**os.environ, "BTHWANI_BROWSER_CHANNEL": os.environ.get("BTHWANI_BROWSER_CHANNEL", "chrome")}
+environment = {**os.environ}
 result = sp.run(["node", str(Path(__file__).with_name("mixed-payment-browser.cjs"))],
                 input=json.dumps(payload), text=True, env=environment)
 raise SystemExit(result.returncode)

@@ -1,9 +1,6 @@
-// All Web journeys use the same confined browser policy. No unsafe fallback.
-function browserOptions(channel = process.env.BTHWANI_BROWSER_CHANNEL) {
-  if (channel && channel !== 'chrome') {
-    throw new Error('BTHWANI_BROWSER_CHANNEL must be empty (bundled Chromium) or chrome');
-  }
-  return { headless: true, chromiumSandbox: true, ...(channel ? { channel } : {}) };
+// All Web journeys use official Chrome with its sandbox enabled.
+function browserOptions() {
+  return { headless: true, chromiumSandbox: true, channel: 'chrome' };
 }
 
 function launchBrowser() {

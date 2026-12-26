@@ -41,6 +41,6 @@ if os.environ.get("BTHWANI_POSTMAN"):
         root/"tests/journeys/contract/marketplace-basket-review",root/"backend/contracts/http/openapi.json",
         {"baseUrl":"http://127.0.0.1:60282","storeId":data["store"],"targetId":data["target"],"firstId":first,
          "body":json.dumps({"items":[{"itemId":i,"quantity":2} for i in (first,second,third)]})},check)
-env={**os.environ,"BTHWANI_BROWSER_CHANNEL":os.environ.get("BTHWANI_BROWSER_CHANNEL","chrome")}
+env = {**os.environ}
 result=sp.run(["node",str(Path(__file__).parent/"browser.cjs")],input=json.dumps(data),text=True,env=env)
 raise SystemExit(result.returncode)
