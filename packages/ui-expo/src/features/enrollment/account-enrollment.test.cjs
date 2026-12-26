@@ -11,9 +11,9 @@ function fixture(initial,scoped=true){
  return {
   calls,context:()=>scoped?'verified-context':undefined,
   me:async s=>{assert.equal(s,session);calls.push('read');if(current instanceof Error)throw current;if(current===null)throw new ServiceError(404);return current},
-  registerPerson:async()=>{calls.push('register');return current=profile},
-  applyMerchant:async()=>{calls.push('merchant');return current={...current,merchantState:'pending'}},
-  applyCaptain:async()=>{calls.push('captain');return current={...current,captainState:'pending'}},
+  registerPerson:async()=>{calls.push('register');current=profile;return current},
+  applyMerchant:async()=>{calls.push('merchant');current={...current,merchantState:'pending'};return current},
+  applyCaptain:async()=>{calls.push('captain');current={...current,captainState:'pending'};return current},
  };
 }
 test('only scoped missing profile is enrollment-ready; outage or denial is not absence',async()=>{

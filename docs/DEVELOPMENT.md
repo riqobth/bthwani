@@ -247,6 +247,19 @@ timing ceremony is required.
 
 ## Defects, evidence and continuous improvement
 
+For every change, inspect the affected responsibility from its source of truth
+through data, contracts, generated outputs, application consumers, tests and
+operational tooling. Follow dependencies outward when evidence points to a
+shared defect. No existing path is exempt from review. Classify findings as
+verified defects, unfinished scope or unverified candidates. Record the owner,
+impact and next action for material findings in the owning issue.
+
+For a proven structural defect, choose the complete replacement at its owner.
+Plan the data transition, regenerate derived outputs, update consumers and verify
+the integrated behavior before removing superseded paths. Check that test
+selection covers affected consumers and broadens when ownership is unknown.
+Do not declare completion while applicable mandatory acceptance remains open.
+
 Keep the product clean throughout development. At each coherent change,
 remove superseded code, tests, assets and guidance after verifying their
 consumers and recovery needs. Keep unfinished behavior explicitly scoped and
@@ -379,6 +392,16 @@ compatibility. Confirm the target environment and authorization before a
 destructive operation. Never reset volumes silently. Applied migration history
 remains immutable on persistent environments. Production systems and operational
 access controls remain governed by [SECURITY](../SECURITY.md).
+
+For structural correction, the owner authorizes discarding obsolete synthetic
+data in confirmed isolated development and test environments. Recreate those
+data from current fixtures as needed. Do not add compatibility migrations or
+code solely to preserve discarded test records. A migration baseline may be
+rebuilt when every affected environment can be recreated and no persistent
+consumer needs the old history. Verify a fresh database, runtime privileges,
+generated queries and affected journeys. Keep the ordered migration stream and
+checksums aligned. Where persistent environments depend on history, correct
+the schema with new migrations and verify the upgrade path.
 
 ### Dependency-aware update loop
 

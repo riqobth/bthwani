@@ -318,6 +318,14 @@ Every file, package, module, tool and configuration has a real purpose, owner an
 
 Review responsibility boundaries when a change adds another independent lifecycle, permission scope, recovery path or dependency to an existing file. Check whether unrelated changes repeatedly touch the same file, and whether its tests need unrelated fixtures. File length can identify candidates for review and does not determine the split. Keep related invariants together and avoid forwarding-only layers.
 
+Every path is open to correction, including migrations, generated inputs,
+verification tools and governance. Assign each responsibility a canonical owner
+and meaningful path. When moving it, update imports, generation inputs, runtime
+discovery and affected consumers together. Remove the superseded path after
+verification. Generated outputs are replaced through their generators. Preserve
+applied migration history for persistent environments under the
+[development data policy](DEVELOPMENT.md#development-and-test-data).
+
 The API client exposes a stable package entry point. Keep transport, session handling, deadlines and context propagation at the transport owner. Group typed operations and response validation by domain, with validation at the corresponding domain owner. Compose the public client from those groups without duplicating request or authorization behavior. Do not expose private transport modules as package exports solely to make wiring convenient. Generated bindings remain generated and are excluded from manual file-size judgments.
 
 One canonical source per contract, rule, logical fact and effective configuration; distinguish logical ownership from replication. Resolve configuration at one explicit owner with typed validation, documented defaults and precedence; separate deployment inputs, secrets and generated artifacts. Reject ambiguous or missing required values. Do not edit generated code by hand. Enforce import/export visibility, direction and cycles through native language/package tools and qualified linting as components appear; review semantic duplication and ownership where tools cannot prove them. Detect and remove dead code, unused dependencies and obsolete paths only after direct, indirect, generated, dynamic, build/runtime and external consumer checks, compatible transition and recovery. No broad refactor solely for symmetry or tool preference.
