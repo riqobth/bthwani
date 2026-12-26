@@ -370,6 +370,27 @@ the corresponding cache entries to be populated first.
 
 When runnable units exist, provide one simple native development entrypoint and targeted start/status/diagnostic/stop operations for the needed scope. The intended command interface may include pnpm dev, dev:customer, dev:merchant, dev:captain, dev:operator, check, test, generate and db:migrate; qualify and document each only when it actually works. No empty scripts. Discover existing processes, ownership, ports, configuration, dependencies and readiness before starting. Repeated startup must reuse compatible owned services or clearly report conflicts, not create duplicates or kill unrelated processes. Report actual active scope, reachable addresses, readiness, errors and relevant logs; bind to loopback by default and authorize only necessary device access. Stop/restart only the selected owned scope, preserve persistent development data and unaffected sessions, and never silently reset volumes. Disposable isolated test environments may be recreated explicitly. Do not stop or modify legacy environments by implication.
 
+Run `./dev live up all` for the fixed development environment. It serves
+Customer, Merchant, Captain and Operator on Web and starts Metro for the three
+mobile applications. On authorized Android devices with installed development
+clients, it requests each mobile launch and leaves Customer in the foreground.
+Android can display one foreground app at a time. The launch request does not
+prove the full native journey. iOS clients require a compatible build and an
+authorized connection to the local services. Linux cannot run an iOS simulator.
+
+Repeat the command safely to reuse the environment. Use `./dev live check all`
+for the read-only runtime smoke check and `./dev live stop all` to stop services
+while retaining data. Explicit `--profile NAME` isolates test data and shares
+the same ports, so stop the selected test profile before using development.
+Legacy `active-profile` files no longer select the daily environment.
+
+If applied migration history cannot be upgraded,
+`./dev live reset --confirm-reset` deletes the development database volume and local synthetic
+state. It affects only the fixed development environment. Run
+`./dev live up all` afterward to rebuild it. Reset requires explicit confirmation
+and never runs during startup. An interrupted reset blocks startup until the
+same reset command completes.
+
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
 
 ### Incremental feedback and measured improvements

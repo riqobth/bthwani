@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: python3 -B -m unittest discover -s infra/dev -p test_live_preflight.py
+# defect: infra/dev/live.py:670 edit: An interrupted reset must block startup
+# exit: 1
+# digest: e7637652b789e193
+FAIL  live-development-reset. a planted defect made the check fail at infra/dev/live.py:670: edit: An interrupted reset must block startup (exit 1)
+Local synthetic profile: fixture
+schema activation not recorded; qualify migrations before ./dev live up
+...api ready http://127.0.0.1:60282
+Local synthetic profile: fixture
+schema activation not recorded; qualify migrations before ./dev live up
+..F......F....api ready http://127.0.0.1:60282
+Local synthetic profile: fixture
+schema activation not recorded; qualify migrations before ./dev live up
+.....
+======================================================================
+FAIL: test_interrupted_reset_blocks_startup_until_reset_is_retried (test_live_preflight.LivePreflightTests.test_interrupted_reset_blocks_startup_until_reset_is_retried)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<project>/infra/dev/test_live_preflight.py", line 143, in test_interrupted_reset_blocks_startup_until_reset_is_retried
+    self.assertTrue((base / "development-reset-in-progress").exists())
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_reset_only_removes_canonical_synthetic_state (test_live_preflight.LivePreflightTests.test_reset_only_removes_canonical_synthetic_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<project>/infra/dev/test_live_preflight.py", line 133, in test_reset_only_removes_canonical_synthetic_state
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 : Traceback (most recent call last):
+  File "<tmp>/bthwani-live-preflight-v3m6yd40/product/infra/dev/live.py", line 676, in <module>
+    reset_marker.unlink()
+  File "/usr/lib/python3.12/pathlib.py", line 1344, in unlink
+    os.unlink(self)
+FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/bthwani-live-preflight-v3m6yd40/home/.local/state/bthwani/d7b1690b93ef/development-reset-in-progress'
+
+
+----------------------------------------------------------------------
+Ran 22 tests in 5.276s
+
+FAILED (failures=2)
+api ready http://127.0.0.1:60282

@@ -15,3 +15,15 @@ it for integration with a short, repeatable local feedback loop.
   Never start, reset or modify the development environment as part of a check.
 - Keep broader builds, required tests and security checks available at integration
   readiness, with independent CI and risk-based scope.
+
+## Stable daily environment
+
+- `./dev live up all` selects the same development state on every invocation.
+  Legacy profile-selection files cannot redirect daily commands.
+- Serve all four Web applications and the three mobile Metro clients. Request
+  each installed Android development client on authorized devices, leaving
+  Customer foregrounded when selected.
+- Preserve data on ordinary stop and restart. Explicit test profiles remain
+  isolated and share the development ports.
+- A confirmed development reset removes only its synthetic state and volume.
+  An interrupted reset blocks startup until explicitly retried.

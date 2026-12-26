@@ -83,17 +83,20 @@ def connect(root, roles, apps, api_ports):
                 installed_roles.append((role, scheme, package))
             if not installed_roles:
                 continue
-            # Android has one foreground activity. Opening several development
-            # clients in succession races their asynchronous startup.
-            role, scheme, package = next(
-                (item for item in installed_roles if item[0] == "customer"), installed_roles[-1])
-            url = quote(f"http://127.0.0.1:{apps[role]['ui_port']}", safe="")
-            link = f"{scheme}://expo-development-client/?url={url}"
-            result = subprocess.run([adb, "-s", serial, "shell", "am", "start", "-W", "-a",
-                                     "android.intent.action.VIEW", "-d", shlex.quote(link), "-p", package], **options)
-            if result.returncode or "Error" in result.stdout or "Error" in result.stderr:
-                print(f"Android {serial}: could not open {role}.", flush=True)
-            else:
-                print(f"Android {serial}: launch requested for {role}.", flush=True)
+            # Android has one foreground activity. Request each client and
+            # leave Customer in front when it is among the selected roles.
+            ordered = sorted(reversed(installed_roles), key=lambda item: item[0] == "customer")
+            for role, scheme, package in ordered:
+                url = quote(f"http://127.0.0.1:{apps[role]['ui_port']}", safe="")
+                link = f"{scheme}://expo-development-client/?url={url}"
+                try:
+                    result = subprocess.run([adb, "-s", serial, "shell", "am", "start", "-W", "-a",
+                                             "android.intent.action.VIEW", "-d", shlex.quote(link), "-p", package], **options)
+                    if result.returncode or "Error" in result.stdout or "Error" in result.stderr:
+                        print(f"Android {serial}: could not open {role}.", flush=True)
+                    else:
+                        print(f"Android {serial}: launch requested for {role}.", flush=True)
+                except (OSError, subprocess.TimeoutExpired):
+                    print(f"Android {serial}: could not open {role}; retry its launch.", flush=True)
         except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
             print(f"Android {serial}: connection failed ({type(error).__name__}); retry up.", flush=True)

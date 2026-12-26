@@ -11,3 +11,12 @@ owners. Document the three levels in DEVELOPMENT.
 Exercise smoke responses against a temporary loopback HTTP server, including
 invalid JSON, failed status, redirects and stopped services. Run focused tool
 tests and the applicable local checks. Verify a real live profile when available.
+
+## Stable development lifecycle
+
+Use the fixed `development` profile for every ordinary command. Keep explicit
+profiles for isolated tests. Guard the explicit reset with confirmation, the
+existing lifecycle lock and an interruption marker. Request each installed
+Android client after forwarding the selected Metro and API ports. Verify the
+default selection, reset boundaries and recovery in isolated tests and repeat
+startup against the real local environment.

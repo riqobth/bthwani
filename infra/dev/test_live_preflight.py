@@ -57,7 +57,7 @@ class LivePreflightTests(unittest.TestCase):
         self.assertIn("invalid local profile name", result.stderr)
         self.assertFalse((self.home / ".local/state/bthwani").exists())
 
-    def test_selected_profile_isolated_from_original(self):
+    def test_daily_profile_is_fixed_and_legacy_selection_is_ignored(self):
         base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
         base.mkdir(parents=True)
         (base / "active-profile").write_text("preview\n")
@@ -65,9 +65,13 @@ class LivePreflightTests(unittest.TestCase):
         self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
         result = self.run_up()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Local synthetic profile: preview", result.stdout)
+        self.assertIn("Local synthetic profile: development", result.stdout)
         self.assertIn("Qualified Node v24.24.0 not found", result.stderr)
         self.assertEqual((base / "applied").read_text(), "original schema")
+        self.assertTrue(base.with_name(base.name + "-development").is_dir())
+        self.assertFalse(base.with_name(base.name + "-preview").exists())
+        explicit = self.run_up("--profile", "preview")
+        self.assertIn("Local synthetic profile: preview", explicit.stdout)
         self.assertTrue(base.with_name(base.name + "-preview").is_dir())
         result = self.run_up("--profile", "default")
         self.assertIn("Local synthetic profile: default", result.stdout)
@@ -88,6 +92,82 @@ class LivePreflightTests(unittest.TestCase):
         allowed = self.run_up()
         self.assertIn("Qualified Node v24.24.0 not found", allowed.stderr)
         self.assertNotIn("is preserved", allowed.stderr)
+
+    def reset_fixture(self, docker_exit=0):
+        base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
+        state = base.with_name(base.name + "-development")
+        state.mkdir(parents=True)
+        (state / "fixture-data").write_text("synthetic")
+        legacy = base.with_name(base.name + "-preview")
+        legacy.mkdir()
+        (legacy / "fixture-data").write_text("keep")
+        bin_dir = self.home / "empty-bin"
+        bin_dir.mkdir()
+        log = self.home / "commands.log"
+        self.env["LIVE_TEST_LOG"] = str(log)
+        for name, body in {
+            "systemctl": "printf 'LoadState=not-found\\nActiveState=inactive\\n'\n",
+            "docker": f'printf "%s\\n" "$*" >> "$LIVE_TEST_LOG"\n'
+                      f'case "$*" in *"down --volumes"*) exit {docker_exit} ;; esac\nexit 0\n',
+        }.items():
+            path = bin_dir / name
+            path.write_text("#!/bin/sh\n" + body)
+            path.chmod(0o700)
+        return base, state, legacy, log
+
+    def live_command(self, *args):
+        return subprocess.run([sys.executable, str(self.root / "dev"), "live", *args],
+                              cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
+
+    def test_reset_requires_confirmation_and_rejects_other_profiles(self):
+        _, state, legacy, log = self.reset_fixture()
+        self.assertNotEqual(self.live_command("reset").returncode, 0)
+        self.assertNotEqual(self.live_command("reset", "--confirm-reset", "--profile", "preview").returncode, 0)
+        self.assertFalse(log.exists())
+        self.assertEqual((state / "fixture-data").read_text(), "synthetic")
+        self.assertEqual((legacy / "fixture-data").read_text(), "keep")
+
+    def test_reset_only_removes_canonical_synthetic_state(self):
+        base, state, legacy, log = self.reset_fixture()
+        result = self.live_command("reset", "--confirm-reset")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((state / "fixture-data").exists())
+        self.assertEqual((legacy / "fixture-data").read_text(), "keep")
+        self.assertFalse((base / "development-reset-in-progress").exists())
+        self.assertIn("down --volumes", log.read_text())
+        self.assertIn(base.name + "-development", log.read_text())
+
+    def test_interrupted_reset_blocks_startup_until_reset_is_retried(self):
+        base, state, _, _ = self.reset_fixture(docker_exit=1)
+        self.assertNotEqual(self.live_command("reset", "--confirm-reset").returncode, 0)
+        self.assertTrue((base / "development-reset-in-progress").exists())
+        self.assertTrue((state / "fixture-data").exists())
+        result = self.run_up()
+        self.assertIn("Reset incomplete", result.stderr)
+
+    def test_reset_refuses_unowned_units_before_removing_data(self):
+        base, state, _, log = self.reset_fixture()
+        systemctl = self.home / "empty-bin/systemctl"
+        systemctl.write_text("#!/bin/sh\nprintf 'LoadState=loaded\\nActiveState=active\\nTransient=no\\nFragmentPath=/etc/foreign.service\\n'\n")
+        result = self.live_command("reset", "--confirm-reset")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Refusing to reset", result.stderr)
+        self.assertFalse(log.exists())
+        self.assertTrue((state / "fixture-data").exists())
+        self.assertFalse((base / "development-reset-in-progress").exists())
+
+    def test_reset_refuses_unowned_volume(self):
+        base, state, _, log = self.reset_fixture()
+        docker = self.home / "empty-bin/docker"
+        docker.write_text("#!/bin/sh\ncase \"$1 $2\" in\n"
+                          f"'volume ls') printf '%s\\n' 'bthwani-live-{base.name}-development_data' ;;\n"
+                          "'volume inspect') printf 'other-project data\\n' ;;\n"
+                          "*) printf '%s\\n' \"$*\" >> \"$LIVE_TEST_LOG\" ;;\nesac\n")
+        result = self.live_command("reset", "--confirm-reset")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Refusing to reset", result.stderr)
+        self.assertFalse(log.exists())
+        self.assertTrue((state / "fixture-data").exists())
 
     def test_local_node_is_discovered_when_login_path_is_missing(self):
         self.env.pop("BTHWANI_NODE", None)
@@ -175,7 +255,7 @@ case "$4" in
 esac
 """)
         systemctl.chmod(0o700)
-        base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
+        base = self.home / ".local/state/bthwani" / (hashlib.sha256(bytes(self.root)).hexdigest()[:12] + "-development")
         base.mkdir(parents=True)
         migration = self.root / "backend/database/migrations/00001_fixture.sql"
         migration.parent.mkdir(parents=True)
@@ -205,7 +285,7 @@ esac
             finally:
                 os.chdir(previous_cwd)
 
-        state = base.with_name(base.name + "-fixture")
+        state = base.with_name(base.name.removesuffix("-development") + "-fixture")
         calls = []
         def stop_after_install():
             raise StopIteration
@@ -292,7 +372,7 @@ esac
             finally:
                 os.chdir(previous_cwd)
 
-        state = base.with_name(base.name + "-fixture")
+        state = base.with_name(base.name.removesuffix("-development") + "-fixture")
         state.mkdir(parents=True, exist_ok=True)
         calls = []
         namespace["start"].__globals__.update({
@@ -353,7 +433,7 @@ esac
             finally:
                 os.chdir(previous_cwd)
 
-        state = base.with_name(base.name + "-fixture")
+        state = base.with_name(base.name.removesuffix("-development") + "-fixture")
         state.mkdir(parents=True, exist_ok=True)
         calls = []
         active_state = {"val": False}

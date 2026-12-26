@@ -579,12 +579,17 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs", "check"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
-parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
+parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
+parser.add_argument("--confirm-reset", action="store_true", help="Confirm deletion of the development database and local synthetic state")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
+if args.action == "reset" and (not args.confirm_reset or args.services or args.profile is not None):
+    parser.error("reset requires --confirm-reset and accepts no services or profile")
+if args.confirm_reset and args.action != "reset":
+    parser.error("--confirm-reset requires reset")
 if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
     parser.error("check accepts customer, merchant, captain, operator or all")
 if args.wallet_demo and args.action != "up":
@@ -607,8 +612,7 @@ if args.action == "up":
             else:
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
-selection = base_state / "active-profile"
-profile = args.profile if args.profile is not None else (selection.read_text().strip() if selection.exists() else "default")
+profile = args.profile if args.profile is not None else "development"
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
@@ -616,6 +620,8 @@ project = "bthwani-live-" + state.name
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
 if args.action == "check" and not state.is_dir():
     raise SystemExit(f"Local profile {profile} does not exist. Start the required app with ./dev live up ROLE.")
+if state.is_symlink():
+    raise SystemExit("Refusing to use a symlinked local state directory.")
 base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
@@ -624,7 +630,10 @@ if args.action != "check":
 # All profiles of this checkout share the loopback listeners and source tree.
 with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    if args.action != "up":
+    reset_marker = base_state / "development-reset-in-progress"
+    if args.action == "up" and profile == "development" and reset_marker.exists():
+        raise SystemExit("Reset incomplete. Retry ./dev live reset --confirm-reset before starting development.")
+    if args.action not in ("up", "reset"):
         if not args.services or "all" in args.services:
             names = list(reversed(services))
         else:
@@ -632,7 +641,41 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             for item in args.services:
                 if item not in names:
                     names.append(item)
-    if args.action == "up":
+    if args.action == "reset":
+        owned_units = []
+        runtime_dir = Path("/run/user") / str(os.getuid())
+        for name in reversed(services):
+            service = unit(name)
+            result = sp.run(["systemctl", "--user", "show", service, "-p", "LoadState",
+                             "-p", "Transient", "-p", "FragmentPath"],
+                            check=True, capture_output=True, text=True)
+            properties = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+            if properties.get("LoadState") == "not-found":
+                continue
+            if (properties.get("LoadState") != "loaded" or properties.get("Transient") != "yes"
+                    or properties.get("FragmentPath") != str(runtime_dir / "systemd/transient" / service)):
+                raise SystemExit(f"Refusing to reset with non-owned service {service}.")
+            owned_units.append(service)
+        volume = project + "_data"
+        found = sp.check_output(["docker", "volume", "ls", "--filter", f"name=^{volume}$",
+                                 "--format", "{{.Name}}"], text=True).splitlines()
+        if found:
+            owner = sp.check_output(["docker", "volume", "inspect", volume, "--format",
+                                     '{{index .Labels "com.docker.compose.project"}} '
+                                     '{{index .Labels "com.docker.compose.volume"}}'], text=True).strip()
+            if found != [volume] or owner != project + " data":
+                raise SystemExit(f"Refusing to reset with non-owned volume {volume}.")
+        # A failed reset must never leave an old migration marker attached to
+        # a new database. Only an explicit retry may clear this marker.
+        reset_marker.touch()
+        for service in owned_units:
+            run("systemctl", "--user", "stop", service)
+        run(*compose, "down", "--volumes")
+        shutil.rmtree(state)
+        state.mkdir(mode=0o700)
+        reset_marker.unlink()
+        print("Development data reset. Run ./dev live up all to rebuild the environment.")
+    elif args.action == "up":
         if (state / "preserved").exists():
             raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
         up(selected_roles)

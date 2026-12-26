@@ -461,3 +461,16 @@ ts	id	event	commit	hash	note	result
 2026-12-26T02:33:35Z	feasibility-scenarios	run	81ab1934	ef6489dac79fae0e	exit 0, 0.5 s	holds
 2026-12-26T02:33:36Z	feasibility-scenarios	sync	81ab1934	ef6489dac79fae0e	Added paid intelligence plan cost and contribution estimates	holds
 2026-12-26T02:33:55Z	feasibility-scenarios	mutate	81ab1934	ef6489dac79fae0e	killed 33, survived 7, invalid 0. 40 planted of 505 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 33 of 40
+2026-12-26T23:28:18Z	live-development-reset	add	27563176	d5bb51e08b31f9c2	Daily startup ignores legacy profile selection and reset deletes only confirmed development state, blocking startup after interruption	unchecked
+2026-12-26T23:28:18Z	live-development-reset	run	27563176	d5bb51e08b31f9c2	exit 0, 3.8 s	holds
+2026-12-26T23:28:37Z	live-development-reset	mutate	27563176	d5bb51e08b31f9c2	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/live-development-reset.txt	killed 1 of 1
+2026-12-26T23:28:44Z	live-mobile-launch	add	27563176	f26ec2c96e77bb15	Each installed selected Android client receives a launch request even when another launch fails	unchecked
+2026-12-26T23:28:44Z	live-mobile-launch	run	27563176	f26ec2c96e77bb15	exit 0, 0.2 s	holds
+2026-12-26T23:28:44Z	live-development-reset	run	27563176	d5bb51e08b31f9c2	exit 0, 3.8 s	holds
+2026-12-26T23:28:53Z	live-mobile-launch	mutate	27563176	f26ec2c96e77bb15	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/live-mobile-launch.txt	killed 1 of 1
+2026-12-26T23:28:54Z	live-mobile-launch	run	27563176	f26ec2c96e77bb15	exit 0, 0.2 s	holds
+2026-12-26T23:31:13Z	live-development-reset	run	27563176	a4ac577d67630808	exit 0, 4.1 s	holds
+2026-12-26T23:31:28Z	live-development-reset	mutate	27563176	a4ac577d67630808	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/live-development-reset.txt	killed 1 of 1
+2026-12-26T23:31:28Z	live-development-reset	run	27563176	a4ac577d67630808	exit 0, 4.2 s	holds
+2026-12-26T23:31:36Z	live-development-reset	sync	27563176	a4ac577d67630808	Reviewed fixed profile selection, ownership checks for units and volume, explicit reset and interruption guard; focused tests and isolated Docker reset passed.	holds
+2026-12-26T23:31:37Z	live-development-reset	run	27563176	a4ac577d67630808	exit 0, 4.2 s	holds
