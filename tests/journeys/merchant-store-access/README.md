@@ -166,6 +166,11 @@ custody recovery and tracking remain outside this synthetic journey.
 
 ### Local delivery preview
 
+`./dev live up all` creates and prints private synthetic login file paths for
+Customer, Merchant, Captain and Operator. Starting an individual role prepares
+its login as well. Android opens one installed development client in the
+foreground, with Customer preferred for `all`.
+
 Use `./dev live up all --delivery-demo` (or `./dev live up captain --delivery-demo`)
 on the prepared synthetic workstation. This opt-in fixture creates separate
 synthetic logins, a published bakery, and one wallet-funded ready order.

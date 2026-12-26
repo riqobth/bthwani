@@ -18,6 +18,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import check_schema, check_schema_state, install_fingerprint, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
+from synthetic_accounts import provision_accounts
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -233,64 +234,19 @@ def register(email, password):
         return flow("login")
 
 
-def seed(keys):
-    if (state / "seeded").exists():
-        return
-    email = "merchant-" + state.name + "@example.invalid"
-    subject = register(email, keys["password"])
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (1) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.store_drafts(store_id,request_id,original_name,stage,revision)
-        VALUES (10,'00000000-0000-0000-0000-000000000010','متجر تجريبي','draft',1)
-        ON CONFLICT DO NOTHING;
-    INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+def execute_seed_sql(sql):
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
-    (state / "merchant.txt").write_text(email + "\n" + keys["password"] + "\n")
-    (state / "seeded").touch()
 
 
-def seed_operator():
-    path = state / "operator.txt"
-    if path.exists():
-        return
-    email = "operator-" + state.name + "@example.invalid"
-    password = secrets.token_hex(16)
-    subject = register(email, password)
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (5) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
-    INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
-    path.write_text(email + "\n" + password + "\n")
-
-
-def delivery_demo():
-    participants = {}
-    for role in ("customer", "captain"):
-        path = state / (role + ".txt")
-        if not path.exists():
-            with path.open("x") as f:
-                f.write(f"{role}-{state.name}@example.invalid\n{secrets.token_hex(16)}\n")
-        participants[role] = register(*path.read_text().splitlines())
+def delivery_demo(participants):
     sql = Path("infra/dev/delivery-demo.sql").read_text()
     for role, subject in participants.items():
         sql = sql.replace("@" + role, str(subject))
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
 
 
-def wallet_demo(admin_token):
-    # The demo explicitly provisions a synthetic Finance reviewer.
-    seed_operator()
-    reviewer_subject = register(*(state / "operator.txt").read_text().splitlines())
+def wallet_demo(admin_token, reviewer_subject):
     path = state / "wallet-customer.txt"
     if not path.exists():
         with path.open("x") as f:
@@ -326,8 +282,7 @@ def wallet_demo(admin_token):
       THEN RAISE EXCEPTION 'Wallet demo reviewer is disabled'; END IF;
     END $$;
     COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
     for number, provider, status in ((1, "synthetic-a", "confirmed"), (2, "synthetic-b", "pending")):
         transfer = {"provider": provider, "reference": f"72010000-0000-4000-8000-{number:012d}",
                     "walletReference": f"72010000-0000-4000-8000-{number:012d}",
@@ -512,11 +467,14 @@ def ensure_shared(selected_roles, running):
         else:
             run(*compose, "up", "-d", "--pull", "never", "mail-sink")
     identity_record.write_bytes(identity_version)
-    seed(keys)
-    if "operator" in selected_roles:
-        seed_operator()
+    account_roles = set(selected_roles)
     if args.delivery_demo:
-        delivery_demo()
+        account_roles.update(("merchant", "customer", "captain"))
+    if args.wallet_demo:
+        account_roles.add("operator")
+    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if args.delivery_demo:
+        delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256((state / "synthetic-payment-provider").read_bytes() +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -529,7 +487,7 @@ def ensure_shared(selected_roles, running):
            "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
     payment_record.write_bytes(payment_version)
     if args.wallet_demo:
-        wallet_demo(payment_tokens["admin"])
+        wallet_demo(payment_tokens["admin"], subjects["operator"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
