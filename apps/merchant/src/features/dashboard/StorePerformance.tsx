@@ -12,7 +12,7 @@ const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'}
 
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:StoreStockPriorities|null;receivedAt?:string};
 
-export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number)=>void;busy:boolean}){
+export function StorePerformance({client,session,storeId,onOpenStock,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number|'low'|'empty'|null)=>void;busy:boolean}){
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -83,6 +83,11 @@ export function StorePerformance({client,session,storeId,onOpenStock,busy:worksp
     <Stack gap="sm" testID="merchant-stock-priorities">
      <SectionTitle>أولويات مراجعة المخزون</SectionTitle>
      <Body size="caption" color="muted">نراجع أعلى خمسة أصناف حسب عدد الطلبات المكتملة خلال الفترة. تظهر العروض المفعّلة ذات المخزون المنخفض أو النافد، مع استبعاد الأصناف المقيسة أو المتغيرة.</Body>
+     <Row gap="xs" flexWrap="wrap">
+      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('empty')}>كل الأصناف النافدة</Button>
+      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('low')}>كل الأصناف منخفضة المخزون</Button>
+      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(null)}>مراجعة كل المخزون</Button>
+     </Row>
      {!priorities?.length?<Body role="status" color="muted">لا توجد أولوية ضمن هذه الأصناف حسب القراءة الحالية.</Body>:
       priorities.map(item=><Stack key={item.itemId} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
        <Body emphasis="strong">{item.title} · {item.unit}</Body>
