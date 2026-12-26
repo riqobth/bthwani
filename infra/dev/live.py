@@ -244,6 +244,9 @@ def seed(keys):
     INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
     INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
     INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
+    INSERT INTO merchants.store_drafts(store_id,request_id,original_name,stage,revision)
+        VALUES (10,'00000000-0000-0000-0000-000000000010','متجر تجريبي','draft',1)
+        ON CONFLICT DO NOTHING;
     INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
