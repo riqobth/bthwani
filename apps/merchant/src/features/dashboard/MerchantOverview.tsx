@@ -137,7 +137,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     </Pressable>
    </Row>
    {profile===undefined||availability===undefined?<Body role="status" color="muted">جارٍ قراءة إعدادات الاستقبال…</Body>:null}
-   {profile===null||availability===null?<Body role="status" color="muted">تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.</Body>:null}
+   {profile===null||availability===null?<Body role="alert" color="warning">{profile===null&&availability===null?'تعذّر التحقق من ملف المتجر وإعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.':profile===null?'تعذّر التحقق من ملف المتجر. حدّث الحالة للمحاولة مجددًا.':'تعذّر التحقق من إعدادات الاستقبال. حدّث الحالة للمحاولة مجددًا.'}</Body>:null}
    {intake.complete&&intake.actions.length===0?<Body role="status" color="success">تسمح إعدادات الاستقبال الحالية بطلبات جديدة.</Body>:null}
    {intake.actions.map(action=><Stack key={action} gap="xs">
      <Body role="status" color="warning">{intakeLabels[action]}</Body>
