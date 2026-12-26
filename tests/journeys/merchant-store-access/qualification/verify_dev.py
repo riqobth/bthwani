@@ -4336,7 +4336,13 @@ try:
     avail_sources=get(f'/stores/{f_store_id}/availability?includeDeliverySources=true',a[1])
     check('availability projects delivery sources only on opt-in',avail_legacy[0]==200 and 'storeDeliveryEnabled' not in avail_legacy[1] and avail_sources[0]==200 and avail_sources[1]['storeDeliveryEnabled'] and avail_sources[1]['platformDeliveryEnabled'])
     check('disabling both delivery sources returns 400',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':False,'revision':avail_sources[1]['revision']},token(a[1]))[0]==400)
+    location_path=f'/stores/{f_store_id}/discovery-location'
+    location=get(location_path,a[1])[1]
+    published=call(url,location_path,'PUT',{'revision':location['revision'],'profileRevision':location['profileRevision'],'latitude':15.3,'longitude':44.2},token(a[1]))
+    check('public map fixture is published by its Merchant',published[0]==200)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','sources'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع']),text=True,timeout=110,check=True)
+    withdrawn=call(url,location_path,'PUT',{'revision':published[1]['revision'],'profileRevision':published[1]['profileRevision'],'latitude':None,'longitude':None},token(a[1]))
+    check('public map fixture can be withdrawn',withdrawn[0]==200 and 'discoveryLocation' not in get(f'/public/stores/{f_store_id}?includeDiscoveryLocation=true')[1])
     avail_after=get(f'/stores/{f_store_id}/availability?includeDeliverySources=true',a[1])[1]
     check('disabling store delivery blocks new store orders with 409',
           call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after['revision']},token(a[1]))[0]==200 and
@@ -5791,7 +5797,13 @@ try:
    avail_sources=get(f'/stores/{pub_id}/availability?includeDeliverySources=true',d[1])
    check('availability projects delivery sources only on opt-in',avail_legacy[0]==200 and 'storeDeliveryEnabled' not in avail_legacy[1] and avail_sources[0]==200 and avail_sources[1]['storeDeliveryEnabled'] and avail_sources[1]['platformDeliveryEnabled'])
    check('disabling both delivery sources returns 400',call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':False,'revision':avail_sources[1]['revision']},token(d[1]))[0]==400)
+   location_path=f'/stores/{pub_id}/discovery-location'
+   location=get(location_path,d[1])[1]
+   published=call(url,location_path,'PUT',{'revision':location['revision'],'profileRevision':location['profileRevision'],'latitude':15.3,'longitude':44.2},token(d[1]))
+   check('public map fixture is published by its Merchant',published[0]==200)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','sources'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name']]),text=True,timeout=110,check=True)
+   withdrawn=call(url,location_path,'PUT',{'revision':published[1]['revision'],'profileRevision':published[1]['profileRevision'],'latitude':None,'longitude':None},token(d[1]))
+   check('public map fixture can be withdrawn',withdrawn[0]==200 and 'discoveryLocation' not in get(f'/public/stores/{pub_id}?includeDiscoveryLocation=true')[1])
    avail_after_toggle=get(f'/stores/{pub_id}/availability?includeDeliverySources=true',d[1])[1]
    check('disabling store delivery blocks new store orders with 409',
          call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after_toggle['revision']},token(d[1]))[0]==200 and

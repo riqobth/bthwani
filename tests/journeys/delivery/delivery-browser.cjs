@@ -884,6 +884,26 @@ async function verify() {
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   const mapButton=buyer.getByRole('button',{name:'فتح الخريطة',exact:true});
+   await mapButton.waitFor();
+   let mapRequests=0,resolveMap;
+   const mapOpened=new Promise(resolve=>{resolveMap=resolve});
+   await buyer.context().route('https://www.google.com/maps/**',async route=>{
+    mapRequests++;
+    const url=new URL(route.request().url());
+    assert.equal(url.searchParams.get('query'),'15.3,44.2');
+    await route.fulfill({status:200,contentType:'text/plain',body:'Local map handoff test'});
+    resolveMap();
+   });
+   await mapButton.click();
+   await buyer.getByText('ستُرسل إحداثيات المتجر المنشورة إلى خرائط Google.',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'إلغاء',exact:true}).click();
+   assert.equal(mapRequests,0,'cancel must not share the public location');
+   await mapButton.click();
+   await buyer.getByRole('button',{name:'المتابعة إلى خرائط Google',exact:true}).click();
+   await Promise.race([mapOpened,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Map handoff did not open')),8000))]);
+   assert.equal(mapRequests,1);
+   console.log('PASS Store map handoff confirms the published point and cancellation shares nothing');
    const storeHandover=buyer.getByTestId('store-handover-choice');
    await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
    await storeHandover.getByRole('button',{name:'الاستلام من المتجر',exact:true,pressed:true}).waitFor();

@@ -234,7 +234,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
   setOrder(value);setRequestedPage(0);
  }
  return <Stack gap="lg">
-  <StoreOverview store={store} handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+  <StoreOverview store={store} mapNavigation handoverMethod={availableMethod} onHandoverMethodChange={setHandoverMethod} handoverDisabled={busy||locked} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
    mediaImageUri={api.storeMediaImageUri} appearance={appearance?.id===store.id?appearance.value:undefined}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
    {favoriteControl}{ratingControl}<StoreShare storeId={store.id}/>

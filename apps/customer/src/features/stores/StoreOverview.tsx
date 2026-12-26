@@ -6,6 +6,7 @@ import {Modal,Pressable,View} from 'react-native';
 import {Image} from 'expo-image';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {StoreFulfillment} from './StoreFulfillment';
+import {StoreMapAction} from './StoreMapAction';
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
@@ -29,8 +30,8 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,children}:{store:PublishedStore;appearance?:StoreAppearance;
- media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;children?:ReactNode}){
+export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,handoverMethod,onHandoverMethodChange,handoverDisabled,mapNavigation=false,children}:{store:PublishedStore;appearance?:StoreAppearance;
+ media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;handoverMethod?:HandoverMethod;onHandoverMethodChange?:(method:HandoverMethod)=>void;handoverDisabled?:boolean;mapNavigation?:boolean;children?:ReactNode}){
  const theme=useDesignTheme();
  const [failedCover,setFailedCover]=useState<string>();
  const [expandedCover,setExpandedCover]=useState<string>();
@@ -56,6 +57,7 @@ export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,medi
       appearance={appearance??defaultStoreAppearance} logoUri={logo} logoAlt={media?.logo?.alt}/>
      {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
      <StoreFulfillment store={store} method={handoverMethod} onMethodChange={onHandoverMethodChange} disabled={handoverDisabled}/>
+     <StoreMapAction store={store} preview={!mapNavigation}/>
    </Stack>
    {children?<Row flexWrap="wrap" alignItems="center" gap="sm">{children}</Row>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
