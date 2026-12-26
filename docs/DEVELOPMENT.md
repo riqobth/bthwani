@@ -75,6 +75,15 @@ Select ready outcomes by value, risk and dependencies; implement and verify dire
 
 GitHub Issues are the shared task and handoff record. Use the existing [BTHWANI Engineering project](https://github.com/orgs/riqobth/projects/1) as an optional view when useful. Its existing statuses and priorities can help coordinate work without duplicating issue content. Coordinate active writers on the same scope; a status or comment is not a lock. Use native issue relationships for genuine dependencies and sub-issues only for independently verifiable parts. A blocked item records its blocker and is reassessed when it changes.
 
+Apply structural review to every issue, from the first source inspection through
+acceptance. Trace the affected responsibility, data, contracts, generated outputs,
+consumers and checks. Expand the review when evidence reveals shared defects.
+Scale the depth to the actual impact. Correct proven structural defects at
+their owners before adding dependent behavior, remove superseded paths after
+verification, and apply the [development data policy](#development-and-test-data)
+to authorized resets. Record material findings and remaining acceptance in the
+owning issue. Closing requires evidence for the affected integrated behavior.
+
 Issue updates are mandatory during material work. At the start, identify the owning issue and confirm its scope and current state. Update its status when work actually starts if the existing workflow supports it. Record each coherent material outcome, newly discovered blocker or scope change, and the current state before switching to an independent task or ending the session. At a related local commit, check whether the issue already reflects the outcome and record it if needed. One concise comment may cover related changes. Routine edits and repeated unchanged test runs do not require comments. Updates do not require a push or PR.
 
 Each progress comment records the outcome, branch and commit when available, relevant verification results and limitations, remaining blockers and the next action. Update the existing issue fields when scope or acceptance changes. Close only after applicable integrated acceptance and review. When GitHub is unavailable, record the same information in an authorized local work record and link it to the issue at the next available opportunity. Continue independent authorized local work. Never publish secrets or protected details to satisfy an update.
