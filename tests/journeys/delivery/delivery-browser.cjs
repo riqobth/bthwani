@@ -322,8 +322,14 @@ async function verify() {
     };
     await buyer.route(u=>u.pathname===messagePath,loseMessage);
     await conversation.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
-    await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
-    await conversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).waitFor();
+    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+    const receiptConversation=buyer.getByTestId(`order-conversation-${currentId}`);
+    await receiptConversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await receiptConversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
+    await receiptConversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await buyer.getByTestId('customer-order-history').waitFor();
     assert.equal(attempts,2);
     const merchant=await open('merchant',merchantLogin);
     await openMerchantOrders(merchant);

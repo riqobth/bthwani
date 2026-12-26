@@ -6,6 +6,7 @@ import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { nativeDevelopmentSession } from '../dev-session';
 import {confirmationFeedback} from '../feedback/confirmation';
+import {clearOrderConversationDrafts} from '../order-conversation/conversation-memory';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -88,6 +89,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     const signedIn=await (kind==='login'?client.login(email.trim(),password):client.register(email.trim(),password));
     stored.remember(signedIn);setSession(signedIn);
    }else if(kind==='logout'&&session){
+    clearOrderConversationDrafts();
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
     if(beforeLogout)await beforeLogout();

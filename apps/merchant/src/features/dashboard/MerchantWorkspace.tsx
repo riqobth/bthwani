@@ -16,6 +16,7 @@ import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type En
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
+import {clearOrderConversationDrafts} from '@bthwani/ui-expo/order-conversation';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
@@ -598,6 +599,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function logout(){
   if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);setWalletState('unavailable');
+  clearOrderConversationDrafts();
   storedSession.remember(null);
   try{await unlinkPushDevice(client,session,'merchant');await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}

@@ -19,3 +19,10 @@ An uncertain command is retained in memory for the current authenticated
 session across board refreshes. Message text is not stored on the device.
 After a full application restart, the actor must inspect the conversation
 before sending again.
+
+## Draft recovery across views
+
+Order conversation drafts and uncertain sends remain in memory when the same
+verified account opens an order from history or its receipt. Keys include the
+authorized identity, Store context and order. Logout and denied access clear
+the retained content. A retry uses the original request identity.
