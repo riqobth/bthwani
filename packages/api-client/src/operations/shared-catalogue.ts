@@ -192,8 +192,12 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const rows=page(r.data,after);if(rows.some(v=>v.scopeStoreId!==null&&v.scopeStoreId!==id))throw new ServiceError(503);return rows;
   }),
   createOperatorSharedProduct:(s:Session,body:SharedCatalogueProductInput)=>bounded(async signal=>{
+   if(!isNonNilUuid(body.requestId)||!storeId(body.categoryId))throw new ServiceError(400);
    const r=await api.POST('/operator/catalogue/products',{signal,headers:writeHeaders(s),body});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return variant(r.data);
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const result=variant(r.data);
+   if(result.categoryId!==body.categoryId||result.scopeStoreId!==null)throw new ServiceError(503);
+   return result;
   }),
   addOperatorSharedVariant:(s:Session,id:number,body:SharedCatalogueAddVariantInput)=>bounded(async signal=>{
    if(!storeId(id)||!revision(body.revision))throw new ServiceError(400);

@@ -55,9 +55,14 @@ SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.a
 -- name: StoreSharedCatalogue :one
 SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
 
--- name: SaveSharedProduct :one
-SELECT catalog.save_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
+-- name: AddSharedProductVariant :one
+SELECT catalog.add_shared_product_variant(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
+
+-- name: CreateCategorizedSharedProduct :one
+SELECT catalog.create_categorized_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(category)::bigint,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
+ sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
 
 -- name: UpdateSharedProduct :one
 SELECT catalog.update_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,

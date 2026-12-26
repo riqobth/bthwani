@@ -1382,6 +1382,11 @@ try:
     stage='shared catalogue browser'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('shared catalogue requires BTHWANI_BROWSER=1')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     category_id=sql("SELECT id FROM catalog.product_categories WHERE active ORDER BY id LIMIT 1")
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-products',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'categoryId':category_id,'productRequest':str(uuidlib.uuid4())},check)
     legacy_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},'b7900000-0000-4000-8000-000000000001','حليب قديم','قطعة',240,'YER',4,true)"))
     check('historical Store identity prepared for Operator linking',legacy_id>0)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],

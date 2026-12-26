@@ -31,6 +31,12 @@ async function main(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   return page;
  }
+ async function chooseOperatorCategory(page){
+  const select=page.getByRole('combobox',{name:'تصنيف المنتج',exact:true});
+  await select.click();await select.fill('الألبان والبيض');
+   const root=typeof page.page==='function'?page.page():page;
+   await root.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({hasText:'الألبان والبيض'}).click();
+ }
  async function request(page,path){
   const r=await page.request.get(url+path,{headers:{Origin:url}});
   assert.equal(r.status(),200);return r.json();
@@ -42,6 +48,7 @@ async function main(){
   await op.getByLabel('اسم المنتج',{exact:true}).fill('حليب الكتالوج الموحد');
   await op.getByLabel('العلامة التجارية',{exact:true}).fill('علامة اختبار');
   await op.getByLabel('اسم المتغير',{exact:true}).fill('لتر');
+  await chooseOperatorCategory(op);
   await op.getByLabel('الباركود',{exact:true}).fill('00000000000017');
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByRole('row').filter({hasText:'حليب الكتالوج الموحد'}).waitFor();
@@ -446,6 +453,7 @@ async function main(){
   assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const importer=op.getByRole('dialog');
+  await chooseOperatorCategory(importer);
   await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,\n\n');
   await importer.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
   await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
@@ -454,25 +462,34 @@ async function main(){
   // Verify partial-failure pinpointing and retry skipping already-added rows.
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const recoveryImporter=op.getByRole('dialog');
-  await recoveryImporter.locator('textarea').fill('title,brand,label,gtin\nشاي أول,علامة أ,عبوة,\nشاي ثاني,علامة ب,عبوة,');
+  await chooseOperatorCategory(recoveryImporter);
+  await recoveryImporter.locator('textarea').fill('title,brand,label,gtin,category\nشاي أول,علامة أ,عبوة,,الأغذية والمشروبات / المشروبات\nشاي ثاني,علامة ب,عبوة,,الأغذية والمشروبات / المشروبات');
   await recoveryImporter.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
-  let createCalls=0;
+  const attempts=[];
   await op.route('**/operator/catalogue/products',async route=>{
    if(route.request().method()!=='POST')return route.continue();
-   createCalls+=1;
-   if(createCalls===2)return route.fulfill({status:503,json:{error:'unavailable'}});
+   const body=route.request().postDataJSON();
+   if(body.title==='شاي ثاني'){
+    attempts.push(body);
+    if(attempts.length===1){
+     const response=await route.fetch();assert.equal(response.status(),200);
+     return route.abort('failed');
+    }
+   }
    return route.continue();
   });
   await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await recoveryImporter.getByText('توقف هنا',{exact:true}).waitFor();
-  await recoveryImporter.getByText('توقفت العملية عند الصف 3. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.',{exact:true}).waitFor();
+  await recoveryImporter.getByText('لم تتأكد بعض النتائج. أعد المحاولة لاستعادة العمليات بالمرجع نفسه.',{exact:true}).waitFor();
   await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await recoveryImporter.getByText('اكتملت المراجعة. راجع الصفوف التي تحتاج مطابقة يدوية.',{exact:true}).waitFor();
-  assert.equal(await recoveryImporter.getByText('أُضيف',{exact:true}).count(),2);
+  await expect(recoveryImporter.getByText('أُضيف',{exact:true})).toHaveCount(2);
+  assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);
   await op.unroute('**/operator/catalogue/products');
   await recoveryImporter.getByRole('button',{name:'إغلاق',exact:true}).last().click();
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
+  await m.getByRole('button',{name:'الأغذية والمشروبات / الوجبات الجاهزة',exact:true}).click();
   await m.getByLabel('اسم المنتج المقترح').fill('خبز خاص بالمتجر');
   await m.getByLabel('العلامة التجارية المقترحة').fill('مخبز الاختبار');
   await m.getByLabel('المتغير أو الحجم المقترح').fill('حبة');
@@ -497,6 +514,7 @@ async function main(){
   await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
   assert.equal(retryProposal,proposalRequest);
   await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('tab',{name:'اقتراحات المنتجات',exact:true}).click();
   let proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'});
   await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
   await op.getByRole('button',{name:'اعتماد وإنشاء',exact:true}).click();
@@ -525,6 +543,7 @@ async function main(){
   await m.getByRole('button',{name:'طلب نشر المنتج كمشترك',exact:true}).click();
   await m.getByText('أُرسل طلب نشر المنتج للمراجعة.').waitFor();
   await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('tab',{name:'اقتراحات المنتجات',exact:true}).click();
   proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'}).filter({hasText:'قيد المراجعة'});
   let releaseImage;
   const imageGate=new Promise(resolve=>{releaseImage=resolve});
@@ -535,7 +554,7 @@ async function main(){
   await expect(op.getByRole('button',{name:'اعتماد النشر',exact:true})).toBeDisabled();
   releaseImage();
   await op.getByText('طلب نشر المنتج الخاص بجميع متغيراته وصوره',{exact:true}).waitFor();
-  await op.getByAltText('صورة المتغير المطلوب نشره').waitFor();
+  await op.getByAltText('صورة المتغير المطلوب نشرها').waitFor();
   const imageWidth=await op.getByAltText('صورة المتغير المطلوب نشرها').evaluate(async image=>{
    await image.decode();return image.naturalWidth;
   });
@@ -550,12 +569,14 @@ async function main(){
   const published=await request(m,'/stores/'+storeId+'/shared-catalogue?q='+encodeURIComponent('خبز خاص بالمتجر')+'&after=0');
   assert.equal(published.length,1);assert.equal(published[0].scopeStoreId,null);
   await m.getByRole('button',{name:'مشترك للمتاجر',exact:true}).click();
+  await m.getByRole('button',{name:'الأغذية والمشروبات / الوجبات الجاهزة',exact:true}).click();
   await m.getByLabel('اسم المنتج المقترح').fill('منتج بباركود مختلف');
   await m.getByLabel('المتغير أو الحجم المقترح').fill('عبوة');
   await m.getByLabel('الباركود المقترح').fill('00000000000024');
   await m.getByRole('button',{name:'إرسال الاقتراح',exact:true}).click();
   await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
   await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('tab',{name:'اقتراحات المنتجات',exact:true}).click();
   await op.getByRole('row').filter({hasText:'منتج بباركود مختلف'}).getByRole('button',{name:'مراجعة',exact:true}).click();
   const review=op.getByRole('dialog');
   await review.locator('input').fill('حليب محدث');
@@ -601,12 +622,13 @@ async function main(){
    await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
    await op.getByLabel('اسم المنتج',{exact:true}).fill(name);
    await op.getByLabel('اسم المتغير',{exact:true}).fill('كيس');
+   await chooseOperatorCategory(op);
    await op.getByLabel('الباركود',{exact:true}).fill(code);
    await op.getByRole('button',{name:'حفظ',exact:true}).click();
    await op.getByRole('row').filter({hasText:name}).waitFor();
    await op.getByRole('dialog').waitFor({state:'hidden'});
   }
-  await op.getByRole('button',{name:'إدارة تصنيفات المنتجات',exact:true}).click();
+  await op.getByRole('tab',{name:'التصنيفات',exact:true}).click();
   await op.getByRole('button',{name:'إضافة تصنيف',exact:true}).click();
   const categoryEditor=op.getByRole('dialog').filter({has:op.getByLabel('الاسم العربي',{exact:true})});
   await categoryEditor.getByLabel('الاسم العربي',{exact:true}).fill('حبوب');
@@ -636,7 +658,7 @@ async function main(){
   try{await op.getByRole('row').filter({hasText:'حبوب'}).waitFor({timeout:8000})}
   catch(e){console.error('Category dialogs',await op.getByRole('dialog').allTextContents());throw e}
   assert.equal(retryCategoryRequest,categoryRequest);
-  await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  await op.getByRole('tab',{name:'المنتجات',exact:true}).click();
   await op.getByRole('row').filter({hasText:'أرز الاستيراد'}).getByRole('button',{name:'تصنيف المنتج',exact:true}).click();
   const assign=op.getByRole('dialog').filter({has:op.getByLabel('تصنيف المنتج',{exact:true})});
   await assign.getByLabel('تصنيف المنتج',{exact:true}).click();
@@ -731,6 +753,7 @@ async function main(){
   await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
   await op.getByLabel('اسم المنتج',{exact:true}).fill('عدس عبوات القياس');
   await op.getByLabel('اسم المتغير',{exact:true}).fill('كيس');
+  await chooseOperatorCategory(op);
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByRole('row').filter({hasText:'عدس عبوات القياس'}).waitFor();
   await op.getByRole('dialog').waitFor({state:'hidden'});
@@ -770,6 +793,7 @@ async function main(){
   await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
   await op.getByLabel('اسم المنتج',{exact:true}).fill('زيت عبوات القياس');
   await op.getByLabel('اسم المتغير',{exact:true}).fill('زجاجة');
+  await chooseOperatorCategory(op);
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByRole('row').filter({hasText:'زيت عبوات القياس'}).waitFor();
   await op.getByRole('dialog').waitFor({state:'hidden'});

@@ -3408,7 +3408,9 @@ test('shared catalogue responses bind the page cursor, scope, identity and exact
    fixture(bad);await assert.rejects(api.operatorSharedVariantStores(browser,9),rejected(503));
   }
   fixture([shop]);await assert.rejects(api.operatorSharedVariantStores(browser,9,7),rejected(503));
-  fixture(variant);assert.deepEqual(await api.createOperatorSharedProduct(browser,input),variant);
+  fixture({...variant,categoryId:4});assert.deepEqual(await api.createOperatorSharedProduct(browser,input),{...variant,categoryId:4});
+  fixture(variant);await assert.rejects(api.createOperatorSharedProduct(browser,input),rejected(503));
+  await assert.rejects(api.createOperatorSharedProduct(browser,{...input,categoryId:0}),rejected(400));
   fixture(variant);assert.deepEqual(await api.addOperatorSharedVariant(browser,4,{...input,revision:'1'}),variant);
   fixture({...variant,productId:5});await assert.rejects(api.addOperatorSharedVariant(browser,4,{...input,revision:'1'}),rejected(503));
   fixture({revision:'2'});assert.equal(await api.updateOperatorSharedProduct(browser,4,{...input,revision:'1'}),'2');

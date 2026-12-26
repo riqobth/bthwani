@@ -31,8 +31,7 @@ BEGIN
  ASSERT fixture_category>0;
  city:=geography.create_city(op,'YE','مدينة البحث النصي');
  area:=geography.create_service_area(op,city,'منطقة البحث النصي');
- category_product:=catalog.save_shared_product(op,0,0,'أَرْز تجربة البحث النصي','','كيلو','{}','');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'أَرْز تجربة البحث النصي','','كيلو','{}','');
  variant:=(category_product->>'variantId')::bigint;
  FOR n IN 1..101 LOOP
   label:='متجر البحث النصي '||n;
@@ -61,8 +60,7 @@ BEGIN
  ASSERT (catalog.search_public_store_catalogue(store,true,'ارز')->0->>'id')::bigint=item;
  FOR n IN 1..26 LOOP
   label:='بند اختبار الترقيم '||n;
-  category_product:=catalog.save_shared_product(op,0,0,label,'','قطعة','{}','');
-  PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+  category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,label,'','قطعة','{}','');
   variant:=(category_product->>'variantId')::bigint;
   page_item:=(catalog.create_shared_catalogue_offer(owner_id,earlier,variant,gen_random_uuid(),'قطعة',501,'YER',
                                   CASE WHEN n=26 THEN 0 ELSE 10 END,true)->>'itemId')::bigint;

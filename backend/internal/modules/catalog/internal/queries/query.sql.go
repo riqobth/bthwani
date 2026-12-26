@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addSharedProductVariant = `-- name: AddSharedProductVariant :one
+SELECT catalog.add_shared_product_variant($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text,$6::text,$7::jsonb,$8::text)::jsonb AS result
+`
+
+type AddSharedProductVariantParams struct {
+	Subject    pgtype.UUID
+	Product    int64
+	Expected   int64
+	Title      string
+	Brand      string
+	Label      string
+	Attributes []byte
+	Gtin       string
+}
+
+func (q *Queries) AddSharedProductVariant(ctx context.Context, arg AddSharedProductVariantParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, addSharedProductVariant,
+		arg.Subject,
+		arg.Product,
+		arg.Expected,
+		arg.Title,
+		arg.Brand,
+		arg.Label,
+		arg.Attributes,
+		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const assignProductCategory = `-- name: AssignProductCategory :one
 SELECT catalog.assign_product_category($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -116,6 +148,39 @@ type CatalogueProposalPageParams struct {
 
 func (q *Queries) CatalogueProposalPage(ctx context.Context, arg CatalogueProposalPageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, catalogueProposalPage, arg.Subject, arg.StoreID, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const createCategorizedSharedProduct = `-- name: CreateCategorizedSharedProduct :one
+SELECT catalog.create_categorized_shared_product($1::uuid,$2::uuid,
+ $3::bigint,$4::text,$5::text,$6::text,
+ $7::jsonb,$8::text)::jsonb AS result
+`
+
+type CreateCategorizedSharedProductParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Category   int64
+	Title      string
+	Brand      string
+	Label      string
+	Attributes []byte
+	Gtin       string
+}
+
+func (q *Queries) CreateCategorizedSharedProduct(ctx context.Context, arg CreateCategorizedSharedProductParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createCategorizedSharedProduct,
+		arg.Subject,
+		arg.RequestKey,
+		arg.Category,
+		arg.Title,
+		arg.Brand,
+		arg.Label,
+		arg.Attributes,
+		arg.Gtin,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1008,38 +1073,6 @@ func (q *Queries) SaveBundleRecipe(ctx context.Context, arg SaveBundleRecipePara
 		arg.RecipeName,
 		arg.Items,
 		arg.Units,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const saveSharedProduct = `-- name: SaveSharedProduct :one
-SELECT catalog.save_shared_product($1::uuid,$2::bigint,$3::bigint,
- $4::text,$5::text,$6::text,$7::jsonb,$8::text)::jsonb AS result
-`
-
-type SaveSharedProductParams struct {
-	Subject    pgtype.UUID
-	Product    int64
-	Expected   int64
-	Title      string
-	Brand      string
-	Label      string
-	Attributes []byte
-	Gtin       string
-}
-
-func (q *Queries) SaveSharedProduct(ctx context.Context, arg SaveSharedProductParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, saveSharedProduct,
-		arg.Subject,
-		arg.Product,
-		arg.Expected,
-		arg.Title,
-		arg.Brand,
-		arg.Label,
-		arg.Attributes,
-		arg.Gtin,
 	)
 	var result []byte
 	err := row.Scan(&result)

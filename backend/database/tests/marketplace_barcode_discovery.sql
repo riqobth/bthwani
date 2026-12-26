@@ -23,8 +23,7 @@ BEGIN
  ASSERT merchants.save_categorized_draft(owner_id,store,1,'متجر الباركود','مدينة الباركود','شارع الاختبار',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  ASSERT merchants.set_store_availability(owner_id,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- category_product:=catalog.save_shared_product(op,0,0,'صنف الباركود','','قطعة','{}','00000000000017');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'صنف الباركود','','قطعة','{}','00000000000017');
  variant:=(category_product->>'variantId')::bigint;
  item:=(catalog.create_shared_catalogue_offer(owner_id,store,variant,'89920000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
  ASSERT catalog.marketplace_barcode_offers('00000000000017',0)='[]'::jsonb;

@@ -48,3 +48,20 @@
 - The main executor reviewed the source, contracts, SQL and integrated journey.
   An independent Goldfish review and external CodeRabbit review were unavailable
   under the session's delegation and private-source restrictions.
+
+## Operator catalogue workspace
+
+- [x] Require an active category in atomic, replay-safe Operator product creation.
+- [x] Show category paths and organize catalogue functions in four tabs.
+- [x] Connect category-aware CSV import and verify permissions and Web journeys.
+
+The shared catalogue browser exercises per-row categories, lost creation
+responses, and the Merchant proposal and offer workflows. The platform category
+browser exercises Operator management, Merchant requests and Customer discovery.
+The catalogue product contract passed eight Postman cases with twelve assertions.
+The client suite passed 539 tests. The PostgreSQL fixture verifies permissions,
+classification and stale variants. Concurrent creation returns one receipt.
+
+CSV import runs in the open Operator workspace. When the page is reloaded, the
+operator can import the same file again and review already existing identities.
+An independent review was unavailable in this single-executor session.

@@ -28,14 +28,11 @@ BEGIN
  ASSERT merchants.review_submission(op,b,2,'publish','')=3;
  ASSERT merchants.set_store_availability(owner_id,a,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  ASSERT merchants.set_store_availability(owner_id,b,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- category_product:=catalog.save_shared_product(op,0,0,'الصنف الأول','','قطعة','{}','00000000000017');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'الصنف الأول','','قطعة','{}','00000000000017');
  v1:=(category_product->>'variantId')::bigint;
- category_product:=catalog.save_shared_product(op,0,0,'الصنف الثاني','','قطعة','{}','00000000000024');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'الصنف الثاني','','قطعة','{}','00000000000024');
  v2:=(category_product->>'variantId')::bigint;
- category_product:=catalog.save_shared_product(op,0,0,'صنف بلا باركود','','قطعة','{}','');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'صنف بلا باركود','','قطعة','{}','');
  v3:=(category_product->>'variantId')::bigint;
  a1:=(catalog.create_shared_catalogue_offer(owner_id,a,v1,'89720000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
  a2:=(catalog.create_shared_catalogue_offer(owner_id,a,v2,'89720000-0000-4000-8000-000000000005','قطعة',300,'YER',10,true)->>'itemId')::bigint;

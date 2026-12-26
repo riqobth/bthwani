@@ -32,8 +32,7 @@ BEGIN
  city:=geography.create_city(op,'YE','Measured city');
  area:=geography.create_service_area(op,city,'Measured area');
  ASSERT merchants.set_store_availability(merchant,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- category_product:=catalog.save_shared_product(op,0,0,'Rice','Brand','Bulk','{}','00000000000017');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'Rice','Brand','Bulk','{}','00000000000017');
  j:=category_product;
  v:=(j->>'variantId')::bigint; ASSERT v>0;
  ASSERT catalog.create_variable_sale_offer(other,store,v,create_request,'mass',2500,'YER',2000,true) IS NULL;
@@ -105,8 +104,7 @@ BEGIN
    (measured->>'offerRevision')::bigint,2500,'YER',NULL,NULL,central)=oid;
  -- Exercise the unchanged discrete paths on the current measured schema,
  -- including the renamed SQL implementations, via the actual runtime role.
- category_product:=catalog.save_shared_product(op,0,0,'Discrete stock','','piece','{}','');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'Discrete stock','','piece','{}','');
  j:=category_product;
  discrete:=(catalog.create_shared_catalogue_offer(merchant,store,(j->>'variantId')::bigint,gen_random_uuid(),'piece',100,'YER',10,true)->>'itemId')::bigint;
  ASSERT discrete>0;

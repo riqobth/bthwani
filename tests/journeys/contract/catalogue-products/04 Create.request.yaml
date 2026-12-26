@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/catalogue/products"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"requestId":"{{productRequest}}","categoryId":{{categoryId}},"title":"منتج عقد الكتالوج","brand":"علامة العقد","label":"عبوة","attributes":{},"gtin":""}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("category and identity", () => { const r=pm.response.json(); pm.expect(r.categoryId).to.eql(Number(pm.variables.get("categoryId"))); pm.variables.set("createdProduct",r.productId); pm.variables.set("createdVariant",r.variantId); pm.variables.set("productRevision",r.revision); });
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+    language: text/javascript
+order: 1004

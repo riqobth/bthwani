@@ -54842,7 +54842,9 @@
           "brand",
           "label",
           "attributes",
-          "gtin"
+          "gtin",
+          "requestId",
+          "categoryId"
         ],
         "properties": {
           "title": {
@@ -54878,6 +54880,16 @@
           "gtin": {
             "type": "string",
             "pattern": "^([0-9]{14})?$"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         }
       },

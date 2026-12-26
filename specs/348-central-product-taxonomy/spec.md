@@ -38,3 +38,17 @@ from the platform library. Built-in icons remain selectable. Category
 identities and assignments remain unchanged when icons are replaced. Only
 icons referenced by active categories are publicly readable. Invalid, oversized
 or unauthorized uploads are rejected.
+
+## Operator catalogue workspace
+
+The Operator catalogue has Products, Categories, Product proposals and Category
+requests tabs. CSV import is an action in Products. New Operator products require
+an active platform category at creation. The product and category are saved in
+one transaction, and a repeated creation request returns its original result.
+The product list shows the full category path, including the status of retired
+categories. Adding a variant requires an active category and retains the
+product's category. CSV import accepts up to 1,000 rows with an optional full
+category path, a default category and per-row selection. Unrecognized paths
+require selection. Suggestions use active category names and aliases, and
+ambiguous matches require review. Imports review existing identities before
+writing and retain the original creation command after an uncertain response.

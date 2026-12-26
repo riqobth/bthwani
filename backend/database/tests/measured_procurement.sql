@@ -26,8 +26,7 @@ BEGIN
  store:=merchants.create_draft(m,gen_random_uuid(),'Procurement store');
  PERFORM merchants.save_categorized_draft(m,store,1,'Procurement store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted');
  PERFORM merchants.review_submission(op,store,2,'publish','');
- category_product:=catalog.save_shared_product(op,0,0,'Bulk rice','','Bulk','{}','');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'Bulk rice','','Bulk','{}','');
  j:=category_product;
  j:=catalog.create_variable_sale_offer(m,store,(j->>'variantId')::bigint,gen_random_uuid(),'mass',100,'YER',2000,true);
  item:=(j->>'itemId')::bigint;

@@ -1,3 +1,5 @@
+import {ProductCategorySelect} from './ProductCategorySelect';
+import {categoryOptions,suggestCategories} from './catalogue-category-suggestions';
 import {ProductCategoriesPanel} from './ProductCategoriesPanel';
 import {ProductCategoryRequestsPanel} from './ProductCategoryRequestsPanel';
 import {CatalogueProposalsPanel} from './CatalogueProposalsPanel';
@@ -5,18 +7,22 @@ import {CatalogueImport} from './CatalogueImport';
 import {LegacyCataloguePanel} from './LegacyCataloguePanel';
 import {SharedVariantImageEditor} from './SharedVariantImageEditor';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Card,Form,Input,Modal,Select,Space,Table,Typography} from 'antd';
-import {normalizeGTIN,ServiceError,type Session,type SharedCatalogueStore,type SharedCatalogueVariant,type SharedCatalogueReviewMatch,type productClient} from '@bthwani/api-client';
+import {Alert,Button,Card,Form,Input,Modal,Select,Space,Table,Tabs,Typography} from 'antd';
+import {normalizeGTIN,ServiceError,productCategoryTree,type ProductCategory,type SharedCatalogueProductInput,type Session,type SharedCatalogueStore,type SharedCatalogueVariant,type SharedCatalogueReviewMatch,type productClient} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 type Editor={kind:'create'}|{kind:'variant'|'edit'|'editVariant';row:SharedCatalogueVariant};
 type Attribute={key:string;value:string;type:'text'|'number'|'boolean'};
-type Fields={title:string;brand:string;label:string;gtin:string;attributes:Attribute[]};
+type Fields={title:string;brand:string;label:string;gtin:string;attributes:Attribute[];categoryId:number|null};
 
 export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<SharedCatalogueVariant[]>([]);
+ const [categories,setCategories]=useState<ProductCategory[]|null>(null);
+ const [categoryRefresh,setCategoryRefresh]=useState(0);
+ const [createUncertain,setCreateUncertain]=useState(false);
+ const pendingCreate=useRef<SharedCatalogueProductInput|null>(null);
  const [query,setQuery]=useState('');
  const [term,setTerm]=useState('');
  const [loading,setLoading]=useState(false);
@@ -25,6 +31,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [matches,setMatches]=useState<SharedCatalogueReviewMatch[]|null>(null);
  const [reviewing,setReviewing]=useState(false);
  const reviewGeneration=useRef(0);
+ const [categoryNotice,setCategoryNotice]=useState('');
  const [error,setError]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
  const [legacyOpen,setLegacyOpen]=useState(false);
@@ -36,6 +43,8 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [storeLoading,setStoreLoading]=useState(false);
  const [storeMore,setStoreMore]=useState(false);
  const [form]=Form.useForm<Fields>();
+ const watchedTitle=Form.useWatch('title',form);
+ const suggestions=editor?.kind==='create'&&watchedTitle?suggestCategories(watchedTitle,categoryOptions(categories)):[];
  const generation=useRef(0);
  const savingRef=useRef(false);
  const report=useCallback((e:unknown)=>{
@@ -59,10 +68,10 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  useEffect(()=>{void load('');return()=>{generation.current++}},[load]);
  function open(next:Editor){
   reviewGeneration.current++;setMatches(null);setReviewing(false);
-  setError('');form.resetFields();
+  setError('');setCreateUncertain(false);form.resetFields();
   const row=next.kind==='create'?null:next.row;
   form.setFieldsValue({title:row?.title??'',brand:row?.brand??'',label:next.kind==='editVariant'?row?.label??'':'',
-   gtin:next.kind==='editVariant'?row?.gtin??'':'',attributes:next.kind==='editVariant'&&row?
+   gtin:next.kind==='editVariant'?row?.gtin??'':'',categoryId:null,attributes:next.kind==='editVariant'&&row?
     Object.entries(row.attributes).map(([key,value])=>({key,value:String(value),type:typeof value==='number'?'number':typeof value==='boolean'?'boolean':'text'})):[]});
   setEditor(next);
  }
@@ -120,34 +129,58 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    else if(editor.kind==='editVariant')await client.updateOperatorSharedVariant(session,editor.row.variantId,{label:fields.label.trim(),gtin,attributes:attrs,revision:editor.row.revision});
    else{
     const input={title:fields.title.trim(),brand:fields.brand.trim(),label:fields.label.trim(),gtin,attributes:attrs};
-    if(editor.kind==='create')await client.createOperatorSharedProduct(session,input);
-    else await client.addOperatorSharedVariant(session,editor.row.productId,{...input,revision:editor.row.revision});
+    if(editor.kind==='create'){
+     if(!pendingCreate.current){
+      if(!fields.categoryId||!globalThis.crypto?.randomUUID)throw new ServiceError(400);
+      pendingCreate.current={...input,categoryId:fields.categoryId,requestId:globalThis.crypto.randomUUID()};
+     }
+     await client.createOperatorSharedProduct(session,pendingCreate.current);
+     pendingCreate.current=null;setCreateUncertain(false);
+    }else await client.addOperatorSharedVariant(session,editor.row.productId,{...input,revision:editor.row.revision});
    }
    setEditor(null);await load(term);
-  }catch(e){report(e)}finally{savingRef.current=false;setSaving(false)}
+  }catch(e){
+   if(editor.kind==='create'&&pendingCreate.current){
+    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){pendingCreate.current=null;setCreateUncertain(false)}
+    else {setCreateUncertain(true);setError('لم تتأكد نتيجة الإنشاء. أعد المحاولة بالمرجع نفسه.');return}
+   }
+   report(e)
+  }finally{savingRef.current=false;setSaving(false)}
  }
- return <Card title="كتالوج المنتجات" extra={<Space><CatalogueImport client={client} session={session} onChanged={()=>load(term)}/><Button type="primary" onClick={()=>open({kind:'create'})}>إضافة منتج</Button></Space>}>
-  <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+ const paths=new Map(productCategoryTree(categories??[]).map(({category,path})=>[category.id,{path,active:category.active}]));
+ const products=<Space orientation="vertical" size="middle" style={{width:'100%'}}>
+   <Space wrap><Button type="primary" disabled={!categories||!categories.some(c=>c.active)} onClick={()=>open({kind:'create'})}>إضافة منتج</Button>
+    <CatalogueImport client={client} session={session} categories={categories} onChanged={()=>load(term)}/></Space>
    <Typography.Text type="secondary">تُدار هوية المنتج ومتغيراته هنا. يحدد كل متجر سعره ومخزونه وعروضه.</Typography.Text>
    <Input.Search aria-label="البحث في الكتالوج المشترك" placeholder="الاسم أو العلامة أو الباركود" value={query} onChange={e=>setQuery(e.target.value)} onSearch={v=>void load(v.trim())} enterButton="بحث"/>
    {error&&!editor?<Alert type="warning" title={error} showIcon/>:null}
    <Table rowKey="variantId" loading={loading} dataSource={rows} pagination={{pageSize:20}} columns={[
     {title:'المنتج',render:(_,r)=> <Space orientation="vertical" size={0}><Typography.Text strong>{r.title}</Typography.Text><Typography.Text type="secondary">{r.brand||'بدون علامة'}</Typography.Text></Space>},
+    {title:'التصنيف',render:(_,r)=>{
+     const category=r.categoryId?paths.get(r.categoryId):undefined;
+     return categories===null?'جارٍ تحميل التصنيف…':category?category.path+(category.active?'':' · متوقف'):<Typography.Text type="warning">غير مصنف</Typography.Text>
+    }},
     {title:'المتغير',dataIndex:'label'},
     {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
     {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>setCategoryTarget(r)}>تصنيف المنتج</Button><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
    ]}/>
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
-  </Space>
-  <ProductCategoriesPanel client={client} session={session} target={categoryTarget} onTarget={setCategoryTarget}
-   onChanged={async()=>{setProposalVersion(v=>v+1);await load(term)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-  <ProductCategoryRequestsPanel client={client} session={session} onChanged={()=>load(term)}
-   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-  <CatalogueProposalsPanel key={proposalVersion} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
-   onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})}
-   onImage={setImageVariant} onCategory={setCategoryTarget}/>
-  <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
-  {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+   <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
+   {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+  </Space>;
+ return <Card title="كتالوج المنتجات">
+  {categoryNotice?<Alert type="info" title={categoryNotice} closable={{onClose:()=>setCategoryNotice('')}} showIcon/>:null}
+  <Tabs defaultActiveKey="products" items={[
+   {key:'products',label:'المنتجات',children:products},
+   {key:'categories',label:'التصنيفات',forceRender:true,children:<ProductCategoriesPanel key={categoryRefresh} client={client} session={session} target={categoryTarget} onTarget={setCategoryTarget}
+   onCategories={setCategories} onNotice={setCategoryNotice}
+   onChanged={async()=>{setProposalVersion(v=>v+1);await load(term)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+   {key:'proposals',label:'اقتراحات المنتجات',children:<CatalogueProposalsPanel key={proposalVersion} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+    onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})}
+    onImage={setImageVariant} onCategory={setCategoryTarget}/>},
+   {key:'requests',label:'طلبات التصنيف',children:<ProductCategoryRequestsPanel client={client} session={session} onChanged={async()=>{setCategoryRefresh(n=>n+1);await load(term)}}
+    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
+  ]}/>
   <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>
    {imageVariant?<SharedVariantImageEditor key={imageVariant.variantId} client={client} session={session} variantId={imageVariant.variantId}/>:null}
   </Modal>
@@ -159,14 +192,22 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    ]}/>
    {storeMore&&storeVariant&&stores.length>0?<Button loading={storeLoading} onClick={()=>void showStores(storeVariant,stores[stores.length-1]!.storeId)}>تحميل المزيد</Button>:null}
   </Modal>
-  <Modal open={!!editor} title={editor?.kind==='edit'?'تعديل هوية المنتج':editor?.kind==='editVariant'?'تعديل المتغير':editor?.kind==='variant'?'إضافة متغير':'إضافة منتج مشترك'} okText="حفظ" cancelText="إلغاء" onCancel={()=>{if(!saving){invalidateReview();setEditor(null)}}} onOk={()=>void save()} confirmLoading={saving} destroyOnHidden>
+  <Modal open={!!editor} title={editor?.kind==='edit'?'تعديل هوية المنتج':editor?.kind==='editVariant'?'تعديل المتغير':editor?.kind==='variant'?'إضافة متغير':'إضافة منتج مشترك'} okText={createUncertain?'إعادة الحفظ بالمرجع نفسه':'حفظ'} cancelText="إلغاء" cancelButtonProps={{disabled:createUncertain||saving}} onCancel={()=>{if(!saving&&!createUncertain){invalidateReview();setEditor(null)}}} onOk={()=>void save()} confirmLoading={saving} closable={!createUncertain} mask={{closable:!createUncertain}} destroyOnHidden>
    {error?<Alert type="warning" title={error} showIcon/>:null}
    {editor?.kind==='edit'?<Alert type="info" title="سيظهر الاسم والعلامة المحدثان في جميع المتاجر المرتبطة." showIcon/>:null}
-   <Form form={form} layout="vertical" onValuesChange={()=>{invalidateReview();setError('')}}>
+   <Form name="operatorCatalogueProduct" form={form} layout="vertical" disabled={createUncertain} onValuesChange={()=>{invalidateReview();setError('')}}>
     {editor?.kind!=='editVariant'?<>
      <Form.Item name="title" label="اسم المنتج" rules={[{required:true,max:120}]}><Input disabled={editor?.kind==='variant'}/></Form.Item>
      <Form.Item name="brand" label="العلامة التجارية" rules={[{max:120}]}><Input disabled={editor?.kind==='variant'}/></Form.Item>
     </>:null}
+    {editor?.kind==='create'?<Form.Item name="categoryId" label="تصنيف المنتج من المنصة" rules={[{required:true,message:'اختر تصنيف المنتج'}]}>
+     <ProductCategorySelect categories={categories} disabled={createUncertain}/>
+    </Form.Item>:null}
+    {suggestions.length>0&&!createUncertain?<Space wrap style={{marginBottom:16}}>
+     <Typography.Text type="secondary">تصنيفات مقترحة</Typography.Text>
+     {suggestions.map(({option})=><Button size="small" key={option.id}
+      onClick={()=>{form.setFieldValue('categoryId',option.id);invalidateReview()}}>{option.path}</Button>)}
+    </Space>:null}
     {editor?.kind!=='edit'?<>
      <Form.Item name="label" label="اسم المتغير" rules={[{required:true,max:120}]}><Input placeholder="مثال 1 لتر"/></Form.Item>
      <Form.Item name="gtin" label="الباركود"><Input/></Form.Item>

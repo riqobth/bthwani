@@ -7,7 +7,7 @@ type Props={client:ReturnType<typeof productClient>;session:Session;onChanged:()
 
 export function ProductCategoryRequestsPanel({client,session,onChanged,onUnauthorized,onForbidden}:Props){
  const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
- const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
+ const [busy,setBusy]=useState(false);
  const [rows,setRows]=useState<ProductCategoryRequest[]>([]);
  const [categories,setCategories]=useState<PublicProductCategory[]>([]);
  const [cursors,setCursors]=useState<number[]>([0]);
@@ -32,7 +32,7 @@ export function ProductCategoryRequestsPanel({client,session,onChanged,onUnautho
   }catch(e){if(g===generation.current)report(e)}
   finally{if(g===generation.current)setBusy(false)}
  },[client,session,cursor,report]);
- useEffect(()=>{if(open)void load();return()=>{generation.current++}},[open,load]);
+ useEffect(()=>{void load();return()=>{generation.current++}},[load]);
  function edit(row:ProductCategoryRequest){
   setTarget(row);setDecision('approve');setCategoryId(null);setNote('');setUncertain(false);setError('');
  }
@@ -63,13 +63,12 @@ export function ProductCategoryRequestsPanel({client,session,onChanged,onUnautho
  }
  const paths=productCategoryTree(categories);
  return <>
-  <Button onClick={()=>{setCursors([0]);setOpen(true)}}>طلبات تصنيفات المنتجات</Button>
-  <Modal open={open} title="طلبات تصنيفات المنتجات" width={760} onCancel={()=>{if(!busy&&!target){setOpen(false);setError('')}}}
-   footer={<Space>
+  <Space orientation="vertical" style={{width:'100%'}}>
+   <Space>
     <Button disabled={busy||cursors.length===1} onClick={()=>setCursors(old=>old.slice(0,-1))}>السابق</Button>
     <Button disabled={busy||rows.length<100} onClick={()=>setCursors(old=>[...old,rows[rows.length-1]!.id])}>التالي</Button>
     <Button disabled={busy} onClick={()=>void load()}>تحديث</Button>
-   </Space>}>
+   </Space>
    {error&&!target?<Alert type="info" title={error} showIcon/>:null}
    <Table rowKey="id" loading={busy} dataSource={rows} pagination={{pageSize:10}} columns={[
     {title:'التصنيف المطلوب',dataIndex:'nameAr'},
@@ -78,7 +77,7 @@ export function ProductCategoryRequestsPanel({client,session,onChanged,onUnautho
     {title:'الحالة',render:(_,r)=>r.state==='pending'?'قيد المراجعة':r.state==='approved'?'معتمد':'مرفوض'},
     {title:'إجراء',render:(_,r)=>r.state==='pending'?<Button onClick={()=>edit(r)}>مراجعة</Button>:null},
    ]}/>
-  </Modal>
+  </Space>
   <Modal open={!!target} title={target?'مراجعة '+target.nameAr:'مراجعة الطلب'} onCancel={()=>{if(!busy){setTarget(null);setUncertain(false);setError('')}}}
    footer={<Space><Button disabled={busy} onClick={()=>{setTarget(null);setUncertain(false);setError('')}}>إغلاق</Button>
     {uncertain?<Button loading={busy} onClick={()=>void recover()}>التحقق من الحالة</Button>:

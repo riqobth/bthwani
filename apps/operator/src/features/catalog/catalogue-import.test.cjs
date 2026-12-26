@@ -27,8 +27,16 @@ test('rejects malformed quoting, control characters, invalid GTIN and oversized 
  assert.throws(()=>parseCatalogueImport('title,brand,label,gtin\n"ماء,,عبوة,'),/غير صالح/);
  assert.throws(()=>parseCatalogueImport('title,brand,label,gtin\nماء,أ,عبوة,1234'),/الصف 2/);
  assert.throws(()=>parseCatalogueImport('title,brand,label,gtin\nماء\t,أ,عبوة,'),/الصف 2/);
- const many=['title,brand,label,gtin',...Array.from({length:101},(_,i)=>`منتج ${i},علامة,وحدة,`)].join('\n');
- assert.throws(()=>parseCatalogueImport(many),/100/);
+ const many=['title,brand,label,gtin',...Array.from({length:1001},(_,i)=>`منتج ${i},علامة,وحدة,`)].join('\n');
+ assert.throws(()=>parseCatalogueImport(many),/1000/);
+ assert.equal(parseCatalogueImport(many.slice(0,many.lastIndexOf('\n'))).length,1000);
+});
+
+test('accepts an optional full category path and rejects malformed category data',()=>{
+ assert.deepEqual(parseCatalogueImport('title,brand,label,gtin,category\nماء,,عبوة,,الأغذية / المياه'),[
+  {title:'ماء',brand:'',label:'عبوة',gtin:'',category:'الأغذية / المياه'}
+ ]);
+ assert.throws(()=>parseCatalogueImport('title,brand,label,gtin,category\nماء,,عبوة,, المياه'),/الصف 2/);
 });
 
 test('reports original CSV line number when a row after a blank line is invalid',()=>{

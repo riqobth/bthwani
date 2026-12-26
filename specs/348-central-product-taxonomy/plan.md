@@ -46,3 +46,8 @@ and product media as separate responsibilities in its
 and [media](https://help.shopify.com/en/manual/products/product-media/add-media)
 guides. BTHWANI uses a bounded, reusable PNG library with recorded usage rights
 and active-category publication. No reference source or hosted service is imported.
+
+The Operator workspace uses Ant Design tabs and existing category, proposal and
+request owners. Catalogue creation validates the category and records a replay
+receipt in the same transaction. Variant creation retains the existing category.
+The existing Fleetbase category selection and hierarchy comparison above applies.

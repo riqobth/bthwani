@@ -26,8 +26,7 @@ BEGIN
  ASSERT merchants.review_submission(op,b,2,'publish','')=3;
  ASSERT merchants.set_store_availability(owner_id,a,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  ASSERT merchants.set_store_availability(owner_id,b,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- category_product:=catalog.save_shared_product(op,0,0,'صنف المقارنة','','قطعة','{}','00000000000017');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'صنف المقارنة','','قطعة','{}','00000000000017');
  variant:=(category_product->>'variantId')::bigint;
  ai:=(catalog.create_shared_catalogue_offer(owner_id,a,variant,'89820000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
  bi:=(catalog.create_shared_catalogue_offer(owner_id,b,variant,'89820000-0000-4000-8000-000000000005','قطعة',400,'YER',10,true)->>'itemId')::bigint;
@@ -42,8 +41,7 @@ BEGIN
  ASSERT (result->'matches'->0->'items'->0->>'sourceId')::bigint=ai;
  ASSERT (result->'matches'->0->'items'->0->'offer'->>'id')::bigint=bi;
  ASSERT (result->'matches'->0->'items'->0->'offer'->>'priceMinor')::bigint=400;
- category_product:=catalog.save_shared_product(op,0,0,'صنف ثان للمقارنة','','قطعة','{}','00000000000024');
- PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'صنف ثان للمقارنة','','قطعة','{}','00000000000024');
  variant2:=(category_product->>'variantId')::bigint;
  ai2:=(catalog.create_shared_catalogue_offer(owner_id,a,variant2,'89820000-0000-4000-8000-000000000006','قطعة',300,'YER',10,true)->>'itemId')::bigint;
  ASSERT catalog.marketplace_basket_comparison(a,ARRAY[ai,ai2],0)->'matches'='[]'::jsonb;

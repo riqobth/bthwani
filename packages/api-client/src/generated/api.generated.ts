@@ -6697,6 +6697,10 @@ export interface components {
                 [key: string]: string | number | boolean;
             };
             gtin: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            categoryId: number;
         };
         SharedCatalogueAddVariantInput: {
             title: string;

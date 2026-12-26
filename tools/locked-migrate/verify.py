@@ -10,6 +10,7 @@ import subprocess as sp
 import tempfile
 import time
 from category_icon_concurrency import verify as verify_category_icon_concurrency
+from categorized_product_concurrency import verify as verify_categorized_product_concurrency
 from enterprise_service_retirement import verify as verify_enterprise_service_retirement
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
@@ -2403,6 +2404,12 @@ try:
             "INSERT INTO operators.operators(id,person_id,state) VALUES (92671,92671,'active')")
         discovery_operator="92671000-0000-4000-8000-000000000001"
         verify_category_icon_concurrency(sql,cash_writer,finish,wait,sleeping,check,discovery_operator)
+        with (SOURCE.parent/"tests/categorized_operator_products.sql").open() as fixture:
+            categorized=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                                "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if categorized.returncode: print("Categorized product fixture:",categorized.stderr[-2500:],flush=True)
+        check("Operator product creation enforces category, authorization and replay",categorized.returncode==0)
+        verify_categorized_product_concurrency(sql,cash_writer,finish,wait,sleeping,check,discovery_operator)
         discovery_payload='{"nameAr":"تصنيف تزامن الظهور","destination":"stores","icon":"meat","sortOrder":9999,"active":true}'
         discovery_id=json.loads(sql(f"SELECT merchants.manage_discovery_category('{discovery_operator}',0,gen_random_uuid(),NULL,'{discovery_payload}')"))["id"]
         discovery_order=sql("SELECT jsonb_agg(jsonb_build_object('id',id,'revision',revision::text) ORDER BY sort_order DESC,id DESC) FROM merchants.discovery_categories")
