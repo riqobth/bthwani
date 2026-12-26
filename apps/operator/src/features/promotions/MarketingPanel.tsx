@@ -13,6 +13,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
  const now=Date.now();
  const [rows,setRows]=useState<OperatorMarketingCampaign[]|null>(null);
  const [days,setDays]=useState<MarketingDays>(7),[results,setResults]=useState<MarketingResults|null>(null);
+ const [namesError,setNamesError]=useState(false);
  const [error,setError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
  const [notice,setNotice]=useState('');
  const generation=useRef(0),lock=useRef(false);
@@ -26,12 +27,25 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
   setError('تعذرت قراءة البيانات أو تأكيد التغيير. حدّث القائمة قبل المحاولة.');
  },[handleScopedError]);
  const load=useCallback(async()=>{
-  const n=++generation.current;setLoading(true);setResults(null);setError('');setNotice('');
+  const n=++generation.current;setLoading(true);setResults(null);setNamesError(false);setError('');setNotice('');
   try{
-   const [c,r]=await Promise.all([client.operatorCampaigns(session),resultsOnly?client.operatorMarketingResults(session,days):Promise.resolve(null)]);
-   if(n===generation.current){setRows(c);setResults(r);return c}
-  }catch(e){if(n===generation.current){setRows(null);setResults(null);failure(e)}}
-  finally{if(n===generation.current)setLoading(false)}
+   const [cRes,rRes]=await Promise.allSettled([
+    client.operatorCampaigns(session),
+    resultsOnly?client.operatorMarketingResults(session,days):Promise.resolve(null),
+   ]);
+   if(n!==generation.current)return null;
+   const authErr=[cRes,rRes].find(res=>res.status==='rejected'&&res.reason instanceof ServiceError&&(res.reason.status===401||res.reason.status===403));
+   if(authErr&&authErr.status==='rejected'){setRows(null);setResults(null);failure(authErr.reason);return null}
+   if(resultsOnly){
+    if(cRes.status==='fulfilled')setRows(cRes.value);
+    else{setRows(null);setNamesError(true)}
+    if(rRes.status==='fulfilled')setResults(rRes.value);
+    else{setResults(null);failure(rRes.reason)}
+    return cRes.status==='fulfilled'?cRes.value:null;
+   }
+   if(cRes.status==='fulfilled'){setRows(cRes.value);setResults(null);return cRes.value}
+   setRows(null);setResults(null);failure(cRes.reason);
+  }finally{if(n===generation.current)setLoading(false)}
   return null;
  },[client,session,days,resultsOnly,failure]);
  useEffect(()=>{void load();return ()=>{generation.current++}},[load]);
@@ -62,6 +76,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     'الطلبات المكتملة حسب تاريخ إنشائها. ربط الرابط اختيار من العميل، ولا يثبت سبب الشراء.':
     'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
    {error?<Alert type="warning" showIcon title={error}/>:null}
+   {namesError&&!error?<Alert type="warning" showIcon title="تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة بالمعرّفات."/>:null}
    {notice?<Alert type="info" showIcon title={notice}/>:null}
    {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
    {!error&&(resultsOnly?<>
