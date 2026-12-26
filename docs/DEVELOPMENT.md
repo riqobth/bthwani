@@ -409,12 +409,29 @@ access controls remain governed by [SECURITY](../SECURITY.md).
 For structural correction, the owner authorizes discarding obsolete synthetic
 data in confirmed isolated development and test environments. Recreate those
 data from current fixtures as needed. Do not add compatibility migrations or
-code solely to preserve discarded test records. A migration baseline may be
-rebuilt when every affected environment can be recreated and no persistent
-consumer needs the old history. Verify a fresh database, runtime privileges,
-generated queries and affected journeys. Keep the ordered migration stream and
-checksums aligned. Where persistent environments depend on history, correct
-the schema with new migrations and verify the upgrade path.
+code solely to preserve discarded test records.
+
+When a full migration rebuild is selected and every affected environment can
+be recreated without a persistent consumer of the old history, replace the
+entire migration stream. Follow this sequence.
+
+1. Review the final required tables, functions, relationships, constraints and
+   privileges against product behavior and their consumers.
+2. Build a new ordered stream from scratch, organized by responsibility and
+   dependency. Remove unnecessary historical duplication.
+3. Verify the replacement, then remove all superseded migration files from the
+   current source. Keep Git history recoverable.
+4. Reset the confirmed disposable development and test databases. Generate
+   current synthetic fixtures when needed.
+5. Regenerate sqlc bindings, update migration checksums, runtime tooling and
+   tests, and remove compatibility tooling that no longer has consumers.
+6. Create a fresh database and apply the full stream. Verify runtime privileges,
+   orders, inventory, finance, concurrency, recovery and affected journeys.
+
+If an environment contains real data or a persistent consumer needs the old
+history, preserve its commitments through an authorized transition. Correct
+its schema with forward migrations and verify the upgrade path. Every migration
+remains open to structural review.
 
 ### Dependency-aware update loop
 

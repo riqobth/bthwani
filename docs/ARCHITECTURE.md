@@ -323,8 +323,11 @@ verification tools and governance. Assign each responsibility a canonical owner
 and meaningful path. When moving it, update imports, generation inputs, runtime
 discovery and affected consumers together. Remove the superseded path after
 verification. Generated outputs are replaced through their generators. Preserve
-applied migration history for persistent environments under the
-[development data policy](DEVELOPMENT.md#development-and-test-data).
+applied migration history needed by persistent environments. A complete stream
+replacement is permitted under the
+[development data policy](DEVELOPMENT.md#development-and-test-data) when all
+affected environments can be recreated and no persistent consumer needs the
+old history.
 
 The API client exposes a stable package entry point. Keep transport, session handling, deadlines and context propagation at the transport owner. Group typed operations and response validation by domain, with validation at the corresponding domain owner. Compose the public client from those groups without duplicating request or authorization behavior. Do not expose private transport modules as package exports solely to make wiring convenient. Generated bindings remain generated and are excluded from manual file-size judgments.
 
@@ -397,7 +400,7 @@ Use local synthetic state or authorized read-only evaluation for previews. Multi
 
 Validate decoded API values against their declared runtime types before interpreting state or displaying a financial result. A valid type must also satisfy the state-specific evidence relationships. Keep authoritative validation at the server owner and test malformed responses at the shared client boundary.
 
-PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore; do not mutate applied migrations. Shared data reads must be explicitly authorized.
+PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore. Preserve applied migrations needed by persistent environments and follow the [full rebuild procedure](DEVELOPMENT.md#development-and-test-data) for disposable environments. Shared data reads must be explicitly authorized.
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Verify money and security changes against the affected invariants under [DEVELOPMENT](DEVELOPMENT.md#work-and-acceptance). Preserve financial authorization and operational separation of duties.
 
