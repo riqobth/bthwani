@@ -13,7 +13,9 @@ export type StockLocationActions={
  transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
 };
 
-export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy}:{itemId:number;stockId:string;actions:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;busy:boolean}){
+class StockChanged extends Error {}
+
+export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy,onReloadDetail}:{itemId:number;stockId:string;actions:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;busy:boolean;onReloadDetail:()=>void}){
  const [current,setCurrent]=useState<StockLocationBalances>();
  const [branchId,setBranch]=useState('');
  const [quantity,setQuantity]=useState('');
@@ -21,18 +23,33 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
  const pending=typeof recovery==='object'?recovery:null;
  const [confirming,setConfirming]=useState<StockTransferInput['direction']>();
  const [message,setMessage]=useState('');
+ const [detailChanged,setDetailChanged]=useState(false);
  const [running,setRunning]=useState(false);
  const locked=useRef(false);
  const selected=current?.branches.find(b=>b.id===branchId);
  const amount=parseIntegerInput(quantity,1,2147483647);
  const blocked=busy||running;
- const canSend=!!current&&!!selected&&!!amount&&recovery===null&&!blocked&&supportsMerchantRequestId();
+ const canSend=current?.stockId===stockId&&!!selected&&!!amount&&recovery===null&&!blocked&&supportsMerchantRequestId();
+
+ async function readCurrent(){
+  const result=await actions.read(itemId);
+  if(result.itemId!==itemId||result.stockId!==stockId)throw new StockChanged();
+  return result;
+ }
+ function readFailed(error:unknown){
+  setCurrent(undefined);setBranch('');setQuantity('');setConfirming(undefined);
+  setDetailChanged(error instanceof StockChanged);
+  setMessage(error instanceof StockChanged?'تغيّرت هوية المخزون. حدّث تفاصيل المخزون قبل النقل.':'تعذّر قراءة أرصدة المواقع. أعد المحاولة.');
+ }
+ function reloadBalances(){
+  void readCurrent().then(setCurrent).catch(readFailed);
+ }
 
  async function load(){
   if(locked.current||busy)return;
-  locked.current=true;setRunning(true);setMessage('');setConfirming(undefined);
-  try{setCurrent(await actions.read(itemId))}
-  catch{setCurrent(undefined);setMessage('تعذّر قراءة أرصدة المواقع. أعد المحاولة.')}
+  locked.current=true;setRunning(true);setMessage('');setDetailChanged(false);setConfirming(undefined);
+  try{setCurrent(await readCurrent())}
+  catch(error){readFailed(error)}
   finally{locked.current=false;setRunning(false)}
  }
  async function submit(){
@@ -44,8 +61,11 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
   try{
    await actions.transfer(itemId,stockId,request);
    setQuantity('');
-   try{setCurrent(await actions.read(itemId));setMessage('سُجّل النقل مرة واحدة.')}
-   catch{setCurrent(undefined);setMessage('سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.')}
+   try{setCurrent(await readCurrent());setMessage('سُجّل النقل مرة واحدة.')}
+   catch(error){
+    readFailed(error);
+    setMessage(error instanceof StockChanged?'سُجّل النقل مرة واحدة. تغيّرت هوية المخزون. حدّث تفاصيل المخزون قبل النقل.':'سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.');
+   }
   }catch(error){
    if(error instanceof StockTransferStorageError){
     setMessage('لم يُرسل النقل لأن التطبيق لم يتمكن من حفظ مرجع الاسترجاع.');
@@ -59,6 +79,7 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
  return <Card gap="sm" padding="md">
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {detailChanged?<Button disabled={blocked} onPress={onReloadDetail}>إعادة تحميل تفاصيل المخزون</Button>:null}
   {recovery==='different-offer'?<Banner tone="warning" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Banner>:null}
   {recovery==='unavailable'?<Banner tone="danger" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Banner>:null}
   {recovery==='unverified'?<Banner tone="warning" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Banner>:null}
@@ -78,12 +99,12 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
     detail={{itemId,stockId:selected.countBasis.stockId,expectedMovement:selected.countBasis.expectedMovement,
      branchId:selected.id,branchName:selected.name,unit:current.unit,availableQty:selected.availableQty,heldQty:selected.heldQty}}
     actions={counts} busy={blocked||!!confirming||!!pending}
-    onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
+    onReload={reloadBalances}/>:null}
    {selected?.countBasis?<CountApprovalHistoryPanel key={'approval-'+selected.countBasis.stockId} itemId={itemId} stockId={selected.countBasis.stockId} read={counts.history} busy={blocked}/>:null}
    {selected?<StockReceivingPanel key={'receive-'+selected.id} detail={{itemId,stockId,branchId:selected.id,
     branchName:selected.name,enabled:selected.enabled,unit:current.unit,availableQty:selected.availableQty}}
     actions={receiving} busy={blocked||!!confirming||!!pending}
-    onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
+    onReload={reloadBalances}/>:null}
    {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" keyboardType="numeric"
     value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
    {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
