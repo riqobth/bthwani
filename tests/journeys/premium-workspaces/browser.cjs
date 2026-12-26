@@ -39,7 +39,7 @@ async function run(){
      }
      if(path==='/captain/availability')return json({revision:'1',remainingSeconds:900});
      if(path==='/orders/deliveries')return json([{orderId:12,storeId:1,revision:'1',stage:'authorized'}]);
-     if(path==='/public/stores')return json([{id:1,name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',
+     if(path==='/public/stores')return json([{id:1,categoryId:null,name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,
       platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]}]);
      if(path==='/public/service-areas')return json([]);
@@ -65,7 +65,7 @@ async function run(){
      const search=page.getByLabel('البحث في المتاجر',{exact:true});
      await search.waitFor();
      await capture();
-     assert.ok((await search.boundingBox()).y<(await page.getByText('اكتشف متاجرك القريبة',{exact:true}).boundingBox()).y);
+     assert.ok((await search.boundingBox()).y<(await page.getByRole('tab',{name:'المنتجات',exact:true}).boundingBox()).y);
      await search.fill('اختبار');
      await page.getByTestId('market-store-1').waitFor();
      await page.getByTestId('marketplace-availability-strip').waitFor({state:'detached'});
@@ -82,10 +82,10 @@ async function run(){
      await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
      await page.getByText('لا توجد عروض متاحة لهذا الباركود.',{exact:true}).waitFor();
      await page.getByRole('button',{name:'العودة إلى البحث',exact:true}).click();
-     await page.getByRole('button',{name:'تصفية',exact:true}).click();
+     await page.getByRole('tab',{name:'تصفية',exact:true}).click();
      await page.getByText('تصفية حسب الخدمة',{exact:true}).waitFor();
      await page.getByRole('button',{name:'يستقبل الطلبات الآن',exact:true}).click();
-     await page.getByRole('button',{name:'تصفية',exact:true}).click();
+     await page.getByRole('tab',{name:'تصفية',exact:true}).click();
      await page.getByRole('button',{name:'العودة من البحث',exact:true}).click();
      await page.getByTestId('marketplace-availability-strip').waitFor();
     }else if(role==='merchant'){
