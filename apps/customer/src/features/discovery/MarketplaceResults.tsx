@@ -85,13 +85,13 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function MarketplaceResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+export function MarketplaceResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,onOpenCampaign,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
  searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
- onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;
+ onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;onOpenCard:(id:number)=>void;onOpenCampaign:(id:number,campaignId:number)=>void;
  productSearch:ReturnType<typeof useMarketplaceProductSearch>;productSearchOpen:boolean;setProductSearchOpen:(open:boolean)=>void;onOpenProduct:(storeId:number,itemId:number)=>void;
 }){
  const {width}=useWindowDimensions();
@@ -232,7 +232,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
-  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
+  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpenCampaign}/>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
@@ -272,7 +272,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
   </Stack>:null}
   {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<Stack gap="xs">
    <MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>
-   <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>كل العروض واللافتات</Button>
+   <Button compact variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>
   </Stack>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>

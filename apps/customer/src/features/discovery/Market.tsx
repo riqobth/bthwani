@@ -397,6 +397,10 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(id);
   router.push({pathname:'/store/[id]',params:{id:String(id),from:'marketplace'}});
  }
+ function openCampaign(storeId:number,campaignId:number){
+  setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(storeId);
+  router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'marketplace'}});
+ }
  function openProduct(storeId:number,itemId:number){
   setDiscard(undefined);setReviewFlow(undefined);
   setOpenedProduct({storeId,itemId});
@@ -420,7 +424,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
  if(shop===undefined&&bannerOffers==='1')return <PublicBannerBrowser api={api} cursor={bannerPageCursor} onOpen={storeId=>
   router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
- if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.push({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
+ if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={(storeId,campaignId)=>router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
   <ItemTitle>المفضلة</ItemTitle>
   {scope&&session?<><FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>
@@ -526,7 +530,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    shop===undefined&&matches?<MarketplaceResults searchMode={searchMode} api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
     onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
-    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
+    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} onOpenCampaign={openCampaign} productSearch={productSearch}
     order={visibleOrder} onOrder={setStoreOrder} nearby={visibleNearby} onNearby={selectNearby} requestedPage={storePage.key===storePageKey?storePage.page:0}
     onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:

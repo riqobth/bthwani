@@ -16,3 +16,11 @@ both card responses. Extend the HTTP schema and client validation. Schedule
 the shared feed refresh at the earlier of expiry or 30 seconds and remove
 expired cards before awaiting a new read. Restore the previous projection
 in the migration's down section.
+
+## Marketplace entry and attribution
+
+Reuse the existing campaign card and public detail read in the marketplace
+strip. Pass the campaign identifier through the existing Store route and leave
+attribution opt-in. The synthetic Chrome journey in
+`tests/journeys/storefront/campaign-discovery-browser.cjs` checks failed detail
+recovery, Store navigation with the identifier, browser return and all offers.

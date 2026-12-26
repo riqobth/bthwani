@@ -20,3 +20,8 @@ is pending. Continue periodic checks for withdrawal and exhausted usage.
 Opening the campaign list, its next page, or a Store from the list adds a
 browser history entry. Browser Back returns to the previous list or marketplace
 context. Direct links retain the explicit return to the campaign list.
+
+The marketplace campaign strip opens refreshed campaign terms in place.
+Customers can browse all eligible campaigns and visit a Store with the
+campaign identifier available for the separate, optional attribution choice.
+Banner browsing and campaign browsing have distinct labels.

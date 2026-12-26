@@ -14,8 +14,8 @@ export function useFeaturedCampaigns(api:Client,refresh:number){
  return usePublicCampaignFeed(read,refresh);
 }
 
-function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number)=>void}){
- const [expanded,setExpanded]=useState(false);
+function CampaignCard({api,c,marketplace,onOpen,initialExpanded=false}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void;initialExpanded?:boolean}){
+ const [expanded,setExpanded]=useState(initialExpanded);
  const [detail,setDetail]=useState<PublicCampaignDetail|null|undefined>();
  const [busy,setBusy]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -57,16 +57,16 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
    detail?<Stack gap="xs">
     <StoreCampaignTerms coupon={detail}/>
     <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
-    {onOpen?<Button compact onPress={()=>onOpen(c.storeId)}>زيارة المتجر</Button>:null}
+    {onOpen?<Button compact onPress={()=>onOpen(c.storeId,c.id)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
   </StoreCampaignSurface>
  </Stack>;
 }
 
-function CompactPromoPill({c,onOpen}:{c:FeaturedMarketingCampaign;onOpen?:(id:number)=>void}){
+function CompactPromoPill({c,onSelect}:{c:FeaturedMarketingCampaign;onSelect:(id:number)=>void}){
  const theme=useDesignTheme(),typeStyle=useDesignTypography();
  return <Pressable accessibilityRole="button" accessibilityLabel={`${c.title} · ${c.storeName}`}
-  onPress={()=>onOpen?onOpen(c.storeId):router.push({pathname:'/',params:{campaigns:'1'}})}
+  onPress={()=>onSelect(c.id)}
   style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,width:296,
    backgroundColor:pressed?theme.control:theme.tint,borderWidth:1,borderColor:theme.border,
    borderRadius:14,paddingHorizontal:12,paddingVertical:10})}>
@@ -83,20 +83,27 @@ function CompactPromoPill({c,onOpen}:{c:FeaturedMarketingCampaign;onOpen?:(id:nu
  </Pressable>;
 }
 
-export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number)=>void}){
+export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void}){
+ const [selected,setSelected]=useState<number|null>(null);
+ const campaign=rows.find(c=>c.id===selected);
  if(!rows.length)return null;
- if(marketplace)return <View testID="customer-promo-campaigns-strip">
+ if(marketplace)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
-   {rows.map(c=><CompactPromoPill key={c.id} c={c} onOpen={onOpen}/>)}
+   {rows.map(c=><CompactPromoPill key={c.id} c={c} onSelect={setSelected}/>)}
   </ScrollView>
- </View>;
+  {campaign?<Stack gap="xs">
+   <CampaignCard key={campaign.id} api={api} c={campaign} marketplace onOpen={onOpen} initialExpanded/>
+   <Button compact variant="ghost" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
+  </Stack>:null}
+  <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
+ </Stack>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={false} onOpen={onOpen}/>)}
  </Stack>;
 }
 
-export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id:number)=>void;cursor?:number}){
+export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id:number,campaignId:number)=>void;cursor?:number}){
  const [attempt,setAttempt]=useState(0);
  const read=useCallback(()=>api.publicCampaignPage(cursor),[api,cursor]);
  const result=usePublicContentPage(read,attempt);
