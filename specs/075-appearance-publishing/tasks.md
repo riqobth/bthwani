@@ -43,3 +43,8 @@ The isolated migration qualification passed 558 checks. The focused Chrome quali
 - [x] Preserve Merchant and Operator appearance drafts through conflict recovery.
 - [x] Verify scoped synthetic Chrome component interaction and publication confirmation.
 - [ ] Run the authenticated global editor publication and restoration journey on a disposable profile.
+
+## Personal appearance recovery
+- [x] Preserve the attempted personal color or reset through conflict and uncertain writes.
+- [x] Verify readback before offering explicit recovery or discarding the choice.
+- [x] Exercise conflict, recovery, uncertain successful write and reset in a synthetic Merchant Web component.
