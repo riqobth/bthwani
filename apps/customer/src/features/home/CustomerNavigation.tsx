@@ -7,10 +7,10 @@ import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
-export type CustomerPage='market'|'browse'|'favorites'|'orders'|'cart'|'account';
-const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
+export type CustomerPage='market'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
+const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
 function open(next:CustomerPage){
- router.replace(next==='market'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
+ router.replace(next==='market'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
 }
 function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const t=useDesignTheme();

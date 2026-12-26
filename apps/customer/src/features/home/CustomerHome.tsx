@@ -6,7 +6,9 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
+import Feather from "@expo/vector-icons/Feather";
+import { Body,Button,EmptyState,SectionTitle,Stack } from "@bthwani/ui-expo/components";
+import { useDesignTheme } from "@bthwani/ui-expo/theme";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
@@ -89,22 +91,25 @@ async function loadCustomer(
   return firstFailure?partialBoardRead(data,firstFailure.reason):data;
 }
 export default function Customer() {
+  const theme = useDesignTheme();
   const draftBook = useCartDraftBook();
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
+  const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
   const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
   const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
   const support = qSupport ?? (routeSegment === 'support' ? '1' : undefined);
   const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
-  const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
+  const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
+  const showSubscriptions=page==='subscriptions';
   const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance')?accountSection:null;
   const storeRoute=id!==undefined||shop!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
@@ -132,12 +137,12 @@ export default function Customer() {
       workspaceHeader={(client,session,scope)=>storeRoute?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation}/>}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
-      workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
+      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
-      title={showOrders?'طلباتي':'المتاجر'}
-      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
+      title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
+      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||showSubscriptions||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -157,10 +162,19 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={showOrders||parcels!==undefined||rides!==undefined?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        parcels!==undefined||rides!==undefined?(
+        showSubscriptions?(
+          <Stack gap="md" testID="customer-subscriptions">
+            <EmptyState
+              icon={<Feather name="award" size={24} color={theme.accent}/>}
+              role="status"
+              title="الاشتراكات غير مفعّلة حاليًا"
+              description="لا توجد باقات اشتراك أو تجديد تلقائي نشطة في حسابك الآن. عند اعتماد الشروط والأسعار ستظهر هنا بوضوح قبل أي موافقة."
+              action={<Button variant="secondary" onPress={()=>router.replace('/')}>تصفح المتاجر</Button>}/>
+          </Stack>
+        ):parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>
