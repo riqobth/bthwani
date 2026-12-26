@@ -9,3 +9,7 @@ selection. A stale selection conflicts and can be reselected.
 Order destination snapshots remain immutable. Deleting a saved address does
 not change an existing order or permit another owner to access preferences.
 Legacy and manually entered destinations remain supported.
+
+Mark the default address in the selection list. If a refreshed owned address
+changes or disappears, require reselection or an explicit switch to manual
+entry before confirmation. Preserve the selected destination for review.

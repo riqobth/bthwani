@@ -5,6 +5,7 @@ const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const {expect} = require('playwright/test');
 
 async function verify() {
  const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel, standbyCaptain] = JSON.parse(readFileSync(0,'utf8'));
@@ -1038,7 +1039,7 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    assert.equal(await savedStreet.inputValue(),'خورمكسر مبنى 9');
    await form.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
-   assert.equal(await savedStreet.inputValue(),'','editing a different area must not reuse the old street');
+   await expect(savedStreet).toHaveValue('',{timeout:5000});
    assert.ok(await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).isDisabled());
    await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
    await form.waitFor({state:'hidden'});
@@ -1062,10 +1063,37 @@ async function verify() {
    const checkoutArea=buyer.getByTestId('checkout-handover-choice');
    const street=checkoutArea.getByLabel('عنوان التوصيل',{exact:true});
    const confirm=buyer.getByRole('button',{name:'تأكيد الطلب',exact:true});
+   // A saved address changed in another session must be reviewed again.
+   const updateSaved=async(item,address)=>buyer.evaluate(async({item,address})=>{
+    const me=await fetch('/me');
+    const context=me.headers.get('X-Merchant-Context');
+    const response=await fetch('/me/addresses/'+item.id,{method:'PUT',
+     headers:{'Content-Type':'application/json','X-Merchant-Context':context},
+     body:JSON.stringify({label:item.label,serviceAreaId:item.serviceAreaId,address,
+      recipientName:item.recipientName,latitude:item.latitude,longitude:item.longitude,
+      isDefault:item.isDefault,revision:item.revision})});
+    return {status:response.status,data:await response.json()};
+   },{item,address});
+   const changed=await updateSaved(addr2,'عنوان محدث للاختبار');
+   assert.equal(changed.status,200);
+   await savedPicker.getByRole('button',{name:'تحديث العناوين المحفوظة',exact:true}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor();
+   assert.ok(await confirm.isDisabled());
+   await checkoutArea.getByRole('button',{name:'استخدام البيانات يدويًا',exact:true}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor({state:'hidden'});
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   const restored=await updateSaved(changed.data,addr2.address);
+   assert.equal(restored.status,200);
+   const restoredRead=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='GET'&&r.status()===200);
+   await savedPicker.getByRole('button',{name:'تحديث العناوين المحفوظة',exact:true}).click();
+   await restoredRead;
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor();
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor({state:'hidden'});
    await checkoutArea.getByRole('button',{name:areaLabel,exact:true}).click();
    assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
    await checkoutArea.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
-   assert.equal(await street.inputValue(),'','checkout must not silently carry a street into another area');
+   await expect(street).toHaveValue('',{timeout:5000});
    assert.ok(await confirm.isDisabled());
    assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
    await savedPicker.getByRole('button',{name:/^العمل /}).click();
