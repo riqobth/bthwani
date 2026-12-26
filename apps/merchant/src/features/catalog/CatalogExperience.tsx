@@ -1,4 +1,5 @@
 import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
+import {StorePreviewSection} from './StorePreviewSections';
 import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
 import {StoreOverview} from '@bthwani/ui-expo/storefront-overview';
 import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
@@ -8,7 +9,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
 import type {GTINAccess} from './GTINLookup';
 import {Modal,ScrollView} from 'react-native';
-import {formatMoney,type Offer,type StoreAppearance,type PublishedStore,type PublicStoreMedia,type StoreMediaKind} from '@bthwani/api-client';
+import {formatMoney,type Offer,type PublicBundle,type StoreAppearance,type PublishedStore,type PublicStoreMedia,type StoreMediaKind} from '@bthwani/api-client';
 import {Body,BrandIconAction,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {OfferCard,StorefrontOfferGrid} from '@bthwani/ui-expo/offer-card';
 import {createExperience,updateExperience} from '@bthwani/experience';
@@ -23,7 +24,7 @@ function PreviewOfferCard({item,imageAccess,...props}:Omit<Parameters<typeof Off
   if(client&&session)void (async()=>{
    try{
     const image=await client.storePrivateItemImage(session,item.storeId,item.id);
-    if(live&&image.base64)setImageUri('data:image/jpeg;base64,'+image.base64);
+    if(live&&image.base64)setImageUri(`data:image/jpeg;base64,${image.base64}`);
    }catch{
     try{const images=await client.publicCatalogImages(item.storeId,[item.id]);if(live)setImageUri(images[0]?.uri)}catch{}
    }
@@ -46,6 +47,7 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
  const appearance=baseline&&store?.published?store.published:store?.appearance;
  const [session,setSession]=useState(()=>createExperience('product'));
  const offers=items??[item];
+ const sampleOffer=offers[0];
  const [limit,setLimit]=useState(12);
  const quantity=(id:number)=>session.quantities[id]??0;
  function change(offer:Offer,n:number){
@@ -54,6 +56,18 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
  function resetPreview(){
   setSession(createExperience('product'));setDetails(undefined);setPanel(null);setQuery('');
   setFavorites([]);setStoreFavorite(false);setCollection('all');setLimit(12);
+ }
+ function addPreviewBundle(bundle:PublicBundle){
+  const quantities={...session.quantities};
+  for(const {offer,quantity:count} of bundle.components){
+   const current=offers.find(item=>item.id===offer.id);
+   const next=(quantities[offer.id]??0)+count;
+   if(!current||current.priceMinor!==offer.priceMinor||current.currency!==offer.currency||
+    current.unit!==offer.unit||next>Math.min(current.stockQty,10000))return false;
+   quantities[offer.id]=next;
+  }
+  setSession(old=>({...old,quantities}));
+  return true;
  }
  const cartItems=offers.filter(offer=>quantity(offer.id)>0);
  const currency=cartItems[0]?.currency??item.currency;
@@ -98,7 +112,11 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
      onChange={delta=>change(offer,quantity(offer.id)+delta)} onEdit={raw=>{if(/^\d+$/.test(raw))change(offer,Number(raw))}}
      onReview={()=>{}} onRemove={()=>change(offer,0)} onInspect={()=>setDetails(offer.id)}/>)}</StorefrontOfferGrid>
     {filtered.length>limit?<Button variant="secondary" onPress={()=>setLimit(n=>n+12)}>عرض المزيد من المنتجات</Button>:null}
-    {store?<StoreSections appearance={appearance??store.appearance} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>{if(offers[0])change(offers[0],quantity(offers[0].id)+1)}}/>}}/>:null}
+    {store?<StoreSections appearance={appearance??store.appearance} content={imageAccess?{
+     campaigns:<StorePreviewSection section="campaigns" client={imageAccess.client} storeId={item.storeId} onAddBundle={addPreviewBundle}/>,
+     bundles:<StorePreviewSection section="bundles" client={imageAccess.client} storeId={item.storeId} onAddBundle={addPreviewBundle}
+      sampleTitle={sampleOffer?.title} onSampleBundle={sampleOffer?()=>change(sampleOffer,quantity(sampleOffer.id)+1):undefined}/>
+    }:{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles"/>}}/>:null}
     {inspected?<Card gap="sm"><Body emphasis="strong">{inspected.title}</Body><Body>{inspected.unit} · {formatMoney(inspected.priceMinor,inspected.currency)}</Body>
      <Body>المتاح {inspected.stockQty}</Body><Button onPress={()=>setDetails(undefined)}>إغلاق التفاصيل</Button></Card>:null}
     <Card gap="sm"><Body emphasis="strong">إجمالي السلة التجريبية</Body>

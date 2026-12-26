@@ -34,7 +34,7 @@ export function StoreBundleSurface({name,children}:{name:string;children:ReactNo
  return <Stack gap="xs" padding="sm" radius="card" background="surface"><ItemTitle>{name}</ItemTitle>{children}</Stack>;
 }
 /** Synthetic content uses the same surfaces without accessing live data. */
-export function StoreSectionSample({section,onAddBundle}:{section:StoreSection;onAddBundle?:()=>void}){
+export function StoreSectionSample({section,onAddBundle,sampleTitle}:{section:StoreSection;onAddBundle?:()=>void;sampleTitle?:string}){
  const [expanded,setExpanded]=useState(false);
  return section==='campaigns'?<Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
@@ -44,7 +44,7 @@ export function StoreSectionSample({section,onAddBundle}:{section:StoreSection;o
   </StoreCampaignSurface>
  </Stack>:<Stack gap="sm">
   <ItemTitle>حزم المتجر</ItemTitle>
-  <StoreBundleSurface name="حزمة تجريبية"><Body>منتج تجريبي × 1</Body>
+  <StoreBundleSurface name="حزمة تجريبية"><Body>{sampleTitle??'منتج تجريبي'} × 1</Body>
    <Button onPress={()=>onAddBundle?.()} disabled={!onAddBundle}>إضافة حزمة حزمة تجريبية</Button>
   </StoreBundleSurface>
  </Stack>;

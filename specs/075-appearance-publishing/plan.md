@@ -29,3 +29,16 @@ and image reads. The preview does not reserve stock or write orders. A failed
 catalogue read can be retried without replacing the appearance draft. The
 preview still uses illustrative campaign and bundle sections and does not
 represent the complete live Store checkout.
+
+## Published Store section preview
+
+The Merchant Store preview reads the published campaign and bundle sections
+through the existing public contracts. Campaign terms are refreshed on opening.
+Bundle additions affect the preview basket only, with stock and price checks
+against the loaded catalogue. Empty sections show a labeled illustrative
+sample. A failed section read exposes retry without changing the draft.
+
+A synthetic Chrome component preview verified section ordering, campaign terms
+and simulated bundle feedback using an isolated temporary route. The full
+authenticated editor and publication journey still requires its existing
+Store appearance qualification environment.
