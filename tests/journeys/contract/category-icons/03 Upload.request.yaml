@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/category-icons"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/QAAADggGA8sg/+gAAAABJRU5ErkJggg==","label":"Postman icon","rightsReference":"Synthetic test rights","rightsConfirmed":true}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("asset digest", () => { const r=pm.response.json(); pm.expect(r.digest).to.match(/^[0-9a-f]{64}$/); pm.variables.set("iconDigest",r.digest); });
+    language: text/javascript
+order: 2003

@@ -44,7 +44,7 @@ async function verify() {
     await coverage.checkpoint(page);
     await page.goto(origin + '/store/' + storeId);
     const ready = page.waitForResponse(readiness);
-    await page.getByTestId('market-offer-' + id).getByText('+', { exact: true }).click();
+    await page.getByTestId('market-offer-' + id).getByRole('button', { name: /^إضافة / }).click();
     const response = await ready;
     if (expected === 'unavailable') assert.equal(response.status(), 503);
     else assert.equal((await response.json()).state, expected);

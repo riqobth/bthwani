@@ -16,9 +16,13 @@ def verify(sql, writer, finish, wait, sleeping, check):
        c:=geography.create_city(op,'YE','Procurement concurrency city');
        a:=geography.create_service_area(op,c,'Procurement concurrency area');
        s:=merchants.create_draft({merchant},gen_random_uuid(),'Procurement concurrency store');
-       PERFORM merchants.save_draft({merchant},s,1,'Procurement concurrency store','Aden','Street','Grocery','submitted');
+       PERFORM merchants.save_categorized_draft({merchant},s,1,'Procurement concurrency store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted');
        PERFORM merchants.review_submission(op,s,2,'publish','');
        p:=catalog.save_shared_product(op,0,0,'Procurement concurrency product','','Bulk','{{}}','');
+       PERFORM catalog.assign_product_category(op,(p->>'productId')::bigint,1,
+        (catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,
+         jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+          'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint);
        PERFORM catalog.create_variable_sale_offer({merchant},s,(p->>'variantId')::bigint,gen_random_uuid(),'mass',100,'YER',2000,true);
        PERFORM inventory.create_supplier({merchant},s,gen_random_uuid(),'Procurement concurrency supplier');
       END $$;

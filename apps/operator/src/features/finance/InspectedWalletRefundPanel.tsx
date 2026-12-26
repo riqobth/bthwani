@@ -5,7 +5,7 @@ import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
 type RefundInput=Omit<InspectedWalletRefundInput,'reason'>&{reason:'full_return_verified'|'partial_return_verified'};
-type RefundResult=InspectedWalletRefund|Omit<Extract<InspectedWalletRefund,{status:'recorded'}>,'reason'>&{reason:'partial_return_verified'};
+type RefundResult=InspectedWalletRefund|Awaited<ReturnType<Client['operatorPartialInspectedWalletRefund']>>;
 type Preview=InspectedWalletRefundPreview&{soldQuantity?:number;returnedQuantity?:number};
 type Pending={input:RefundInput;preview:Preview};
 
@@ -134,6 +134,7 @@ export function InspectedWalletRefundPanel({client,session,orderId,itemId,title,
   }finally{running.current=false;if(current===generation.current)setBusy(false);}
  }
  const preview:Preview|undefined=pending?.preview??(result?.status==='eligible'?result:undefined);
+ const details:(RefundResult & {soldQuantity?:number;returnedQuantity?:number})|undefined=result?.status==='recorded'?result:preview;
  function confirmCommand(){
   if(!preview||busy||!readReady)return;
   const command=pending??{preview,input:{requestId:crypto.randomUUID(),version:preview.evidenceVersion,
@@ -146,14 +147,14 @@ export function InspectedWalletRefundPanel({client,session,orderId,itemId,title,
    {error?<Alert type="warning" title={error} role="alert"/>:null}
    {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
    {busy?<Typography.Text role="status">جارٍ التحقق…</Typography.Text>:null}
-   {preview?<Descriptions size="small" column={1} items={[
-    {key:'quantity',label:'الكمية المفحوصة للإرجاع',children:`${partial?preview.returnedQuantity:returnedQuantity} من ${partial?preview.soldQuantity:soldQuantity}`},
-    {key:'amount',label:'المبلغ إلى رصيد العميل',children:formatMoney(preview.amountMinor,preview.currency)},
-    {key:'wallet',label:'الدفع الأصلي من الرصيد الداخلي',children:formatMoney(preview.walletMinor,preview.currency)},
-    {key:'merchant',label:'مصدر الاسترداد من رصيد التاجر',children:formatMoney(preview.merchantMinor,preview.currency)},
-    {key:'platform',label:'مصدر الاسترداد من إيراد المنصة',children:formatMoney(preview.platformMinor,preview.currency)},
-    {key:'hold',label:'مرجع الحجز الأصلي',children:preview.holdEntryId},
-    {key:'settlement',label:'مرجع التسوية الأصلية',children:preview.settlementEntryId},
+   {details?<Descriptions size="small" column={1} items={[
+    {key:'quantity',label:'الكمية المفحوصة للإرجاع',children:`${details.returnedQuantity??returnedQuantity} من ${details.soldQuantity??soldQuantity}`},
+    {key:'amount',label:'المبلغ إلى رصيد العميل',children:formatMoney(details.amountMinor,details.currency)},
+    {key:'wallet',label:'الدفع الأصلي من الرصيد الداخلي',children:formatMoney(details.walletMinor,details.currency)},
+    {key:'merchant',label:'مصدر الاسترداد من رصيد التاجر',children:formatMoney(details.merchantMinor,details.currency)},
+    {key:'platform',label:'مصدر الاسترداد من إيراد المنصة',children:formatMoney(details.platformMinor,details.currency)},
+    {key:'hold',label:'مرجع الحجز الأصلي',children:details.holdEntryId},
+    {key:'settlement',label:'مرجع التسوية الأصلية',children:details.settlementEntryId},
    ]}/>:null}
    {result?.status==='recorded'?<Typography.Text type="success">مسجّل · مرجع القيد {result.refundEntryId}</Typography.Text>:null}
    {readReady&&!busy&&(pending||result?.status==='eligible')?(confirm?<>

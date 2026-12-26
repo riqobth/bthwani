@@ -396,3 +396,68 @@ ts	id	event	commit	hash	note	result
 2026-12-25T18:14:24Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 5, survived 1, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 5 of 6
 2026-12-25T18:15:31Z	marketplace-basket-review	mutate	5c5c2593	f0a03db690ca69b8	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/marketplace-basket-review.txt	killed 6 of 6
 2026-12-25T18:15:32Z	marketplace-basket-review	sync	5c5c2593	f0a03db690ca69b8	Reviewed public Store scope, exact compatible totals and missing identity handling. Six targeted mutations were caught after adding a missing-evidence case.	holds
+2026-12-25T19:08:34Z	store-order-attention-read	add	69bbd6b8	d409670dd588d620	Store order attention rejects mismatched Stores, malformed results, duplicate IDs and incorrect priority order.	unchecked
+2026-12-25T19:08:35Z	store-order-attention-read	run	69bbd6b8	d409670dd588d620	exit 0, 1.2 s	holds
+2026-12-25T19:08:36Z	merchant-order-guidance	run	69bbd6b8	c602de87809c50e9	exit 0, 0.8 s	holds
+2026-12-25T19:08:38Z	merchant-order-guidance	sync	69bbd6b8	c602de87809c50e9	Removed page-only sorting after moving priority to Commerce. Current order guidance is unchanged and its focused tests pass.	holds
+2026-12-25T19:09:30Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 6, survived 2, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 6 of 8
+2026-12-25T19:09:54Z	store-order-attention-read	run	69bbd6b8	d409670dd588d620	exit 0, 0.5 s	holds
+2026-12-25T19:12:51Z	store-order-attention-read	mutate	69bbd6b8	d409670dd588d620	killed 8, survived 0, invalid 0. 8 planted. Report in verify/mutation/store-order-attention-read.txt	killed 8 of 8
+2026-12-25T19:32:23Z	shopping-policy-evidence	add	f66f50d2	e50871122061ed29	Policy attention accepts only valid delivered evidence in descending cursor order	unchecked
+2026-12-25T19:32:23Z	shopping-policy-evidence	run	f66f50d2	e50871122061ed29	exit 1, 2.1 s	broken
+2026-12-25T19:32:58Z	shopping-policy-evidence	run	f66f50d2	e50871122061ed29	exit 0, 5.8 s	holds
+2026-12-25T19:33:21Z	shopping-policy-evidence	mutate	f66f50d2	e50871122061ed29	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/shopping-policy-evidence.txt	killed 3 of 3
+2026-12-25T19:59:37Z	operator-expired-offer-attention	add	b175d45a	1b1f0250fab1e056	Expired offer attention validates bounded unique orders in creation time and ID order	unchecked
+2026-12-25T19:59:37Z	operator-expired-offer-attention	run	b175d45a	1b1f0250fab1e056	exit 0, 0.6 s	holds
+2026-12-25T19:59:44Z	operator-expired-offer-attention	mutate	b175d45a	1b1f0250fab1e056	killed 2, survived 1, invalid 0. 3 planted. Report in verify/mutation/operator-expired-offer-attention.txt	killed 2 of 3
+2026-12-25T19:59:59Z	operator-expired-offer-attention	mutate	b175d45a	1b1f0250fab1e056	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/operator-expired-offer-attention.txt	killed 3 of 3
+2026-12-25T20:12:16Z	customer-order-history-search	add	d1678fa3	80f109737acf85af	Customer order searches reject invalid input and remain bounded to 80 characters and eight words.	unchecked
+2026-12-25T20:12:21Z	customer-order-history-search	run	d1678fa3	80f109737acf85af	exit 0, 2.7 s	holds
+2026-12-25T20:12:33Z	customer-order-history-search	mutate	d1678fa3	80f109737acf85af	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/customer-order-history-search.txt	killed 3 of 3
+2026-12-25T20:40:03Z	inspected-refund-line	add	e69922aa	c4400ad7e9b87b5f	Readbacks match the order, inspected item, currency and quantity and cannot exceed the original line.	unchecked
+2026-12-25T20:40:03Z	inspected-refund-line	run	e69922aa	c4400ad7e9b87b5f	exit 0, 0.2 s	holds
+2026-12-25T20:40:06Z	inspected-refund-line	mutate	e69922aa	c4400ad7e9b87b5f	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/inspected-refund-line.txt	killed 7 of 7
+2026-12-25T22:41:41Z	public-campaign-details	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:41:51Z	public-campaign-details	sync	71ac7d9f	c7afc1e49130fa15	Reviewed unchanged public campaign parsing and pagination; marketing results now validate separate link and finance fields. Public campaign tests passed.	holds
+2026-12-25T22:41:55Z	public-campaign-details	mutate	71ac7d9f	c7afc1e49130fa15	killed 4, survived 8, invalid 0. 12 planted of 455 possible, seed 1. Report in verify/mutation/public-campaign-details.txt	killed 4 of 12
+2026-12-25T22:42:17Z	marketing-report-evidence	add	71ac7d9f	c7afc1e49130fa15	Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.	unchecked
+2026-12-25T22:42:18Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 1, 0.2 s	broken
+2026-12-25T22:42:33Z	marketing-report-evidence	amend	71ac7d9f	c7afc1e49130fa15	was {"property":"Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.","covers":"packages/api-client/src/operations/marketing.ts","command":"node --experimental-transform-types --test --test-name-pattern='marketing validates store scope' packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: Use the repository client compilation harness to provide the required compiled client and run the actual report assertions.	unchecked
+2026-12-25T22:42:34Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 2 s	holds
+2026-12-25T22:43:12Z	marketing-report-evidence	amend	71ac7d9f	c7afc1e49130fa15	was {"property":"Marketing reports reject inconsistent amounts and private platform revenue in Store responses while keeping link counts separate from coupon counts.","covers":"packages/api-client/src/operations/marketing.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"sampled"} evidence: Use a standalone report contract test that loads the TypeScript source directly and can run in isolated mutation copies.	unchecked
+2026-12-25T22:43:12Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.3 s	holds
+2026-12-25T22:43:19Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 8, survived 4, invalid 0. 12 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 8 of 12
+2026-12-25T22:43:55Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:03Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 27, survived 3, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 27 of 30
+2026-12-25T22:44:21Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:29Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30
+2026-12-25T22:44:48Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:44:55Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30
+2026-12-25T22:45:25Z	marketing-report-evidence	run	71ac7d9f	c7afc1e49130fa15	exit 0, 0.2 s	holds
+2026-12-25T22:45:36Z	marketing-report-evidence	mutate	71ac7d9f	c7afc1e49130fa15	killed 29, survived 1, invalid 0. 30 planted of 91 possible, seed 1. Report in verify/mutation/marketing-report-evidence.txt	killed 29 of 30
+2026-12-25T23:18:00Z	store-public-html	add	1e0a5737	bbc606920aff6068	Public Store HTML uses the current authorized search metadata and rejects invalid canonical paths and robots policies.	unchecked
+2026-12-25T23:18:00Z	store-public-html	run	1e0a5737	bbc606920aff6068	exit 0, 0.6 s	holds
+2026-12-25T23:18:15Z	store-public-html	mutate	1e0a5737	bbc606920aff6068	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/store-public-html.txt	killed 3 of 3
+2026-12-26T01:09:20Z	merchant-intake-status	add	1218931c	d5b206295e9a2d06	Merchant intake presents only confirmed actions and requires both profile and availability before reporting readiness.	unchecked
+2026-12-26T01:09:21Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 1.5 s	holds
+2026-12-26T01:09:48Z	merchant-intake-status	amend	1218931c	d5b206295e9a2d06	was {"property":"Merchant intake presents only confirmed actions and requires both profile and availability before reporting readiness.","covers":"apps/merchant/src/features/dashboard/store-intake-status.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused apps/merchant/src/features/dashboard/store-intake-status.test.cjs","level":"bounded"} evidence: The focused client compiler requires ignored dependency symlinks in disposable mutation copies. Run the same tests directly with the repository Node TypeScript loader.	unchecked
+2026-12-26T01:09:48Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds
+2026-12-26T01:09:52Z	merchant-intake-status	mutate	1218931c	d5b206295e9a2d06	killed 5, survived 3, invalid 0. 8 planted of 142 possible, seed 1. Report in verify/mutation/merchant-intake-status.txt	killed 5 of 8
+2026-12-26T01:11:20Z	merchant-intake-status	run	1218931c	d5b206295e9a2d06	exit 0, 0.2 s	holds
+2026-12-26T02:16:47Z	feasibility-scenarios	add	81ab1934	b630de0997f6aedc	Synthetic scenarios bound prize exposure and preserve unresolved AI cost reservations without external effects	unchecked
+2026-12-26T02:16:51Z	feasibility-scenarios	run	81ab1934	b630de0997f6aedc	exit 0, 0.2 s	holds
+2026-12-26T02:17:04Z	feasibility-scenarios	mutate	81ab1934	b630de0997f6aedc	killed 6, survived 6, invalid 0. 12 planted of 432 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 6 of 12
+2026-12-26T02:18:44Z	feasibility-scenarios	run	81ab1934	b630de0997f6aedc	exit 0, 0.2 s	holds
+2026-12-26T02:18:51Z	feasibility-scenarios	mutate	81ab1934	b630de0997f6aedc	killed 27, survived 13, invalid 0. 40 planted of 432 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 27 of 40
+2026-12-26T02:29:47Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:30:00Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 24, survived 16, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 24 of 40
+2026-12-26T02:30:00Z	feasibility-scenarios	sync	81ab1934	cec1a278a1ba1704	Added subscription consent, usage, cancellation and expiry scenarios	holds
+2026-12-26T02:30:10Z	feasibility-scenarios	sync	81ab1934	cec1a278a1ba1704	Added subscription consent, usage, cancellation and expiry scenarios	holds
+2026-12-26T02:30:22Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 24, survived 16, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 24 of 40
+2026-12-26T02:30:46Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:31:00Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 29, survived 11, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 29 of 40
+2026-12-26T02:32:11Z	feasibility-scenarios	run	81ab1934	cec1a278a1ba1704	exit 0, 0.2 s	holds
+2026-12-26T02:32:27Z	feasibility-scenarios	mutate	81ab1934	cec1a278a1ba1704	killed 31, survived 9, invalid 0. 40 planted of 496 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 31 of 40
+2026-12-26T02:33:35Z	feasibility-scenarios	run	81ab1934	ef6489dac79fae0e	exit 0, 0.5 s	holds
+2026-12-26T02:33:36Z	feasibility-scenarios	sync	81ab1934	ef6489dac79fae0e	Added paid intelligence plan cost and contribution estimates	holds
+2026-12-26T02:33:55Z	feasibility-scenarios	mutate	81ab1934	ef6489dac79fae0e	killed 33, survived 7, invalid 0. 40 planted of 505 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 33 of 40

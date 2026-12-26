@@ -1,6 +1,6 @@
 import {formatProductDateTime} from '@bthwani/experience';
-import {useEffect,useState} from 'react';
-import {Button,Card,Empty,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
+import {useEffect,useRef,useState} from 'react';
+import {Button,Card,Empty,Grid,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import {formatMoney,type StoreSubmission,type productClient,type Session,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
@@ -18,61 +18,59 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
  onNavigate:(key:string,id?:number,storeId?:number,status?:OperatorOrderMonitorFilters['status'],view?:OperatorSectionView)=>void;
  onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;onForbidden:()=>void;
 }){
+ const screens=Grid.useBreakpoint();
  const [query,setQuery]=useState('');
  const [exactStore,setExactStore]=useState<number>();
  const [filter,setFilter]=useState<'orders'|'stores'>('orders');
+ const filterChosen=useRef(false);
  const [orders,setOrders]=useState<Orders|null>(null);
  const [ordersReadAt,setOrdersReadAt]=useState<Date|null>(null);
- const [cases,setCases]=useState<Cases|null>(null);
- const [captains,setCaptains]=useState<number|null>(null);
- const [activeParcels,setActiveParcels]=useState<number|null>(null);
- const [activeRides,setActiveRides]=useState<number|null>(null);
- const [publishedBanners,setPublishedBanners]=useState<number|null>(null);
- const [failed,setFailed]=useState(false);
+ const [cases,setCases]=useState<Cases|null>();
+ const [captains,setCaptains]=useState<number|null>();
+ const [activeParcels,setActiveParcels]=useState<number|null>();
+ const [activeRides,setActiveRides]=useState<number|null>();
+ const [publishedBanners,setPublishedBanners]=useState<number|null>();
  const [refresh,setRefresh]=useState(0);
  const [reading,setReading]=useState(true);
  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh requests a new server read.
  useEffect(()=>{
   let current=true;
-  setReading(true);setFailed(false);
-  void Promise.allSettled([
-   client.operatorUnsettledOrders(session),
-   client.supportCases(session,true,undefined,'open'),
-   client.operatorCaptains(session),
-   client.operatorParcels(session),
-   client.operatorRides(session),
-   client.operatorBanners(session),
-  ])
-   .then(([o,s,c,p,r,b])=>{
-    if(!current)return;
-    setOrders(o.status==='fulfilled'?o.value:null);
-    setOrdersReadAt(o.status==='fulfilled'?new Date():null);
-    setCases(s.status==='fulfilled'?s.value:null);
-    setCaptains(c.status==='fulfilled'?c.value.filter(x=>x.active).length:null);
-    setActiveParcels(p.status==='fulfilled'?p.value.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length:null);
-    setActiveRides(r.status==='fulfilled'?r.value.filter(x=>x.status!=='completed'&&x.status!=='cancelled').length:null);
-    setPublishedBanners(b.status==='fulfilled'?b.value.filter(x=>x.status==='published').length:null);
-    setFailed([o,s,c,p,r,b].some(x=>x.status==='rejected'));setReading(false);
-   });
+  setReading(true);setCases(undefined);setCaptains(undefined);setActiveParcels(undefined);
+  setActiveRides(undefined);setPublishedBanners(undefined);
+  void client.operatorUnsettledOrders(session).then(o=>{
+   if(current){setOrders(o);setOrdersReadAt(new Date());setReading(false)}
+  },()=>{if(current){setOrders(null);setOrdersReadAt(null);setReading(false)}});
+  void client.supportCases(session,true,undefined,'open').then(s=>{if(current)setCases(s)},()=>{if(current)setCases(null)});
+  void client.operatorCaptains(session).then(c=>{if(current)setCaptains(c.filter(x=>x.active).length)},()=>{if(current)setCaptains(null)});
+  void client.operatorParcels(session).then(p=>{if(current)setActiveParcels(p.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length)},()=>{if(current)setActiveParcels(null)});
+  void client.operatorRides(session).then(r=>{if(current)setActiveRides(r.filter(x=>x.status!=='completed'&&x.status!=='cancelled').length)},()=>{if(current)setActiveRides(null)});
+  void client.operatorBanners(session).then(b=>{if(current)setPublishedBanners(b.filter(x=>x.status==='published').length)},()=>{if(current)setPublishedBanners(null)});
   return ()=>{current=false};
  },[client,session,refresh]);
  useEffect(()=>{
   setExactStore(storeTarget?.id);
   setQuery(storeTarget?String(storeTarget.id):'');
-  if(storeTarget)setFilter('stores');
+  if(storeTarget){filterChosen.current=true;setFilter('stores')}
  },[storeTarget]);
+ // Choose a useful first queue once, without moving an operator who has started work.
+ useEffect(()=>{
+  if(filterChosen.current||reading||loading||orders===null||queueFailed)return;
+  filterChosen.current=true;
+  if(orders.length===0&&submissions.length>0)setFilter('stores');
+ },[reading,loading,orders,queueFailed,submissions]);
  function reload(){setRefresh(v=>v+1);void onReload()}
- function changeQuery(value:string){setExactStore(undefined);setQuery(value)}
+ function changeQuery(value:string){filterChosen.current=true;setExactStore(undefined);setQuery(value)}
  const q=operatorSearchText(query);
  const storeRows=submissions.filter(s=>exactStore!==undefined?s.id===exactStore:!q||matchesOperatorSearch(q,[s.id,s.name,s.city,s.activity]));
  const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]))
   .sort((a,b)=>Number(b.commissionBps===null)-Number(a.commissionBps===null)||a.orderId-b.orderId);
  const missingTerms=orders?.filter(order=>order.commissionBps===null).length;
+ const failed=(!reading&&orders===null)||[cases,captains,activeParcels,activeRides,publishedBanners].some(value=>value===null);
  const metrics=[
-  {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
-  {label:'متاجر بانتظار المراجعة',value:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
+  {label:'طلبات بانتظار التسوية',value:reading?undefined:orders?.length??null,icon:'ledger',target:'ledger'},
+  {label:'متاجر بانتظار المراجعة',value:loading?undefined:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
   {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
-  {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):null,icon:'support',target:'support'},
+  {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):cases,icon:'support',target:'support'},
   {label:'طرود مستقلة نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
   {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility'},
   {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners'},
@@ -91,23 +89,24 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار المراجعة</Tag>},
   {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض المتجر</Button>},
  ];
+ const compactWork=(filter==='orders'?reading:loading)?<Skeleton active paragraph={{rows:2}}/>:
+  !(filter==='orders'?orderRows.length:storeRows.length)?<Empty description={q?'لا توجد نتائج':filter==='orders'?'لا توجد طلبات بانتظار التسوية':'لا توجد متاجر بانتظار المراجعة'}/>:
+  <div className="operator-work-list">
+   {filter==='orders'?orderRows.slice(0,8).map(order=><div className="operator-work-row" key={order.orderId}>
+    <div><Typography.Text strong>{'طلب #'+order.orderId}</Typography.Text>
+     <div>{'متجر #'+order.storeId+' · '+formatMoney(order.totalMinor,order.currency)}</div>
+     <Tag color={order.commissionBps===null?'error':'warning'}>{order.commissionBps===null?'شروط العمولة تحتاج مطابقة':'بانتظار التسوية'}</Tag></div>
+    <Button onClick={()=>onNavigate('ledger',order.orderId)}>عرض الدفتر</Button>
+   </div>):storeRows.slice(0,8).map(store=><div className="operator-work-row" key={store.id}>
+    <div><Typography.Text strong>{store.name}</Typography.Text><div>{store.city+' · #'+store.id}</div>
+     <Tag color="warning">بانتظار المراجعة</Tag></div>
+    <Button onClick={()=>onNavigate('stores',store.id)}>عرض المتجر</Button>
+   </div>)}
+   {(filter==='orders'?orderRows.length:storeRows.length)>8?<Button onClick={()=>onNavigate(filter==='orders'?'ledger':'stores')}>عرض القائمة الكاملة</Button>:null}
+  </div>;
  return <div className="operator-overview">
-  <div className="operator-metrics">
-   {metrics.map(m=><Card className="operator-metric" key={m.label} styles={{body:{padding:spacing.lg}}}>
-    <div className="operator-metric-content">
-     <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
-      <div className="operator-metric-value">{reading||loading?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
-     <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
-    </div>
-    <Button className="operator-metric-link" type="link" style={{minHeight:controlMetrics.compactHeight}} aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
-   </Card>)}
-  </div>
-  {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
-  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
-  <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
-   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <div className="operator-overview-grid">
-   <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
+   <Card title="قائمة العمل" className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
      <div className="operator-filter-group">
       <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');changeQuery('')}}>تسوية الطلبات</Button>
@@ -122,19 +121,34 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
      {missingTerms?<Alert type="warning" title={`طلبات تحتاج مطابقة شروط العمولة: ${missingTerms}`}
       description="تظهر هذه الطلبات أولًا. افتح الدفتر لمراجعة الطلب قبل أي تسوية."/>:null}
     </Space>:null}
-    {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
+    {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'&&!screens.sm?compactWork:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
-     queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
+     queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:!screens.sm?compactWork:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
    </Card>
    <Card title="حالات الدعم المفتوحة" className="operator-overview-side">
-    {reading?<Skeleton active paragraph={{rows:3}} title={false}/>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
+    {cases===undefined?<Skeleton active paragraph={{rows:3}} title={false}/>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
      cases.items.length?cases.items.slice(0,5).map(c=><div className="operator-overview-case" key={c.id}>
       <Button type="link" style={{padding:0,height:"auto",whiteSpace:"normal",textAlign:"start"}} onClick={()=>onNavigate("support",c.id)}>{c.subject}</Button>
       <Typography.Text type="secondary">حالة #{c.id} · طلب #{c.orderId}</Typography.Text>
      </div>):<Typography.Text type="secondary">لا توجد حالات مفتوحة.</Typography.Text>}
     <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>
    </Card>
+  </div>
+  <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
+   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <Typography.Title level={4} style={{margin:0}}>مؤشرات المنصة</Typography.Title>
+  {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
+  <div className="operator-metrics">
+   {metrics.map(m=><Card className="operator-metric" key={m.label} styles={{body:{padding:spacing.lg}}}>
+    <div className="operator-metric-content">
+     <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
+      <div className="operator-metric-value">{m.value===undefined?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
+     <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
+    </div>
+    <Button className="operator-metric-link" type="link" style={{minHeight:controlMetrics.compactHeight}} aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
+   </Card>)}
   </div>
  </div>;
 }

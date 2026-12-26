@@ -10,7 +10,10 @@ import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
-import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
+import {CustomerMobileNavigation} from "./CustomerNavigation";
+import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
+import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
+import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
 import {WalletChangePanel} from "../account/WalletChangePanel";
@@ -21,9 +24,9 @@ import { Market } from "../discovery/Market";
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
+import {clearCustomerSupportDrafts} from "../support/CustomerSupport";
 import { ParcelsContent } from "../logistics/ParcelsPanel";
 import { RidesContent } from "../mobility/RidesPanel";
-import { CustomerEnterprisePage } from "../service-requests/CustomerEnterprisePage";
 import { CustomerShoppingPage } from "../shopping/CustomerShoppingPage";
 import {CustomerArrivalInbox} from "../orders/CustomerArrivalInbox";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
@@ -39,8 +42,8 @@ type Account = {
   serviceAreasReady: boolean;
   unavailable: string[];
 };
-// Service panels own their reads. The board still verifies the account first.
-async function loadServiceWorkspace(): Promise<null[]> {
+// These workspaces own their reads. The board still verifies the account first.
+async function loadVerifiedWorkspace(): Promise<null[]> {
   return [null];
 }
 async function loadCustomer(
@@ -85,11 +88,12 @@ async function loadCustomer(
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();
+  const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,enterprise,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;enterprise?:string;shopping?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
   const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
@@ -98,7 +102,8 @@ export default function Customer() {
   const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
-  const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
+  const showOrders=page==='orders';
+  const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
@@ -114,21 +119,21 @@ export default function Customer() {
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
-  if(enterprise==='1'||routeSegment==='enterprise-services')return <CustomerEnterprisePage onLogout={onLogout}/>;
   if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout}/>;
 
 
   return (
-    <DeliveryBoard<Account|null> showAccountSecurity
+    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
-      workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
-      workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
-      workspacePage={orders==='1'||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
+      workspaceHeader={(client,session,scope)=><CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+       location={browsingLocation} onChange={setBrowsingLocation}/>}
+      workspaceFooter={<><CustomerCartDock/><CustomerMobileNavigation page={page} cartCount={cartCount}/></>}
+      workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
-      title={orders==='1'?'طلباتي':'المتاجر'}
-      subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
+      title={showOrders?'طلباتي':'المتاجر'}
+      subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session, retryRead) => showOrders||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -141,32 +146,39 @@ export default function Customer() {
           commit={commit}
           owner={draftOwner}
           canEditDraft={canEditDraft}
-          canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
+          canCheckout={!scope||!!rows?.[0]&&!rows[0].unavailable.includes("محاولات الشراء")}
           onRetryCheckoutRead={retryRead}
+          browsingLocation={visibleBrowsingLocation(browsingLocation,scope)} onBrowsingLocation={setBrowsingLocation}
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={parcels!==undefined||rides!==undefined?loadServiceWorkspace:loadCustomer}
+      load={showOrders||parcels!==undefined||rides!==undefined?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
         parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
-            <SectionTitle>{parcels!==undefined?'خدمة الطرود':'نقل الركاب'}</SectionTitle>
+            <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>
             {reader.scope?(parcels!==undefined?
               <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
               <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
           </Stack>
-        ):account!=='1'&&orders!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
+        ):showOrders?(reader.scope?<CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
+          cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
+          setCursors={update=>setOrderPages(previous=>{
+            const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
+            return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
+          })}
+          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/>:null):
+        account!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
               {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
                <SectionTitle>حسابي</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>وصل لي</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{enterprise:'1'}})}>طلبات الخدمات المؤسسية</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{shopping:'1'}})}>التسوق العالمي المساعد</Button>
               </Stack>:null}
               {account==='1'&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
@@ -205,19 +217,10 @@ export default function Customer() {
               </Stack>:null}
               {account==='1'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {account==='1'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {orders==='1'&&reader.scope ? (
-                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
-                  cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
-                  setCursors={update=>setOrderPages(previous=>{
-                    const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
-                    return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
-                  })}
-                  onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope??''} />
-              ) : null}
             </Stack>
           );
         })
       }
-    />
+    /></CustomerCartDockProvider>
   );
 }

@@ -22,9 +22,9 @@ async function run(){
   await page.getByRole('button',{name:'حبوب التصفح',exact:true}).click();
   const item=page.getByTestId('market-offer-'+itemId);
   await item.waitFor();
-  await page.getByRole('button',{name:'بدون تصنيف',exact:true}).click();
-  await item.waitFor({state:'hidden'});
+  if(await page.getByTestId(/^market-offer-/).count()!==1)throw new Error('Category must contain only its assigned offer');
   await page.getByRole('button',{name:'كل المنتجات',exact:true}).click();
+  await item.waitFor({state:'hidden'});
   await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('حبوب خاصة');
   await item.waitFor();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)

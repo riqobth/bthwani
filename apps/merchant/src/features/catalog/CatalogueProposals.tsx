@@ -1,10 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {Badge,Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
-import {normalizeGTIN,ServiceError,type CatalogueProposal,type CatalogueProposalInput,type CataloguePromotionInput,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {normalizeGTIN,ServiceError,productCategoryTree,type PublicProductCategory,type CatalogueProposal,type CatalogueProposalInput,type CataloguePromotionInput,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
+import {ProductCategoryRequests} from './ProductCategoryRequests';
 import type {GTINAccess} from './GTINLookup';
 
 function proposalSlot(scope:string|undefined,storeId:number,kind='proposal'){
@@ -33,6 +34,11 @@ export function CatalogueProposals({access,blocked,selected,onSelect}:{access:GT
  const consent=consentProduct!==null&&consentProduct===selected?.productId;
  const [unreadable,setUnreadable]=useState(false);
  const [open,setOpen]=useState(false);
+ const [categories,setCategories]=useState<PublicProductCategory[]|null>(null);
+ const [categoryId,setCategoryId]=useState<number|null>(null);
+ const [categoryQuery,setCategoryQuery]=useState('');
+ const [categoryError,setCategoryError]=useState(false);
+ const [categoryLoading,setCategoryLoading]=useState(false);
  const [scope,setScope]=useState<'shared'|'store'>('store');
  const [title,setTitle]=useState(''),[brand,setBrand]=useState(''),[label,setLabel]=useState(''),[gtin,setGtin]=useState('');
  const [rows,setRows]=useState<CatalogueProposal[]>([]);
@@ -48,22 +54,30 @@ export function CatalogueProposals({access,blocked,selected,onSelect}:{access:GT
   try{await load()}catch{setMessage('تعذر تحميل الاقتراحات. أعد المحاولة.')}
   finally{lock.current=false;setBusy(false)}
  }
+ const loadCategories=useCallback(async()=>{
+  setCategoryLoading(true);setCategoryError(false);
+  try{setCategories(await access.client.publicProductCategories())}
+  catch{setCategoryError(true)}
+  finally{setCategoryLoading(false)}
+ },[access.client]);
+ useEffect(()=>{if(open&&categories===null&&!categoryError&&!categoryLoading)void loadCategories()},
+  [open,categories,categoryError,categoryLoading,loadCategories]);
  async function submit(){
   if(lock.current||blocked||!access.active||!slot||unreadable)return;
   let body=pending;
   if(!body){
    const code=gtin.trim()?normalizeGTIN(gtin):'';
-   if(!title.trim()||!label.trim()||code===null||!supportsMerchantRequestId()){
-    setMessage('أدخل اسم المنتج والمتغير وباركودًا صحيحًا إن وجد.');return;
+   if(!title.trim()||!label.trim()||categoryId===null||code===null||!supportsMerchantRequestId()){
+    setMessage('اختر تصنيفًا وأدخل اسم المنتج والمتغير وباركودًا صحيحًا إن وجد.');return;
    }
-   body={requestId:merchantRequestId(),scope,title:title.trim(),brand:brand.trim(),label:label.trim(),gtin:code,attributes:{}};
+   body={requestId:merchantRequestId(),scope,categoryId,title:title.trim(),brand:brand.trim(),label:label.trim(),gtin:code,attributes:{}};
    try{slot.write(JSON.stringify(body))}catch{setMessage('تعذر حفظ مرجع الاقتراح للاستعادة.');return}
    setPending(body);
   }
   lock.current=true;setBusy(true);setMessage('');
   try{
    const row=await access.client.submitCatalogueProposal(access.session,access.storeId,body);
-   slot.clear(body.requestId);setPending(null);setTitle('');setBrand('');setLabel('');setGtin('');
+   slot.clear(body.requestId);setPending(null);setTitle('');setBrand('');setLabel('');setGtin('');setCategoryId(null);setCategoryQuery('');
    setRows(old=>[...old.filter(x=>x.id!==row.id),row].sort((a,b)=>a.id-b.id));
    setMessage('أُرسل الاقتراح للمراجعة.');
   }catch(e){
@@ -110,6 +124,20 @@ export function CatalogueProposals({access,blocked,selected,onSelect}:{access:GT
    {!slot||unreadable?<Banner tone="warning">تعذر استعادة مرجع الاقتراح في سياق الحساب الحالي.</Banner>:null}
    <Button variant="secondary" selected={scope==='store'} disabled={busy||!!pending} onPress={()=>setScope('store')}>خاص بمتجري</Button>
    <Button variant="secondary" selected={scope==='shared'} disabled={busy||!!pending} onPress={()=>setScope('shared')}>مشترك للمتاجر</Button>
+   <Stack gap="xs">
+    <Body emphasis="strong">تصنيف المنتج من المنصة</Body>
+    {categoryLoading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:null}
+    {categoryError?<Banner tone="warning">تعذر تحميل التصنيفات.
+     <Button variant="secondary" onPress={()=>void loadCategories()}>إعادة المحاولة</Button></Banner>:null}
+    {categories!==null?<>
+     <Field label="ابحث عن تصنيف" value={categoryQuery} onChangeText={setCategoryQuery} disabled={busy||!!pending}/>
+     {productCategoryTree(categories).filter(({path})=>path.includes(categoryQuery.trim())).map(({category:c,path})=>
+      <Button key={c.id} variant="secondary" selected={categoryId===c.id||pending?.categoryId===c.id}
+       disabled={busy||!!pending} onPress={()=>setCategoryId(c.id)}>{path}</Button>)}
+     {!categories.length?<Body color="muted">لا توجد تصنيفات منشورة حاليًا.</Body>:null}
+    </>:null}
+   </Stack>
+   <ProductCategoryRequests access={access}/>
    <Field label="اسم المنتج المقترح" value={title} onChangeText={setTitle} disabled={busy||!!pending} maxLength={120}/>
    <Field label="العلامة التجارية المقترحة" value={brand} onChangeText={setBrand} disabled={busy||!!pending} maxLength={120}/>
    <Field label="المتغير أو الحجم المقترح" value={label} onChangeText={setLabel} disabled={busy||!!pending} maxLength={120}/>

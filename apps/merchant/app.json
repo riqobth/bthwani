@@ -2,11 +2,18 @@
   "expo": {
     "name": "BTHWANI Merchant",
     "slug": "bthwani-merchant-qualification",
+    "icon": "../../packages/brand/assets/native-icon.png",
     "scheme": "bthwani-merchant-qualification",
     "experiments": { "reactCompiler": true },
     "platforms": ["ios","android","web"],
     "plugins": [
       "expo-router",
+      ["expo-splash-screen", {
+        "image": "../../packages/brand/assets/splash-mark.png",
+        "imageWidth": 200,
+        "resizeMode": "contain",
+        "backgroundColor": "#103C2D"
+      }],
       ["expo-dev-client", { "launchMode": "launcher" }],
       ["expo-audio", {
         "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل.",
@@ -32,7 +39,7 @@
       }],
       "expo-notifications"
     ],
-    "android": { "package": "com.bthwani.merchant.dev" },
+    "android": { "adaptiveIcon": { "foregroundImage": "../../packages/brand/assets/adaptive-foreground.png", "backgroundColor": "#103C2D" }, "package": "com.bthwani.merchant.dev" },
     "ios": { "bundleIdentifier": "com.bthwani.merchant.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "f08c1bcf-143b-4a31-975e-c89fb9dc7da9" } },

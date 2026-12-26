@@ -3,41 +3,39 @@ import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
-import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
+import {ServiceError,parseIntegerInput,validOrderMessageBody,type Order,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {searchSupportPage} from './support-page-search';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {orderStatusLabel} from '../orders/order-receipt-text';
 
 type Command={requestId:string;subject:string;body:string};
 type Draft={subject:string;body:string};
 type View={selected?:number;creating:boolean};
-const pending=new WeakMap<Session,Map<string,Command>>();
-const drafts=new WeakMap<Session,Map<string,Draft>>();
-const views=new WeakMap<Session,Map<string,View>>();
-function save<T>(owners:WeakMap<Session,Map<string,T>>,session:Session,key:string,value:T|null){
+const pending=new Map<string,Map<string,Command>>();
+const drafts=new Map<string,Map<string,Draft>>();
+const views=new Map<string,Map<string,View>>();
+export function clearCustomerSupportDrafts(){pending.clear();drafts.clear();views.clear()}
+function save<T>(owners:Map<string,Map<string,T>>,session:string,key:string,value:T|null){
  let entries=owners.get(session);
  if(!entries){entries=new Map();owners.set(session,entries)}
  if(value===null)entries.delete(key);else entries.set(key,value);
 }
-const scopeIds=new WeakMap<object,number>();
-let nextScopeId=0;
-function scopeId(value:object){
- let id=scopeIds.get(value);
- if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
- return id;
-}
 type Props={client:Client;session:Session;personId:number;orderId?:number};
 export function CustomerSupport(props:Props){
  const {client,session,orderId}=props;
- return <ScopedCustomerSupport key={`${scopeId(client)}:${scopeId(session)}:${props.personId}:${orderId??'none'}`} {...props}/>;
+ const scope=client.context(session);
+ if(!scope)return <Banner tone="warning" role="alert">تعذّر التحقق من الحساب.</Banner>;
+ const owner=`${scope}:${props.personId}`;
+ return <ScopedCustomerSupport key={`${owner}:${orderId??'none'}`} {...props} owner={owner}/>;
 }
-function ScopedCustomerSupport({client,session,personId,orderId}:Props){
+function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{owner:string}){
  const formatDate=useProductDateTime();
  // The browser session object can outlive a cookie identity switch. Bind all
  // retained state to the person returned by the current account read as well.
- const viewKey=`${scopeId(client)}:${personId}:${orderId??'none'}`;
- const savedView=views.get(session)?.get(viewKey);
+ const viewKey=String(orderId??'none');
+ const savedView=views.get(owner)?.get(viewKey);
  const [selected,setSelected]=useState<number|undefined>(savedView?.selected);
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
@@ -50,7 +48,8 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
- const [createReady,setCreateReady]=useState(false);
+ const [createOrder,setCreateOrder]=useState<Pick<Order,'id'|'storeId'|'status'|'items'>>();
+ const createReady=!!createOrder;
  const [scopeDenied,setScopeDenied]=useState(false);
  const [scopeRetryBusy,setScopeRetryBusy]=useState(false);
  const [lifecycle,setLifecycle]=useState(0);
@@ -63,29 +62,25 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  const writing=useRef(false);
  const draftKey=(id:number|undefined,create:boolean)=>`${viewKey}:${create?'create':`reply:${String(id??'none')}`}`;
  const key=draftKey(selected,creating);
- const [command,setCommand]=useState<Command|null>(()=>pending.get(session)?.get(key)??null);
- const initialDraft=command??drafts.get(session)?.get(key);
+ const [command,setCommand]=useState<Command|null>(()=>pending.get(owner)?.get(key)??null);
+ const initialDraft=command??drafts.get(owner)?.get(key);
  const [subject,setSubject]=useState(initialDraft?.subject??'');
  const [body,setBody]=useState(initialDraft?.body??'');
  function changeDraft(value:Draft){
   setSubject(value.subject);setBody(value.body);
-  save(drafts,session,key,value.subject||value.body?value:null);
+  save(drafts,owner,key,value.subject||value.body?value:null);
  }
  const clearPrivate=useCallback(()=>{
-  save(pending,session,key,null);save(drafts,session,key,null);
+  save(pending,owner,key,null);save(drafts,owner,key,null);
   setCommand(null);setSubject('');setBody('');
- },[session,key]);
+ },[owner,key]);
  const denyScope=useCallback(()=>{
   // A changed identity invalidates every retained draft for this account.
-  const prefix=`${scopeId(client)}:${personId}:`;
-  for(const owners of [pending,drafts]){
-   const entries=owners.get(session);
-   if(entries)for(const entry of entries.keys())if(entry.startsWith(prefix))entries.delete(entry);
-  }
+  pending.delete(owner);drafts.delete(owner);views.delete(owner);
   navigation.current++;generation.current++;
   setCommand(null);setSubject('');setBody('');setLookup('');setQuery('');
-  setDetail(undefined);setList(undefined);setCreateReady(false);setNotice('');setError('');setScopeDenied(true);
- },[client,session,personId]);
+  setDetail(undefined);setList(undefined);setCreateOrder(undefined);setNotice('');setError('');setScopeDenied(true);
+ },[owner]);
  async function retryScope(){
   if(scopeRetryBusy||!active.current)return;
   const attempt=generation.current;
@@ -99,17 +94,17 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   finally{if(mounted.current)setScopeRetryBusy(false)}
  }
  const remember=useCallback((value:Command|null)=>{
-  save(pending,session,key,value);
+  save(pending,owner,key,value);
   setCommand(value);
- },[session,key]);
+ },[owner,key]);
  function reset(id?:number,create=false){
   navigation.current++;
   const next=draftKey(id,create);
-  const saved=pending.get(session)?.get(next)??null;
-  const draft=saved??drafts.get(session)?.get(next);
-  save(views,session,viewKey,{selected:id,creating:create});
+  const saved=pending.get(owner)?.get(next)??null;
+  const draft=saved??drafts.get(owner)?.get(next);
+  save(views,owner,viewKey,{selected:id,creating:create});
   setSelected(id);setCreating(create);setCommand(saved);setSubject(draft?.subject??'');setBody(draft?.body??'');
-  setCreateReady(false);
+  setCreateOrder(undefined);
   setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
  }
  useLayoutEffect(()=>()=>{navigation.current++},[]);
@@ -117,7 +112,7 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   mounted.current=true;
   const sub=AppState.addEventListener('change',state=>{
    active.current=state==='active';generation.current++;
-   setDetail(undefined);setList(undefined);setCreateReady(false);setError('');setNotice('');
+   setDetail(undefined);setList(undefined);setCreateOrder(undefined);setError('');setNotice('');
    setLifecycle(generation.current);
   });
   return ()=>{mounted.current=false;generation.current++;sub.remove()};
@@ -126,14 +121,14 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
  useEffect(()=>{
   if(scopeDenied)return;
   let live=true;const attempt=generation.current;
-  setError('');setDetail(undefined);setList(undefined);setCreateReady(false);
+  setError('');setDetail(undefined);setList(undefined);setCreateOrder(undefined);
   const current=()=>live&&active.current&&attempt===generation.current;
   async function load(){
    try{
     if(creating&&orderId){
      const order=await client.customerOrderByID(session,orderId);
      if(!order)throw new ServiceError(404);
-     if(current())setCreateReady(true);
+     if(current())setCreateOrder({id:order.id,storeId:order.storeId,status:order.status,items:order.items});
     }else{
      const result=selected?await client.supportCase(session,selected,false,before):await client.supportCases(session,false,before);
      if(current()){if('case' in result)setDetail(result);else setList(result)}
@@ -206,7 +201,13 @@ function ScopedCustomerSupport({client,session,personId,orderId}:Props){
   </Stack>:null}
   {notice?<Banner tone="info" role="status">{notice}</Banner>:null}
   {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={refreshView}>إعادة القراءة</Button></Stack>:null}
-  {creating?createReady?<Body emphasis="strong">حالة دعم للطلب {orderId}</Body>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected?
+  {creating?createOrder?<Card gap="xs" padding="sm">
+   <Body emphasis="strong">حالة دعم للطلب {createOrder.id}</Body>
+   <Body color="muted">متجر رقم {createOrder.storeId} · {orderStatusLabel[createOrder.status]}</Body>
+   {createOrder.items.slice(0,3).map(item=><Body key={item.itemId} color="muted">{item.title} · {item.unit}</Body>)}
+   {createOrder.items.length>3?<Body color="muted">وأصناف أخرى · {createOrder.items.length-3}</Body>:null}
+   <Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/',params:{order:String(createOrder.id)}})}}>عرض إيصال الطلب</Button>
+  </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected?
    detail?<Stack gap="sm">
     <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
      <Body emphasis="strong">{detail.case.subject}</Body>

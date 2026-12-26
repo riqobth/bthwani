@@ -49,7 +49,7 @@ BEGIN
     city := geography.create_city(op,'YE','Vehicle claim city');
     area := geography.create_service_area(op,city,'Vehicle claim area');
     store := merchants.create_draft(merchant,gen_random_uuid(),'Vehicle claim store');
-    PERFORM merchants.save_draft(merchant,store,1,'Vehicle claim store','City','Street','Food','submitted');
+    PERFORM merchants.save_categorized_draft(merchant,store,1,'Vehicle claim store','City','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم'),'submitted');
     PERFORM merchants.review_submission(op,store,2,'publish','');
     PERFORM merchants.set_store_availability(merchant,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]);
     item := catalog.create_item(merchant,store,gen_random_uuid(),'Claim item','piece',100,'YER',10,true);

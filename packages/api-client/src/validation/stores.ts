@@ -1,6 +1,7 @@
 import type { ActiveServiceArea,DraftProfile,PublishedStore,SetStoreAvailabilityInput,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocations } from './branches';
+import {isStoreDiscoveryPoint} from './store-discovery-location';
 import { optionalTrimmedText,record,storeId,trimmedText,validDraftText } from './primitives';
 
 export function parseStore(v:unknown):Store{
@@ -14,7 +15,7 @@ export function parseStores(v:unknown):Store[]{
  return stores;
 }
 export function parseProfile(value:unknown):DraftProfile{
- if(!record(value)||Object.keys(value).length!==6||
+ if(!record(value)||Object.keys(value).length!==7||(value.categoryId!==null&&!storeId(value.categoryId))||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
  // Match Go TrimSpace. ECMAScript trim also strips U+FEFF from saved names.
@@ -24,11 +25,11 @@ export function parseProfile(value:unknown):DraftProfile{
  }
  const complete=value.stage==='submitted'||value.stage==='published';
  return {name:field(value.name,100,true),city:field(value.city,80,complete),
-  address:field(value.address,240,complete),activity:field(value.activity,80,complete),
-  stage:value.stage,revision:value.revision};
+  address:field(value.address,240,complete),activity:field(value.activity,80,false),
+  stage:value.stage,revision:value.revision,categoryId:value.categoryId as number|null};
 }
 export function parseStoreSubmission(value:unknown):StoreSubmission{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==8||!storeId(value.id)||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||(value.categoryId!==null&&!storeId(value.categoryId))||!storeId(value.id)||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
  const complete=value.stage==='submitted'||value.stage==='published';
@@ -37,10 +38,10 @@ export function parseStoreSubmission(value:unknown):StoreSubmission{
   name:optionalTrimmedText(value.name,100,true,503),
   city:optionalTrimmedText(value.city,80,complete,503),
   address:optionalTrimmedText(value.address,240,complete,503),
-  activity:optionalTrimmedText(value.activity,80,complete,503),
+  activity:optionalTrimmedText(value.activity,80,false,503),
   stage:value.stage,
   revision:value.revision,
-  reviewNote:optionalTrimmedText(value.reviewNote,240,false,503)
+  reviewNote:optionalTrimmedText(value.reviewNote,240,false,503),categoryId:value.categoryId as number|null
  };
 }
 export function parseStoreSubmissions(value:unknown):StoreSubmission[]{
@@ -146,24 +147,53 @@ export function parsePublished(value:unknown):PublishedStore{
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
  const hasNextOpening=Object.hasOwn(value,'nextOpeningAt');
+ const hasPublishedAt=Object.hasOwn(value,'publishedAt');
+ const hasDiscoveryLocation=Object.hasOwn(value,'discoveryLocation');
  const hasIndexable=Object.hasOwn(value,'indexable');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasIndexable)+(hasStoreDel?2:0)||!storeId(value.id)||
-  (hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
+ const hasSearchMetadata=Object.hasOwn(value,'searchMetadata');
+ const hasRating=Object.hasOwn(value,'rating');
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==14+Number(hasAreas)+Number(hasPickups)+Number(hasNextOpening)+Number(hasPublishedAt)+Number(hasDiscoveryLocation)+Number(hasIndexable)+Number(hasSearchMetadata)+Number(hasRating)+(hasStoreDel?2:0)||!storeId(value.id)||
+  (value.categoryId!==null&&!storeId(value.categoryId))||(hasIndexable&&typeof value.indexable!=='boolean')||typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
  if(hasNextOpening&&(!value.acceptingOrders||!value.scheduleEnabled||value.openNow||
   typeof value.nextOpeningAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value.nextOpeningAt)||
   !Number.isFinite(Date.parse(value.nextOpeningAt))||
   new Date(value.nextOpeningAt).toISOString()!==value.nextOpeningAt.replace('Z','.000Z')))throw new ServiceError(503);
+ if(hasDiscoveryLocation&&!isStoreDiscoveryPoint(value.discoveryLocation))throw new ServiceError(503);
+ if(hasPublishedAt){
+  const instant=value.publishedAt;
+  if(typeof instant!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(instant)||
+   !Number.isFinite(Date.parse(instant.slice(0,19)+'Z'))||
+   new Date(instant.slice(0,19)+'Z').toISOString().slice(0,19)!==instant.slice(0,19))throw new ServiceError(503);
+ }
  if(hasStoreDel&&(typeof value.storeDeliveryEnabled!=='boolean'||typeof value.platformDeliveryEnabled!=='boolean'||
   (value.deliveryEnabled&&!value.storeDeliveryEnabled&&!value.platformDeliveryEnabled)))throw new ServiceError(503);
+ let searchMetadata:PublishedStore['searchMetadata'];
+ if(hasSearchMetadata){
+  const seo=value.searchMetadata;
+  if(!record(seo)||Object.keys(seo).length!==5||seo.path!==`/store/${value.id}`||
+   (seo.robots!=='index,follow'&&seo.robots!=='noindex,follow')||
+   (hasIndexable&&value.indexable!==(seo.robots==='index,follow')))throw new ServiceError(503);
+  searchMetadata={path:seo.path,title:trimmedText(seo.title,120,503),
+   description:trimmedText(seo.description,160,503),robots:seo.robots,siteName:trimmedText(seo.siteName,40,503)};
+ }
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
  const weeklyHours=parseWeeklyHours(value.weeklyHours);
  if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  if(hasNextOpening&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
+ let rating:PublishedStore['rating'];
+ if(hasRating){
+  const raw=value.rating;
+  if(!record(raw)||Object.keys(raw).length!==2||
+   typeof raw.count!=='number'||!Number.isSafeInteger(raw.count)||raw.count<0||
+   typeof raw.total!=='number'||!Number.isSafeInteger(raw.total)||raw.total<0||raw.total>raw.count*5)
+   throw new ServiceError(503);
+  rating={count:raw.count,total:raw.total};
+ }
  const serviceAreas=hasAreas?parseActiveServiceAreas(value.serviceAreas):[];
- return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
+ return {id:value.id,categoryId:value.categoryId as number|null,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
   activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
   acceptingOrders:value.acceptingOrders,pauseReason,
   pickupEnabled:value.pickupEnabled,deliveryEnabled:value.deliveryEnabled,
@@ -171,7 +201,11 @@ export function parsePublished(value:unknown):PublishedStore{
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
   ...(hasIndexable?{indexable:value.indexable as boolean}:{}),
+  ...(searchMetadata?{searchMetadata}:{}),
+  ...(rating?{rating}:{}),
   ...(hasNextOpening?{nextOpeningAt:value.nextOpeningAt as string}:{}),
+  ...(hasPublishedAt?{publishedAt:value.publishedAt as string}:{}),
+  ...(hasDiscoveryLocation?{discoveryLocation:value.discoveryLocation as NonNullable<PublishedStore['discoveryLocation']>}:{}),
   ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
 export function matchesStoreAvailabilityInput(input:SetStoreAvailabilityInput,current:StoreAvailability){

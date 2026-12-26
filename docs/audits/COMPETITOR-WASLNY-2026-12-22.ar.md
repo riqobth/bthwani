@@ -68,3 +68,16 @@
 - [تطبيق الكابتن في Google Play](https://play.google.com/store/apps/details?id=com.waslny.pro.driver)
 
 المصادر التسويقية تشرح السلوك المقصود. ما لم يظهر في التفاعل يبقى وصفًا معلنًا يحتاج تحققًا مستقلًا. لا تُنسخ العلامة أو الصور أو النصوص أو الأصول.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
+
+- اختيار المواقع والرحلة والأجرة — [#56](https://github.com/riqobth/bthwani/issues/56).
+- تسجيل الكابتن وأهلية المركبة والحيازة — [#53](https://github.com/riqobth/bthwani/issues/53)، [#55](https://github.com/riqobth/bthwani/issues/55).
+- السلامة وخصوصية التتبع — [#55](https://github.com/riqobth/bthwani/issues/55)، [#59](https://github.com/riqobth/bthwani/issues/59).
+- الأموال والتسوية — [#23](https://github.com/riqobth/bthwani/issues/23).
+- وضوح رحلة العميل والكابتن — [#29](https://github.com/riqobth/bthwani/issues/29).
+<!-- bthwani-current-owners:end -->

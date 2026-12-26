@@ -14,3 +14,9 @@ Store's cards or an earlier application state.
 Cards carry the effective end of eligibility, the earlier of the campaign
 and coupon expiry. Remove a card at that boundary even while a new read
 is pending. Continue periodic checks for withdrawal and exhausted usage.
+
+## Browser navigation
+
+Opening the campaign list, its next page, or a Store from the list adds a
+browser history entry. Browser Back returns to the previous list or marketplace
+context. Direct links retain the explicit return to the campaign list.

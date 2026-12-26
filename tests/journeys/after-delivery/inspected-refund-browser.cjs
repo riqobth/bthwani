@@ -63,6 +63,18 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
   if(partial)await op.getByText('أؤكد التحقق من الكمية المرتجعة ومن مصادر التمويل والمبلغ الموضّح.',{exact:true}).waitFor();
   await op.getByRole('button',{name:'تأكيد تسجيل الاسترداد',exact:true}).click();
   await op.getByText('تم التحقق من الاسترداد المسجّل دون تكرار الإجراء.',{exact:true}).waitFor();
+  const receipt=op.getByText(/^مسجّل · مرجع القيد /);
+  await receipt.waitFor();
+  const original=await receipt.textContent();
+  const amount=coupon?'4.00':partial&&!extraItem?'2.50':'5.00';
+  const credited=op.getByText('المبلغ إلى رصيد العميل',{exact:true}).locator('..').getByText(amount+' YER',{exact:true});
+  await credited.waitFor();
+  const reread=op.waitForResponse(response=>new URL(response.url()).pathname===endpoint&&response.request().method()==='GET');
+  await op.getByRole('button',{name:'إعادة قراءة الحالة',exact:true}).click();
+  assert.equal((await reread).status(),200);
+  await credited.waitFor();
+  assert.equal(await receipt.textContent(),original);
+  assert.equal(await op.getByRole('button',{name:'مراجعة وتأكيد الاسترداد',exact:true}).count(),0);
   assert.equal(writes,1);
   if(process.argv.includes('--multiline')){
    await op.getByRole('button',{name:'إغلاق',exact:true}).click();
@@ -77,20 +89,29 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
 
   phase='Customer durable read and retry';
   const buyer=await open('customer',customer,'/?order='+order.id);
-  await buyer.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).first().waitFor();
-  await buyer.getByText('مسجّل',{exact:true}).first().waitFor();
-  if(coupon)await buyer.getByText('المبلغ 4.00 YER',{exact:true}).waitFor();
-  await buyer.route(url=>url.pathname===`/customer/orders/${order.id}/items/${item}/${refundPath}`,
-   route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
-  await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).first().click();
-  await buyer.getByText('تعذّر قراءة سجل الاسترداد.',{exact:true}).waitFor();
-  await buyer.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).first().click();
-  await buyer.getByText('مسجّل',{exact:true}).first().waitFor();
-
-  if(process.argv.includes('--multiline')){
-   await buyer.getByText('مسجّل',{exact:true}).nth(1).waitFor();
-   assert.equal(await buyer.getByText('مسجّل',{exact:true}).count(),2);
+  const verifyReadback=async(page,role)=>{
+   const line=page.getByTestId(`refund-${order.id}-${item}`);
+   const other=page.getByTestId(`refund-${order.id}-${extraItem}`);
+   const refresh=line.getByRole('button',{name:'تحديث سجل الاسترداد — خبز بر',exact:true});
+   const recorded=line.getByText('مسجّل',{exact:true});
+   await line.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).waitFor();
+   await recorded.waitFor();
+   const expected=line.getByText(`المبلغ ${amount} YER`,{exact:true});
+   await expected.waitFor();
+   if(extraItem)await other.getByText('المبلغ 1.25 YER',{exact:true}).waitFor();
+   await page.route(url=>url.pathname===`/${role}/orders/${order.id}/items/${item}/${refundPath}`,
+    route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   await refresh.click();
+   await line.getByText('تعذّر قراءة سجل الاسترداد.',{exact:true}).waitFor();
+   await line.getByText(/خبز بر · الكمية المرتجعة/).waitFor();
+   assert.equal(await recorded.count(),0);
+   if(extraItem)assert.equal(await other.getByText('مسجّل',{exact:true}).count(),1);
+   await refresh.click();
+   await recorded.waitFor();
+   await expected.waitFor();
+   if(extraItem)assert.equal(await page.getByText('مسجّل',{exact:true}).count(),2);
   }
+  await verifyReadback(buyer,'customer');
 
   phase='Merchant durable read';
   const seller=await open('merchant',merchant);
@@ -98,15 +119,7 @@ const refundPath=partial?'synthetic-partial-refund':'synthetic-refund';
   const lookup=seller.getByTestId('merchant-order-lookup');
   await lookup.getByLabel('رقم الطلب',{exact:true}).fill(String(order.id));
   await lookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
-  await seller.getByText('الاسترداد إلى الرصيد الداخلي',{exact:true}).first().waitFor();
-  await seller.getByText('مسجّل',{exact:true}).first().waitFor();
-  if(coupon)await seller.getByText('المبلغ 4.00 YER',{exact:true}).waitFor();
-  await seller.getByRole('button',{name:'تحديث سجل الاسترداد',exact:true}).first().click();
-  await seller.getByText('مسجّل',{exact:true}).first().waitFor();
-  if(process.argv.includes('--multiline')){
-   await seller.getByText('مسجّل',{exact:true}).nth(1).waitFor();
-   assert.equal(await seller.getByText('مسجّل',{exact:true}).count(),2);
-  }
+  await verifyReadback(seller,'merchant');
  }catch(error){throw new Error(`Inspected refund browser failed during ${phase}`,{cause:error});}
  finally{try{await coverage.finishAll();}finally{await browser.close();}}
 })().catch(error=>{console.error(error);process.exitCode=1;});

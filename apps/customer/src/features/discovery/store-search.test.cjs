@@ -5,9 +5,9 @@ const { searchPublishedStores } = require(path.join(process.env.BTHWANI_CLIENT_T
  'apps/customer/src/features/discovery/store-search.js'));
 
 const rows = Object.freeze([
- Object.freeze({ id: 7, name: 'أفران الـيمن', city: 'صَنْعَاء', activity: 'مخبز', acceptingOrders: false }),
- Object.freeze({ id: 17, name: 'Aden Market', city: 'عدن', activity: 'بقالة', acceptingOrders: true }),
- Object.freeze({ id: 42, name: 'بقالة اليمن', city: 'صنعاء', activity: 'بقالة', acceptingOrders: true }),
+ Object.freeze({ categoryId: 1, id: 7, name: 'أفران الـيمن', city: 'صَنْعَاء', activity: 'مخبز', acceptingOrders: false }),
+ Object.freeze({ categoryId: 2, id: 17, name: 'Aden Market', city: 'عدن', activity: 'بقالة', acceptingOrders: true }),
+ Object.freeze({ categoryId: 2, id: 42, name: 'بقالة اليمن', city: 'صنعاء', activity: 'بقالة', acceptingOrders: true }),
 ]);
 
 test('all terms must match the same published store across name, city or activity', () => {
@@ -57,10 +57,25 @@ test('configured delivery needs active coverage, while browsing and pickup remai
  assert.deepEqual(searchPublishedStores(stores,'المعلا'),[]);
 });
 
-test('activity selection combines with search and resets without changing store data', () => {
- assert.deepEqual(searchPublishedStores(rows,'',{activity:'بقالة'}),[rows[1],rows[2]]);
- assert.deepEqual(searchPublishedStores(rows,'عدن',{activity:'بقالة'}),[rows[1]]);
- assert.deepEqual(searchPublishedStores(rows,'7',{activity:'بقالة'}),[]);
+test('city browsing matches active delivery coverage across areas and combines with other filters',()=>{
+ const a={cityId:1,serviceAreaId:5},b={cityId:1,serviceAreaId:6},c={cityId:2,serviceAreaId:7};
+ const stores=[
+  {id:1,deliveryEnabled:true,serviceAreas:[a],pickupEnabled:true},
+  {id:2,deliveryEnabled:true,serviceAreas:[b,c],pickupEnabled:false},
+  {id:3,deliveryEnabled:false,serviceAreas:[a],pickupEnabled:true},
+  {id:4,deliveryEnabled:true,serviceAreas:[],pickupEnabled:true},
+ ];
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1}),[stores[0],stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:2}),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1,serviceAreaId:6}),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:1,method:'pickup'}),[stores[0]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{cityId:99}),[]);
+});
+
+test('platform category selection combines with search and resets without changing store data', () => {
+ assert.deepEqual(searchPublishedStores(rows,'',{categoryId:2}),[rows[1],rows[2]]);
+ assert.deepEqual(searchPublishedStores(rows,'عدن',{categoryId:2}),[rows[1]]);
+ assert.deepEqual(searchPublishedStores(rows,'7',{categoryId:2}),[]);
  assert.strictEqual(searchPublishedStores(rows,'',{}),rows);
 });
 
@@ -81,6 +96,16 @@ test('marketplace pages are stable, bounded and prioritize currently orderable s
  assert.deepEqual(stores,copy);
 });
 
+test('recent publication order preserves fractional precision, stable ties and unknown times',()=>{
+ const {browsePublishedStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/store-search.js'));
+ const stores=[{id:1},{id:4,publishedAt:'2026-12-26T12:00:00Z'},
+  {id:3,publishedAt:'2026-12-26T12:00:00.000002Z'},{id:2,publishedAt:'2026-12-26T12:00:00.000001Z'},
+  {id:5,publishedAt:'2026-12-26T12:00:00.000002Z'}];
+ assert.deepEqual(browsePublishedStores(stores,'recent',0).items.map(s=>s.id),[3,5,2,4,1]);
+ assert.deepEqual(browsePublishedStores(stores,'original',0).items,stores);
+});
+
 test('search ranks exact store numbers and names before prefixes and other matches',()=>{
  const stores=[
   {id:90,name:'سوق عدن ٢',city:'عدن',activity:'بقالة'},
@@ -93,4 +118,25 @@ test('search ranks exact store numbers and names before prefixes and other match
  assert.deepEqual(searchPublishedStores(stores,'٢').map(s=>s.id),[2,90]);
  assert.deepEqual(searchPublishedStores(stores,'فرع 2').map(s=>s.id),[2]);
  assert.deepEqual(stores.map(s=>s.id),[90,80,70,60,2]);
+});
+
+test('nearby ordering uses the whole filtered list, stable ties and unknown locations last',()=>{
+ const {browsePublishedStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/store-search.js'));
+ const {straightLineKm,addressOrigin,stillAuthorizedOrigin}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/nearby-stores.js'));
+ const point={latitude:15,longitude:44};
+ assert.equal(straightLineKm(point,point),0);
+ assert.ok(straightLineKm({latitude:0,longitude:179},{latitude:0,longitude:-179})<223);
+ const stores=Array.from({length:15},(_,i)=>({id:i+1,...(i===14?{}:{discoveryLocation:{latitude:15,longitude:44+(14-i)*0.01}})}));
+ const origin={scope:'a',label:'home',point};
+ const first=browsePublishedStores(stores,'nearby',0,origin);
+ assert.equal(first.items[0].id,14);
+ assert.equal(browsePublishedStores(stores,'nearby',1,origin).items.at(-1).id,15);
+ const address={id:4,revision:'2',label:'home',serviceAreaActive:true,...point};
+ const privateOrigin=addressOrigin(address,'a');
+ assert.ok(stillAuthorizedOrigin(privateOrigin,[address],'a'));
+ assert.equal(stillAuthorizedOrigin(privateOrigin,[address],'b'),false);
+ assert.equal(stillAuthorizedOrigin(privateOrigin,[{...address,revision:'3'}],'a'),false);
+ assert.equal(addressOrigin({...address,latitude:null},'a'),null);
 });

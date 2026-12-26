@@ -5,6 +5,7 @@ const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const {expect} = require('playwright/test');
 
 async function verify() {
  const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel, standbyCaptain] = JSON.parse(readFileSync(0,'utf8'));
@@ -321,8 +322,14 @@ async function verify() {
     };
     await buyer.route(u=>u.pathname===messagePath,loseMessage);
     await conversation.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
-    await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
-    await conversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).waitFor();
+    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+    const receiptConversation=buyer.getByTestId(`order-conversation-${currentId}`);
+    await receiptConversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await receiptConversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
+    await receiptConversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await buyer.getByTestId('customer-order-history').waitFor();
     assert.equal(attempts,2);
     const merchant=await open('merchant',merchantLogin);
     await openMerchantOrders(merchant);
@@ -531,6 +538,15 @@ async function verify() {
    await page.unroute(route,failure);
    await button('تحديث الطلبات والتوصيل').click();
    await row(active).waitFor();
+   const availabilityRoute=u=>u.pathname===`/stores/${storeId}/availability`;
+   await page.route(availabilityRoute,failure);
+   const availabilityFailure=page.waitForResponse(r=>availabilityRoute(new URL(r.url()))&&r.status()===503);
+   await button('تحديث الطلبات والتوصيل').click();
+   await availabilityFailure;
+   await row(active).waitFor();
+   await page.unroute(availabilityRoute,failure);
+   await button('تحديث الطلبات والتوصيل').click();
+   await row(active).waitFor();
    assert.equal(await row(newest).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    const activeCard=row(active).locator('..');
@@ -716,7 +732,7 @@ async function verify() {
    // including Stores that have not consented to marketplace discovery.
    await coverage.checkpoint(buyer);
    await buyer.goto(url+'/store/'+review.storeId);
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    const locations=buyer.getByTestId('checkout-pickup-branches');
    const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
    assert.ok(await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
@@ -868,7 +884,7 @@ async function verify() {
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    const handoverGroup=buyer.getByTestId('checkout-handover-choice');
    await handoverGroup.waitFor();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
@@ -969,6 +985,56 @@ async function verify() {
    const addr2=await created2.json();
    await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
 
+   // Reuse a saved address for browsing without changing account data.
+   const locationButton=()=>buyer.getByRole('button',{name:/^اختيار موقع التصفح/});
+   const locationDialog=buyer.getByRole('dialog');
+   const locationWrites=[];
+   const watchLocation=request=>{if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/me/addresses'))locationWrites.push(request.method())};
+   buyer.on('request',watchLocation);
+   const locationAddressEndpoint=url+'/me/addresses';
+   const failLocationAddresses=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await buyer.route(locationAddressEndpoint,failLocationAddresses);
+   await locationButton().click();
+   await locationDialog.getByText('تعذر تحميل العناوين المحفوظة.',{exact:true}).waitFor();
+   assert.equal(await locationDialog.getByRole('button',{name:/^المنزل ·/}).count(),0);
+   await buyer.unroute(locationAddressEndpoint,failLocationAddresses);
+   await locationDialog.getByRole('button',{name:'إعادة تحميل المواقع',exact:true}).click();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).waitFor();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.waitForURL(u=>u.searchParams.get('browse')==='1');
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'الدعم',exact:true}).click();
+   await buyer.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'المتاجر',exact:true}).first().click();
+   await buyer.getByRole('button',{name:'تصفية',exact:true}).click();
+   const chosenArea=buyer.getByRole('button',{name:areaLabel,exact:true});
+   await chosenArea.waitFor();
+   await expect(chosenArea).toHaveAttribute('aria-pressed','true',{timeout:5000});
+   // A city selection drops the private label, and choosing the address restores it.
+   const chosenCity=buyer.getByRole('button',{name:areaLabel.split(' — ')[0],exact:true});
+   await chosenCity.click();
+   await expect(chosenCity).toHaveAttribute('aria-pressed','true');
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · .* · كل مناطق التوصيل/}).waitFor();
+   await locationButton().click();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'تصفية',exact:true}).click();
+   const pickupFilter=buyer.getByRole('button',{name:'يدعم الاستلام',exact:true});
+   await pickupFilter.click();
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await pickupFilter.click();
+   await locationButton().click();
+   await locationDialog.getByRole('button',{name:'إلغاء تحديد الموقع',exact:true}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · اختر الموقع/}).waitFor();
+   assert.deepEqual(locationWrites,[]);
+   buyer.off('request',watchLocation);
+   await buyer.getByRole('button',{name:'حسابي',exact:true}).first().click();
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+
    // Separate Customer context must see zero addresses from buyer.
    const otherContext=await browser.newContext();
    const otherPage=await otherContext.newPage({viewport:{width:390,height:844}});
@@ -990,6 +1056,11 @@ async function verify() {
    await otherPage.getByLabel('كلمة المرور').fill(captain[1]);
    await otherPage.getByText('دخول',{exact:true}).click();
    await otherPage.getByTestId('customer-addresses-panel').getByText('عناويني المحفوظة (0)',{exact:true}).waitFor();
+   await otherPage.getByRole('button',{name:/^اختيار موقع التصفح/}).click();
+   const otherDialog=otherPage.getByRole('dialog');
+   await otherDialog.getByText('مناطق التوصيل',{exact:true}).waitFor();
+   assert.equal(await otherDialog.getByRole('button',{name:/^المنزل ·/}).count(),0);
+   await otherDialog.getByRole('button',{name:'إغلاق اختيار الموقع'}).click();
    await coverage.finish(otherPage);
    await otherContext.close();
 
@@ -1029,7 +1100,7 @@ async function verify() {
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    assert.equal(await savedStreet.inputValue(),'خورمكسر مبنى 9');
    await form.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
-   assert.equal(await savedStreet.inputValue(),'','editing a different area must not reuse the old street');
+   await expect(savedStreet).toHaveValue('',{timeout:5000});
    assert.ok(await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).isDisabled());
    await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
    await form.waitFor({state:'hidden'});
@@ -1045,7 +1116,7 @@ async function verify() {
 
    // One-tap saved address fill at checkout.
    await coverage.checkpoint(buyer);await buyer.goto(url+'/store/'+review.storeId);
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    await buyer.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
    await savedPicker.waitFor();
@@ -1053,15 +1124,42 @@ async function verify() {
    const checkoutArea=buyer.getByTestId('checkout-handover-choice');
    const street=checkoutArea.getByLabel('عنوان التوصيل',{exact:true});
    const confirm=buyer.getByRole('button',{name:'تأكيد الطلب',exact:true});
+   // A saved address changed in another session must be reviewed again.
+   const updateSaved=async(item,address)=>buyer.evaluate(async({item,address})=>{
+    const me=await fetch('/me');
+    const context=me.headers.get('X-Merchant-Context');
+    const response=await fetch('/me/addresses/'+item.id,{method:'PUT',
+     headers:{'Content-Type':'application/json','X-Merchant-Context':context},
+     body:JSON.stringify({label:item.label,serviceAreaId:item.serviceAreaId,address,
+      recipientName:item.recipientName,latitude:item.latitude,longitude:item.longitude,
+      isDefault:item.isDefault,revision:item.revision})});
+    return {status:response.status,data:await response.json()};
+   },{item,address});
+   const changed=await updateSaved(addr2,'عنوان محدث للاختبار');
+   assert.equal(changed.status,200);
+   await savedPicker.getByRole('button',{name:'تحديث العناوين المحفوظة',exact:true}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor();
+   assert.ok(await confirm.isDisabled());
+   await checkoutArea.getByRole('button',{name:'استخدام البيانات يدويًا',exact:true}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor({state:'hidden'});
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   const restored=await updateSaved(changed.data,addr2.address);
+   assert.equal(restored.status,200);
+   const restoredRead=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='GET'&&r.status()===200);
+   await savedPicker.getByRole('button',{name:'تحديث العناوين المحفوظة',exact:true}).click();
+   await restoredRead;
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor();
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   await checkoutArea.getByRole('alert').filter({hasText:'تغيّر العنوان المحفوظ'}).waitFor({state:'hidden'});
    await checkoutArea.getByRole('button',{name:areaLabel,exact:true}).click();
    assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
    await checkoutArea.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
-   assert.equal(await street.inputValue(),'','checkout must not silently carry a street into another area');
+   await expect(street).toHaveValue('',{timeout:5000});
    assert.ok(await confirm.isDisabled());
    assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
    await savedPicker.getByRole('button',{name:/^العمل /}).click();
-   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
-   assert.ok(await confirm.isEnabled());
+   await expect(street).toHaveValue('خورمكسر مبنى 9',{timeout:5000});
+   await expect(confirm).toBeEnabled({timeout:5000});
    const refreshStore=buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
    const storePath=`/public/stores/${review.storeId}`;
    const storeRead=r=>new URL(r.url()).pathname===storePath&&r.status()===200;
@@ -1295,8 +1393,7 @@ async function verify() {
    assert.equal((await replacementClaim).status(),200,'replacement Captain must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
-   await firstCaptain.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await firstCaptain.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await firstCaptain.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(await firstCaptain.getByText('نقطة التسليم',{exact:true}).count(),0);
    await refreshMerchant.click();
    await merchantCard.getByRole('button',{name:'السماح بالاستلام',exact:true}).waitFor();
@@ -1353,8 +1450,7 @@ async function verify() {
    assert.equal(acceptedProof.request().postDataJSON().handoffCode,proof);
    await card.getByText('تم التسليم',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    for(const page of [buyer,courier])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    console.log('PASS platform delivery from recovered checkout through Captain claim, pickup and Customer proof');
    return;
@@ -1394,19 +1490,16 @@ async function verify() {
    await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
    await lost;
    assert.equal(committed,200);
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(await destination.count(),0);
    await coverage.checkpoint(courier);await courier.reload();
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(writes,1);
    console.log('PASS Captain hides stale assignment through outage, then reconciles a committed decline without replay');
    return;
   }
   if(process.argv[2]==='renew'||process.argv[2]==='renew-pickup'){
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
@@ -1455,8 +1548,7 @@ async function verify() {
   await buyer.getByLabel('رمز التسليم').fill(proof.toUpperCase().replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
   await buyer.getByText('تأكيد استلام الطلب',{exact:true}).click();
   await buyer.getByText('تم التسليم',{exact:true}).waitFor();
-  await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+  await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
   // A real read cycle loses its wallet response once, hides prior private
   // rows, then revalidates identity and recovers without a manual retry.
   let walletReads=0;

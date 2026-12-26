@@ -81,3 +81,50 @@ func TestOrderPageDropsOnlyTheExtraOlderRow(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomerOrderSearch(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		value *string
+		want  string
+		valid bool
+	}{
+		{"state=active", nil, "", true},
+		{"state=active&search=أرز+أبيض", stringPointer("أرز أبيض"), "أرز أبيض", true},
+		{"state=active&search=١٢", stringPointer("١٢"), "١٢", true},
+		{"state=active&search=", stringPointer(""), "", false},
+		{"state=active&search=one&search=two", stringPointer("one"), "", false},
+		{"state=active&search=one", nil, "", false},
+		{"state=active&search=%20one", stringPointer(" one"), "", false},
+		{"state=active&search=a%0Ab", stringPointer("a\nb"), "", false},
+		{"state=active&search=" + strings.Repeat("a", 81), stringPointer(strings.Repeat("a", 81)), "", false},
+		{"state=active&search=1+2+3+4+5+6+7+8+9", stringPointer("1 2 3 4 5 6 7 8 9"), "", false},
+		{"state=active&unexpected=1", nil, "", false},
+	} {
+		got, valid := customerOrderSearch(httptest.NewRequest("GET", "/orders/page?"+tc.query, nil), tc.value)
+		if valid != tc.valid || got != tc.want {
+			t.Errorf("query %q returned %q, %v", tc.query, got, valid)
+		}
+	}
+}
+
+func TestCustomerOrderHandover(t *testing.T) {
+	for _, tc := range []struct {
+		query, want string
+		valid       bool
+	}{
+		{"state=all", "", true},
+		{"state=all&handover=delivery", "delivery", true},
+		{"state=all&handover=pickup", "pickup", true},
+		{"state=all&handover=", "", false},
+		{"state=all&handover=other", "", false},
+		{"state=all&handover=delivery&handover=pickup", "", false},
+	} {
+		got, valid := customerOrderHandover(httptest.NewRequest("GET", "/orders/page?"+tc.query, nil))
+		if got != tc.want || valid != tc.valid {
+			t.Errorf("query %q returned %q, %v", tc.query, got, valid)
+		}
+	}
+}
+
+func stringPointer(s string) *string { return &s }

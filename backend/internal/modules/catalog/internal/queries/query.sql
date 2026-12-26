@@ -55,9 +55,14 @@ SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.a
 -- name: StoreSharedCatalogue :one
 SELECT catalog.shared_catalogue_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS page;
 
--- name: SaveSharedProduct :one
-SELECT catalog.save_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
+-- name: AddSharedProductVariant :one
+SELECT catalog.add_shared_product_variant(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
  sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
+
+-- name: CreateCategorizedSharedProduct :one
+SELECT catalog.create_categorized_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(category)::bigint,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
+ sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
 
 -- name: UpdateSharedProduct :one
 SELECT catalog.update_shared_product(sqlc.arg(subject)::uuid,sqlc.arg(product)::bigint,sqlc.arg(expected)::bigint,
@@ -100,9 +105,9 @@ SELECT catalog.operator_link_shared_identity(sqlc.arg(subject)::uuid,sqlc.arg(ta
  sqlc.arg(target_item)::bigint,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint)::jsonb AS result;
 
 -- name: SubmitCatalogueProposal :one
-SELECT catalog.submit_proposal(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+SELECT catalog.submit_categorized_proposal(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
  sqlc.arg(scope)::text,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
- sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
+ sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text,sqlc.arg(category_id)::bigint)::jsonb AS result;
 
 -- name: CatalogueProposalPage :one
 SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
@@ -165,6 +170,13 @@ SELECT catalog.public_catalogue_lookup(sqlc.arg(target_store)::bigint,sqlc.arg(i
 -- name: MarketplaceBarcodeOffers :one
 SELECT catalog.marketplace_barcode_offers(sqlc.arg(code)::text,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
 
+-- name: MarketplaceSearchOffers :one
+SELECT catalog.marketplace_search_offers(sqlc.arg(query)::text,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
+
+-- name: SearchPublicStoreCatalogue :one
+SELECT catalog.search_public_store_catalogue(sqlc.arg(target_store)::bigint,
+ sqlc.arg(include_pickup)::boolean,sqlc.arg(query)::text)::jsonb AS catalogue;
+
 -- name: MarketplaceBasketComparison :one
 SELECT catalog.marketplace_basket_comparison(sqlc.arg(source_store)::bigint,sqlc.arg(wanted)::bigint[],
  sqlc.arg(after_store)::bigint)::jsonb AS comparison;
@@ -193,3 +205,18 @@ SELECT catalog.create_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(targe
 SELECT catalog.update_variable_sale_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
  sqlc.arg(kind)::text,sqlc.arg(rate)::bigint,sqlc.arg(currency)::text,sqlc.arg(available)::boolean)::jsonb AS result;
+
+-- name: PublicProductCategories :one
+SELECT catalog.public_product_categories(sqlc.arg(after_id)::bigint)::jsonb AS categories;
+
+-- name: MarketplaceCategoryOffers :one
+SELECT catalog.marketplace_category_offers(sqlc.arg(category_id)::bigint,sqlc.arg(page_offset)::bigint)::jsonb AS catalogue;
+
+-- name: SubmitProductCategoryRequest :one
+SELECT catalog.submit_category_request(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+ sqlc.arg(name_ar)::text,sqlc.narg(parent_id)::bigint)::jsonb AS result;
+-- name: ProductCategoryRequestPage :one
+SELECT catalog.category_request_page(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: ResolveProductCategoryRequest :one
+SELECT catalog.resolve_category_request(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.arg(decision)::text,sqlc.narg(category_id)::bigint,sqlc.arg(note)::text)::jsonb AS result;

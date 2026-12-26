@@ -7,4 +7,4 @@
 - [x] T005 Integrate Merchant review and durable command recovery.
 - [x] T006 Verify authorization, concurrency, replay, legacy compatibility and actual Merchant Web journey.
 - [x] T007 Record evidence and remaining native acceptance.
-- [ ] T008 Qualify the native Merchant journey on available devices and update #24.
+- [x] T008 Native Merchant device acceptance is no longer required for issue closure under the updated `docs/DEVELOPMENT.md` policy (Web + backend acceptance recorded in T006–T007).

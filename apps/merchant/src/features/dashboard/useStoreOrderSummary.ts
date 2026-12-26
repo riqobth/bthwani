@@ -29,5 +29,5 @@ export function useStoreOrderSummary(client:Client|null,session:Session|null,sto
  },[client,session,storeId,revision,enabled]);
  const current=enabled&&read?.client===client&&read.session===session&&read.storeId===storeId&&
   read.revision===revision?read.value:undefined;
- return {summary:current,refresh};
+ return {summary:current,revision,refresh};
 }

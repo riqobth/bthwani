@@ -63,9 +63,7 @@ through 60282 (shared gateway, PostgreSQL, Kratos, Go API) and 61100 through
 exclusively.
 
 Set `BTHWANI_BROWSER=1` for `./dev` with the root lockfile-pinned
-Playwright development dependency and a qualified sandboxed browser available. The default
-uses the matching Chromium headless shell; on a host with a qualified official
-Google Chrome installation, set `BTHWANI_BROWSER_CHANNEL=chrome`. Every Web
+Playwright development dependency and an official Google Chrome installation available. Every Web
 journey requires the Chromium sandbox and must fail rather than use an unsafe
 fallback. Product CI enables the Merchant, delivery and onboarding browser flags
 with the runner-provided Chrome and fails if the browser is unavailable. Browser
@@ -165,6 +163,11 @@ custody recovery and tracking remain outside this synthetic journey.
 
 
 ### Local delivery preview
+
+`./dev live up all` creates and prints private synthetic login file paths for
+Customer, Merchant, Captain and Operator. Starting an individual role prepares
+its login as well. Android opens one installed development client in the
+foreground, with Customer preferred for `all`.
 
 Use `./dev live up all --delivery-demo` (or `./dev live up captain --delivery-demo`)
 on the prepared synthetic workstation. This opt-in fixture creates separate

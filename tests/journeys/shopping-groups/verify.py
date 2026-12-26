@@ -128,6 +128,17 @@ def verify(h,operator,hub,assign,captain,customer,foreign):
       financial["items"][0]["currency"]=="USD" and financial["items"][0]["productMinor"]==100 and
       financial["items"][0]["settlementState"]=="policy_required")
     h.check("Customer cannot read finance evidence",call("/operator/finance/shopping-evidence",customer)[0]==403)
+    status,attention=call("/operator/finance/shopping-evidence?state=policy_required",operator)
+    h.check("Finance attention returns only the delivered policy evidence",status==200 and
+      attention["items"]==financial["items"] and attention["items"][0]["requestId"]==r1[0])
+    h.check("Policy attention rejects invalid filters and foreign roles",
+      call("/operator/finance/shopping-evidence?state=returned",operator)[0]==400 and
+      call("/operator/finance/shopping-evidence?state=policy_required&state=policy_required",operator)[0]==400 and
+      call("/operator/finance/shopping-evidence?state=policy_required",customer)[0]==403)
+    evidence_id=attention["items"][0]["evidenceId"]
+    h.check("Policy attention preserves the exclusive cursor",
+      call(f"/operator/finance/shopping-evidence?state=policy_required&before={evidence_id}",operator)==
+      (200,{"items":[],"next":None}))
     h.check("Reservation remains for other item",h.sql(
       f"SELECT count(*) FROM fulfillment.vehicle_assignment_reservations WHERE kind='shopping' AND task_id={gid} AND released_at IS NULL")=="1")
     status,closed=call(f"/operator/shopping/groups/{gid}/items/{r2[0]}/cancel",assign,"POST",

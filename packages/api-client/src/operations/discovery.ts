@@ -37,7 +37,7 @@ export function discoveryOperations(context: ClientContext) {
   async function readPublishedStore(id:number,signal:AbortSignal){
     if(!storeId(id))throw new ServiceError(400);
     const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id},query:{
-      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,
+      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,includePublicationTime:true,includeDiscoveryLocation:true,
     }}});
     if(!r.response.ok)throw new ServiceError(r.response.status);
     const store=parsePublished(r.data);
@@ -107,7 +107,7 @@ export function discoveryOperations(context: ClientContext) {
         const r = await api.GET("/public/stores", {
           signal,
           params: {
-            query: { includeServiceAreas: true, includeDeliverySources: true },
+            query: { includeServiceAreas: true, includeDeliverySources: true, includePublicationTime:true,includeDiscoveryLocation:true },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
@@ -198,6 +198,21 @@ export function discoveryOperations(context: ClientContext) {
       const offers=r.data.map(parseOffer);
       if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
       return offers;
+    }),
+    browseMarketplaceCategoryOffers: (categoryId:number,offset=0) => bounded(async(signal)=>{
+      if(!storeId(categoryId)||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
+      const r=await api.GET('/public/marketplace-category-offers',{signal,params:{query:{categoryId,offset}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      return r.data.map(parseOffer);
+    }),
+    searchMarketplaceOffers: (query:string, offset=0) => bounded(async(signal)=>{
+      const trimmed=query.trim();
+      if(!trimmed||[...trimmed].length>120||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
+      const r=await api.GET("/public/marketplace-offers",{signal,params:{query:{q:trimmed,offset}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      return r.data.map(parseOffer);
     }),
     cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
       if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);

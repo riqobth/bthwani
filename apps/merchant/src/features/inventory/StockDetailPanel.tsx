@@ -32,7 +32,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
-   <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
+   <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy} onReloadDetail={onReload}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <CountApprovalHistoryPanel key={`approval-${identity}`} itemId={detail.itemId} stockId={detail.stockId} read={counts.history} busy={busy}/>
    <StockReceivingPanel key={`receive-${identity}`} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>

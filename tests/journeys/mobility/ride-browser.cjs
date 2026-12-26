@@ -1,5 +1,6 @@
 // Run against the isolated synthetic preview. Input contains origins and role credentials.
 const assert = require('node:assert/strict');
+const {expect}=require('playwright/test');
 const {verifyDirections} = require('./directions.cjs');
 const {verifyHistoryPage} = require('./history-page.cjs');
 const {readFileSync} = require('node:fs');
@@ -15,7 +16,7 @@ async function login(page,origin,credentials,role) {
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   if(role==='customer'){
     await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+    await page.getByRole('button',{name:'وصل لي',exact:true}).click();
     await page.getByTestId('customer-parcels-panel').waitFor();
     await page.reload();
     await page.getByTestId('customer-parcels-panel').waitFor();
@@ -50,7 +51,7 @@ async function verify() {
     await buyer.route('**/mobility/rides/history*',route=>route.request().method()==='GET'
       ?route.fulfill({status:503,json:{error:'unavailable'}}):route.continue(),{times:1});
     await login(buyer,customerOrigin,customer,'customer');
-    await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
+    await buyer.getByText('تعذّر تحميل سجل الرحلات. أعد المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await login(driver,captainOrigin,captain,'captain');
     const firstPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للانطلاق — عنوان متطابق.*15\.2, 44\.2$/});
@@ -59,33 +60,33 @@ async function verify() {
     await buyer.getByLabel('تفاصيل الوصول للانطلاق (اختياري)',{exact:true}).fill('بوابة أولى');
     await buyer.getByLabel('تفاصيل الوصول للوجهة (اختياري)',{exact:true}).fill('بوابة الوجهة');
     await secondPin.click();
-    assert.equal(await buyer.getByLabel('تفاصيل الوصول للانطلاق (اختياري)',{exact:true}).inputValue(),'');
-    assert.equal(await buyer.getByLabel('تفاصيل الوصول للوجهة (اختياري)',{exact:true}).inputValue(),'بوابة الوجهة');
+    await expect(buyer.getByLabel('تفاصيل الوصول للانطلاق (اختياري)',{exact:true})).toHaveValue('');
+    await expect(buyer.getByLabel('تفاصيل الوصول للوجهة (اختياري)',{exact:true})).toHaveValue('بوابة الوجهة');
     await buyer.getByLabel('تفاصيل الوصول للوجهة (اختياري)',{exact:true}).fill('');
     assert.equal(await firstPin.getAttribute('aria-pressed'),'false');
     assert.equal(await secondPin.getAttribute('aria-pressed'),'true');
-    assert.equal(await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).inputValue(),'15.3');
+    await expect(buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true})).toHaveValue('15.3');
     for (const [label,field] of [['استخدام عنوان محفوظ للانطلاق','عنوان الانطلاق'],['استخدام عنوان محفوظ للوصول','عنوان الوصول']]) {
       const choice=buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)});
       assert.equal(await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ آخر$`)}).count(),1);
       await choice.focus();
       await choice.press('Enter');
-      assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+      await expect(buyer.getByLabel(field,{exact:true})).toHaveValue('شارع محفوظ للاختبار');
       const endpoint=field==='عنوان الانطلاق'?'الانطلاق':'الوصول';
-      assert.equal(await buyer.getByLabel('خط عرض '+endpoint+' (اختياري)',{exact:true}).inputValue(),'15.1234567');
-      assert.equal(await buyer.getByLabel('خط طول '+endpoint+' (اختياري)',{exact:true}).inputValue(),'44.1234567');
+      await expect(buyer.getByLabel('خط عرض '+endpoint+' (اختياري)',{exact:true})).toHaveValue('15.1234567');
+      await expect(buyer.getByLabel('خط طول '+endpoint+' (اختياري)',{exact:true})).toHaveValue('44.1234567');
     }
     await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).fill('15.3');
     await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).fill('44.2');
     await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).fill('15.4');
     await buyer.getByLabel('خط طول الوصول (اختياري)',{exact:true}).fill('44.3');
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('عنوان انطلاق جديد');
-    assert.equal(await buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true}).inputValue(),'');
-    assert.equal(await buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true}).inputValue(),'');
-    assert.equal(await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).inputValue(),'15.4');
+    await expect(buyer.getByLabel('خط عرض الانطلاق (اختياري)',{exact:true})).toHaveValue('');
+    await expect(buyer.getByLabel('خط طول الانطلاق (اختياري)',{exact:true})).toHaveValue('');
+    await expect(buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true})).toHaveValue('15.4');
     await buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للوصول — عنوان اختبار المسار.*شارع محفوظ آخر$/}).click();
-    assert.equal(await buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true}).inputValue(),'');
-    assert.equal(await buyer.getByLabel('خط طول الوصول (اختياري)',{exact:true}).inputValue(),'');
+    await expect(buyer.getByLabel('خط عرض الوصول (اختياري)',{exact:true})).toHaveValue('');
+    await expect(buyer.getByLabel('خط طول الوصول (اختياري)',{exact:true})).toHaveValue('');
     console.log('PASS Ride location changes clear only their own coordinates');
     if(process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE) {
       const viewport=buyer.viewportSize();
@@ -238,7 +239,7 @@ async function verify() {
     await rideSearch.fill(String(ride.id).replace(/[0-9]/g,n=>String.fromCharCode(0x660+Number(n))));
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
-    assert.equal(await rideSearch.inputValue(),'');
+    await expect(rideSearch).toHaveValue('');
     await verifyHistoryPage(buyer,{endpoint:'/mobility/rides',id:ride.id,label:'رحلة',
       more:'عرض رحلات سابقة إضافية',refresh:'تحديث',search:'البحث برقم الرحلة في السجل',
       denied:'انتهت صلاحية الوصول إلى سجل الرحلات.',reload:'إعادة تحميل سجل الرحلات'});
@@ -335,8 +336,8 @@ async function verify() {
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill('وجهة محفوظة للاختبار');
     await buyer.getByRole('button',{name:'طلب الرحلة',exact:true}).click();
     await buyer.getByText('لم يُقبل طلب الرحلة. راجع البيانات ومناطق الخدمة المحدّثة.',{exact:true}).waitFor();
-    assert.equal(await buyer.getByLabel('عنوان الانطلاق',{exact:true}).inputValue(),'عنوان محفوظ للاختبار');
-    assert.equal(await buyer.getByLabel('عنوان الوصول',{exact:true}).inputValue(),'وجهة محفوظة للاختبار');
+    await expect(buyer.getByLabel('عنوان الانطلاق',{exact:true})).toHaveValue('عنوان محفوظ للاختبار');
+    await expect(buyer.getByLabel('عنوان الوصول',{exact:true})).toHaveValue('وجهة محفوظة للاختبار');
     await buyer.unroute('**/mobility/rides');
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
     await buyer.getByRole('button',{name:'حسابي',exact:true}).first().click();

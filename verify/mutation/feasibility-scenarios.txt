@@ -1,0 +1,66 @@
+$ node --test apps/operator/src/features/feasibility/feasibility.test.cjs
+mutate feasibility-scenarios
+files apps/operator/src/features/feasibility/feasibility.ts
+planted 40 of 505 possible edits (sampled, seed 1, at most 40).
+killed    33. The check failed on a planted defect.
+survived  7. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     33 of 40 caught of the defects that ran, 82.5%.
+
+survivors. Each is a defect the check did not notice.
+  apps/operator/src/features/feasibility/feasibility.ts:83  word: 'pending' becomes 'cancel_scheduled'
+  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'submit' becomes 'property'
+  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'approve' becomes 'property'
+  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'reject' becomes 'vehicles'
+  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'expire' becomes 'cancel_scheduled'
+  apps/operator/src/features/feasibility/feasibility.ts:112  word: 'reserved' becomes 'services'
+  apps/operator/src/features/feasibility/feasibility.ts:112  word: 'settled' becomes 'vehicles'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    apps/operator/src/features/feasibility/feasibility.ts:15  arithmetic: - becomes +. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:39  operand: delete || day >= subscription.endsDay. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:40  condition: subscription.orders.length >= subscription.plan.included becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:47  word: 'cancel_scheduled' becomes 'active'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:47  word: 'cancel_scheduled' becomes 'services'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:52  number: 100 becomes 101. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:53  number: 300 becomes 301. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:69  condition: !/^[a-zA-Z0-9_-]{1,64}$/.test(id) becomes false. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:74  compare: < becomes <=. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:79  word: 'goods' becomes 'cancel_scheduled'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:79  word: 'goods' becomes 'draft'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:79  word: 'property' becomes 'active'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:79  word: 'services' becomes 'draft'. exit 1
+  survived  apps/operator/src/features/feasibility/feasibility.ts:83  word: 'pending' becomes 'cancel_scheduled'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'submit' becomes 'property'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'approve' becomes 'property'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'reject' becomes 'vehicles'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:87  word: 'expire' becomes 'cancel_scheduled'
+  killed    apps/operator/src/features/feasibility/feasibility.ts:93  number: 60 becomes 61. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:95  word: 'draft' becomes 'cancel_scheduled'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:100  condition: action === 'submit' && (listing.state === 'draft' || listing.state === 'rejected') && day <... becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:100  word: 'rejected' becomes 'active'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:100  logic: && becomes ||. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:102  word: 'approve' becomes 'goods'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:102  word: 'pending' becomes 'property'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:105  logic: && becomes ||. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:106  number: 1 becomes 0. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:107  condition: action === 'expire' && listing.state === 'published' && day >= listing.expiresDay becomes false. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:107  word: 'expire' becomes 'active'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:107  word: 'expire' becomes 'services'. exit 1
+  survived  apps/operator/src/features/feasibility/feasibility.ts:112  word: 'reserved' becomes 'services'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:112  word: 'settled' becomes 'vehicles'
+  killed    apps/operator/src/features/feasibility/feasibility.ts:116  boolean: false becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:133  condition: budget.stopped || amount > budget.limit - budgetUsed(budget) becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:133  operand: delete || amount > budget.limit - budgetUsed(budget). exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:133  throw: delete throw new Error('الميزانية لا تسمح بطلب جديد');. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:139  condition: !request || request.state === 'settled' becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:140  word: 'unknown' becomes 'goods'. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:148  condition: request.actual !== actual becomes false. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:152  word: 'settled' becomes 'services'. exit 1

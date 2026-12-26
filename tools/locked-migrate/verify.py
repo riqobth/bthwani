@@ -9,6 +9,9 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from category_icon_concurrency import verify as verify_category_icon_concurrency
+from categorized_product_concurrency import verify as verify_categorized_product_concurrency
+from enterprise_service_retirement import verify as verify_enterprise_service_retirement
 from financial_policy_concurrency import verify as verify_financial_policy_concurrency
 from merchant_coupon_refund_concurrency import verify as verify_merchant_coupon_refund_concurrency
 from measured_order_concurrency import verify as verify_measured_order_concurrency
@@ -2378,11 +2381,52 @@ try:
             "(19999801,'https://example.com/legacy-delivered',1,'delivered','old-delivery',19999802,9);")
         # Apply all remaining product migrations before choosing probe versions.
         # Otherwise a new migration can collide with the synthetic lock probe.
+        result=finish(start(migrations,316))
+        check("v316 is ready for enterprise service retirement",result[0]==0 and version()=="316")
+        verify_enterprise_service_retirement(sql,lambda target:finish(start(migrations,target)),version,check)
         result=finish(start(migrations))
         if result[0]: print("Current migration diagnostic:",result[2][-2500:],flush=True)
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/central_product_taxonomy.sql").open() as fixture:
+            taxonomy=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                            "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if taxonomy.returncode: print("Central taxonomy fixture:",taxonomy.stderr[-2500:],flush=True)
+        check("Platform categories enforce ownership, hierarchy, assignment and discovery",taxonomy.returncode==0)
+        with (SOURCE.parent/"tests/category_icon_library.sql").open() as fixture:
+            icons=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                          "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if icons.returncode: print("Category icon fixture:",icons.stderr[-2500:],flush=True)
+        check("Category icons enforce ownership, replay, visibility and category revisions",icons.returncode==0)
+        sql("INSERT INTO identity.people(id) VALUES (92671); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('92671000-0000-4000-8000-000000000001',92671); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (92671,92671,'active')")
+        discovery_operator="92671000-0000-4000-8000-000000000001"
+        verify_category_icon_concurrency(sql,cash_writer,finish,wait,sleeping,check,discovery_operator)
+        with (SOURCE.parent/"tests/categorized_operator_products.sql").open() as fixture:
+            categorized=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                                "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if categorized.returncode: print("Categorized product fixture:",categorized.stderr[-2500:],flush=True)
+        check("Operator product creation enforces category, authorization and replay",categorized.returncode==0)
+        verify_categorized_product_concurrency(sql,cash_writer,finish,wait,sleeping,check,discovery_operator)
+        discovery_payload='{"nameAr":"تصنيف تزامن الظهور","destination":"stores","icon":"meat","sortOrder":9999,"active":true}'
+        discovery_id=json.loads(sql(f"SELECT merchants.manage_discovery_category('{discovery_operator}',0,gen_random_uuid(),NULL,'{discovery_payload}')"))["id"]
+        discovery_order=sql("SELECT jsonb_agg(jsonb_build_object('id',id,'revision',revision::text) ORDER BY sort_order DESC,id DESC) FROM merchants.discovery_categories")
+        order_call=f"SELECT merchants.order_discovery_categories('{discovery_operator}','{discovery_order}');"
+        edit_call=f"SELECT merchants.manage_discovery_category('{discovery_operator}',{discovery_id},NULL,1,'{discovery_payload.replace('9999','9998')}');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+edit_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+order_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%order_discovery_categories%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent discovery edits reject stale full-registry ordering",one[0]==two[0]==0 and two[1].strip()=="409" and
+              sql(f"SELECT sort_order||','||revision FROM merchants.discovery_categories WHERE id={discovery_id}")=="9998,2")
+        with (SOURCE.parent/"tests/enterprise_service_retirement.sql").open() as fixture:
+            retirement=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                              "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if retirement.returncode: print("Retirement fixture:",retirement.stderr[-2500:],flush=True)
+        check("Retirement preserves historical data and parcel quote privileges",retirement.returncode==0)
         with (SOURCE.parent/"tests/fulfillment_vehicle_claim.sql").open() as fixture:
             claim=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
                           "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
@@ -2407,7 +2451,6 @@ try:
         if parcel_pins.returncode: print("Required parcel pin fixture:",parcel_pins.stderr[-2500:],flush=True)
         check("Required parcel pins preserve runtime scope, replay and historical readback",parcel_pins.returncode==0)
         for filename, description in (
-            ("enterprise_service_requests.sql", "Enterprise requests preserve policy, private documents and quote consent"),
             ("parcel_policy.sql", "Parcel policies preserve versioned eligibility and return authority"),
             ("financial_policy_authority.sql", "Financial policy requires current scoped authority and immutable receipts"),
             ("merchant_coupon_full_refund.sql", "Full coupon refunds preserve captured net, settlement, scope and replay"),
@@ -2419,8 +2462,6 @@ try:
             ("order_payment_terms_fence.sql", "Order payments bind reviewed terms, identity and replay"),
             ("mixed_order_payment.sql", "Mixed payments preserve both sources, custody, settlement and scoped readback"),
             ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
-            ("service_execution.sql", "Service execution preserves immutable commitments and authorized replay"),
-            ("service_correspondence.sql", "Service correspondence preserves scoped access and authorized replay"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
             ("shopping_runtime.sql", "Shopping replay, runtime access and current quote consent"),
@@ -2428,6 +2469,7 @@ try:
             ("shopping_destination_runtime.sql", "Shopping destinations preserve privacy, consent and historical recovery"),
             ("shopping_hub_receipt_runtime.sql", "Shopping hub receipts preserve purchase evidence, authorization and replay"),
             ("shopping_vehicle_policy.sql", "Shopping vehicle policy preserves activation, document authority and shared reservations"),
+            ("store_order_attention.sql", "Store order attention is scoped, bounded and ordered by actionable facts"),
             ("shopping_groups.sql", "Shopping groups preserve authorization, shared reservation and individual hub custody"),
             ("measured_procurement.sql", "Measured purchases preserve typed stock, receipt identity and authorization"),
         ):
@@ -2441,6 +2483,12 @@ try:
                            stdin=fixture,capture_output=True,text=True,timeout=30)
         if barcode.returncode: print("Marketplace barcode fixture:",barcode.stderr[-2500:],flush=True)
         check("Current marketplace barcode projection respects consent and withdrawal",barcode.returncode==0)
+
+        with (SOURCE.parent/"tests/marketplace_text_search.sql").open() as fixture:
+            search=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
+                          stdin=fixture,capture_output=True,text=True,timeout=30)
+        if search.returncode: print("Marketplace text fixture:",search.stderr[-2500:],flush=True)
+        check("Marketplace text reaches all consenting Stores and preserves direct search scope",search.returncode==0)
 
         with (SOURCE.parent/"tests/marketplace_basket_comparison.sql").open() as fixture:
             basket=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],
@@ -2478,6 +2526,12 @@ try:
         check("Operator store ranking does not compare amounts across currencies",ranking.returncode==0)
 
         verify_financial_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        with (SOURCE.parent/"tests/merchant_coupon_full_refund.sql").open() as fixture:
+            marketing_sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                                     "-v","marketing_sources=1","-U","postgres","-d","stores"],
+                                    stdin=fixture,capture_output=True,text=True,timeout=30)
+        if marketing_sources.returncode: print("Marketing evidence fixture:",marketing_sources.stderr[-2500:],flush=True)
+        check("Campaign links, return customers and platform revenue preserve scoped evidence",marketing_sources.returncode==0)
         with (SOURCE.parent/"tests/merchant_coupon_full_refund.sql").open() as fixture:
             coupon_setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
                                  "-v","coupon_refund_concurrency=1","-U","postgres","-d","stores"],

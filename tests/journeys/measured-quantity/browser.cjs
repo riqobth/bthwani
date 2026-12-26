@@ -181,6 +181,38 @@ async function verify(){
   await button(c,'طلباتي').click();
   await c.getByText('طلب رقم '+order.id,{exact:true}).waitFor();
   await c.getByText(/أرز واجهة القياس.*400 غ/).first().waitFor();
+  stage='review current measured terms before choosing a new quantity';
+  const card=c.getByTestId('customer-history-order-'+order.id);
+  await button(card,'إلغاء الطلب').click();
+  await button(card,'تأكيد الإلغاء').click();
+  await button(c,'الطلبات السابقة').click();
+  await card.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
+  await c.getByText('مراجعة إعادة الطلب '+order.id,{exact:true}).waitFor();
+  await c.getByText(/السعر الحالي لكل 1000/).waitFor();
+  const choose=button(c,'تحديد مقدار جديد في المتجر');
+  assert.ok(await choose.isEnabled());
+  const measuredRead=url=>url.pathname===`/public/stores/${store}/variable-offers`;
+  await c.route(measuredRead,route=>route.fulfill({status:503,body:'unavailable'}));
+  await button(c,'تحديث توفر المنتجات').click();
+  await c.getByText('تعذّر تحديث عرض القياس.',{exact:true}).waitFor();
+  assert.equal(await choose.count(),0);
+  await c.unroute(measuredRead);
+  await c.route(measuredRead,async route=>{
+   const response=await route.fetch();
+   const rows=await response.json();
+   await route.fulfill({response,json:rows.map(row=>row.itemId===created.itemId?{...row,rateMinor:row.rateMinor+1}:row)});
+  });
+  await button(c,'تحديث توفر المنتجات').click();
+  await c.getByText('تغيّر سعر القياس أو العملة. راجع السعر الحالي قبل تحديد مقدار جديد.',{exact:true}).waitFor();
+  await choose.waitFor();
+  await c.unroute(measuredRead);
+  const writes=[];
+  const recordWrite=r=>{if(new URL(r.url()).pathname==='/orders'&&r.method()!=='GET')writes.push(r.url())};
+  c.on('request',recordWrite);
+  await choose.click();
+  await c.waitForURL(url=>url.pathname==='/store/'+store&&url.searchParams.get('measuredItem')===String(created.itemId));
+  assert.deepEqual(writes,[]);
+  c.off('request',recordWrite);
   stage='marketplace measured barcode pagination and return';
   await coverage.checkpoint(c);await c.goto(origin+'/?browse=1');
   let barcodeRows;
@@ -195,6 +227,7 @@ async function verify(){
    }
    return route.fulfill({json:barcodeRows});
   });
+  await button(c,'البحث بالباركود').click();
   await c.getByLabel('باركود المنتج',{exact:true}).fill('00000000000017');
   await button(c,'البحث عن عروض الباركود').click();
   await button(c,'عروض القياس التالية').click();

@@ -157,13 +157,13 @@ jobs:
           FAST_ONLY: ${{ needs.scope.outputs.run_fast_check_only }}
         run: |
           if [ "$FAST_ONLY" = true ]; then
-            node --test infra/dev/check-fast.test.cjs
+            node --test infra/dev/check-fast.test.cjs infra/dev/watch-quality.test.cjs
             if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
               git diff --name-only --diff-filter=AM "${{ needs.scope.outputs.pr_base }}...HEAD" -- 'tests/journeys/**/*.cjs' | xargs -r -n1 node --check
             fi
           else
             node infra/dev/check-workspace.cjs
-            node --test infra/dev/check-fast.test.cjs infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
+            node --test infra/dev/check-fast.test.cjs infra/dev/watch-quality.test.cjs infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
             sh tests/journeys/merchant-store-access/qualification/verify-client.sh
           fi
           if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
@@ -175,6 +175,7 @@ jobs:
         if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
         env:
           BUILD_APPS: ${{ needs.scope.outputs.build_apps }}
+          EXPO_PUBLIC_CUSTOMER_ORIGIN: http://customer.localhost:13000
         run: |
           if [ -n "$BUILD_APPS" ]; then
             pnpm exec nx run-many -t build:web --projects "$BUILD_APPS" --parallel=2 --skip-nx-cache --outputStyle=static

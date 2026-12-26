@@ -21,10 +21,10 @@ func TestShoppingEvidenceValidation(t *testing.T) {
 		}
 		return b
 	}
-	if _, ok := parseShoppingEvidence(encode(item), nil); !ok {
+	if _, ok := parseShoppingEvidence(encode(item), nil, false); !ok {
 		t.Fatal("valid delivered evidence rejected")
 	}
-	if _, ok := parseShoppingEvidence(encode(item, item), nil); ok {
+	if _, ok := parseShoppingEvidence(encode(item, item), nil, false); ok {
 		t.Fatal("duplicate request accepted")
 	}
 	for _, field := range []string{"internationalShipMinor", "dutiesFeesMinor", "localDeliveryMinor"} {
@@ -33,15 +33,15 @@ func TestShoppingEvidenceValidation(t *testing.T) {
 			copy[k] = v
 		}
 		copy[field] = nil
-		if _, ok := parseShoppingEvidence(encode(copy), nil); ok {
+		if _, ok := parseShoppingEvidence(encode(copy), nil, false); ok {
 			t.Errorf("null %s accepted as zero", field)
 		}
 		delete(copy, field)
-		if _, ok := parseShoppingEvidence(encode(copy), nil); ok {
+		if _, ok := parseShoppingEvidence(encode(copy), nil, false); ok {
 			t.Errorf("missing %s accepted as zero", field)
 		}
 	}
-	if _, ok := parseShoppingEvidence([]byte(`{"items":[]}`), nil); ok {
+	if _, ok := parseShoppingEvidence([]byte(`{"items":[]}`), nil, false); ok {
 		t.Fatal("missing cursor accepted")
 	}
 	for key, value := range map[string]any{
@@ -53,12 +53,19 @@ func TestShoppingEvidenceValidation(t *testing.T) {
 			copy[k] = v
 		}
 		copy[key] = value
-		if _, ok := parseShoppingEvidence(encode(copy), nil); ok {
+		if _, ok := parseShoppingEvidence(encode(copy), nil, false); ok {
 			t.Errorf("invalid %s accepted", key)
 		}
 	}
 	item["outcome"], item["settlementState"] = "returned", "not_delivered"
-	if page, ok := parseShoppingEvidence(encode(item), nil); !ok || page.Items[0].SettlementState != httpapi.NotDelivered {
+	if page, ok := parseShoppingEvidence(encode(item), nil, false); !ok || page.Items[0].SettlementState != httpapi.NotDelivered {
 		t.Fatal("returned evidence rejected or treated as payable")
+	}
+	if _, ok := parseShoppingEvidence(encode(item), nil, true); ok {
+		t.Fatal("returned evidence accepted in policy-required results")
+	}
+	item["outcome"], item["settlementState"] = "delivered", "policy_required"
+	if _, ok := parseShoppingEvidence(encode(item), nil, true); !ok {
+		t.Fatal("delivered policy-required evidence rejected")
 	}
 }

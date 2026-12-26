@@ -131,7 +131,12 @@ async function verify(){
   const input=store.getByLabel('رقم الطلب',{exact:true});
   const search=store.getByRole('button',{name:'البحث برقم الطلب',exact:true});
   const requests=[];
-  store.on('request',r=>{if(r.method()==='GET'&&new URL(r.url()).pathname.startsWith('/stores/'+order.storeId+'/orders/'))requests.push(r)});
+  store.on('request',r=>{
+   const pathname=new URL(r.url()).pathname;
+   const base='/stores/'+order.storeId+'/orders/';
+   if(r.method()==='GET'&&pathname.startsWith(base)&&
+    ![base+'attention',base+'summary'].includes(pathname))requests.push(r);
+  });
   await input.fill('١٫٥');
   assert.ok(await search.isDisabled());
   await input.fill(String(order.id).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]));

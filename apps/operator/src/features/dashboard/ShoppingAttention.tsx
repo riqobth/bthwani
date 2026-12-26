@@ -26,7 +26,7 @@ export function ShoppingAttention({client,session,active,refresh,onNavigate,onUn
    if(document.visibilityState==='hidden')return;
    const current=++generation;
    try{
-    const page=await client.operatorShoppingFinanceEvidence(session);
+    const page=await client.operatorShoppingFinanceEvidence(session,undefined,'policy_required');
     if(live&&current===generation)setSnapshot({client,session,page,at:new Date().toISOString()});
    }catch(error){
     if(!live||current!==generation)return;
@@ -57,7 +57,7 @@ export function ShoppingAttention({client,session,active,refresh,onNavigate,onUn
    !attention?<Typography.Text role="status">جارٍ قراءة أدلة التسوق…</Typography.Text>:
    <div style={{display:'grid',gap:spacing.md}}>
     <Typography.Text type="secondary">{'مصدر القراءة: أدلة العهدة المالية · وقت الاستلام '+formatProductDateTime(current?.at??'')}</Typography.Text>
-    {attention.items.length===0?<Typography.Text>لا تظهر تسليمات تحتاج سياسة مالية في الصفحة الحالية.</Typography.Text>:null}
+    {attention.items.length===0?<Typography.Text>لا توجد تسليمات تحتاج سياسة مالية.</Typography.Text>:null}
     {attention.items.map(item=><Flex key={item.evidenceId} align="center" justify="space-between" wrap="wrap" gap="small">
      <div><Typography.Text strong>{'طلب تسوق #'+item.requestId+' · السياسة المالية مطلوبة'}</Typography.Text>
       <div><Typography.Text type="secondary">{'إجمالي العرض المقبول '+formatMoney(item.productMinor+item.internationalShipMinor+item.dutiesFeesMinor+item.localDeliveryMinor,item.currency)+' · '+formatProductDateTime(item.occurredAt)}</Typography.Text></div></div>

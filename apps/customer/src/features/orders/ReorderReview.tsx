@@ -7,6 +7,7 @@ import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/comp
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import {mergeReorder,reorderRows,suggestReorderQuantity} from '../cart/reorder';
 import {draftQuantity} from '../cart/cart';
+import {MeasuredReorderReview} from './MeasuredReorderReview';
 
 type Props={order:Order;client:ReturnType<typeof productClient>;scope:string;book:CartDraftBook;busy:boolean};
 
@@ -18,12 +19,10 @@ function ScopedReorderButton(props:Props){
  const [open,setOpen]=useState(false);
  if(['pending','accepted','ready'].includes(props.order.status))return null;
  const measured=props.order.items.find(item=>item.measuredQuantity);
- if(measured)return <Button variant="secondary" disabled={props.busy} onPress={()=>router.replace({
-  pathname:'/store/[id]',params:{id:String(props.order.storeId),measuredItem:String(measured.itemId)}
- })}>تحديد مقدار جديد في المتجر</Button>;
  return <>
   <Button variant="secondary" disabled={props.busy||!props.order.items.length} onPress={()=>setOpen(true)}>مراجعة إعادة الطلب</Button>
-  {open?<ReorderReview {...props} onClose={()=>setOpen(false)}/>:null}
+  {open?(measured?<MeasuredReorderReview order={props.order} line={measured} client={props.client} busy={props.busy} onClose={()=>setOpen(false)}/>:
+   <ReorderReview {...props} onClose={()=>setOpen(false)}/>):null}
  </>;
 }
 

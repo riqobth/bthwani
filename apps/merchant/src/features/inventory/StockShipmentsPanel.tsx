@@ -43,10 +43,24 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
   expiryGeneration.current++;setExpiryPage(null);
   lotGeneration.current++;setLotPage(null);setAllocation(null);
   setAction('dispatch');setShipment(null);setReview(false);
-  try{
-   const [page,balances]=await Promise.all([actions.read(itemId,before),locations.read(itemId)]);
-   setRows(prev=>before&&prev?[...prev,...page]:page);setPlaces(balances);
-  }catch{setMessage('تعذر تحميل الشحنات أو أرصدة المواقع. أعد المحاولة.')}
+  const [pageResult,balancesResult]=await Promise.allSettled([
+   actions.read(itemId,before),
+   locations.read(itemId),
+  ]);
+  const messages:string[]=[];
+  if(pageResult.status==='fulfilled'){
+   const page=pageResult.value;
+   setRows(prev=>before&&prev?[...prev,...page]:page);
+  }else{
+   messages.push('تعذر تحميل الشحنات.');
+  }
+  if(balancesResult.status==='fulfilled'){
+   setPlaces(balancesResult.value);
+  }else{
+   setPlaces(undefined);
+   messages.push('تعذر تحميل أرصدة المواقع، لذا الإرسال الجديد متوقف حتى تتوفر.');
+  }
+  setMessage(messages.length?`${messages.join(' ')} أعد المحاولة.`:'');
  }
  async function history(id:string,before?:string){
   try{

@@ -34,7 +34,11 @@ async function run(){
   const name='متجر اختبار المظهر '+Date.now();
   const store=await request(m,origins.merchant,'POST','/stores',{name,requestId:require('node:crypto').randomUUID()});
   const profile=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
-  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{...profile,city:'عدن',address:'شارع الاختبار',activity:'بقالة',stage:'submitted'});
+  const categoryId=fixture?input[4]:input.categoryId;
+  assert.ok(Number.isSafeInteger(categoryId)&&categoryId>0,'A synthetic Store category is required');
+  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{
+   name:profile.name,revision:profile.revision,city:'عدن',address:'شارع الاختبار',categoryId,stage:'submitted'
+  });
   const o=await login('operator',origins.operator,operator);
   await o.getByText('الرئيسية',{exact:true}).first().waitFor();
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
@@ -59,6 +63,7 @@ async function run(){
   await dialog.click();
   await m.getByRole('button',{name:'بارز',exact:true}).click();
   await m.getByRole('button',{name:'أزرق',exact:true}).click();
+  await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#2455E6'));
   assert.equal(await m.getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
   await m.getByText('احفظ المسودة أولًا قبل الإرسال للمراجعة.',{exact:true}).waitFor();
   assert.equal(await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).isDisabled(),true);
@@ -138,6 +143,7 @@ async function run(){
     await m.getByRole('dialog').getByText('أدخل لونًا بصيغة HEX صحيحة.',{exact:true}).waitFor();
     assert.equal(await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).isDisabled(),true);
     await m.getByRole('dialog').getByRole('button',{name:'أخضر',exact:true}).click();
+    await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#176344'));
     assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
     let release;
     const gate=new Promise(resolve=>{release=resolve});
@@ -158,6 +164,7 @@ async function run(){
     await m.unroute('**/merchant/appearance');
     await m.getByRole('dialog').getByRole('button',{name:'إعادة التحميل',exact:true}).click();
     await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').waitFor();
+    await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#176344'));
     assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
     assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#176344');
    }finally{

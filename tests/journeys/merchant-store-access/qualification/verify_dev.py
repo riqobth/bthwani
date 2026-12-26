@@ -16,7 +16,8 @@ from commission_policy import configure_synthetic_commission
 from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
-BATCHABLE_JOURNEYS += ('enterprise-services','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement',)
+BATCHABLE_JOURNEYS += ('merchant-order-attention','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
+BATCHABLE_JOURNEYS += ('store-index-html','platform-categories')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -78,6 +79,12 @@ def stop_api(process):
    process.kill();process.wait(timeout=5)
    raise RuntimeError('API failed to drain')
 def sql(q, database='stores'): return docker('exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-At','-c',q)
+@functools.lru_cache(maxsize=8)
+def store_category_id(name):
+ if name not in ('المطاعم','البقالات والسوبر ماركت','المخابز والحلويات'):raise ValueError('unknown fixture category')
+ return int(sql("SELECT id FROM merchants.discovery_categories WHERE name_ar='"+name+"'"))
+def draft_payload(profile):
+ return {k:v for k,v in profile.items() if k!='activity'}
 def wait(fn):
  for i in range(180):
   try:
@@ -239,7 +246,8 @@ try:
    check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   seed_base()
   def start_api(binary):
-   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
+   customer_index='store-index-html' in focused_journeys
+   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_BROWSER_ORIGINS':','.join([browser_origin,*role_origins.values()]) if role_origins else '','BTHWANI_API_WEB_ROOT':str((ROOT/'apps/customer' if customer_index else APP)/'dist'),'BTHWANI_API_CUSTOMER_WEB_ORIGIN':browser_origin if customer_index else ''})
    # The API writes its loopback URL in one short line. Never wait for a newline.
    if not select.select([server.stdout],[],[],15)[0]:
     stop_api(server)
@@ -271,7 +279,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund')):
+  if any(mode in focused_journeys for mode in ('account-recovery','platform-categories','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -336,7 +344,7 @@ try:
    # public fields here and verify the flag independently at its owner.
    if status==200 and path.startswith('/public/stores/') and isinstance(value,dict):
     assert isinstance(value.get('indexable'),bool)
-    value={k:v for k,v in value.items() if k!='indexable'}
+    value={k:v for k,v in value.items() if k not in ('indexable','searchMetadata')}
    return status,value
   def alternate_address_area(city,store_id,operator,merchant):
    status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
@@ -507,7 +515,7 @@ try:
     check('comparison Store created',st==200)
     sid=store['id']
     check('comparison Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))[0]==200)
     check('comparison Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
      {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
     st,target=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e3234567-1111-4111-8111-222222222222',
@@ -743,18 +751,23 @@ try:
     check('Customer catalogue pages and search in browser',True)
    if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_POSTMAN'):
     category=json.loads(sql(f"""SELECT catalog.manage_product_category('{op[0]}'::uuid,'create',0,gen_random_uuid(),NULL,
-     '{{"nameAr":"حبوب التصفح","nameEn":"Browse grains","aliases":["حبوب خاصة"],"active":true}}')"""))
-    product=json.loads(sql(f"""SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'منتج التصنيف','','قطعة','{{}}','')"""))
-    assigned=sql(f"SELECT catalog.assign_product_category('{op[0]}'::uuid,{product['productId']},1,{category['id']})->>'revision'")
+     '{{"nameAr":"حبوب التصفح","nameEn":"Browse grains","aliases":["حبوب خاصة"],"active":true,"parentId":null,"sortOrder":100,"icon":"layers"}}')"""))
+    check('Public category fixture created',isinstance(category,dict) and category['active'])
+    def categorized_product(title,unit):
+     result=json.loads(sql(f"SELECT catalog.create_categorized_shared_product('{op[0]}'::uuid,gen_random_uuid(),{category['id']},'{title}','','{unit}','{{}}','')"))
+     check('Public product fixture has its category',isinstance(result,dict) and result['revision']=='2' and
+      sql(f"SELECT category_id FROM catalog.shared_products WHERE id={result['productId']}")==str(category['id']))
+     return result
+    product=categorized_product('منتج التصنيف','قطعة')
     offer=json.loads(sql(f"SELECT catalog.create_shared_catalogue_offer('{subject}'::uuid,{pub_id},{product['variantId']},gen_random_uuid(),'قطعة',100,'YER',5,true)"))
-    check('Public category browser fixture assigned',assigned=='2' and offer['itemId']>0)
+    check('Public category browser fixture assigned',offer['itemId']>0)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-category-browser.cjs'],
        input=json.dumps([url,pub_id,offer['itemId']]),text=True,timeout=90,check=True)
      check('Customer category filtering, search and retry in browser',True)
-     measured_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة','','قياس','{{}}','')"))
+     measured_product=categorized_product('أرز المقارنة','قياس')
      measured=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{measured_product['variantId']},gen_random_uuid(),'عبوة 300 غ',300,'YER',10,true,'mass',300,3000,1000)"))
-     larger_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة الكبير','','قياس','{{}}','')"))
+     larger_product=categorized_product('أرز المقارنة الكبير','قياس')
      larger=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{larger_product['variantId']},gen_random_uuid(),'عبوة 500 غ',400,'YER',10,true,'mass',500,5000,800)"))
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/comparable-pack-browser.cjs'],
        input=json.dumps([url,pub_id,measured['itemId'],larger['itemId']]),text=True,timeout=90,check=True)
@@ -876,6 +889,33 @@ try:
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='platform-categories':
+    if os.environ.get('BTHWANI_BROWSER')!='1':raise RuntimeError('platform-categories requires BTHWANI_BROWSER=1')
+    stage='platform categories fixture'
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/category-icons',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'iconRequest':str(uuidlib.uuid4())},check)
+    name='متجر فئات الاختبار'
+    st,store=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':name},token(a[1]))
+    check('category fixture Store created',st==200)
+    sid=store['id']
+    st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع الاختبار',
+     'categoryId':store_category_id('المطاعم'),'revision':'1','stage':'submitted'},token(a[1]))
+    check('category fixture Store submitted',st==200)
+    check('category fixture Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+     {'decision':'publish','revision':'2','note':''},token(c[1]))[0]==200)
+    check('category fixture Store joins marketplace',call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':True,'revision':'1'},token(a[1]))[0]==200)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'platform-categories/browser.cjs'],
+     input=json.dumps([role_origins,a[2:],c[2:],name]),text=True,timeout=180,check=True)
+    categories=get('/discovery-categories')[1]
+    category=next(x for x in categories if x['nameAr']=='مطاعم مخصصة للمنصة')
+    check('Store category assignment persists',get(f'/public/stores/{sid}')[1]['categoryId']==category['id'])
+    requests=get(f'/stores/{sid}/product-category-requests',a[1])[1]
+    check('Merchant category request approved into platform taxonomy',
+     any(x['nameAr']=='تصنيف اختبار مقترح' and x['state']=='approved' for x in requests))
+    return
    if mode in ('measured-quantity','measured-procurement'):
     from types import SimpleNamespace
     from harness import SyntheticIdentity
@@ -951,46 +991,6 @@ try:
      call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
     runpy.run_path(str(JOURNEYS/'vehicle-assignment/verify.py'))['verify'](fixture,*actors)
     return
-   if mode=='enterprise-services':
-    stage='enterprise service contracts and browser journeys'
-    runpy.run_path(str(JOURNEYS/'enterprise-services/contract.py'))['verify_enterprise_services'](url,b[1],a[1],c[1],call,token,check,sql)
-    if os.environ.get('BTHWANI_POSTMAN'):
-     runpy.run_path(str(JOURNEYS/'enterprise-services/postman_fixture.py'))['qualify_enterprise_postman'](pathlib.Path(os.environ['BTHWANI_WORKTREE']),
-      pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),url,b[1],a[1],c[1],call,token,check)
-    else:
-     print('NOT RUN optional enterprise service Postman checks (BTHWANI_POSTMAN unset)',flush=True)
-    st,policy=call(url,'/operator/logistics/service-policies','PUT',{
-     'code':'synthetic_service','revision':0,'name':'خدمة الاختبار','active':True,
-     'requiresLocations':True,'requiredDocumentKinds':['manifest'],
-     'quoteTerms':'شروط عرض اصطناعية','cancellationTerms':'شروط إلغاء اصطناعية'},token(c[1]))
-    check('synthetic service policy published',st==200)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/customer-browser.cjs'],
-     input=json.dumps([url,b[2:],c[2:],policy]),text=True,timeout=180,check=True)
-    check('Customer enterprise request, document, quote and cancellation browser',True)
-    st,request=call(url,'/logistics/service-requests','POST',{
-     'requestId':str(uuidlib.uuid4()),'policyCode':policy['code'],'policyRevision':policy['revision'],
-     'description':'طلب اختبار المشغّل','pickupAddress':'شارع الاستلام','pickupLatitude':15.3,'pickupLongitude':44.2,
-     'dropoffAddress':'شارع التسليم','dropoffLatitude':15.4,'dropoffLongitude':44.3},token(b[1]))
-    check('Operator browser request created',st==200)
-    import base64
-    st,uploaded=call(url,f"/logistics/service-requests/{request['id']}/documents",'POST',{
-     'requestId':str(uuidlib.uuid4()),'revision':request['revision'],'kind':'manifest',
-     'base64':base64.b64encode(b'%PDF-1.7 synthetic manifest %%EOF').decode()},token(b[1]))
-    check('Operator browser private document seeded',st==200 and len(uploaded['documents'])==1)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/enterprise-service-browser.cjs'],
-     input=json.dumps([url,c[2:],request['id'],b[1]]),text=True,timeout=180,check=True)
-    status,quoted=call(url,f"/logistics/service-requests/{request['id']}",
-     headers={**token(b[1]),'X-BTHWANI-Service-Projection':'2'})
-    check('Operator execution is durable and visible to Customer',status==200 and
-     quoted['status']=='completed' and quoted['quote']['amountMinor']==1750 and
-     quoted['executionStartedAt'] is not None and quoted['executionCompletedAt'] is not None)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/execution-customer-browser.cjs'],
-     input=json.dumps([url,b[2:],a[2:],request['id']]),text=True,timeout=180,check=True)
-    check('Customer sees scoped completed enterprise execution',True)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'enterprise-services/correspondence-browser.cjs'],
-     input=json.dumps([url,b[2:],a[2:],c[2:]]),text=True,timeout=180,check=True)
-    check('Customer and Operator recover private service correspondence',True)
-    return
    if mode=='parcel-policy':
     stage='parcel policy authorization and browser journey'
     st,city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
@@ -1015,7 +1015,7 @@ try:
      st,draft=call(url,'/stores','POST',{'requestId':f'b0000000-0000-4000-8000-00000000000{index}','name':name},token(a[1]))
      assert st==200
      sid=draft['id'];stores.append(sid)
-     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert call(url,f'/operator/store-submissions/{sid}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
      assert call(url,f'/stores/{sid}/staff','POST',{'personId':index+1,'role':'orders'},token(a[1]))[0] in (200,201)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-store-access/staff-scope-browser.cjs'],
@@ -1118,7 +1118,7 @@ try:
      check('Store with duplicate display name created',st==200)
      store_id=draft['id']
      check('Store with duplicate display name submitted',call(url,f'/stores/{store_id}/draft','PUT',
-      {'name':name,'city':'عدن','address':'شارع الاختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+      {'name':name,'city':'عدن','address':'شارع الاختبار','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200)
      ids.append(store_id)
     assert ids[0]!=ids[1]
     if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -1224,7 +1224,7 @@ try:
     st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
     check('focused store draft created',st==200)
     f_store_id=f_draft['id']
-    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200)
     check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
    if mode not in ('marketplace-consent','pickup-branch'):
     if historical_refund:
@@ -1257,7 +1257,7 @@ try:
     check('consent is scoped to owner',get(endpoint,b[1])[0]==404 and call(url,endpoint,'PUT',command,token(b[1]))[0]==404)
     status,allowed=call(url,endpoint,'PUT',command,token(a[1]))
     check('owner consent publishes discovery',status==200 and allowed['allowed'] and any(v['id']==f_store_id for v in get('/public/stores')[1]))
-    check('consented store is indexable',get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
+    check('marketplace consent does not enable search indexing',get(f'/public/stores/{f_store_id}')[1]['indexable'] is False)
     check('lost response replay is idempotent',call(url,endpoint,'PUT',command,token(a[1]))==(200,allowed))
     revoke={'allowed':False,'revision':allowed['revision']}
     status,revoked=call(url,endpoint,'PUT',revoke,token(a[1]))
@@ -1286,7 +1286,7 @@ try:
      assert st==200
      second_id=second['id']
      assert call(url,f'/stores/{second_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))[0]==200
-     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert get(f'/public/stores/{second_id}')[0]==404
      sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
       input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area,campaign_id]),text=True,timeout=150,check=True)
@@ -1387,6 +1387,11 @@ try:
     stage='shared catalogue browser'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('shared catalogue requires BTHWANI_BROWSER=1')
+    if os.environ.get('BTHWANI_POSTMAN'):
+     category_id=sql("SELECT id FROM catalog.product_categories WHERE active ORDER BY id LIMIT 1")
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/catalogue-products',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenMerchant':a[1],
+       'categoryId':category_id,'productRequest':str(uuidlib.uuid4())},check)
     legacy_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},'b7900000-0000-4000-8000-000000000001','حليب قديم','قطعة',240,'YER',4,true)"))
     check('historical Store identity prepared for Operator linking',legacy_id>0)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
@@ -1426,6 +1431,12 @@ try:
     return
    if mode=='store-appearance':
     stage='focused store appearance'
+    sql((JOURNEYS/'store-media/qualify.sql').read_text())
+    check('Store media SQL authority, history and cleanup',True)
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-media',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id,
+       'tokenMerchant':a[1],'tokenOperator':c[1],'tokenCustomer':b[1]},check)
     path=f'/stores/{f_store_id}/appearance'
     initial=get(path,a[1])
     check('appearance starts at the default revision',initial[0]==200 and initial[1]['revision']=='0')
@@ -1470,8 +1481,11 @@ try:
      check('Section ordering fixture publishes its order',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
-            input=json.dumps([url,a[2:],c[2:],section_store]),text=True,timeout=130,check=True)
+            input=json.dumps([url,a[2:],c[2:],section_store,store_category_id('البقالات والسوبر ماركت')]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-media/browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=160,check=True)
+     check('Merchant, Operator and Customer media review and recovery journey',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
      check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
@@ -1496,7 +1510,7 @@ try:
     st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))
     assert st==200
     second_id=second['id']
-    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
     assert call(url,f'/operator/store-submissions/{second_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','notification-scope'],
      input=json.dumps([url,a[2:],b[2:],a[2:],{'first':f_store_id,'second':second_id},'متجر سريع']),text=True,timeout=100,check=True)
@@ -1541,9 +1555,51 @@ try:
     return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
+     sql((JOURNEYS/'offer-favorites/qualify.sql').read_text())
+    sql((P/'database/tests/public_store_publication_dates.sql').read_text())
+    if mode=='favorites':
+     sql((P/'database/tests/store_discovery_locations.sql').read_text())
+     check('Store discovery location authorization and lifecycle SQL',True)
+     location_path=f'/stores/{f_store_id}/discovery-location'
+     location=get(location_path,a[1])
+     check('Store discovery location starts private',location[0]==200 and location[1]['latitude'] is None and location[1]['revision']=='0')
+     location_input={'revision':location[1]['revision'],'profileRevision':location[1]['profileRevision'],'latitude':15.3,'longitude':44.2}
+     check('foreign Store location is protected',get(location_path,b[1])[0]==404 and
+       call(url,location_path,'PUT',location_input,token(b[1]))[0]==404)
+     saved_location=call(url,location_path,'PUT',location_input,token(a[1]))
+     check('Store location publishes explicitly and retries safely',saved_location[0]==200 and
+       call(url,location_path,'PUT',location_input,token(a[1]))==saved_location and
+       get(f'/public/stores/{f_store_id}')[1].get('discoveryLocation') is None and
+       get(f'/public/stores/{f_store_id}?includeDiscoveryLocation=true')[1]['discoveryLocation']=={'latitude':15.3,'longitude':44.2})
+     clear={**location_input,'revision':saved_location[1]['revision'],'latitude':None,'longitude':None}
+     check('Store location withdrawal is durable',call(url,location_path,'PUT',clear,token(a[1]))[0]==200 and
+       'discoveryLocation' not in get(f'/public/stores/{f_store_id}?includeDiscoveryLocation=true')[1])
+     if os.environ.get('BTHWANI_NEARBY_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'nearby-stores/merchant-operator-browser.cjs','--fixture'],
+       input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=150,check=True)
+      check('Merchant location publishing and Operator readback browser journey',True)
+    publication=get(f'/public/stores/{f_store_id}?includePublicationTime=true')[1]['publishedAt']
+    stored=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={f_store_id}")
+    public_list=get('/public/stores?includePublicationTime=true')[1]
+    check('public Store publication dates match the Store owner',
+     datetimelib.datetime.fromisoformat(publication.replace('Z','+00:00'))==datetimelib.datetime.fromisoformat(stored.replace('Z','+00:00'))
+     and next(s for s in public_list if s['id']==f_store_id)['publishedAt']==publication
+     and 'publishedAt' not in get(f'/public/stores/{f_store_id}')[1]
+     and all('publishedAt' not in s for s in get('/public/stores')[1]))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-publication-time',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id},check)
+     check('Offer favorites and popularity SQL boundaries',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/offer-favorites',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'storeId':f_store_id,'itemId':f_item['id'],
+        'tokenCustomer':b[1],'tokenOther':c[1]},check)
      if os.environ.get('BTHWANI_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
-       input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
+       input=json.dumps([url,b[2:],c[2:]]),text=True,timeout=150,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'offer-favorites/browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:],f_store_id,f_item['id'],f_item['title']]),text=True,timeout=130,check=True)
+      check('Customer offer favorites, popularity and invoice browser journey',True)
      stage='private Store favorites'
      base='/me/favorite-stores'; path=base+'/'+str(f_store_id)
      put=lambda who:call(url,path,'PUT',None,token(who[1]))
@@ -1554,6 +1610,16 @@ try:
      check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
       get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
      check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
+     selection=base+'?storeIds='+str(f_store_id)
+     empty_favorites={'items':[],'more':False}
+     check('favorite selection returns only the caller’s requested published Stores',
+      get(selection,b[1])==(200,{'items':[{'storeId':f_store_id,'name':'متجر سريع'}],'more':False}) and
+      get(selection,c[1])==(200,empty_favorites) and get(base+'?storeIds=9007199254740991',b[1])==(200,empty_favorites) and
+      call(url,selection)[0]==401)
+     check('favorite selection rejects malformed, repeated or combined inputs',
+      all(get(base+'?'+query,b[1])[0]==400 for query in (
+       'storeIds=', 'storeIds=01', 'storeIds=1,1', 'storeIds=1&storeIds=2', 'storeIds=1&before=2',
+       'storeIds='+','.join(map(str,range(1,52))))))
      consent_path=f'/stores/{f_store_id}/marketplace-consent'
      consent=get(consent_path,a[1])[1]
      check('owner withdraws marketplace visibility',call(url,consent_path,'PUT',
@@ -1561,7 +1627,8 @@ try:
      check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
       get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
      sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
-     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and get(path,b[1])[0]==404 and put(b)[0]==404)
+     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and
+      get(selection,b[1])==(200,empty_favorites) and get(path,b[1])[0]==404 and put(b)[0]==404)
      sql(f"UPDATE merchants.merchants SET state='active' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
      check('restored Store returns to favorites and exclusive cursor works',get(path,b[1])[1]['saved'] and
       get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)
@@ -2338,7 +2405,7 @@ try:
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:],c[2:],original[1]['id'],switched_customer[2:]]),text=True,timeout=160,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
-       input=json.dumps([url,c[2:]]),text=True,timeout=90,check=True)
+       input=json.dumps([url,c[2:],original[0]['id'],f_store_id]),text=True,timeout=90,check=True)
      return
     if mode=='order-history-browser':
      stage='focused Customer order history'
@@ -2501,6 +2568,154 @@ try:
      status==200 and page=={'items':list(reversed(merchant_orders)),'more':False} and order_stat('store')-before==1)
     check('Customer cannot read another account order or Merchant order list',
           get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    return
+   if mode=='customer-order-history-search':
+    stage='Customer order history search'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('customer-order-history-search requires BTHWANI_BROWSER=1')
+    from urllib.parse import urlencode
+    st,second_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000009','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('A second catalogue item is available for multi-line history search',st==200)
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+     SELECT n,gen_random_uuid(),CASE WHEN n=9425 THEN 1 ELSE 2 END,{f_store_id},'pending','YER',CASE WHEN n=9400 THEN 500 ELSE 250 END,'pickup'
+     FROM generate_series(9400,9425) n;
+     INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+     SELECT o.id,i.id,i.stock_id,i.stock_id,CASE WHEN o.id=9400 THEN 'أَرُز أبيض'
+      WHEN o.id=9401 THEN 'خبز بُرّ' WHEN o.id=9425 THEN 'أرز أبيض سري' ELSE 'صنف معتاد' END,
+      'قطعة',250,1,250 FROM commerce.orders o CROSS JOIN catalog.store_items i
+     WHERE o.id BETWEEN 9400 AND 9425 AND i.id={f_item['id']};
+     INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+     SELECT 9400,i.id,i.stock_id,i.stock_id,'خبز بُرّ','رغيف',250,1,250 FROM catalog.store_items i WHERE i.id={second_item['id']};""")
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة تصفية الطلبات')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة تصفية الطلبات')")
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
+      handover_method,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name,delivery_source)
+      SELECT n,gen_random_uuid(),CASE WHEN n=9391 THEN 1 ELSE 2 END,{f_store_id},
+       CASE WHEN n=9392 THEN 'completed' ELSE 'pending' END,'YER',250,'delivery',
+       {area},'مدينة تصفية الطلبات','منطقة تصفية الطلبات','عنوان تجريبي','مستلم تجريبي','bthwani'
+      FROM generate_series(9390,9392) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'طلب توصيل اختباري','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9390 AND 9392 AND i.id={f_item['id']};""")
+    try:
+     route='/orders/page'
+     def search(text,**params):
+      return get(route+'?'+urlencode({'state':'all','search':text,**params}),b[1])
+     ids=lambda result:[o['id'] for o in result[1]['items']]
+     check('Arabic variants and digits find the owned order beyond the first page',
+      ids(search('ارز ابيض'))==[9400] and ids(search('٩٤٠٠'))==[9400] and ids(search('ارز خبز'))==[9400] and
+      9400 not in ids(get(route+'?state=all',b[1])))
+     check('Search respects state, store identity and private customer ownership',
+      ids(search('ارز ابيض',state='past'))==[] and len(ids(search(str(f_store_id))))==20 and
+      ids(search('سري'))==[] and ids(get(route+'?state=all&search=%D8%B3%D8%B1%D9%8A',a[1]))==[9425])
+     first=search('صنف معتاد'); second=search('صنف معتاد',before=ids(first)[-1])
+     check('Search paginates newest first with an exclusive cursor',
+      first[0]==second[0]==200 and first[1]['more'] and not second[1]['more'] and
+      ids(first)==list(range(9424,9404,-1)) and ids(second)==[9404,9403,9402])
+     check('Handover filters combine with state and search before pagination and enforce ownership',
+      ids(get(route+'?state=all&handover=delivery',b[1]))==[9392,9390] and
+      ids(get(route+'?state=active&handover=delivery',b[1]))==[9390] and
+      ids(get(route+'?state=past&handover=delivery',b[1]))==[9392] and
+      ids(search('توصيل',handover='delivery'))==[9392,9390] and
+      ids(search('توصيل',handover='pickup'))==[] and
+      ids(get(route+'?state=all&handover=delivery',a[1]))==[9391] and
+      ids(get(route+'?state=all&handover=pickup',b[1]))==ids(get(route+'?state=all',b[1])))
+     check('Handover filters reject invalid and duplicate values',
+      get(route+'?state=all&handover=',b[1])[0]==400 and
+      get(route+'?state=all&handover=delivery&handover=pickup',b[1])[0]==400 and
+      get(route+'?state=all&handover=unknown',b[1])[0]==400)
+     check('Search rejects duplicates, excess words, controls and anonymous callers',
+      get(route+'?state=all&search=one&search=two',b[1])[0]==400 and search('a'*81)[0]==400 and
+      search('1 2 3 4 5 6 7 8 9')[0]==400 and search('a\nb')[0]==400 and call(url,route+'?state=all')[0]==401)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'customer-order-history-search/browser.cjs'],
+      input=json.dumps([url,*b[2:]]),text=True,timeout=100,check=True)
+     check('Customer browser searches across pages and recovers unavailable reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/customer-order-history-search',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenCustomer':b[1]},check)
+    finally:
+     sql('DELETE FROM commerce.order_items WHERE order_id BETWEEN 9390 AND 9392 OR order_id BETWEEN 9400 AND 9425; DELETE FROM commerce.orders WHERE id BETWEEN 9390 AND 9392 OR id BETWEEN 9400 AND 9425')
+    return
+   if mode=='operator-expired-offer-attention':
+    stage='Operator expired offer attention'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('operator-expired-offer-attention requires BTHWANI_BROWSER=1')
+    city=sql(f"SELECT geography.create_city('{c[0]}','YE','مدينة متابعة العروض')")
+    area=sql(f"SELECT geography.create_service_area('{c[0]}',{city},'منطقة متابعة العروض')")
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
+     handover_method,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name,delivery_source,created_at)
+     SELECT n,gen_random_uuid(),2,{f_store_id},CASE WHEN n=9291 THEN 'pending' ELSE 'ready' END,'YER',250,
+     'delivery',{area},'مدينة متابعة العروض','منطقة متابعة العروض','عنوان تجريبي','مستلم تجريبي','bthwani',
+     CASE WHEN n=9290 THEN '2020-01-01T00:00:00Z'::timestamptz
+      WHEN n IN (9291,9292) THEN '2019-01-01T00:00:00Z'::timestamptz
+      ELSE '2025-01-01T00:00:00Z'::timestamptz+n*interval '1 second' END
+     FROM (SELECT 9290 AS n UNION ALL SELECT 9291 UNION ALL SELECT 9292 UNION ALL SELECT generate_series(9300,9324)) x;
+     INSERT INTO fulfillment.deliveries(order_id,stage,offer_expires_at)
+     SELECT id,'offered',CASE WHEN id=9292 THEN now()+interval '1 hour' ELSE now()-interval '1 hour' END
+     FROM commerce.orders WHERE id BETWEEN 9290 AND 9324;""")
+    try:
+     path='/operator/orders/expired-offer-attention'
+     status,attention=get(path,c[1])
+     monitor_status,monitor=get('/operator/orders/monitor?status=ready&stage=expired',c[1])
+     check('Operator attention finds oldest ready expired offers beyond the monitor page',
+      status==monitor_status==200 and attention['more'] and len(attention['items'])==5 and
+      attention['items'][0]['id']==9290 and all(x['id'] not in (9291,9292) for x in attention['items']) and
+      all(x['id']!=9290 for x in monitor['items']))
+     check('Expired offer attention rejects anonymous, Customer, Merchant and unexpected filters',
+      call(url,path)[0]==401 and get(path,b[1])[0]==403 and get(path,a[1])[0]==403 and
+      get(path+'?storeId=1',c[1])[0]==400)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator-expired-offer-attention/browser.cjs'],
+      input=json.dumps([url,*c[2:]]),text=True,timeout=100,check=True)
+     check('Operator opens exact and filtered dispatch views and recovers failed and stale reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/operator-expired-offer-attention',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenOperator':c[1],'tokenCustomer':b[1]},check)
+    finally:
+     sql('DELETE FROM fulfillment.pickup_locations WHERE order_id BETWEEN 9290 AND 9324; DELETE FROM fulfillment.deliveries WHERE order_id BETWEEN 9290 AND 9324; DELETE FROM commerce.orders WHERE id BETWEEN 9290 AND 9324')
+    return
+   if mode=='shopping-attention':
+    stage='Operator shopping attention'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('shopping-attention requires BTHWANI_BROWSER=1')
+    from types import SimpleNamespace
+    from harness import SyntheticIdentity
+    actors=[SyntheticIdentity(*register(i)) for i in range(301,307)]
+    def shopping_check(name,condition):
+     fixture.checks+=1
+     check(name,condition)
+    fixture=SimpleNamespace(url=url,worktree=ROOT,stage=stage,sql=sql,check=shopping_check,checks=0,
+     call=lambda path,method='GET',body=None,headers=None:call(url,path,method,body,headers))
+    runpy.run_path(str(JOURNEYS/'shopping-groups/verify.py'))['verify'](fixture,*actors)
+    return
+   if mode=='merchant-order-attention':
+    stage='Merchant Store order attention'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('merchant-order-attention requires BTHWANI_BROWSER=1')
+    status,actionable=call(url,'/orders','POST',{'requestId':'a0000000-0000-4000-8000-000000000031',
+     'storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+    check('Customer creates an order for dashboard action',status==200 and actionable['status']=='pending')
+    sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+      SELECT n,gen_random_uuid(),2,{f_store_id},'pending','YER',250,'pickup' FROM generate_series(9200,9224) n;
+      INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+      SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف تجريبي','قطعة',250,1,250 FROM commerce.orders o
+      CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9200 AND 9224 AND i.id={f_item['id']};""")
+    try:
+     attention_path=f'/stores/{f_store_id}/orders/attention'
+     status,attention=get(attention_path,a[1])
+     page_status,page=get(f'/stores/{f_store_id}/orders/page?state=pending',a[1])
+     check('Store attention finds older pending work across pages without exposing other roles',
+      status==page_status==200 and attention['storeId']==f_store_id and attention['more'] and
+      len(attention['items'])==5 and all(item['reason']=='accept' for item in attention['items']) and
+      all(item['orderId']<page['items'][-1]['id'] for item in attention['items']) and
+      get(attention_path,b[1])[0]==404 and call(url,attention_path)[0]==401)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-priority-browser.cjs'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,actionable['id']]),text=True,timeout=90,check=True)
+     check('Merchant attention opens an older owned order and recovers denied and unavailable reads',True)
+     if os.environ.get('BTHWANI_POSTMAN'):
+      run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-order-attention',
+       P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenCustomer':b[1],'storeId':f_store_id},check)
+    finally:
+     sql("DELETE FROM commerce.order_items WHERE order_id BETWEEN 9200 AND 9224; DELETE FROM commerce.orders WHERE id BETWEEN 9200 AND 9224")
     return
    if mode=='merchant-orders':
     stage='focused Merchant order recovery'
@@ -2789,6 +3004,10 @@ try:
      check('coupon preview, staff revocation and fleet review verified through the actual workspaces',True)
     return
    if mode=='mobility-logistics':
+    with (P/'database/tests/enterprise_service_retirement.sql').open() as fixture:
+     result=sp.run(['docker','exec','-i',db,'psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+      stdin=fixture,capture_output=True,text=True,timeout=30)
+    check('retired enterprise privileges and parcel quote access verified',result.returncode==0)
     stage='independent passenger rides and parcel lifecycle'
     customer, other, operator = b[1], a[1], c[1]
     address={'pickupAreaId':f_zone['id'],'pickupAddress':'شارع اختبار الانطلاق',
@@ -3547,7 +3766,125 @@ try:
     stage='focused coupon concurrency'
     from coupon_concurrency import verify
     verify(db,P,check)
+   elif mode=='store-index-html':
+    stage='initial Customer Store HTML'
+    def store_html(store_id,query=''):
+     try:
+      with urllib.request.urlopen(url+'/store/'+str(store_id)+query,timeout=5) as response:
+       return response.status,response.headers,response.read().decode('utf-8')
+     except urllib.error.HTTPError as error:
+      return error.code,error.headers,error.read().decode('utf-8')
+    status,headers,body=store_html(f_store_id,'?campaign=123')
+    check('marketplace consent alone never grants external indexing',
+      status==200 and headers['X-Robots-Tag']=='noindex,follow' and 'content="noindex,follow"' in body)
+    indexing_path=f'/stores/{f_store_id}/search-indexing'
+    status,indexing=get(indexing_path,a[1])
+    check('search indexing starts disabled and is owner scoped',status==200 and indexing=={'allowed':False,'revision':'1'} and
+      get(indexing_path,b[1])[0]==404 and call(url,indexing_path,'PUT',{'allowed':True,'revision':'1'},token(b[1]))[0]==404 and
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'1'})[0]==401)
+    check('invalid search preferences never write',
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'01'},token(a[1]))[0]==400 and
+      call(url,indexing_path,'PUT',{'allowed':True,'revision':'1','extra':True},token(a[1]))[0]==400 and
+      get(indexing_path,a[1])[1]==indexing)
+    enable={'allowed':True,'revision':indexing['revision']}
+    status,indexing=call(url,indexing_path,'PUT',enable,token(a[1]))
+    check('explicit search setting grants indexing with idempotent replay',status==200 and indexing['allowed'] and
+      call(url,indexing_path,'PUT',enable,token(a[1]))==(200,indexing))
+    status,headers,body=store_html(f_store_id,'?campaign=123')
+    detail=get(f'/public/stores/{f_store_id}')[1]
+    seo=detail['searchMetadata']
+    check('initial HTML and API share canonical metadata',status==200 and headers['X-Robots-Tag']==seo['robots']=='index,follow' and
+      headers['Cache-Control']=='no-store' and f'href="{url}{seo["path"]}"' in body and
+      '<title data-bthwani-store-title' in body and seo['title'] in body and seo['description'] in body and
+      '<h1>متجر سريع</h1>' in body and 'campaign=123' not in body)
+    consent_path=f'/stores/{f_store_id}/marketplace-consent'
+    consent=get(consent_path,a[1])[1]
+    status,withdrawn=call(url,consent_path,'PUT',{'allowed':False,'revision':consent['revision']},token(a[1]))
+    check('market withdrawal does not change search permission or direct access',status==200 and not withdrawn['allowed'] and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow' and get(f'/public/stores/{f_store_id}')[1]['indexable'] is True)
+    status,consent=call(url,consent_path,'PUT',{'allowed':True,'revision':withdrawn['revision']},token(a[1]))
+    check('market can be restored independently',status==200 and consent['allowed'])
+    disable={'allowed':False,'revision':indexing['revision']}
+    status,disabled=call(url,indexing_path,'PUT',disable,token(a[1]))
+    check('search withdrawal immediately removes indexing while preserving market',status==200 and not disabled['allowed'] and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='noindex,follow' and
+      get(f'/public/stores/{f_store_id}')[1]['indexable'] is False and
+      any(v['id']==f_store_id for v in get('/public/stores')[1]))
+    check('stale opposite search intent is rejected',call(url,indexing_path,'PUT',enable,token(a[1]))[0]==409)
+    restore={'allowed':True,'revision':disabled['revision']}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     restored=list(pool.map(lambda _:call(url,indexing_path,'PUT',restore,token(a[1])),range(2)))
+    indexing=restored[0][1]
+    check('concurrent search restoration changes the revision once',all(result==(200,indexing) for result in restored) and
+      indexing['allowed'] and int(indexing['revision'])==int(disabled['revision'])+1 and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow')
+    stop_api(proc);proc=start_api(api_binary)
+    check('search preference and HTML survive API restart',get(indexing_path,a[1])==(200,indexing) and
+      store_html(f_store_id)[1]['X-Robots-Tag']=='index,follow')
+    status,draft=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر مسودة'},token(a[1]))
+    if status==200:
+     call(url,f'/stores/{draft["id"]}/search-indexing','PUT',{'allowed':True,'revision':'1'},token(a[1]))
+    check('draft Store has no public HTML even with search enabled',status==200 and store_html(draft['id'])[0]==404 and
+      store_html(draft['id'])[1]['X-Robots-Tag']=='noindex,follow')
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'marketing/store-index-browser.cjs'],
+      input=json.dumps([url,f_store_id,'متجر سريع',a[2:]]),text=True,timeout=100,check=True)
+     check('Customer Web replaces initial metadata and Merchant manages search separately',True)
    elif mode=='marketing-campaigns':
+    stage='campaign source reviewed checkout'
+    source_coupon=int(sql(f"SELECT (promotions.create_store_coupon('{a[0]}'::uuid,{f_store_id},'SOURCE10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')"))
+    source_campaign=int(sql(f"SELECT (promotions.create_campaign('{a[0]}'::uuid,{f_store_id},{source_coupon},'حملة المصدر',now()-interval '1 day',now()+interval '1 day',false)->>'id')"))
+    source_item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'خبز بر','رغيف',250,'YER',10,true)"))
+    request_id=str(uuidlib.uuid4())
+    reviewed={'requestId':request_id,'storeId':f_store_id,'campaignId':source_campaign,
+      'items':[{'itemId':source_item,'quantity':1,'expected':{'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER'}}]}
+    source_headers={**token(b[1]),'X-BTHWANI-Campaign-Source':'v1'}
+    attempt='/orders/checkout-attempt'
+    check('campaign source requires compatible client',
+      call(url,attempt,'PUT',reviewed,token(b[1]))[0]==400)
+    saved=call(url,attempt,'PUT',reviewed,source_headers)
+    check('campaign source is saved in reviewed intent',saved[0]==200 and saved[1]['campaignId']==source_campaign)
+    check('legacy client cannot discard saved campaign source',call(url,attempt+'?includeHandover=true','GET',None,token(b[1]))[0]==409)
+    restored=call(url,attempt+'?includeHandover=true','GET',None,source_headers)
+    check('campaign source survives readback and prevents changed replay',
+      restored==saved and call(url,attempt,'PUT',{**reviewed,'campaignId':source_campaign+1},source_headers)[0]==409)
+    check('campaign source attempt closes without creating an order',
+      call(url,attempt+'/'+request_id+'/close','POST',None,source_headers)[0]==200)
+    # Complete a real synthetic order without applying the coupon. The link
+    # must survive creation and settlement independently of coupon use.
+    agreement=str(uuidlib.uuid4())
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('{agreement}',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('{agreement}',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('{agreement}',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+      SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='{agreement}';""")
+    check('synthetic customer funds the campaign order',
+      credit_fixture({'requestId':str(uuidlib.uuid4()),'personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200)
+    order_review={**reviewed,'requestId':str(uuidlib.uuid4())}
+    check('campaign order saves its original review',call(url,attempt,'PUT',order_review,source_headers)==(200,order_review))
+    status,source_order=call(url,'/orders','POST',order_review,source_headers)
+    check('campaign order creation and replay preserve one order',status==200 and
+      call(url,'/orders','POST',order_review,source_headers)==(200,source_order) and
+      call(url,'/orders','POST',{**order_review,'campaignId':source_campaign+1},source_headers)[0]==409)
+    source_order_id=source_order['id']
+    check('campaign order holds synthetic wallet funds',
+      pay_order(call,url,source_order_id,str(uuidlib.uuid4()),token(b[1]))[0]==200)
+    for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
+     check('campaign order '+action,call(url,f'/stores/{f_store_id}/orders/{source_order_id}/transition',
+       'POST',{'action':action,'revision':str(revision)},token(a[1]))[0]==200)
+    check('campaign order settles',call(url,f'/operator/orders/{source_order_id}/settle','POST',None,token(c[1]))[0]==200)
+    source_report=get(f'/stores/{f_store_id}/marketing/results?days=30',a[1])
+    operator_report=get('/operator/marketing/results?days=30',c[1])
+    store_row=next((r for r in source_report[1]['rows'] if r['campaignId']==source_campaign),None)
+    operator_row=next((r for r in operator_report[1]['rows'] if r['campaignId']==source_campaign),None)
+    check('settled link-only order is separate from coupon use and private revenue',
+      store_row is not None and store_row['linkedOrders']==1 and store_row['completedOrders']==0 and
+      store_row['platformRevenueMinor'] is None and operator_row is not None and operator_row['linkedOrders']==1)
+    check('completed campaign attempt closes without losing report evidence',
+      call(url,attempt+'/'+order_review['requestId']+'/close','POST',None,source_headers)[0]==200 and
+      any(r['campaignId']==source_campaign and r['linkedOrders']==1 for r in
+        get(f'/stores/{f_store_id}/marketing/results?days=30',a[1])[1]['rows']))
     migration=(P/'database/migrations/00270_campaign_card_expiry.sql').read_text()
     up,down=migration.split('-- +goose Down',1)
     up=up.split('-- +goose Up',1)[1]
@@ -4145,9 +4482,9 @@ try:
   check('new Store isolated',get('/stores/'+str(created['id']),b[1])[0]==404)
   check('new Store readable by owner',get('/stores/'+str(created['id']),a[1])==(200,created))
   profile_path='/stores/'+str(created['id'])+'/draft'
-  def save(body,t=a[1]):return call(url,profile_path,'PUT',body,token(t))
+  def save(body,t=a[1]):return call(url,profile_path,'PUT',draft_payload(body),token(t))
   status,profile=get(profile_path,a[1])
-  check('draft begins incomplete and unpublished',status==200 and profile==dict(name=draft['name'],city='',address='',activity='',revision='1',stage='draft'))
+  check('draft begins incomplete and unpublished',status==200 and profile==dict(name=draft['name'],city='',address='',activity='',categoryId=None,revision='1',stage='draft'))
   check('incomplete submission denied',save({**profile,'stage':'submitted'})[0]==400)
   check('owner cannot self-publish',save({**profile,'stage':'published'})[0]==400)
   check('unmapped profile requests forbidden',get(profile_path,c[1])[0]==403 and save(profile,c[1])[0]==403)
@@ -4158,7 +4495,7 @@ try:
   sql(f"INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (2,{created['id']})")
   check('read grant cannot edit or inspect profile',get('/stores/'+str(created['id']),b[1])[0]==200 and get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
-  profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='مخبز',name=n) for n in ['متجر أول','متجر ثان']]
+  profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='المخابز والحلويات',categoryId=store_category_id('المخابز والحلويات'),name=n) for n in ['متجر أول','متجر ثان']]
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    saved=list(pool.map(save,profiles))
   check('only one concurrent edit wins',sorted(r[0] for r in saved)==[200,409])
@@ -4179,7 +4516,7 @@ try:
   check('merchant D creates draft for publication',st==200 and pub_store['name']==pub_req['name'])
   pub_id=pub_store['id']
   pub_profile_path=f'/stores/{pub_id}/draft'
-  pub_draft=dict(name=pub_req['name'],city='صنعاء',address='شارع الزبيري',activity='بقالة',revision='1',stage='submitted')
+  pub_draft=dict(name=pub_req['name'],city='صنعاء',address='شارع الزبيري',categoryId=store_category_id('البقالات والسوبر ماركت'),revision='1',stage='submitted')
   st,pub_submitted=call(url,pub_profile_path,'PUT',pub_draft,token(d[1]))
   check('merchant D submits complete store',st==200 and pub_submitted['stage']=='submitted' and pub_submitted['revision']=='2')
   check('non-operators denied submission queue',get('/operator/store-submissions',a[1])[0]==403 and get('/operator/store-submissions',c[1])[0]==403)
@@ -4208,9 +4545,12 @@ try:
   check('merchant consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'البقالات والسوبر ماركت','categoryId':store_category_id('البقالات والسوبر ماركت'),'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  published_at=get(f'/public/stores/{pub_id}?includePublicationTime=true')[1]['publishedAt']
+  stored_at=sql(f"SELECT to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM merchants.store_drafts WHERE store_id={pub_id}")
+  check('public Store publication time matches its owner',datetimelib.datetime.fromisoformat(published_at.replace('Z','+00:00'))==datetimelib.datetime.fromisoformat(stored_at.replace('Z','+00:00')))
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
-  check('consented Store detail is indexable',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is True)
+  check('marketplace consent does not grant search indexing',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is False)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
   boundary_results=sql(f"""BEGIN;
     UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};
@@ -4223,7 +4563,7 @@ try:
     ROLLBACK;""")
   check('weekly schedule uses Sunday rollover and inclusive-open exclusive-close Aden boundaries','false,true,true,false' in boundary_results.splitlines())
   st,d_profile=get(pub_profile_path,d[1])
-  check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
+  check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',draft_payload(dict(d_profile,stage='draft')),token(d[1]))[0]==409)
   stage='store catalog and offers'
   check('runtime cannot write catalog items directly',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.store_items','INSERT,UPDATE,DELETE')")=='t')
   check('unpublished store public catalog returns 404',get(f"/public/stores/{created['id']}/items")[0]==404)
@@ -4782,17 +5122,17 @@ try:
    op_pub_req={'name':'متجر مراجعة النشر','requestId':'e2234567-1111-4111-8111-111111111111'}
    st,op_ret_store=create(d[1],op_ret_req)
    check('merchant D creates draft for operator return browser test',st==200)
-   st,_=call(url,f"/stores/{op_ret_store['id']}/draft",'PUT',{'name':op_ret_req['name'],'city':'صنعاء','address':'شارع حدة','activity':'بقالة','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f"/stores/{op_ret_store['id']}/draft",'PUT',{'name':op_ret_req['name'],'city':'صنعاء','address':'شارع حدة','categoryId':store_category_id('البقالات والسوبر ماركت'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits return candidate store',st==200)
    st,op_pub_store=create(d[1],op_pub_req)
    check('merchant D creates draft for operator publish browser test',st==200)
-   st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
    direct_req={'name':'متجر بالرابط المباشر','requestId':'e4234567-1111-4111-8111-111111111111'}
    st,direct_store=create(d[1],direct_req)
    check('merchant D creates the direct-only publication candidate',st==200)
    sid=direct_store['id']
-   st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant submits one Store for direct-only admission',st==200)
    decision={'decision':'publish','revision':'2','note':''}
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
@@ -4862,7 +5202,7 @@ try:
   def without_service_areas(record):
    return {k:v for k,v in record.items() if k!='serviceAreas'}
   # Direct detail also carries the independently validated indexing flag.
-  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k!='indexable'}
+  legacy_detail_fields={k:v for k,v in legacy_detail[1].items() if k not in ('indexable','searchMetadata')}
   check('legacy public list and direct Store keep the exact old shape with assigned areas',
         modern_market[0]==200 and modern_detail[0]==200 and
         any(v['id']==pub_id and v['serviceAreas']==expected_areas for v in modern_market[1]) and
@@ -5376,7 +5716,7 @@ try:
     check('Second checkout Store draft created',st==200)
     sid=second_store['id']
     check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))[0]==200)
     check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
       {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
     second_store_id=second_store['id']
@@ -5514,7 +5854,7 @@ try:
    status,pickup_draft=call(url,'/stores','POST',{'requestId':'d9700000-0000-4000-8000-000000000003','name':pickup_name},token(d[1]))
    check('isolated browser pickup Store created',status==200)
    pickup_id=pickup_draft['id']
-   check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+   check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
    status,pickup_item=seed_legacy_item(f'/stores/{pickup_id}/items',{'requestId':'d9700000-0000-4000-8000-000000000004','title':'صنف اختبار الاستلام','unit':'حبة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(d[1]))
    check('isolated branch pickup catalogue fixture',status==200)
    status,pickup_city=call(url,'/operator/cities','POST',{'name':'مدينة الاستلام التجريبية','countryCode':'YE'},token(op[1]))

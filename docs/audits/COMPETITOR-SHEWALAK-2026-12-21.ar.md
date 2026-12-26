@@ -159,3 +159,17 @@
 - في التصميم فتحنا «أضف جزء» و«ترتيب الأجزاء» وقوائم خيارات كل جزء ظاهر. لم نحرّك أو نزل جزءًا. تذكر الشاشة أن تعديلات الأجزاء تحفظ تلقائيًا، لذلك لم نغيّر محتواها.
 - في الطلبات فتحنا نموذج الإنشاء وقائمة «المزيد». وفي الكوبونات فتحنا نموذج الإنشاء وحقوله الاختيارية. لم نُدخل بيانات عميل أو نحفظ طلبًا أو كوبونًا.
 - في الرأس فتحنا الإجراءات السريعة والبحث وقائمة المتجر والجولة التعريفية. تغيّر عداد الإشعارات من 6 إلى 7 ثم إلى 10 خلال الجلسة، ولم نتحقق من سبب التغير.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
+
+- لوحة التاجر والتنقل والمهام — [#29](https://github.com/riqobth/bthwani/issues/29)، [#60](https://github.com/riqobth/bthwani/issues/60).
+- الكتالوج والمخزون والطلبات — [#24](https://github.com/riqobth/bthwani/issues/24)، [#52](https://github.com/riqobth/bthwani/issues/52).
+- الفروع وأهلية الاستقبال — [#54](https://github.com/riqobth/bthwani/issues/54).
+- المظهر والحملات والكوبونات — [#58](https://github.com/riqobth/bthwani/issues/58)، [#23](https://github.com/riqobth/bthwani/issues/23).
+- العهدة والمال — [#55](https://github.com/riqobth/bthwani/issues/55)، [#23](https://github.com/riqobth/bthwani/issues/23).
+- التواصل والإشعارات — [#59](https://github.com/riqobth/bthwani/issues/59).
+<!-- bthwani-current-owners:end -->

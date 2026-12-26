@@ -66,7 +66,7 @@ export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;row
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={marketplace} onOpen={onOpen}/>)}
-  {marketplace?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>:null}
+  {marketplace?<Button variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>:null}
  </Stack>;
 }
 
@@ -87,7 +87,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
   {state==='ready'&&!rows.length?<Body>لا توجد عروض مروّجة متاحة حاليًا.</Body>:null}
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace onOpen={onOpen}/>)}
   {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>العودة إلى أول العروض</Button>:null}
-  {next!==null?<Button onPress={()=>router.replace({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
+   {next!==null?<Button onPress={()=>router.push({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
  </Stack>;
 }
 

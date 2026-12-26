@@ -7,9 +7,35 @@ SELECT commerce.create_order_with_saved_address(sqlc.arg(subject)::uuid, sqlc.ar
  sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text, sqlc.arg(risk_confirmed)::boolean,sqlc.narg(latitude)::double precision,sqlc.narg(longitude)::double precision,sqlc.narg(saved_address_id)::bigint)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.customer_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(page_state)::text,
-           sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
+WITH search AS MATERIALIZED (
+    SELECT nullif(btrim(translate(lower(normalize(sqlc.arg(search_text)::text,NFC)),
+      'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
+), page AS MATERIALIZED (
+    SELECT CASE WHEN sqlc.arg(search_text)::text='' AND sqlc.arg(handover_method)::text='' THEN
+      commerce.customer_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(page_state)::text,
+        sqlc.narg(before_id)::bigint)
+    ELSE ARRAY(
+      SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
+      WHERE candidate.provider_subject=sqlc.arg(provider_subject)::uuid
+        AND (sqlc.arg(handover_method)::text='' OR candidate.handover_method::text=sqlc.arg(handover_method)::text)
+        AND (sqlc.arg(search_text)::text='' OR s.value IS NOT NULL)
+        AND (sqlc.narg(before_id)::bigint IS NULL OR candidate.id<sqlc.narg(before_id)::bigint)
+        AND CASE sqlc.arg(page_state)::text
+          WHEN 'all' THEN true
+          WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
+          WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
+          ELSE false END
+        AND (sqlc.arg(search_text)::text='' OR candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+          SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM commerce.customer_order_items i
+            WHERE i.provider_subject=candidate.provider_subject AND i.order_id=candidate.id
+              AND strpos(translate(lower(normalize(i.title,NFC)),
+                'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789'),term.value)>0
+          )
+        ))
+      ORDER BY candidate.id DESC LIMIT 21
+    ) END::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
@@ -187,6 +213,9 @@ FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;
 -- name: CustomerOrderQualification :one
 SELECT commerce.customer_order_qualification(sqlc.arg(subject)::uuid)::jsonb AS result;
 
+-- name: StoreOrderAttention :one
+SELECT commerce.store_order_attention(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS attention;
+
 -- name: StoreOrderSummary :one
 SELECT jsonb_build_object('storeId',a.store_id,'asOf',statement_timestamp(),
  'pending',counts.pending,'accepted',counts.accepted,'ready',counts.ready)::jsonb AS summary
@@ -229,3 +258,17 @@ SELECT jsonb_build_object('performance',p.data,'stock',coalesce((
  WHERE i.provider_subject=sqlc.arg(subject)::uuid AND i.store_id=sqlc.arg(store_id)::bigint
    AND i.id IN (SELECT (t->>'itemId')::bigint FROM jsonb_array_elements(p.data->'topItems') t)
 ),'[]'::jsonb))::jsonb AS result FROM performance p;
+
+-- name: OperatorExpiredOfferAttention :one
+WITH candidates AS (
+ SELECT m.id,m.store_id,m.store_name,m.created_at
+ FROM commerce.operator_order_monitor m
+ WHERE m.status='ready' AND m.handover_method='delivery' AND m.delivery_stage='expired'
+ ORDER BY m.created_at,m.id LIMIT 6
+), ranked AS (
+ SELECT *,row_number() OVER (ORDER BY created_at,id) AS n FROM candidates
+)
+SELECT jsonb_build_object('asOf',statement_timestamp(),
+ 'items',coalesce(jsonb_agg(jsonb_build_object('id',id,'storeId',store_id,
+  'storeName',store_name,'createdAt',created_at) ORDER BY created_at,id) FILTER (WHERE n<=5),'[]'::jsonb),
+ 'more',count(*)>5)::jsonb AS attention FROM ranked;

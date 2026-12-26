@@ -10,7 +10,7 @@ auth:
 body:
   type: json
   content: |-
-    {"revision":"{{categoryRevision}}","nameAr":"مخبوزات","nameEn":"Bakery","aliases":["خبز"],"active":false}
+    {"revision":"{{categoryRevision}}","nameAr":"مخبوزات","nameEn":"Bakery","aliases":["خبز"],"active":false,"parentId":null,"sortOrder":100,"icon":"grid"}
 scripts:
   - type: afterResponse
     code: |-

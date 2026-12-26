@@ -25,7 +25,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
        city:=geography.create_city({operator},'YE','Actor lock city');
        area:=geography.create_service_area({operator},city,'Actor lock area');
        store:=merchants.create_draft({merchant},gen_random_uuid(),'Actor lock store');
-       PERFORM merchants.save_draft({merchant},store,1,'Actor lock store','City','Street','Food','submitted');
+       PERFORM merchants.save_categorized_draft({merchant},store,1,'Actor lock store','City','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم'),'submitted');
        PERFORM merchants.review_submission({operator},store,2,'publish','');
        PERFORM merchants.set_store_availability({merchant},store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]);
        item:=catalog.create_item({merchant},store,gen_random_uuid(),'Actor lock item','piece',100,'YER',10,true);

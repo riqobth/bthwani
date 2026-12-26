@@ -50,7 +50,7 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 	}
 
 	metroLive := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
-	for _, path := range []string{"/captain/availability", "/captain/mission-history", "/content/banners", "/customer/orders/1/items/2/synthetic-refund", "/delivery-locations/7", "/delivery-arrivals/7/challenge", "/logistics/parcels", "/mobility/rides"} {
+	for _, path := range []string{"/store-media/public/1,2", "/store-media/1/logo/abc", "/captain/availability", "/captain/mission-history", "/content/banners", "/category-icons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/image", "/operator/category-icons", "/customer/orders/1/items/2/synthetic-refund", "/delivery-locations/7", "/delivery-arrivals/7/challenge", "/logistics/parcels", "/mobility/rides"} {
 		if w := req(metroLive, publicURL.Host, "GET", path, "", ""); w.Code != 204 {
 			t.Fatalf("product route %s expected API 204 got %d", path, w.Code)
 		}
@@ -353,5 +353,23 @@ func TestQualificationRecoveryPages(t *testing.T) {
 				t.Fatalf("%s %s %s: got %d want %d", mode, tc.method, tc.path, w.Code, tc.status)
 			}
 		}
+	}
+}
+
+func TestOperatorMapsPreviewOrigin(t *testing.T) {
+	for _, origin := range []string{"http://localhost:13000", "http://127.0.0.1:13000"} {
+		if got := publicEndpoint(origin).String(); got != origin {
+			t.Fatalf("unexpected preview origin %q", got)
+		}
+	}
+	for _, origin := range []string{"http://localhost:13001", "http://example.com:13000", "https://localhost:13000"} {
+		t.Run(origin, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected origin to be rejected")
+				}
+			}()
+			publicEndpoint(origin)
+		})
 	}
 }

@@ -332,6 +332,28 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorExpiredOfferAttention = `-- name: OperatorExpiredOfferAttention :one
+WITH candidates AS (
+ SELECT m.id,m.store_id,m.store_name,m.created_at
+ FROM commerce.operator_order_monitor m
+ WHERE m.status='ready' AND m.handover_method='delivery' AND m.delivery_stage='expired'
+ ORDER BY m.created_at,m.id LIMIT 6
+), ranked AS (
+ SELECT id, store_id, store_name, created_at,row_number() OVER (ORDER BY created_at,id) AS n FROM candidates
+)
+SELECT jsonb_build_object('asOf',statement_timestamp(),
+ 'items',coalesce(jsonb_agg(jsonb_build_object('id',id,'storeId',store_id,
+  'storeName',store_name,'createdAt',created_at) ORDER BY created_at,id) FILTER (WHERE n<=5),'[]'::jsonb),
+ 'more',count(*)>5)::jsonb AS attention FROM ranked
+`
+
+func (q *Queries) OperatorExpiredOfferAttention(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorExpiredOfferAttention)
+	var attention []byte
+	err := row.Scan(&attention)
+	return attention, err
+}
+
 const operatorOrderItems = `-- name: OperatorOrderItems :one
 SELECT o.id, coalesce((
  SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
@@ -458,9 +480,35 @@ func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourn
 }
 
 const readCustomerOrders = `-- name: ReadCustomerOrders :many
-WITH page AS MATERIALIZED (
-    SELECT commerce.customer_order_page_ids($3::uuid,$5::text,
-           $6::bigint)::bigint[] AS order_ids
+WITH search AS MATERIALIZED (
+    SELECT nullif(btrim(translate(lower(normalize($6::text,NFC)),
+      'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789')),'') AS value
+), page AS MATERIALIZED (
+    SELECT CASE WHEN $6::text='' AND $7::text='' THEN
+      commerce.customer_order_page_ids($3::uuid,$5::text,
+        $8::bigint)
+    ELSE ARRAY(
+      SELECT candidate.id FROM commerce.customer_orders candidate CROSS JOIN search s
+      WHERE candidate.provider_subject=$3::uuid
+        AND ($7::text='' OR candidate.handover_method::text=$7::text)
+        AND ($6::text='' OR s.value IS NOT NULL)
+        AND ($8::bigint IS NULL OR candidate.id<$8::bigint)
+        AND CASE $5::text
+          WHEN 'all' THEN true
+          WHEN 'active' THEN candidate.status IN ('pending','accepted','ready')
+          WHEN 'past' THEN candidate.status IN ('completed','cancelled','rejected')
+          ELSE false END
+        AND ($6::text='' OR candidate.id::text=s.value OR candidate.store_id::text=s.value OR NOT EXISTS (
+          SELECT 1 FROM regexp_split_to_table(s.value,'[[:space:]]+') AS term(value)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM commerce.customer_order_items i
+            WHERE i.provider_subject=candidate.provider_subject AND i.order_id=candidate.id
+              AND strpos(translate(lower(normalize(i.title,NFC)),
+                'أإآٱ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ـًٌٍَُِّْٰ','اااا01234567890123456789'),term.value)>0
+          )
+        ))
+      ORDER BY candidate.id DESC LIMIT 21
+    ) END::bigint[] AS order_ids
     WHERE $5::text<>''
 )
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
@@ -490,6 +538,8 @@ type ReadCustomerOrdersParams struct {
 	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	PageState       string
+	SearchText      string
+	HandoverMethod  string
 	BeforeID        pgtype.Int8
 }
 
@@ -527,6 +577,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 		arg.ProviderSubject,
 		arg.OrderID,
 		arg.PageState,
+		arg.SearchText,
+		arg.HandoverMethod,
 		arg.BeforeID,
 	)
 	if err != nil {
@@ -940,6 +992,22 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 	var activity []byte
 	err := row.Scan(&activity)
 	return activity, err
+}
+
+const storeOrderAttention = `-- name: StoreOrderAttention :one
+SELECT commerce.store_order_attention($1::uuid,$2::bigint)::jsonb AS attention
+`
+
+type StoreOrderAttentionParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+func (q *Queries) StoreOrderAttention(ctx context.Context, arg StoreOrderAttentionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOrderAttention, arg.ProviderSubject, arg.StoreID)
+	var attention []byte
+	err := row.Scan(&attention)
+	return attention, err
 }
 
 const storeOrderSummary = `-- name: StoreOrderSummary :one

@@ -5,6 +5,11 @@ A Customer can open an order support case, read its history and reply. An active
 
 Case lists are ordered by the latest message ID, so a reply brings an older case back to the top. The exclusive list cursor is the latest message ID.
 
+The creation form shows the freshly authorized order number, Store number,
+status and up to three item snapshots. The Customer can reopen the receipt to
+check the order and return to the retained draft. Clear the projection on a
+failed authorization read or when the app backgrounds.
+
 When the application leaves the foreground, the support projection is hidden.
 On return, the current account and selected case or order are read again before
 showing a retained in-memory draft. A denied or missing resource clears its

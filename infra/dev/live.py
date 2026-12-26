@@ -16,14 +16,17 @@ import urllib.error
 import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
-from build import check_schema, install_fingerprint, schema_status
+from build import check_schema, check_schema_state, install_fingerprint, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
+from synthetic_accounts import provision_accounts
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
 origin = "http://127.0.0.1:60279"
-identity = "http://127.0.0.1:60281"
-api = "http://127.0.0.1:60282"
+identity_port = 60281
+api_port = 60282
+identity = f"http://127.0.0.1:{identity_port}"
+api = f"http://127.0.0.1:{api_port}"
 gateway_port = 60279
 apps = {
     "customer": {"ui_port": 61100, "host": f"customer.localhost:{gateway_port}",
@@ -35,6 +38,9 @@ apps = {
     "operator": {"ui_port": 61103, "host": f"operator.localhost:{gateway_port}",
                  "aliases": [], "mode": "vite", "ready_path": "/"},
 }
+operator_maps_preview = os.environ.get("BTHWANI_OPERATOR_MAPS_PREVIEW") == "1"
+if operator_maps_preview:
+    apps["operator"]["aliases"] = ["localhost:13000", "127.0.0.1:13000"]
 roles = tuple(apps)
 services = {"payments": (60283, "/health", 200), "api": (60282, "/stores", 401),
             **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
@@ -228,61 +234,19 @@ def register(email, password):
         return flow("login")
 
 
-def seed(keys):
-    if (state / "seeded").exists():
-        return
-    email = "merchant-" + state.name + "@example.invalid"
-    subject = register(email, keys["password"])
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (1) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+def execute_seed_sql(sql):
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
-    (state / "merchant.txt").write_text(email + "\n" + keys["password"] + "\n")
-    (state / "seeded").touch()
 
 
-def seed_operator():
-    path = state / "operator.txt"
-    if path.exists():
-        return
-    email = "operator-" + state.name + "@example.invalid"
-    password = secrets.token_hex(16)
-    subject = register(email, password)
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (5) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
-    INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
-    path.write_text(email + "\n" + password + "\n")
-
-
-def delivery_demo():
-    participants = {}
-    for role in ("customer", "captain"):
-        path = state / (role + ".txt")
-        if not path.exists():
-            with path.open("x") as f:
-                f.write(f"{role}-{state.name}@example.invalid\n{secrets.token_hex(16)}\n")
-        participants[role] = register(*path.read_text().splitlines())
+def delivery_demo(participants):
     sql = Path("infra/dev/delivery-demo.sql").read_text()
     for role, subject in participants.items():
         sql = sql.replace("@" + role, str(subject))
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
 
 
-def wallet_demo(admin_token):
-    # The demo explicitly provisions a synthetic Finance reviewer.
-    seed_operator()
-    reviewer_subject = register(*(state / "operator.txt").read_text().splitlines())
+def wallet_demo(admin_token, reviewer_subject):
     path = state / "wallet-customer.txt"
     if not path.exists():
         with path.open("x") as f:
@@ -318,8 +282,7 @@ def wallet_demo(admin_token):
       THEN RAISE EXCEPTION 'Wallet demo reviewer is disabled'; END IF;
     END $$;
     COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
     for number, provider, status in ((1, "synthetic-a", "confirmed"), (2, "synthetic-b", "pending")):
         transfer = {"provider": provider, "reference": f"72010000-0000-4000-8000-{number:012d}",
                     "walletReference": f"72010000-0000-4000-8000-{number:012d}",
@@ -504,11 +467,14 @@ def ensure_shared(selected_roles, running):
         else:
             run(*compose, "up", "-d", "--pull", "never", "mail-sink")
     identity_record.write_bytes(identity_version)
-    seed(keys)
-    if "operator" in selected_roles:
-        seed_operator()
+    account_roles = set(selected_roles)
     if args.delivery_demo:
-        delivery_demo()
+        account_roles.update(("merchant", "customer", "captain"))
+    if args.wallet_demo:
+        account_roles.add("operator")
+    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if args.delivery_demo:
+        delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256((state / "synthetic-payment-provider").read_bytes() +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -521,7 +487,7 @@ def ensure_shared(selected_roles, running):
            "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
     payment_record.write_bytes(payment_version)
     if args.wallet_demo:
-        wallet_demo(payment_tokens["admin"])
+        wallet_demo(payment_tokens["admin"], subjects["operator"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
@@ -544,7 +510,8 @@ def ensure_shared(selected_roles, running):
         run("systemctl", "--user", "stop", unit("gateway"))
     start("gateway", root, [state / "gateway"],
           {"DEV_LISTEN": f"127.0.0.1:{gateway_port}", "DEV_API": api,
-           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json})
+           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json,
+           **({"DEV_OPERATOR_MAPS_LISTEN": "127.0.0.1:13000"} if operator_maps_preview else {})})
     running_version.write_bytes(gateway_version)
     return common
 
@@ -581,6 +548,7 @@ def up(selected_roles):
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
                                     "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                    "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
                                     "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
                                    wait_ready=False)
             if did_launch:
@@ -611,12 +579,14 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
+if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
+    parser.error("check accepts customer, merchant, captain, operator or all")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
 if args.delivery_demo and args.action != "up":
@@ -644,12 +614,15 @@ if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
 project = "bthwani-live-" + state.name
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
+if args.action == "check" and not state.is_dir():
+    raise SystemExit(f"Local profile {profile} does not exist. Start the required app with ./dev live up ROLE.")
 base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
-print("Local synthetic profile:", profile, flush=True)
+if args.action != "check":
+    print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
-with (base_state / "lifecycle.lock").open("w") as lock:
+with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     if args.action != "up":
         if not args.services or "all" in args.services:
@@ -672,6 +645,37 @@ with (base_state / "lifecycle.lock").open("w") as lock:
                 run("systemctl", "--user", "stop", unit(name))
         if not args.services or "all" in args.services:
             run(*compose, "stop")
+    elif args.action == "check":
+        from runtime_check import check_probe, smoke_probes
+
+        selected = list(roles) if "all" in args.services else list(dict.fromkeys(args.services))
+        if not selected:
+            selected = [role for role in roles if active(role)]
+        if not selected:
+            raise SystemExit("No local apps are running. Start one with ./dev live up ROLE.")
+        stopped = [name for name in ("api", "gateway", "payments", *selected) if not active(name)]
+        if stopped:
+            raise SystemExit("Local services stopped: " + ", ".join(stopped) + ". Start the selected app first.")
+        schema, message = check_schema_state(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        if schema != "ok":
+            raise SystemExit(message)
+        try:
+            running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
+                                          text=True, stderr=sp.DEVNULL).splitlines())
+        except (OSError, sp.CalledProcessError):
+            raise SystemExit("Cannot inspect the selected local Compose profile.") from None
+        if not {"db", "identity"}.issubset(running):
+            raise SystemExit("The selected local database or identity service is stopped.")
+        failures = 0
+        probes = smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0])
+        for probe in probes:
+            error = check_probe(probe)
+            if error:
+                print(f"FAIL {probe.name} — {error}")
+            failures += error is not None
+        if failures:
+            raise SystemExit(1)
+        print(f"PASS local runtime ({len(probes)} checks)")
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")

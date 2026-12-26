@@ -1,3 +1,4 @@
+import {StoreShare} from '@bthwani/ui-expo/store-share';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
@@ -14,7 +15,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 import { type CustomerAddress,type Offer,type PublishedStore,type Session,type productClient,type VariableOffer,type MeasuredQuantity } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useEffect,useMemo,useState,type ReactNode } from 'react';
+import { useCallback,useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
@@ -22,16 +23,23 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,sameOffer,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
+import {useProductCategories} from '../discovery/useProductCategories';
+import {useStoreMedia} from '../discovery/useStoreMedia';
 import { StoreOverview } from './StoreOverview';
 import { NextOpening } from './NextOpening';
+import {useCustomerCartDock} from '../home/CustomerCartDock';
+import {useOfferFavorites} from '../discovery/FavoriteOffers';
+import {useStoreOfferCollection,type StoreOfferCollection} from './useStoreOfferCollection';
+import {router} from 'expo-router';
 
 
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
- initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQuantity,initialMeasuredItem,api,session,scope,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,canCheckout,signedIn,savedAddresses,onRefreshSavedAddresses,onChange,onEdit,onReview,onRemove,onClear,onApplyBudget,onCheckout,onMeasuredCheckout,onMeasuredRecovery,onAddBundle,favoriteControl,ratingControl}:{
+ sharedId?:number;sharedCampaignId?:number;initialQuery?:string;initialQuantity?:number;initialMeasuredItem?:number;api:ReturnType<typeof productClient>;session?:Session;scope?:string;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onAddBundle:(bundle:PublicBundle)=>boolean;
+ onRefreshSavedAddresses:()=>void;
  onMeasuredCheckout:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>boolean;
  onMeasuredRecovery:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string)=>void;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
@@ -44,13 +52,26 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
  const [categoriesBusy,setCategoriesBusy]=useState(false);
  const [categoriesFailed,setCategoriesFailed]=useState(false);
  const [categoryId,setCategoryId]=useState<number|null>(null);
+ const [collection,setCollection]=useState<StoreOfferCollection>('all');
+ const collectionRead=useStoreOfferCollection(api,store.id,session,scope,collection);
+ const categoryRead=useProductCategories(api,true);
  const [requestedPage,setRequestedPage]=useState(0);
- const [inspectedId,setInspectedId]=useState<number|null>(null);
+ const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
+ const [shared,setShared]=useState<Offer|'failed'|'missing'>();
+ const needsLookup=sharedId!==undefined&&inspectedId===sharedId&&!offers.some(o=>o.id===sharedId);
+ useEffect(()=>{
+  if(!needsLookup||shared!==undefined)return;
+  let live=true;
+  void api.catalogueLookup(store.id,[sharedId]).then(rows=>{
+   if(live)setShared(rows.find(o=>o.id===sharedId)??'missing');
+  },()=>{if(live)setShared('failed')});
+  return ()=>{live=false};
+ },[api,store.id,sharedId,needsLookup,shared]);
  const [failedModalImage,setFailedModalImage]=useState<string>();
  const [searchResult,setSearchResult]=useState<{storeId:number;query:string;rows:Offer[]}|null>(null);
- const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)):undefined;
+ const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)??collectionRead.rows.find(o=>o.id===inspectedId)??(typeof shared==='object'&&shared.id===inspectedId?shared:undefined)):undefined;
  const [pageBusy,setPageBusy]=useState(false);
- const [pageFailed,setPageFailed]=useState(false);
+ const [pageFailure,setPageFailure]=useState<{kind:'next'}|{kind:'order';value:OfferOrder}|{kind:'category';id:number}|null>(null);
  const inspectedLine=inspectedOffer?cart[inspectedOffer.id]:undefined;
  const inspectedQty=inspectedLine?draftQuantity(inspectedLine):0;
  const inspectedMax=inspectedOffer?Math.min(inspectedOffer.stockQty,10000):0;
@@ -78,8 +99,47 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
  const {width}=useWindowDimensions();
  const wide=width>=1100;
  const [cartExpanded,setCartExpanded]=useState(true);
+ const [invoiceOpen,setInvoiceOpen]=useState(false);
+ const setDock=useCustomerCartDock();
+ const openInvoice=useCallback(()=>setInvoiceOpen(true),[]);
+ const dockTotal=review.valid&&review.total!==null&&review.currency?formatMoney(review.total,review.currency):'تحتاج السلة إلى مراجعة';
+ useEffect(()=>{
+  if(!setDock)return;
+  setDock(!wide&&review.lines.length?{total:dockTotal,open:openInvoice}:null);
+  return ()=>setDock(null);
+ },[setDock,wide,review.lines.length,dockTotal,openInvoice]);
  const theme=useDesignTheme();
- const cartPanel=review.lines.length?<CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget} onCheckout={onCheckout}/>:null;
+ const storeMedia=useStoreMedia(api,[store.id]);
+ const [source,setSource]=useState<{id:number;title:string}|'unavailable'|'failed'>();
+ const [sourceRetry,setSourceRetry]=useState(0);
+ const [attachedSource,setAttachedSource]=useState<number>();
+ useEffect(()=>{
+  void sourceRetry;
+  if(sharedCampaignId===undefined)return;
+  let live=true;
+  void api.publicCampaignDetail(store.id,sharedCampaignId,false).then(
+   c=>{if(live)setSource({id:c.id,title:c.title})},
+   error=>{if(live)setSource(error instanceof Error&&'status' in error&&error.status===404?'unavailable':'failed')});
+  return ()=>{live=false};
+ },[api,store.id,sharedCampaignId,sourceRetry]);
+ const selectedSource=typeof source==='object'&&source.id===sharedCampaignId&&attachedSource===source.id?source.id:undefined;
+ const cartPanel=review.lines.length?<Stack gap="md">
+  {sharedCampaignId!==undefined?<Stack gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+   {typeof source==='object'&&source.id===sharedCampaignId?<>
+    <Body emphasis="strong">{source.title}</Body>
+    <Body color="muted">يمكنك إخبار المتجر أن رابط الحملة ساعدك في الوصول إلى الطلب. الاختيار لا يغيّر السعر أو يفعّل الكوبون.</Body>
+    <Button compact variant="secondary" disabled={busy||locked} selected={selectedSource!==undefined}
+     onPress={()=>setAttachedSource(selectedSource===undefined?source.id:undefined)}>
+     {selectedSource===undefined?'ربط الطلب بالحملة':'إلغاء ربط الطلب بالحملة'}
+    </Button>
+   </>:<>
+    <Body role="status" color="muted">{source==='unavailable'?'الحملة غير متاحة حاليًا. يمكنك متابعة الطلب.':source==='failed'?'تعذر التحقق من الحملة. يمكنك متابعة الطلب.':'جارٍ التحقق من الحملة…'}</Body>
+    {source==='failed'?<Button compact onPress={()=>{setSource(undefined);setSourceRetry(n=>n+1)}}>إعادة التحقق</Button>:null}
+   </>}
+  </Stack>:null}
+  <CartReview key={store.id} api={api} session={session} scope={scope} review={review} offers={cartOffers} busy={busy} locked={locked} canCheckout={canCheckout} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRefreshSavedAddresses={onRefreshSavedAddresses} onRemove={onRemove} onClear={onClear} onApplyBudget={onApplyBudget}
+   onCheckout={choice=>onCheckout({...choice,...(selectedSource===undefined?{}:{campaignId:selectedSource})})}/>
+ </Stack>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();
@@ -97,10 +157,16 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
  const currentSearch=searchResult?.storeId===store.id&&searchResult.query===normalizedQuery?searchResult:null;
  const failedSearch=searchFailed?.storeId===store.id&&searchFailed.query===normalizedQuery;
  const results=useMemo(()=>{
-  const matching=normalizedQuery?(currentSearch?.rows??[]):offers;
-  return browseStoreOffers(filterProductCategory(matching,categoryId),'',order,requestedPage);
- },[offers,normalizedQuery,currentSearch,order,requestedPage,categoryId]);
- const productCategories=useMemo(()=>storeProductCategories(offers),[offers]);
+  const matching=collection!=='all'?collectionRead.rows:normalizedQuery?(currentSearch?.rows??[]):offers;
+  return browseStoreOffers(filterProductCategory(matching,categoryId,categoryRead.items),'',order,requestedPage);
+ },[offers,normalizedQuery,currentSearch,order,requestedPage,categoryId,categoryRead.items,collection,collectionRead.rows]);
+ const favoriteIds=[...new Set([...results.items.map(item=>item.id),...(inspectedOffer?[inspectedOffer.id]:[])])];
+ const offerFavorites=useOfferFavorites(api,session,scope,favoriteIds);
+ async function toggleFavorite(id:number){
+  if(!session||!scope){router.push({pathname:'/',params:{account:'1'}});return}
+  if(await offerFavorites.toggle(id)){if(collection==='favorites')collectionRead.retry()}
+ }
+ const productCategories=useMemo(()=>storeProductCategories(offers,categoryRead.items),[offers,categoryRead.items]);
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -114,7 +180,7 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
   if(visibleImageIds)void loadImages();
   return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
  },[api,store.id,visibleImageIds]);
- function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0)}
+ function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0);setPageFailure(null);setCollection('all')}
  async function openCategories(){
   if(categoriesBusy)return;
   if(categoriesOpen&&!categoriesFailed){setCategoriesOpen(false);return}
@@ -125,28 +191,51 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
   catch{setCategoriesFailed(true)}
   finally{setCategoriesBusy(false)}
  }
- function selectCategory(id:number|null){setCategoryId(id);setRequestedPage(0)}
+ async function selectCategory(id:number|null){
+  if(pageBusy)return;
+  setPageFailure(null);
+  if(id!==null&&!complete&&!normalizedQuery){
+   setPageBusy(true);
+   try{if(!await onRequestAll()){setPageFailure({kind:'category',id});return}}
+   catch{setPageFailure({kind:'category',id});return}
+   finally{setPageBusy(false)}
+  }
+  setCollection('all');setCategoryId(id);setRequestedPage(0);
+ }
+ function selectCollection(value:StoreOfferCollection){
+  if(value==='favorites'&&(!session||!scope)){router.push({pathname:'/',params:{account:'1'}});return}
+  setCollection(value);setCategoryId(null);setQuery('');setOrder('original');setRequestedPage(0);setPageFailure(null);
+ }
  async function nextPage(){
   if(pageBusy)return;
   if(results.page+1<results.pages){setRequestedPage(results.page+1);return}
-  setPageBusy(true);setPageFailed(false);
-  try{if(await onNextPage())setRequestedPage(results.page+1);else if(!complete)setPageFailed(true)}
+  if(collection!=='all'){if(collectionRead.more){await collectionRead.loadMore();setRequestedPage(results.page+1)}return}
+  setPageBusy(true);setPageFailure(null);
+  try{if(await onNextPage())setRequestedPage(results.page+1);else if(!complete)setPageFailure({kind:'next'})}
+  catch{setPageFailure({kind:'next'})}
   finally{setPageBusy(false)}
  }
  async function changeOrder(value:OfferOrder){
   if(pageBusy)return;
-  setOrderOpen(false);setPageFailed(false);
-  if(value!=='original'&&!complete){
+  setOrderOpen(false);setPageFailure(null);
+  if(value!=='original'&&!complete&&collection==='all'){
    setPageBusy(true);
-   try{if(!await onRequestAll()){setPageFailed(true);return}}finally{setPageBusy(false)}
+   try{if(!await onRequestAll()){setPageFailure({kind:'order',value});return}}
+   catch{setPageFailure({kind:'order',value});return}
+   finally{setPageBusy(false)}
   }
   setOrder(value);setRequestedPage(0);
  }
  return <Stack gap="lg">
-  <StoreOverview store={store} appearance={appearance?.id===store.id?appearance.value:undefined}
+  <StoreOverview store={store} media={storeMedia.rows[0]} mediaFailed={storeMedia.failed} onMediaRetry={storeMedia.retry}
+   mediaImageUri={api.storeMediaImageUri} appearance={appearance?.id===store.id?appearance.value:undefined}
    onRetry={appearance===null?()=>setAppearanceRetry(n=>n+1):undefined}>
-   {favoriteControl}{ratingControl}
+   {favoriteControl}{ratingControl}<StoreShare storeId={store.id}/>
   </StoreOverview>
+  {needsLookup&&!inspectedOffer?<Stack gap="xs">
+   <Body role="status">{shared==='missing'?'المنتج غير متاح حاليًا.':shared==='failed'?'تعذر تحميل المنتج.':'جارٍ تحميل المنتج…'}</Body>
+   {shared==='failed'?<Button onPress={()=>setShared(undefined)}>إعادة تحميل المنتج</Button>:null}
+  </Stack>:null}
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -168,7 +257,7 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
       </Button>
      </Row>
     </Stack>:null}
-    {!wide&&cartPanel?<View style={{display:cartExpanded?'flex':'none'}}
+    {!wide&&cartPanel&&!invoiceOpen?<View style={{display:cartExpanded?'flex':'none'}}
      accessibilityElementsHidden={!cartExpanded} importantForAccessibility={cartExpanded?'auto':'no-hide-descendants'}>
      {cartPanel}
     </View>:null}
@@ -186,22 +275,31 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
      <Body role="status" color="muted">{currentSearch?`النتائج ${results.count} من ${offers.length}`:'البحث في المنتجات'}</Body>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
+    {!categoriesOpen?<ScrollView horizontal showsHorizontalScrollIndicator={false}
+     contentContainerStyle={{gap:8,paddingVertical:2}}>
+     <Button compact selected={collection==='all'&&categoryId===null} variant={collection==='all'&&categoryId===null?'tonal':'secondary'} onPress={()=>void selectCategory(null)}>كل المنتجات</Button>
+     <Button compact selected={collection==='favorites'} variant={collection==='favorites'?'tonal':'secondary'} onPress={()=>selectCollection('favorites')}>المفضلة</Button>
+     <Button compact selected={collection==='popular'} variant={collection==='popular'?'tonal':'secondary'} onPress={()=>selectCollection('popular')}>الأكثر طلبًا</Button>
+     {productCategories.map(({category:c,path})=><Button key={c.id} compact selected={categoryId===c.id}
+      variant={categoryId===c.id?'tonal':'secondary'} onPress={()=>selectCategory(c.id)}>{path}</Button>)}
+    </ScrollView>:null}
+    {categoryRead.error&&!categoriesOpen?<Button variant="ghost" onPress={categoryRead.retry}>إعادة تحميل التصنيفات</Button>:null}
+    {collection==='popular'?<Body color="muted" size="caption">حسب عدد الطلبات المكتملة خلال آخر 30 يومًا.</Body>:null}
     <Row alignItems="center" gap="sm" flexWrap="wrap">
      <Button variant="secondary" expanded={categoriesOpen} disabled={categoriesBusy} onPress={()=>void openCategories()}>تصفح حسب التصنيف</Button>
-     <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
+     {collection==='all'?<Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>:null}
      {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
       {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة',comparison:'سعر المقارنة حسب الوحدة والعملة'}[order]}
      </Body>:null}
     </Row>
     {categoriesOpen?<Stack gap="sm">
-     {categoriesBusy?<Body role="status" color="muted">جارٍ تحميل التصنيفات…</Body>:categoriesFailed?
+     {categoriesBusy||categoryRead.loading?<Body role="status" color="muted">جارٍ تحميل التصنيفات…</Body>:categoriesFailed||categoryRead.error?
       <Stack gap="xs"><Body role="alert" color="warning">تعذر تحميل التصنيفات.</Body>
-       <Button variant="secondary" onPress={()=>void openCategories()}>إعادة تحميل التصنيفات</Button></Stack>:
+       <Button variant="secondary" onPress={()=>{categoryRead.retry();if(categoriesFailed)void openCategories()}}>إعادة تحميل التصنيفات</Button></Stack>:
       <Row gap="xs" flexWrap="wrap">
        <Button compact selected={categoryId===null} variant={categoryId===null?'tonal':'ghost'} onPress={()=>selectCategory(null)}>كل المنتجات</Button>
-       {productCategories.categories.map(c=><Button key={c.id} compact selected={categoryId===c.id}
-        variant={categoryId===c.id?'tonal':'ghost'} onPress={()=>selectCategory(c.id)}>{c.nameAr}</Button>)}
-       {productCategories.uncategorized?<Button compact selected={categoryId===0} variant={categoryId===0?'tonal':'ghost'} onPress={()=>selectCategory(0)}>بدون تصنيف</Button>:null}
+       {productCategories.map(({category:c,path})=><Button key={c.id} compact selected={categoryId===c.id}
+        variant={categoryId===c.id?'tonal':'ghost'} onPress={()=>selectCategory(c.id)}>{path}</Button>)}
       </Row>}
     </Stack>:null}
     {categoryId!==null&&!categoriesOpen?<Button variant="ghost" onPress={()=>selectCategory(null)}>مسح تصنيف المنتجات</Button>:null}
@@ -211,15 +309,22 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
        void changeOrder(value);
       }}>{label}</Button>)}
     </Row>:null}
-    {normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
+    {offerFavorites.failed?<Row alignItems="center" gap="sm" flexWrap="wrap"><Body role="alert" color="warning">لم تتأكد حالة مفضلة المنتجات.</Body>
+     <Button variant="secondary" onPress={offerFavorites.retry}>تحديث مفضلة المنتجات</Button></Row>:null}
+    {collection!=='all'&&collectionRead.failed?<Stack gap="xs"><Body role="alert" color="warning">تعذر تحميل قائمة المنتجات.</Body>
+     <Button variant="secondary" onPress={()=>void (collectionRead.more?collectionRead.loadMore():collectionRead.retry())}>إعادة تحميل القائمة</Button></Stack>:null}
+    {collection!=='all'&&collectionRead.loading?<Body role="status" color="muted">جارٍ تحميل القائمة…</Body>:
+     normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
      <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
      <Button variant="secondary" onPress={()=>{setSearchFailed(null);setSearchResult(null);setSearchRetry(n=>n+1)}}>إعادة البحث</Button>
     </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
-     <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
+     <Body role="status" color="muted">{collection==='favorites'?'لا توجد منتجات مفضلة متاحة في هذا المتجر.':collection==='popular'?'لا توجد منتجات متاحة لها طلبات مكتملة خلال آخر 30 يومًا.':offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
      {results.items.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
       <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
+       favorite={offerFavorites.saved?.has(item.id)} favoriteBusy={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(item.id))}
+       onFavorite={()=>void toggleFavorite(item.id)}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setInspectedId(item.id)}}/>
       {initialQuantity&&initialQuery===normalizedQuery&&currentSearch?(()=>{
@@ -237,11 +342,16 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
       })():null}
      </View>)}
     </View>
-    {pageFailed?<Body role="alert" color="warning">تعذر تحديث المنتجات. أعد المحاولة.</Body>:null}
-    {results.pages>1||(!normalizedQuery&&!complete)?<Row gap="sm" alignItems="center" flexWrap="wrap">
+    {pageFailure?<Stack gap="xs"><Body role="alert" color="warning">تعذر تحديث المنتجات.</Body>
+     <Button variant="secondary" disabled={pageBusy} onPress={()=>{
+      if(pageFailure.kind==='next')void nextPage();
+      else if(pageFailure.kind==='order')void changeOrder(pageFailure.value);
+      else void selectCategory(pageFailure.id);
+     }}>إعادة المحاولة</Button></Stack>:null}
+    {results.pages>1||(collection==='all'?!normalizedQuery&&!complete:collectionRead.more)?<Row gap="sm" alignItems="center" flexWrap="wrap">
      <Button variant="ghost" disabled={results.page===0} onPress={()=>setRequestedPage(results.page-1)}>الصفحة السابقة للمنتجات</Button>
-     <Body role="status">صفحة {results.page+1}{complete||normalizedQuery?' من '+results.pages:''}</Body>
-     <Button variant="ghost" disabled={pageBusy||((complete||!!normalizedQuery)&&results.page+1>=results.pages)} onPress={()=>void nextPage()}>الصفحة التالية للمنتجات</Button>
+     <Body role="status">صفحة {results.page+1}{complete||normalizedQuery?` من ${results.pages}`:''}</Body>
+     <Button variant="ghost" disabled={pageBusy||collectionRead.loading||(collection==='all'?((complete||!!normalizedQuery)&&results.page+1>=results.pages):(!collectionRead.more&&results.page+1>=results.pages))} onPress={()=>void nextPage()}>الصفحة التالية للمنتجات</Button>
     </Row>:null}
    </Stack>
    {wide?<View style={{width:360}}>
@@ -251,6 +361,17 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
     </Stack>}
    </View>:null}
   </Stack>
+  {invoiceOpen&&cartPanel?<Modal visible transparent animationType="fade" onRequestClose={()=>setInvoiceOpen(false)}>
+   <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInvoiceOpen(false)}/>
+    <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{paddingVertical:8}}>
+     <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Button variant="secondary" onPress={()=>setInvoiceOpen(false)}>إغلاق الفاتورة</Button>
+      {cartPanel}
+     </Stack>
+    </ScrollView>
+   </View>
+  </Modal>:null}
   {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
    <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInspectedId(null)}/>
@@ -263,6 +384,9 @@ export function StoreExperience({initialQuery,initialQuantity,initialMeasuredIte
        </View>}
       <Stack gap="xs">
        <SectionTitle>{inspectedOffer.title}</SectionTitle>
+       <StoreShare key={inspectedOffer.id} storeId={store.id} itemId={inspectedOffer.id}/>
+       <Button variant="secondary" disabled={!!session&&!!scope&&(!offerFavorites.saved||offerFavorites.isPending(inspectedOffer.id))}
+        onPress={()=>void toggleFavorite(inspectedOffer.id)}>{offerFavorites.saved?.has(inspectedOffer.id)?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>
        <Body color="muted">{inspectedOffer.unit}</Body>
        <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
        {inspectedOffer.comparisonPrice?<Body color="muted">{formatComparisonPrice(inspectedOffer.comparisonPrice,inspectedOffer.currency)}</Body>:null}

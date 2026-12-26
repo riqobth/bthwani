@@ -13,8 +13,8 @@ function campaign(v:unknown):StoreMarketingCampaign {
 }
 function operatorCampaign(v:unknown):OperatorMarketingCampaign {
  const c=campaign(v);
- if(!record(v)||typeof v.storeName!=='string'||!v.storeName.length)throw new ServiceError(503);
- return {...c,storeName:v.storeName};
+ if(!record(v)||typeof v.eligibleNow!=='boolean'||v.eligibleNow&&(!c.enabled||!c.platformOptIn)||typeof v.storeName!=='string'||!v.storeName.length)throw new ServiceError(503);
+ return {...c,storeName:v.storeName,eligibleNow:v.eligibleNow};
 }
 function featured(v:unknown):FeaturedMarketingCampaign {
  if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||!v.storeName.length||
@@ -33,11 +33,19 @@ function publicDetail(v:unknown):PublicCampaignDetail {
   Object.keys(v).length!==11)throw new ServiceError(503);
  return v as PublicCampaignDetail;
 }
-function results(v:unknown,days:MarketingDays):MarketingResults {
+const amount=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
+function results(v:unknown,days:MarketingDays,operator:boolean):MarketingResults {
  if(!record(v)||v.days!==days||!validTime(v.from)||!validTime(v.until)||
   Date.parse(String(v.until))-Date.parse(String(v.from))!==days*86400000||!Array.isArray(v.rows)||
   !v.rows.every(r=>record(r)&&storeId(r.campaignId)&&typeof r.currency==='string'&&/^[A-Z]{3}$/.test(r.currency)&&
-   [r.completedOrders,r.salesMinor,r.discountMinor].every(n=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0)))throw new ServiceError(503);
+   amount(r.completedOrders)&&amount(r.salesMinor)&&amount(r.discountMinor)&&amount(r.settledOrders)&&
+   amount(r.settledMinor)&&amount(r.refundedOrders)&&amount(r.refundMinor)&&
+   amount(r.linkedOrders)&&amount(r.returningCustomers)&&
+   (operator?amount(r.platformRevenueMinor)&&r.platformRevenueMinor<=r.settledMinor:r.platformRevenueMinor===null)&&
+   r.returningCustomers<=r.completedOrders&&
+   r.refundedOrders<=r.settledOrders&&r.settledOrders<=r.completedOrders&&
+   r.refundMinor<=r.settledMinor&&r.settledMinor<=r.salesMinor&&
+   (r.settledOrders===0)===(r.settledMinor===0)&&(r.refundedOrders===0)===(r.refundMinor===0)))throw new ServiceError(503);
  return v as MarketingResults;
 }
 function list<T>(v:unknown,parse:(item:unknown)=>T):T[] {
@@ -78,11 +86,11 @@ export function marketingOperations({api,headers,bounded}:ClientContext) {
   storeMarketingResults:(s:Session,n:number,days:MarketingDays)=>bounded(async signal=>{
    id(n);period(days);
    const r=await api.GET('/stores/{id}/marketing/results',{signal,headers:headers(s),params:{path:{id:n},query:{days}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days,false);
   }),
   operatorMarketingResults:(s:Session,days:MarketingDays)=>bounded(async signal=>{
    period(days);const r=await api.GET('/operator/marketing/results',{signal,headers:headers(s),params:{query:{days}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days,true);
   }),
   publicCampaignPage:(before?:number)=>bounded(async signal=>{
    if(before!==undefined&&!storeId(before))throw new ServiceError(400);

@@ -25,7 +25,7 @@ const server = http.createServer((req,res)=>{
   const profile = fs.mkdtempSync(path.join(os.tmpdir(),'bthwani-pwa-'));
   try {
     const origin = 'http://127.0.0.1:' + server.address().port;
-    context = await chromium.launchPersistentContext(profile,{channel:'chrome',headless:true});
+    context = await chromium.launchPersistentContext(profile,{channel:'chrome',headless:true,chromiumSandbox:true});
     const page = await context.newPage();
     await page.goto(origin);
     await page.evaluate(async()=>{await navigator.serviceWorker.ready;});

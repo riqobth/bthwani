@@ -79,7 +79,7 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    (v.scope!=='shared'&&v.scope!=='store')||typeof v.title!=='string'||!v.title||
    typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!validAttributes(v.attributes)||
    typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||
-   (v.state!=='pending'&&v.state!=='approved'&&v.state!=='rejected')||typeof v.note!=='string')throw new ServiceError(503);
+   (v.categoryId!==null&&!storeId(v.categoryId))||(v.state!=='pending'&&v.state!=='approved'&&v.state!=='rejected')||typeof v.note!=='string')throw new ServiceError(503);
   if(v.promotionVariants!==null){
    if(!Array.isArray(v.promotionVariants)||!v.promotionVariants.length||v.scope!=='shared'||
     v.promotionVariants.some(x=>variant(x).scopeStoreId!==v.storeId))throw new ServiceError(503);
@@ -119,12 +119,12 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const rows=proposals(r.data,after);if(rows.some(x=>x.storeId!==id))throw new ServiceError(503);return rows;
   }),
   submitCatalogueProposal:(s:Session,id:number,body:CatalogueProposalInput)=>bounded(async signal=>{
-   if(!storeId(id)||!isNonNilUuid(body.requestId))throw new ServiceError(400);
+   if(!storeId(id)||!isNonNilUuid(body.requestId)||!storeId(body.categoryId))throw new ServiceError(400);
    const r=await api.POST('/stores/{id}/catalogue-proposals',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const row=proposal(r.data);
    if(row.storeId!==id||row.scope!==body.scope||row.title!==body.title||row.brand!==body.brand||
-    row.label!==body.label||row.gtin!==body.gtin)throw new ServiceError(503);
+    row.label!==body.label||row.gtin!==body.gtin||row.categoryId!==body.categoryId)throw new ServiceError(503);
    return row;
   }),
   catalogueProposalCandidates:(s:Session,id:number,q='',after=0)=>bounded(async signal=>{
@@ -192,8 +192,12 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const rows=page(r.data,after);if(rows.some(v=>v.scopeStoreId!==null&&v.scopeStoreId!==id))throw new ServiceError(503);return rows;
   }),
   createOperatorSharedProduct:(s:Session,body:SharedCatalogueProductInput)=>bounded(async signal=>{
+   if(!isNonNilUuid(body.requestId)||!storeId(body.categoryId))throw new ServiceError(400);
    const r=await api.POST('/operator/catalogue/products',{signal,headers:writeHeaders(s),body});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return variant(r.data);
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const result=variant(r.data);
+   if(result.categoryId!==body.categoryId||result.scopeStoreId!==null)throw new ServiceError(503);
+   return result;
   }),
   addOperatorSharedVariant:(s:Session,id:number,body:SharedCatalogueAddVariantInput)=>bounded(async signal=>{
    if(!storeId(id)||!revision(body.revision))throw new ServiceError(400);

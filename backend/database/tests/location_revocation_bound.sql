@@ -36,7 +36,7 @@ BEGIN
     city_id := geography.create_city(op,'YE','مدينة المصدر');
     area_id := geography.create_service_area(op,city_id,'منطقة الاختبار');
     target_store := merchants.create_draft(merch,'89920000-0000-4000-8000-000000000002','متجر المصدر');
-    ASSERT merchants.save_draft(merch,target_store,1,'متجر المصدر','مدينة المصدر','شارع الاختبار','بقالة','submitted') = 2;
+    ASSERT merchants.save_categorized_draft(merch,target_store,1,'متجر المصدر','مدينة المصدر','شارع الاختبار',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted') = 2;
     ASSERT merchants.review_submission(op,target_store,2,'publish','') = 3;
     ASSERT merchants.set_store_availability(merch,target_store,1,true,'',true,true,next_service_area_ids => ARRAY[area_id]::bigint[]) = 2;
     ASSERT fulfillment.set_store_captain(merch,target_store,8994,true) = 8994;

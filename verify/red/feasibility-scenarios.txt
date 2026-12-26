@@ -1,0 +1,55 @@
+# made by 100x verify mutate
+# command: node --test apps/operator/src/features/feasibility/feasibility.test.cjs
+# defect: apps/operator/src/features/feasibility/feasibility.ts:15 arithmetic: - becomes +
+# exit: 1
+# digest: aa10652fa3d741d9
+FAIL  feasibility-scenarios. a planted defect made the check fail at apps/operator/src/features/feasibility/feasibility.ts:15: arithmetic: - becomes + (exit 1)
+✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (5.128541ms)
+✔ delivery plan requires consent and preserves its terms, usage and expiry (1.0091ms)
+✔ delivery expiry denies a new order even when coverage remains (0.467288ms)
+✔ wheel enforces one spin per participant and reserves the largest prize before drawing (0.860909ms)
+✔ wheel estimate agrees with all possible draws and bounds exposure (18.243244ms)
+✔ listing needs review and expires before further inquiries (0.708614ms)
+✔ listing accepts each proposed category and enforces text and duration boundaries (0.657974ms)
+✔ participant and request identifiers reject malformed input (0.738671ms)
+✔ AI budget reserves once, holds unknown usage, reconciles and stops new requests (0.733902ms)
+✔ reported AI overrun is retained and blocks further reservations (0.403118ms)
+✔ paid intelligence estimates separate proposed revenue from maximum provider cost (0.432143ms)
+✔ the study rejects additional distinct requests at its storage limit (34.385007ms)
+✔ zero budget denies admission and unknown reservations survive repeated reconciliation (0.548306ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 12
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 249.172764
+
+✖ failing tests:
+
+test at apps/operator/src/features/feasibility/feasibility.test.cjs:12:1
+✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (5.128541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      covered: 4,
+  +   margin: 2200,
+  -   margin: 200,
+      maximumCost: 1000,
+      savings: 400
+    }
+  
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:13:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { covered: 4, savings: 400, margin: 2200, maximumCost: 1000 },
+    expected: { covered: 4, savings: 400, margin: 200, maximumCost: 1000 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

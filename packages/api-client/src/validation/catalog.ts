@@ -1,3 +1,4 @@
+import {isProductCategoryIcon} from '../product-category-tree';
 import { ServiceError } from '../service-error';
 import type { CatalogItem,UpdateCatalogItemInput,Offer } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,optionalTrimmedText,isNonNilUuid } from './primitives';
@@ -20,11 +21,13 @@ export function parseOffer(value:unknown):Offer{
  let category:Offer['category'];
  if(hasCategory){
   const c=value.category;
-  if(!record(c)||Object.keys(c).length!==4||!storeId(c.id)||!Array.isArray(c.aliases)||c.aliases.length>8)
+  if(!record(c)||Object.keys(c).length!==7||!storeId(c.id)||!Array.isArray(c.aliases)||c.aliases.length>8||
+   (c.parentId!==null&&!storeId(c.parentId))||!Number.isSafeInteger(c.sortOrder)||
+   Number(c.sortOrder)<0||Number(c.sortOrder)>10000||!isProductCategoryIcon(c.icon))
    throw new ServiceError(503);
   const aliases=c.aliases.map(alias=>trimmedText(alias,80,503));
   if(aliases.some(alias=>Array.from(alias).length<3))throw new ServiceError(503);
-  category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases};
+  category={id:c.id,nameAr:trimmedText(c.nameAr,120,503),nameEn:optionalTrimmedText(c.nameEn,120,false,503),aliases,parentId:c.parentId as number|null,sortOrder:c.sortOrder as number,icon:c.icon};
  }
  const offer={...base,...(category?{category}:{}),...(comparisonPrice?{comparisonPrice}:{})};
  if(Object.keys(value).length===7+Number(hasCategory)+Number(hasComparison))return offer;

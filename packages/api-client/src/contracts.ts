@@ -39,6 +39,8 @@ export type CustomerOrderPage=OrderPage;
 export type OrderPageFilter=NonNullable<paths['/stores/{id}/orders/page']['get']['parameters']['query']>['state'];
 export type CustomerOrderFilter=NonNullable<paths['/orders/page']['get']['parameters']['query']>['state'];
 export type Order=components['schemas']['Order'];
+export type StoreOrderAttention=components['schemas']['StoreOrderAttention'];
+export type StoreOrderAttentionReason=components['schemas']['StoreOrderAttentionReason'];
 export type StoreOrderActivity=components['schemas']['StoreOrderActivity'];
 export type StorePerformance=components['schemas']['StorePerformance'];
 export type StorePerformanceDays=StorePerformance['days'];
@@ -267,11 +269,35 @@ export type CatalogueImportCreate=components['schemas']['CatalogueImportCreate']
 export type CatalogueImportJob=components['schemas']['CatalogueImportJob'];
 export type CatalogueImportStep=components['schemas']['CatalogueImportStep'];
 
-export type ProductCategory=components['schemas']['ProductCategory'];
-export type ProductCategoryCreate=components['schemas']['ProductCategoryCreate'];
-export type ProductCategoryUpdate=components['schemas']['ProductCategoryUpdate'];
+export type ProductCategory=Omit<components['schemas']['ProductCategory'],'icon'>&{icon:ProductCategoryIcon};
+export type ProductCategoryCreate=Omit<components['schemas']['ProductCategoryCreate'],'icon'>&{icon:ProductCategoryIcon};
+export type ProductCategoryUpdate=Omit<components['schemas']['ProductCategoryUpdate'],'icon'>&{icon:ProductCategoryIcon};
 export type ProductCategorySuggestion=components['schemas']['ProductCategorySuggestion'];
 
 export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence'];
 
 export type PurchaseReceiptHistoryEntry=components['schemas']['PurchaseReceiptHistoryEntry'];
+
+export type OperatorExpiredOfferAttention=components['schemas']['OperatorExpiredOfferAttention'];
+
+export type BuiltinProductCategoryIcon=components['schemas']['ProductCategoryIcon'];
+export type ProductCategoryIcon=BuiltinProductCategoryIcon | `image:${string}`;
+export type PublicProductCategory=Omit<components['schemas']['PublicProductCategory'],'icon'>&{icon:ProductCategoryIcon};
+export type DiscoveryCategory=Omit<components['schemas']['DiscoveryCategory'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type BuiltinDiscoveryCategoryIcon=components['schemas']['DiscoveryCategoryIcon'];
+export type DiscoveryCategoryIcon=BuiltinDiscoveryCategoryIcon | `image:${string}`;
+export type CategoryIconAsset=components['schemas']['CategoryIconAsset'];
+export type CategoryIconUpload=components['schemas']['CategoryIconUpload'];
+export type DiscoveryCategoryCreate=Omit<components['schemas']['DiscoveryCategoryCreate'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type DiscoveryCategoryUpdate=Omit<components['schemas']['DiscoveryCategoryUpdate'],'icon'>&{icon:DiscoveryCategoryIcon};
+export type DiscoveryCategoryOrder=components['schemas']['DiscoveryCategoryOrder'];
+export type StoreCategoryAssignment=components['schemas']['StoreCategoryAssignment'];
+export type ProductCategoryRequest=components['schemas']['ProductCategoryRequest'];
+export type ProductCategoryRequestCreate=components['schemas']['ProductCategoryRequestCreate'];
+export type ProductCategoryRequestDecision=components['schemas']['ProductCategoryRequestDecision'];
+
+export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
+
+export type StoreDiscoveryPoint=components['schemas']['StoreDiscoveryPoint'];
+export type StoreDiscoveryLocation=components['schemas']['StoreDiscoveryLocation'];
+export type StoreDiscoveryLocationInput=components['schemas']['StoreDiscoveryLocationInput'];

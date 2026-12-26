@@ -9,3 +9,7 @@ Reuse existing HTTP contracts and Operator confirmation. Customer and Merchant
 read each inspected line in their existing order views. Verify old receipts,
 rounding, concurrent lines, insufficient funds, request conflicts and restart
 with PostgreSQL, real HTTP and browser journeys.
+
+Share the Expo receipt view and snapshot check. Pass the existing role-specific
+read methods from each application. Exercise independent failed reads, retry
+and exact totals for both roles with the existing Operator posting fixture.

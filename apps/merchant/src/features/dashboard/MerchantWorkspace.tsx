@@ -16,6 +16,7 @@ import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type En
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
+import {clearOrderConversationDrafts} from '@bthwani/ui-expo/order-conversation';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
@@ -239,6 +240,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,
   setAvailability:value=>{setAvailability(value);setAvailabilityVerified(true)},
+  invalidateAvailability:()=>{setAvailability(null);setAvailabilityVerified(false)},
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock,onOrderChanged:orderSummary.refresh
  });
  const {loadStock,stockHistory,stockLocations,stockCounts,stockReceiving,purchases,purchaseBatches,shipments,createSharedOffer,updateCatalogItem,refreshSharedCatalogue}=useMerchantCatalog({
@@ -429,23 +431,34 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }
   finally{setBusy(false)}
  }
- async function refreshIntake(){
+ async function refreshIntake(section:StoreSettingsSection){
   if(!client||!session||!selected||busy||logoutPending)return false;
   setBusy(true);setError('');
   try{
-   const [savedProfile,savedAvailability]=await Promise.all([
+   const [profileResult,availabilityResult]=await Promise.allSettled([
     client.profile(session,selected.id),client.storeAvailability(session,selected.id)
    ]);
-   if(edit?.id===selected.id&&edit.scope===client.context(session)&&savedProfile.stage==='draft'&&edit.profile.revision===savedProfile.revision){
-    setProfile(edit.profile);
-   }else{
-    if(edit?.id===selected.id&&edit.scope===client.context(session)){
-     rememberEdit(null);setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+   const denied=[profileResult,availabilityResult].some(result=>result.status==='rejected'&&
+    result.reason instanceof ServiceError&&[401,403,404].includes(result.reason.status));
+   if(denied){setProfile(null);setAvailability(null);setAvailabilityVerified(false);clearCatalogAccess();
+    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false}
+   if(profileResult.status==='fulfilled'){
+    const savedProfile=profileResult.value;
+    if(edit?.id===selected.id&&edit.scope===client.context(session)&&savedProfile.stage==='draft'&&edit.profile.revision===savedProfile.revision){
+     setProfile(edit.profile);
+    }else{
+     if(edit?.id===selected.id&&edit.scope===client.context(session)){
+      rememberEdit(null);setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+     }
+     setProfile(savedProfile);
     }
-    setProfile(savedProfile);
+   }else setProfile(null);
+   if(availabilityResult.status==='fulfilled'){
+    setAvailability(availabilityResult.value);setAvailabilityVerified(true);
+   }else{setAvailability(null);setAvailabilityVerified(false)}
+   if((section==='details'?profileResult:availabilityResult).status==='rejected'){
+    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false
    }
-   setAvailability(savedAvailability);
-   setAvailabilityVerified(true);
    return true;
   }catch(error){
    if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
@@ -586,6 +599,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function logout(){
   if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);setWalletState('unavailable');
+  clearOrderConversationDrafts();
   storedSession.remember(null);
   try{await unlinkPushDevice(client,session,'merchant');await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
@@ -646,15 +660,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         {section==='overview'&&client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
          client={client} session={session} storeId={selected.id} active onDenied={clearAgreementAccess}
          onOpen={()=>{setSection('finance');void loadAgreements()}}/>:null}
-        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} onRefreshSummary={orderSummary.refresh}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} orders={orders} summary={orderSummary.summary} attentionRevision={orderSummary.revision} onRefreshSummary={orderSummary.refresh}
          onOpenCatalog={openCatalog} onCatalogDenied={clearCatalogAccess}
          onSettings={async next=>{
-          const refreshed=await refreshIntake();
+          const refreshed=await refreshIntake(next);
           if(refreshed&&(!rawSectionRef.current||rawSectionRef.current==='overview')){setSettingsSection(next);setSection('store');return true}
           return false;
          }}
          busy={busy} onOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}
-         onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}} onOrder={id=>{
+         onActiveOrders={()=>{setSection('orders');void refreshOrders('active',[],false,null)}} onPendingOrders={()=>{setSection('orders');void refreshOrders('pending',[],false,null)}}
+         onPastOrders={()=>{setSection('orders');void refreshOrders('past',[],false,null)}} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
         <SectionContent active={section==='store'}>
@@ -680,17 +695,17 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
         <SectionContent active={section==='orders'}>
          <Stack gap="lg">
-          {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
+          {orders&&client&&session?<OrdersPanel client={client} session={session} storeId={selected.id} key={selected.id} orders={orders==='unavailable'?null:orders} attentionRevision={orderSummary.revision} attentionActive={section==='orders'&&!logoutPending}
            filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
            lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
            onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
            onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
            onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
-           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={refreshOrders} onDispatchCaptain={dispatchCaptain} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
+           pickupEnabled={availabilityVerified?availability?.pickupEnabled:undefined} busy={busy} onRefresh={()=>{orderSummary.refresh();void refreshOrders()}} onDispatchCaptain={dispatchCaptain} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
-         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} storeName={selected.name} disabled={busy}/>:null}
+         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} storeName={selected.name} disabled={busy} onOpenStock={id=>{void openCatalog(id)}} onOpenOrders={()=>{setSection('orders');void refreshOrders('all',[],false,null)}}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          {client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
@@ -706,8 +721,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
        </>:<>
       <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
-       onQueryChange={value=>{setQuery(value);clearSelection()}}
-       onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
+       onQueryChange={value=>{setQuery(value);clearSelection()}} onSelect={detail}/>
       {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm" maxWidth={wide?480:undefined}>
        <SectionTitle>متجر جديد</SectionTitle>
        <Field aria-label="اسم المتجر الجديد" value={pending?.name??draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&canCreate&&(pending||draftName.trim()))void createDraft()}}/>

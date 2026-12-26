@@ -1,6 +1,9 @@
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL plpgsql.check_asserts=on;
+\if :{?marketing_sources}
+SET LOCAL bthwani.marketing_sources='on';
+\endif
 \if :{?coupon_refund_concurrency}
 SET LOCAL bthwani.coupon_refund_setup='on';
 \endif
@@ -24,14 +27,26 @@ DECLARE
  customer uuid:='19998003-0000-4000-8000-000000000001';
  store bigint; item bigint; other_item bigint; o bigint; partial_order bigint; multi_order bigint;
  percent_order bigint; zero_discount_order bigint; free_order bigint; loop_order bigint;
+ report jsonb; campaign bigint; coupon bigint; intent jsonb; intent_id uuid;
  version text; preview jsonb; receipt jsonb; account bigint; other_account bigint; balance bigint; entry bigint; snapshot jsonb;
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Coupon refund store');
- ASSERT merchants.save_draft(merchant,store,1,'Coupon refund store','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Coupon refund store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  item:=catalog.create_item(merchant,store,gen_random_uuid(),'First','unit',1001,'YER',20,true);
  other_item:=catalog.create_item(merchant,store,gen_random_uuid(),'Second','unit',503,'YER',20,true);
  ASSERT promotions.create_store_coupon(merchant,store,'REFUND202','Synthetic discount','fixed_minor',202,'YER',0,NULL,true,NULL,NULL) IS NOT NULL;
+ SELECT id INTO coupon FROM promotions.coupons WHERE store_id=store AND code='REFUND202';
+ BEGIN
+   PERFORM promotions.create_campaign(merchant,store,coupon,'Past',now()-interval '2 days',now()-interval '1 day',true);
+   ASSERT false;
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+ campaign:=(promotions.create_campaign(merchant,store,coupon,'Test',now()-interval '1 day',now()+interval '1 day',false)->>'id')::bigint;
+ ASSERT campaign IS NOT NULL;
+ ASSERT promotions.campaign_results(customer,store,7) IS NULL;
+ ASSERT promotions.operator_campaign_results(merchant,7) IS NULL;
+ ASSERT NOT has_function_privilege('scope_runtime','promotions.campaign_results_data(bigint,integer)','EXECUTE');
  INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
  VALUES('29810000-0000-4000-8000-000000000001',store,'YER',500,'order_total','platform','wallet','truncate_minor',
    tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview');
@@ -71,7 +86,10 @@ BEGIN
  ASSERT finance.hold_order_payment(customer,multi_order,gen_random_uuid())>0;
  ASSERT finance.hold_order_payment(customer,percent_order,gen_random_uuid())>0;
  ASSERT finance.hold_order_payment(customer,zero_discount_order,gen_random_uuid())>0;
+ ASSERT promotions.campaign_results(merchant,store,7)->'rows'='[]'::jsonb;
  UPDATE commerce.orders SET status='completed' WHERE id IN(o,partial_order,multi_order,percent_order,zero_discount_order,free_order);
+ report:=promotions.campaign_results(merchant,store,7)->'rows'->0;
+ ASSERT report->>'completedOrders'='3' AND report->>'settledOrders'='0' AND report->>'settledMinor'='0';
  ASSERT finance.settle_order_by_policy(op,o)>0;
  ASSERT finance.settle_order_by_policy(op,partial_order)>0;
  ASSERT finance.settle_order_by_policy(op,multi_order)>0;
@@ -230,6 +248,31 @@ BEGIN
  ASSERT (SELECT sum(amount_minor) FROM finance.postings WHERE entry_id=entry)=0;
  ASSERT (SELECT balance_minor FROM finance.accounts WHERE id=account)=balance-1710;
  ASSERT (SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' AND reference_id=o)=1;
+ report:=promotions.campaign_results(merchant,store,30)->'rows'->0;
+ ASSERT report @> '{"currency":"YER","completedOrders":3,"salesMinor":5903,"discountMinor":606,
+   "settledOrders":3,"settledMinor":5903,"refundedOrders":1,"refundMinor":1800}'::jsonb,report::text;
+ ASSERT EXISTS (SELECT FROM jsonb_array_elements(promotions.operator_campaign_results(op,30)->'rows') v
+   WHERE (v->>'campaignId')::bigint=campaign AND v-'platformRevenueMinor'=report-'platformRevenueMinor');
+ IF current_setting('bthwani.marketing_sources',true)='on' THEN
+  INSERT INTO commerce.checkout_attempts(request_id,customer_person_id,reviewed_body,closed)
+  SELECT request_id,customer_person_id,jsonb_build_object('requestId',request_id,'storeId',store_id,'campaignId',campaign),true
+  FROM commerce.orders WHERE id IN(o,percent_order);
+  -- A foreign or nonexistent campaign cannot contribute to a report.
+  INSERT INTO commerce.checkout_attempts(request_id,customer_person_id,reviewed_body,closed)
+  SELECT request_id,customer_person_id,jsonb_build_object('requestId',request_id,'storeId',store_id,'campaignId',9007199254740991),true
+  FROM commerce.orders WHERE id=multi_order;
+  report:=promotions.campaign_results(merchant,store,30)->'rows'->0;
+  ASSERT report @> '{"linkedOrders":2,"returningCustomers":1,"platformRevenueMinor":null}'::jsonb,report::text;
+  ASSERT EXISTS (SELECT FROM jsonb_array_elements(promotions.operator_campaign_results(op,30)->'rows') v
+   WHERE (v->>'campaignId')::bigint=campaign AND (v->>'platformRevenueMinor')::bigint=205),
+   'operator revenue must match posted commission less the refund';
+  intent_id:=gen_random_uuid();
+  intent:=jsonb_build_object('requestId',intent_id,'storeId',store,'campaignId',campaign);
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent)=-1;
+  ASSERT commerce.save_checkout_attempt(customer,intent_id,intent)=1;
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent)=1;
+  ASSERT commerce.guard_checkout_attempt(customer,intent_id,intent-'campaignId')=-1;
+ END IF;
  ASSERT finance.customer_inspected_wallet_refund(customer,o,item)->>'amountMinor'='1800';
  ASSERT finance.merchant_inspected_wallet_refund(merchant,o,item)=finance.customer_inspected_wallet_refund(customer,o,item);
  ASSERT finance.customer_inspected_wallet_refund(merchant,o,item)='404'::jsonb;

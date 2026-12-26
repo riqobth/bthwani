@@ -5,22 +5,10 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '../..');
 const CLIENT_TESTS = new Set(require('./client-tests.json').client);
 const OPERATOR_POLICY_TEST = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
-const OPERATOR_SERVICE_TEST = 'apps/operator/src/features/services/service-write-checkpoint.test.cjs';
-const OPERATOR_EXECUTION_TEST = 'apps/operator/src/features/services/service-execution-checkpoint.test.cjs';
-const CORRESPONDENCE_TEST = 'apps/customer/src/features/service-requests/service-correspondence.checks.cjs';
 // These sources have bounded, independently executable state tests.
 const OPERATOR_SOURCE_TESTS = new Map([
   ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', OPERATOR_POLICY_TEST],
   ['apps/operator/src/features/logistics/parcel-policy-state.ts', OPERATOR_POLICY_TEST],
-  ['apps/operator/src/features/services/ServicePolicyPanel.tsx', OPERATOR_SERVICE_TEST],
-  ['apps/operator/src/features/services/ServiceRequestsPanel.tsx', [OPERATOR_SERVICE_TEST, OPERATOR_EXECUTION_TEST, CORRESPONDENCE_TEST]],
-  ['apps/operator/src/features/services/ServiceCorrespondence.tsx', CORRESPONDENCE_TEST],
-  ['apps/customer/src/features/service-requests/ServiceCorrespondence.tsx', CORRESPONDENCE_TEST],
-  ['apps/operator/src/features/services/ServiceWriteRecovery.tsx', OPERATOR_SERVICE_TEST],
-  ['apps/operator/src/features/services/service-write-checkpoint.ts', OPERATOR_SERVICE_TEST],
-  ['apps/operator/src/features/services/service-execution-checkpoint.ts', OPERATOR_EXECUTION_TEST],
-  ['apps/operator/src/features/services/service-request-navigation.ts', OPERATOR_EXECUTION_TEST],
-  ['apps/operator/src/features/services/use-service-execution.ts', OPERATOR_EXECUTION_TEST],
 ]);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
@@ -235,11 +223,14 @@ function planChecks(files, options = {}) {
   const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
   const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
+  const qualityFile = (file) => /^infra\/dev\/watch-quality(?:\.test)?\.cjs$/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^apps\/operator\/src\/features\/services\//.test(file) ||
     OPERATOR_SOURCE_TESTS.has(file) ||
     file === OPERATOR_POLICY_TEST ||
+    file === 'apps/customer/src/features/home/browsing-location.ts' ||
+    file === 'apps/customer/src/features/home/browsing-location.test.cjs' ||
     /^(?:packages\/(?:api-client|ui-expo|experience)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores|service-requests)\/)/.test(
       file,
     ) ||
@@ -272,6 +263,7 @@ function planChecks(files, options = {}) {
       !devPythonFile(file) &&
       !workspaceFile(file) &&
       !fastSelfFile(file) &&
+      !qualityFile(file) &&
       !clientFile(file) &&
       !jsWorkspaceFile(file) &&
       !backendGoFile(file) &&
@@ -354,6 +346,12 @@ function planChecks(files, options = {}) {
       args: ['--test', 'infra/dev/check-fast.test.cjs'],
     });
   }
+  if (files.some(qualityFile)) {
+    steps.push({
+      id: 'quality-test', label: 'Local quality watcher tests', cmd: 'node',
+      args: ['--test', 'infra/dev/watch-quality.test.cjs'],
+    });
+  }
   const runClient = unknownChanged || files.some(clientFile);
   const runTheme = unknownChanged || files.some(themeFile);
   if (runClient || runTheme) {
@@ -402,7 +400,7 @@ async function runSteps(steps, runner, concurrency = 3) {
     const ms = Date.now() - start;
     const ok = res.status === 0;
     results.push({ id: step.id, label: step.label, ok, ms, output: res.output });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${step.label} (${ms}ms)`);
+    if (!ok) console.error(`FAIL ${step.label} (${ms}ms)`);
     if (!ok && res.output) console.error(res.output.trimEnd());
     return ok;
   };
@@ -526,6 +524,7 @@ async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   const { ok } = await runSteps(steps, spawnStep);
+  if (ok) console.log(`PASS ${steps.length} affected checks`);
   return ok ? 0 : 1;
 }
 

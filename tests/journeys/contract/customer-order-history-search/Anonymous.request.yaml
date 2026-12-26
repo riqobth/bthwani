@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/orders/page?state=all&search=9400"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(401));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response contract", () => pm.expect(pm.response.json().code).to.eql("unauthorized"));
+    language: text/javascript
+order: 1000

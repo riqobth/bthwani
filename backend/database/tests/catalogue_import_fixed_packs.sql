@@ -9,15 +9,22 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
 INSERT INTO operators.operators(id,person_id,state) VALUES (93151,93151,'active');
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (93152,93152,'active'),(93153,93153,'active');
 DO $$
-DECLARE op uuid:='93151000-0000-4000-8000-000000000001';
+DECLARE fixture_category bigint; category_product jsonb; op uuid:='93151000-0000-4000-8000-000000000001';
  owner uuid:='93152000-0000-4000-8000-000000000001';
  other uuid:='93153000-0000-4000-8000-000000000001';
  store bigint; variant bigint; legacy bigint; item bigint; stock_key uuid; job uuid:=gen_random_uuid();
  input jsonb; command jsonb; commands jsonb; result jsonb; city bigint; area bigint; created_order bigint;
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  store:=merchants.create_draft(owner,gen_random_uuid(),'متجر استيراد القياس');
- variant:=(catalog.save_shared_product(op,0,0,'منتج قياس مستورد','','قطعة','{}','')->>'variantId')::bigint;
- legacy:=(catalog.save_shared_product(op,0,0,'منتج عادي مستورد','','قطعة','{}','')->>'variantId')::bigint;
+ category_product:=catalog.save_shared_product(op,0,0,'منتج قياس مستورد','','قطعة','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ variant:=(category_product->>'variantId')::bigint;
+ category_product:=catalog.save_shared_product(op,0,0,'منتج عادي مستورد','','قطعة','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ legacy:=(category_product->>'variantId')::bigint;
  input:=jsonb_build_object('requestId',gen_random_uuid(),'variantId',variant,'unit','عبوة 250 غ',
   'priceMinor',300,'currency','YER','stockQty',10,'available',true,
   'measurement',jsonb_build_object('kind','mass','baseAmount',250,'availableBase',2500,'rateMinor',1200));
@@ -67,7 +74,7 @@ BEGIN
  ASSERT catalog.offer_import_job(owner,store,'close',job,NULL,2)->>'closed'='true';
  city:=geography.create_city(op,'YE','مدينة استيراد القياس');
  area:=geography.create_service_area(op,city,'منطقة استيراد القياس');
- ASSERT merchants.save_draft(owner,store,1,'متجر استيراد القياس','مدينة استيراد القياس','شارع','بقالة','submitted')=2;
+ ASSERT merchants.save_categorized_draft(owner,store,1,'متجر استيراد القياس','مدينة استيراد القياس','شارع',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  ASSERT merchants.set_store_availability(owner,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  created_order:=commerce.create_order(other,store,gen_random_uuid(),ARRAY[item]::bigint[],ARRAY[2]);

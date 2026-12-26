@@ -9,25 +9,31 @@ INSERT INTO operators.operators(id,person_id,state) VALUES (8971,8971,'active');
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (8972,8972,'active');
 SET LOCAL ROLE scope_runtime;
 DO $$
-DECLARE op uuid:='89710000-0000-4000-8000-000000000001';
+DECLARE fixture_category bigint; category_product jsonb; op uuid:='89710000-0000-4000-8000-000000000001';
  owner_id uuid:='89720000-0000-4000-8000-000000000001';
  city bigint; area bigint; a bigint; b bigint; v1 bigint; v2 bigint; v3 bigint;
  a1 bigint; a2 bigint; a3 bigint; b1 bigint; b2 bigint;
  result jsonb; lines jsonb;
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  city:=geography.create_city(op,'YE','مدينة مراجعة السلة');
  area:=geography.create_service_area(op,city,'منطقة مراجعة السلة');
  a:=merchants.create_draft(owner_id,'89720000-0000-4000-8000-000000000002','متجر السلة الأول');
  b:=merchants.create_draft(owner_id,'89720000-0000-4000-8000-000000000003','متجر السلة الثاني');
- ASSERT merchants.save_draft(owner_id,a,1,'متجر السلة الأول','مدينة مراجعة السلة','شارع الاختبار','بقالة','submitted')=2;
- ASSERT merchants.save_draft(owner_id,b,1,'متجر السلة الثاني','مدينة مراجعة السلة','شارع الاختبار','بقالة','submitted')=2;
+ ASSERT merchants.save_categorized_draft(owner_id,a,1,'متجر السلة الأول','مدينة مراجعة السلة','شارع الاختبار',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
+ ASSERT merchants.save_categorized_draft(owner_id,b,1,'متجر السلة الثاني','مدينة مراجعة السلة','شارع الاختبار',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,a,2,'publish','')=3;
  ASSERT merchants.review_submission(op,b,2,'publish','')=3;
  ASSERT merchants.set_store_availability(owner_id,a,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  ASSERT merchants.set_store_availability(owner_id,b,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- v1:=(catalog.save_shared_product(op,0,0,'الصنف الأول','','قطعة','{}','00000000000017')->>'variantId')::bigint;
- v2:=(catalog.save_shared_product(op,0,0,'الصنف الثاني','','قطعة','{}','00000000000024')->>'variantId')::bigint;
- v3:=(catalog.save_shared_product(op,0,0,'صنف بلا باركود','','قطعة','{}','')->>'variantId')::bigint;
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'الصنف الأول','','قطعة','{}','00000000000017');
+ v1:=(category_product->>'variantId')::bigint;
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'الصنف الثاني','','قطعة','{}','00000000000024');
+ v2:=(category_product->>'variantId')::bigint;
+ category_product:=catalog.create_categorized_shared_product(op,gen_random_uuid(),fixture_category,'صنف بلا باركود','','قطعة','{}','');
+ v3:=(category_product->>'variantId')::bigint;
  a1:=(catalog.create_shared_catalogue_offer(owner_id,a,v1,'89720000-0000-4000-8000-000000000004','قطعة',500,'YER',10,true)->>'itemId')::bigint;
  a2:=(catalog.create_shared_catalogue_offer(owner_id,a,v2,'89720000-0000-4000-8000-000000000005','قطعة',300,'YER',10,true)->>'itemId')::bigint;
  a3:=(catalog.create_shared_catalogue_offer(owner_id,a,v3,'89720000-0000-4000-8000-000000000006','قطعة',100,'YER',10,true)->>'itemId')::bigint;

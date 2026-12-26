@@ -1,11 +1,12 @@
-import type {PublishedStore,StoreAppearance} from '@bthwani/api-client';
+import {defaultStoreAppearance,type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type StoreAppearance} from '@bthwani/api-client';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
-import {Body,Button,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
 import {useState,type ReactNode} from 'react';
-import {Image,useWindowDimensions} from 'react-native';
+import {Modal,Pressable,View} from 'react-native';
+import {Image} from 'expo-image';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {StoreFulfillment} from './StoreFulfillment';
 
-const bakeryIllustration=require('../../../assets/market-illustration.png');
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
 function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
@@ -28,25 +29,36 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-export function StoreOverview({store,appearance,onRetry,children}:{store:PublishedStore;appearance?:StoreAppearance;onRetry?:()=>void;children?:ReactNode}){
- const {width}=useWindowDimensions();
- const wide=width>=1100;
+export function StoreOverview({store,appearance,media,mediaImageUri,onRetry,mediaFailed,onMediaRetry,children}:{store:PublishedStore;appearance?:StoreAppearance;
+ media?:PublicStoreMedia;mediaImageUri?:(id:number,kind:StoreMediaKind,digest:string)=>string;onRetry?:()=>void;mediaFailed?:boolean;onMediaRetry?:()=>void;children?:ReactNode}){
+ const theme=useDesignTheme();
+ const [failedCover,setFailedCover]=useState<string>();
+ const [expandedCover,setExpandedCover]=useState<string>();
+ const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
+ const logo=media?.logo&&mediaImageUri?mediaImageUri(store.id,'logo',media.logo.digest):undefined;
  return <>
-  <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
-   <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
-    <Stack flex={1} gap="sm">
-     {appearance?<StoreHeader name={store.name} subtitle={store.activity+' · '+store.city}
-      appearance={appearance}/>:<Stack gap="xs"><SectionTitle>{store.name}</SectionTitle>
-       <Body color="muted">{store.activity} · {store.city}</Body>
-       {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
-      </Stack>}
+  <Stack radius="panel" background="surface" padding="md" gap="sm" borderWidth={1} borderColor="border">
+   {cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
+    onPress={()=>setExpandedCover(cover)}>
+    <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="cover" cachePolicy="none"
+     onError={()=>setFailedCover(cover)} style={{width:'100%',aspectRatio:2.8,maxHeight:260,borderRadius:16}}/>
+   </Pressable>:null}
+   {cover?<Modal visible={expandedCover===cover} transparent animationType="fade" onRequestClose={()=>setExpandedCover(undefined)}>
+    <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
+     <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="contain" cachePolicy="none"
+      style={{width:'100%',height:'65%'}}/>
+     <Button onPress={()=>setExpandedCover(undefined)}>إغلاق الصورة</Button>
+    </View>
+   </Modal>:null}
+   {mediaFailed||(cover&&failedCover===cover)?<Button variant="ghost" onPress={()=>{setFailedCover(undefined);onMediaRetry?.()}}>إعادة تحميل صور المتجر</Button>:null}
+   <Stack gap="sm">
+     <StoreHeader name={store.name} subtitle={`${store.activity} · ${store.city}`}
+      appearance={appearance??defaultStoreAppearance} logoUri={logo} logoAlt={media?.logo?.alt}/>
+     {onRetry?<Button variant="ghost" onPress={onRetry}>إعادة تحميل المظهر</Button>:null}
      <Body color="muted">{store.address}</Body>
      <StoreFulfillment store={store}/>
-    </Stack>
-    {/مخبز|مخابز|فرن|أفران/.test(store.activity)?<Image source={bakeryIllustration} resizeMode="cover"
-     accessibilityLabel="صورة توضيحية للمخبوزات" style={{width:wide?260:'100%',height:110,borderRadius:14}}/>:null}
    </Stack>
-   {children?<Row flexWrap="wrap" gap="sm">{children}</Row>:null}
+   {children?<Row flexWrap="wrap" alignItems="center" gap="sm">{children}</Row>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
  </>;

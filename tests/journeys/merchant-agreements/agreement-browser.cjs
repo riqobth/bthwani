@@ -1,3 +1,4 @@
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
@@ -14,6 +15,7 @@ async function verify(){
   const context=await browser.newContext({viewport:{width:430,height:850}});
   const page=await context.newPage();
   await coverage.start(page, 'merchant', url);
+  await serveFixtureRole(page,url,'merchant');
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);

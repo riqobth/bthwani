@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/category-icons"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/QAAADggGA8sg/+gAAAABJRU5ErkJggg==","label":"Postman icon","rightsReference":"Synthetic test rights","rightsConfirmed":true}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 2001

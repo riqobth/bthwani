@@ -60,6 +60,18 @@ class AndroidJourneyTests(unittest.TestCase):
         device.foreground.assert_called_once_with()
         device.accessibility_xml.assert_not_called()
 
+    def test_foreground_guard_recognizes_android_16_and_prefers_top_activity(self):
+        device = journey.Device("fixture")
+        device.package = "com.bthwani.customer.dev"
+        device.foreground = Mock(return_value="  ResumedActivity: ActivityRecord{abc u0 com.bthwani.customer.dev/.Main t4}")
+        device.accessibility_xml = Mock(return_value='<?xml version="1.0"?><hierarchy></hierarchy>')
+        self.assertEqual(device.nodes(), [])
+        device.foreground = Mock(return_value=(
+            "topResumedActivity=ActivityRecord{abc u0 other/.Main}\n"
+            "  ResumedActivity: ActivityRecord{def u0 com.bthwani.customer.dev/.Main}"))
+        with self.assertRaisesRegex(RuntimeError, "not foreground"):
+            device.nodes()
+
     def test_swipe_uses_effective_display_size(self):
         device = journey.Device("fixture")
         device.display_size = Mock(return_value="Physical size: 1440x3120\nOverride size: 1080x2340\n")

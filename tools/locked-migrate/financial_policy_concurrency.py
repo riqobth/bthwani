@@ -71,8 +71,8 @@ def verify(sql, writer, finish, wait, sleeping, check):
         target:=merchants.create_draft('99623000-0000-4000-8000-000000000001',
           '99623000-0000-4000-8000-000000000002','Concurrent order policy');
         ASSERT target>0;
-        ASSERT merchants.save_draft('99623000-0000-4000-8000-000000000001',target,1,
-          'Concurrent order policy','Aden','Street','Grocery','submitted')=2;
+        ASSERT merchants.save_categorized_draft('99623000-0000-4000-8000-000000000001',target,1,
+          'Concurrent order policy','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
         ASSERT merchants.review_submission('99622000-0000-4000-8000-000000000001',target,2,'publish','')=3;
         item:=catalog.create_item('99623000-0000-4000-8000-000000000001',target,
           '99623000-0000-4000-8000-000000000003','Policy item','unit',500,'YER',10,true);

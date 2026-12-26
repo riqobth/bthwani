@@ -65,7 +65,7 @@ func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, jo
 		return
 	}
 	input, _, _, ok := decodeCreateOrder(r.Body)
-	if !ok || input.WalletMinor != nil && !mixedTenderRequested(r) || !validReviewedCheckout(input) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || !validReviewedCheckout(input) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -166,16 +166,50 @@ func hasMixedCheckout(value any) bool {
 	return false
 }
 
+func campaignSourceRequested(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	values := r.Header.Values("X-BTHWANI-Campaign-Source")
+	return len(values) == 1 && values[0] == "v1"
+}
+
+func hasCampaignSource(value any) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if _, ok := v["campaignId"]; ok {
+			return true
+		}
+		for _, child := range v {
+			if hasCampaignSource(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if hasCampaignSource(child) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func allowPinnedCheckout(w http.ResponseWriter, r *http.Request, raw []byte) bool {
 	w.Header().Add("Vary", "X-BTHWANI-Mixed-Tender")
 	w.Header().Add("Vary", "X-BTHWANI-Delivery-Pin")
 	w.Header().Add("Vary", "X-BTHWANI-Measured-Quantity")
+	w.Header().Add("Vary", "X-BTHWANI-Campaign-Source")
 	var value any
 	if json.Unmarshal(raw, &value) != nil {
 		httpapi.WriteError(w, 503)
 		return false
 	}
 	if hasMixedCheckout(value) && !mixedTenderRequested(r) {
+		httpapi.WriteError(w, 409)
+		return false
+	}
+	if hasCampaignSource(value) && !campaignSourceRequested(r) {
 		httpapi.WriteError(w, 409)
 		return false
 	}
@@ -215,7 +249,7 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 	}
 	if params.IncludeHandover == nil || !*params.IncludeHandover {
 		var reviewed map[string]any
-		if json.Unmarshal(raw, &reviewed) != nil || hasMixedCheckout(reviewed) {
+		if json.Unmarshal(raw, &reviewed) != nil || hasMixedCheckout(reviewed) || hasCampaignSource(reviewed) {
 			httpapi.WriteError(w, 409)
 			return
 		}

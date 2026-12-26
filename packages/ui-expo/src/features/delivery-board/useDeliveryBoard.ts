@@ -6,6 +6,7 @@ import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { nativeDevelopmentSession } from '../dev-session';
 import {confirmationFeedback} from '../feedback/confirmation';
+import {clearOrderConversationDrafts} from '../order-conversation/conversation-memory';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -34,8 +35,10 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const [password,setPassword]=useState('');
  const [rows,setRows]=useState<T[]|null>(null);
  const [account,setAccount]=useState<AccountState>(undefined);
+ const [verifiedContext,setVerifiedContext]=useState<{session:Session;scope:string}>();
  const [message,setMessage]=useState('');
  const [messageTone,setMessageTone]=useState<'success'|'warning'>('warning');
+ const [readFailure,setReadFailure]=useState(false);
  const [busy,setBusy]=useState(false);
  const [logoutPending,setLogoutPending]=useState(false);
  const [refresh,setRefresh]=useState(0);
@@ -44,6 +47,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const showMessage=useCallback((text:string,tone:'success'|'warning'='warning')=>{
   setMessage(text);
   setMessageTone(tone);
+  setReadFailure(false);
  },[]);
 
  useEffect(()=>{
@@ -63,15 +67,20 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   const current=++generation.current;
   const stop=startBoardPolling(client,session,role,load,{
    isCurrent:()=>current===generation.current,
-   account:setAccount,
+   account:profile=>{
+    setAccount(profile);
+    const scope=client.context(session);
+    setVerifiedContext(previous=>!scope?undefined:previous?.session===session&&previous.scope===scope?previous:{session,scope});
+   },
    rows:setRows,
-   recovered:()=>setMessage(value=>value===retryMessage?'':value),
+   recovered:()=>{setMessage(value=>value===retryMessage?'':value);setReadFailure(false)},
    failure:(e,retrying)=>{
     if(!retrying){setRows(null);setAccount(undefined)}
     if(e instanceof ServiceError&&e.status===401){
-     stored.remember(null);setSession(null);showMessage('');return;
+     setVerifiedContext(undefined);stored.remember(null);setSession(null);showMessage('');return;
     }
     showMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
+    setReadFailure(true);
    },
   });
   return ()=>{stop();generation.current++};
@@ -88,6 +97,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     const signedIn=await (kind==='login'?client.login(email.trim(),password):client.register(email.trim(),password));
     stored.remember(signedIn);setSession(signedIn);
    }else if(kind==='logout'&&session){
+    clearOrderConversationDrafts();
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
     if(beforeLogout)await beforeLogout();
@@ -131,6 +141,6 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  };
  function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
  function retryRead(){showMessage('');setRefresh(n=>n+1)}
- return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
+ return {client,session,verifiedScope:verifiedContext?.session===session?verifiedContext?.scope:undefined,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead};
 }

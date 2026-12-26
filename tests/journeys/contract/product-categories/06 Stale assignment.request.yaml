@@ -10,7 +10,7 @@ auth:
 body:
   type: json
   content: |-
-    {"revision":"{{productRevision}}","categoryId":null}
+    {"revision":"{{productRevision}}","categoryId":{{categoryId}}}
 scripts:
   - type: afterResponse
     code: |-

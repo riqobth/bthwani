@@ -1,33 +1,62 @@
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Space,Typography} from 'antd';
-import {ServiceError,type productClient,type OperatorOrderMonitorRow,type Session} from '@bthwani/api-client';
+import {formatProductDateTime} from '@bthwani/experience';
+import {ServiceError,type productClient,type OperatorExpiredOfferAttention,type Session} from '@bthwani/api-client';
+import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import type {OperatorSectionView} from '../../ui/operator-destination';
 
 type Client=ReturnType<typeof productClient>;
-// This list is a bounded view of recorded expired offers, not a count of all
-// delayed orders. Expiration alone does not establish the cause of a delay.
-export function OrderAttention({client,session,onNavigate,active,refresh,onUnauthorized}:{client:Client;session:Session;onNavigate:(key:string,id?:number)=>void;
- active:boolean;refresh:number;onUnauthorized:()=>void}){
- const [rows,setRows]=useState<OperatorOrderMonitorRow[]|null>(null);
- const [more,setMore]=useState(false);
- const [failed,setFailed]=useState(false);
+type Props={client:Client;session:Session;active:boolean;refresh:number;onUnauthorized:()=>void;onForbidden:()=>void;
+ onNavigate:(key:string,id?:number,storeId?:number,status?:undefined,view?:OperatorSectionView)=>void};
+
+export function OrderAttention({client,session,onNavigate,active,refresh,onUnauthorized,onForbidden}:Props){
+ const {handle}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [attempt,setAttempt]=useState(0);
+ const [snapshot,setSnapshot]=useState<{client:Client;session:Session;page?:OperatorExpiredOfferAttention;
+  error?:'denied'|'failed'}>();
  useEffect(()=>{
-  void attempt;void refresh;
-  if(!active)return;
-  let current=true;setRows(null);setFailed(false);
-  void client.operatorOrderMonitor(session,{status:'ready',stage:'expired'}).then(page=>{
-   if(current){setRows(page.items);setMore(page.more)}
-  },err=>{if(!current)return;if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}setFailed(true)});
-  return ()=>{current=false};
- },[client,session,attempt,refresh,active,onUnauthorized]);
- return <Card title="عروض توصيل منتهية" extra={<Button aria-label="تحديث عروض التوصيل" onClick={()=>setAttempt(n=>n+1)}>تحديث</Button>}>
-  {failed?<Alert type="warning" title="تعذر تحميل عروض التوصيل" action={<Button onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button>}/>:
-   rows===null?<Typography.Text role="status">جارٍ التحميل…</Typography.Text>:
-   !rows.length?<Typography.Text type="secondary">لا توجد عروض منتهية للطلبات الجاهزة.</Typography.Text>:
+  void refresh;void attempt;
+  if(!active){setSnapshot(undefined);return}
+  let live=true,generation=0,timer:ReturnType<typeof setTimeout>|undefined;
+  const stop=()=>{generation++;if(timer)clearTimeout(timer)};
+  async function load(){
+   if(document.visibilityState==='hidden')return;
+   const current=++generation;
+   try{
+    const page=await client.operatorExpiredOfferAttention(session);
+    if(live&&current===generation)setSnapshot({client,session,page});
+   }catch(error){
+    if(!live||current!==generation)return;
+    const denied=error instanceof ServiceError&&[401,403].includes(error.status);
+    setSnapshot({client,session,error:denied?'denied':'failed'});
+    if(denied)handle(error);
+   }finally{
+    if(live&&current===generation)timer=setTimeout(()=>void load(),30000);
+   }
+  }
+  function visibilityChanged(){
+   stop();
+   if(document.visibilityState==='hidden')setSnapshot(undefined);
+   else void load();
+  }
+  document.addEventListener('visibilitychange',visibilityChanged);
+  setSnapshot(undefined);
+  void load();
+  return ()=>{live=false;stop();document.removeEventListener('visibilitychange',visibilityChanged)};
+ },[client,session,active,refresh,attempt,handle]);
+ const current=active&&snapshot?.client===client&&snapshot.session===session?snapshot:undefined;
+ if(!active)return null;
+ return <Card role="region" aria-label="عروض توصيل منتهية" title="عروض توصيل منتهية" extra={<Button aria-label="تحديث عروض التوصيل" onClick={()=>setAttempt(n=>n+1)}>تحديث</Button>}>
+  {current?.error?<Alert type="warning" title={current.error==='denied'?'لا تتوفر صلاحية متابعة عروض التوصيل.':'تعذر تحميل عروض التوصيل'}
+    action={<Button onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button>}/>:
+   !current?.page?<Typography.Text role="status">جارٍ التحميل…</Typography.Text>:
+   !current.page.items.length?<Typography.Text type="secondary">لا توجد عروض منتهية للطلبات الجاهزة.</Typography.Text>:
    <Space orientation="vertical" style={{width:'100%'}}>
-    <Typography.Text type="secondary">طلبات جاهزة انتهت صلاحية عرض توصيلها.</Typography.Text>
-    {rows.slice(0,5).map(row=><Button key={row.id} block onClick={()=>onNavigate('dispatch-monitor',row.id)}>الطلب #{row.id} · {row.storeName}</Button>)}
-    {more||rows.length>5?<Button onClick={()=>onNavigate('dispatch-monitor')}>عرض متابعة التوصيل</Button>:null}
+    <Typography.Text type="secondary">الأقدم إنشاءً من طلبات التوصيل الجاهزة ذات العروض المنتهية.</Typography.Text>
+    <Typography.Text type="secondary">{'مصدر القراءة: متابعة الطلبات والتوصيل · '+formatProductDateTime(current.page.asOf)}</Typography.Text>
+    {current.page.items.map(row=><Button key={row.id} block onClick={()=>onNavigate('dispatch-monitor',row.id)}>
+     {'الطلب #'+row.id+' · '+row.storeName+' · '+formatProductDateTime(row.createdAt)}</Button>)}
+    {current.page.more?<Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'expired-offers')}>عرض عروض التوصيل المنتهية</Button>:null}
    </Space>}
  </Card>;
 }

@@ -27,12 +27,12 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
-import { LocationPinPicker } from '../addresses/LocationPinPicker';
+import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
-import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { useServiceHistory } from '../service-requests/useServiceHistory';
-import { readServiceRefresh } from '../service-requests/service-history-search';
-import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
+import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
+import { useServiceHistory } from '../transport/useServiceHistory';
+import { readServiceRefresh } from '../transport/service-history-search';
+import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -191,26 +191,34 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setLoading(true);
     setError('');
     try {
-      const [rides, serviceAreas] = await Promise.all([
+      const [ridesRes, areasRes] = await Promise.allSettled([
         fetchPage(),
         client.listActiveServiceAreas(),
       ]);
-      history.firstPage(rides);
-      setAreas(serviceAreas);
-      const firstArea = serviceAreas[0];
-      const initialize = !areaDefaultsInitialized.current;
-      if (firstArea) areaDefaultsInitialized.current = true;
-      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setError(message);
-    } catch {
-      setRows(null);
-      setAreas([]);
-      setPickupAreaId(undefined);
-      setDropoffAreaId(undefined);
-      setError('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.');
+      const errors: string[] = [];
+      if (ridesRes.status === 'fulfilled') {
+        history.firstPage(ridesRes.value);
+      } else {
+        setRows(null);
+        errors.push('تعذّر تحميل سجل الرحلات.');
+      }
+      if (areasRes.status === 'fulfilled') {
+        const serviceAreas = areasRes.value;
+        setAreas(serviceAreas);
+        const firstArea = serviceAreas[0];
+        const initialize = !areaDefaultsInitialized.current;
+        if (firstArea) areaDefaultsInitialized.current = true;
+        setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+        setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      } else {
+        setAreas([]);
+        setPickupAreaId(undefined);
+        setDropoffAreaId(undefined);
+        errors.push('تعذّر تحميل مناطق الخدمة.');
+      }
+      setError(errors.length ? `${errors.join(' ')} أعد المحاولة.` : message);
     } finally {
       setLoading(false);
     }

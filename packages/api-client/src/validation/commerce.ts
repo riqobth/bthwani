@@ -221,6 +221,8 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const paymentMode=value.paymentMode;
  const riskConfirmed=value.riskConfirmed;
  const walletMinor=value.walletMinor;
+ const campaignId=value.campaignId;
+ if(campaignId!==undefined&&!storeId(campaignId))throw new ServiceError(status);
  if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
  if(paymentMode!==undefined&&paymentMode!=='wallet'&&paymentMode!=='cash'&&paymentMode!=='mixed')throw new ServiceError(status);
  if((paymentMode==='cash'||paymentMode==='mixed')&&(value.handoverMethod!=='delivery'||deliverySource!=='bthwani'))throw new ServiceError(status);
@@ -230,7 +232,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -258,6 +260,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  return {
   requestId:value.requestId.toLowerCase(),
   storeId:value.storeId,
+  ...(campaignId===undefined?{}:{campaignId:campaignId as number}),
   items:items.sort((a,b)=>a.itemId-b.itemId),
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
   ...(hasSource?{deliverySource:deliverySource as DeliverySource}:{}),

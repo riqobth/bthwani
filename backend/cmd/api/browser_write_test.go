@@ -9,7 +9,7 @@ import (
 func TestBrowserWriteAllowed(t *testing.T) {
 	const origin = "http://customer.localhost:60279"
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
-		for _, path := range []string{"/logistics/service-requests", "/logistics/service-requests/1/documents", "/logistics/parcels", "/mobility/rides", "/operator/logistics/service-policies"} {
+		for _, path := range []string{"/logistics/parcels", "/mobility/rides"} {
 			for _, tc := range []struct {
 				name          string
 				cookie, token bool

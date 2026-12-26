@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "@bthwani/api-client": "workspace:*",
@@ -17,20 +18,24 @@
     "expo-document-picker": "~58.0.5",
     "expo-location": "~58.0.24",
     "expo-haptics": "~58.0.8",
-    "expo-sharing": "~58.0.24",
+    "expo-sharing": "~58.0.25",
     "expo-notifications": "~58.1.12",
     "react-native-reanimated": "4.7.1",
-    "@expo/vector-icons": "15.0.2"
+    "@expo/vector-icons": "15.0.2",
+    "expo-maps": "~58.0.11"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
     "typescript": "7.1.2"
   },
   "exports": {
+    "./qr": "./src/qr.tsx",
+    "./store-share": "./src/store-share.tsx",
     "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
     "./payout": "./src/features/payout/index.ts",
+    "./inspected-refund": "./src/features/orders/InspectedRefundReadback.tsx",
     "./wallet-change": "./src/features/wallet-change/WalletChangePanel.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-arrival": "./src/features/delivery-arrival/index.ts",
@@ -50,10 +55,12 @@
     "./coupon-preview": "./src/coupon-preview.tsx",
     "./offer-card": "./src/offer-card.tsx",
     "./store-header": "./src/store-header.tsx",
-    "./store-sections": "./src/store-sections.tsx"
+    "./store-sections": "./src/store-sections.tsx",
+    "./location-pin-picker": "./src/features/location-pin/LocationPinPicker.tsx",
+    "./device-position": "./src/features/location-pin/DevicePositionButton.tsx"
   },
   "peerDependencies": {
-    "@expo/ui": "58.2.0",
-    "expo": "58.1.4"
+    "@expo/ui": "58.2.1",
+    "expo": "58.1.5"
   }
 }

@@ -1,0 +1,11 @@
+# made by 100x verify mutate
+# command: cd backend && go test ./internal/web/customerstore -count=1
+# defect: backend/internal/web/customerstore/page.go:185 edit: Accept an invalid canonical path or robots policy
+# exit: 1
+# digest: 3f570b07a377a15b
+FAIL  store-public-html. a planted defect made the check fail at backend/internal/web/customerstore/page.go:185: edit: Accept an invalid canonical path or robots policy (exit 1)
+--- FAIL: TestStorePageUsesCurrentPublicationAndSafeCanonicalMetadata (0.00s)
+    page_test.go:74: invalid metadata must fail closed
+FAIL
+FAIL	github.com/riqobth/bthwani/backend/internal/web/customerstore	0.015s
+FAIL

@@ -430,3 +430,17 @@
 راجع [قرار المالك في سجل المنتج](../BTHWANI-PRODUCT-AUDIT.ar.md). تبقى الدراسة وفرضياتها أدلة بحثية، وتخضع شروط التفعيل لاعتماد مستقل.
 
 </details>
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
+
+- موافقة السوق والرابط وأهلية المتجر — [#54](https://github.com/riqobth/bthwani/issues/54).
+- تثبيت الاتفاق والرسوم والاسترداد والتسوية — [#23](https://github.com/riqobth/bthwani/issues/23)، [#52](https://github.com/riqobth/bthwani/issues/52).
+- المنفذ والحيازة وتوزيع الطلب — [#55](https://github.com/riqobth/bthwani/issues/55).
+- الشكاوى والتواصل — [#59](https://github.com/riqobth/bthwani/issues/59).
+- العرض العام والمظهر والفهرسة — [#58](https://github.com/riqobth/bthwani/issues/58).
+- السياسات وصلاحية تغييرها — [#85](https://github.com/riqobth/bthwani/issues/85).
+<!-- bthwani-current-owners:end -->

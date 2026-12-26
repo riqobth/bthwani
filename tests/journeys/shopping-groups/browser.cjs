@@ -100,6 +100,10 @@ async function main(){
   const attention=op.getByRole('region',{name:'متابعة عهدة التسوق'});
   const item=attention.getByText('طلب تسوق #'+first+' · السياسة المالية مطلوبة',{exact:true}).locator('..');
   await item.waitFor();
+  const policyRequest=op.waitForRequest(r=>new URL(r.url()).pathname==='/operator/finance/shopping-evidence');
+  await button(attention,'تحديث العهدة').click();
+  assert.equal(new URL((await policyRequest).url()).searchParams.get('state'),'policy_required');
+  await item.waitFor();
   if(process.env.BTHWANI_ATTENTION_SCREENSHOT)await attention.screenshot({path:process.env.BTHWANI_ATTENTION_SCREENSHOT});
   assert.equal(await attention.getByText('طلب تسوق #'+second+' · السياسة المالية مطلوبة',{exact:true}).count(),0);
   const evidenceButton=attention.getByRole('button',{name:/مراجعة دليل التسليم/}).first();

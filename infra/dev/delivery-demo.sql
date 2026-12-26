@@ -15,12 +15,19 @@ DECLARE
     transfer_ref uuid := gen_random_uuid();
     receipt jsonb;
 BEGIN
-    IF EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
-       AND EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
-    THEN RETURN; END IF;
+    IF NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
+       OR NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
+    THEN RAISE EXCEPTION 'Demo participants are not provisioned'; END IF;
+    IF EXISTS (SELECT FROM identity.people WHERE id=7103) THEN
+        IF NOT EXISTS (SELECT FROM identity.identity_links l JOIN operators.operators o ON o.person_id=l.person_id
+                       WHERE l.person_id=7103) THEN
+            RAISE EXCEPTION 'Conflicting demo reviewer';
+        END IF;
+        RETURN;
+    END IF;
     SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
-    INSERT INTO identity.people VALUES (7101),(7102),(7103);
-    INSERT INTO identity.identity_links VALUES (buyer,7101),(courier,7102),(reviewer,7103);
+    INSERT INTO identity.people VALUES (7103);
+    INSERT INTO identity.identity_links VALUES (reviewer,7103);
     INSERT INTO operators.operators VALUES (7103,7103,'active');
     shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
     IF shop <= 0 OR merchants.save_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي','مخبز','submitted') <> 2 THEN
@@ -29,7 +36,6 @@ BEGIN
     IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3 THEN
         RAISE EXCEPTION 'Demo Store publication failed';
     END IF;
-    INSERT INTO fulfillment.captains (person_id,active) VALUES (7102,true);
     INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
     item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
     city_id := geography.create_city(reviewer,'YE','مدينة تجربة التوصيل');

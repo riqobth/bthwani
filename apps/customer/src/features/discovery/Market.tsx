@@ -14,6 +14,7 @@ import { useCallback,useEffect,useRef,useState } from 'react';
 import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
+import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -22,13 +23,18 @@ import { StoreExperience } from '../stores/StoreExperience';
 import { RecoveryPickup } from '../stores/RecoveryPickup';
 import {type MeasuredPickup} from '../stores/measured-pickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
+import {FavoriteOffers} from './FavoriteOffers';
 import { MarketplaceResults } from './MarketplaceResults';
-import { acceptsOrders,searchPublishedStores,type StoreFilters } from './store-search';
+import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
+import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
+import {useMarketplaceFavoriteIds} from './useMarketplaceFavoriteIds';
+import type {NearbyOrigin} from './nearby-stores';
 
-type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
+type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error';items:ActiveServiceArea[]};
 
 function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string):ReviewedCheckout{
  return {storeId,requestId,items:[{itemId:offer.itemId,quantity:1,
@@ -38,16 +44,44 @@ function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:Mea
    {centralPickup:{name:pickup.name,city:pickup.city,address:pickup.address}})};
 }
 
-export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses}:Props){
+export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
+ const {shop:legacyShop,id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
  const shop=id??legacyShop;
+ const sharedId=typeof sharedItem==='string'&&/^[1-9][0-9]*$/.test(sharedItem)&&Number.isSafeInteger(Number(sharedItem))?Number(sharedItem):undefined;
+ const sharedCampaignId=typeof sharedCampaign==='string'&&/^[1-9][0-9]*$/.test(sharedCampaign)&&Number.isSafeInteger(Number(sharedCampaign))?Number(sharedCampaign):undefined;
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
- const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
+ const [serviceAreasRead,setServiceAreasRead]=useState<ServiceAreasRead>();
+ const [serviceAreasRefresh,setServiceAreasRefresh]=useState(0);
  const [query,setQuery]=useState('');
- const [filters,setFilters]=useState<StoreFilters>({});
+ const [productSearchOpen,setProductSearchOpen]=useState(false);
+ const productSearch=useMarketplaceProductSearch(api);
+ const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
+ const [otherFilters,setFilters]=useState<StoreFilters>({});
+ const [favoriteScope,setFavoriteScope]=useState<string>();
+ const favoriteOnly=!!scope&&!!session&&favoriteScope===scope;
+ const favoriteStores=useMarketplaceFavoriteIds(api,session,scope,favoriteOnly&&shop===undefined);
+ // A selection belongs to the account that made it.
+ useEffect(()=>{setFavoriteScope(value=>value===scope?value:undefined)},[scope]);
+ const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area?.serviceAreaId,cityId:browsingLocation?.city?.cityId};
+ const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
+ const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
+ const [nearby,setNearby]=useState<NearbyOrigin|null>(null);
+ const [nearbyRevision,setNearbyRevision]=useState(0);
+ const visibleNearby=nearby&&nearby.scope===scope?nearby:null;
+ const visibleOrder=storeOrder==='nearby'&&!visibleNearby?'original':storeOrder;
+ useEffect(()=>{setNearby(current=>current?.scope===scope?current:null);
+  setStoreOrder(current=>current==='nearby'&&nearby?.scope!==scope?'original':current)},[scope,nearby]);
+ const storePageKey=JSON.stringify([query,filters,visibleOrder,favoriteOnly,nearbyRevision]);
+ const selectNearby=useCallback((origin:NearbyOrigin|null)=>{
+  if(origin&&origin.scope!==scope)return;
+  setNearby(origin);setNearbyRevision(n=>n+1);
+  setStoreOrder(current=>origin?'nearby':current==='nearby'?'original':current);
+ },[scope]);
+ const [storePage,setStorePage]=useState({key:storePageKey,page:0});
+ useEffect(()=>setStorePage({key:storePageKey,page:0}),[storePageKey]);
  const [refresh,setRefresh]=useState(0);
  const readBanners=useCallback(async()=>({items:shop===undefined?await api.publishedBanners():[] as MerchandisingBanner[]}),[api,shop]);
  const bannerFeed=usePublicContentPage(readBanners,refresh);
@@ -140,11 +174,38 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    return {...result,complete:result.offers.length<24};
   }
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
-  if(shop===undefined){
-   void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
-  }
   return ()=>{active=false};
  },[api,shop,refresh]);
+ const areaAttempt=refresh+serviceAreasRefresh;
+ useEffect(()=>{
+  if(shop!==undefined)return;
+  let active=true;
+  setServiceAreasRead(current=>current?.api===api&&current.refresh===areaAttempt?current:{api,refresh:areaAttempt,status:'loading',items:[]});
+  void api.listActiveServiceAreas().then(
+   areas=>{if(active)setServiceAreasRead({api,refresh:areaAttempt,status:'ready',items:areas})},
+   ()=>{if(active)setServiceAreasRead({api,refresh:areaAttempt,status:'error',items:[]})}
+  );
+  return ()=>{active=false};
+ },[api,shop,areaAttempt]);
+ const scopedServiceAreas=serviceAreasRead?.api===api&&serviceAreasRead.refresh===areaAttempt?serviceAreasRead:undefined;
+ const serviceAreas=scopedServiceAreas?.status==='ready'?scopedServiceAreas.items:[];
+ const serviceAreasState=scopedServiceAreas?.status??'loading';
+ function changeFilters(next:StoreFilters){
+  setFilters({...next,serviceAreaId:undefined,cityId:undefined});
+  if(next.serviceAreaId!==undefined){
+   if(next.serviceAreaId===browsingLocation?.area?.serviceAreaId)return;
+   const area=serviceAreas.find(item=>item.serviceAreaId===next.serviceAreaId);
+   if(area)onBrowsingLocation({area});
+   return;
+  }
+  if(next.cityId!==undefined){
+   if(next.cityId===browsingLocation?.city?.cityId)return;
+   const city=serviceCities(serviceAreas).find(item=>item.cityId===next.cityId);
+   if(city)onBrowsingLocation({city});
+   return;
+  }
+  if(browsingLocation)onBrowsingLocation(null);
+ }
  function resumeJourney(selected:Props['journey']){
   if(!scope||!selected)return;
   showRecovery(null);
@@ -152,7 +213,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
  async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true,recovered=false){
-  if(!scope)return 'تم تسجيل الطلب رقم '+orderId+'. راجع طلباتك.';
+  if(!scope)return `تم تسجيل الطلب رقم ${orderId}. راجع طلباتك.`;
   setMeasuredRecovery(undefined);
   confirmationFeedback();
   setRecentReceipt({scope,id:orderId});
@@ -168,13 +229,13 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    return next;
   });
   router.replace('/');setRefresh(n=>n+1);
-  const confirmed='تم تسجيل الطلب رقم '+orderId+' • راجع تفاصيله في طلباتي.';
-  if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
+  const confirmed=`تم تسجيل الطلب رقم ${orderId} • راجع تفاصيله في طلباتي.`;
+  if(!retiredCart)return `${confirmed} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`;
   if(closeAttempt){
    try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
-   catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
+   catch { return `${confirmed} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`; }
   }
-  return changedCart?confirmed+' أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.':confirmed;
+  return changedCart?`${confirmed} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.`:confirmed;
  }
  function reserve(body:ReviewedCheckout,reconcile=false){
   if(!scope||!canCheckout)return;
@@ -323,7 +384,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    return editLine(prev,item,String(next));
   });
  }
- const matches=stores&&searchPublishedStores(stores,query,filters);
+ const foundStores=stores&&searchPublishedStores(stores,query,filters);
+ const matches=foundStores&&(favoriteOnly?foundStores.filter(store=>favoriteStores.ids?.has(store.id)):foundStores);
  const loading=data===undefined;
  const unavailableId=unavailable?Number(shop):0;
  const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
@@ -331,6 +393,24 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
  function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
  function openStore(id:number,gtin?:string,quantity?:number){setReviewFlow(undefined);if(gtin){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id),gtin,...(quantity!==undefined&&Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=10000?{quantity:String(quantity)}:{})}})}else openCanonicalStore(id)}
+ function openMarketplaceStore(id:number){
+  setDiscard(undefined);setReviewFlow(undefined);setOpenedMarketplaceStore(id);
+  router.push({pathname:'/store/[id]',params:{id:String(id),from:'marketplace'}});
+ }
+ function openProduct(storeId:number,itemId:number){
+  setDiscard(undefined);setReviewFlow(undefined);
+  setOpenedProduct({storeId,itemId});
+  router.push({pathname:'/store/[id]',params:{id:String(storeId),item:String(itemId),from:'product-search'}});
+ }
+ const fromProductSearch=from==='product-search'&&productSearchOpen&&openedProduct?.storeId===Number(shop)&&openedProduct.itemId===sharedId;
+ function returnToDiscovery(){
+  if(fromProductSearch&&router.canGoBack())router.back();
+  else if(from==='marketplace'&&openedMarketplaceStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='marketplace')router.replace({pathname:'/',params:{browse:'1'}});
+  else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
+  else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
+  else router.replace('/');
+ }
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -339,10 +419,11 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
  if(shop===undefined&&bannerOffers==='1')return <PublicBannerBrowser api={api} cursor={bannerPageCursor} onOpen={storeId=>
   router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
- if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
+ if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.push({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
-  <ItemTitle>المتاجر المفضلة</ItemTitle>
-  {scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>:
+  <ItemTitle>المفضلة</ItemTitle>
+  {scope&&session?<><FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>
+   <FavoriteOffers key={`${scope}:offers`} client={api} session={session} onOpen={openProduct}/></>:
    <Stack background="surface" padding="lg" radius="card" gap="sm">
     <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
     <Button variant="primary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
@@ -380,7 +461,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      const recorded=item.stores.filter(store=>store.state==='recorded').length;
      const pendingCount=item.stores.filter(store=>store.state==='pending').length;
      const closed=item.stores.filter(store=>store.state==='closed').length;
-     return <Row key={item.journeyId} testID={'journey-history-'+item.journeyId} alignItems="center" gap="sm"
+     return <Row key={item.journeyId} testID={`journey-history-${item.journeyId}`} alignItems="center" gap="sm"
       borderTopWidth={1} borderColor="border" padding="sm">
       <Stack flex={1} gap="xs">
        <Body emphasis="strong">{formatDate(item.createdAt)}</Body>
@@ -407,7 +488,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  if(shop===undefined&&currentReview)return <Stack gap="md">
   {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
    <ItemTitle>حالة متاجر هذه المراجعة</ItemTitle>
-   {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
+   {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={`checkout-journey-${store.requestId}`} gap="xs">
     <Body>المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
     {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
    </Stack>)}
@@ -423,7 +504,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {shop===undefined?receiptLink:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>from==='banner-offers'?router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}}):from==='campaigns'?router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}}):router.replace('/')}>{from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   <Button variant="ghost" disabled={busy} onPress={returnToDiscovery}>{fromProductSearch?'العودة إلى نتائج المنتجات':from==='marketplace'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
@@ -441,13 +522,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
+   shop===undefined&&matches?<MarketplaceResults api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+    filters={filters} onFilters={changeFilters} favoriteOnly={favoriteOnly} favoriteStatus={favoriteStores.status}
+    onFavoriteOnly={value=>setFavoriteScope(value?scope:undefined)} onFavoriteRefresh={favoriteStores.refresh}
+    onClearFilters={()=>{changeFilters({});setFavoriteScope(undefined)}} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
+    order={visibleOrder} onOrder={setStoreOrder} nearby={visibleNearby} onNearby={selectNearby} requestedPage={storePage.key===storePageKey?storePage.page:0}
+    onPage={page=>setStorePage({key:storePageKey,page})}
+    productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:
      checkingStore?<Body role="status" color="muted">جارٍ التحقق من حالة المتجر. انتظر قبل تأكيد الطلب.</Body>:null}
     {missingCart&&failedLookup?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>{setLookup(undefined);setLookupAttempt(n=>n+1)}}>إعادة تحديث السلة</Button></Stack>:null}
-    <StoreExperience initialMeasuredItem={measuredItem&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={String(owner??'guest')+':'+detail.store.id+':'+(gtin??'')+':'+(requestedQuantity??'')+':'+(measuredItem??'')} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    <StoreExperience onRefreshSavedAddresses={onRetryCheckoutRead} sharedId={sharedId} sharedCampaignId={sharedCampaignId} initialMeasuredItem={measuredItem&&/^[1-9][0-9]*$/.test(measuredItem)&&Number.isSafeInteger(Number(measuredItem))?Number(measuredItem):undefined} initialQuantity={gtin&&/^[0-9]{14}$/.test(gtin)&&requestedQuantity&&/^[1-9][0-9]{0,4}$/.test(requestedQuantity)&&Number(requestedQuantity)<=10000?Number(requestedQuantity):undefined} initialQuery={gtin&&/^[0-9]{14}$/.test(gtin)?gtin:undefined} api={api} session={session} scope={scope} key={`${String(owner??'guest')}:${detail.store.id}:${sharedId??''}:${sharedCampaignId??''}:${gtin??''}:${requestedQuantity??''}:${measuredItem??''}`} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={`${scope}:${detail.store.id}`} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart||checkingStore} locked={!draftReady||missingCart} canCheckout={canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onAddBundle={bundle=>{
      if(!draftReady||!canCheckout||missingCart||busy)return false;

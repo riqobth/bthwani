@@ -1,0 +1,5 @@
+[
+  {"file":"backend/internal/web/customerstore/page.go","find":"metadata.Path != \"/store/\"+rawID || !metadata.Robots.Valid()","replace":"false","why":"Accept an invalid canonical path or robots policy"},
+  {"file":"backend/internal/web/customerstore/page.go","find":"w.Header().Set(\"X-Robots-Tag\", string(metadata.Robots))","replace":"w.Header().Set(\"X-Robots-Tag\", \"index,follow\")","why":"Permit indexing after search permission is withdrawn"},
+  {"file":"backend/internal/web/customerstore/page.go","find":"addText(title, metadata.Title)","replace":"addText(title, \"Wrong title\")","why":"Diverge from the shared title"}
+]

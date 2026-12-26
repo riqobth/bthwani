@@ -1,26 +1,28 @@
-import {discountLabel} from './coupon-display';
+import {StoreShare} from '@bthwani/ui-expo/store-share';
+import {ServiceError} from '@bthwani/api-client';
+import {couponLimitLabel,discountLabel} from './coupon-display';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import {formatMoney,type MarketingDays,type MarketingResults,type Session,type StoreCoupon,type StoreMarketingCampaign,type productClient} from '@bthwani/api-client';
+import {formatMoney,type MarketingDays,type MarketingResults,type Session,type StoreStockPriorities,type StoreCoupon,type StoreMarketingCampaign,type productClient} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CouponsPanel} from './CouponsPanel';
-import {couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
+import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
-type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean};
-type Tab='coupons'|'campaigns'|'results';
+type Props={client:Client;session:Session;storeId:number;storeName:string;active:boolean;disabled:boolean;onOpenStock?:(itemId:number)=>void;onOpenOrders?:()=>void};
+type Tab='coupons'|'campaigns'|'results'|'share';
 
 export function MarketingWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('coupons');
  return <Stack gap="lg">
   <SectionTitle>التسويق</SectionTitle>
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['results','النتائج']] as const).map(([key,label])=>
+   {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:<Results {...props}/>}
  </Stack>;
 }
 
@@ -28,6 +30,7 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  const theme=useDesignTheme();
  const [rows,setRows]=useState<StoreMarketingCampaign[]|null>(null);
  const [coupons,setCoupons]=useState<StoreCoupon[]>([]);
+ const [couponsError,setCouponsError]=useState(false);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState(false);
  const [selected,setSelected]=useState<number|null>(null),[title,setTitle]=useState('');
  const [start,setStart]=useState(''),[end,setEnd]=useState(''),[optIn,setOptIn]=useState(false),[review,setReview]=useState(false);
@@ -36,19 +39,33 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  live.current=active;
  const load=useCallback(async(message='')=>{
   const n=++generation.current;
-  try{
-   const [c,k]=await Promise.all([client.storeCampaigns(session,storeId),client.storeCoupons(session,storeId)]);
-   if(n===generation.current&&live.current){
-    setRows(c);setCoupons(k);
-    const pending=pendingCreate.current;
-    if(pending&&c.some(item=>item.couponId===pending)){
-     setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);
-     setError('وجدنا حملة مرتبطة بهذا الكوبون. راجع بياناتها قبل أي تعديل. لم نرسل طلب إنشاء آخر.');
-    }else setError(message|| (pending?'تعذر تأكيد الإنشاء. راجع القائمة قبل المحاولة مجددًا.':''));
-    pendingCreate.current=null;
-    return c;
+  const [campaignsResult,couponsResult]=await Promise.allSettled([
+   client.storeCampaigns(session,storeId),
+   client.storeCoupons(session,storeId),
+  ]);
+  if(n!==generation.current||!live.current)return null;
+  if(couponsResult.status==='fulfilled'){
+   setCoupons(couponsResult.value);
+   setCouponsError(false);
+  }else{
+   setCoupons([]);
+   setCouponsError(true);
+  }
+  if(campaignsResult.status==='fulfilled'){
+   const c=campaignsResult.value;
+   setRows(c);
+   const pending=pendingCreate.current;
+   if(pending&&c.some(item=>item.couponId===pending)){
+    setForm(false);setReview(false);setSelected(null);setTitle('');setOptIn(false);
+    setError('وجدنا حملة مرتبطة بهذا الكوبون. راجع بياناتها قبل أي تعديل. لم نرسل طلب إنشاء آخر.');
+   }else{
+    setError(message||(pending?'تعذر تأكيد الإنشاء. راجع القائمة قبل المحاولة مجددًا.':''));
    }
-  }catch{if(n===generation.current&&live.current){setRows(null);setError('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.')}}
+   pendingCreate.current=null;
+   return c;
+  }
+  setRows(null);
+  setError('تعذرت قراءة الحملات. أعد التحميل قبل التعديل.');
   return null;
  },[client,session,storeId]);
  useEffect(()=>{if(active)void load();return ()=>{generation.current++}},[active,load]);
@@ -57,19 +74,28 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   if(lock.current||disabled)return;
   lock.current=true;setBusy(true);setError('');
   try{await action();resetForm();await load()}
-  catch{
+  catch(error){
    setReview(false);
+   if(createCouponId&&error instanceof ServiceError&&error.status===400){
+    await load('تعذّر إنشاء الحملة. راجع العنوان وفترة العرض وحالة الكوبون وحدّ الاستخدام.');
+    return;
+   }
    if(createCouponId)pendingCreate.current=createCouponId;
    await load('تعذر تأكيد التغيير. راجع الحالة المعروضة قبل المحاولة مجددًا.');
   }
   finally{setChange(null);lock.current=false;setBusy(false)}
  }
  const startAt=couponDateInstant(start),endsAt=couponDateInstant(end);
- const available=coupons.filter(c=>!rows?.some(r=>r.couponId===c.id));
+ const linked=new Set(rows?.map(r=>r.couponId));
+ const available=coupons.filter(c=>!linked.has(c.id)&&c.active&&
+  couponScheduleState(c)!=='expired'&&(c.maxRedemptions==null||c.redeemedCount<c.maxRedemptions));
  const selectedCoupon=available.find(c=>c.id===selected);
- const valid=!!selectedCoupon&&!!title.trim()&&!!startAt&&!!endsAt&&endsAt>startAt;
+ const windowStart=selectedCoupon?.startsAt&&startAt&&Date.parse(selectedCoupon.startsAt)>Date.parse(startAt)?selectedCoupon.startsAt:startAt;
+ const windowEnd=selectedCoupon?.expiresAt&&endsAt&&Date.parse(selectedCoupon.expiresAt)<Date.parse(endsAt)?selectedCoupon.expiresAt:endsAt;
+ const usable=!!windowStart&&!!windowEnd&&Date.parse(windowEnd)>Math.max(Date.now(),Date.parse(windowStart));
+ const valid=!!selectedCoupon&&!!title.trim()&&usable;
  function submit(){
-  if(!selected||!startAt||!endsAt||!valid)return;
+  if(!selected||!startAt||!endsAt||!valid||!windowEnd||Date.parse(windowEnd)<=Date.now()){setReview(false);setError('راجع فترة العرض وصلاحية الكوبون.');return}
   void mutate(()=>client.createStoreCampaign(session,storeId,{
    couponId:selected,title:title.trim(),startsAt:startAt,endsAt,platformOptIn:optIn
   }),selected);
@@ -79,21 +105,24 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
   <SectionTitle>حملات المتجر</SectionTitle>
   <Body color="muted">تحدد الحملة وقت ظهور الكوبون في المتجر. إيقافها لا يغيّر صلاحية الكوبون عند الدفع.</Body>
   {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
+  {couponsError?<Banner tone="warning" role="status">تعذّرت قراءة شروط الكوبونات حاليًا. يمكنك مراجعة الحملات الحالية، لكن إنشاء حملة جديدة متوقف حتى تنجح القراءة.</Banner>:null}
   {rows===null?<Button variant="ghost" onPress={()=>void load()}>تحميل الحملات</Button>:<>
-   <Button disabled={busy||disabled||!available.length} onPress={()=>{
+   <Button disabled={busy||disabled||couponsError||!available.length} onPress={()=>{
     setStart(couponDateAfter(0)??'');setEnd(couponDateAfter(7)??'');setForm(true);setReview(false);setPreviewOpen(false);
    }}>إنشاء حملة</Button>
-   {!available.length?<Body size="caption" color="muted">أنشئ كوبونًا غير مرتبط بحملة أولًا.</Body>:null}
+   {!couponsError&&!available.length?<Body size="caption" color="muted">اختر كوبونًا مفعّلًا لم تنتهِ صلاحيته أو استخداماته وغير مرتبط بحملة.</Body>:null}
+   {!couponsError&&!form&&available.length?<Body color="muted">فرصة للنمو · لديك {available.length} من الكوبونات المتاحة بلا حملة. راجع حدودها قبل عرضها.</Body>:null}
    {form?<Stack gap="md">
     <SectionTitle>اختيار الكوبون</SectionTitle>
     {available.map(c=><Button key={c.id} selected={selected===c.id} variant={selected===c.id?'tonal':'ghost'} disabled={busy}
-     onPress={()=>{setSelected(c.id);if(!title)setTitle(c.title);setReview(false)}}>{c.title} · {c.code}</Button>)}
+     onPress={()=>{setSelected(c.id);if(!title||title===selectedCoupon?.title)setTitle(c.title);setReview(false)}}>{c.title} · {c.code}</Button>)}
     <Field label="عنوان الحملة" value={title} maxLength={80} onChangeText={v=>{setTitle(v);setReview(false)}} disabled={busy}/>
     <Field label="بداية العرض بتوقيت عدن" hint="سنة-شهر-يوم" value={start} onChangeText={v=>{setStart(v);setReview(false)}} disabled={busy}/>
     <Field label="نهاية العرض بتوقيت عدن" hint="يبدأ الإيقاف عند منتصف الليل في هذا اليوم" value={end} onChangeText={v=>{setEnd(v);setReview(false)}} disabled={busy}/>
     <Button variant={optIn?'tonal':'ghost'} selected={optIn} disabled={busy} onPress={()=>{setOptIn(!optIn);setReview(false)}}>
      {optIn?'مسموح عرضه في المنصة':'السماح بعرض الحملة في المنصة'}
     </Button>
+    {selectedCoupon&&startAt&&endsAt&&!usable?<Banner tone="warning">اختر فترة قادمة أو جارية تتداخل مع صلاحية الكوبون.</Banner>:null}
     {review&&selectedCoupon?<Stack gap="sm">
      <Banner tone="info">معاينة بطاقة العميل عند ظهور الحملة. يعتمد الظهور على الموعد وحالة الكوبون وإذن المنصة.</Banner>
      <StoreCampaignSurface title={title.trim()} storeName={storeName}>
@@ -102,8 +131,9 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
       </Button>
       {previewOpen?<StoreCampaignTerms coupon={selectedCoupon}/>:null}
      </StoreCampaignSurface>
-     <Body color="muted">بداية العرض {startAt?couponScheduleLabel(startAt):'غير محددة'}</Body>
-     <Body color="muted">نهاية العرض {endsAt?couponScheduleLabel(endsAt):'غير محددة'}</Body>
+     <Body>يتحمل المتجر الخصم ({discountLabel(selectedCoupon)}) · {selectedCoupon.maxRedemptions==null?'الاستخدام غير محدود':`المتبقي ${selectedCoupon.maxRedemptions-selectedCoupon.redeemedCount} استخدام`}</Body>
+     <Body color="muted">{couponLimitLabel(selectedCoupon.discountValue,selectedCoupon.discountType==='fixed_minor'?selectedCoupon.currency:null,selectedCoupon.maxRedemptions,selectedCoupon.redeemedCount)}</Body>
+     {windowStart&&windowEnd?<Body color="muted">فترة الظهور الممكنة بتوقيت عدن من {couponScheduleLabel(windowStart)} إلى {couponScheduleLabel(windowEnd)}</Body>:null}
      <Body color="muted">{optIn?'مسموح عرضها في المنصة':'للمتجر فقط'}</Body>
     </Stack>:null}
     {review?<Button disabled={!valid||busy||disabled} onPress={submit}>تأكيد إنشاء الحملة</Button>:
@@ -125,6 +155,8 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
      <Body color="muted">بداية العرض {couponScheduleLabel(c.startsAt)}</Body>
      <Body color="muted">نهاية العرض {couponScheduleLabel(c.endsAt)}</Body>
      <Body color="muted">{!c.enabled?'متوقفة':Date.parse(c.endsAt)<=Date.now()?'انتهت':Date.parse(c.startsAt)>Date.now()?'مجدولة':'ضمن فترة العرض'} · {c.featured?'مميزة في المنصة':c.platformOptIn?'مسموح للمنصة':'للمتجر فقط'}</Body>
+     {c.enabled&&Date.parse(c.startsAt)<=Date.now()&&Date.now()<Date.parse(c.endsAt)?
+      <CampaignShare key={c.id+':'+c.revision} client={client} storeId={storeId} campaignId={c.id}/>:null}
      <Button compact variant="ghost" disabled={busy||disabled} onPress={()=>setChange({id:c.id,revision:c.revision,enabled:!c.enabled,platformOptIn:c.platformOptIn,kind:'visibility'})}>
       {c.enabled?'إيقاف ظهور الحملة':'استئناف ظهور الحملة'}
      </Button>
@@ -144,30 +176,117 @@ function Campaigns({client,session,storeId,storeName,active,disabled}:Props){
  </Card>;
 }
 
-function Results({client,session,storeId,active}:Props){
+function CampaignShare({client,storeId,campaignId}:{client:Client;storeId:number;campaignId:number}){
+ const [state,setState]=useState<'closed'|'loading'|'ready'|'unavailable'|'failed'>('closed');
+ useEffect(()=>{
+  if(state!=='loading')return;
+  let live=true;
+  void client.publicCampaignDetail(storeId,campaignId,false).then(
+   ()=>{if(live)setState('ready')},
+   error=>{if(live)setState(error instanceof ServiceError&&error.status===404?'unavailable':'failed')});
+  return ()=>{live=false};
+ },[client,storeId,campaignId,state]);
+ return <Stack gap="xs">
+  {state==='ready'?<>
+   <Body color="muted">شارك رابط الحملة مع العميل. يمكنه اختيار ربط طلبه بها عند الدفع.</Body>
+   <StoreShare merchant storeId={storeId} campaignId={campaignId}/>
+   <Button compact variant="ghost" onPress={()=>setState('closed')}>إخفاء الرابط</Button>
+  </>:<>
+   {state==='unavailable'||state==='failed'?<Body role="status" color="muted">{state==='unavailable'?'الحملة غير متاحة للمشاركة حاليًا.':'تعذر التحقق من الحملة.'}</Body>:null}
+   <Button compact variant="secondary" disabled={state==='loading'} onPress={()=>setState('loading')}>
+    {state==='loading'?'جارٍ التحقق…':state==='closed'?'عرض رابط الحملة':'إعادة التحقق'}
+   </Button>
+  </>}
+ </Stack>;
+}
+
+function GrowthTip({client,session,storeId,days,onOpenStock,onOpenOrders}:Pick<Props,'client'|'session'|'storeId'|'onOpenStock'|'onOpenOrders'>&{days:MarketingDays}){
+ const [snapshot,setSnapshot]=useState<StoreStockPriorities|null>();
+ useEffect(()=>{
+  let live=true;
+  void client.storeStockPriorities(session,storeId,days).then(
+   value=>{if(live)setSnapshot(value)},()=>{if(live)setSnapshot(null)});
+  return ()=>{live=false};
+ },[client,session,storeId,days]);
+ if(snapshot===null)return <Body color="muted">تعذرت قراءة مؤشرات المتجر. يمكنك تحديث النتائج.</Body>;
+ if(!snapshot)return null;
+ const {counts,topItems}=snapshot.performance;
+ const item=snapshot.priorities[0];
+ const cancelled=counts.cancelled+counts.rejected>counts.completed;
+ const top=topItems[0];
+ const tip=item?`راجع مخزون «${item.title}» قبل الترويج. ظهر في ${item.orderCount} طلب مكتمل والمتبقي ${item.stockQty} ${item.unit}.`
+  :cancelled?`راجع أسباب الإلغاء والرفض قبل توسيع العرض. أُلغي ${counts.cancelled} ورُفض ${counts.rejected} واكتمل ${counts.completed}.`
+  :top?`ظهر «${top.title}» في ${top.orderCount} طلب مكتمل. تأكد من توفره وفكّر في مشاركة رابط المتجر.`:null;
+ if(!tip)return null;
+ const periodLabel=days===7?'آخر 7 أيام':'آخر 30 يومًا';
+ return <Stack gap="xs">
+  <Banner tone="info">{`من جميع طلبات المتجر خلال ${periodLabel} · ${tip}`}</Banner>
+  {item&&onOpenStock?<Button compact variant="tonal" onPress={()=>onOpenStock(item.itemId)}>{`مراجعة مخزون ${item.title}`}</Button>:
+   cancelled&&onOpenOrders?<Button compact variant="tonal" onPress={onOpenOrders}>مراجعة الطلبات</Button>:
+   top&&onOpenStock?<Button compact variant="secondary" onPress={()=>onOpenStock(top.itemId)}>{`مراجعة مخزون ${top.title}`}</Button>:null}
+ </Stack>;
+}
+
+function Results({client,session,storeId,active,onOpenStock,onOpenOrders}:Props){
  const [days,setDays]=useState<MarketingDays>(7),[data,setData]=useState<MarketingResults|null>(null);
- const [names,setNames]=useState<StoreMarketingCampaign[]>([]),[error,setError]=useState(false),[revision,setRevision]=useState(0);
+ const [names,setNames]=useState<StoreMarketingCampaign[]>([]),[namesError,setNamesError]=useState(false),[error,setError]=useState(false),[revision,setRevision]=useState(0);
  useEffect(()=>{
   if(!active)return;
   void revision;
-  let live=true;setData(null);setError(false);
-  void Promise.all([client.storeMarketingResults(session,storeId,days),client.storeCampaigns(session,storeId)])
-   .then(([r,c])=>{if(live){setData(r);setNames(c)}},()=>{if(live)setError(true)});
+  let live=true;setData(null);setError(false);setNamesError(false);
+  void Promise.allSettled([client.storeMarketingResults(session,storeId,days),client.storeCampaigns(session,storeId)])
+   .then(([r,c])=>{
+    if(!live)return;
+    if(c.status==='fulfilled')setNames(c.value);
+    else{setNames([]);setNamesError(true)}
+    if(r.status==='fulfilled')setData(r.value);
+    else setError(true);
+   });
   return ()=>{live=false};
  },[client,session,storeId,days,active,revision]);
  return <Card gap="md">
   <SectionTitle>نتائج الكوبونات المرتبطة بالحملات</SectionTitle>
-  <Body color="muted">طلبات مكتملة حسب تاريخ إنشائها. استخدام الكوبون لا يثبت أن الحملة سببت الطلب.</Body>
+  <Body color="muted">طلبات مكتملة حسب تاريخ إنشائها. يختار العميل ربط الطلب بالحملة عند الدفع. قد يستخدم الكوبون مباشرة، وربط الرابط لا يثبت سبب الشراء.</Body>
   <Stack flexDirection="row" gap="sm">
    {([7,30] as const).map(n=><Button key={n} compact selected={days===n} variant={days===n?'tonal':'ghost'} onPress={()=>setDays(n)}>آخر {n} يومًا</Button>)}
   </Stack>
-  {error?<Banner tone="warning">تعذرت قراءة النتائج.</Banner>:!data?<Body role="status">جارٍ التحميل…</Body>:
+  {active?<GrowthTip key={[storeId,days,revision].join('-')} client={client} session={session} storeId={storeId} days={days} onOpenStock={onOpenStock} onOpenOrders={onOpenOrders}/>:null}
+  {namesError&&!error?<Banner tone="warning" role="status">تعذّرت قراءة أسماء الحملات. تظهر الأرقام المتاحة مع تسمية عامة.</Banner>:null}
+  {error?<Banner tone="warning">تعذرت قراءة النتائج.</Banner>:!data||data.days!==days?<Body role="status">جارٍ التحميل…</Body>:
    data.rows.length===0?<Body color="muted">لا توجد طلبات مكتملة مرتبطة في الفترة.</Body>:
    data.rows.map(r=><Stack key={r.campaignId+'-'+r.currency} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
     <Body emphasis="strong">{names.find(c=>c.id===r.campaignId)?.title??'حملة'}</Body>
-    <Body>{r.completedOrders} طلب مكتمل</Body><Body>قيمة الطلبات {formatMoney(r.salesMinor,r.currency)}</Body>
-    <Body color="muted">الخصم {formatMoney(r.discountMinor,r.currency)}</Body>
+    <Body>{r.completedOrders} طلب مكتمل بالكوبون</Body>
+    <Body>طلبات اختار أصحابها ربطها بالحملة · {r.linkedOrders}</Body>
+    <Body color="muted">عملاء عائدون استخدموا الكوبون · {r.returningCustomers}</Body>
+    <Body>قيمة الطلبات {formatMoney(r.salesMinor,r.currency)}</Body>
+    <Body color="muted">خصم المتجر عند الطلب {formatMoney(r.discountMinor,r.currency)}</Body>
+    <Body>تسويات مطابقة قبل الاسترداد · {r.settledOrders} طلب · {formatMoney(r.settledMinor,r.currency)}</Body>
+    {r.completedOrders>r.settledOrders?<Body color="muted">طلبات بلا تسوية مطابقة · {r.completedOrders-r.settledOrders}</Body>:null}
+    <Body>استردادات مسجلة · {r.refundedOrders} طلب · {formatMoney(r.refundMinor,r.currency)}</Body>
+    {r.refundedOrders>0?<Body color="muted">راجع أسباب الاسترداد قبل تكرار العرض.</Body>:r.completedOrders>r.settledOrders?<Body color="muted">بعض الطلبات بلا تسوية مطابقة. راجعها قبل تقييم العرض.</Body>:null}
    </Stack>)}
   <Button variant="ghost" compact onPress={()=>setRevision(n=>n+1)}>تحديث النتائج</Button>
+ </Card>;
+}
+
+function PublishedLink({client,storeId,storeName}:Props){
+ const [state,setState]=useState<'loading'|'ready'|'unpublished'|'failed'>('loading');
+ useEffect(()=>{
+  if(state!=='loading')return;
+  let live=true;
+  void client.publicStore(storeId).then(()=>{
+   if(live)setState('ready');
+  },error=>{
+   if(live)setState(error instanceof ServiceError&&error.status===404?'unpublished':'failed');
+  });
+  return ()=>{live=false};
+ },[client,storeId,state]);
+ return <Card gap="md">
+  <SectionTitle>{storeName}</SectionTitle>
+  {state==='ready'?<StoreShare merchant storeId={storeId}/>:<>
+   <Body role="status">{state==='loading'?'جارٍ التحقق من رابط المتجر…':state==='unpublished'?'انشر المتجر أولًا لتتمكن من مشاركة رابطه.':'تعذر التحقق من رابط المتجر.'}</Body>
+   {state!=='loading'?<Button onPress={()=>setState('loading')}>إعادة التحقق</Button>:null}
+  </>}
  </Card>;
 }

@@ -1,19 +1,21 @@
-import {useEffect,useState,type ReactNode} from 'react';
-import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type DimensionValue,type ViewStyle,type TextInputProps,type TextProps} from 'react-native';
+import {Children,useEffect,useState,type ReactNode} from 'react';
+import {ActivityIndicator,Platform,Pressable,Text,View,type DimensionValue,type ViewStyle,type TextProps} from 'react-native';
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 import type {AssignedVehicle} from '@bthwani/api-client';
+export {SearchField} from './SearchField';
+export {Field} from './Field';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
 
 type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'justifyContent'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'|'minHeight'> & {
- children?:ReactNode;testID?:string;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;
+ children?:ReactNode;testID?:string;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;liveRole?:'alert'|'status';
 };
-export function Stack({children,testID,gap,padding,radius,background,borderColor,...layout}:LayoutProps){
+export function Stack({children,testID,gap,padding,radius,background,borderColor,liveRole,...layout}:LayoutProps){
  const t=useDesignTheme();
- return <View testID={testID} style={{flexDirection:'column',...layout,gap:gap===undefined?undefined:spacing[gap],padding:padding===undefined?undefined:spacing[padding],borderRadius:radius===undefined?undefined:radii[radius],backgroundColor:background?t[background]:undefined,borderColor:borderColor?t[borderColor]:undefined}}>{children}</View>;
+ return <View testID={testID} role={liveRole} accessibilityLiveRegion={liveRole==='alert'?'assertive':liveRole==='status'?'polite':undefined} style={{flexDirection:'column',...layout,gap:gap===undefined?undefined:spacing[gap],padding:padding===undefined?undefined:spacing[padding],borderRadius:radius===undefined?undefined:radii[radius],backgroundColor:background?t[background]:undefined,borderColor:borderColor?t[borderColor]:undefined}}>{children}</View>;
 }
 export function Row(props:LayoutProps){return <Stack flexDirection="row" {...props}/>;}
 
@@ -72,22 +74,6 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
   </Pressable>
  </Animated.View>;
 }
-type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:'center';disabled?:boolean;touchTarget?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
-export function Field({align,disabled=false,touchTarget=false,flex,minWidth,label,error,hint,...props}:FieldProps){
- const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
- const input=<TextInput {...props} {...(Platform.OS==='web'?{disabled}: {})} editable={!disabled}
-  accessibilityLabel={props.accessibilityLabel??props['aria-label']??label}
-  accessibilityHint={error??hint??props.accessibilityHint}
-  aria-disabled={disabled} accessibilityState={{disabled}} placeholderTextColor={t.muted}
-  onFocus={e=>{setFocus(true);props.onFocus?.(e)}} onBlur={e=>{setFocus(false);props.onBlur?.(e)}}
-  style={[typeStyle('body'),{minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?40:controlMetrics.minHeight,minWidth:touchTarget?Math.max(minWidth??0,controlMetrics.minWidth):minWidth,flex:label||error||hint?undefined:flex,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:Platform.OS==='web'?spacing.sm:controlMetrics.paddingVertical,textAlign:align,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
- if(!label&&!error&&!hint)return input;
- return <View style={{gap:spacing.xs,flex,minWidth}}>
-  {label?<Text style={[typeStyle('strong'),{color:t.text}]}>{label}</Text>:null}
-  {input}
-  {error||hint?<Text accessibilityRole={error?'alert':undefined} style={[typeStyle('caption'),{color:error?t.danger:t.muted}]}>{error??hint}</Text>:null}
- </View>;
-}
 export function Loading({'aria-label':label}:{'aria-label'?:string}){
  const t=useDesignTheme();return <ActivityIndicator accessibilityLabel={label??'جارٍ التحميل'} color={t.focus}/>;
 }
@@ -126,8 +112,8 @@ const bannerTones:Record<BannerTone,{color:ThemeColorRole;background:ThemeColorR
 export function Banner({children,tone='info',role}:{children?:ReactNode;tone?:BannerTone;role?:'alert'|'status'}){
  const style=bannerTones[tone];
  const resolvedRole=role??(tone==='warning'||tone==='danger'?'alert':'status');
- return <Stack background={style.background} borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
-  {typeof children==='string'?<Body role={resolvedRole} color={style.color}>{children}</Body>:children}
+ return <Stack liveRole={resolvedRole} background={style.background} borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {Children.map(children,child=>typeof child==='string'||typeof child==='number'?<Body color={style.color}>{child}</Body>:child)}
  </Stack>;
 }
 const skeletonWidths:DimensionValue[]=['45%','85%','65%','75%','55%'];

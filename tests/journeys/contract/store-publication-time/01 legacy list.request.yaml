@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/public/stores"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("legacy list omits publication time", () => {
+        const rows = pm.response.json();
+        pm.expect(rows.some(row => row.id === Number(pm.variables.get("storeId")))).to.eql(true);
+        pm.expect(rows.every(row => !Object.hasOwn(row, "publishedAt"))).to.eql(true);
+      });
+    language: text/javascript
+order: 1000

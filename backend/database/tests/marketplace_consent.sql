@@ -124,8 +124,12 @@ BEGIN
   AND NOT (preview->>'proposedListed')::boolean;
  ASSERT jsonb_array_length(merchants.public_pickup_locations(store))=0;
  expired_coupon:=(promotions.create_store_coupon(owner,store,'EXPIRED10','خصم منتهي','percent_bps',1000,NULL,0,NULL,true,
-  now()-interval '3 days',now()-interval '2 days')->>'id')::bigint;
+  now()-interval '3 days',now()+interval '1 day')->>'id')::bigint;
  expired_campaign:=(promotions.create_campaign(owner,store,expired_coupon,'حملة منتهية',now()-interval '1 day',now()+interval '1 day',true)->>'id')::bigint;
+ -- Simulate expiry after a valid campaign was created.
+ EXECUTE 'RESET ROLE';
+ UPDATE promotions.coupons SET expires_at=now()-interval '2 days' WHERE id=expired_coupon;
+ EXECUTE 'SET LOCAL ROLE scope_runtime';
  ASSERT promotions.public_campaign_detail(store,expired_campaign,false) IS NULL;
  PERFORM promotions.set_store_coupon_active(owner,store,coupon,1,false);
  ASSERT promotions.public_campaign_detail(store,campaign,false) IS NULL;

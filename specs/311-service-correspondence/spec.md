@@ -1,5 +1,10 @@
 # Enterprise service correspondence
 
+> Retired by the owner decision of 2026-12-26. See
+> [retirement scope](../346-retire-enterprise-services/spec.md).
+> This specification remains as historical context.
+
+
 [Communications #59](https://github.com/riqobth/bthwani/issues/59) owns
 correspondence. [Logistics #57](https://github.com/riqobth/bthwani/issues/57)
 owns the service request and its state. Product decision 68 requires the

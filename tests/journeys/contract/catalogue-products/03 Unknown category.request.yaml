@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/catalogue/products"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: |-
+    {"requestId":"{{productRequest}}","categoryId":9007199254740991,"title":"منتج عقد الكتالوج","brand":"علامة العقد","label":"عبوة","attributes":{},"gtin":""}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 1003

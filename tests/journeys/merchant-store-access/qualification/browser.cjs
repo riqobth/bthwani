@@ -1,3 +1,4 @@
+const {serveFixtureRole}=require('../../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection,openMerchantSettings}=require('../../_shared/merchant-navigation.cjs');
 const { BrowserCoverage } = require('../../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../../_shared/browser-launch.cjs');
@@ -41,6 +42,7 @@ async function verify() {
       const merchContext = await browser.newContext();
       const page = await merchContext.newPage();
       await coverage.start(page, 'merchant', url);
+      await serveFixtureRole(page,url,'merchant');
       await page.goto(url);
       await page.getByLabel('البريد الإلكتروني').fill(merchEmail);
       await page.getByLabel('كلمة المرور').fill(merchPassword);
@@ -160,6 +162,7 @@ async function verify() {
     const context = await browser.newContext();
     const page = await context.newPage();
     await coverage.start(page, 'merchant', url);
+    await serveFixtureRole(page,url,'merchant');
     await page.goto(url);
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور').fill(password);
@@ -366,6 +369,7 @@ async function verify() {
     await page.getByText('تم تحديث طرق الخدمة المتاحة.',{exact:true}).waitFor();
     await verifyMethods();
     const other = await page.context().newPage();
+    await serveFixtureRole(other,url,'merchant');
     await coverage.start(other, 'merchant', url);
     // Focus the new tab before its document and session are initialized.
     // Refocusing after restoration can remount the workspace mid-click.

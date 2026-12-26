@@ -21,8 +21,8 @@ const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => 
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
-const ServiceRequestsPanel = lazy(() => import("../services/ServiceRequestsPanel").then(module => ({ default: module.ServiceRequestsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
 const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
 const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
@@ -39,6 +39,7 @@ const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmission
 const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
 const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
 const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
+const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
 const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirectory").then(module => ({ default: module.PublishedStoreDirectory })));
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
 
@@ -62,6 +63,7 @@ class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boo
 }
 
 export const sectionDescriptions: Record<string,string> = {
+ "feature-feasibility":"جرّب نماذج الاشتراكات والجوائز والإعلانات والذكاء ببيانات محلية.",
  "order-monitor":"ابحث في طلبات المتاجر وتابع حالتها وبياناتها التشغيلية.",
  "dispatch-monitor":"تابع مراحل التوصيل والكباتن المسندة إليهم الطلبات.",
  'marketing-overview':"تابع الحملات الجارية والمجدولة ونتائج استخدام العروض.",
@@ -69,6 +71,7 @@ export const sectionDescriptions: Record<string,string> = {
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
  catalog:"إدارة هوية المنتجات المشتركة ومتغيراتها للمتاجر.",
+ "discovery-categories":"إدارة تصنيفات الصفحة الرئيسية ووجهاتها وربط المتاجر بها.",
  "marketing-campaigns":"إدارة ظهور الحملات التي سمح بها التجار في المنصة.",
  "marketing-results":"متابعة نتائج الطلبات المرتبطة بكوبونات الحملات.",
  promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
@@ -87,9 +90,8 @@ export const sectionDescriptions: Record<string,string> = {
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
- logistics:"إدارة طلبات توصيل الطرود المستقلة وتسعيرها ومتابعة حالتها.",
+ logistics:"إدارة طلبات وصل لي وتسعيرها ومتابعة حالتها.",
  mobility:"متابعة رحلات نقل الركاب المستقلة للقراءة فقط.",
- "service-requests":"راجع طلبات الخدمات والوثائق الخاصة وأصدر عروض الأسعار.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -150,6 +152,7 @@ export function OperatorPanels({
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"discovery-categories",label:"تصنيفات الصفحة الرئيسية",children:<DiscoveryCategoriesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
           {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -263,7 +266,7 @@ export function OperatorPanels({
           },
           {
             key: "logistics",
-            label: "الطرود واللوجستيات",
+            label: "وصل لي",
             children: (
               <LogisticsPanel
                 client={client}
@@ -272,11 +275,6 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
-          },
-          {
-            key: "service-requests",
-            label: "طلبات الخدمات",
-            children: <ServiceRequestsPanel active={activeKey === "service-requests"} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden} />,
           },
           {
             key: "mobility",
@@ -358,6 +356,11 @@ export function OperatorPanels({
                 onForbidden={onForbidden}
               />
             ),
+          },
+          {
+            key: "feature-feasibility",
+            label: "دراسات الجدوى",
+            children: <FeatureFeasibilityPanel />,
           },
           {
             key: "global-shopping",

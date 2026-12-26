@@ -63,3 +63,7 @@ passed. The board normally unmounts on background, so reopening starts a new
 review. The review also fences in-flight reads during batched lifecycle events.
 Two runs stopped later in an unrelated Operator category retry; a subsequent
 complete run passed. Physical native behavior remains unverified.
+
+- [x] Review measured-order rates and availability before opening the Store.
+- [x] Verify failure, changed rate and navigation without creating an order in
+  the measured Customer Chrome journey.

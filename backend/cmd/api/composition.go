@@ -17,7 +17,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/inventory"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics/parcelpolicy"
-	"github.com/riqobth/bthwani/backend/internal/modules/logistics/services"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
 	"github.com/riqobth/bthwani/backend/internal/modules/mobility"
 	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
@@ -43,7 +42,6 @@ type api struct {
 	*geography.Geography
 	*logistics.Logistics
 	*parcelpolicy.Policy
-	*services.Services
 	*mobility.Mobility
 	*promotions.Promotions
 	*shopping.Shopping
@@ -67,7 +65,6 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
 		Logistics:   logistics.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Policy:      parcelpolicy.New(db, i.RequireLinkedSubject, i.RequireOperator),
-		Services:    services.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Mobility:    mobility.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Promotions:  promotions.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Shopping:    shopping.New(db, i.RequireLinkedSubject, i.RequireOperator),

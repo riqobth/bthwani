@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const Module=require('node:module');
-const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript');
+const ts=Module.createRequire(path.resolve(__dirname,'../../../../../package.json'))('typescript-legacy');
 const first='b0000000-0000-4000-8000-000000000001';
 const second='b0000000-0000-4000-8000-000000000002';
 

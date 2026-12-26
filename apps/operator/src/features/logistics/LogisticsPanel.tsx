@@ -1,3 +1,4 @@
+import { RouteMapPreview } from '../geography/RouteMapPreview';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -104,10 +105,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
         setRows([]);
         handleScopedError(err);
-        if (err.status === 403) setError("لا تتوفر صلاحية عرض طلبات الطرود لهذا الحساب.");
+        if (err.status === 403) setError("لا تتوفر صلاحية عرض طلبات وصل لي لهذا الحساب.");
         return;
       }
-      setError("تعذر تحميل طلبات الطرود.");
+      setError("تعذر تحميل طلبات وصل لي.");
     } finally {
       setLoading(false);
     }
@@ -163,11 +164,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         setEditing(null);
         await load(
           nextStatus === "quoted"
-            ? "تغيّرت بيانات الطرد أو لم تعد إحدى منطقتي الخدمة متاحة للتسعير. تم تحديث القائمة."
-            : "تغيّرت بيانات الطرد. تم تحديث القائمة.",
+            ? "تغيّرت بيانات الغرض أو لم تعد إحدى منطقتي الخدمة متاحة للتسعير. تم تحديث القائمة."
+            : "تغيّرت بيانات الغرض. تم تحديث القائمة.",
         );
       } else {
-        setError("تعذر تحديث حالة الطرد.");
+        setError("تعذر تحديث حالة طلب وصل لي.");
       }
     } finally {
       setSaving(false);
@@ -205,7 +206,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         }
         if (err.status === 409) {
           setResolving(null);
-          await load("تغيّرت بيانات الطرد أو لم يعد في حالة تعذّر التسليم. تم تحديث القائمة.");
+          await load("تغيّرت بيانات الغرض أو لم يعد في حالة تعذّر التسليم. تم تحديث القائمة.");
           return;
         }
       }
@@ -284,6 +285,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
           {row.dropoffLatitude != null && row.dropoffLongitude != null ? (
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>{`دبوس التسليم: ${row.dropoffLatitude.toFixed(5)}, ${row.dropoffLongitude.toFixed(5)}`}</Typography.Text>
           ) : null}
+          <RouteMapPreview points={[
+            { latitude: row.pickupLatitude, longitude: row.pickupLongitude, label: 'الاستلام' },
+            { latitude: row.dropoffLatitude, longitude: row.dropoffLongitude, label: 'الوصول' },
+          ]} />
         </Space>
       ),
     },
@@ -338,7 +343,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
 
   return (
     <Card
-      title="طلبات توصيل الطرود المستقلة"
+      title="طلبات وصل لي"
       extra={
         <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
           تحديث الطلبات
@@ -374,7 +379,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       </Space>
       <Modal
         open={!!editing}
-        title={editing ? `تحديث الطرد #${editing.id}` : "تحديث الطرد"}
+        title={editing ? `تحديث الطلب وصل لي #${editing.id}` : "تحديث الطرد"}
         okText="حفظ التحديث"
         cancelText="إلغاء"
         okButtonProps={{ loading: saving }}
@@ -383,7 +388,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           {error?<Alert type="warning" showIcon title={error}/>:null}
-          <Select aria-label="حالة الطرد" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
+          <Select aria-label="حالة طلب وصل لي" style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
           <Input aria-label="قيمة عرض السعر بالوحدة الصغرى" disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
           <Input aria-label="عملة العرض" disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
           <label htmlFor="parcel-quote-expiry">انتهاء العرض اختياريًا بتوقيت اليمن
@@ -395,7 +400,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       </Modal>
       <Modal
         open={!!resolving}
-        title={resolving ? `إغلاق تعذّر الطرد #${resolving.id}` : "إغلاق تعذّر الطرد"}
+        title={resolving ? `إغلاق تعذّر الطلب وصل لي #${resolving.id}` : "إغلاق تعذّر الطرد"}
         okText="تأكيد الإغلاق"
         cancelText="إلغاء"
         okButtonProps={{ loading: resolvingBusy }}

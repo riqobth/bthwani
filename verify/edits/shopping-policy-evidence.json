@@ -1,0 +1,12 @@
+[
+  {"file":"backend/internal/modules/finance/shopping_evidence.go",
+   "find":"(policyOnly && item.SettlementState != httpapi.PolicyRequired) || ","replace":"",
+   "why":"Accept returned evidence in policy attention"},
+  {"file":"backend/internal/modules/finance/shopping_evidence.go",
+   "find":"(previous != 0 && item.EvidenceId >= previous) ||","replace":"false ||",
+   "why":"Accept duplicate or ascending evidence IDs"},
+  {"file":"backend/internal/modules/finance/shopping_evidence.go",
+   "find":"if value := row[field]; value == nil || bytes.Equal(value, []byte(\"null\")) {",
+   "replace":"if value := row[field]; value == nil && !bytes.Equal(value, []byte(\"null\")) {",
+   "why":"Accept null monetary fields as zero"}
+]

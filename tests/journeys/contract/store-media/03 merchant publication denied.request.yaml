@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/media"
+method: POST
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+  Content-Type: application/json
+auth:
+  type: noauth
+body:
+  type: json
+  content: "{\"revision\":\"0\",\"command\":\"publish\"}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(403));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response evidence", () => { const r=pm.response.json(); pm.expect(r).to.be.an("object"); });
+    language: text/javascript
+order: 3000

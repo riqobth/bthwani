@@ -21,13 +21,15 @@ test('search does not mutate or remove unselected offers',()=>{
  assert.equal(searchStoreOffers(offers,'  '),offers);
 });
 
-test('category browsing uses stable identities and includes unclassified offers',()=>{
+test('category browsing uses the platform tree and includes descendants',()=>{
  const {storeProductCategories,filterProductCategory}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/offer-search.js'));
- const category={id:7,nameAr:'ألبان',nameEn:'Dairy',aliases:['حليب']};
+ const category={id:7,nameAr:'ألبان',nameEn:'Dairy',aliases:['حليب'],parentId:null,sortOrder:2,icon:'grid'};
+ const child={id:8,nameAr:'حليب طازج',nameEn:'Milk',aliases:[],parentId:7,sortOrder:0,icon:'droplet'};
  const rows=[{...offers[0],category},{...offers[1],category},{id:14,title:'خبز',unit:'قطعة'}];
- assert.deepEqual(storeProductCategories(rows),{categories:[category],uncategorized:true});
+ assert.deepEqual(storeProductCategories(rows,[category,child]).map(r=>r.category),[category]);
+ assert.deepEqual(filterProductCategory([{...rows[0],category:child}],7,[category,child]),[{...rows[0],category:child}]);
  assert.deepEqual(filterProductCategory(rows,7),rows.slice(0,2));
- assert.deepEqual(filterProductCategory(rows,0),[rows[2]]);
+ assert.deepEqual(filterProductCategory(rows,0),[]);
  assert.equal(filterProductCategory(rows,null),rows);
  assert.deepEqual(searchStoreOffers(rows,'البان'),rows.slice(0,2));
  assert.deepEqual(searchStoreOffers(rows,'حليب'),rows.slice(0,2));

@@ -117,19 +117,51 @@ export function LedgerOverviewPanel({
     setLedgerReady(false);
     setQueueReadAt(null);
     try {
-      const [accRows, entryRows, commRows, unsettledRows] = await Promise.all([
+      const [accRes, entryRes, commRes, unsettledRes] = await Promise.allSettled([
         client.operatorLedgerAccounts(session),
         client.operatorLedgerEntries(session),
         client.operatorStoreCommissions(session),
         client.operatorUnsettledOrders(session),
       ]);
       if(read!==ledgerRead.current)return;
-      setAccounts(accRows);
-      setEntries(entryRows);
-      setCommissions(commRows);
-      setUnsettled(unsettledRows);
-      setQueueReadAt(new Date());
-      setLedgerReady(true);
+      const results = [accRes, entryRes, commRes, unsettledRes];
+      const authError = results.find(
+        (res): res is PromiseRejectedResult =>
+          res.status === 'rejected' &&
+          res.reason instanceof ServiceError &&
+          (res.reason.status === 401 || res.reason.status === 403),
+      );
+      if (authError) {
+        setLedgerReady(false);
+        setAccounts([]);setEntries([]);setCommissions([]);setUnsettled([]);
+        handleServiceError(authError.reason, 'تعذر تحميل بيانات دفتر الأستاذ.');
+        return;
+      }
+      const failedLabels: string[] = [];
+      let anySuccess = false;
+      if (accRes.status === 'fulfilled') { setAccounts(accRes.value); anySuccess = true; }
+      else { setAccounts([]); failedLabels.push('الحسابات'); }
+      if (entryRes.status === 'fulfilled') { setEntries(entryRes.value); anySuccess = true; }
+      else { setEntries([]); failedLabels.push('القيود'); }
+      if (commRes.status === 'fulfilled') { setCommissions(commRes.value); anySuccess = true; }
+      else { setCommissions([]); failedLabels.push('العمولات'); }
+      let unsettledRows: UnsettledOrder[] | undefined;
+      if (unsettledRes.status === 'fulfilled') {
+        unsettledRows = unsettledRes.value;
+        setUnsettled(unsettledRes.value);
+        setQueueReadAt(new Date());
+        anySuccess = true;
+      } else {
+        setUnsettled([]);
+        failedLabels.push('الطلبات غير المسوّاة');
+      }
+      setLedgerReady(anySuccess);
+      if (failedLabels.length > 0) {
+        setNotice({
+          type: anySuccess ? 'warning' : 'error',
+          text: `تعذر تحميل: ${failedLabels.join('، ')}.`,
+        });
+      }
       return unsettledRows;
     } catch (err) {
       if(read!==ledgerRead.current)return;

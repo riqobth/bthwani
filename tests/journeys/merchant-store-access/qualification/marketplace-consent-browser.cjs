@@ -32,7 +32,7 @@ const {BrowserCoverage}=require('../../_shared/browser-coverage.cjs');
   pending=response();await toggle.click();assert.equal((await pending).status(),200);
   rows=await (await merchant.request.get(url+'/public/stores')).json();assert.ok(rows.some(x=>x.id===id));
   await customer.reload();
-  await customer.locator('meta[name=robots][content="index,follow"]').waitFor({state:'attached'});
+  await customer.locator('meta[name=robots][content="noindex,follow"]').waitFor({state:'attached'});
   await customer.goto(url+'/?account=1');
   await customer.getByLabel('البريد الإلكتروني',{exact:true}).fill(customerLogin[0]);
   await customer.getByLabel('كلمة المرور',{exact:true}).fill(customerLogin[1]);

@@ -27,6 +27,9 @@ parseStoreStockPriorities,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import {validCustomerOrderSearch} from "../validation/customer-order-search";
+import {parseOperatorExpiredOfferAttention,type OperatorExpiredOfferAttention} from '../validation/operator-expired-offer-attention';
+import {parseStoreOrderAttention} from "../validation/store-order-attention";
 import { validReturnInspectionInput } from "../validation/return-inspection";
 import {parseOperatorOrderItems} from "../validation/operator-order-items";
 import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
@@ -38,6 +41,11 @@ export function ordersOperations(context: ClientContext) {
   const writeHeaders=(s:Session)=>({...sessionWriteHeaders(s),...packHeader});
   const customerOrderHeaders=(s:Session)=>({...sessionCustomerHeaders(s),...packHeader});
   return {
+    operatorExpiredOfferAttention:(s:Session)=>bounded(async(signal):Promise<OperatorExpiredOfferAttention>=>{
+      const r=await api.GET("/operator/orders/expired-offer-attention",{signal,headers:headers(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseOperatorExpiredOfferAttention(r.data);
+    }),
     operatorOrderItems:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET("/operator/orders/{id}/items",{signal,headers:headers(s),params:{path:{id}}});
@@ -114,6 +122,12 @@ export function ordersOperations(context: ClientContext) {
           throw new ServiceError(503);
         return rows;
       }),
+    storeOrderAttention:(s:Session,id:number)=>bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/orders/attention',{signal,headers:headers(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStoreOrderAttention(r.data,id);
+    }),
     storeOrderSummary:(s:Session,id:number)=>bounded(async(signal)=>{
       if(!storeId(id))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/orders/summary',{signal,headers:headers(s),params:{path:{id}}});
@@ -213,23 +227,30 @@ export function ordersOperations(context: ClientContext) {
       s: Session,
       state: CustomerOrderFilter,
       before?: number,
+      search?: string,
+      handover?: "delivery" | "pickup",
     ) =>
       bounded(async (signal): Promise<OrderPage> => {
         if (
           !contexts.has(s) ||
           !["all", "active", "past"].includes(state) ||
-          (before !== undefined && !storeId(before))
+          (before !== undefined && !storeId(before)) ||
+          (search !== undefined && !validCustomerOrderSearch(search)) ||
+          (handover !== undefined && handover !== "delivery" && handover !== "pickup")
         )
           throw new ServiceError(400);
         const r = await api.GET("/orders/page", {
           signal,
           headers: customerOrderHeaders(s),
           params: {
-            query: { state, ...(before === undefined ? {} : { before }) },
+            query: { state, ...(before === undefined ? {} : { before }), ...(search === undefined ? {} : { search }), ...(handover === undefined ? {} : { handover }) },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseOrderPage(r.data, state, before, customerOrder);
+        const page = parseOrderPage(r.data, state, before, customerOrder);
+        if (handover !== undefined && page.items.some(order => order.handoverMethod !== handover))
+          throw new ServiceError(503);
+        return page;
       }),
     customerOrderByID: (
       s: Session,

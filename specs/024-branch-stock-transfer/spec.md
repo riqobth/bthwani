@@ -17,6 +17,10 @@ unlocated balance. No location is inferred for existing stock or orders.
   physical address relabeling that would reinterpret existing located stock.
 - The Merchant can read both balances and the most recent transfer result
   without mistaking them for products available for branch checkout.
+- If a balance read identifies a different Stock than the open detail, discard
+  the balances and require refreshing the Stock detail before a new transfer.
+  A previously confirmed transfer remains confirmed if its subsequent refresh
+  finds a different Stock.
 
 - While the application process stays open, reopening the detail panel or
   revalidating the Merchant after focus keeps the unresolved intent scoped

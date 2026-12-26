@@ -21,6 +21,7 @@ async function run(){
   await field.fill('00000000000024');
   await page.getByTestId('market-offer-'+itemId).waitFor({state:'hidden'});
   await page.goto(origin+'/');
+  await page.getByRole('button',{name:'البحث بالباركود',exact:true}).click();
   const barcode=page.getByLabel('باركود المنتج',{exact:true});
   await barcode.fill('٠٠٠٠٠٠٠٠٠٠٠٠١٧');
   const search=page.getByRole('button',{name:'البحث عن عروض الباركود',exact:true});

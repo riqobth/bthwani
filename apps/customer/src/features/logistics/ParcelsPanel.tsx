@@ -34,12 +34,12 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
-import { LocationPinPicker } from '../addresses/LocationPinPicker';
+import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, savedAddressPin, useServiceAddresses } from '../addresses/ServiceAddressChoices';
-import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { useServiceHistory } from '../service-requests/useServiceHistory';
-import { readServiceRefresh } from '../service-requests/service-history-search';
-import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
+import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
+import { useServiceHistory } from '../transport/useServiceHistory';
+import { readServiceRefresh } from '../transport/service-history-search';
+import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -101,10 +101,10 @@ function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(co
   const [code,setCode]=useState('');
   const proof=parseHandoffProofInput(code);
   return <Stack gap="xs">
-    <Body>بعد استلام الطرد، أدخل الرمز الذي يعرضه الكابتن لتأكيد التسليم.</Body>
-    <Field aria-label="رمز تسليم الطرد" value={code} onChangeText={setCode} maxLength={8}
+    <Body>بعد استلام الغرض، أدخل الرمز الذي يعرضه الكابتن لتأكيد التسليم.</Body>
+    <Field aria-label="رمز تسليم الغرض" value={code} onChangeText={setCode} maxLength={8}
       autoCapitalize="none" autoCorrect={false} disabled={busy}/>
-    <Button disabled={busy||!proof} onPress={()=>{if(proof){void onConfirm(proof);setCode('')}}}>تأكيد استلام الطرد</Button>
+    <Button disabled={busy||!proof} onPress={()=>{if(proof){void onConfirm(proof);setCode('')}}}>تأكيد استلام الغرض</Button>
   </Stack>;
 }
 
@@ -154,6 +154,20 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setDropoffAddress(address);
   }
 
+  function swapLocations() {
+    setPickupAreaId(dropoffAreaId);
+    setPickupAddress(dropoffAddress);
+    setPickupLat(dropoffLat);
+    setPickupLng(dropoffLng);
+    setPickupAccessNote(dropoffAccessNote);
+    setDropoffAreaId(pickupAreaId);
+    setDropoffAddress(pickupAddress);
+    setDropoffLat(pickupLat);
+    setDropoffLng(pickupLng);
+    setDropoffAccessNote(pickupAccessNote);
+    setRecipientName('');
+  }
+
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
   const [itemType, setItemType] = useState<ParcelItemType | null>(null);
@@ -182,7 +196,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   }, [fetchPage,rows]);
   const onParcelDenied = useCallback(() => {
     denyAccess();
-    setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
+    setError('انتهت صلاحية الوصول إلى سجل طلبات وصل لي. تحقّق من حسابك وأعد تحميل السجل.');
   }, [denyAccess]);
   const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
     enabled: !busy && !loading && !restoring && hasActiveParcel,
@@ -197,29 +211,46 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setParcelPolicy(undefined);
     setError('');
     try {
-      const [parcels, serviceAreas, policy] = await Promise.all([
+      const [parcelsRes, areasRes, policyRes] = await Promise.allSettled([
         fetchPage(),
         client.listActiveServiceAreas(),
         client.customerParcelPolicy(session),
       ]);
-      history.firstPage(parcels);
-      setAreas(serviceAreas);
-      setParcelPolicy(policy);
-      if (policy) {
-        setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
-        setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+      const errors: string[] = [];
+      if (parcelsRes.status === 'fulfilled') {
+        history.firstPage(parcelsRes.value);
+      } else {
+        const err = parcelsRes.reason;
+        if (err instanceof ServiceError && [401, 403].includes(err.status)) setRows(null);
+        errors.push('تعذّر تحميل طلبات وصل لي.');
       }
-      const firstArea = serviceAreas[0];
-      const initialize = !areaDefaultsInitialized.current;
-      if (firstArea) areaDefaultsInitialized.current = true;
-      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
-        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
-      setError(message);
-    } catch (e) {
-      if (e instanceof ServiceError && [401, 403].includes(e.status)) setRows(null);
-      setError('تعذّر تحميل طلبات الطرود.');
+      if (areasRes.status === 'fulfilled') {
+        const serviceAreas = areasRes.value;
+        setAreas(serviceAreas);
+        const firstArea = serviceAreas[0];
+        const initialize = !areaDefaultsInitialized.current;
+        if (firstArea) areaDefaultsInitialized.current = true;
+        setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+        setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+          serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      } else {
+        setAreas([]);
+        setPickupAreaId(undefined);
+        setDropoffAreaId(undefined);
+        errors.push('تعذّر تحميل مناطق الخدمة.');
+      }
+      if (policyRes.status === 'fulfilled') {
+        const policy = policyRes.value;
+        setParcelPolicy(policy);
+        if (policy) {
+          setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
+          setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
+        }
+      } else {
+        errors.push('تعذّر تحميل سياسة وصل لي.');
+      }
+      setError(errors.length ? errors.join(' ') : message);
     } finally {
       setLoading(false);
     }
@@ -246,7 +277,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setSizeClass(null);
     setWeightKg('');
     setFragile(false);
-    setNotice(`تم تأكيد طلب الطرد #${receipt.id}.`);
+    setNotice(`تم تأكيد طلب وصل لي #${receipt.id}.`);
     try {
       clearServiceCheckpoint('parcel', scope, requestId);
       setCheckpointId(undefined);
@@ -290,12 +321,12 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   async function submit() {
     if (busy || restoring || storageBlocked || sending.current || !pickupAreaId || !dropoffAreaId) return;
     if (!pickupAddress.trim() || !dropoffAddress.trim() || !recipientName.trim() || !description.trim()) {
-      setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
+      setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الغرض.');
       return;
     }
     const parsedWeight = parseParcelWeightInput(weightKg);
     if (!pending && parcelPolicy === undefined) {
-      setError('تعذّر التحقق من سياسة الطرود. حدّث البيانات قبل الإرسال.');
+      setError('تعذّر التحقق من سياسة وصل لي. حدّث البيانات قبل الإرسال.');
       return;
     }
     if (!pending && parcelPolicy && (!itemType || !parcelPolicy.allowedItemTypes.includes(itemType) ||
@@ -361,11 +392,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } catch (err) {
       if (err instanceof ServiceError && err.status === 400) {
         setPending(undefined);
-        await load('لم يقبل الخادم بيانات الطرد. راجع البيانات ومناطق الخدمة المحدّثة ثم أعد إرسال المحاولة نفسها.');
+        await load('لم يقبل الخادم بيانات الغرض. راجع البيانات ومناطق الخدمة المحدّثة ثم أعد إرسال المحاولة نفسها.');
       } else if (err instanceof ServiceError && err.status === 409) {
         setError('تعذّر مطابقة إعادة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {
-        setError('لم يتأكد إرسال طلب الطرد. يمكنك إعادة محاولة الطلب نفسه دون تكراره.');
+        setError('لم يتأكد إرسال طلب وصل لي. يمكنك إعادة محاولة الطلب نفسه دون تكراره.');
       }
     } finally {
       sending.current = false;
@@ -418,7 +449,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     try {
       const updated=await client.confirmCustomerParcelDelivery(session,row.id,row.revision,code);
       history.refreshRows([updated]);
-      setNotice('تم تأكيد استلام الطرد.');
+      setNotice('تم تأكيد استلام الغرض.');
     } catch (e) {
       if (e instanceof ServiceError && e.status===400) {
         setError('رمز التسليم غير صحيح أو جرت محاولة حديثة. انتظر قليلًا ثم أعد المحاولة.');
@@ -428,8 +459,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           const current=[...page.active,...page.items];
           history.refreshRows(current);
           const found=current.find(item=>item.id===row.id);
-          if (found?.status==='delivered') setNotice('تم تأكيد استلام الطرد.');
-          else setError('لم يتأكد التسليم. راجع حالة الطرد قبل إعادة المحاولة.');
+          if (found?.status==='delivered') setNotice('تم تأكيد استلام الغرض.');
+          else setError('لم يتأكد التسليم. راجع حالة طلب وصل لي قبل إعادة المحاولة.');
         } catch {
           setRows(null);
           setError('تعذّر التحقق من التسليم. أعد تحميل السجل.');
@@ -447,20 +478,20 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     try {
       const updated = await client.cancelCustomerParcel(session, row.id, { revision: row.revision });
       setRows(prev => (prev ?? []).map(item => (item.id === updated.id ? updated : item)));
-      setNotice(`تم إلغاء طلب الطرد #${updated.id}.`);
+      setNotice(`تم إلغاء طلب وصل لي #${updated.id}.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
         await load('تغيّرت حالة الطلب. تم تحديث القائمة.');
       } else if (e instanceof ServiceError && [400, 401, 403, 404, 422].includes(e.status)) {
         if ([401, 403].includes(e.status)) setRows(null);
-        setError('لم يُقبل إلغاء طلب الطرد. تحقّق من صلاحية الحساب وحالة الطلب.');
+        setError('لم يُقبل إلغاء طلب وصل لي. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
         try {
           const page = await fetchPage({id:row.id});
           const current=[...page.active,...page.items];
           history.refreshRows(current);
           if (current.some(item => item.id === row.id && item.status === 'cancelled')) {
-            setNotice(`تم إلغاء طلب الطرد #${row.id}.`);
+            setNotice(`تم إلغاء طلب وصل لي #${row.id}.`);
           } else {
             setError('لم يتأكد إلغاء الطلب. راجع الحالة المحدّثة قبل إعادة المحاولة.');
           }
@@ -481,8 +512,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   return (
     <Stack gap="lg" testID="customer-parcels-panel">
       <Card elevated>
-        <SectionTitle>طلب توصيل طرد جديد</SectionTitle>
-        <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
+        <SectionTitle>طلب وصل لي جديد</SectionTitle>
+        <Body color="muted">أرسل غرضًا من نقطة إلى أخرى بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
+        <Button variant="secondary" disabled={busy || !!pending || (!pickupAddress && !dropoffAddress)}
+          onPress={swapLocations}>تبديل الاستلام والتسليم</Button>
+        <Body size="caption" color="muted">عند التبديل، أدخل اسم المستلم في موقع التسليم الجديد.</Body>
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
           latitude={pickupLat} longitude={pickupLng}
@@ -539,7 +573,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           onSelect={(lat, lng) => { setDropoffLat(lat); setDropoffLng(lng); }} />
         <Body size="caption" color="muted">اختر نقطة لكل عنوان أو أدخل إحداثياتها يدويًا. يلزم تحديد النقطتين للإرسال، ولا تحتاج إلى صلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
-        <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
+        <Field label="وصف الغرض" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
         {parcelPolicy !== undefined ? <Stack gap="xs">
           <Body size="caption" color="muted">{parcelPolicy ? 'نوع الشحنة' : 'نوع الشحنة (اختياري)'}</Body>
           <Row gap="xs" flexWrap="wrap">
@@ -576,13 +610,13 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           {`الحد الأقصى للوزن · ${formatParcelWeight(parcelPolicy.maxWeightGrams)}`}
         </Body> : null}
         {parcelPolicy === undefined && !loading ? <Button variant="secondary" disabled={busy} onPress={() => void load()}>
-          إعادة تحميل سياسة الطرود
+          إعادة تحميل سياسة وصل لي
         </Button> : null}
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
         <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId || (!pending && (!pickupPin || !dropoffPin || parcelPolicy === undefined))} onPress={() => void submit()}>
-          {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
+          {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب وصل لي'}
         </Button>
         {checkpointId || storageBlocked ? (
           <Button variant="ghost" disabled={busy || restoring} onPress={() => void restore(checkpointId)}>
@@ -596,15 +630,15 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
 
       <Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <SectionTitle>طلبات الطرود السابقة</SectionTitle>
+          <SectionTitle>طلبات وصل لي السابقة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
-        {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
-        {history.denied ? <Stack gap="xs"><Body role="alert" color="warning">انتهت صلاحية الوصول إلى سجل الطرود.</Body>
-          <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل سجل الطرود</Button></Stack> : null}
+        {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة طلبات وصل لي. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
+        {history.denied ? <Stack gap="xs"><Body role="alert" color="warning">انتهت صلاحية الوصول إلى سجل طلبات وصل لي.</Body>
+          <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل سجل طلبات وصل لي</Button></Stack> : null}
         {rows?.length ? <Stack gap="xs">
-          <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
-          <Body size="caption" color="muted">تبقى الطرود الجارية ظاهرة دائمًا.</Body>
+          <Field label="البحث برقم الطلب في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
+          <Body size="caption" color="muted">تبقى الطلبات الجارية ظاهرة دائمًا.</Body>
           {history.lookupPending ? <Body role="status" color="muted">جارٍ البحث في السجل…</Body> : null}
           {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
             <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
@@ -615,14 +649,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? (
-          history.denied ? null : <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل الطرود</Button>
+          history.denied ? null : <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل طلبات وصل لي</Button>
         ) : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
           historyPage.visible.map(row => (
             <Stack key={row.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
               <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-                <ItemTitle>{`طرد #${row.id}`}</ItemTitle>
+                <ItemTitle>{`طلب وصل لي #${row.id}`}</ItemTitle>
                 <Badge tone={statusMeta[row.status].tone}>{statusMeta[row.status].label}</Badge>
               </Row>
               <AssignedVehicleLabel vehicle={row.assignedVehicle}/>

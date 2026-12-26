@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/store-media/public/{{storeId}}"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("response evidence", () => { const r=pm.response.json(); pm.expect(r).to.be.an("array"); r.forEach(x=>{pm.expect(x.storeId).to.eql(Number(pm.variables.get("storeId"))); for(const k of ["logo","cover"])if(x[k])pm.expect(x[k]).to.have.all.keys("digest","alt");}); });
+    language: text/javascript
+order: 5000

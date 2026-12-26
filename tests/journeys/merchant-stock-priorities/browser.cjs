@@ -39,6 +39,13 @@ const {launchBrowser}=require('../_shared/browser-launch.cjs');
   const period=page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+store+'/stock-priorities'&&
    new URL(r.url()).searchParams.get('days')==='30'&&r.status()===200);
   await button('آخر 30 يومًا').click();await period;
+  const performance=page.getByTestId('merchant-store-performance');
+  await performance.getByRole('button',{name:'طلبات المتجر السابقة',exact:true}).click();
+  await page.getByText(/طلب #899880003/).waitFor({timeout:30000});
+  await button('نظرة عامة').click();
+  await performance.getByRole('button',{name:'كل طلبات المتجر',exact:true}).click();
+  await button('كل طلبات المتجر').waitFor({timeout:30000});
+  await button('نظرة عامة').click();
   await section.getByRole('button',{name:'عرض مخزون ماء الأولويات',exact:true}).click();
   await page.getByTestId('catalog-offer-'+items[1]).waitFor({timeout:30000});
   console.log('PASS scoped stock priorities, period, responsive view and existing stock action');

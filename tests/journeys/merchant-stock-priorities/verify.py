@@ -48,6 +48,6 @@ if os.environ.get("BTHWANI_POSTMAN"):
         {"baseUrl":"http://127.0.0.1:60282","storeId":data["store"],
          "foreignId":data["foreign"],"emptyId":data["items"][1],
          "lowId":data["items"][0],"tokenMerchant":session["session_token"]},check)
-env={**os.environ,"BTHWANI_BROWSER_CHANNEL":os.environ.get("BTHWANI_BROWSER_CHANNEL","chrome")}
+env = {**os.environ}
 result=sp.run(["node",str(here/"browser.cjs")],input=json.dumps(data),text=True,env=env)
 raise SystemExit(result.returncode)

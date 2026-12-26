@@ -22,9 +22,9 @@ async function run(){
   await cards.first().waitFor();
   const cardId=await cards.first().getAttribute('data-testid');
   const id=cardId.match(/[0-9]+$/)[0];
-  const search=page.getByLabel('البحث في طلبات الصفحة',{exact:true});
+  const search=page.getByLabel('البحث في طلبات الحالة',{exact:true});
   await search.fill('لا يوجد طلب بهذا الاسم 987654321');
-  await page.getByText('لا توجد طلبات مطابقة في هذه الصفحة.',{exact:true}).waitFor();
+  await page.getByText('لا توجد طلبات مطابقة للبحث.',{exact:true}).waitFor();
   await search.fill(id.replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]));
   await page.getByTestId(cardId).waitFor();
   await page.getByRole('button',{name:'مسح بحث الطلبات',exact:true}).click();

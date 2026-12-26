@@ -21,7 +21,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
         c:=geography.create_city({op},'YE','Mixed race city');
         a:=geography.create_service_area({op},c,'Mixed race area');
         s:=merchants.create_draft({merchant},gen_random_uuid(),'Mixed race store');
-        PERFORM merchants.save_draft({merchant},s,1,'Mixed race store','City','Street','Food','submitted');
+        PERFORM merchants.save_categorized_draft({merchant},s,1,'Mixed race store','City','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم'),'submitted');
         PERFORM merchants.review_submission({op},s,2,'publish','');
         PERFORM merchants.set_store_availability({merchant},s,1,true,'',true,true,next_service_area_ids=>ARRAY[a]);
         i:=catalog.create_item({merchant},s,gen_random_uuid(),'Mixed race item','piece',500,'YER',30,true);

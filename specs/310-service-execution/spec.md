@@ -1,5 +1,10 @@
 # Enterprise service execution
 
+> Retired by the owner decision of 2026-12-26. See
+> [retirement scope](../346-retire-enterprise-services/spec.md).
+> This specification remains as historical context.
+
+
 Owner [#57](https://github.com/riqobth/bthwani/issues/57), Logistics. Product decisions 68 and 69 require the Customer to follow execution of the accepted service and preserve the accepted quote. Coordinate communications with [#59](https://github.com/riqobth/bthwani/issues/59) and financial effects with [#23](https://github.com/riqobth/bthwani/issues/23).
 
 ## Scope

@@ -21,7 +21,7 @@ type Props<T> = {
  onLogout?:()=>void;
  beforeLogout?:()=>Promise<void>;
  showAccountSecurity?:boolean;
- workspaceHeader?:ReactNode;
+ workspaceHeader?:ReactNode|((client:Client,session:Session|undefined,scope:string|undefined)=>ReactNode);
  workspaceNotices?:(client:Client,session:Session)=>ReactNode;
  workspaceSidebar?:ReactNode;
  compactRefresh?:boolean;
@@ -34,24 +34,29 @@ type Props<T> = {
 };
 
 export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
- const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
+ const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
  if(!visible)return null;
- return <View style={{flex:1,flexDirection:workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
-  contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:workspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
-  <Stack width="100%" maxWidth={workspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
-   {workspaceHeader??<Stack background="brand" radius="panel" padding="xl" gap="sm">
+ const showWorkspaceChrome=!!session||!!market;
+ const hasWorkspaceHeader=showWorkspaceChrome&&!!workspaceHeader;
+ return <View style={{flex:1,flexDirection:showWorkspaceChrome&&workspaceSidebar?"row":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration appRole={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor appRole={role} client={client} session={session}/>:null}{showWorkspaceChrome?workspaceSidebar:null}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
+  contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:hasWorkspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
+  <Stack width="100%" maxWidth={hasWorkspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
+   {hasWorkspaceHeader?(typeof workspaceHeader==='function'?(client?workspaceHeader(client,logoutPending?undefined:session??undefined,logoutPending?undefined:verifiedScope):null):workspaceHeader):<Stack background="brand" radius="panel" padding="xl" gap="sm">
     <Body color="brandHighlight" emphasis="wordmark">BTHWANI</Body>
     <Title color="onBrand">{title}</Title>
     <Body color="onBrandMuted">{subtitle}</Body>
    </Stack>}
    {message ? (
-    <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>{message}</Banner>
+    <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>
+     {message}
+     {readFailure?<Button compact variant="secondary" disabled={busy} onPress={retryRead}>إعادة المحاولة الآن</Button>:null}
+    </Banner>
    ) : null}
    {client&&session&&!logoutPending?workspaceNotices?.(client,session):null}
    {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined,retryRead):null}
-   {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:workspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
+   {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:hasWorkspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body emphasis="strong">الدخول إلى حسابك</Body>
      <Field label="البريد الإلكتروني" aria-label="البريد الإلكتروني" autoCapitalize="none"

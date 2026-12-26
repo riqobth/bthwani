@@ -45,6 +45,9 @@ func publicEndpoint(s string) *url.URL {
 	if host == "127.0.0.1" {
 		return u
 	}
+	if host == "localhost" && port == "13000" {
+		return u
+	}
 	label, ok := strings.CutSuffix(host, ".localhost")
 	if !ok || !localSubdomainPattern.MatchString(label) {
 		panic("loopback or .localhost origin required")
@@ -183,11 +186,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/appearance/", ap)
 	mux.Handle("/stores", ap)
 	mux.Handle("/stores/", ap)
+	mux.Handle("/store-media/", ap)
 	mux.Handle("/orders", ap)
 	mux.Handle("/orders/", ap)
 	mux.Handle("/delivery-locations/", ap)
 	mux.Handle("/delivery-arrivals/", ap)
 	mux.Handle("/content/", ap)
+	mux.Handle("/category-icons/", ap)
 	mux.Handle("/logistics/", ap)
 	mux.Handle("/mobility/", ap)
 	mux.Handle("/wallet", ap)
@@ -198,6 +203,8 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/me", ap)
 	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
+	mux.Handle("/catalogue/categories", ap)
+	mux.Handle("/discovery-categories", ap)
 	mux.Handle("/sessions", ap)
 	mux.Handle("/sessions/", ap)
 	mux.Handle("/self-service/login/browser", ap)
@@ -369,6 +376,17 @@ func main() {
 		l, e := net.Listen("tcp4", listenAddr)
 		if e != nil {
 			panic("listen")
+		}
+		// Opt-in loopback listener for the existing restricted browser Maps key.
+		if mapsListen := os.Getenv("DEV_OPERATOR_MAPS_LISTEN"); mapsListen != "" {
+			if mapsListen != "127.0.0.1:13000" {
+				panic("invalid operator maps listener")
+			}
+			maps, err := net.Listen("tcp4", mapsListen)
+			if err != nil {
+				panic("operator maps listen")
+			}
+			go func() { _ = srv.Serve(maps) }()
 		}
 		if srv.Serve(l) != nil {
 			panic("serve")

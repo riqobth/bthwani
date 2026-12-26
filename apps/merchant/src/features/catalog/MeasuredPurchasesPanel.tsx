@@ -181,36 +181,58 @@ export function MeasuredPurchasesPanel({
     setOrders(null);
     setSuppliers(null);
     setReview(false);
-    void Promise.all([
+    void Promise.allSettled([
       client.measuredPurchases(session, storeId, itemId, kind, "orders"),
       client.suppliers(session, storeId),
       client.replenishmentEvidence(session, storeId, itemId),
     ])
-      .then(([page, s, e]) => {
+      .then(([pageRes, suppliersRes, evidenceRes]) => {
         if (n !== generation.current) return;
-        if (page.view !== "orders" || e.stockId !== stockId || e.unit !== unit)
-          throw new Error("Stock changed");
-        setOrders(page.records);
-        setOrderMore(page.records.length === 100);
-        setSuppliers(s);
-        setSupplierMore(s.length === 100);
-        setBasis(e);
-        const activeSuppliers = s.filter((x) => x.active);
-        const preferred = activeSuppliers.find(
-          (x) => x.id === page.records[0]?.supplierId,
-        );
-        setSupplierId((old) =>
-          activeSuppliers.some((x) => x.id === old)
-            ? old
-            : (preferred?.id ??
-              (activeSuppliers.length === 1
-                ? (activeSuppliers[0]?.id ?? "")
-                : "")),
-        );
-      })
-      .catch(() => {
-        if (n === generation.current)
-          setMessage("تعذر تحميل أوامر الشراء والموردين. أعد المحاولة.");
+        const failedLabels: string[] = [];
+        let preferredSupplierId: string | undefined;
+        if (pageRes.status === "fulfilled" && pageRes.value.view === "orders") {
+          preferredSupplierId = pageRes.value.records[0]?.supplierId;
+          setOrders(pageRes.value.records);
+          setOrderMore(pageRes.value.records.length === 100);
+        } else {
+          setOrders(null);
+          setOrderMore(false);
+          failedLabels.push("أوامر الشراء");
+        }
+        if (suppliersRes.status === "fulfilled") {
+          const s = suppliersRes.value;
+          setSuppliers(s);
+          setSupplierMore(s.length === 100);
+          const activeSuppliers = s.filter((x) => x.active);
+          const preferred = activeSuppliers.find(
+            (x) => x.id === preferredSupplierId,
+          );
+          setSupplierId((old) =>
+            activeSuppliers.some((x) => x.id === old)
+              ? old
+              : (preferred?.id ??
+                (activeSuppliers.length === 1
+                  ? (activeSuppliers[0]?.id ?? "")
+                  : "")),
+          );
+        } else {
+          setSuppliers(null);
+          setSupplierMore(false);
+          failedLabels.push("الموردين");
+        }
+        if (
+          evidenceRes.status === "fulfilled" &&
+          evidenceRes.value.stockId === stockId &&
+          evidenceRes.value.unit === unit
+        ) {
+          setBasis(evidenceRes.value);
+        } else {
+          setBasis(null);
+          failedLabels.push("أساس التزويد");
+        }
+        if (failedLabels.length > 0) {
+          setMessage(`تعذر تحميل: ${failedLabels.join("، ")}. أعد المحاولة.`);
+        }
       })
       .finally(() => {
         if (n === generation.current) setLoading(false);

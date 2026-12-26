@@ -29,6 +29,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
  const [show,setShow]=useState(false);
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
+ const [confirmingPickup,setConfirmingPickup]=useState<string>();
  const destination=missionDestination(task);
  const directionKey=destination?`${task.orderId}:${task.stage}:${destination}`:undefined;
  const t=useDesignTheme();
@@ -110,7 +111,16 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
     <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button>
    </>:<Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
   </Stack>:null}
-  {stage==='authorized'?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>:null}
+  {stage==='authorized'?(task.pickupLocation
+   ?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>
+   :<Stack gap="sm">
+    <Body color="warning" role="status">لم يُسجّل عنوان الاستلام. تأكد من موقع الاستلام مع المتجر قبل تسجيل استلام الطلب.</Body>
+    {confirmingPickup===revision?<>
+     <Body>تواصل مع المتجر وتحقق من نقطة الاستلام واستلام الطلب فعليًا قبل المتابعة.</Body>
+     <Button variant="primary" disabled={busy} onPress={()=>{setConfirmingPickup(undefined);send(orderId,{action:'pickup',revision})}}>أكدت الموقع مع المتجر واستلمت الطلب</Button>
+     <Button variant="ghost" disabled={busy} onPress={()=>setConfirmingPickup(undefined)}>رجوع</Button>
+    </>:<Button variant="secondary" disabled={busy} onPress={()=>setConfirmingPickup(revision)}>استلمت الطلب من المتجر</Button>}
+   </Stack>):null}
   {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={orderId} client={client} session={session} id={orderId} pinned={task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null}/>:null}
   {stage==='picked_up'?<Stack gap="sm">
    <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>

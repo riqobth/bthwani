@@ -2,9 +2,37 @@ package commerce
 
 import (
 	"bytes"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestCampaignSourceReviewedAndNegotiated(t *testing.T) {
+	const base = `{"requestId":"11111111-1111-4111-8111-111111111111","storeId":1,"campaignId":42,"items":[{"itemId":2,"quantity":1,"expected":{"title":"B","unit":"kg","currency":"YER","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(base))
+	if !ok || input.CampaignId == nil || *input.CampaignId != 42 {
+		t.Fatal("campaign source was not preserved")
+	}
+	raw, err := checkoutBody(input)
+	if err != nil || !bytes.Contains(raw, []byte(`"campaignId":42`)) {
+		t.Fatal("campaign source missing from reviewed intent", err)
+	}
+	for _, value := range []string{"0", "-1", "1.5", `"42"`, "null", "9007199254740992"} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(strings.Replace(base, "42", value, 1))); ok {
+			t.Fatalf("invalid source accepted %s", value)
+		}
+	}
+	for _, header := range []string{"", "v2", "v1"} {
+		request := httptest.NewRequest("GET", "/orders/checkout-attempt", nil)
+		if header != "" {
+			request.Header.Set("X-BTHWANI-Campaign-Source", header)
+		}
+		response := httptest.NewRecorder()
+		if allowed := allowPinnedCheckout(response, request, raw); allowed != (header == "v1") {
+			t.Fatalf("unexpected source negotiation for %q", header)
+		}
+	}
+}
 
 func TestReviewedCheckoutAttemptCanonicalBody(t *testing.T) {
 	const raw = `{"requestId":"11111111-1111-4111-8111-111111111111","storeId":1,"items":[{"itemId":2,"quantity":1,"expected":{"title":"B","unit":"kg","currency":"YER","priceMinor":0}},{"itemId":1,"quantity":2,"expected":{"title":"A","unit":"kg","currency":"YER","priceMinor":3}}]}`

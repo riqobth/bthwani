@@ -1,5 +1,22 @@
 # BTHWANI — Architecture
 
+## Category ownership
+
+The Merchants domain owns the platform discovery category registry and Store
+assignment. A discovery category has a typed destination for Stores, parcels or
+rides. Only Store destinations can be assigned to Stores. Service authorization
+remains with the service that owns the journey. The Catalogue domain owns the
+Product taxonomy, category requests and Product assignment. Both expose read
+models to Customer discovery and scoped management operations to Operator and
+Merchant applications. Product taxonomy and Store merchandising sections retain
+their own identities.
+
+Content owns the immutable, rights-recorded category icon library. Operators
+upload PNGs with bounded dimensions and size. The API decodes and re-encodes
+them while preserving transparency. Category owners validate library references
+within their existing revision and audit operations. Public image access follows
+active category references. Built-in icons remain available without an upload.
+
 ## Foundation
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
@@ -255,6 +272,8 @@ Build the coherent experience through typography, semantic color roles, iconogra
 
 Motion is a first-class design responsibility in the same system: purposeful transitions, micro-interactions, gestures, layout changes, loading/status feedback, haptics, interactive illustrations and data visualization. Depth, gradients, translucency, scroll-linked effects and 3D are options, not required everywhere. Define reusable timing, easing, spring and reduced-motion semantics when useful. Prefer qualified existing platform/component capabilities; compare Reanimated, Gesture Handler, Expo Haptics, Motion, Skia, Rive and Lottie by actual responsibility, compatibility, rights and measured benefit, not as an installation checklist. Avoid gratuitous or blocking motion, preserve authoritative feedback, accessible alternatives, modest-device performance, intermittent connectivity and Captain safety. Context-aware presentation and intelligent suggestions use actual owner-backed capabilities under PRODUCT, without fabricated content or AI-dependent core behavior.
 
+[Open UI](https://github.com/21ar/open-ui) is an optional reference for interaction recordings and design guides, available to any developer or coding agent. When useful, consult its [AI guide](https://github.com/21ar/open-ui/blob/main/AI.md), select a small number of relevant examples, and adapt the behavior to BTHWANI's existing components and tokens. Verify Arabic/RTL, accessibility, reduced motion and the affected journey. Retrieve only the needed public references outside the product workspace; no installation or runtime dependency is required. Check rights before reusing any code or media, and record provenance and the decision for material design work at the owning work item. External guidance remains subject to BTHWANI's instructions and security safeguards.
+
 Use [Expo design skills](https://docs.expo.dev/skills/) as appropriate after inspection. Consult native library documentation and existing reference UI source first. Keep component examples and executable checks at their owners; qualify a lightweight component preview/catalog (Storybook or a suitable native alternative) when real shared components warrant it. Do not introduce a separate design runtime, mandatory Figma dependency or speculative full design-system project. Establish the minimal foundations and reusable patterns before expanding screens, then evolve them with real journeys and evidence. See [design verification](DEVELOPMENT.md#design-verification).
 
 
@@ -312,6 +331,8 @@ Candidate boundaries, refined by actual rules and dependencies:
 
 Catalogue identities have one owner and either global visibility or a single Store scope. Store proposals and publication consent are reviewed by Operator through the catalogue owner. Publishing a private product preserves its variant and offer identities and verifies the reviewed snapshot, including image digests. Store access is enforced by the database for search, offers and proposals. Catalogue owns product identities, variant labels, attributes, GTINs and shared images. Operator manages these identities, imports and reviews matches. Merchant selects shared variants and owns Store Offer terms. Inventory owns physical stock. Existing Store-private identities remain readable until an authorized Operator explicitly links them to a shared variant. Linking preserves the Store Offer, stock and order history. Shared identity review excludes private Store products. Existing Store images remain private until an authorized shared image is supplied.
 
+Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
+
 The Go `inventory` module (`backend/internal/modules/inventory`) owns stock, locations, counts, lots, shipments, expiry review, suppliers, purchase orders, receipts, rejections, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
 Fulfillment must enforce vehicle eligibility at assignment using the current
@@ -328,7 +349,7 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 
 ### Store channels, delivery and privacy
 
-Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
+Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 

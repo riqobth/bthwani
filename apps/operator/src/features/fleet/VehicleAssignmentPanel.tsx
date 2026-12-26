@@ -18,7 +18,7 @@ import { VehiclePolicyEditor } from "./VehiclePolicyEditor";
 const serviceLabels: Record<VehicleServicePolicyService, string> = {
   store: "توصيل المتاجر",
   ride: "الرحلات",
-  parcel: "الطرود",
+  parcel: "وصل لي",
   shopping: "التسوق العالمي",
 };
 const docStateColors: Record<AssignmentDocument["state"], string> = {

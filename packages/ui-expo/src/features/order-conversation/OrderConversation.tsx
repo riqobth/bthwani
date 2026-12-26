@@ -8,49 +8,34 @@ import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
 import type { Client } from '../delivery-board';
+import {conversationCommands,conversationDrafts,type ConversationCommand as Pending} from './conversation-memory';
 
-type Pending={requestId:string;body:string;audio?:OrderAudio;document?:OrderDocument};
-// Keep uncertain commands across board refreshes without storing message text
-// on the device. A new authenticated session cannot access the old map.
-const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
-const draftsBySession=new WeakMap<Session,Map<string,string>>();
-const scopeIds=new WeakMap<object,number>();
-let nextScopeId=0;
-function scopeId(value:object){
- let id=scopeIds.get(value);
- if(id===undefined){id=++nextScopeId;scopeIds.set(value,id)}
- return id;
-}
 type ConversationProps={
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
 };
 export function OrderConversation(props:ConversationProps){
  const {client,session,orderId,storeId}=props;
- // Remount private state when any part of its authorization scope changes.
- const scope=[scopeId(client),scopeId(session),storeId??'customer',orderId].join(':');
- return <ScopedOrderConversation key={scope} {...props}/>;
+ const identity=client.context(session);
+ if(!identity)return null;
+ const scope=[identity,storeId??'customer',orderId].join(':');
+ return <ScopedOrderConversation key={scope} {...props} scope={scope}/>;
 }
-function ScopedOrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:ConversationProps){
+function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,initialOpen=false}:ConversationProps&{scope:string}){
  const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
- const pendingKey=[scopeId(client),storeId??'customer',orderId].join(':');
- const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
- const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document?'':pending?.body??draftsBySession.get(session)?.get(pendingKey)??'');
+ const [pending,setPending]=useState<Pending|null>(()=>conversationCommands.get(scope)??null);
+ const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document?'':pending?.body??conversationDrafts.get(scope)??'');
  const setDraft=useCallback((value:string)=>{
-  let drafts=draftsBySession.get(session);
-  if(!drafts){drafts=new Map();draftsBySession.set(session,drafts)}
-  if(value)drafts.set(pendingKey,value);else drafts.delete(pendingKey);
+  if(value)conversationDrafts.set(scope,value);else conversationDrafts.delete(scope);
   setDraftState(value);
- },[session,pendingKey]);
+ },[scope]);
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
  const [picking,setPicking]=useState(false);
  const remember=useCallback((command:Pending|null)=>{
-  let commands=pendingBySession.get(session);
-  if(!commands){commands=new Map();pendingBySession.set(session,commands)}
-  if(command)commands.set(pendingKey,command);else commands.delete(pendingKey);
+  if(command)conversationCommands.set(scope,command);else conversationCommands.delete(scope);
   setPending(command);
- },[session,pendingKey]);
+ },[scope]);
  const accessEpoch=useRef(0);
  const clearPrivateDraft=useCallback(()=>{
   accessEpoch.current++;

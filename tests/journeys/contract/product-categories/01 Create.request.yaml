@@ -10,7 +10,7 @@ auth:
 body:
   type: json
   content: |-
-    {"requestId":"{{categoryRequest}}","nameAr":"مخبوزات","nameEn":"Bakery","aliases":["خبز"],"active":true}
+    {"requestId":"{{categoryRequest}}","nameAr":"مخبوزات","nameEn":"Bakery","aliases":["خبز"],"active":true,"parentId":null,"sortOrder":100,"icon":"grid"}
 scripts:
   - type: afterResponse
     code: |-

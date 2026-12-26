@@ -97,3 +97,18 @@
 مصادر إضافية للمقارنة [إعدادات المتجر](../../apps/merchant/src/features/dashboard/StoreSettingsNavigation.tsx) و[مساحة التسويق](../../apps/merchant/src/features/promotions/MarketingWorkspace.tsx) و[اختيار الكتالوج](../../apps/merchant/src/features/catalog/SharedCataloguePicker.tsx) و[تقارير الأداء](../../apps/merchant/src/features/dashboard/StorePerformance.tsx). يلزم اختبار الرحلات والصلاحيات والنتائج في بثواني قبل وصف أي منها بالمكتمل.
 
 هذه نتائج تدقيق ومقترحات، ولم تعتمد ميزانيات أو اشتراكات أو خدمات خارجية. تبقى [متطلبات المنتج](../PRODUCT.md) و[قرارات المالك](../BTHWANI-PRODUCT-AUDIT.ar.md) مرجع النطاق. التحقق التفصيلي من الفروع المقفلة يحتاج حسابًا مخولًا بباقة تتيحها.
+
+
+<!-- bthwani-current-owners:start -->
+## متابعة التوصيات
+
+تبقى الوثيقة مصدرًا تاريخيًا. تشير الروابط إلى القضايا المالكة لمتابعة القبول بحسب المجال. لا يثبت الرابط قبول الرحلة. تبقى القرارات المعتمدة في [سجل المالك](../BTHWANI-PRODUCT-AUDIT.ar.md).
+
+- لوحة التاجر والمهام والتنقل — [#29](https://github.com/riqobth/bthwani/issues/29)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#60](https://github.com/riqobth/bthwani/issues/60).
+- الكتالوج والاستيراد والجرد — [#24](https://github.com/riqobth/bthwani/issues/24).
+- الإشعارات ومتابعتها — [#59](https://github.com/riqobth/bthwani/issues/59).
+- المال والاتفاقيات والتسوية — [#23](https://github.com/riqobth/bthwani/issues/23).
+- المظهر والتسويق — [#58](https://github.com/riqobth/bthwani/issues/58).
+- الموظفون وسحب الصلاحية — [#53](https://github.com/riqobth/bthwani/issues/53).
+- الإرشاد إلى الإجراء التالي — [#60](https://github.com/riqobth/bthwani/issues/60).
+<!-- bthwani-current-owners:end -->

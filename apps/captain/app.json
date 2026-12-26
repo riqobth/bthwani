@@ -2,6 +2,7 @@
   "expo": {
     "name": "BTHWANI Captain",
     "slug": "bthwani-captain",
+    "icon": "../../packages/brand/assets/native-icon.png",
     "scheme": "bthwani-captain",
     "experiments": { "reactCompiler": true },
     "platforms": [
@@ -11,6 +12,12 @@
     ],
     "plugins": [
       "expo-router",
+      ["expo-splash-screen", {
+        "image": "../../packages/brand/assets/splash-mark.png",
+        "imageWidth": 200,
+        "resizeMode": "contain",
+        "backgroundColor": "#103C2D"
+      }],
       ["expo-dev-client", { "launchMode": "launcher" }],
       ["expo-audio", {
         "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل.",
@@ -36,7 +43,7 @@
       }],
       "expo-notifications"
     ],
-    "android": { "package": "com.bthwani.captain.dev" },
+    "android": { "adaptiveIcon": { "foregroundImage": "../../packages/brand/assets/adaptive-foreground.png", "backgroundColor": "#103C2D" }, "package": "com.bthwani.captain.dev" },
     "ios": { "bundleIdentifier": "com.bthwani.captain.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "72508149-d26c-4f3b-b2b6-9e2703216f0d" } },

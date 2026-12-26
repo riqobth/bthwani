@@ -19,12 +19,24 @@ async function verify(){
   await openMerchantSection(page,'المنتجات والمخزون',storeName);
   const row=page.getByTestId('catalog-offer-'+itemId);
   await row.getByRole('button',{name:'عرض المخزون — خبز بر',exact:true}).click();
+  const path='/stores/'+storeId+'/items/'+itemId+'/stock/locations';
+  const matchPath=u=>u.pathname===path;
+  await page.route(matchPath,async route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   const response=await route.fetch(),data=await response.json();
+   assert.equal(data.lastTransfer,null);
+   data.stockId='ae66ac00-9b97-417e-8b33-7b07b0f42976';
+   await route.fulfill({response,json:data});
+  });
+  await row.getByRole('button',{name:'عرض أرصدة المواقع',exact:true}).click();
+  await row.getByText('تغيّرت هوية المخزون. حدّث تفاصيل المخزون قبل النقل.',{exact:true}).waitFor();
+  assert.equal(await row.getByRole('button',{name:'نقل إلى الفرع',exact:true}).count(),0);
+  await page.unroute(matchPath);
+  await row.getByRole('button',{name:'إعادة تحميل تفاصيل المخزون',exact:true}).click();
   await row.getByRole('button',{name:'عرض أرصدة المواقع',exact:true}).click();
   await row.getByText('المتاح للشراء الآن: 8 رغيف',{exact:true}).waitFor();
   await row.getByRole('button',{name:branchName+' · 0 رغيف',exact:true}).click();
   await row.getByLabel('كمية نقل المخزون').fill('٣');
-  const path='/stores/'+storeId+'/items/'+itemId+'/stock/locations';
-  const matchPath=u=>u.pathname===path;
   let committed,attempt;
   await page.evaluate(()=>{
    const original=Storage.prototype.setItem;
