@@ -101,7 +101,11 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
      <Select id="app-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={busy||needsReload}
       style={{minWidth:180}} options={data.history.map(v=>({value:v,label:'إصدار '+v}))}/>
     </Space>
-    <Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
+    {app==='merchant'?<Popconfirm title="تأكيد استرجاع مظهر التاجر"
+     description="سيُنشر الإصدار المختار فورًا وقد يغيّر السماح بالتخصيص الشخصي. تبقى التفضيلات محفوظة."
+     okText="تأكيد الاسترجاع" cancelText="إلغاء" onConfirm={()=>void change('restore')}>
+     <Button disabled={busy||needsReload||!restore}>استرجاع الإصدار</Button>
+    </Popconfirm>:<Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>}
    </Space>:null}
    </Space></div>
    <div className="appearance-canvas">

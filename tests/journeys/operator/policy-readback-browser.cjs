@@ -126,6 +126,21 @@ async function publish(page, store, bps, name = 'Policy Store') {
     await page.getByRole('button',{name:'نشر المسودة',exact:true}).click();
     await page.getByRole('button',{name:'تأكيد النشر',exact:true}).click();
     await page.getByText('نُشر المظهر.', {exact:true}).waitFor();
+    await page.getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+    await page.getByText('الإصدار السابق',{exact:true}).waitFor();
+    const restores=[];
+    const observeRestore=request=>{
+      if(request.method()==='POST'&&request.postDataJSON()?.command==='restore')restores.push(request.url());
+    };
+    page.on('request',observeRestore);
+    await page.locator('#app-appearance-restore').click();
+    await page.locator('#app-appearance-restore').press('ArrowDown');
+    await page.locator('#app-appearance-restore').press('Enter');
+    await page.getByRole('button',{name:'استرجاع الإصدار',exact:true}).click();
+    await page.getByText('تأكيد استرجاع مظهر التاجر',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'إلغاء',exact:true}).click();
+    assert.deepEqual(restores,[]);
+    page.off('request',observeRestore);
     await openOperatorSection(page, 'السياسات');
     await selectStore(page, store);
     await page.getByText(initialAllowed ? 'التخصيص موقوف' : 'التخصيص مسموح', {exact:true}).waitFor();

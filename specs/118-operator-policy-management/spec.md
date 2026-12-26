@@ -35,6 +35,8 @@ read succeeds. The editor retains the uncertainty message and offers reload.
 Publishing a changed Merchant personalization policy requires confirmation.
 The confirmation explains how saved personal preferences will be applied.
 Canceling leaves the saved draft and published policy unchanged.
+Restoring a Merchant appearance version also confirms immediate publication
+because the restored version may change the personalization policy.
 
 - Returning to Policies after a Finance commission change or Merchant appearance publication reads the respective owner again and preserves the selected Store when available.
 - Refresh, window focus and becoming visible revalidate active readbacks independently. A failed read clears its previous value and can be retried.
