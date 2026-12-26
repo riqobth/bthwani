@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Popconfirm,Select,Space,Switch,Typography} from 'antd';
 import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
@@ -9,6 +9,7 @@ import './appearance.css';
 import {AccentField} from './AccentField';
 import {PersonalizationComparison} from './PersonalizationComparison';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {OperatorWriteScope} from '../session/OperatorWriteScope';
 
 const apps:{value:AppearanceApp;label:string}[]=[
  {value:'customer',label:'تطبيق العميل'},{value:'merchant',label:'تطبيق التاجر'},
@@ -24,8 +25,13 @@ export function ApplicationAppearancePanel({client,session,onUnauthorized,onForb
     <Select id="appearance-app-select" aria-label="التطبيق" value={app} options={apps} onChange={setApp} style={{minWidth:220}}/>
    </Space>
   </Card>
-  <Editor key={app} app={app} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <OperatorWriteScope client={client} session={session} active onUnauthorized={onUnauthorized} onForbidden={onForbidden}>
+   {scope=><Editor key={`${scope}:${app}`} app={app} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>}
+  </OperatorWriteScope>
  </Space>;
+}
+function sameApplicationAppearance(a:ApplicationAppearance,b:ApplicationAppearance){
+ return a.accent===b.accent&&a.personalAllowed===b.personalAllowed&&(a.font??'readex')===(b.font??'readex');
 }
 function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceApp;client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
@@ -34,6 +40,8 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
  const [needsReload,setNeedsReload]=useState(false);
+ const pendingRecovery=useRef<ApplicationAppearance|null>(null);
+ const [recoveryDraft,setRecoveryDraft]=useState<ApplicationAppearance|null>(null);
  const [reload,setReload]=useState(0);
  const [restore,setRestore]=useState<string>();
  const [banner,setBanner]=useState<PreviewBanner>();
@@ -41,7 +49,13 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  useEffect(()=>{
   let live=true;setData(undefined);setMessage('');
   void client.operatorApplicationAppearance(session,app).then(
-   v=>{if(live){setData(v);setDraft(v.draft);setNeedsReload(false)}},
+   v=>{if(live){
+    const previous=pendingRecovery.current;
+    setRecoveryDraft(previous&&!sameApplicationAppearance(previous,v.draft)?previous:null);
+    pendingRecovery.current=null;
+    setData(v);setDraft(v.draft);setNeedsReload(false);
+    if(previous)setMessage(sameApplicationAppearance(previous,v.draft)?'تطابق النسخة الحالية تعديلاتك.':'تم تحميل النسخة الحالية. راجع خيار استعادة تعديلاتك.');
+   }},
    error=>{if(!live)return;if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية الوصول إلى إعدادات المظهر لهذا الحساب.')}else setMessage('تعذر تحميل المظهر.')},
   );
   return ()=>{live=false};
@@ -58,38 +72,50 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
    if(command!=='save')window.dispatchEvent(new Event('application-appearance-changed'));
   }catch(error){
    if(handleScopedError(error)){if(error instanceof ServiceError&&error.status===403)setMessage('لا تتوفر صلاحية تعديل إعدادات المظهر لهذا الحساب.');return;}
+   if(command==='save')pendingRecovery.current=draft;
    setNeedsReload(true);
    setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد العملية. أعد التحميل للتحقق.');
   }
   finally{setBusy(false)}
  }
  const valid=validApplicationAccent(draft.accent);
- const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
+ const dirty=data!==undefined&&!sameApplicationAppearance(draft,data.draft);
+ const locked=busy||needsReload||!!recoveryDraft;
+ function reloadCurrent(){
+  if(dirty&&!recoveryDraft)pendingRecovery.current=draft;
+  else if(recoveryDraft)pendingRecovery.current=recoveryDraft;
+  setRestore(undefined);setReload(n=>n+1);
+ }
  const policyChanged=app==='merchant'&&data!==undefined&&data.draft.personalAllowed!==data.published.personalAllowed;
- const publishButton=<Button type="primary" disabled={busy||needsReload||dirty||!data||data.revision==='0'}
+ const publishButton=<Button type="primary" disabled={locked||dirty||!data||data.revision==='0'}
   onClick={policyChanged?undefined:()=>void change('publish')}>نشر المسودة</Button>;
 
  const selectedFont:AppearanceFont=draft.font??'readex';
  return <Card title="إعدادات المظهر"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   {message?<Alert type="info" showIcon title={message}/>:null}
+  {data&&recoveryDraft?<Alert type="info" showIcon title="توجد تعديلات محلية تختلف عن النسخة الحالية."
+   description={<Space wrap>
+    <Button onClick={()=>{setDraft(recoveryDraft);setRecoveryDraft(null);setMessage('استُعيدت تعديلاتك محليًا. راجعها قبل الحفظ.')}}>استعادة تعديلاتك</Button>
+    <Button onClick={()=>{setRecoveryDraft(null);setMessage('تم الاحتفاظ بالنسخة الحالية.')}}>استخدام النسخة الحالية</Button>
+   </Space>}/>:null}
   {data?<div className="appearance-workspace">
    <div className="appearance-controls"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text>الإصدار المنشور {data.publishedRevision??'الافتراضي'}</Typography.Text>
-   <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={busy||needsReload}
+   <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={locked}
     onChange={accent=>setDraft({...draft,accent})} showDefaultButton/>
    <Space orientation="vertical" size="small" style={{width:'100%'}}>
     <Typography.Text strong>نوع الخط</Typography.Text>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-     {appearanceFonts.map(font=><Button key={font} disabled={busy||needsReload} type={font===selectedFont?'primary':'default'}
+     {appearanceFonts.map(font=><Button key={font} disabled={locked} type={font===selectedFont?'primary':'default'}
       aria-pressed={font===selectedFont} onClick={()=>setDraft({...draft,font})}
       style={{fontFamily:fontFamilies[font].family+', sans-serif'}}>نص تجريبي · {fontFamilies[font].label}</Button>)}
     </div>
    </Space>
-   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy||needsReload} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
+   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={locked} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
    {app==='merchant'?<PersonalizationComparison data={data} draft={draft}/>:null}
    {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    <Space wrap align="center">
-    <Button disabled={busy||needsReload||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
+    <Button disabled={locked||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     {policyChanged?<Popconfirm title="تأكيد نشر سياسة تخصيص التاجر"
      description={data.draft.personalAllowed?'سيتمكن التجار من استخدام تفضيلاتهم الشخصية المحفوظة.':'ستُستخدم ألوان المنصة لدى جميع التجار. تبقى تفضيلاتهم محفوظة.'}
      okText="تأكيد النشر" cancelText="إلغاء" onConfirm={()=>void change('publish')}>{publishButton}</Popconfirm>:publishButton}
@@ -98,14 +124,14 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
    {data.history.length?<Space wrap align="end">
     <Space orientation="vertical" size="small">
      <label htmlFor="app-appearance-restore"><Typography.Text strong>الإصدار السابق</Typography.Text></label>
-     <Select id="app-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={busy||needsReload}
+     <Select id="app-appearance-restore" aria-label="الإصدار السابق" placeholder="اختر إصداراً" value={restore} onChange={setRestore} disabled={locked}
       style={{minWidth:180}} options={data.history.map(v=>({value:v,label:'إصدار '+v}))}/>
     </Space>
     {app==='merchant'?<Popconfirm title="تأكيد استرجاع مظهر التاجر"
      description="سيُنشر الإصدار المختار فورًا وقد يغيّر السماح بالتخصيص الشخصي. تبقى التفضيلات محفوظة."
      okText="تأكيد الاسترجاع" cancelText="إلغاء" onConfirm={()=>void change('restore')}>
-     <Button disabled={busy||needsReload||!restore}>استرجاع الإصدار</Button>
-    </Popconfirm>:<Button disabled={busy||needsReload||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>}
+     <Button disabled={locked||!restore||dirty}>استرجاع الإصدار</Button>
+    </Popconfirm>:<Button disabled={locked||!restore||dirty} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>}
    </Space>:null}
    </Space></div>
    <div className="appearance-canvas">
@@ -114,6 +140,6 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
      onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
    </div>
   </div>:null}
-  <Button disabled={busy} onClick={()=>{setRestore(undefined);setReload(n=>n+1)}}>إعادة التحميل</Button>
+  <Button disabled={busy} onClick={reloadCurrent}>إعادة التحميل</Button>
  </Space></Card>;
 }

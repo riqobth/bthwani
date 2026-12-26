@@ -42,7 +42,7 @@ function appOrigin(app:AppearanceApp):string|null{
  if(!u.hostname.endsWith('.localhost'))return app==='operator'?u.origin:null;
  u.hostname=app+'.localhost';return u.origin;
 }
-export function ApplicationPreview({app,value,banner,store,storeId,storeName,published,publishedStore}:{app:AppearanceApp;value:AppearancePreview;banner?:PreviewBanner;store?:StoreAppearance;storeId?:number;storeName?:string;published?:AppearancePreview;publishedStore?:StoreAppearance}){
+export function ApplicationPreview({app,value,banner,store,storeId,storeName,published,publishedStore,storePreview=false}:{app:AppearanceApp;value:AppearancePreview;banner?:PreviewBanner;store?:StoreAppearance;storeId?:number;storeName?:string;published?:AppearancePreview;publishedStore?:StoreAppearance;storePreview?:boolean}){
  const [screen,setScreen]=useState(screens[app][0]!.value);
  const [size,setSize]=useState<Size>('desktop');
  const [scheme,setScheme]=useState<'light'|'dark'>('light');
@@ -67,13 +67,13 @@ export function ApplicationPreview({app,value,banner,store,storeId,storeName,pub
  const target=origin?new URL(app==='operator'?'/':screen,origin):null;
  if(target){
   target.searchParams.set('appearancePreview','1');
-  if(storeId)target.searchParams.set('previewStore',String(storeId));
+  if(storeId||storePreview)target.searchParams.set('previewStore',String(storeId??1));
   if(app==='operator')target.hash=screen;
  }
  const {width:deviceWidth,height}=sizes[size];
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>
-   {!storeId?<Select aria-label="شاشة المعاينة" value={screen} options={screens[app]} style={{minWidth:150}}
+   {!storeId&&!storePreview?<Select aria-label="شاشة المعاينة" value={screen} options={screens[app]} style={{minWidth:150}}
     onChange={v=>{setReady(false);setScreen(v)}}/>:null}
    <Segmented aria-label="وضع المعاينة" value={scheme} onChange={v=>setScheme(v as 'light'|'dark')}
     options={[{label:'فاتح',value:'light'},{label:'داكن',value:'dark'}]}/>

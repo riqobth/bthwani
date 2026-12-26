@@ -61,3 +61,18 @@ behavior. Its editor is bound to the verified Operator account and Store.
 Publishing, returning and restoring require resolving local edits first.
 Synthetic Chrome component runs verified conflict, restore and save for both
 renderers. The client suite passed 255 tests, including appearance comparison.
+
+## Global Store editor and application draft recovery
+
+Expose the existing Store defaults contract in the Operator appearance
+workspace. The editor previews a synthetic Store, supports bounded section
+ordering and requires confirmation for global publication and restoration.
+Explain publication precedence before the operator confirms. Use the
+verified Operator scope and revisioned readback.
+
+Application appearance drafts use the same explicit conflict recovery
+pattern. Publication and restoration remain disabled while local edits are
+unresolved. Synthetic Chrome component runs verified application recovery and
+global Store draft editing, ordering and publication confirmation. The full
+authenticated publication and restoration journey remains a separate
+acceptance requirement.
