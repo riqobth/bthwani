@@ -3,6 +3,7 @@ const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
+const {expect}=require('playwright/test');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
@@ -69,8 +70,8 @@ async function main(){
   await m.getByLabel('إجمالي المقدار المتاح').fill('1.75');
   await m.getByLabel('سعر المقدار المرجعي').fill('500');
   await m.getByRole('button',{name:'مل',exact:true}).click();
-  assert.equal(await m.getByLabel('مقدار العبوة').inputValue(),'250');
-  assert.equal(await m.getByLabel('إجمالي المقدار المتاح').inputValue(),'1750');
+  await expect(m.getByLabel('مقدار العبوة')).toHaveValue('250');
+  await expect(m.getByLabel('إجمالي المقدار المتاح')).toHaveValue('1750');
   await m.getByRole('button',{name:'لتر',exact:true}).click();
   await m.getByText('عدد العبوات: 7',{exact:true}).waitFor();
   await m.getByRole('button',{name:'طول ثابت',exact:true}).click();
@@ -85,8 +86,8 @@ async function main(){
   await m.getByLabel('إجمالي المقدار المتاح').fill('1750');
   await m.getByLabel('سعر المقدار المرجعي').fill('500');
   await m.getByRole('button',{name:'اعتماد بيانات العبوة',exact:true}).click();
-  assert.equal(await m.getByLabel('وحدة البيع').inputValue(),'عبوة 250 غ');
-  assert.equal(await m.getByLabel('وحدة البيع').isDisabled(),true);
+  await expect(m.getByLabel('وحدة البيع')).toHaveValue('عبوة 250 غ');
+  await expect(m.getByLabel('وحدة البيع')).toHaveJSProperty('readOnly',true);
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
   let requestId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
@@ -228,7 +229,7 @@ async function main(){
   await customer.route(lookupRoute,route=>route.fulfill({status:503,body:'unavailable'}));
   await refreshReview.click();
   await customer.getByText('تعذر تحديث منتجات المتجر.',{exact:true}).waitFor();
-  assert.equal(await confirmReview.isDisabled(),true);
+  await expect(confirmReview).toBeDisabled();
   await customer.unroute(lookupRoute);
   const reducedPack=await reduced.json();
   const updateStock=async(revision,stockQty)=>{
@@ -241,7 +242,7 @@ async function main(){
   const emptyPack=await updateStock(reducedPack.revision,0);
   await refreshReview.click();
   await customer.getByText('الصنف غير متاح حاليًا.',{exact:true}).waitFor();
-  assert.equal(await confirmReview.isDisabled(),true);
+  await expect(confirmReview).toBeDisabled();
   const availablePack=await updateStock(emptyPack.revision,1);
   await refreshReview.click();
   await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
@@ -273,12 +274,12 @@ async function main(){
   await customer.unroute(lookupRoute,delayedHandler);
   await historical.getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
   await customer.getByText('الكمية السابقة تتجاوز المتاح. راجع الكمية المقترحة.',{exact:true}).waitFor();
-  assert.equal(await confirmReview.isEnabled(),true);
+  await expect(confirmReview).toBeEnabled();
   const quantity=customer.getByLabel('كمية الإضافة · '+currentPack.title,{exact:true});
-  assert.equal(await quantity.inputValue(),'1');
+  await expect(quantity).toHaveValue('1');
   await quantity.fill('2');
   const confirmReorder=customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true});
-  assert.equal(await confirmReorder.isDisabled(),true);
+  await expect(confirmReorder).toBeDisabled();
   await quantity.fill('1');
   await confirmReorder.click();
   await customer.getByTestId(/^cart-line-/).first().waitFor();
@@ -287,7 +288,7 @@ async function main(){
   await customer.getByTestId('customer-history-order-'+order.id)
    .getByRole('button',{name:'مراجعة إعادة الطلب',exact:true}).click();
   await customer.getByText('لا يمكن إضافة المزيد من هذا الصنف إلى السلة الحالية. راجع الكمية أو تفاصيل الصنف في السلة.',{exact:true}).waitFor();
-  assert.equal(await customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true}).isDisabled(),true);
+  await expect(customer.getByRole('button',{name:'تأكيد الإضافة إلى السلة',exact:true})).toBeDisabled();
   await customer.getByRole('button',{name:'إغلاق المراجعة',exact:true}).click();
   const restored=await m.request.put(url+'/stores/'+storeId+'/items/'+itemId,{headers:{Origin:url},data:{
    revision:availablePack.revision,title:availablePack.title,unit:availablePack.unit,priceMinor:availablePack.priceMinor,
@@ -321,10 +322,10 @@ async function main(){
   await customer.getByText(/تتجاوز السلة الميزانية بمقدار/).waitFor();
   await customer.getByRole('button',{name:'اقتراح سلة ضمن الميزانية',exact:true}).click();
   const proposed=customer.getByLabel('الكمية المقترحة · '+currentPack.title+' · '+itemId,{exact:true});
-  assert.equal(await proposed.inputValue(),'1');
+  await expect(proposed).toHaveValue('1');
   await proposed.fill('2');
   const apply=customer.getByRole('button',{name:'تطبيق السلة المقترحة',exact:true});
-  assert.equal(await apply.isDisabled(),true);
+  await expect(apply).toBeDisabled();
   await proposed.fill('١');
   await customer.evaluate(()=>{
    const set=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
@@ -531,7 +532,7 @@ async function main(){
   const imageRequested=op.waitForRequest(r=>r.url().includes('/operator/catalogue/variants/')&&r.url().endsWith('/image'));
   await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
   await imageRequested;
-  assert.equal(await op.getByRole('button',{name:'اعتماد النشر',exact:true}).isDisabled(),true);
+  await expect(op.getByRole('button',{name:'اعتماد النشر',exact:true})).toBeDisabled();
   releaseImage();
   await op.getByText('طلب نشر المنتج الخاص بجميع متغيراته وصوره',{exact:true}).waitFor();
   await op.getByAltText('صورة المتغير المطلوب نشره').waitFor();
@@ -560,8 +561,8 @@ async function main(){
   await review.locator('input').fill('حليب محدث');
   await review.locator('input').press('Enter');
   const mismatch=review.getByRole('button',{name:/عبوة لتر.*باركود غير مطابق/});
-  await mismatch.waitFor();assert.equal(await mismatch.isDisabled(),true);
-  assert.equal(await review.getByRole('button',{name:'ربط بالمحدد',exact:true}).isDisabled(),true);
+  await mismatch.waitFor();await expect(mismatch).toBeDisabled();
+  await expect(review.getByRole('button',{name:'ربط بالمحدد',exact:true})).toBeDisabled();
   await coverage.checkpoint(m);await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
@@ -620,8 +621,8 @@ async function main(){
   },{times:1});
   await op.getByRole('dialog',{name:'إضافة تصنيف',exact:true}).getByRole('button',{name:'حفظ',exact:true}).click();
   await categoryEditor.getByText('أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.').waitFor();
-  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).isDisabled(),true);
-  assert.equal(await categoryEditor.getByLabel('الاسم العربي',{exact:true}).inputValue(),'حبوب');
+  await expect(categoryEditor.getByLabel('الاسم العربي',{exact:true})).toBeDisabled();
+  await expect(categoryEditor.getByLabel('الاسم العربي',{exact:true})).toHaveValue('حبوب');
   let retryCategoryRequest;
   await op.route('**/operator/catalogue/categories',async route=>{
    retryCategoryRequest=route.request().postDataJSON().requestId;await route.continue();
@@ -713,7 +714,7 @@ async function main(){
   await m.getByRole('button',{name:'مطابقة الباركود تلقائيًا',exact:true}).click();
   const selectUpdates=m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true});
   await selectUpdates.nth(1).waitFor();
-  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await expect(m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/})).toBeDisabled();
   await selectUpdates.nth(0).click();
   await m.getByRole('button',{name:/اعتماد 1 عرضًا بالأسعار والكميات المعروضة/}).click();
   await m.getByRole('button',{name:'تنفيذ أو استئناف الدفعة',exact:true}).click();
@@ -806,7 +807,7 @@ async function main(){
   assert.equal(await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).count(),0);
   await m.getByRole('button',{name:/أرز الاستيراد.*00000000000031/}).click();
   await m.getByRole('button',{name:'تحديد التحديث للاعتماد',exact:true}).waitFor();
-  assert.equal(await m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/}).isDisabled(),true);
+  await expect(m.getByRole('button',{name:/اعتماد .* بالأسعار والكميات المعروضة/})).toBeDisabled();
   await m.getByRole('button',{name:'تعديل مطابقة الأعمدة',exact:true}).click();
   // A custom heading mapping survives a new tab in the same browser profile.
   const mappedCSV=Buffer.from('title,unit,customPrice,currency,stockQty,available\nخبز,حبة,10,YER,2,true\n');
@@ -824,10 +825,10 @@ async function main(){
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await pickMapping(m);
   await m.getByRole('button',{name:/السعر بالوحدة الصغرى · customPrice/}).waitFor();
-  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isEnabled(),true);
+  await expect(m.getByRole('button',{name:'مراجعة الصفوف',exact:true})).toBeEnabled();
   await m.getByRole('button',{name:'استعادة المطابقة التلقائية',exact:true}).click();
   await m.getByRole('button',{name:/السعر بالوحدة الصغرى · غير محدد/}).waitFor();
-  assert.equal(await m.getByRole('button',{name:'مراجعة الصفوف',exact:true}).isDisabled(),true);
+  await expect(m.getByRole('button',{name:'مراجعة الصفوف',exact:true})).toBeDisabled();
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
