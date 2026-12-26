@@ -1304,8 +1304,7 @@ async function verify() {
    assert.equal((await replacementClaim).status(),200,'replacement Captain must pass assignment and finance eligibility');
    await courier.getByText('نقطة التسليم',{exact:true}).waitFor();
    await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
-   await firstCaptain.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await firstCaptain.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await firstCaptain.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(await firstCaptain.getByText('نقطة التسليم',{exact:true}).count(),0);
    await refreshMerchant.click();
    await merchantCard.getByRole('button',{name:'السماح بالاستلام',exact:true}).waitFor();
@@ -1362,8 +1361,7 @@ async function verify() {
    assert.equal(acceptedProof.request().postDataJSON().handoffCode,proof);
    await card.getByText('تم التسليم',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    for(const page of [buyer,courier])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    console.log('PASS platform delivery from recovered checkout through Captain claim, pickup and Customer proof');
    return;
@@ -1403,19 +1401,16 @@ async function verify() {
    await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
    await lost;
    assert.equal(committed,200);
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(await destination.count(),0);
    await coverage.checkpoint(courier);await courier.reload();
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    assert.equal(writes,1);
    console.log('PASS Captain hides stale assignment through outage, then reconciles a committed decline without replay');
    return;
   }
   if(process.argv[2]==='renew'||process.argv[2]==='renew-pickup'){
-   await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+   await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
@@ -1464,8 +1459,7 @@ async function verify() {
   await buyer.getByLabel('رمز التسليم').fill(proof.toUpperCase().replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
   await buyer.getByText('تأكيد استلام الطلب',{exact:true}).click();
   await buyer.getByText('تم التسليم',{exact:true}).waitFor();
-  await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
-   await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
+  await courier.getByText('لا توجد مهام أو عروض الآن',{exact:true}).waitFor();
   // A real read cycle loses its wallet response once, hides prior private
   // rows, then revalidates identity and recovers without a manual retry.
   let walletReads=0;

@@ -52,9 +52,9 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({api,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
- stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
+ stores:PublishedStore[];serviceAreas:ActiveServiceArea[];serviceAreasState?:'loading'|'ready'|'error';onRetryServiceAreas?:()=>void;banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number,gtin?:string,quantity?:number)=>void;
 }){
  const {width}=useWindowDimensions();
@@ -70,7 +70,7 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
  const selectedArea=serviceAreas.find(a=>a.serviceAreaId===filters.serviceAreaId);
- const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?'منطقة الخدمة المختارة غير ظاهرة حاليًا':'';
+ const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?(serviceAreasState==='error'?'تعذّر التحقق من منطقة الخدمة المختارة':serviceAreasState==='loading'?'جارٍ التحقق من منطقة الخدمة المختارة...':'منطقة الخدمة المختارة غير ظاهرة حاليًا'):'';
  const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,filters.activity].filter(Boolean).join(' · ');
  const searching=query.trim().length>0;
  return <Stack gap="lg">
@@ -139,8 +139,13 @@ export function MarketplaceResults({api,allStores,stores,serviceAreas,banners=[]
     <Button compact selected={!!filters.acceptingNow} variant={filters.acceptingNow?'tonal':'secondary'}
      onPress={()=>onFilters({...filters,acceptingNow:!filters.acceptingNow})}>يستقبل الطلبات الآن</Button>
    </Row>
-   {serviceAreas.length===0?<Body color="muted">لا توجد مناطق توصيل معروضة حالياً.</Body>:null}
-   {serviceAreas.length>0?<Row gap="sm" flexWrap="wrap">
+   {serviceAreasState==='loading'?<Body role="status" color="muted">جارٍ تحميل مناطق التوصيل...</Body>:null}
+   {serviceAreasState==='error'?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Body role="alert" color="warning">تعذّر تحميل مناطق التوصيل. يمكنك متابعة تصفح المتاجر أو إعادة المحاولة.</Body>
+    {onRetryServiceAreas?<Button compact variant="secondary" disabled={busy} onPress={onRetryServiceAreas}>إعادة تحميل المناطق</Button>:null}
+   </Row>:null}
+   {serviceAreasState==='ready'&&serviceAreas.length===0?<Body color="muted">لا توجد مناطق توصيل معروضة حالياً.</Body>:null}
+   {serviceAreasState==='ready'&&serviceAreas.length>0?<Row gap="sm" flexWrap="wrap">
     {serviceAreas.map(area=>{
      const selected=filters.serviceAreaId===area.serviceAreaId;
      return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'ghost'}

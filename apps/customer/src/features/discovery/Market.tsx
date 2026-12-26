@@ -29,6 +29,7 @@ import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
+type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error';items:ActiveServiceArea[]};
 
 function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string):ReviewedCheckout{
  return {storeId,requestId,items:[{itemId:offer.itemId,quantity:1,
@@ -47,7 +48,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const cursor=campaignCursor&&/^[1-9]\d*$/.test(campaignCursor)&&Number.isSafeInteger(Number(campaignCursor))?Number(campaignCursor):undefined;
  const bannerPageCursor=bannerCursor&&/^[1-9]\d*$/.test(bannerCursor)&&Number.isSafeInteger(Number(bannerCursor))?Number(bannerCursor):undefined;
  const [read,setRead]=useState<StoreRead>();
- const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
+ const [serviceAreasRead,setServiceAreasRead]=useState<ServiceAreasRead>();
+ const [serviceAreasRefresh,setServiceAreasRefresh]=useState(0);
  const [query,setQuery]=useState('');
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
@@ -142,11 +144,22 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    return {...result,complete:result.offers.length<24};
   }
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
-  if(shop===undefined){
-   void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
-  }
   return ()=>{active=false};
  },[api,shop,refresh]);
+ const areaAttempt=refresh+serviceAreasRefresh;
+ useEffect(()=>{
+  if(shop!==undefined)return;
+  let active=true;
+  setServiceAreasRead(current=>current?.api===api&&current.refresh===areaAttempt?current:{api,refresh:areaAttempt,status:'loading',items:[]});
+  void api.listActiveServiceAreas().then(
+   areas=>{if(active)setServiceAreasRead({api,refresh:areaAttempt,status:'ready',items:areas})},
+   ()=>{if(active)setServiceAreasRead({api,refresh:areaAttempt,status:'error',items:[]})}
+  );
+  return ()=>{active=false};
+ },[api,shop,areaAttempt]);
+ const scopedServiceAreas=serviceAreasRead?.api===api&&serviceAreasRead.refresh===areaAttempt?serviceAreasRead:undefined;
+ const serviceAreas=scopedServiceAreas?.status==='ready'?scopedServiceAreas.items:[];
+ const serviceAreasState=scopedServiceAreas?.status??'loading';
  function resumeJourney(selected:Props['journey']){
   if(!scope||!selected)return;
   showRecovery(null);
@@ -443,7 +456,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults api={api} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:

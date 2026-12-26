@@ -25,16 +25,22 @@ import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 import {matchesOffer,selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
 
-type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
+type AvailabilityState={status:'ready';revision:string;start:number;expires:number}|{status:'error'};
+type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};
+type DispatchBoard={kind:'mission';availability:AvailabilityState;tasksState:TasksState};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
+ const taskList=board.tasksState.status==='ready'?board.tasksState.tasks:[];
+ const availabilityReady=board.availability.status==='ready'?board.availability:undefined;
  useEffect(()=>{
-  void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId),session.mode==='native'?session.token:undefined).catch(()=>{});
- },[board.tasks,session]);
- const {expires}=board;
+  void reconcileTracking(taskList.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId),session.mode==='native'?session.token:undefined).catch(()=>{});
+ },[taskList,session]);
+ const expires=availabilityReady?.expires??0;
+ const start=availabilityReady?.start??0;
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{
+  if(!availabilityReady)return;
   let timer:ReturnType<typeof setTimeout>|undefined;
   function tick(){
    const current=performance.now();
@@ -43,12 +49,12 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
   }
   tick();
   return ()=>{if(timer!==undefined)clearTimeout(timer)};
- },[expires]);
- const minutes=Math.max(0,Math.ceil((expires-now)/60000));
- const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,board.start,expires,now);
- const tasks=prioritizeMissions(board.tasks,board.start,expires,now);
+ },[availabilityReady,expires]);
+ const minutes=availabilityReady?Math.max(0,Math.ceil((expires-now)/60000)):0;
+ const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,start,expires,now);
+ const tasks=board.tasksState.status==='ready'?prioritizeMissions(taskList,start,expires,now):[];
  const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
- const {selection,refresh}=useAssignmentSelection(client,session,board.tasks);
+ const {selection,refresh}=useAssignmentSelection(client,session,taskList);
  const sendWithVehicle: Send = (orderId, input) => {
   if (input.action !== 'claim') return send(orderId, input);
   const offer=offers.find(task=>task.orderId===orderId);
@@ -58,13 +64,19 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  };
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
- const availability=<AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>;
+ const availability=availabilityReady
+  ?<AvailabilityControl minutes={minutes} revision={availabilityReady.revision} busy={busy} commit={commit}/>
+  :<Card gap="xs"><Body role="alert" color="warning">تعذّر التحقق من حالة التوفر الآن. أعد التحديث قبل تغيير استقبال العروض.</Body></Card>;
  return <Stack gap="lg">
-  {!active.length&&!offers.length?availability:null}
-  {!active.length&&!offers.length?<Card gap="sm">
+  {board.tasksState.status==='error'?<Card gap="sm">
+   <SectionTitle>المهمة الحالية</SectionTitle>
+   <Body role="alert" color="warning">تعذّر تحميل المهام والعروض الآن. اضغط «تحديث الآن» لإعادة المحاولة.</Body>
+  </Card>:null}
+  {board.tasksState.status==='ready'&&!active.length&&!offers.length?availability:null}
+  {board.tasksState.status==='ready'&&!active.length&&!offers.length?<Card gap="sm">
    <SectionTitle>المهمة الحالية</SectionTitle>
    <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد مهام أو عروض الآن"
-    description={minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>
+    description={!availabilityReady?'تعذّر التحقق من فترة الاستقبال. اضغط «تحديث الآن».':minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>
   </Card>:null}
   {active.length||offers.length?<Stack flexDirection={wide?'row':'column'} gap="lg">
    {active.length?<Stack flex={wide?1:undefined} gap="md">
@@ -80,7 +92,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
     </Stack>
    </View>:null}
   </Stack>:null}
-  {active.length||offers.length?availability:null}
+  {board.tasksState.status==='error'||active.length||offers.length?availability:null}
   <MaintenanceDueNotice client={client} session={session} onOpen={onReminder}/>
  </Stack>;
 }
@@ -106,8 +118,15 @@ export default function Captain(){
   if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
   if(page==='vehicle')return [{kind:'vehicle' as const,vehicle:await client.captainVehicle(session)}];
   const start=performance.now();
-  const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
-  return [{kind:'mission' as const,tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
+  const [availabilityRes,tasksRes]=await Promise.allSettled([client.availability(session),client.captainTasks(session)]);
+  if(availabilityRes.status==='rejected'&&tasksRes.status==='rejected')throw tasksRes.reason;
+  const availability:AvailabilityState=availabilityRes.status==='fulfilled'
+   ?{status:'ready',start,revision:availabilityRes.value.revision,expires:start+availabilityRes.value.remainingSeconds*1000}
+   :{status:'error'};
+  const tasksState:TasksState=tasksRes.status==='fulfilled'
+   ?{status:'ready',tasks:tasksRes.value}
+   :{status:'error'};
+  return [{kind:'mission' as const,availability,tasksState}];
  },[page]);
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
