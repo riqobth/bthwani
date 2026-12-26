@@ -1,11 +1,13 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Form,Input,Modal,Select,Space,Switch,Table,Typography} from 'antd';
-import {ServiceError,type Session,type ProductCategory,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
+import {Alert,Button,Form,Input,InputNumber,Modal,Select,Space,Switch,Table,Typography} from 'antd';
+import {ServiceError,productCategoryTree,categoryIsWithin,type ProductCategoryIcon,type Session,type ProductCategory,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
+import {categoryIconLabels,categoryIconOptions} from '../../ui/category-icons';
+import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;target:SharedCatalogueVariant|null;
  onTarget:(row:SharedCatalogueVariant|null)=>void;onChanged:()=>Promise<void>;onUnauthorized:()=>void;onForbidden:()=>void};
-type Fields={nameAr:string;nameEn:string;aliases:string[];active:boolean};
+type Fields={nameAr:string;nameEn:string;aliases:string[];active:boolean;parentId:number|null;sortOrder:number;icon:ProductCategoryIcon};
 export function ProductCategoriesPanel({client,session,target,onTarget,onChanged,onUnauthorized,onForbidden}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [open,setOpen]=useState(false);
@@ -53,8 +55,8 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
   if(c==='new'&&pending.current){
    form.setFieldsValue(pending.current);setUncertain(true);
    setError('إنشاء سابق لم تتأكد نتيجته. أعد الحفظ بالمرجع نفسه.');
-  }else form.setFieldsValue(c==='new'?{nameAr:'',nameEn:'',aliases:[],active:true}:
-   {nameAr:c.nameAr,nameEn:c.nameEn,aliases:c.aliases,active:c.active});
+  }else form.setFieldsValue(c==='new'?{nameAr:'',nameEn:'',aliases:[],active:true,parentId:null,sortOrder:0,icon:'grid'}:
+   {nameAr:c.nameAr,nameEn:c.nameEn,aliases:c.aliases,active:c.active,parentId:c.parentId,sortOrder:c.sortOrder,icon:c.icon});
   setEditor(c);
  }
  function fieldsFrom(values:Fields):Fields{
@@ -100,7 +102,7 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
   const latest=all.find(c=>c.id===id);
   if(!latest){setError('التصنيف غير متاح. أغلق المحرر وحدّث القائمة.');return}
   if(latest.nameAr===wanted.nameAr&&latest.nameEn===wanted.nameEn&&latest.active===wanted.active&&
-   JSON.stringify(latest.aliases)===JSON.stringify(wanted.aliases)){
+   JSON.stringify(latest.aliases)===JSON.stringify(wanted.aliases)&&latest.parentId===wanted.parentId&&latest.sortOrder===wanted.sortOrder&&latest.icon===wanted.icon){
    setEditor(null);setUncertain(false);setNotice('تم تأكيد التصنيف المحفوظ.');return;
   }
   setEditor(latest);setUncertain(false);
@@ -120,11 +122,18 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
   lock.current=true;setBusy(true);
   try{
    let after=0;let latest:SharedCatalogueVariant|undefined;
-   for(let page=0;page<100;page++){
-    const rows=await client.operatorSharedCatalogue(session,target.title,after);
-    latest=rows.find(v=>v.variantId===target.variantId);
-    if(latest||rows.length<50)break;
-    after=rows[rows.length-1]!.variantId;
+   while(true){
+    if(target.scopeStoreId!==null){
+     const rows=await client.operatorCatalogueProposals(session,after,false);
+     latest=rows.find(p=>p.variant?.variantId===target.variantId)?.variant??undefined;
+     if(latest||rows.length<50)break;
+     after=rows[rows.length-1]!.id;
+    }else{
+     const rows=await client.operatorSharedCatalogue(session,'',after);
+     latest=rows.find(v=>v.variantId===target.variantId);
+     if(latest||rows.length<50)break;
+     after=rows[rows.length-1]!.variantId;
+    }
    }
    if(!latest){setError('تعذر العثور على المنتج. أغلق النافذة وحدّث الكتالوج.');return}
    setUncertain(false);
@@ -136,6 +145,7 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
   }catch(e){report(e)}
   finally{lock.current=false;setBusy(false)}
  }
+ const tree=productCategoryTree(categories);
  const current=categories.find(c=>c.id===target?.categoryId);
  return <>
   {notice?<Alert type="info" title={notice} closable={{onClose:()=>setNotice('')}} showIcon/>:null}
@@ -156,6 +166,16 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
     <Form form={form} layout="vertical" disabled={uncertain}>
      <Form.Item name="nameAr" label="الاسم العربي" rules={[{required:true,whitespace:true,max:120}]}><Input/></Form.Item>
      <Form.Item name="nameEn" label="الاسم الإنجليزي" rules={[{max:120}]}><Input/></Form.Item>
+     <Form.Item name="parentId" label="التصنيف الأعلى" getValueProps={v=>({value:v??undefined})} normalize={v=>v??null}>
+      <Select allowClear placeholder="تصنيف رئيسي" showSearch={{optionFilterProp:'label'}}
+       options={tree.filter(({category:c})=>c.active&&(editor==='new'||!categoryIsWithin(c.id,editor.id,categories)))
+        .map(({category:c,path})=>({value:c.id,label:path}))}/>
+     </Form.Item>
+     <Form.Item name="sortOrder" label="ترتيب الظهور" rules={[{required:true,type:'number',min:0,max:10000}]}><InputNumber min={0} max={10000} precision={0}/></Form.Item>
+     <Form.Item name="icon" label="الأيقونة" rules={[{required:true}]}><Select showSearch={{optionFilterProp:'label'}} options={categoryIconOptions}
+      labelRender={({value,label})=><Space>{typeof value==='string'&&categoryIconLabels[value as ProductCategoryIcon]?
+       <CategoryIconPreview name={value as ProductCategoryIcon}/>:null}{label}</Space>}
+      optionRender={option=><Space><CategoryIconPreview name={option.value as ProductCategoryIcon}/>{option.label}</Space>}/></Form.Item>
      <Form.List name="aliases">{(fields,{add,remove})=><Space orientation="vertical">
       <Typography.Text>الأسماء البديلة</Typography.Text>
       {fields.map(f=><Space key={f.key}><Form.Item name={f.name} rules={[{required:true,whitespace:true,min:3,max:80}]}><Input aria-label="اسم بديل"/></Form.Item>
@@ -165,23 +185,23 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
      {editor!=='new'?<Form.Item name="active" label="نشط" valuePropName="checked"><Switch/></Form.Item>:null}
     </Form>
    </>:<>
-    <Typography.Paragraph>تظهر التصنيفات النشطة في اقتراحات الاستيراد. إيقاف التصنيف يحفظ ارتباطاته الحالية.</Typography.Paragraph>
-    <Table rowKey="id" loading={busy} dataSource={categories} pagination={{pageSize:10}} columns={[
-     {title:'التصنيف',render:(_,c)=>c.nameAr+(c.nameEn?' · '+c.nameEn:'')},
-     {title:'الأسماء البديلة',render:(_,c)=>c.aliases.join('، ')||'—'},
+    <Typography.Paragraph>تظهر التصنيفات النشطة للتجار والعملاء حسب ترتيبها. أوقف التصنيفات الفرعية قبل إيقاف التصنيف الأعلى.</Typography.Paragraph>
+    <Table rowKey="id" loading={busy} dataSource={tree.map(r=>({...r.category,path:r.path}))} pagination={{pageSize:10}} columns={[
+     {title:'التصنيف',render:(_,c)=>c.path},
+     {title:'الأيقونة',render:(_,c)=><Space><CategoryIconPreview name={c.icon}/>{categoryIconLabels[c.icon]}</Space>},
+     {title:'الترتيب',dataIndex:'sortOrder'},
      {title:'الحالة',render:(_,c)=>c.active?'نشط':'متوقف'},
      {title:'إجراء',render:(_,c)=><Button disabled={busy} onClick={()=>edit(c)}>تعديل</Button>},
     ]}/>
    </>}
   </Modal>
   <Modal open={!!target} title={target?'تصنيف '+target.title:'تصنيف المنتج'} onCancel={()=>{if(!busy){if(uncertain)setNotice('لم تتأكد نتيجة الإسناد. حدّث الكتالوج قبل المحاولة مجددًا.');setUncertain(false);setError('');onTarget(null)}}}
-   onOk={()=>void assign()} confirmLoading={busy} okButtonProps={{disabled:busy||!!error}} okText="حفظ التصنيف" cancelText="إلغاء">
+   onOk={()=>void assign()} confirmLoading={busy} okButtonProps={{disabled:busy||!!error||selected===null}} okText="حفظ التصنيف" cancelText="إلغاء">
    {error?<Alert type="warning" title={error} showIcon/>:null}
    {uncertain?<Button loading={busy} onClick={()=>void recoverAssignment()}>التحقق من حالة المنتج</Button>:null}
    <Typography.Paragraph>التصنيف يخص المنتج وجميع متغيراته.</Typography.Paragraph>
-   <Select aria-label="تصنيف المنتج" style={{width:'100%'}} showSearch={{optionFilterProp:'label'}} allowClear
-    placeholder="بدون تصنيف" value={selected??undefined} onChange={v=>setSelected(v??null)}
-    options={categories.filter(c=>c.active||c.id===target?.categoryId).map(c=>({value:c.id,label:c.nameAr+(c.active?'':' · متوقف')}))}/>
+   <Select aria-label="تصنيف المنتج" style={{width:'100%'}} showSearch={{optionFilterProp:'label'}} placeholder="اختر تصنيفًا" value={selected??undefined} onChange={v=>setSelected(v??null)}
+    options={tree.filter(({category:c})=>c.active).map(({category:c,path})=>({value:c.id,label:path}))}/>
    {current&&!current.active?<Typography.Text type="secondary">التصنيف الحالي متوقف. اختر تصنيفًا نشطًا أو امسح الارتباط.</Typography.Text>:null}
   </Modal>
  </>;

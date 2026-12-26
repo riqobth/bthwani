@@ -204,7 +204,7 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
   {creating?createOrder?<Card gap="xs" padding="sm">
    <Body emphasis="strong">حالة دعم للطلب {createOrder.id}</Body>
    <Body color="muted">متجر رقم {createOrder.storeId} · {orderStatusLabel[createOrder.status]}</Body>
-   {createOrder.items.slice(0,3).map((item,index)=><Body key={`${item.itemId}:${index}`} color="muted">{item.title} · {item.unit}</Body>)}
+   {createOrder.items.slice(0,3).map(item=><Body key={item.itemId} color="muted">{item.title} · {item.unit}</Body>)}
    {createOrder.items.length>3?<Body color="muted">وأصناف أخرى · {createOrder.items.length-3}</Body>:null}
    <Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/',params:{order:String(createOrder.id)}})}}>عرض إيصال الطلب</Button>
   </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected?

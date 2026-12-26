@@ -3,7 +3,7 @@ import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 import {searchText} from '../../search-text';
 import {storeFulfillment} from '../stores/store-fulfillment';
 
-export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; activity?: string };
+export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; categoryId?: number };
 
 export function supportsDelivery(store: PublishedStore) {
  return storeFulfillment(store).delivery;
@@ -15,12 +15,12 @@ export function acceptsOrders(store: PublishedStore) {
 
 export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
  const text = query.trim();
- if (!text && !filters.method && !filters.acceptingNow && filters.serviceAreaId === undefined && !filters.activity) return stores;
+ if (!text && !filters.method && !filters.acceptingNow && filters.serviceAreaId === undefined && filters.categoryId === undefined) return stores;
  const terms = searchText(text).split(/\s+/).filter(Boolean);
  if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
  const matches=stores.filter(store => {
-  if (filters.activity && store.activity !== filters.activity) return false;
+  if (filters.categoryId !== undefined && store.categoryId !== filters.categoryId) return false;
   const areas = supportsDelivery(store) ? store.serviceAreas : [];
   if (filters.acceptingNow && !acceptsOrders(store)) return false;
   if (filters.method === 'pickup' && !store.pickupEnabled) return false;

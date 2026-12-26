@@ -5,8 +5,9 @@ import {PromotionImageReview} from './PromotionImageReview';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
- onManage:(v:SharedCatalogueVariant)=>void;onProduct:(v:SharedCatalogueVariant)=>void;onImage:(v:SharedCatalogueVariant)=>void};
-export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidden,onManage,onProduct,onImage}:Props){
+ onManage:(v:SharedCatalogueVariant)=>void;onProduct:(v:SharedCatalogueVariant)=>void;onImage:(v:SharedCatalogueVariant)=>void;
+ onCategory:(v:SharedCatalogueVariant)=>void};
+export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidden,onManage,onProduct,onImage,onCategory}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<CatalogueProposal[]>([]),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const [current,setCurrent]=useState<CatalogueProposal|null>(null),[query,setQuery]=useState('');
@@ -62,7 +63,7 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
     {title:'النطاق',render:(_,r)=>r.scope==='store'?'خاص بـ '+r.storeName:'مشترك · '+r.storeName},
     {title:'الحالة',render:(_,r)=><Tag>{r.state==='pending'?'قيد المراجعة':r.state==='approved'?'معتمد':'مرفوض'}</Tag>},
     {title:'إجراء',render:(_,r)=>r.state==='pending'?<Button onClick={()=>open(r)}>مراجعة</Button>:
-     r.variant?<Space><Button onClick={()=>onProduct(r.variant!)}>تعديل المنتج</Button><Button onClick={()=>onManage(r.variant!)}>تعديل المتغير</Button><Button onClick={()=>onImage(r.variant!)}>الصورة</Button></Space>:r.note},
+     r.variant?<Space wrap><Button onClick={()=>onCategory(r.variant!)}>تصنيف المنتج</Button><Button onClick={()=>onProduct(r.variant!)}>تعديل المنتج</Button><Button onClick={()=>onManage(r.variant!)}>تعديل المتغير</Button><Button onClick={()=>onImage(r.variant!)}>الصورة</Button></Space>:r.note},
    ]}/>
    {more&&rows.length>0?<Button loading={busy} onClick={()=>void load(rows[rows.length-1]!.id)}>تحميل المزيد</Button>:null}
   </Space>

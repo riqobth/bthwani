@@ -102,9 +102,9 @@ export function storesOperations(context: ClientContext) {
       }),
     saveProfile: (s: Session, id: number, body: DraftProfile) =>
       bounded(async (signal) => {
-        if (!storeId(id)) throw new ServiceError(400);
+        if (!storeId(id)||(body.categoryId!==null&&!storeId(body.categoryId))||(body.stage==='submitted'&&body.categoryId===null)) throw new ServiceError(400);
         if (
-          ![body.name, body.city, body.address, body.activity].every(
+          ![body.name, body.city, body.address].every(
             validDraftText,
           )
         )
@@ -113,7 +113,7 @@ export function storesOperations(context: ClientContext) {
           signal,
           headers: writeHeaders(s),
           params: { path: { id } },
-          body,
+          body:{name:body.name,city:body.city,address:body.address,categoryId:body.categoryId,stage:body.stage,revision:body.revision},
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const saved = parseProfile(r.data);
@@ -123,7 +123,7 @@ export function storesOperations(context: ClientContext) {
           saved.name !== body.name ||
           saved.city !== body.city ||
           saved.address !== body.address ||
-          saved.activity !== body.activity
+          saved.categoryId !== body.categoryId
         )
           throw new ServiceError(503);
         return saved;

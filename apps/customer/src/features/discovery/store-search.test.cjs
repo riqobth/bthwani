@@ -5,9 +5,9 @@ const { searchPublishedStores } = require(path.join(process.env.BTHWANI_CLIENT_T
  'apps/customer/src/features/discovery/store-search.js'));
 
 const rows = Object.freeze([
- Object.freeze({ id: 7, name: 'أفران الـيمن', city: 'صَنْعَاء', activity: 'مخبز', acceptingOrders: false }),
- Object.freeze({ id: 17, name: 'Aden Market', city: 'عدن', activity: 'بقالة', acceptingOrders: true }),
- Object.freeze({ id: 42, name: 'بقالة اليمن', city: 'صنعاء', activity: 'بقالة', acceptingOrders: true }),
+ Object.freeze({ categoryId: 1, id: 7, name: 'أفران الـيمن', city: 'صَنْعَاء', activity: 'مخبز', acceptingOrders: false }),
+ Object.freeze({ categoryId: 2, id: 17, name: 'Aden Market', city: 'عدن', activity: 'بقالة', acceptingOrders: true }),
+ Object.freeze({ categoryId: 2, id: 42, name: 'بقالة اليمن', city: 'صنعاء', activity: 'بقالة', acceptingOrders: true }),
 ]);
 
 test('all terms must match the same published store across name, city or activity', () => {
@@ -57,10 +57,10 @@ test('configured delivery needs active coverage, while browsing and pickup remai
  assert.deepEqual(searchPublishedStores(stores,'المعلا'),[]);
 });
 
-test('activity selection combines with search and resets without changing store data', () => {
- assert.deepEqual(searchPublishedStores(rows,'',{activity:'بقالة'}),[rows[1],rows[2]]);
- assert.deepEqual(searchPublishedStores(rows,'عدن',{activity:'بقالة'}),[rows[1]]);
- assert.deepEqual(searchPublishedStores(rows,'7',{activity:'بقالة'}),[]);
+test('platform category selection combines with search and resets without changing store data', () => {
+ assert.deepEqual(searchPublishedStores(rows,'',{categoryId:2}),[rows[1],rows[2]]);
+ assert.deepEqual(searchPublishedStores(rows,'عدن',{categoryId:2}),[rows[1]]);
+ assert.deepEqual(searchPublishedStores(rows,'7',{categoryId:2}),[]);
  assert.strictEqual(searchPublishedStores(rows,'',{}),rows);
 });
 

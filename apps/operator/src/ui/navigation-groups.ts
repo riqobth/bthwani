@@ -22,7 +22,7 @@ export const navigationGroups=[
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
  {key:'platform',label:'إدارة المنصة',items:[
-  ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
+  ['discovery-categories','تصنيفات الصفحة الرئيسية','overview'],['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
   ['feature-feasibility','دراسات الجدوى','analytics'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];

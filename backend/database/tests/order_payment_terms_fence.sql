@@ -18,7 +18,7 @@ BEGIN
  city:=geography.create_city(operator_id,'YE','Payment terms city');
  area:=geography.create_service_area(operator_id,city,'Payment terms area');
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Payment terms fixture');
- ASSERT merchants.save_draft(merchant,store,1,'Payment terms fixture','City','Street','Food','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Payment terms fixture','City','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم'),'submitted')=2;
  ASSERT merchants.review_submission(operator_id,store,2,'publish','')=3;
  ASSERT merchants.set_store_availability(merchant,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area])=2;
  item:=catalog.create_item(merchant,store,gen_random_uuid(),'Fixture','piece',100,'YER',20,true);

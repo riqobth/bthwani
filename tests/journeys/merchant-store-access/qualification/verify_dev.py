@@ -17,7 +17,7 @@ from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 BATCHABLE_JOURNEYS += ('merchant-order-attention','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
-BATCHABLE_JOURNEYS += ('store-index-html',)
+BATCHABLE_JOURNEYS += ('store-index-html','platform-categories')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -79,6 +79,12 @@ def stop_api(process):
    process.kill();process.wait(timeout=5)
    raise RuntimeError('API failed to drain')
 def sql(q, database='stores'): return docker('exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-At','-c',q)
+@functools.lru_cache(maxsize=8)
+def store_category_id(name):
+ if name not in ('المطاعم','البقالات والسوبر ماركت','المخابز والحلويات'):raise ValueError('unknown fixture category')
+ return int(sql("SELECT id FROM merchants.discovery_categories WHERE name_ar='"+name+"'"))
+def draft_payload(profile):
+ return {k:v for k,v in profile.items() if k!='activity'}
 def wait(fn):
  for i in range(180):
   try:
@@ -273,7 +279,7 @@ try:
     print('INFO rebuilding stale backend/bthwani-api from current sources',flush=True)
     sp.run([go_bin,'build','-mod=readonly','-o',str(api_binary),'./cmd/api'],cwd=P,check=True)
   legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if primary_mode=='return-review-upgrade-only' else api_binary
-  if any(mode in focused_journeys for mode in ('account-recovery','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund')):
+  if any(mode in focused_journeys for mode in ('account-recovery','platform-categories','customer-order-qualification','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund')):
    stage='account recovery role gateway'
    class RecoveryUIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -509,7 +515,7 @@ try:
     check('comparison Store created',st==200)
     sid=store['id']
     check('comparison Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+     {'name':'متجر المقارنة','city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))[0]==200)
     check('comparison Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
      {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
     st,target=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e3234567-1111-4111-8111-222222222222',
@@ -878,6 +884,29 @@ try:
    if mode in ('inspected-refund','partial-inspected-refund','multiline-inspected-refund','coupon-inspected-refund') and os.environ.get('BTHWANI_BROWSER')!='1':
     raise RuntimeError('inspected-refund requires BTHWANI_BROWSER=1')
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='platform-categories':
+    if os.environ.get('BTHWANI_BROWSER')!='1':raise RuntimeError('platform-categories requires BTHWANI_BROWSER=1')
+    stage='platform categories fixture'
+    name='متجر فئات الاختبار'
+    st,store=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':name},token(a[1]))
+    check('category fixture Store created',st==200)
+    sid=store['id']
+    st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع الاختبار',
+     'categoryId':store_category_id('المطاعم'),'revision':'1','stage':'submitted'},token(a[1]))
+    check('category fixture Store submitted',st==200)
+    check('category fixture Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+     {'decision':'publish','revision':'2','note':''},token(c[1]))[0]==200)
+    check('category fixture Store joins marketplace',call(url,f'/stores/{sid}/marketplace-consent','PUT',
+     {'allowed':True,'revision':'1'},token(a[1]))[0]==200)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'platform-categories/browser.cjs'],
+     input=json.dumps([role_origins,a[2:],c[2:],name]),text=True,timeout=180,check=True)
+    categories=get('/discovery-categories')[1]
+    category=next(x for x in categories if x['nameAr']=='مطاعم مخصصة للمنصة')
+    check('Store category assignment persists',get(f'/public/stores/{sid}')[1]['categoryId']==category['id'])
+    requests=get(f'/stores/{sid}/product-category-requests',a[1])[1]
+    check('Merchant category request approved into platform taxonomy',
+     any(x['nameAr']=='تصنيف اختبار مقترح' and x['state']=='approved' for x in requests))
+    return
    if mode in ('measured-quantity','measured-procurement'):
     from types import SimpleNamespace
     from harness import SyntheticIdentity
@@ -977,7 +1006,7 @@ try:
      st,draft=call(url,'/stores','POST',{'requestId':f'b0000000-0000-4000-8000-00000000000{index}','name':name},token(a[1]))
      assert st==200
      sid=draft['id'];stores.append(sid)
-     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{sid}/draft','PUT',{'name':name,'city':'عدن','address':'شارع 1','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert call(url,f'/operator/store-submissions/{sid}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
      assert call(url,f'/stores/{sid}/staff','POST',{'personId':index+1,'role':'orders'},token(a[1]))[0] in (200,201)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-store-access/staff-scope-browser.cjs'],
@@ -1080,7 +1109,7 @@ try:
      check('Store with duplicate display name created',st==200)
      store_id=draft['id']
      check('Store with duplicate display name submitted',call(url,f'/stores/{store_id}/draft','PUT',
-      {'name':name,'city':'عدن','address':'شارع الاختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+      {'name':name,'city':'عدن','address':'شارع الاختبار','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200)
      ids.append(store_id)
     assert ids[0]!=ids[1]
     if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -1186,7 +1215,7 @@ try:
     st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
     check('focused store draft created',st==200)
     f_store_id=f_draft['id']
-    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200)
     check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'مراجعة' if mode=='marketplace-consent' else '','revision':'2'},token(c[1]))[0]==200)
    if mode not in ('marketplace-consent','pickup-branch'):
     if historical_refund:
@@ -1248,7 +1277,7 @@ try:
      assert st==200
      second_id=second['id']
      assert call(url,f'/stores/{second_id}/marketplace-consent','PUT',{'allowed':True,'revision':'1'},token(a[1]))[0]==200
-     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+     assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر مراجعة السوق','city':'عدن','address':'شارع 2','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
      assert get(f'/public/stores/{second_id}')[0]==404
      sp.run([os.environ['BTHWANI_NODE'],TEST/'marketplace-consent-browser.cjs'],
       input=json.dumps([url,a[2:],f_store_id,'متجر سريع',c[2:],second_id,b[2:],item['id'],preview_area,campaign_id]),text=True,timeout=150,check=True)
@@ -1458,7 +1487,7 @@ try:
     st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))
     assert st==200
     second_id=second['id']
-    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200
+    assert call(url,f'/stores/{second_id}/draft','PUT',{'name':'متجر نطاق آخر','city':'عدن','address':'شارع 2','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(a[1]))[0]==200
     assert call(url,f'/operator/store-submissions/{second_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','notification-scope'],
      input=json.dumps([url,a[2:],b[2:],a[2:],{'first':f_store_id,'second':second_id},'متجر سريع']),text=True,timeout=100,check=True)
@@ -4365,9 +4394,9 @@ try:
   check('new Store isolated',get('/stores/'+str(created['id']),b[1])[0]==404)
   check('new Store readable by owner',get('/stores/'+str(created['id']),a[1])==(200,created))
   profile_path='/stores/'+str(created['id'])+'/draft'
-  def save(body,t=a[1]):return call(url,profile_path,'PUT',body,token(t))
+  def save(body,t=a[1]):return call(url,profile_path,'PUT',draft_payload(body),token(t))
   status,profile=get(profile_path,a[1])
-  check('draft begins incomplete and unpublished',status==200 and profile==dict(name=draft['name'],city='',address='',activity='',revision='1',stage='draft'))
+  check('draft begins incomplete and unpublished',status==200 and profile==dict(name=draft['name'],city='',address='',activity='',categoryId=None,revision='1',stage='draft'))
   check('incomplete submission denied',save({**profile,'stage':'submitted'})[0]==400)
   check('owner cannot self-publish',save({**profile,'stage':'published'})[0]==400)
   check('unmapped profile requests forbidden',get(profile_path,c[1])[0]==403 and save(profile,c[1])[0]==403)
@@ -4378,7 +4407,7 @@ try:
   sql(f"INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (2,{created['id']})")
   check('read grant cannot edit or inspect profile',get('/stores/'+str(created['id']),b[1])[0]==200 and get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
-  profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='مخبز',name=n) for n in ['متجر أول','متجر ثان']]
+  profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='المخابز والحلويات',categoryId=store_category_id('المخابز والحلويات'),name=n) for n in ['متجر أول','متجر ثان']]
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    saved=list(pool.map(save,profiles))
   check('only one concurrent edit wins',sorted(r[0] for r in saved)==[200,409])
@@ -4399,7 +4428,7 @@ try:
   check('merchant D creates draft for publication',st==200 and pub_store['name']==pub_req['name'])
   pub_id=pub_store['id']
   pub_profile_path=f'/stores/{pub_id}/draft'
-  pub_draft=dict(name=pub_req['name'],city='صنعاء',address='شارع الزبيري',activity='بقالة',revision='1',stage='submitted')
+  pub_draft=dict(name=pub_req['name'],city='صنعاء',address='شارع الزبيري',categoryId=store_category_id('البقالات والسوبر ماركت'),revision='1',stage='submitted')
   st,pub_submitted=call(url,pub_profile_path,'PUT',pub_draft,token(d[1]))
   check('merchant D submits complete store',st==200 and pub_submitted['stage']=='submitted' and pub_submitted['revision']=='2')
   check('non-operators denied submission queue',get('/operator/store-submissions',a[1])[0]==403 and get('/operator/store-submissions',c[1])[0]==403)
@@ -4428,7 +4457,7 @@ try:
   check('merchant consents to marketplace discovery',consent[0]==200 and consent[1]['allowed'])
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'البقالات والسوبر ماركت','categoryId':store_category_id('البقالات والسوبر ماركت'),'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
   check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
   check('marketplace consent does not grant search indexing',get(f'/public/stores/{pub_id}?includeServiceAreas=true')[1]['indexable'] is False)
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
@@ -4443,7 +4472,7 @@ try:
     ROLLBACK;""")
   check('weekly schedule uses Sunday rollover and inclusive-open exclusive-close Aden boundaries','false,true,true,false' in boundary_results.splitlines())
   st,d_profile=get(pub_profile_path,d[1])
-  check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
+  check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',draft_payload(dict(d_profile,stage='draft')),token(d[1]))[0]==409)
   stage='store catalog and offers'
   check('runtime cannot write catalog items directly',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.store_items','INSERT,UPDATE,DELETE')")=='t')
   check('unpublished store public catalog returns 404',get(f"/public/stores/{created['id']}/items")[0]==404)
@@ -5002,17 +5031,17 @@ try:
    op_pub_req={'name':'متجر مراجعة النشر','requestId':'e2234567-1111-4111-8111-111111111111'}
    st,op_ret_store=create(d[1],op_ret_req)
    check('merchant D creates draft for operator return browser test',st==200)
-   st,_=call(url,f"/stores/{op_ret_store['id']}/draft",'PUT',{'name':op_ret_req['name'],'city':'صنعاء','address':'شارع حدة','activity':'بقالة','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f"/stores/{op_ret_store['id']}/draft",'PUT',{'name':op_ret_req['name'],'city':'صنعاء','address':'شارع حدة','categoryId':store_category_id('البقالات والسوبر ماركت'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits return candidate store',st==200)
    st,op_pub_store=create(d[1],op_pub_req)
    check('merchant D creates draft for operator publish browser test',st==200)
-   st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
    direct_req={'name':'متجر بالرابط المباشر','requestId':'e4234567-1111-4111-8111-111111111111'}
    st,direct_store=create(d[1],direct_req)
    check('merchant D creates the direct-only publication candidate',st==200)
    sid=direct_store['id']
-   st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))
    check('merchant submits one Store for direct-only admission',st==200)
    decision={'decision':'publish','revision':'2','note':''}
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
@@ -5596,7 +5625,7 @@ try:
     check('Second checkout Store draft created',st==200)
     sid=second_store['id']
     check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
-      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+      {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','categoryId':store_category_id('المخابز والحلويات'),'revision':'1','stage':'submitted'},token(d[1]))[0]==200)
     check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
       {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
     second_store_id=second_store['id']
@@ -5734,7 +5763,7 @@ try:
    status,pickup_draft=call(url,'/stores','POST',{'requestId':'d9700000-0000-4000-8000-000000000003','name':pickup_name},token(d[1]))
    check('isolated browser pickup Store created',status==200)
    pickup_id=pickup_draft['id']
-   check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+   check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','categoryId':store_category_id('البقالات والسوبر ماركت'),'stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
    status,pickup_item=seed_legacy_item(f'/stores/{pickup_id}/items',{'requestId':'d9700000-0000-4000-8000-000000000004','title':'صنف اختبار الاستلام','unit':'حبة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(d[1]))
    check('isolated branch pickup catalogue fixture',status==200)
    status,pickup_city=call(url,'/operator/cities','POST',{'name':'مدينة الاستلام التجريبية','countryCode':'YE'},token(op[1]))

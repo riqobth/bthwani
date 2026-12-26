@@ -10,7 +10,7 @@ INSERT INTO operators.operators(id,person_id,state) VALUES(19827001,19827001,'ac
 INSERT INTO finance.synthetic_refund_approvers(person_id) VALUES(19827001);
 INSERT INTO merchants.merchants(id,person_id,state) VALUES(19827002,19827002,'active'),(19827005,19827005,'active');
 DO $$
-DECLARE
+DECLARE fixture_category bigint; category_product jsonb;
  op uuid:='19827001-0000-4000-8000-000000000001'; m uuid:='19827002-0000-4000-8000-000000000001';
  c uuid:='19827003-0000-4000-8000-000000000001'; other uuid:='19827004-0000-4000-8000-000000000001';
  m2 uuid:='19827005-0000-4000-8000-000000000001'; branch uuid:=gen_random_uuid();
@@ -20,15 +20,20 @@ DECLARE
  central jsonb:=jsonb_build_object('name','Measured lifecycle','city','Aden','address','Street');
  body jsonb; title text; version text; receipt jsonb; refund jsonb; previous bigint;
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  city:=geography.create_city(op,'YE','Measured lifecycle city');
  area:=geography.create_service_area(op,city,'Measured lifecycle area');
  store:=merchants.create_draft(m,gen_random_uuid(),'Measured lifecycle');
- ASSERT merchants.save_draft(m,store,1,'Measured lifecycle','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(m,store,1,'Measured lifecycle','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  ASSERT merchants.set_store_availability(m,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  ASSERT merchants.save_pickup_branch(m,store,branch,0,'Pickup','Branch road',area,true,true)->>'id'=branch::text;
  SELECT revision INTO branch_rev FROM merchants.store_branches WHERE store_id=store AND id=branch;
- j:=catalog.save_shared_product(op,0,0,'Measured rice','Brand','Bulk','{}','00000000000017');
+ category_product:=catalog.save_shared_product(op,0,0,'Measured rice','Brand','Bulk','{}','00000000000017');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ j:=category_product;
  v:=(j->>'variantId')::bigint;
  j:=catalog.create_variable_sale_offer(m,store,v,gen_random_uuid(),'mass',2500,'YER',0,true);
  item:=(j->>'itemId')::bigint; ASSERT item>0;
@@ -58,7 +63,7 @@ BEGIN
  ASSERT catalog.marketplace_variable_barcode_offers('00000000000017',item)='[]'::jsonb;
  ASSERT catalog.marketplace_variable_barcode_offers('invalid',0)='[]'::jsonb;
  store2:=merchants.create_draft(m2,gen_random_uuid(),'Private measured');
- ASSERT merchants.save_draft(m2,store2,1,'Private measured','Aden','Street2','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(m2,store2,1,'Private measured','Aden','Street2',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store2,2,'publish','')=3;
  ASSERT merchants.set_store_availability(m2,store2,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
  j:=catalog.create_variable_sale_offer(m2,store2,v,gen_random_uuid(),'mass',2500,'YER',100,true);
@@ -68,7 +73,9 @@ BEGIN
  ASSERT jsonb_array_length(catalog.marketplace_variable_barcode_offers('00000000000017',0))=2;
  ASSERT merchants.set_marketplace_consent(m2,store2,2,false)=3;
  ASSERT jsonb_array_length(catalog.marketplace_variable_barcode_offers('00000000000017',0))=1;
- j:=catalog.save_shared_product(op,0,0,'Ordinary','Brand','Box','{}','');
+ category_product:=catalog.save_shared_product(op,0,0,'Ordinary','Brand','Box','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ j:=category_product;
  v2:=(j->>'variantId')::bigint;
  j:=catalog.create_shared_catalogue_offer(m,store,v2,gen_random_uuid(),'unit',100,'YER',20,true);
  normal:=(j->>'itemId')::bigint; ASSERT normal>0;

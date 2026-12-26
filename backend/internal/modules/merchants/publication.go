@@ -35,26 +35,14 @@ func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, b
 	}, revision, true
 }
 
-func submissionFromSubmitted(v merchantsqueries.OperatorsSubmittedStore) httpapi.StoreSubmission {
+func submissionFromReviewable(v merchantsqueries.GetReviewableStoreRow) httpapi.StoreSubmission {
 	return httpapi.StoreSubmission{
 		Id:         v.ID,
 		Name:       v.Name,
 		City:       v.City,
 		Address:    v.Address,
 		Activity:   v.Activity,
-		Stage:      httpapi.StoreSubmissionStage(v.Stage),
-		Revision:   strconv.FormatInt(v.Revision, 10),
-		ReviewNote: v.ReviewNote,
-	}
-}
-
-func submissionFromReviewable(v merchantsqueries.OperatorsReviewableStore) httpapi.StoreSubmission {
-	return httpapi.StoreSubmission{
-		Id:         v.ID,
-		Name:       v.Name,
-		City:       v.City,
-		Address:    v.Address,
-		Activity:   v.Activity,
+		CategoryId: categoryIDPointer(v.CategoryID),
 		Stage:      httpapi.StoreSubmissionStage(v.Stage),
 		Revision:   strconv.FormatInt(v.Revision, 10),
 		ReviewNote: v.ReviewNote,
@@ -72,7 +60,7 @@ func (a Merchants) ListStoreSubmissions(w http.ResponseWriter, r *http.Request) 
 	}
 	out := make([]httpapi.StoreSubmission, 0, len(rows))
 	for _, v := range rows {
-		out = append(out, submissionFromSubmitted(v))
+		out = append(out, submissionFromReviewable(merchantsqueries.GetReviewableStoreRow(v)))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
@@ -163,6 +151,7 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 			City:                    v.City,
 			Address:                 v.Address,
 			Activity:                v.Activity,
+			CategoryId:              categoryIDPointer(v.CategoryID),
 			AcceptingOrders:         v.AcceptingOrders,
 			PauseReason:             v.PauseReason,
 			PickupEnabled:           v.PickupEnabled,
@@ -232,6 +221,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		City:                    v.City,
 		Address:                 v.Address,
 		Activity:                v.Activity,
+		CategoryId:              categoryIDPointer(v.CategoryID),
 		AcceptingOrders:         v.AcceptingOrders,
 		PauseReason:             v.PauseReason,
 		PickupEnabled:           v.PickupEnabled,
@@ -260,7 +250,7 @@ func (a Merchants) ListOperatorPublishedStores(w http.ResponseWriter, r *http.Re
 	}
 	out := make([]httpapi.StoreSubmission, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, submissionFromReviewable(row))
+		out = append(out, submissionFromReviewable(merchantsqueries.GetReviewableStoreRow(row)))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }

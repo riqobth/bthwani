@@ -84,7 +84,7 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'details'}>
         {profile ? (
           <Stack gap="lg">
-            <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
             {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}
               client={client} session={session} storeId={store.id} setting={setting} active={settingsSection==='details'} busy={busy}/>):null}
           </Stack>

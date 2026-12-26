@@ -17,7 +17,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
         c:=geography.create_city({operator},'YE','Order payment race city');
         a:=geography.create_service_area({operator},c,'Order payment race area');
         s:=merchants.create_draft({merchant},gen_random_uuid(),'Order payment race store');
-        PERFORM merchants.save_draft({merchant},s,1,'Order payment race store','City','Street','Food','submitted');
+        PERFORM merchants.save_categorized_draft({merchant},s,1,'Order payment race store','City','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم'),'submitted');
         PERFORM merchants.review_submission({operator},s,2,'publish','');
         PERFORM merchants.set_store_availability({merchant},s,1,true,'',true,true,next_service_area_ids=>ARRAY[a]);
         PERFORM catalog.create_item({merchant},s,gen_random_uuid(),'Payment race item','piece',100,'YER',30,true);

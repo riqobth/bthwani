@@ -31,7 +31,7 @@ DECLARE
  version text; preview jsonb; receipt jsonb; account bigint; other_account bigint; balance bigint; entry bigint; snapshot jsonb;
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Coupon refund store');
- ASSERT merchants.save_draft(merchant,store,1,'Coupon refund store','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Coupon refund store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  item:=catalog.create_item(merchant,store,gen_random_uuid(),'First','unit',1001,'YER',20,true);
  other_item:=catalog.create_item(merchant,store,gen_random_uuid(),'Second','unit',503,'YER',20,true);

@@ -39,3 +39,25 @@ func (a Catalog) SearchMarketplaceOffers(w http.ResponseWriter, r *http.Request,
 	}
 	httpapi.WriteJSON(w, 200, offers)
 }
+
+func (a Catalog) BrowseMarketplaceCategoryOffers(w http.ResponseWriter, r *http.Request, params httpapi.BrowseMarketplaceCategoryOffersParams) {
+	offset := int64(0)
+	if params.Offset != nil {
+		offset = *params.Offset
+	}
+	values := r.URL.Query()
+	if !httpapi.ValidSafeID(params.CategoryId) || offset < 0 || offset > marketplaceSearchMaxOffset ||
+		len(values["categoryId"]) != 1 || len(values["offset"]) > 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.MarketplaceCategoryOffers(r.Context(), catalogqueries.MarketplaceCategoryOffersParams{
+		CategoryID: params.CategoryId, PageOffset: offset,
+	})
+	var offers []httpapi.PublicCatalogItem
+	if err != nil || json.Unmarshal(raw, &offers) != nil || offers == nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, offers)
+}

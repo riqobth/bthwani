@@ -5,48 +5,21 @@ import {openMarketplaceBanner} from './MarketplaceBanner';
 import {MarketplaceBannerRail} from './MarketplaceBannerRail';
 import {DiscoveryHero} from './DiscoveryHero';
 import {useMarketplaceFavoritePage} from './FavoriteStores';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {isProductCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
+import {useProductCategories} from './useProductCategories';
 import type {productClient,ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
 import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import {discoveryCategoryGlyphs} from './discovery-category-glyphs';
 import {router} from 'expo-router';
 import {Modal,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
-import {Image} from 'expo-image';
 import type {StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 
-const categoryImages={
- produce:require('../../../assets/category-produce.png'),
- bakery:require('../../../assets/category-bakery.png'),
- restaurant:require('../../../assets/category-restaurant.png'),
- grocery:require('../../../assets/category-grocery.png'),
-};
-function categoryImage(activity:string){
- if(/مخبز|مخابز|حلويات|فرن/.test(activity))return categoryImages.bakery;
- if(/مطعم|مطاعم|مأكولات/.test(activity))return categoryImages.restaurant;
- if(/خضار|فواكه/.test(activity))return categoryImages.produce;
- if(/سوبر|بقالة|ماركت/.test(activity))return categoryImages.grocery;
- return undefined;
-}
-type Icon=React.ComponentProps<typeof Feather>['name'];
-const services=[
- ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
- ['parcels','package','وصل لي','أرسل غرضًا من نقطة إلى نقطة',{parcels:'1'}],
- ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
-] as const;
-function activityIcon(activity:string):Icon{
- if(/مخبز|مخابز|حلويات|فرن/.test(activity))return 'coffee';
- if(/مطعم|مطاعم|مأكولات/.test(activity))return 'shopping-bag';
- if(/خضار|فواكه/.test(activity))return 'sun';
- if(/سوبر|بقالة|ماركت/.test(activity))return 'shopping-cart';
- if(/صيدلية/.test(activity))return 'plus-circle';
- return 'grid';
-}
-
-// A Store has no verified public logo in the current Store contract. Keep
-// activity illustrations in the category picker, where they identify sections.
 function StoreAvatar({name,wide}:{name:string;wide:boolean}){
  const t=useDesignTheme(),typeStyle=useDesignTypography();
  const word=name.trim().split(/\s+/).at(-1)??'';
@@ -59,17 +32,17 @@ function StoreAvatar({name,wide}:{name:string;wide:boolean}){
  </View>;
 }
 
-function CategoryChip({category,selected,onPress,tile=false}:{category:string;selected:boolean;onPress:()=>void;tile?:boolean}){
+function CategoryTile({category,onPress,tile=false}:{category:{id:number;nameAr:string;icon:DiscoveryCategoryIcon};onPress:()=>void;tile?:boolean}){
  const t=useDesignTheme();
- const [focused,setFocused]=useState(false);
- return <Pressable {...(Platform.OS==='web'?{'aria-pressed':selected}:{})} accessibilityRole="button" accessibilityLabel={category||'الكل'} accessibilityState={{selected}}
-  onPress={onPress} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-  style={{backgroundColor:selected?t.tint:t.surface,borderColor:focused?t.focus:selected?t.accent:t.border,borderWidth:1,
-   borderRadius:14,padding:12,...(tile?{flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,justifyContent:'center' as const}:{minWidth:88}),alignItems:'center',gap:6}}>
-  {categoryImage(category)?<Image source={categoryImage(category)} contentFit="cover"
-   accessibilityLabel="صورة توضيحية للقسم" style={{width:tile?64:56,height:tile?44:38,borderRadius:8}}/>:
-   <Feather name={activityIcon(category)} size={tile?30:23} color={t.accent}/>}
-  <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
+ const icon=category.icon;
+ return <Pressable accessibilityRole="button" accessibilityLabel={category.nameAr} onPress={onPress}
+  style={({pressed})=>({backgroundColor:pressed?t.tint:t.surface,borderColor:t.border,borderWidth:1,
+   borderRadius:14,padding:12,...(tile?{flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,justifyContent:'center' as const}:{minWidth:88}),
+   alignItems:'center',gap:6})}>
+  {isProductCategoryIcon(icon)?
+   <Feather name={icon==='shirt'?'shopping-bag':icon} size={tile?30:23} color={t.accent}/>:
+   <MaterialCommunityIcons name={discoveryCategoryGlyphs[icon]} size={tile?30:23} color={t.accent}/>}
+  <Body align="center">{category.nameAr}</Body>
  </Pressable>;
 }
 
@@ -89,11 +62,35 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const favorites=useMarketplaceFavoritePage(api,session,scope,
   barcodeOpen||productSearchOpen?'':result.items.map(store=>store.id).join(','));
  const t=useDesignTheme();
- const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
+ const [discoveryCategoryAttempt,setDiscoveryCategoryAttempt]=useState(0);
+ const [discoveryCategoryRead,setDiscoveryCategoryRead]=useState<{api:typeof api;attempt:number;items:DiscoveryCategory[]|null}>();
+ useEffect(()=>{
+  if(browseOnly)return;
+  let live=true;
+  void api.publicDiscoveryCategories().then(items=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items})},
+   ()=>{if(live)setDiscoveryCategoryRead({api,attempt:discoveryCategoryAttempt,items:null})});
+  return ()=>{live=false};
+ },[api,browseOnly,discoveryCategoryAttempt]);
+ const discoveryCategories=discoveryCategoryRead?.api===api&&discoveryCategoryRead.attempt===discoveryCategoryAttempt?discoveryCategoryRead.items:undefined;
+ const categoryRead=useProductCategories(api,!browseOnly&&!query.trim());
+ const categoryTree=productCategoryTree(categoryRead.items);
+ const rootCategories=categoryTree.filter(r=>r.depth===0).map(r=>r.category);
+ function openDiscoveryCategory(c:DiscoveryCategory){
+  setCategoriesOpen(false);setBarcodeOpen(false);setProductSearchOpen(false);
+  if(c.destination==='stores'){
+   onFilters({...filters,categoryId:c.id});
+   router.replace({pathname:'/',params:{browse:'1'}});
+  }else if(c.destination==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
+  else router.replace({pathname:'/',params:{rides:'1'}});
+ }
+ function openCategory(c:PublicProductCategory){
+  setCategoriesOpen(false);setBarcodeOpen(false);setProductSearchOpen(true);
+  productSearch.openCategory(c.id,c.nameAr);
+ }
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
  const selectedArea=serviceAreas.find(a=>a.serviceAreaId===filters.serviceAreaId);
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?(serviceAreasState==='error'?'تعذّر التحقق من منطقة الخدمة المختارة':serviceAreasState==='loading'?'جارٍ التحقق من منطقة الخدمة المختارة...':'منطقة الخدمة المختارة غير ظاهرة حاليًا'):'';
- const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,filters.activity].filter(Boolean).join(' · ');
+ const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,discoveryCategories?.find(c=>c.id===filters.categoryId)?.nameAr].filter(Boolean).join(' · ');
  const searching=query.trim().length>0;
  return <Stack gap="lg">
   <Stack gap="sm">
@@ -119,41 +116,18 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpen}/>:null}
   {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<MarketplaceBannerRail banners={banners} imageUri={api.publicBannerImageUri} onOpen={banner=>openMarketplaceBanner(banner,onOpen)}/>:null}
   {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen&&banners.length>0?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{bannerOffers:'1'}})}>جميع اللافتات المصوّرة</Button>:null}
-  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&!filtersOpen?<Stack gap="sm" testID="customer-services-hub">
-   <SectionTitle>خدمات بثواني</SectionTitle>
-   <View style={{flexDirection:'row',gap:spacing.sm}}>
-    {services.map(([key,icon,label,desc,params])=>
-      <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
-       onPress={()=>router.replace({pathname:'/',params})}
-       style={({pressed})=>({flex:1,minWidth:0,alignItems:wide?'flex-start':'center',gap:spacing.sm,
-        padding:wide?spacing.lg:spacing.sm,borderRadius:radii.card,borderWidth:1,borderColor:t.border,
-        backgroundColor:pressed?t.tint:t.surface,...elevation.card})}>
-       <Stack background="tint" radius="medium" padding="sm" alignItems="center" justifyContent="center">
-        <Feather name={icon} size={22} color={t.accent}/>
-       </Stack>
-       <Stack gap="xxs">
-        {wide?<ItemTitle>{label}</ItemTitle>:<Body size="caption" emphasis="strong" align="center">{label}</Body>}
-        {wide?<Body size="caption" color="muted">{desc}</Body>:null}
-       </Stack>
-      </Pressable>
-     )}
-   </View>
-  </Stack>:null}
   {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
-  {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">
+  {!browseOnly&&!searching&&!filtersOpen?<Stack gap="sm">
    <Row alignItems="center" justifyContent="space-between" gap="sm">
-    <SectionTitle>الأقسام</SectionTitle>
+    <SectionTitle>التصنيفات والخدمات</SectionTitle>
     <Button compact variant="secondary" onPress={()=>setCategoriesOpen(true)}>كل التصنيفات</Button>
    </Row>
-   <Row gap="sm" flexWrap="wrap">
-    {['',...categories.slice(0,4)].map(category=>{
-     const selected=(filters.activity??'')===category;
-     return <CategoryChip key={category||'all'} category={category} selected={selected}
-      onPress={()=>onFilters({...filters,activity:category||undefined})}/>;
-    })}
-   </Row>
+   {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
+    <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
+    <Row gap="sm" flexWrap="wrap">{discoveryCategories.slice(0,4).map(c=>
+     <CategoryTile key={c.id} category={c} onPress={()=>openDiscoveryCategory(c)}/>)}</Row>}
    <Modal visible={categoriesOpen} transparent animationType="fade" onRequestClose={()=>setCategoriesOpen(false)}>
     <View style={{flex:1,backgroundColor:t.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
      <View accessibilityViewIsModal style={{width:'100%',maxWidth:560,maxHeight:'85%',backgroundColor:t.surface,
@@ -163,28 +137,19 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
        <Button compact variant="ghost" onPress={()=>setCategoriesOpen(false)}>إغلاق التصنيفات</Button>
       </Row>
       <ScrollView contentContainerStyle={{gap:12}}>
-       <Body emphasis="strong">الخدمات</Body>
        <Row gap="sm" flexWrap="wrap">
-        {services.map(([key,icon,label,,params])=><Pressable key={key} accessibilityRole="button"
-         accessibilityLabel={label}
-         onPress={()=>{setCategoriesOpen(false);router.replace({pathname:'/',params})}}
-         style={({pressed})=>({flexBasis:'30%',flexGrow:1,maxWidth:'33.333%',minHeight:100,
-          alignItems:'center',justifyContent:'center',gap:6,padding:12,borderRadius:14,
-          borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface})}>
-         <Feather name={icon} size={30} color={t.accent}/>
-         <Body align="center">{label}</Body>
-        </Pressable>)}
-       </Row>
-       <Body emphasis="strong">تصنيفات المتاجر</Body>
-       <Row gap="sm" flexWrap="wrap">
-        {['',...categories].map(category=><CategoryChip key={category||'all'} category={category} tile
-         selected={(filters.activity??'')===category}
-         onPress={()=>{onFilters({...filters,activity:category||undefined});setCategoriesOpen(false)}}/>)}
+        {(discoveryCategories??[]).map(c=><CategoryTile key={c.id} category={c} tile onPress={()=>openDiscoveryCategory(c)}/>)}
        </Row>
       </ScrollView>
      </View>
     </View>
    </Modal>
+  </Stack>:null}
+  {!browseOnly&&!searching&&!filtersOpen?<Stack gap="sm">
+   <SectionTitle>تصنيفات المنتجات</SectionTitle>
+   {categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
+    <Button variant="secondary" onPress={categoryRead.retry}>إعادة تحميل تصنيفات المنتجات</Button>:
+    <Row gap="sm" flexWrap="wrap">{rootCategories.map(c=><CategoryTile key={c.id} category={c} onPress={()=>openCategory(c)}/>)}</Row>}
   </Stack>:null}
   {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>

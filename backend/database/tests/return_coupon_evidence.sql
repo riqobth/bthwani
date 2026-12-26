@@ -19,7 +19,7 @@ DECLARE
  snapshot jsonb; old_snapshot jsonb; page jsonb; detail jsonb; attestation jsonb; version text; old_version text;
 BEGIN
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Coupon evidence store');
- ASSERT merchants.save_draft(merchant,store,1,'Coupon evidence store','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Coupon evidence store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  item:=catalog.create_item(merchant,store,gen_random_uuid(),'First','unit',500,'YER',20,true);
  other_item:=catalog.create_item(merchant,store,gen_random_uuid(),'Second','unit',100,'YER',20,true);

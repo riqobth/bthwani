@@ -201,6 +201,8 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/me", ap)
 	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
+	mux.Handle("/catalogue/categories", ap)
+	mux.Handle("/discovery-categories", ap)
 	mux.Handle("/sessions", ap)
 	mux.Handle("/sessions/", ap)
 	mux.Handle("/self-service/login/browser", ap)

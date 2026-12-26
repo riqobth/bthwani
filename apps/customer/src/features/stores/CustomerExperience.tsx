@@ -29,7 +29,7 @@ export function CustomerExperience(){
  const preview=useDesignPreview();
  const [inspected,setInspected]=useState<Offer|null>(null);
  const [store,setStore]=useState(()=>new URLSearchParams(window.location.search).has('previewStore'));
- const previewStore:PublishedStore={id:1,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
+ const previewStore:PublishedStore={id:1,categoryId:null,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
  const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
  const extra:Record<string,string>={support:'الدعم',parcels:'وصل لي',rides:'الرحلات'};

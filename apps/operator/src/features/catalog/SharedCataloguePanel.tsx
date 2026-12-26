@@ -1,4 +1,5 @@
 import {ProductCategoriesPanel} from './ProductCategoriesPanel';
+import {ProductCategoryRequestsPanel} from './ProductCategoryRequestsPanel';
 import {CatalogueProposalsPanel} from './CatalogueProposalsPanel';
 import {CatalogueImport} from './CatalogueImport';
 import {LegacyCataloguePanel} from './LegacyCataloguePanel';
@@ -28,6 +29,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [editor,setEditor]=useState<Editor|null>(null);
  const [legacyOpen,setLegacyOpen]=useState(false);
  const [categoryTarget,setCategoryTarget]=useState<SharedCatalogueVariant|null>(null);
+ const [proposalVersion,setProposalVersion]=useState(0);
  const [imageVariant,setImageVariant]=useState<SharedCatalogueVariant|null>(null);
  const [storeVariant,setStoreVariant]=useState<SharedCatalogueVariant|null>(null);
  const [stores,setStores]=useState<SharedCatalogueStore[]>([]);
@@ -138,9 +140,12 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
   </Space>
   <ProductCategoriesPanel client={client} session={session} target={categoryTarget} onTarget={setCategoryTarget}
-   onChanged={()=>load(term)} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-  <CatalogueProposalsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
-   onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})} onImage={setImageVariant}/>
+   onChanged={async()=>{setProposalVersion(v=>v+1);await load(term)}} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <ProductCategoryRequestsPanel client={client} session={session} onChanged={()=>load(term)}
+   onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+  <CatalogueProposalsPanel key={proposalVersion} client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+   onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})}
+   onImage={setImageVariant} onCategory={setCategoryTarget}/>
   <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
   {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
   <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>

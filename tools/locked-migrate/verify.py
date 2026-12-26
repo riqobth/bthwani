@@ -2387,6 +2387,27 @@ try:
         expected=max(int(p.name.split("_",1)[0]) for p in SOURCE.glob("*.sql"))
         check("All current product migrations applied before lock probes",
               result[0]==0 and version()==str(expected))
+        with (SOURCE.parent/"tests/central_product_taxonomy.sql").open() as fixture:
+            taxonomy=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
+                            "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if taxonomy.returncode: print("Central taxonomy fixture:",taxonomy.stderr[-2500:],flush=True)
+        check("Platform categories enforce ownership, hierarchy, assignment and discovery",taxonomy.returncode==0)
+        sql("INSERT INTO identity.people(id) VALUES (92671); "
+            "INSERT INTO identity.identity_links(provider_subject,person_id) VALUES ('92671000-0000-4000-8000-000000000001',92671); "
+            "INSERT INTO operators.operators(id,person_id,state) VALUES (92671,92671,'active')")
+        discovery_operator="92671000-0000-4000-8000-000000000001"
+        discovery_payload='{"nameAr":"تصنيف تزامن الظهور","destination":"stores","icon":"meat","sortOrder":9999,"active":true}'
+        discovery_id=json.loads(sql(f"SELECT merchants.manage_discovery_category('{discovery_operator}',0,gen_random_uuid(),NULL,'{discovery_payload}')"))["id"]
+        discovery_order=sql("SELECT jsonb_agg(jsonb_build_object('id',id,'revision',revision::text) ORDER BY sort_order DESC,id DESC) FROM merchants.discovery_categories")
+        order_call=f"SELECT merchants.order_discovery_categories('{discovery_operator}','{discovery_order}');"
+        edit_call=f"SELECT merchants.manage_discovery_category('{discovery_operator}',{discovery_id},NULL,1,'{discovery_payload.replace('9999','9998')}');"
+        first=cash_writer("BEGIN; SET LOCAL ROLE scope_runtime; "+edit_call+" SELECT pg_sleep(3); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        second=cash_writer("SET ROLE scope_runtime; "+order_call)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%order_discovery_categories%'")=="1")
+        one,two=finish(first),finish(second)
+        check("Concurrent discovery edits reject stale full-registry ordering",one[0]==two[0]==0 and two[1].strip()=="409" and
+              sql(f"SELECT sort_order||','||revision FROM merchants.discovery_categories WHERE id={discovery_id}")=="9998,2")
         with (SOURCE.parent/"tests/enterprise_service_retirement.sql").open() as fixture:
             retirement=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1",
                               "-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)

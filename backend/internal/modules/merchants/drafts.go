@@ -80,7 +80,7 @@ func (a Merchants) GetDraftProfile(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Activity: row.Activity, Address: row.Address, Revision: strconv.FormatInt(row.Revision, 10), Stage: httpapi.DraftProfileStage(row.Stage)})
+	httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Activity: row.Activity, Address: row.Address, Revision: strconv.FormatInt(row.Revision, 10), Stage: httpapi.DraftProfileStage(row.Stage), CategoryId: categoryIDPointer(row.CategoryID)})
 }
 
 func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.SaveDraftProfileParams) {
@@ -93,12 +93,26 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	// 500 Unicode code points can take 6000 bytes as escaped surrogate pairs.
-	f, ok := httpapi.DecodeStringFields(r.Body, 8192, "name", "city", "activity", "address", "stage", "revision")
-	revision, err := strconv.ParseInt(f["revision"], 10, 64)
-	if !ok || err != nil || revision < 1 || strconv.FormatInt(revision, 10) != f["revision"] ||
-		f["name"] == "" || !httpapi.ValidTextField(f["name"], 100) || !httpapi.ValidTextField(f["city"], 80) || !httpapi.ValidTextField(f["address"], 240) || !httpapi.ValidTextField(f["activity"], 80) ||
-		(f["stage"] != "draft" && f["stage"] != "submitted") ||
-		(f["stage"] == "submitted" && (f["city"] == "" || f["activity"] == "" || f["address"] == "")) {
+	f, ok := httpapi.DecodeNullableObjectFields(r.Body, 8192, []string{"categoryId"}, "name", "city", "address", "stage", "revision", "categoryId")
+	revisionText, rv := f["revision"].(string)
+	revision, err := strconv.ParseInt(revisionText, 10, 64)
+	name, n := f["name"].(string)
+	city, c := f["city"].(string)
+	address, ad := f["address"].(string)
+	stage, st := f["stage"].(string)
+	var category pgtype.Int8
+	if f["categoryId"] != nil {
+		id, valid := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		category = pgtype.Int8{Int64: id, Valid: true}
+	}
+	if !ok || !rv || err != nil || revision < 1 || strconv.FormatInt(revision, 10) != revisionText ||
+		!n || name == "" || !httpapi.ValidTextField(name, 100) || !c || !httpapi.ValidTextField(city, 80) ||
+		!ad || !httpapi.ValidTextField(address, 240) ||
+		!st || (stage != "draft" && stage != "submitted") || (stage == "submitted" && (city == "" || address == "" || !category.Valid)) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -106,8 +120,8 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	next, err := a.queries.SaveDraft(r.Context(), merchantsqueries.SaveDraftParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, DisplayName: f["name"],
-		City: f["city"], Activity: f["activity"], Address: f["address"], Stage: f["stage"],
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, DisplayName: name,
+		City: city, Address: address, CategoryID: category, Stage: stage,
 	})
 	switch {
 	case err != nil:
@@ -117,7 +131,12 @@ func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id i
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		f["revision"] = strconv.FormatInt(next, 10)
-		httpapi.WriteJSON(w, 200, f)
+		row, readErr := a.queries.OwnerDraft(r.Context(), merchantsqueries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
+		if readErr != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Address: row.Address, Activity: row.Activity,
+			Stage: httpapi.DraftProfileStage(row.Stage), Revision: strconv.FormatInt(row.Revision, 10), CategoryId: categoryIDPointer(row.CategoryID)})
 	}
 }

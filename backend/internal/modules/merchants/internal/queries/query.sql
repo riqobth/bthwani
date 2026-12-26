@@ -15,20 +15,20 @@ WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL;
 SELECT merchants.create_draft(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(display_name)::text)::bigint AS store_id;
 
 -- name: OwnerDraft :one
-SELECT name, city, address, activity, stage, revision
+SELECT name, city, address, activity::text AS activity, stage, revision, category_id
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2;
 
 -- name: SaveDraft :one
-SELECT merchants.save_draft(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
- sqlc.arg(expected)::bigint, sqlc.arg(display_name)::text, sqlc.arg(city)::text,
- sqlc.arg(address)::text, sqlc.arg(activity)::text, sqlc.arg(stage)::text)::bigint AS revision;
+SELECT merchants.save_categorized_draft(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.arg(display_name)::text,sqlc.arg(city)::text,
+ sqlc.arg(address)::text,sqlc.narg(category_id)::bigint,sqlc.arg(stage)::text)::bigint AS revision;
 
 -- name: ListStoreSubmissions :many
-SELECT id, name, city, address, activity, stage, revision, review_note
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
 FROM operators.submitted_stores ORDER BY id;
 
 -- name: GetReviewableStore :one
-SELECT id, name, city, address, activity, stage, revision, review_note
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
 FROM operators.reviewable_stores WHERE id = $1;
 
 -- name: ReviewSubmission :one
@@ -37,7 +37,7 @@ SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(ta
 
 -- name: ListPublishedStores :many
 SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
-discovery.store_rating(p.id)::text AS rating_json
+discovery.store_rating(p.id)::text AS rating_json,p.category_id
 FROM merchants.published_stores p ORDER BY p.id;
 
 -- name: GetPublishedStore :one
@@ -46,7 +46,7 @@ CASE WHEN sqlc.arg(include_next_opening)::boolean THEN
  coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
 EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
-discovery.store_rating(direct.id)::text AS rating_json
+discovery.store_rating(direct.id)::text AS rating_json,direct.category_id
 FROM merchants.direct_stores direct WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
@@ -112,7 +112,7 @@ SELECT merchants.preview_branch_pickup(sqlc.arg(subject)::uuid,sqlc.arg(target):
  sqlc.arg(branch)::uuid,sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.arg(public_address)::boolean)::jsonb AS result;
 
 -- name: ListOperatorPublishedStores :many
-SELECT r.id, r.name, r.city, r.address, r.activity, r.stage, r.revision, r.review_note
+SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id;
@@ -124,3 +124,16 @@ FROM merchants.owner_store_publication_settings WHERE provider_subject=$1 AND st
 -- name: SetStoreSearchIndexing :one
 SELECT merchants.set_store_search_indexing(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint,sqlc.arg(enabled)::boolean)::bigint AS revision;
+
+-- name: DiscoveryCategoryPage :one
+SELECT merchants.discovery_category_page(sqlc.narg(subject)::uuid,sqlc.arg(include_inactive)::boolean)::jsonb AS result;
+-- name: ManageDiscoveryCategory :one
+SELECT merchants.manage_discovery_category(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(request_key)::uuid,
+ sqlc.narg(expected)::bigint,sqlc.arg(payload)::jsonb)::jsonb AS result;
+-- name: StoreCategoryAssignments :one
+SELECT merchants.store_category_assignments(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: AssignStoreCategory :one
+SELECT merchants.assign_store_category(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(expected)::bigint,
+ sqlc.arg(category_id)::bigint)::jsonb AS result;
+-- name: OrderDiscoveryCategories :one
+SELECT merchants.order_discovery_categories(sqlc.arg(subject)::uuid,sqlc.arg(ordered)::jsonb)::jsonb AS result;

@@ -9,7 +9,7 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
 INSERT INTO operators.operators(id,person_id,state) VALUES (19828001,19828001,'active');
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (19828002,19828002,'active');
 DO $$
-DECLARE
+DECLARE fixture_category bigint; category_product jsonb;
  op uuid:='19828001-0000-4000-8000-000000000001';
  merchant uuid:='19828002-0000-4000-8000-000000000001';
  customer uuid:='19828003-0000-4000-8000-000000000001';
@@ -18,13 +18,18 @@ DECLARE
  result jsonb; report jsonb;
  central jsonb:=jsonb_build_object('name','Measured performance','city','Aden','address','Street');
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  city:=geography.create_city(op,'YE','Measured performance city');
  area:=geography.create_service_area(op,city,'Measured performance area');
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Measured performance');
- ASSERT merchants.save_draft(merchant,store,1,'Measured performance','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Measured performance','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  ASSERT merchants.set_store_availability(merchant,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- result:=catalog.save_shared_product(op,0,0,'Reporting rice','Brand','Bulk','{}','');
+ category_product:=catalog.save_shared_product(op,0,0,'Reporting rice','Brand','Bulk','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ result:=category_product;
  variant:=(result->>'variantId')::bigint;
  result:=catalog.create_variable_sale_offer(merchant,store,variant,gen_random_uuid(),'mass',2500,'YER',2000,true);
  item:=(result->>'itemId')::bigint;

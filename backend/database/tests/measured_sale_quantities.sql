@@ -11,7 +11,7 @@ INSERT INTO operators.operators(id,person_id,state) VALUES (19826001,19826001,'a
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (19826002,19826002,'active');
 SET LOCAL ROLE scope_runtime;
 DO $$
-DECLARE
+DECLARE fixture_category bigint; category_product jsonb;
  op uuid:='19826001-0000-4000-8000-000000000001';
  merchant uuid:='19826002-0000-4000-8000-000000000001';
  customer uuid:='19826003-0000-4000-8000-000000000001';
@@ -23,13 +23,18 @@ DECLARE
  ship_key uuid:=gen_random_uuid(); branch uuid:=gen_random_uuid(); epoch bigint; purchase jsonb; shipment jsonb;
  central jsonb:=jsonb_build_object('name','Measured store','city','Aden','address','Street');
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  store:=merchants.create_draft(merchant,gen_random_uuid(),'Measured store');
- ASSERT merchants.save_draft(merchant,store,1,'Measured store','Aden','Street','Grocery','submitted')=2;
+ ASSERT merchants.save_categorized_draft(merchant,store,1,'Measured store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  city:=geography.create_city(op,'YE','Measured city');
  area:=geography.create_service_area(op,city,'Measured area');
  ASSERT merchants.set_store_availability(merchant,store,1,true,'',true,true,next_service_area_ids=>ARRAY[area]::bigint[])=2;
- j:=catalog.save_shared_product(op,0,0,'Rice','Brand','Bulk','{}','00000000000017');
+ category_product:=catalog.save_shared_product(op,0,0,'Rice','Brand','Bulk','{}','00000000000017');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ j:=category_product;
  v:=(j->>'variantId')::bigint; ASSERT v>0;
  ASSERT catalog.create_variable_sale_offer(other,store,v,create_request,'mass',2500,'YER',2000,true) IS NULL;
  j:=catalog.create_variable_sale_offer(merchant,store,v,create_request,'mass',2500,'YER',2000,true);
@@ -100,7 +105,9 @@ BEGIN
    (measured->>'offerRevision')::bigint,2500,'YER',NULL,NULL,central)=oid;
  -- Exercise the unchanged discrete paths on the current measured schema,
  -- including the renamed SQL implementations, via the actual runtime role.
- j:=catalog.save_shared_product(op,0,0,'Discrete stock','','piece','{}','');
+ category_product:=catalog.save_shared_product(op,0,0,'Discrete stock','','piece','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ j:=category_product;
  discrete:=(catalog.create_shared_catalogue_offer(merchant,store,(j->>'variantId')::bigint,gen_random_uuid(),'piece',100,'YER',10,true)->>'itemId')::bigint;
  ASSERT discrete>0;
  j:=inventory.replenishment_evidence(merchant,store,discrete);

@@ -10,7 +10,7 @@ INSERT INTO operators.operators(id,person_id,state) VALUES (932901,932901,'activ
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (932902,932902,'active'),(932903,932903,'active');
 SET LOCAL ROLE scope_runtime;
 DO $$
-DECLARE op uuid:='93290100-0000-4000-8000-000000000001';
+DECLARE fixture_category bigint; category_product jsonb; op uuid:='93290100-0000-4000-8000-000000000001';
  m uuid:='93290200-0000-4000-8000-000000000002'; other uuid:='93290300-0000-4000-8000-000000000003';
  store bigint; city bigint; area bigint; item bigint; stock uuid; supplier uuid; epoch bigint;
  branch uuid:=gen_random_uuid(); request uuid:=gen_random_uuid(); receipt_id uuid:=gen_random_uuid();
@@ -18,12 +18,17 @@ DECLARE op uuid:='93290100-0000-4000-8000-000000000001';
  order_id uuid; another uuid; j jsonb; purchase jsonb; received jsonb; rejection jsonb; cancellation jsonb;
  expiry date:=timezone('Asia/Aden',clock_timestamp())::date+30;
 BEGIN
+ fixture_category:=(catalog.manage_product_category(op,'create',0,gen_random_uuid(),NULL,jsonb_build_object('nameAr','اختبار التصنيف '||gen_random_uuid()::text,'nameEn','','aliases','[]'::jsonb,
+  'active',true,'parentId',NULL,'sortOrder',0,'icon','grid'))->>'id')::bigint;
+ ASSERT fixture_category>0;
  city:=geography.create_city(op,'YE','Procurement city');
  area:=geography.create_service_area(op,city,'Procurement area');
  store:=merchants.create_draft(m,gen_random_uuid(),'Procurement store');
- PERFORM merchants.save_draft(m,store,1,'Procurement store','Aden','Street','Grocery','submitted');
+ PERFORM merchants.save_categorized_draft(m,store,1,'Procurement store','Aden','Street',(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='البقالات والسوبر ماركت'),'submitted');
  PERFORM merchants.review_submission(op,store,2,'publish','');
- j:=catalog.save_shared_product(op,0,0,'Bulk rice','','Bulk','{}','');
+ category_product:=catalog.save_shared_product(op,0,0,'Bulk rice','','Bulk','{}','');
+ PERFORM catalog.assign_product_category(op,(category_product->>'productId')::bigint,1,fixture_category);
+ j:=category_product;
  j:=catalog.create_variable_sale_offer(m,store,(j->>'variantId')::bigint,gen_random_uuid(),'mass',100,'YER',2000,true);
  item:=(j->>'itemId')::bigint;
  j:=inventory.replenishment_evidence(m,store,item);

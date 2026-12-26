@@ -1,5 +1,16 @@
 # BTHWANI — Architecture
 
+## Category ownership
+
+The Merchants domain owns the platform discovery category registry and Store
+assignment. A discovery category has a typed destination for Stores, parcels or
+rides. Only Store destinations can be assigned to Stores. Service authorization
+remains with the service that owns the journey. The Catalogue domain owns the
+Product taxonomy, category requests and Product assignment. Both expose read
+models to Customer discovery and scoped management operations to Operator and
+Merchant applications. Product taxonomy and Store merchandising sections retain
+their own identities.
+
 ## Foundation
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.

@@ -34,6 +34,7 @@ import type { Session } from "./contracts";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
 export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 import { catalogOperations } from "./operations/catalog";
+import { discoveryCategoryOperations } from "./operations/discovery-categories";
 import { productCategoryOperations } from "./operations/product-categories";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
@@ -122,6 +123,7 @@ export function productClient(
     ...bundleRecipeOperations(context),
     ...sharedCatalogueOperations(context),
     ...productCategoryOperations(context),
+    ...discoveryCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...marketingOperations(context),
@@ -191,3 +193,9 @@ export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} f
 
 export {canonicalGtin} from "./validation/gtin";
 export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './validation/shopping-finance';
+export {productCategoryIcons,isProductCategoryIcon,productCategoryTree,categoryIsWithin} from './product-category-tree';
+export {discoveryCategoryIcons,discoveryVerticalIcons,isDiscoveryCategoryIcon} from './discovery-category-icons';
+export type {ProductCategoryIcon,PublicProductCategory} from './contracts';
+
+export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment} from './contracts';
+export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategoryRequestDecision} from './contracts';

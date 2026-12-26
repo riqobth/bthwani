@@ -23,6 +23,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,sameOffer,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
+import {useProductCategories} from '../discovery/useProductCategories';
 import { StoreOverview } from './StoreOverview';
 import { NextOpening } from './NextOpening';
 
@@ -46,6 +47,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const [categoriesBusy,setCategoriesBusy]=useState(false);
  const [categoriesFailed,setCategoriesFailed]=useState(false);
  const [categoryId,setCategoryId]=useState<number|null>(null);
+ const categoryRead=useProductCategories(api,categoriesOpen||categoryId!==null);
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(sharedId??null);
  const [shared,setShared]=useState<Offer|'failed'|'missing'>();
@@ -139,9 +141,9 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const failedSearch=searchFailed?.storeId===store.id&&searchFailed.query===normalizedQuery;
  const results=useMemo(()=>{
   const matching=normalizedQuery?(currentSearch?.rows??[]):offers;
-  return browseStoreOffers(filterProductCategory(matching,categoryId),'',order,requestedPage);
- },[offers,normalizedQuery,currentSearch,order,requestedPage,categoryId]);
- const productCategories=useMemo(()=>storeProductCategories(offers),[offers]);
+  return browseStoreOffers(filterProductCategory(matching,categoryId,categoryRead.items),'',order,requestedPage);
+ },[offers,normalizedQuery,currentSearch,order,requestedPage,categoryId,categoryRead.items]);
+ const productCategories=useMemo(()=>storeProductCategories(offers,categoryRead.items),[offers,categoryRead.items]);
  const visibleImageIds=results.items.map(item=>item.id).join(',');
  useEffect(()=>{
   let live=true;
@@ -239,14 +241,13 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
      </Body>:null}
     </Row>
     {categoriesOpen?<Stack gap="sm">
-     {categoriesBusy?<Body role="status" color="muted">جارٍ تحميل التصنيفات…</Body>:categoriesFailed?
+     {categoriesBusy||categoryRead.loading?<Body role="status" color="muted">جارٍ تحميل التصنيفات…</Body>:categoriesFailed||categoryRead.error?
       <Stack gap="xs"><Body role="alert" color="warning">تعذر تحميل التصنيفات.</Body>
-       <Button variant="secondary" onPress={()=>void openCategories()}>إعادة تحميل التصنيفات</Button></Stack>:
+       <Button variant="secondary" onPress={()=>{categoryRead.retry();if(categoriesFailed)void openCategories()}}>إعادة تحميل التصنيفات</Button></Stack>:
       <Row gap="xs" flexWrap="wrap">
        <Button compact selected={categoryId===null} variant={categoryId===null?'tonal':'ghost'} onPress={()=>selectCategory(null)}>كل المنتجات</Button>
-       {productCategories.categories.map(c=><Button key={c.id} compact selected={categoryId===c.id}
-        variant={categoryId===c.id?'tonal':'ghost'} onPress={()=>selectCategory(c.id)}>{c.nameAr}</Button>)}
-       {productCategories.uncategorized?<Button compact selected={categoryId===0} variant={categoryId===0?'tonal':'ghost'} onPress={()=>selectCategory(0)}>بدون تصنيف</Button>:null}
+       {productCategories.map(({category:c,path})=><Button key={c.id} compact selected={categoryId===c.id}
+        variant={categoryId===c.id?'tonal':'ghost'} onPress={()=>selectCategory(c.id)}>{path}</Button>)}
       </Row>}
     </Stack>:null}
     {categoryId!==null&&!categoriesOpen?<Button variant="ghost" onPress={()=>selectCategory(null)}>مسح تصنيف المنتجات</Button>:null}

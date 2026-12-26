@@ -279,3 +279,17 @@ export type ReplenishmentEvidence=components['schemas']['ReplenishmentEvidence']
 export type PurchaseReceiptHistoryEntry=components['schemas']['PurchaseReceiptHistoryEntry'];
 
 export type OperatorExpiredOfferAttention=components['schemas']['OperatorExpiredOfferAttention'];
+
+export type ProductCategoryIcon=components['schemas']['ProductCategoryIcon'];
+export type PublicProductCategory=components['schemas']['PublicProductCategory'];
+export type DiscoveryCategory=components['schemas']['DiscoveryCategory'];
+export type DiscoveryCategoryIcon=components['schemas']['DiscoveryCategoryIcon'];
+export type DiscoveryCategoryCreate=components['schemas']['DiscoveryCategoryCreate'];
+export type DiscoveryCategoryUpdate=components['schemas']['DiscoveryCategoryUpdate'];
+export type DiscoveryCategoryOrder=components['schemas']['DiscoveryCategoryOrder'];
+export type StoreCategoryAssignment=components['schemas']['StoreCategoryAssignment'];
+export type ProductCategoryRequest=components['schemas']['ProductCategoryRequest'];
+export type ProductCategoryRequestCreate=components['schemas']['ProductCategoryRequestCreate'];
+export type ProductCategoryRequestDecision=components['schemas']['ProductCategoryRequestDecision'];
+
+export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
