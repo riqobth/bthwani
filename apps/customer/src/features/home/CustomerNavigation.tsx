@@ -46,6 +46,11 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
     <Feather name={icon} size={18} color={t.text}/>
    </Pressable>)}
  </Stack>;
+ const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
+  onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1'}})}}
+  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='browse'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+  <Feather name="search" size={18} color={page==='browse'?t.accent:t.text}/>
+ </Pressable>;
  const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
   aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
   onPress={()=>onNavigate?onNavigate('cart'):open('cart')}
@@ -68,11 +73,9 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    {!accountLocation?locationButton:null}
   </Stack>
   <Stack flexDirection="row" alignItems="center" gap="xs">
-   {cartButton}
+   {searchButton}
    {utilities}
-   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='favorites'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
-    <Feather name="heart" size={18} color={page==='favorites'?t.accent:t.text}/>
-   </Pressable>
+   {cartButton}
   </Stack>
  </Stack>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">

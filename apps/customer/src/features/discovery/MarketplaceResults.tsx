@@ -129,11 +129,24 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
  const favoriteUnavailable=favoriteOnly&&favoriteStatus!=='ready';
  const publicationOrderAvailable=allStores.some(store=>!!store.publishedAt);
  const searching=query.trim().length>0;
+ const openStoreCount=allStores.filter(acceptsOrders).length;
  function returnToStoreSearch(){
   onQuery(productSearch.term);
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
+  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&allStores.length>0?<View testID="marketplace-availability-strip"
+   style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
+    backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
+   <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
+    {openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا'}
+   </Text>
+   <View style={{backgroundColor:openStoreCount>0?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
+    <Text style={[typeStyle('caption'),{color:openStoreCount>0?t.accent:t.muted,fontWeight:'700'}]}>
+     {openStoreCount>0?'مفتوح':'مغلق'}
+    </Text>
+   </View>
+  </View>:null}
   <Stack gap="sm">
    {productSearchOpen?<SearchField key="products" accessibilityLabel="البحث عن منتج في جميع المتاجر"
     placeholder="اسم المنتج أو الوحدة أو التصنيف" value={productSearch.term} clearLabel="مسح البحث عن المنتجات"
