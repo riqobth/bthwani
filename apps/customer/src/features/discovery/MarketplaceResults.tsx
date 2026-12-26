@@ -176,15 +176,17 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     </Pressable>
    </View>
   </Stack>:null}
-  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&allStores.length>0?<View testID="marketplace-availability-strip"
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen?<View testID="marketplace-availability-strip"
    style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
     backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
-    {openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا'}
+    {allStores.length===0
+     ?(selectedCity?`دوام ${selectedCity.cityName}: غير محدد بعد`:'أوقات دوام المدينة غير محددة بعد')
+     :openStoreCount>0?`متاجر مفتوحة الآن: ${openStoreCount} من ${allStores.length}`:'جميع المتاجر المنشورة مغلقة حاليًا'}
    </Text>
    <View style={{backgroundColor:openStoreCount>0?t.tint:t.control,borderRadius:999,paddingHorizontal:10,paddingVertical:3}}>
     <Text style={[typeStyle('caption'),{color:openStoreCount>0?t.accent:t.muted,fontWeight:'700'}]}>
-     {openStoreCount>0?'مفتوح':'مغلق'}
+     {allStores.length===0?'غير محدد':openStoreCount>0?'مفتوح':'مغلق'}
     </Text>
    </View>
   </View>:null}

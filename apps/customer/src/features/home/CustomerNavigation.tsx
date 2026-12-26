@@ -65,7 +65,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
   style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
    borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
   <Feather name="map-pin" size={15} color={t.accent}/>
-  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Text>
+  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(wide?'مناطق التوصيل':'الموقع')}</Text>
  </Pressable>;
  if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
   <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
