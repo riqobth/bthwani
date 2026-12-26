@@ -363,6 +363,23 @@ the exact candidate. Continue independent local work during CI; do not rerun
 full suites or trigger CI for every edit. Verify selection changes with positive
 and negative cases so faster feedback cannot silently omit required checks.
 
+### Development and test data
+
+Synthetic development and test data are fictional and disposable. This includes
+seeded accounts, orders, inventory, classifications and simulated transactions.
+When correcting the product structure, replace or regenerate these data as
+needed. Do not preserve obsolete fixtures or create migrations solely to retain
+their contents. Verify the new structure and business invariants with current
+fixtures. Historical migration verification still uses fixtures appropriate to
+the schema being tested.
+
+This rule applies only to confirmed synthetic data in the authorized development
+or test scope. It does not authorize deleting production data, real personal
+data, secrets, backups or others' work. Confirm the target and authorization
+before a destructive operation. Keep persistent development environments intact
+by default and never reset volumes silently. Applied migration history remains
+immutable on persistent environments.
+
 ### Dependency-aware update loop
 
 On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification. Run fresh SQL bindings with `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py`. The generator stages the migrations and adapts sqlc’s handling of the function rename in migration 224. The canonical migration remains unchanged.
@@ -378,7 +395,7 @@ On save or completion of an affected build, detect real source, configuration, c
 | Test or documentation | Run relevant fast checks; no unrelated product runtime restart. |
 | Native platform dependency/build configuration | Qualified native rebuild only when required; reuse compatible builds for ordinary JS/TS changes. |
 
-Use one authorized migration executor/lock for the development database. Do not automatically run destructive, unreviewed or incompatible migrations. Keep applied migration history immutable on persistent environments and retain development data by default. If a build, generator, migration or compatibility check fails, expose its actionable cause and block dependent activation; retain the last compatible state only when safe and identify it as stale, otherwise stop the affected scope safely. Preserve unrelated services, data and sessions. Resume automatically on correction where safe; require explicit authorized action for unsafe recovery. Compose watch alone does not establish these guarantees.
+Use one authorized migration executor/lock for the development database. Do not automatically run destructive, unreviewed or incompatible migrations. Follow [Development and test data](#development-and-test-data) for synthetic data resets. If a build, generator, migration or compatibility check fails, expose its actionable cause and block dependent activation; retain the last compatible state only when safe and identify it as stale, otherwise stop the affected scope safely. Preserve unrelated services, data and sessions. Resume automatically on correction where safe; require explicit authorized action for unsafe recovery. Compose watch alone does not establish these guarantees.
 
 ### Agent-verifiable development and acceptance
 
