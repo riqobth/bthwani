@@ -16,6 +16,14 @@ async function verify(){
    const path=new URL(route.request().url()).pathname;
    return route.fulfill({json:path.endsWith('/items')?[offer]:path.endsWith('/789')?store:[store]});
   });
+  await page.route('**/public/stores/789/item-images?*',route=>{
+   const ids=new URL(route.request().url()).searchParams.get('itemIds').split(',').map(Number);
+   assert.ok(ids.includes(offer.id));
+   return route.fulfill({json:[{itemId:offer.id,digest:'a'.repeat(64)}]});
+  });
+  await page.route('**/public/stores/789/items/903/images/*',route=>route.fulfill({
+   contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'),
+  }));
   let releaseOld;
   const oldResponse=new Promise(resolve=>{releaseOld=resolve});
   let attempts=0;
@@ -52,6 +60,7 @@ async function verify(){
   await expect(page.getByRole('alert').filter({hasText:'تعذّر البحث عن المنتجات'})).toBeVisible();
   await submit.click();
   await expect(page.getByText(offer.title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('img',{name:offer.title,exact:true})).toBeVisible();
   await page.getByRole('button',{name:'النتائج التالية',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'تعذّر البحث عن المنتجات'})).toBeVisible();
   await expect(page.getByText(offer.title,{exact:true})).toBeVisible();

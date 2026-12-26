@@ -137,7 +137,7 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
      )}
    </View>
   </Stack>:null}
-  {productSearchOpen?<MarketplaceProductSearch search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
+  {productSearchOpen?<MarketplaceProductSearch api={api} search={productSearch} stores={allStores} busy={busy} onOpen={onOpenProduct}/>:null}
   {barcodeOpen?<MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/>:null}
   {!barcodeOpen&&!productSearchOpen?<>
   {!browseOnly&&!searching&&!filtersOpen&&categories.length>0?<Stack gap="sm">

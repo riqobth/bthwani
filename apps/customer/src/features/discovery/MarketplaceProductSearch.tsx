@@ -1,11 +1,59 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {formatMoney,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,SearchField,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
+import {Image} from 'expo-image';
+import {View} from 'react-native';
 
 type SearchResults={offset:number;items:Offer[]};
 type ProductSearchPage={status:'loading'|'error';offset:number;previous?:SearchResults}|({status:'ready'}&SearchResults);
+
+function ProductThumbnail({uri,title}:{uri?:string;title:string}){
+ const t=useDesignTheme();
+ const [failed,setFailed]=useState(false);
+ return uri&&!failed?<Image source={{uri}} accessibilityLabel={title} contentFit="cover" cachePolicy="none"
+  onError={()=>setFailed(true)} style={{width:64,height:64,borderRadius:14}}/>:
+  <View style={{width:64,height:64,alignItems:'center',justifyContent:'center',borderRadius:14,backgroundColor:t.tint}}>
+   <Feather name="package" size={24} color={t.accent}/>
+  </View>;
+}
+
+// The catalogue owns image eligibility. Group the visible results by Store
+// and bound concurrent requests when a search spans many Stores.
+function useSearchProductImages(api:ReturnType<typeof productClient>,items:Offer[]){
+ const scope=items.map(item=>`${item.storeId}:${item.id}`).join(',');
+ const [read,setRead]=useState<{api:typeof api;scope:string;images:Map<number,string>}>();
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function load(){
+   const groups=new Map<number,number[]>();
+   for(const pair of scope.split(',')){
+    const [store,item]=pair.split(':').map(Number);
+    if(!store||!item)continue;
+    groups.set(store,[...(groups.get(store)??[]),item]);
+   }
+   const queue=[...groups],images=new Map<number,string>();
+   async function worker(){
+    while(live&&queue.length){
+     const group=queue.shift();
+     if(!group)return;
+     try{
+      const rows=await api.publicCatalogImages(group[0],group[1]);
+      for(const row of rows)images.set(row.itemId,row.uri);
+      if(live)setRead({api,scope,images:new Map(images)});
+     }catch{/* A missing image must not block product search. */}
+    }
+   }
+   await Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
+   if(live){setRead({api,scope,images});timer=setTimeout(()=>void load(),60000)}
+  }
+  if(scope)void load();
+  return ()=>{live=false;clearTimeout(timer)};
+ },[api,scope]);
+ return read?.api===api&&read.scope===scope?read.images:undefined;
+}
 
 export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>){
  const [term,setTerm]=useState('');
@@ -34,7 +82,8 @@ export function useMarketplaceProductSearch(api:ReturnType<typeof productClient>
  return {term,page,valid,change,run};
 }
 
-export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
+export function MarketplaceProductSearch({api,search,stores,busy,onOpen}:{
+ api:ReturnType<typeof productClient>;
  search:ReturnType<typeof useMarketplaceProductSearch>;
  stores:PublishedStore[];
  busy:boolean;
@@ -45,6 +94,7 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
  const loading=page?.status==='loading';
  const displayed=page?.status==='ready'?page:page?.previous;
  const results=displayed?.items??[];
+ const images=useSearchProductImages(api,results);
  const offset=displayed?.offset??0;
  const storeById=new Map(stores.map(store=>[store.id,store]));
 
@@ -70,6 +120,7 @@ export function MarketplaceProductSearch({search,stores,busy,onOpen}:{
     const store=storeById.get(item.storeId);
     return <Stack key={item.id} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+      <ProductThumbnail key={images?.get(item.id)??'placeholder'} uri={images?.get(item.id)} title={item.title}/>
       <Stack flex={1} gap="xs">
        <ItemTitle>{item.title}</ItemTitle>
        <Body color="muted">{`${store?.name??`متجر #${item.storeId}`} · ${item.unit}`}</Body>
