@@ -47,9 +47,9 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    </Pressable>)}
  </Stack>;
  const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
-  onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1'}})}}
-  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='browse'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
-  <Feather name="search" size={18} color={page==='browse'?t.accent:t.text}/>
+  onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
+  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+  <Feather name="search" size={18} color={t.text}/>
  </Pressable>;
  const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
   aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}

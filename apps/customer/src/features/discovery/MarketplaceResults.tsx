@@ -73,8 +73,8 @@ function CategoryTile({category,onPress,imageUri,tile=false}:{category:{id:numbe
  </Pressable>;
 }
 
-export function MarketplaceResults({api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
- api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
+export function MarketplaceResults({searchMode=false,api,session,scope,allStores,stores,serviceAreas,serviceAreasState='ready',onRetryServiceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onOpenCard,productSearch,productSearchOpen,setProductSearchOpen,onOpenProduct,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters,order,onOrder,nearby,onNearby,requestedPage,onPage,favoriteOnly,favoriteStatus,onFavoriteOnly,onFavoriteRefresh,onClearFilters}:{
+ searchMode?:boolean;api:ReturnType<typeof productClient>;filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  favoriteOnly:boolean;favoriteStatus:'idle'|'loading'|'ready'|'error';onFavoriteOnly:(value:boolean)=>void;onFavoriteRefresh:()=>void;onClearFilters:()=>void;
  session?:Session;scope?:string;
  order:StoreOrder;onOrder:(order:StoreOrder)=>void;nearby:NearbyOrigin|null;onNearby:(origin:NearbyOrigin|null)=>void;requestedPage:number;onPage:(page:number)=>void;
@@ -135,7 +135,48 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
   setProductSearchOpen(false);
  }
  return <Stack gap="md">
-  {!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&allStores.length>0?<View testID="marketplace-availability-strip"
+  {searchMode?<Stack gap="sm" testID="marketplace-search-header">
+   <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:16,paddingHorizontal:8,paddingVertical:6}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="العودة من البحث"
+     onPress={()=>{onQuery('');setProductSearchOpen(false);if(filtersOpen)onToggleFilters();router.replace('/')}}
+     style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+     <Feather name="arrow-right" size={18} color={t.text}/>
+    </Pressable>
+    <View style={{flex:1}}>
+     {productSearchOpen?<SearchField key="products" accessibilityLabel="البحث عن منتج في جميع المتاجر"
+      placeholder="ابحث عن منتج..." value={productSearch.term} clearLabel="مسح البحث عن المنتجات"
+      onChangeText={productSearch.change}/>:<SearchField key="stores" accessibilityLabel="البحث في المتاجر"
+      placeholder="ابحث عن متجر..." value={query}
+      onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>}
+    </View>
+   </View>
+   <View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
+    <Pressable accessibilityRole="tab" accessibilityLabel="المتاجر" accessibilityState={{selected:!productSearchOpen&&!filtersOpen}}
+     onPress={()=>{if(filtersOpen)onToggleFilters();if(productSearchOpen)returnToStoreSearch()}}
+     style={{flex:1,alignItems:'center',paddingVertical:8,borderBottomWidth:2,borderBottomColor:!productSearchOpen&&!filtersOpen?t.accent:'transparent'}}>
+     <Text style={[typeStyle('caption'),{color:!productSearchOpen&&!filtersOpen?t.accent:t.muted,fontWeight:!productSearchOpen&&!filtersOpen?'700':'500'}]}>المتاجر</Text>
+    </Pressable>
+    <Pressable accessibilityRole="tab" accessibilityLabel="المنتجات" accessibilityState={{selected:productSearchOpen}}
+     onPress={()=>{
+      if(filtersOpen)onToggleFilters();
+      setBarcodeOpen(false);
+      if(!productSearchOpen){
+       if(query){productSearch.change(query);void productSearch.run(0,null,query)}
+       onQuery('');
+       setProductSearchOpen(true);
+      }
+     }}
+     style={{flex:1,alignItems:'center',paddingVertical:8,borderBottomWidth:2,borderBottomColor:productSearchOpen?t.accent:'transparent'}}>
+     <Text style={[typeStyle('caption'),{color:productSearchOpen?t.accent:t.muted,fontWeight:productSearchOpen?'700':'500'}]}>المنتجات</Text>
+    </Pressable>
+    <Pressable accessibilityRole="tab" accessibilityLabel="تصفية" accessibilityState={{selected:filtersOpen}}
+     onPress={()=>{setBarcodeOpen(false);if(productSearchOpen)returnToStoreSearch();onToggleFilters()}}
+     style={{flex:1,alignItems:'center',paddingVertical:8,borderBottomWidth:2,borderBottomColor:filtersOpen?t.accent:'transparent'}}>
+     <Text style={[typeStyle('caption'),{color:filtersOpen?t.accent:t.muted,fontWeight:filtersOpen?'700':'500'}]}>تصفية</Text>
+    </Pressable>
+   </View>
+  </Stack>:null}
+  {!searchMode&&!browseOnly&&!searching&&!barcodeOpen&&!productSearchOpen&&allStores.length>0?<View testID="marketplace-availability-strip"
    style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,
     backgroundColor:t.surface,borderWidth:1,borderColor:t.border,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}>
    <Text numberOfLines={1} style={[typeStyle('caption'),{color:t.text,fontWeight:'600',flexShrink:1}]}>
@@ -148,31 +189,6 @@ export function MarketplaceResults({api,session,scope,allStores,stores,serviceAr
    </View>
   </View>:null}
   <Stack gap="sm">
-   {productSearchOpen?<SearchField key="products" accessibilityLabel="البحث عن منتج في جميع المتاجر"
-    placeholder="اسم المنتج أو الوحدة أو التصنيف" value={productSearch.term} clearLabel="مسح البحث عن المنتجات"
-    onChangeText={productSearch.change}/>:<SearchField key="stores" accessibilityLabel="البحث في المتاجر"
-    placeholder={width<480?'ابحث عن متجر':'اسم المتجر، رقمه، المدينة أو النشاط'} value={query}
-    onChangeText={value=>{if(value.trim())setBarcodeOpen(false);onQuery(value)}}/>}
-   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
-    {productSearchOpen?<Button compact variant="secondary" onPress={returnToStoreSearch}>بحث المتاجر</Button>:null}
-    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>{
-     setBarcodeOpen(false);if(productSearchOpen)returnToStoreSearch();onToggleFilters();
-    }}>تصفية</Button>
-    <Button compact variant={productSearchOpen?'tonal':'secondary'} expanded={productSearchOpen} onPress={()=>{
-     if(filtersOpen)onToggleFilters();
-     setBarcodeOpen(false);
-     if(productSearchOpen){returnToStoreSearch();return}
-     if(query){productSearch.change(query);void productSearch.run(0,null,query)}
-     onQuery('');
-     setProductSearchOpen(true);
-    }}>البحث عن منتج</Button>
-    <Button compact variant={barcodeOpen?'tonal':'secondary'} expanded={barcodeOpen} onPress={()=>{
-     if(filtersOpen)onToggleFilters();
-     if(productSearchOpen)returnToStoreSearch();
-     if(!barcodeOpen&&query)onQuery('');
-     setBarcodeOpen(!barcodeOpen);
-    }}>البحث بالباركود</Button>
-   </ScrollView>
    {!productSearchOpen&&!barcodeOpen?<View style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:t.border}}>
     <Pressable accessibilityRole="tab" accessibilityLabel="كل المتاجر" accessibilityState={{selected:!favoriteOnly}}
      onPress={()=>{setFavoritePrompt(false);onFavoriteOnly(false)}}
