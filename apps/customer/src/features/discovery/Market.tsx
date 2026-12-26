@@ -381,7 +381,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
  if(shop===undefined&&bannerOffers==='1')return <PublicBannerBrowser api={api} cursor={bannerPageCursor} onOpen={storeId=>
   router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
- if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
+ if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={storeId=>router.push({pathname:'/store/[id]',params:{id:String(storeId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
   <ItemTitle>المتاجر المفضلة</ItemTitle>
   {scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>:
