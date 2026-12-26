@@ -50,7 +50,7 @@ export function MarketplaceBasketComparison({api,storeId,review,disabled}:{
   }finally{if(request===sequence.current)setLoading(false)}
  }
  return <Stack gap="sm">
-  <Button variant="ghost" expanded={open} disabled={disabled} onPress={()=>setOpen(v=>!v)}>مقارنة السلة بمتاجر أخرى</Button>
+  <Button compact variant="ghost" expanded={open} disabled={disabled} onPress={()=>setOpen(v=>!v)}>مقارنة الأسعار</Button>
   {open?<Stack gap="sm" padding="md" radius="control" background="tint">
    <Body color="muted">نقارن العروض العامة ذات الباركود ووحدة البيع والعملة المتطابقة في المتاجر المشاركة، وبالكميات المطلوبة. التوصيل والخصومات غير محسوبين هنا، وتُراجع تكلفتهما عند الشراء.</Body>
    <Button variant="secondary" disabled={disabled||loading} onPress={()=>void compare()}>{loading?'جارٍ المقارنة…':'بدء المقارنة'}</Button>

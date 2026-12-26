@@ -63,6 +63,13 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 export type CheckoutChoice={campaignId?:number;savedAddressId?:number;handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'|'mixed';walletMinor?:number;riskConfirmed?:boolean};
 
+function cartItemsCountLabel(count:number){
+ if(count===1)return 'صنف واحد';
+ if(count===2)return 'صنفان';
+ if(count>=3&&count<=10)return `${count} أصناف`;
+ return `${count} صنفًا`;
+}
+
 export function CartReview({api,session,scope,review,offers,busy,locked,canCheckout,signedIn,store,handoverMethod,onHandoverMethodChange:setHandoverMethod,savedAddresses,onRefreshSavedAddresses,onRemove,onClear,onApplyBudget,onCheckout}:{
  api?:ReturnType<typeof productClient>;session?:Session;scope?:string;review:Review;offers:Offer[];busy:boolean;locked:boolean;canCheckout:boolean;signedIn:boolean;store:PublishedStore;handoverMethod:HandoverMethod;onHandoverMethodChange:(method:HandoverMethod)=>void;savedAddresses:CustomerAddress[];onRefreshSavedAddresses:()=>void;onRemove:(id:number)=>void;onClear:()=>void;onApplyBudget:(quantities:BudgetQuantities,budget:number)=>boolean;onCheckout:(choice:CheckoutChoice)=>void;
 }){
@@ -194,7 +201,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
-   <Body color="muted">{review.lines.length} أصناف</Body>
+   <Body color="muted">{cartItemsCountLabel(review.lines.length)}</Body>
   </Stack>
   {review.lines.map(line=><Stack key={line.itemId} testID={'cart-line-'+line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
@@ -211,8 +218,10 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
-   {api&&review.valid&&review.currency?<MarketplaceBasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>:null}
-   {api&&review.valid&&review.currency?<BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>:null}
+   {api&&review.valid&&review.currency?<Row gap="xs" flexWrap="wrap" alignItems="center">
+    <MarketplaceBasketComparison api={api} storeId={store.id} review={review} disabled={busy||locked}/>
+    <BudgetPreview key={store.id+':'+review.currency} api={api} storeId={store.id} review={review} disabled={busy||locked} onApply={onApplyBudget}/>
+   </Row>:null}
    {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Stack gap="xs">
     <Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>
@@ -229,13 +238,13 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
    {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
-    <Row gap="sm" flexWrap="wrap">
-     {platformDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
+    <Row gap="xs" flexWrap="wrap">
+     {platformDeliveryOk?<Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
-     {storeDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
+     {storeDeliveryOk?<Button compact flex={1} selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
       disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
-     {store.pickupEnabled?<Button compact selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
-      disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
+     {store.pickupEnabled?<Button compact flex={1} aria-label="الاستلام من المتجر" selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
+      disabled={busy} onPress={()=>setHandoverMethod('pickup')}>استلام شخصي</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
      {effectiveSource===undefined?<Body role="alert" color="warning">

@@ -119,9 +119,9 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const dockTotal=review.valid&&review.total!==null&&review.currency?formatMoney(review.total,review.currency):'تحتاج السلة إلى مراجعة';
  useEffect(()=>{
   if(!setDock)return;
-  setDock(!wide&&review.lines.length?{total:dockTotal,open:openInvoice}:null);
+  setDock(!wide&&!invoiceOpen&&!cartExpanded&&review.lines.length?{total:dockTotal,open:openInvoice}:null);
   return ()=>setDock(null);
- },[setDock,wide,review.lines.length,dockTotal,openInvoice]);
+ },[setDock,wide,invoiceOpen,cartExpanded,review.lines.length,dockTotal,openInvoice]);
  const theme=useDesignTheme();
  const storeMedia=useStoreMedia(api,[store.id]);
  const [source,setSource]=useState<{id:number;title:string}|'unavailable'|'failed'>();
