@@ -35,6 +35,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const [password,setPassword]=useState('');
  const [rows,setRows]=useState<T[]|null>(null);
  const [account,setAccount]=useState<AccountState>(undefined);
+ const [verifiedContext,setVerifiedContext]=useState<{session:Session;scope:string}>();
  const [message,setMessage]=useState('');
  const [messageTone,setMessageTone]=useState<'success'|'warning'>('warning');
  const [readFailure,setReadFailure]=useState(false);
@@ -66,13 +67,17 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   const current=++generation.current;
   const stop=startBoardPolling(client,session,role,load,{
    isCurrent:()=>current===generation.current,
-   account:setAccount,
+   account:profile=>{
+    setAccount(profile);
+    const scope=client.context(session);
+    setVerifiedContext(previous=>!scope?undefined:previous?.session===session&&previous.scope===scope?previous:{session,scope});
+   },
    rows:setRows,
    recovered:()=>{setMessage(value=>value===retryMessage?'':value);setReadFailure(false)},
    failure:(e,retrying)=>{
     if(!retrying){setRows(null);setAccount(undefined)}
     if(e instanceof ServiceError&&e.status===401){
-     stored.remember(null);setSession(null);showMessage('');return;
+     setVerifiedContext(undefined);stored.remember(null);setSession(null);showMessage('');return;
     }
     showMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
     setReadFailure(true);
@@ -136,6 +141,6 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  };
  function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
  function retryRead(){showMessage('');setRefresh(n=>n+1)}
- return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
+ return {client,session,verifiedScope:verifiedContext?.session===session?verifiedContext?.scope:undefined,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead};
 }

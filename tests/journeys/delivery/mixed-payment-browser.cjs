@@ -28,7 +28,7 @@ const assert=require('node:assert/strict');
    await customer.getByTestId('customer-history-order-'+order.id).waitFor({timeout:30000});
   }else{
   await customer.goto(origin('customer')+'/store/'+store);
-  await customer.getByTestId('market-offer-'+item).getByText('+',{exact:true}).click();
+  await customer.getByTestId('market-offer-'+item).getByRole('button',{name:/^إضافة /}).click();
   const mixed=customer.getByTestId('checkout-mixed-payment');
   await mixed.waitFor({timeout:30000});
   await button(customer,'كابتن بثواني').click();

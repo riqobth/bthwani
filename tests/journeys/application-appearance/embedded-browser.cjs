@@ -35,6 +35,10 @@ const assert=require('node:assert/strict');
    assert.equal(await frame.getByLabel('البريد الإلكتروني').count(),0,role+' preview must not render login');
    console.log('PASS embedded fixture entered '+role);
    if(role==='customer'){
+    await frame.getByRole('button',{name:/^اختيار موقع التصفح/}).click();
+    await frame.getByRole('button',{name:'عدن · منطقة التجربة',exact:true}).click();
+    await frame.getByRole('button',{name:/^اختيار موقع التصفح · عدن/}).waitFor();
+    await frame.getByRole('button',{name:'الرئيسية',exact:true}).first().click();
     await frame.getByRole('button',{name:'إضافة للمفضلة',exact:true}).click();
     await frame.getByRole('button',{name:'إزالة من المفضلة',exact:true}).waitFor();
     await frame.getByRole('button',{name:'زيارة المتجر',exact:true}).click();

@@ -732,7 +732,7 @@ async function verify() {
    // including Stores that have not consented to marketplace discovery.
    await coverage.checkpoint(buyer);
    await buyer.goto(url+'/store/'+review.storeId);
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    const locations=buyer.getByTestId('checkout-pickup-branches');
    const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
    assert.ok(await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
@@ -884,7 +884,7 @@ async function verify() {
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    const handoverGroup=buyer.getByTestId('checkout-handover-choice');
    await handoverGroup.waitFor();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
@@ -985,6 +985,42 @@ async function verify() {
    const addr2=await created2.json();
    await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
 
+   // Reuse a saved address for browsing without changing account data.
+   const locationButton=()=>buyer.getByRole('button',{name:/^اختيار موقع التصفح/});
+   const locationDialog=buyer.getByRole('dialog');
+   const locationWrites=[];
+   const watchLocation=request=>{if(request.method()!=='GET'&&new URL(request.url()).pathname.startsWith('/me/addresses'))locationWrites.push(request.method())};
+   buyer.on('request',watchLocation);
+   const locationAddressEndpoint=url+'/me/addresses';
+   const failLocationAddresses=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await buyer.route(locationAddressEndpoint,failLocationAddresses);
+   await locationButton().click();
+   await locationDialog.getByText('تعذر تحميل العناوين المحفوظة.',{exact:true}).waitFor();
+   assert.equal(await locationDialog.getByRole('button',{name:/^المنزل ·/}).count(),0);
+   await buyer.unroute(locationAddressEndpoint,failLocationAddresses);
+   await locationDialog.getByRole('button',{name:'إعادة تحميل المواقع',exact:true}).click();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).waitFor();
+   await locationDialog.getByRole('button',{name:/^المنزل ·/}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.waitForURL(u=>u.searchParams.get('browse')==='1');
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'الدعم',exact:true}).click();
+   await buyer.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · المنزل/}).waitFor();
+   await buyer.getByRole('button',{name:'المتاجر',exact:true}).first().click();
+   await buyer.getByRole('button',{name:'تصفية',exact:true}).click();
+   const chosenArea=buyer.getByRole('button',{name:areaLabel,exact:true});
+   await chosenArea.waitFor();
+   await expect(chosenArea).toHaveAttribute('aria-pressed','true',{timeout:5000});
+   await locationButton().click();
+   await locationDialog.getByRole('button',{name:'إلغاء تحديد الموقع',exact:true}).click();
+   await locationDialog.waitFor({state:'hidden'});
+   await buyer.getByRole('button',{name:/^اختيار موقع التصفح · اختر الموقع/}).waitFor();
+   assert.deepEqual(locationWrites,[]);
+   buyer.off('request',watchLocation);
+   await buyer.getByRole('button',{name:'حسابي',exact:true}).first().click();
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+
    // Separate Customer context must see zero addresses from buyer.
    const otherContext=await browser.newContext();
    const otherPage=await otherContext.newPage({viewport:{width:390,height:844}});
@@ -1006,6 +1042,11 @@ async function verify() {
    await otherPage.getByLabel('كلمة المرور').fill(captain[1]);
    await otherPage.getByText('دخول',{exact:true}).click();
    await otherPage.getByTestId('customer-addresses-panel').getByText('عناويني المحفوظة (0)',{exact:true}).waitFor();
+   await otherPage.getByRole('button',{name:/^اختيار موقع التصفح/}).click();
+   const otherDialog=otherPage.getByRole('dialog');
+   await otherDialog.getByText('مناطق التوصيل',{exact:true}).waitFor();
+   assert.equal(await otherDialog.getByRole('button',{name:/^المنزل ·/}).count(),0);
+   await otherDialog.getByRole('button',{name:'إغلاق اختيار الموقع'}).click();
    await coverage.finish(otherPage);
    await otherContext.close();
 
@@ -1061,7 +1102,7 @@ async function verify() {
 
    // One-tap saved address fill at checkout.
    await coverage.checkpoint(buyer);await buyer.goto(url+'/store/'+review.storeId);
-   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByRole('button',{name:/^إضافة /}).click();
    await buyer.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
    await savedPicker.waitFor();
@@ -1103,8 +1144,8 @@ async function verify() {
    assert.ok(await confirm.isDisabled());
    assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
    await savedPicker.getByRole('button',{name:/^العمل /}).click();
-   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
-   assert.ok(await confirm.isEnabled());
+   await expect(street).toHaveValue('خورمكسر مبنى 9',{timeout:5000});
+   await expect(confirm).toBeEnabled({timeout:5000});
    const refreshStore=buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
    const storePath=`/public/stores/${review.storeId}`;
    const storeRead=r=>new URL(r.url()).pathname===storePath&&r.status()===200;

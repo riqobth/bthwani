@@ -751,18 +751,23 @@ try:
     check('Customer catalogue pages and search in browser',True)
    if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_POSTMAN'):
     category=json.loads(sql(f"""SELECT catalog.manage_product_category('{op[0]}'::uuid,'create',0,gen_random_uuid(),NULL,
-     '{{"nameAr":"حبوب التصفح","nameEn":"Browse grains","aliases":["حبوب خاصة"],"active":true}}')"""))
-    product=json.loads(sql(f"""SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'منتج التصنيف','','قطعة','{{}}','')"""))
-    assigned=sql(f"SELECT catalog.assign_product_category('{op[0]}'::uuid,{product['productId']},1,{category['id']})->>'revision'")
+     '{{"nameAr":"حبوب التصفح","nameEn":"Browse grains","aliases":["حبوب خاصة"],"active":true,"parentId":null,"sortOrder":100,"icon":"layers"}}')"""))
+    check('Public category fixture created',isinstance(category,dict) and category['active'])
+    def categorized_product(title,unit):
+     result=json.loads(sql(f"SELECT catalog.create_categorized_shared_product('{op[0]}'::uuid,gen_random_uuid(),{category['id']},'{title}','','{unit}','{{}}','')"))
+     check('Public product fixture has its category',isinstance(result,dict) and result['revision']=='2' and
+      sql(f"SELECT category_id FROM catalog.shared_products WHERE id={result['productId']}")==str(category['id']))
+     return result
+    product=categorized_product('منتج التصنيف','قطعة')
     offer=json.loads(sql(f"SELECT catalog.create_shared_catalogue_offer('{subject}'::uuid,{pub_id},{product['variantId']},gen_random_uuid(),'قطعة',100,'YER',5,true)"))
-    check('Public category browser fixture assigned',assigned=='2' and offer['itemId']>0)
+    check('Public category browser fixture assigned',offer['itemId']>0)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-category-browser.cjs'],
        input=json.dumps([url,pub_id,offer['itemId']]),text=True,timeout=90,check=True)
      check('Customer category filtering, search and retry in browser',True)
-     measured_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة','','قياس','{{}}','')"))
+     measured_product=categorized_product('أرز المقارنة','قياس')
      measured=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{measured_product['variantId']},gen_random_uuid(),'عبوة 300 غ',300,'YER',10,true,'mass',300,3000,1000)"))
-     larger_product=json.loads(sql(f"SELECT catalog.save_shared_product('{op[0]}'::uuid,0,0,'أرز المقارنة الكبير','','قياس','{{}}','')"))
+     larger_product=categorized_product('أرز المقارنة الكبير','قياس')
      larger=json.loads(sql(f"SELECT catalog.create_measured_shared_offer('{subject}'::uuid,{pub_id},{larger_product['variantId']},gen_random_uuid(),'عبوة 500 غ',400,'YER',10,true,'mass',500,5000,800)"))
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/comparable-pack-browser.cjs'],
        input=json.dumps([url,pub_id,measured['itemId'],larger['itemId']]),text=True,timeout=90,check=True)

@@ -10,8 +10,9 @@ import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
-import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
+import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
+import {CustomerBrowsingHeader,visibleBrowsingLocation,type BrowsingLocation} from './CustomerBrowsingLocation';
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
 import {WalletChangePanel} from "../account/WalletChangePanel";
@@ -86,6 +87,7 @@ async function loadCustomer(
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();
+  const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
@@ -100,7 +102,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
-  const onLogout=()=>{clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
+  const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
@@ -122,7 +124,8 @@ export default function Customer() {
   return (
     <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
-      workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
+      workspaceHeader={(client,session,scope)=><CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
+       location={browsingLocation} onChange={setBrowsingLocation}/>}
       workspaceFooter={<><CustomerCartDock/><CustomerMobileNavigation page={page} cartCount={cartCount}/></>}
       workspacePage={showOrders||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
@@ -144,6 +147,7 @@ export default function Customer() {
           canEditDraft={canEditDraft}
           canCheckout={!scope||!!rows?.[0]&&!rows[0].unavailable.includes("محاولات الشراء")}
           onRetryCheckoutRead={retryRead}
+          browsingLocation={visibleBrowsingLocation(browsingLocation,scope)} onBrowsingLocation={setBrowsingLocation}
           draftBook={draftBook}
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />

@@ -1,6 +1,7 @@
 // Synthetic public Store reads. No checkout or writes.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
+const {expect}=require('playwright/test');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 async function run(){
  const [origin]=JSON.parse(readFileSync(0,'utf8'));
@@ -27,8 +28,35 @@ async function run(){
     ...base,id:9001+i,name:`متجر ${String(i+1).padStart(2,'0')}`,categoryId:i===24?1:2,activity:i===24?'مطاعم':base.activity,
    }))});
   });
+  let areasFail=false;
+  await page.route(/\/public\/service-areas(?:\?|$)/,route=>route.fulfill(areasFail?
+   {status:503,json:{code:'unavailable'}}:{json:[{cityId:1,countryCode:'YE',cityName:'صنعاء',serviceAreaId:7,serviceAreaName:'المدينة'}]}));
   await page.goto(`${origin}/`);
   const button=name=>page.getByRole('button',{name,exact:true});
+  const location=()=>page.getByRole('button',{name:/^اختيار موقع التصفح/});
+  await location().click();
+  const locationDialog=page.getByRole('dialog');
+  await locationDialog.getByRole('button',{name:'صنعاء — المدينة',exact:true}).click();
+  await locationDialog.waitFor({state:'hidden'});
+  await page.waitForURL(url=>url.searchParams.get('browse')==='1');
+  await page.getByRole('button',{name:/^اختيار موقع التصفح · صنعاء/}).waitFor();
+  await button('تصفية').click();
+  const areaFilter=button('صنعاء — المدينة');
+  await expect(areaFilter).toHaveAttribute('aria-pressed','true');
+  await areaFilter.click();
+  await page.getByRole('button',{name:/^اختيار موقع التصفح · اختر الموقع/}).waitFor();
+  await areaFilter.click();
+  await page.getByRole('button',{name:/^اختيار موقع التصفح · صنعاء/}).waitFor();
+  await location().click();
+  await locationDialog.getByRole('button',{name:'إلغاء تحديد الموقع'}).click();
+  areasFail=true;
+  await location().click();
+  await locationDialog.getByText('تعذر تحميل مناطق التوصيل.',{exact:true}).waitFor();
+  areasFail=false;
+  await locationDialog.getByRole('button',{name:'إعادة تحميل المواقع'}).click();
+  await locationDialog.getByRole('button',{name:'صنعاء — المدينة',exact:true}).waitFor();
+  await locationDialog.getByRole('button',{name:'إغلاق اختيار الموقع'}).click();
+  await page.goto(`${origin}/`);
   await button('كل التصنيفات').click();
   const dialog=page.getByRole('dialog');
   await dialog.getByRole('button',{name:'وصل لي',exact:true}).waitFor();

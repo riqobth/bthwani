@@ -42,7 +42,8 @@ async function run(){
   await page.getByText('الأقل سعرًا لكل عملة',{exact:true}).waitFor();
   assert.equal(await offers.first().getAttribute('data-testid'),'market-offer-9050');
   await button('إضافة صنف 50').click();
-  await page.getByTestId('market-offer-9050').getByText('في السلة',{exact:true}).waitFor();
+  await page.getByTestId('market-offer-9050').getByLabel('كمية صنف 50').waitFor();
+  assert.equal(await page.getByTestId('market-offer-9050').getByLabel('كمية صنف 50').inputValue(),'1');
   await page.getByRole('button',{name:'تفاصيل صنف 50',exact:true}).click();
   await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).waitFor();
   await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).click();

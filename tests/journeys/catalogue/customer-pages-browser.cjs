@@ -45,8 +45,9 @@ async function run(){
   assert.equal((await searched).status(),200);
   await last.waitFor();
   await searchedImage;
-  await last.getByText('+',{exact:true}).click();
-  await last.getByText('في السلة',{exact:true}).waitFor();
+  await last.getByRole('button',{name:/^إضافة /}).click();
+  await last.getByLabel(/^كمية /).waitFor();
+  assert.equal(await last.getByLabel(/^كمية /).inputValue(),'1');
   const restored=page.waitForResponse(r=>{
    const url=new URL(r.url());
    return url.pathname===`/public/stores/${storeId}/items`&&url.searchParams.get('itemIds')===String(lastId);

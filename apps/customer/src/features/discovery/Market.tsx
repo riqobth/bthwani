@@ -14,6 +14,7 @@ import { useCallback,useEffect,useRef,useState } from 'react';
 import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
+import type {BrowsingLocation} from '../home/CustomerBrowsingLocation';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -28,7 +29,7 @@ import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 
-type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error';items:ActiveServiceArea[]};
@@ -41,7 +42,7 @@ function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:Mea
    {centralPickup:{name:pickup.name,city:pickup.city,address:pickup.address}})};
 }
 
-export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses}:Props){
+export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
  const formatDate=useProductDateTime();
  const {shop:legacyShop,id,item:sharedItem,campaign:sharedCampaign,cart:cartPage,browse,favorites,location,campaigns:campaignPage,campaignCursor,bannerOffers,bannerCursor,from,gtin,measuredItem,quantity:requestedQuantity}=useGlobalSearchParams<{shop?:string;id?:string;item?:string;campaign?:string;cart?:string;browse?:string;favorites?:string;location?:string;campaigns?:string;campaignCursor?:string;bannerOffers?:string;bannerCursor?:string;from?:string;gtin?:string;measuredItem?:string;quantity?:string}>();
  const shop=id??legacyShop;
@@ -56,7 +57,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const [productSearchOpen,setProductSearchOpen]=useState(false);
  const productSearch=useMarketplaceProductSearch(api);
  const [openedProduct,setOpenedProduct]=useState<{storeId:number;itemId:number}>();
- const [filters,setFilters]=useState<StoreFilters>({});
+ const [otherFilters,setFilters]=useState<StoreFilters>({});
+ const filters:StoreFilters={...otherFilters,serviceAreaId:browsingLocation?.area.serviceAreaId};
  const [openedMarketplaceStore,setOpenedMarketplaceStore]=useState<number>();
  const [storeOrder,setStoreOrder]=useState<StoreOrder>('original');
  const storePageKey=JSON.stringify([query,filters,storeOrder]);
@@ -170,6 +172,13 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  const scopedServiceAreas=serviceAreasRead?.api===api&&serviceAreasRead.refresh===areaAttempt?serviceAreasRead:undefined;
  const serviceAreas=scopedServiceAreas?.status==='ready'?scopedServiceAreas.items:[];
  const serviceAreasState=scopedServiceAreas?.status??'loading';
+ function changeFilters(next:StoreFilters){
+  setFilters({...next,serviceAreaId:undefined});
+  if(next.serviceAreaId===browsingLocation?.area.serviceAreaId)return;
+  if(next.serviceAreaId===undefined){onBrowsingLocation(null);return}
+  const area=serviceAreas.find(item=>item.serviceAreaId===next.serviceAreaId);
+  if(area)onBrowsingLocation({area});
+ }
  function resumeJourney(selected:Props['journey']){
   if(!scope||!selected)return;
   showRecovery(null);
@@ -486,7 +495,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults api={api} session={session} scope={scope} filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} serviceAreasState={serviceAreasState} onRetryServiceAreas={()=>setServiceAreasRefresh(n=>n+1)} campaigns={campaigns} banners={banners} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
+    filters={filters} onFilters={changeFilters} onQuery={setQuery} onOpen={openStore} onOpenCard={openMarketplaceStore} productSearch={productSearch}
     order={storeOrder} onOrder={setStoreOrder} requestedPage={storePage.key===storePageKey?storePage.page:0}
     onPage={page=>setStorePage({key:storePageKey,page})}
     productSearchOpen={productSearchOpen} setProductSearchOpen={setProductSearchOpen} onOpenProduct={openProduct}/>:
