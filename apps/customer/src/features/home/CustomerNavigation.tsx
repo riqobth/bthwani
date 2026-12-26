@@ -15,7 +15,7 @@ function open(next:CustomerPage){
 function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const t=useDesignTheme();
  return <Stack flexDirection="row" flexWrap={mobile?undefined:"wrap"} alignItems="center" gap="xs">
-  {links.filter(([id])=>!mobile||id!=='favorites').map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
+  {links.filter(([id])=>!mobile||!['favorites','browse','cart'].includes(id)).map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onNavigate?onNavigate(id):open(id)}
    style={{flex:mobile?1:undefined,flexGrow:mobile?undefined:1,alignItems:'center',justifyContent:'center',
     minHeight:mobile?56:controlMetrics.compactHeight,borderRadius:controlMetrics.radius,
@@ -46,8 +46,18 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
     <Feather name={icon} size={18} color={t.text}/>
    </Pressable>)}
  </Stack>;
+ const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
+  aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
+  onPress={()=>onNavigate?onNavigate('cart'):open('cart')}
+  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='cart'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+  <Feather name="shopping-cart" size={18} color={page==='cart'?t.accent:t.text}/>
+  {cartCount>0?<View style={{position:'absolute',top:-3,end:-3,minWidth:17,height:17,borderRadius:9,
+   backgroundColor:t.accent,alignItems:'center',justifyContent:'center',paddingHorizontal:3}}>
+   <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{cartCount>99?'99+':cartCount}</Text>
+  </View>:null}
+ </Pressable>;
  const locationButton=<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
-  style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:150,paddingHorizontal:spacing.sm,
+  style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
    borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
   <Feather name="map-pin" size={15} color={t.accent}/>
   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel??(wide?'مناطق التوصيل':'الموقع')}</Text>
@@ -58,6 +68,7 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
    {!accountLocation?locationButton:null}
   </Stack>
   <Stack flexDirection="row" alignItems="center" gap="xs">
+   {cartButton}
    {utilities}
    <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='favorites'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
     <Feather name="heart" size={18} color={page==='favorites'?t.accent:t.text}/>
