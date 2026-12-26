@@ -129,6 +129,18 @@ const assert=require('node:assert/strict');
     await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
    };
    await page.goto(url+(app==='customer'?'/?account=1':''));
+   if(app==='merchant'){
+    const light=page.getByRole('button',{name:'استخدام المظهر الفاتح',exact:true});
+    const dark=page.getByRole('button',{name:'استخدام المظهر الداكن',exact:true});
+    await dark.click();
+    await light.click();
+    const passwordField=page.getByLabel('كلمة المرور',{exact:true});
+    assert.equal(await passwordField.evaluate(input=>input.type),'password');
+    await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).click();
+    assert.equal(await passwordField.evaluate(input=>input.type),'text');
+    await page.getByRole('button',{name:'إخفاء كلمة المرور',exact:true}).click();
+    assert.equal(await passwordField.evaluate(input=>input.type),'password');
+   }
    await login(password);
    if(app==='merchant'){
     await account.waitFor();
@@ -142,6 +154,18 @@ const assert=require('node:assert/strict');
     await page.getByRole('heading',{name:'اعتماد المتاجر',exact:true}).waitFor();
    }
    if(app==='customer'){
+    await page.getByRole('button',{name:'مظهر التطبيق',exact:true}).click();
+    const dark=page.getByRole('button',{name:'داكن',exact:true});
+    const system=page.getByRole('button',{name:'حسب الجهاز',exact:true});
+    await dark.click();
+    await page.getByRole('button',{name:'داكن',exact:true,pressed:true}).waitFor();
+    await coverage.checkpoint(page);
+    await page.reload();
+    await page.getByRole('button',{name:'داكن',exact:true,pressed:true}).waitFor();
+    await system.click();
+    await page.getByRole('button',{name:'حسب الجهاز',exact:true,pressed:true}).waitFor();
+    await page.getByRole('button',{name:'العودة إلى إدارة الحساب',exact:true}).click();
+    console.log('PASS Customer appearance choice survives reload');
     const checkHeight=async()=>{
      const height=await page.getByText('تغيير كلمة المرور',{exact:true}).evaluate(el=>{
       for(let p=el.parentElement;p;p=p.parentElement){

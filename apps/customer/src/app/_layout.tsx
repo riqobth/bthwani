@@ -9,6 +9,7 @@ import { Stack } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
+import {CustomerAppearancePreferences} from '../features/account/CustomerAppearanceSettings';
 import Customer from '../features/home/CustomerHome';
 import {CustomerExperience} from '../features/stores/CustomerExperience';
 
@@ -16,9 +17,13 @@ import {CustomerExperience} from '../features/stores/CustomerExperience';
 
 function AppRoutes() {
   const theme = useDesignTheme();
+  const recovery=isAccountRecoveryPage();
+  const preview=!recovery&&Platform.OS==='web'&&isEmbeddedAppearancePreview();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
-      {isAccountRecoveryPage()?<AccountRecovery/>:Platform.OS==='web'&&isEmbeddedAppearancePreview()?<CustomerExperience/>:<Customer />}
+      {preview?<CustomerExperience/>:<CustomerAppearancePreferences>
+        {recovery?<AccountRecovery/>:<Customer/>}
+      </CustomerAppearancePreferences>}
       {/* The workspace owns the visible screen across Store routes. Keep the
           router mounted without taking space from the workspace. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

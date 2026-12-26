@@ -4,13 +4,14 @@ import {Body,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {radii,spacing} from '@bthwani/design-tokens';
 
-export type AccountDestination='orders'|'addresses'|'wallet'|'support';
+export type AccountDestination='orders'|'addresses'|'wallet'|'support'|'appearance';
 
 const destinations=[
  {id:'orders',label:'سجل الطلبات',icon:'list'},
  {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
  {id:'wallet',label:'رصيدي',icon:'credit-card'},
  {id:'support',label:'دعم الطلبات والإشعارات',icon:'help-circle'},
+ {id:'appearance',label:'مظهر التطبيق',icon:'sun'},
 ] as const;
 
 export function CustomerAccountLinks({onOpen}:{onOpen:(destination:AccountDestination)=>void}){

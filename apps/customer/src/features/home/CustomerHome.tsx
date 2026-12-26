@@ -14,6 +14,7 @@ import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
+import {CustomerAppearanceSettings} from "../account/CustomerAppearanceSettings";
 import {CustomerAccountLinks} from "../account/CustomerAccountLinks";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
@@ -104,7 +105,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
-  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet')?accountSection:null;
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance')?accountSection:null;
   const storeRoute=id!==undefined||shop!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
@@ -179,7 +180,7 @@ export default function Customer() {
             <Stack key="account" gap="md">
               {accountPanel?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>:null}
               {!accountPanel?<CustomerAccountLinks onOpen={destination=>{
-               if(destination==='addresses'||destination==='wallet')router.push({pathname:'/',params:{account:'1',accountSection:destination}});
+               if(destination==='addresses'||destination==='wallet'||destination==='appearance')router.push({pathname:'/',params:{account:'1',accountSection:destination}});
                else if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
                else router.push({pathname:'/',params:{support:'1'}});
               }}/>:null}
@@ -190,7 +191,8 @@ export default function Customer() {
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{shopping:'1'}})}>التسوق العالمي المساعد</Button>
               </Stack>:null}
               {!accountPanel&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {accountPanel!=='wallet'?<AddressesPanel
+              {accountPanel==='appearance'?<CustomerAppearanceSettings/>:null}
+              {(!accountPanel||accountPanel==='addresses')?<AddressesPanel
                 key={reader.scope??'unlinked'}
                 client={reader.scope?reader.client:undefined}
                 session={reader.scope?reader.session:undefined}
@@ -215,7 +217,7 @@ export default function Customer() {
                   </Body>
                 </Stack>
               ) : null}
-              {accountPanel!=='addresses'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+              {(!accountPanel||accountPanel==='wallet')?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
                <SectionTitle>المحفظة</SectionTitle>
                {wallet.length?wallet.map((w) => (
                 <Body key={w.accountId}>
@@ -223,8 +225,8 @@ export default function Customer() {
                 </Body>
                )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
               </Stack>:null}
-              {accountPanel!=='addresses'&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {accountPanel!=='addresses'&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {(!accountPanel||accountPanel==='wallet')&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
+              {(!accountPanel||accountPanel==='wallet')&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
             </Stack>
           );
         })

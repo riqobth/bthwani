@@ -642,7 +642,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
    </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
-    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="lg">
+    setPassword={setPassword} busy={busy} onSignIn={signIn}/>:<Stack gap="lg">
 
     {!logoutPending?(
      // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
