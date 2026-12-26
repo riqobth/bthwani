@@ -5,7 +5,6 @@ import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRo
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 import type {AssignedVehicle} from '@bthwani/api-client';
 export {SearchField} from './SearchField';
-export {CollapsibleSection} from './CollapsibleSection';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;

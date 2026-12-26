@@ -6,7 +6,7 @@ import {ServiceError} from '@bthwani/api-client';
 import type {CatalogItem,DraftProfile,Order,productClient,Session,StoreAvailability} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
 import {StoreOrderAttentionPanel} from '../orders/StoreOrderAttentionPanel';
-import {Badge,Banner,Body,Button,Card,CollapsibleSection,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {storeIntakeStatus,type IntakeAction} from './store-intake-status';
@@ -151,9 +151,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    </Stack>:null}
    <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>
-  <CollapsibleSection label="أولويات مراجعة المخزون والأداء" defaultOpen>
-   <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
-  </CollapsibleSection>
+  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}/>
   <Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:
