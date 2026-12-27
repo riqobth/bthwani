@@ -252,7 +252,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const total=items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0);
  if(new Set(items.map(i=>i.itemId)).size!==items.length||items.some(i=>i.expected.currency!==items[0]!.expected.currency)||
   (hasCoupon?expectedTotalMinor>total:expectedTotalMinor!==total)||
-  !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=total)||(handoverMethod==='delivery'&&total===0))throw new ServiceError(status);
+  !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=expectedTotalMinor)||(handoverMethod==='delivery'&&expectedTotalMinor===0))throw new ServiceError(status);
  return {
   requestId:value.requestId.toLowerCase(),
   storeId:value.storeId,

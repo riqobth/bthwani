@@ -10,6 +10,11 @@ INSERT INTO merchants.store_owners(store_id,merchant_id) VALUES (902002,902002);
 INSERT INTO merchants.store_drafts(store_id,request_id,original_name,city,address,stage,published_at)
 VALUES (902002,'00000000-0000-4000-8000-000000902002','Synthetic expiry store','City','Address','published',now());
 INSERT INTO merchants.store_availability(store_id,pickup_enabled,delivery_enabled) VALUES (902002,true,false);
+INSERT INTO geography.cities(id,country_code,name,created_by) OVERRIDING SYSTEM VALUE VALUES (902002,'YE','Synthetic city',902002);
+INSERT INTO geography.service_areas(id,city_id,name,created_by) OVERRIDING SYSTEM VALUE VALUES (902002,902002,'Synthetic area',902002);
+INSERT INTO merchants.store_service_areas(store_id,service_area_id) VALUES (902002,902002);
+INSERT INTO promotions.coupons(id,store_id,code,title,discount_type,discount_value,currency) OVERRIDING SYSTEM VALUE
+VALUES (902002,902002,'FREE','Synthetic discount','fixed_minor',100,'USD');
 INSERT INTO catalog.products(id,store_id,title)
 VALUES ('00000000-0000-4000-8000-000000902003',902002,'Synthetic item');
 INSERT INTO catalog.variants(id,product_id,store_id)
@@ -47,5 +52,24 @@ BEGIN
  IF commerce.create_order_on_stock('00000000-0000-4000-8000-000000902001',902002,
   '00000000-0000-4000-8000-000000902012',ARRAY[902002::bigint],ARRAY[1],NULL,NULL,NULL,NULL,NULL)<>-3
  THEN RAISE EXCEPTION 'Remaining expired stock was sold'; END IF;
+END $$;
+ROLLBACK;
+BEGIN;
+UPDATE merchants.store_availability SET delivery_enabled=true WHERE store_id=902002;
+DO $$
+DECLARE result bigint;
+BEGIN
+ result:=commerce.create_order_with_tender('00000000-0000-4000-8000-000000902001',902002,
+  '00000000-0000-4000-8000-000000902013',ARRAY[902002::bigint],ARRAY[1],
+  'delivery',902002,'Address','Recipient','store',NULL,NULL,'FREE','wallet',false);
+ IF result<>-1 OR EXISTS(SELECT FROM commerce.orders WHERE request_id='00000000-0000-4000-8000-000000902013')
+  OR (SELECT redeemed_count FROM promotions.coupons WHERE id=902002)<>0
+  OR (SELECT available_qty FROM inventory.stock WHERE id='00000000-0000-4000-8000-000000902006')<>10
+ THEN RAISE EXCEPTION 'Zero-total delivery did not roll back completely: %',result; END IF;
+ result:=commerce.create_order_with_tender('00000000-0000-4000-8000-000000902001',902002,
+  '00000000-0000-4000-8000-000000902014',ARRAY[902002::bigint],ARRAY[1],
+  'pickup',NULL,NULL,NULL,NULL,NULL,NULL,'FREE','wallet',false);
+ IF result<=0 OR (SELECT total_minor FROM commerce.orders WHERE id=result)<>0
+ THEN RAISE EXCEPTION 'Zero-total pickup failed: %',result; END IF;
 END $$;
 ROLLBACK;

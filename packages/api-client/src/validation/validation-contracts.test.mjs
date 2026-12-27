@@ -41,6 +41,12 @@ test("reviewed checkout preserves the payable total and rejects impossible total
   invalid(() => parseReviewedCheckout({ ...body, expectedTotalMinor: -1 }));
   const { couponCode, ...withoutCoupon } = body;
   invalid(() => parseReviewedCheckout(withoutCoupon));
+  const delivery = { ...body, handoverMethod: "delivery", deliverySource: "bthwani",
+    deliveryDestination: { serviceAreaId: 1, address: "Address", recipientName: "Recipient" } };
+  invalid(() => parseReviewedCheckout({ ...delivery, expectedTotalMinor: 0 }));
+  const mixed = { ...delivery, paymentMode: "mixed", walletMinor: 175 };
+  invalid(() => parseReviewedCheckout(mixed));
+  assert.equal(parseReviewedCheckout({ ...mixed, walletMinor: 174 }).walletMinor, 174);
 });
 
 test("public and Store area lists reject duplicate identities", () => {

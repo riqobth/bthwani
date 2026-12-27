@@ -64,3 +64,26 @@ func TestCheckoutRequiresReviewedTerms(t *testing.T) {
 		t.Fatal("changed total accepted")
 	}
 }
+
+func TestReviewedCheckoutUsesDiscountedPayableForDeliveryAndMixedTender(t *testing.T) {
+	code := "SAVE"
+	delivery := httpapi.HandoverMethodDelivery
+	wallet := int64(175)
+	input := httpapi.CreateOrderInput{
+		ExpectedTotalMinor: 175, CouponCode: &code, HandoverMethod: &delivery, WalletMinor: &wallet,
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 2,
+			Expected: httpapi.ExpectedOffer{PriceMinor: 100, Currency: "USD"}}},
+	}
+	if validReviewedCheckout(input) {
+		t.Fatal("mixed tender without a cash share accepted")
+	}
+	wallet = 174
+	if !validReviewedCheckout(input) {
+		t.Fatal("positive discounted cash share rejected")
+	}
+	input.WalletMinor = nil
+	input.ExpectedTotalMinor = 0
+	if validReviewedCheckout(input) {
+		t.Fatal("zero payable delivery accepted")
+	}
+}

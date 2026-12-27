@@ -40,10 +40,10 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 			input.CouponCode != nil && input.ExpectedTotalMinor > total) {
 		return false
 	}
-	if input.WalletMinor != nil && *input.WalletMinor >= total {
+	if input.WalletMinor != nil && *input.WalletMinor >= input.ExpectedTotalMinor {
 		return false
 	}
-	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && total == 0 {
+	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && input.ExpectedTotalMinor == 0 {
 		return false
 	}
 	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodPickup && input.DeliverySource != nil {
