@@ -36,6 +36,7 @@ import { OrdersPanel } from '../orders/OrdersPanel';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import type { BranchSave } from '../stores/BranchesPanel';
+import { readStoreWorkspace } from '../stores/read-store-workspace';
 import { StoreList } from '../stores/StoreList';
 import { StoreSettingsPanel } from '../stores/StoreSettingsPanel';
 import { availabilityCommandSlot, retainCurrentAvailability } from '../stores/availability-command';
@@ -136,6 +137,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }>();
  const pendingAvailability=availabilityCommand?.slot===availabilitySlot?availabilityCommand.value:storedAvailability;
  const availabilityLock=useRef(false);
+ const [workspaceIncomplete,setWorkspaceIncomplete]=useState(false);
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
@@ -183,20 +185,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const store=rows.find(row=>row.id===edit.id);
    if(edit.scope!==scope||!store)rememberEdit(null);
    else{
-    const fresh=await client.profile(s,store.id);
-    if(fresh.revision===edit.profile.revision&&fresh.stage==='draft'){
-     setProfile(edit.profile);
-     setNotice('استعدنا تعديلاتك غير المحفوظة.');
-    }else{
-     rememberEdit(null);
-     setProfile(fresh);
-     setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
-    }
-    setSelected(store);
+    const workspace=await readStoreWorkspace(client,s,store.id);
+    applyWorkspace(workspace,edit);
     setSection('store');
     setSettingsSection('details');
-    try{setAvailability(await client.storeAvailability(s,store.id))}catch{}
-    await loadActiveServiceAreas(client);
    }
   }
   if(!unresolved)return;
@@ -237,7 +229,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalLogout(value);
  }
  const orderSummary=useStoreOrderSummary(client,session,selected?.id,!logoutPending);
- const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
+ const {orders,applyOrderPage,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,
   setAvailability:value=>{setAvailability(value);setAvailabilityVerified(true)},
   invalidateAvailability:()=>{setAvailability(null);setAvailabilityVerified(false)},
@@ -249,7 +241,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  });
  const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
- function clearSelection(preserveSection=false){setCatalogStockRequest(null);if(!preserveSection)setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setAvailabilityVerified(true);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('')}
+ function clearSelection(preserveSection=false,preserveEdit=false){setWorkspaceIncomplete(false);setActiveServiceAreas(null);setCatalogStockRequest(null);if(!preserveSection)setSection('overview');if(!preserveEdit)rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setAvailabilityVerified(true);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);setWalletScope(undefined);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -288,25 +280,38 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;autoSelected.current=null;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('');
+  if(!client||!session||busy||logoutPending)return;autoSelected.current=null;setBusy(true);setError('');setStores([]);clearSelection(true,true);
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
- async function detail(id:number,preserveSection=false){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection(preserveSection);
-  try{
-   const store=await client.detail(session,id);
-   try{
-    setProfile(await client.profile(session,id));
-    setAvailability(await client.storeAvailability(session,id));
-    await loadActiveServiceAreas(client);
-    setItems(await client.items(session,id));
-    try{await readOrderPage(client,session,id,'all',[],null)}catch{setOrders('unavailable')}
-    setCaptains(await client.storeCaptains(session,id));
+ function applyWorkspace(workspace:Awaited<ReturnType<typeof readStoreWorkspace>>,savedEdit:Edit|null=null){
+  const {store,profile:fresh,availability:settings,areas,items:catalogue,orders:page,captains:roster}=workspace;
+  if(savedEdit&&fresh){
+   if(fresh.stage==='draft'&&fresh.revision===savedEdit.profile.revision){
+    setProfile(savedEdit.profile);
+    setNotice('استعدنا تعديلاتك غير المحفوظة.');
+   }else{
+    rememberEdit(null);
+    setProfile(fresh);
+    setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
    }
-   catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
-   preferredStore.current=store.id;
-   setSelected(store);
-  }catch(e){setError(explain(e))}finally{setBusy(false)}
+  }else setProfile(fresh);
+  setAvailability(settings);
+  setAvailabilityVerified(settings!==null);
+  setActiveServiceAreas(areas);
+  setItems(catalogue);
+  applyOrderPage(page);
+  setCaptains(roster);
+  setWorkspaceIncomplete([fresh,settings,areas,catalogue,page,roster].some(value=>value===null));
+  preferredStore.current=store.id;
+  setSelected(store);
+ }
+ async function detail(id:number,preserveSection=false){
+  if(!client||!session||busy||logoutPending)return;
+  const savedEdit=edit?.id===id&&edit.scope===client.context(session)?edit:null;
+  setBusy(true);setError('');clearSelection(preserveSection,savedEdit!==null);
+  try{applyWorkspace(await readStoreWorkspace(client,session,id),savedEdit)}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
  }
  // Select an authorized store once per session, and retain the user's choice on refresh.
  // biome-ignore lint/correctness/useExhaustiveDependencies: detail uses the current authenticated workspace
@@ -582,16 +587,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function createDraft(){
   if(!client||!session||busy||logoutPending||!canCreate)return;
   setBusy(true);setError('');clearData();setQuery('');
+  let created=false;
   try{
    const draft=pending??{name:draftName.trim(),requestId:merchantRequestId()};
    setPending(draft);
    const saved=await client.createDraft(session,draft);
+   created=true;
+   preferredStore.current=saved.id;
    setPending(null);setDraftName('');
    const current=await client.list(session);
    setStores(current);
-   const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));try{await readOrderPage(client,session,saved.id,'all',[],null)}catch{setOrders('unavailable')}setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+   if(!current.some(row=>row.id===saved.id))throw new ServiceError(404);
+   applyWorkspace(await readStoreWorkspace(client,session,saved.id));
   }catch(e){
+   if(created){
+    if(e instanceof ServiceError&&[401,403,404].includes(e.status))explain(e);
+    setError('تم إنشاء المسودة. حدّث قائمة المتاجر لفتحها.');
+    return;
+   }
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
     setError(e.status===400?'تحقق من اسم المتجر.':e.status===409?'تعذر تكرار الطلب. حدّث القائمة للتحقق من المتاجر.':explain(e));
@@ -657,6 +670,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         <Button variant="ghost" onPress={()=>setWalletScope(undefined)}>{walletScope.view==='wallet'?'إغلاق تغيير المحفظة':'إغلاق السحب'}</Button>
         {walletScope.view==='wallet'?<WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session}/>:<MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session}/>}
        </Stack>:selected?<>
+        {workspaceIncomplete?<Banner tone="warning">
+         <Stack gap="sm">
+          <Body>تعذّر تحديث بعض بيانات هذا المتجر.</Body>
+          <Button disabled={busy} onPress={()=>void detail(selected.id,true)}>إعادة تحميل بيانات المتجر</Button>
+         </Stack>
+        </Banner>:null}
         {section==='overview'&&client&&session&&profile?.stage==='published'?<StoreAgreementReadiness
          client={client} session={session} storeId={selected.id} active onDenied={clearAgreementAccess}
          onOpen={()=>{setSection('finance');void loadAgreements()}}/>:null}

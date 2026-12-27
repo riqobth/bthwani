@@ -62,6 +62,10 @@ export function useMerchantOrders({
     setOrderCutoffs([]);
     setMoreOrders(false);
   }
+  function applyOrderPage(page: Awaited<ReturnType<Client["storeOrderPage"]>> | null) {
+    setOrders(page?.items ?? "unavailable");
+    setMoreOrders(page?.more ?? false);
+  }
   async function fetchOrderPage(
     api: ReturnType<typeof merchantClient>,
     s: Session,
@@ -84,8 +88,7 @@ export function useMerchantOrders({
     lookup = orderLookup,
   ) {
     const page = await fetchOrderPage(api, s, storeId, filter, cutoffs, lookup);
-    setOrders(page.items);
-    setMoreOrders(page.more);
+    applyOrderPage(page);
     return page.items;
   }
   async function readOrderBoard(
@@ -103,8 +106,7 @@ export function useMerchantOrders({
     if (methods.status === "fulfilled") setAvailability(methods.value);
     else invalidateAvailability();
     if (page.status === "rejected") throw page.reason;
-    setOrders(page.value.items);
-    setMoreOrders(page.value.more);
+    applyOrderPage(page.value);
     return page.value.items;
   }
   async function refreshOrders(
@@ -413,13 +415,12 @@ export function useMerchantOrders({
   }
   return {
     orders,
-    setOrders,
+    applyOrderPage,
     orderFilter,
     orderLookup,
     orderCutoffs,
     moreOrders,
     resetOrders,
-    readOrderPage,
     refreshOrders,
     acknowledgeReview,
     recordReturn,
