@@ -1,5 +1,7 @@
 -- Verify physical intake is authorized, bound to purchase evidence and replayable.
 BEGIN;
+-- Synthetic approved site for this isolated fixture.
+INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING;
 INSERT INTO identity.people(id) VALUES (993001),(993002),(993003),(993004);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('a0000000-0000-4000-8000-000000000041',993001),
@@ -17,6 +19,7 @@ INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,purc
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  source uuid := 'a0000000-0000-4000-8000-000000000041';
  hub uuid := 'a0000000-0000-4000-8000-000000000042';
  other_hub uuid := 'a0000000-0000-4000-8000-000000000044';
@@ -39,8 +42,8 @@ BEGIN
   PERFORM * FROM shopping.list_hub_requests(source);
   RAISE EXCEPTION 'sourcing grant exposed hub queue';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- SELECT id INTO rid FROM shopping.create_request_with_destination(customer,gen_random_uuid(),
-  'https://example.com/hub','blue',2,'{"kind":"manual","serviceAreaId":993000,"address":"Private street","recipientName":"Name"}');
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,gen_random_uuid(),
+  'https://shopping.example/hub','blue',2,'{"kind":"manual","serviceAreaId":993000,"address":"Private street","recipientName":"Name"}',approved_site);
  PERFORM shopping.issue_quote_with_estimate(source,rid,1,1,'USD',100,0,0,0,now()+interval '1 hour',now()+interval '1 day');
  PERFORM shopping.accept_quote(customer,rid,2,1);
  PERFORM shopping.begin_purchase(source,rid,3,command);

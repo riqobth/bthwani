@@ -2464,6 +2464,7 @@ try:
             ("store_agreement_gap_readiness.sql", "Store checkout readiness and capture share effective agreement authority"),
             ("service_vehicle_registry.sql", "Vehicle registry preserves permanent identity, scoped review and legacy synchronization"),
             ("service_vehicle_assignment.sql", "Vehicle assignment enforces shared reservations, scoped holds, policies and activation fence"),
+            ("shopping_site_policy.sql", "Shopping sites require independent publication authority and retain revisions"),
             ("shopping_runtime.sql", "Shopping replay, runtime access and current quote consent"),
             ("shopping_purchase_runtime.sql", "Shopping purchase intents preserve scoped evidence and reconciliation"),
             ("shopping_destination_runtime.sql", "Shopping destinations preserve privacy, consent and historical recovery"),
@@ -2544,6 +2545,7 @@ try:
         verify_fulfillment_actor_lock_order(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_order_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_measured_procurement_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        sql("INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING")
         verify_shopping_replay_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_purchase_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_destination_concurrency(sql,cash_writer,finish,wait,sleeping,check)

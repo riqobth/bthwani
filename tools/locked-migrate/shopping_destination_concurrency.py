@@ -2,6 +2,7 @@
 
 
 def verify(sql, writer, finish, wait, sleeping, check):
+    site=sql("SELECT id FROM shopping.sites WHERE domain='shopping.example'")
     customer = "'19999401-0000-4000-8000-000000000001'"
     key = "'19999402-0000-4000-8000-000000000001'"
     saved = """'{"kind":"saved","addressId":19999410,"addressRevision":"1"}'::jsonb"""
@@ -14,7 +15,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
       INSERT INTO geography.customer_addresses(id,person_id,label,service_area_id,address,recipient_name)
         VALUES(19999410,19999401,'Home',19999410,'Original street','Name');
       COMMIT;""")
-    create = f"SELECT id FROM shopping.create_request_with_destination({customer},{key},'https://example.com/concurrent','',1,{saved});"
+    create = f"SELECT id FROM shopping.create_request_for_site({customer},{key},'https://shopping.example/concurrent','',1,{saved},{site});"
     first = writer("BEGIN; SET LOCAL ROLE scope_runtime; " + create + " SELECT pg_sleep(3); COMMIT;")
     wait(lambda: sleeping() == "1")
     edit = writer("UPDATE geography.customer_addresses SET address='Changed street',revision=2 WHERE id=19999410;")
@@ -23,7 +24,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
     rid = next((line.strip() for line in a[1].splitlines() if line.strip().isdigit()), "")
     check("Concurrent address edit and creation preserve the captured destination", a[0] == b[0] == c[0] == 0 and bool(rid)
           and c[1].strip() == rid and sql(f"SELECT address FROM shopping.delivery_destinations WHERE request_id={rid}") == "Original street")
-    sql(f"INSERT INTO shopping.requests(customer_person_id,product_url,quantity) VALUES(19999401,'https://example.com/legacy',1);")
+    sql(f"INSERT INTO shopping.requests(customer_person_id,product_url,quantity) VALUES(19999401,'https://shopping.example/legacy',1);")
     legacy = sql("SELECT max(id) FROM shopping.requests WHERE customer_person_id=19999401")
     manual = """'{"kind":"manual","serviceAreaId":19999410,"address":"First street","recipientName":"Name"}'::jsonb"""
     attach = f"SELECT shopping.attach_destination({customer},{legacy},1,{manual});"
@@ -42,12 +43,12 @@ def verify(sql, writer, finish, wait, sleeping, check):
       INSERT INTO operators.operators(id,person_id,state) VALUES(19999402,19999402,'active');
       INSERT INTO shopping.grants(person_id,capability) VALUES(19999402,'sourcing_manage');
       INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,accepted_quote_revision,revision)
-        VALUES(19999401,'https://example.com/legacy-accepted',1,'accepted',1,3);
+        VALUES(19999401,'https://shopping.example/legacy-accepted',1,'accepted',1,3);
       INSERT INTO shopping.quotes(request_id,revision,currency,product_minor,expires_at,estimated_delivery_at,accepted_at,created_by)
         SELECT id,1,'USD',100,now()+interval '1 hour',now()+interval '1 day',now(),19999402
-        FROM shopping.requests WHERE product_url='https://example.com/legacy-accepted';
+        FROM shopping.requests WHERE product_url='https://shopping.example/legacy-accepted';
       COMMIT;""")
-    accepted = sql("SELECT id FROM shopping.requests WHERE product_url='https://example.com/legacy-accepted'")
+    accepted = sql("SELECT id FROM shopping.requests WHERE product_url='https://shopping.example/legacy-accepted'")
     attach = f"SELECT shopping.attach_destination({customer},{accepted},3,{other});"
     first = writer("BEGIN; SET LOCAL ROLE scope_runtime; " + attach + " SELECT pg_sleep(3); COMMIT;")
     wait(lambda: sleeping() == "1")

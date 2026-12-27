@@ -1,5 +1,7 @@
 -- Group assignment is authorized, atomic and independently recoverable.
 BEGIN;
+-- Synthetic approved site for this isolated fixture.
+INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING;
 INSERT INTO identity.people(id) VALUES (994101),(994102),(994103),(994104),(994105),(994106);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('b0000000-0000-4000-8000-000000000101',994101),
@@ -26,6 +28,7 @@ INSERT INTO geography.cities(id,country_code,name,created_by) VALUES (994120,'YE
 INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES (994120,994120,'Group area',994103);
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  cap uuid:='b0000000-0000-4000-8000-000000000101';
  other uuid:='b0000000-0000-4000-8000-000000000102';
  op uuid:='b0000000-0000-4000-8000-000000000103';
@@ -46,10 +49,10 @@ BEGIN
  PERFORM fulfillment.publish_vehicle_service_policy(op,gen_random_uuid(),'parcel',0,policy);
  PERFORM fulfillment.publish_vehicle_service_policy(op,gen_random_uuid(),'shopping',0,policy);
  PERFORM fulfillment.activate_vehicle_assignment(op,gen_random_uuid(),1);
- SELECT id INTO r1 FROM shopping.create_request_with_destination(customer,gen_random_uuid(),
-  'https://example.com/group-one','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private one","recipientName":"Name"}');
- SELECT id INTO r2 FROM shopping.create_request_with_destination(customer,gen_random_uuid(),
-  'https://example.com/group-two','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private two","recipientName":"Name"}');
+ SELECT id INTO r1 FROM shopping.create_request_for_site(customer,gen_random_uuid(),
+  'https://shopping.example/group-one','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private one","recipientName":"Name"}',approved_site);
+ SELECT id INTO r2 FROM shopping.create_request_for_site(customer,gen_random_uuid(),
+  'https://shopping.example/group-two','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private two","recipientName":"Name"}',approved_site);
  FOR v IN SELECT to_jsonb(x) FROM (VALUES(r1),(r2)) x(id) LOOP
   PERFORM shopping.issue_quote_with_estimate(op,(v->>'id')::bigint,1,1,'USD',100,0,0,0,
    now()+interval '1 hour',now()+interval '1 day');
@@ -231,8 +234,8 @@ BEGIN
  PERFORM shopping.respond_group(cap,gen_random_uuid(),regroup,1,'decline');
  IF finance.list_operator_shopping_evidence(op)<>evidence THEN RAISE EXCEPTION 'Decline hid finance evidence'; END IF;
  -- Reconcile an old unbound receipt only with a new physical attestation.
- SELECT id INTO legacy_verified FROM shopping.create_request_with_destination(customer,gen_random_uuid(),
-  'https://example.com/legacy-verified','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private","recipientName":"Name"}');
+ SELECT id INTO legacy_verified FROM shopping.create_request_for_site(customer,gen_random_uuid(),
+  'https://shopping.example/legacy-verified','',1,'{"kind":"manual","serviceAreaId":994120,"address":"Private","recipientName":"Name"}',approved_site);
  PERFORM shopping.issue_quote_with_estimate(op,legacy_verified,1,1,'USD',100,0,0,0,
   now()+interval '1 hour',now()+interval '1 day');
  PERFORM shopping.accept_quote(customer,legacy_verified,2,1);
@@ -254,7 +257,7 @@ BEGIN
   jsonb_build_array(jsonb_build_object('id',legacy_verified,'revision',7)));
  -- A historical delivery is unverified until its owner confirms or the hub receives it.
  INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,revision)
-  VALUES(994104,'https://example.com/historical',1,'delivery_unverified',8) RETURNING id INTO historical;
+  VALUES(994104,'https://shopping.example/historical',1,'delivery_unverified',8) RETURNING id INTO historical;
  INSERT INTO fulfillment.shopping_legacy_custody(request_id,old_group,person_id,old_state,old_revision)
   VALUES(historical,'old',994101,'delivered',7);
  IF shopping.confirm_legacy_delivery(other,gen_random_uuid(),historical,8) IS NOT NULL THEN
@@ -265,7 +268,7 @@ BEGIN
   (SELECT state FROM shopping.requests WHERE id=historical)<>'legacy_delivery_confirmed' THEN
   RAISE EXCEPTION 'Historical customer attestation failed'; END IF;
  INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,revision)
-  VALUES(994104,'https://example.com/historical-hub',1,'delivery_unverified',8) RETURNING id INTO historical2;
+  VALUES(994104,'https://shopping.example/historical-hub',1,'delivery_unverified',8) RETURNING id INTO historical2;
  INSERT INTO fulfillment.shopping_legacy_custody(request_id,old_group,person_id,old_state,old_revision)
   VALUES(historical2,'old',994101,'delivered',7);
  PERFORM shopping.resolve_legacy_group(op,gen_random_uuid(),historical2,8,'Verified in hub');
@@ -277,7 +280,7 @@ BEGIN
  -- A historical assignment with unknown physical possession fences even
  -- legacy service assignments while the vehicle gate is inactive.
  INSERT INTO shopping.requests(customer_person_id,product_url,quantity,state,revision)
-  VALUES(994104,'https://example.com/legacy-group',1,'group_assignment_unverified',7) RETURNING id,revision INTO legacy,legacy_rev;
+  VALUES(994104,'https://shopping.example/legacy-group',1,'group_assignment_unverified',7) RETURNING id,revision INTO legacy,legacy_rev;
  INSERT INTO fulfillment.shopping_legacy_custody(request_id,old_group,person_id,old_state,old_revision)
   VALUES(legacy,'legacy-group',994101,'grouped_assigned',legacy_rev);
  UPDATE fulfillment.vehicle_assignment_activation SET active=false,activated_by=NULL,activated_at=NULL WHERE id=1;

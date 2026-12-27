@@ -1,5 +1,7 @@
 -- Verify the application role cannot bypass purchase intent or resolve another command.
 BEGIN;
+-- Synthetic approved site for this isolated fixture.
+INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING;
 INSERT INTO identity.people(id) VALUES (992911),(992912),(992913);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('a0000000-0000-4000-8000-000000000011',992911),
@@ -12,6 +14,7 @@ INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES (992920,9
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  op uuid := 'a0000000-0000-4000-8000-000000000011';
  customer uuid := 'a0000000-0000-4000-8000-000000000012';
  other uuid := 'a0000000-0000-4000-8000-000000000013';
@@ -20,7 +23,7 @@ DECLARE
  second_command uuid := 'c0000000-0000-4000-8000-000000000012';
  rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
  PERFORM shopping.issue_quote_with_estimate(op,rid,1,1,'USD',5000,0,0,0,
    clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.accept_quote(customer,rid,2,1);
@@ -83,8 +86,8 @@ BEGIN
   RAISE EXCEPTION 'confirmed purchase readback failed';
  END IF;
  -- A verified failure permits a new quote and requires fresh customer consent.
- SELECT id INTO rid FROM shopping.create_request_with_destination(customer,'b0000000-0000-4000-8000-000000000012',
-   'https://example.com/item2','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,'b0000000-0000-4000-8000-000000000012',
+   'https://shopping.example/item2','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
  PERFORM shopping.issue_quote_with_estimate(op,rid,1,1,'USD',5000,0,0,0,
    clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.accept_quote(customer,rid,2,1);
@@ -105,10 +108,11 @@ RESET ROLE;
 -- A historical request can contain consent to a superseded quote. It must
 -- never authorize a new purchase, even when its state says accepted.
 DO $$
-DECLARE rid bigint;
+DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example'); rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_with_destination('a0000000-0000-4000-8000-000000000012',
-  'b0000000-0000-4000-8000-000000000013','https://example.com/legacy','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'));
+ SELECT id INTO rid FROM shopping.create_request_for_site('a0000000-0000-4000-8000-000000000012',
+  'b0000000-0000-4000-8000-000000000013','https://shopping.example/legacy','',1,jsonb_build_object('kind','manual','serviceAreaId',992920,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
  PERFORM shopping.issue_quote_with_estimate('a0000000-0000-4000-8000-000000000011',rid,1,1,'USD',5000,0,0,0,
   clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 day');
  PERFORM shopping.issue_quote_with_estimate('a0000000-0000-4000-8000-000000000011',rid,2,2,'USD',6000,0,0,0,

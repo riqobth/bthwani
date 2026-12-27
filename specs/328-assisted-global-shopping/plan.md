@@ -1,5 +1,17 @@
 # Plan — Assisted global shopping
 
+## Approved sites and Customer form
+
+Read active sites from the existing Operator-managed registry. Present compact
+site choices and select the matching site when a product link is entered.
+Use the saved delivery address when eligible and reveal address editing on
+request. Keep the itemized quote and consent in the existing request flow.
+
+Require the site in OpenAPI, the client and the HTTP handler. Use
+`shopping.create_request_for_site` for creation and revoke the runtime grant
+on the underlying destination-only creation function. Verify active,
+disabled, mismatched and replayed requests with isolated fixtures.
+
 Owners: [#91](https://github.com/riqobth/bthwani/issues/91), [#23](https://github.com/riqobth/bthwani/issues/23), [#52](https://github.com/riqobth/bthwani/issues/52), [#55](https://github.com/riqobth/bthwani/issues/55), [#57](https://github.com/riqobth/bthwani/issues/57).
 
 ## Architecture
@@ -112,3 +124,24 @@ the request. Keep historical receipts without fabricating a purchase binding.
 The hub queue requires the hub grant and returns the purchase reference without
 the delivery address. The Operator records the condition after reviewing the
 reference. A tab scoped checkpoint and the durable receipt support recovery.
+
+## Site publication
+
+The [suite form](https://github.com/bthwani3-netizen/bthwani-suite-next/blob/416336db7f42c7131e214bfe72d7e3eaf6353869/services/dsh/frontend/shared/shein/SheinForm.tsx)
+shows a product link, quantity and optional size and color. The
+[archived Samrim product sheet](https://github.com/bthwani3-netizen/samrim/blob/426d67b47beb8c66b09acd8c7394086b53ac5aae/apps/app-client/src/features/store-discovery/store-product-sheet.tsx)
+offers an example of reviewing options and quantities. BTHWANI keeps the
+approved assisted-shopping quote and consent flow separate from Store cart
+operations. No reference code or visual assets are imported.
+
+Migration 337 withdraws the unapproved seeded sites, preserves existing
+requests and introduces a separately provisioned publisher grant and
+attributable site revisions. Operator Web requires explicit confirmation
+before publishing. A lost response is reconciled against the registry or
+retried with the original command. No publisher grants or active sites are
+seeded in production migrations.
+
+The Customer creation checkpoint now binds the site and destination to the
+same request key. Historical checkpoints retain their available fields.
+Older checkpoints lack the site, so recovery checks the recorded request by
+key first and requires review if its fields conflict.

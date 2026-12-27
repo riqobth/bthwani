@@ -2,6 +2,7 @@
 
 
 def verify(sql, writer, finish, wait, sleeping, check):
+    site=sql("SELECT id FROM shopping.sites WHERE domain='shopping.example'")
     customer = "'19999201-0000-4000-8000-000000000001'"
     key = "'19999202-0000-4000-8000-000000000001'"
     sql(f"""BEGIN;
@@ -12,8 +13,8 @@ def verify(sql, writer, finish, wait, sleeping, check):
       COMMIT;""")
 
     def create(options):
-        return (f"SELECT id FROM shopping.create_request_with_destination({customer},{key},"
-                f"'https://example.com/product','{options}',2,jsonb_build_object('kind','manual','serviceAreaId',19999210,'address','Synthetic street','recipientName','Synthetic customer'));")
+        return (f"SELECT id FROM shopping.create_request_for_site({customer},{key},"
+                f"'https://shopping.example/product','{options}',2,jsonb_build_object('kind','manual','serviceAreaId',19999210,'address','Synthetic street','recipientName','Synthetic customer'),{site});")
 
     first = writer("BEGIN; SET LOCAL ROLE scope_runtime; " + create("blue") +
                    " SELECT pg_sleep(3); COMMIT;")

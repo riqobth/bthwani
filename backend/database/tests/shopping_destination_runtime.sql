@@ -1,5 +1,7 @@
 -- Verify immutable customer destinations, private projections and legacy recovery.
 BEGIN;
+-- Synthetic approved site for this isolated fixture.
+INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING;
 INSERT INTO identity.people(id) VALUES (992931),(992932),(992933);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('a0000000-0000-4000-8000-000000000031',992931),
@@ -21,6 +23,7 @@ INSERT INTO shopping.quotes(request_id,revision,currency,product_minor,expires_a
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  op uuid := 'a0000000-0000-4000-8000-000000000031';
  customer uuid := 'a0000000-0000-4000-8000-000000000032';
  other uuid := 'a0000000-0000-4000-8000-000000000033';
@@ -36,18 +39,18 @@ BEGIN
   RAISE EXCEPTION 'legacy or direct destination access is available';
  END IF;
  BEGIN
-  PERFORM * FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','',1,
-   '{"kind":"saved","addressId":992931,"addressRevision":"1"}');
+  PERFORM * FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,
+   '{"kind":"saved","addressId":992931,"addressRevision":"1"}',approved_site);
   RAISE EXCEPTION 'foreign address accepted';
  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
  END;
  BEGIN
-  PERFORM * FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','',1,
-   '{"kind":"manual","serviceAreaId":992930,"address":"Street","recipientName":"Name","latitude":0}');
+  PERFORM * FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,
+   '{"kind":"manual","serviceAreaId":992930,"address":"Street","recipientName":"Name","latitude":0}',approved_site);
   RAISE EXCEPTION 'unpaired coordinates accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
- SELECT id INTO rid FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','',1,selected);
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,selected,approved_site);
  IF NOT EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(customer,key)
   WHERE destination->>'address'='Original street' AND destination->>'latitude'='15.2') THEN
   RAISE EXCEPTION 'customer snapshot missing';
@@ -89,17 +92,18 @@ UPDATE geography.service_areas SET active=false WHERE id=992930;
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  customer uuid := 'a0000000-0000-4000-8000-000000000032';
  op uuid := 'a0000000-0000-4000-8000-000000000031';
  key uuid := 'b0000000-0000-4000-8000-000000000032';
  selected jsonb := '{"kind":"saved","addressId":992930,"addressRevision":"1"}';
  rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_with_destination(customer,key,'https://example.com/item','',1,selected);
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,selected,approved_site);
  IF NOT EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(customer,key)
   WHERE destination->>'address'='Original street') THEN RAISE EXCEPTION 'deleted address changed snapshot'; END IF;
  BEGIN
-  PERFORM * FROM shopping.create_request_with_destination(customer,gen_random_uuid(),'https://example.com/item','',1,selected);
+  PERFORM * FROM shopping.create_request_for_site(customer,gen_random_uuid(),'https://shopping.example/item','',1,selected,approved_site);
   RAISE EXCEPTION 'deleted saved address accepted';
  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
  END;

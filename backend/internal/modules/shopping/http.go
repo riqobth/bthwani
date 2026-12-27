@@ -50,7 +50,7 @@ func (h *Handler) HandleCustomerRequestByKey(w http.ResponseWriter, r *http.Requ
 
 // Writer abstracts authorized Customer shopping writes for HTTP handlers.
 type Writer interface {
-	CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput) (RequestResult, error)
+	CreateRequestForSite(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput, site int64) (RequestResult, error)
 	AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error)
 	CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error)
 	IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error)
@@ -211,16 +211,7 @@ func (h *Handler) HandleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid shopping request", http.StatusBadRequest)
 		return
 	}
-	var result RequestResult
-	var err error
-	if req.SiteID > 0 && h.groups != nil {
-		result, err = h.groups.CreateRequestForSite(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination, req.SiteID)
-	} else if req.SiteID > 0 {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	} else {
-		result, err = h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination)
-	}
+	result, err := h.writer.CreateRequestForSite(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination, req.SiteID)
 	if err != nil {
 		writeFailure(w, err)
 		return

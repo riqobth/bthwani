@@ -1,5 +1,7 @@
 -- Exercise the application role and the quote boundary without privileged reads.
 BEGIN;
+-- Synthetic approved site for this isolated fixture.
+INSERT INTO shopping.sites(name,domain,active) VALUES ('Synthetic site','shopping.example',true) ON CONFLICT(domain) DO NOTHING;
 INSERT INTO identity.people(id) VALUES (992901),(992902),(992903);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('a0000000-0000-4000-8000-000000000001',992901),
@@ -14,6 +16,7 @@ INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES (992910,9
 SET LOCAL ROLE scope_runtime;
 DO $$
 DECLARE
+ approved_site bigint := (SELECT (value->>'id')::bigint FROM jsonb_array_elements(shopping.list_sites(NULL,false)) WHERE value->>'domain'='shopping.example');
  op uuid := 'a0000000-0000-4000-8000-000000000001';
  customer uuid := 'a0000000-0000-4000-8000-000000000002';
  other_customer uuid := 'a0000000-0000-4000-8000-000000000003';
@@ -21,6 +24,21 @@ DECLARE
  request_id bigint;
  replay_id bigint;
 BEGIN
+ IF has_function_privilege(current_user,'shopping.create_request_with_destination(uuid,uuid,text,text,bigint,jsonb)','EXECUTE') THEN
+  RAISE EXCEPTION 'site-free creation is available to runtime';
+ END IF;
+ BEGIN
+  PERFORM * FROM shopping.create_request_with_destination(customer,creation_key,'https://example.com/item','blue',1,
+   jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
+  RAISE EXCEPTION 'site-free creation succeeded';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  PERFORM * FROM shopping.create_request_for_site(customer,creation_key,'https://example.com/item','blue',1,
+   jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
+  RAISE EXCEPTION 'unapproved domain succeeded';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
  IF to_regprocedure('shopping.assign_local_group(uuid,bigint,bigint,text,bigint)') IS NOT NULL THEN
   RAISE EXCEPTION 'legacy assignment bypass is available';
  END IF;
@@ -41,25 +59,25 @@ BEGIN
   RAISE EXCEPTION 'foreign credential created';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- SELECT id INTO request_id FROM shopping.create_request_with_destination(customer,creation_key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
- SELECT id INTO replay_id FROM shopping.create_request_with_destination(customer,creation_key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
+ SELECT id INTO request_id FROM shopping.create_request_for_site(customer,creation_key,'https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
+ SELECT id INTO replay_id FROM shopping.create_request_for_site(customer,creation_key,'https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
  IF request_id <> replay_id THEN RAISE EXCEPTION 'request replay duplicated'; END IF;
  IF NOT EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(customer,creation_key) WHERE id=request_id)
    OR EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(other_customer,creation_key)) THEN
   RAISE EXCEPTION 'request key readback crossed customer boundary';
  END IF;
  BEGIN
-  PERFORM * FROM shopping.create_request_with_destination(customer,creation_key,'https://example.com/item','red',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
+  PERFORM * FROM shopping.create_request_for_site(customer,creation_key,'https://shopping.example/item','red',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
   RAISE EXCEPTION 'changed request replay succeeded';
  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
  END;
  BEGIN
-  PERFORM * FROM shopping.create_request_with_destination(customer,'00000000-0000-0000-0000-000000000000','https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
+  PERFORM * FROM shopping.create_request_for_site(customer,'00000000-0000-0000-0000-000000000000','https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
   RAISE EXCEPTION 'empty request key succeeded';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
  BEGIN
-  PERFORM shopping.create_request(customer,'https://example.com/item','blue',1);
+  PERFORM shopping.create_request(customer,'https://shopping.example/item','blue',1);
   RAISE EXCEPTION 'legacy creation bypass succeeded';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
@@ -81,11 +99,11 @@ BEGIN
        AND quote->>'estimatedDeliveryAt' IS NOT NULL) THEN
   RAISE EXCEPTION 'customer quote projection missing';
  END IF;
- IF NOT EXISTS (SELECT FROM shopping.create_request_with_destination(customer,creation_key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'))
+ IF NOT EXISTS (SELECT FROM shopping.create_request_for_site(customer,creation_key,'https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site)
                 WHERE id=request_id AND state='quoted' AND revision=2) THEN
   RAISE EXCEPTION 'replay did not return current state';
  END IF;
- SELECT id INTO replay_id FROM shopping.create_request_with_destination(other_customer,creation_key,'https://example.com/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'));
+ SELECT id INTO replay_id FROM shopping.create_request_for_site(other_customer,creation_key,'https://shopping.example/item','blue',1,jsonb_build_object('kind','manual','serviceAreaId',992910,'address','Synthetic street','recipientName','Synthetic customer'),approved_site);
  IF replay_id=request_id THEN RAISE EXCEPTION 'creation key escaped customer scope'; END IF;
  BEGIN
   PERFORM shopping.issue_quote_with_estimate(op,request_id,2,3,'USD',7000,0,0,0,

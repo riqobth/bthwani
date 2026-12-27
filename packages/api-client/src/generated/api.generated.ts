@@ -11937,7 +11937,7 @@ export interface components {
         };
         CreateShoppingRequestInput: {
             /** Format: int64 */
-            siteId?: number;
+            siteId: number;
             /** Format: uuid */
             requestId: string;
             productUrl: string;

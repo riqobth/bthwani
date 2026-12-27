@@ -2,6 +2,7 @@
 
 
 def verify(sql, writer, finish, wait, sleeping, check):
+    site=sql("SELECT id FROM shopping.sites WHERE domain='shopping.example'")
     cap = "'19999701-0000-4000-8000-000000000001'"
     op = "'19999702-0000-4000-8000-000000000001'"
     customer = "'19999703-0000-4000-8000-000000000001'"
@@ -49,8 +50,8 @@ def verify(sql, writer, finish, wait, sleeping, check):
       END $$;
       COMMIT;""")
     sql(f"""DO $$ DECLARE rid bigint; cmd uuid; BEGIN
-      SELECT id INTO rid FROM shopping.create_request_with_destination({customer},gen_random_uuid(),
-       'https://example.com/group-concurrent','',1,'{{"kind":"manual","serviceAreaId":19999712,"address":"Street","recipientName":"Name"}}');
+      SELECT id INTO rid FROM shopping.create_request_for_site({customer},gen_random_uuid(),
+       'https://shopping.example/group-concurrent','',1,'{{"kind":"manual","serviceAreaId":19999712,"address":"Street","recipientName":"Name"}}',{site});
       PERFORM shopping.issue_quote_with_estimate({op},rid,1,1,'USD',100,0,0,0,now()+interval '1 hour',now()+interval '1 day');
       PERFORM shopping.accept_quote({customer},rid,2,1);
       cmd:=gen_random_uuid();
@@ -58,7 +59,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
       PERFORM shopping.record_purchase_outcome({op},rid,4,cmd,'confirmed','GROUP-PO',NULL);
       PERFORM shopping.record_hub_receipt({op},rid,5,'sealed');
     END $$;""")
-    rid=sql("SELECT id FROM shopping.requests WHERE product_url='https://example.com/group-concurrent'")
+    rid=sql("SELECT id FROM shopping.requests WHERE product_url='https://shopping.example/group-concurrent'")
     vehicle=sql("SELECT id FROM fulfillment.registered_vehicles WHERE captain_person_id=19999701")
     selection=sql("SELECT revision FROM fulfillment.vehicle_registry_selections WHERE captain_person_id=19999701")
     held=writer(f"BEGIN; SET LOCAL ROLE scope_runtime; SELECT shopping.list_group_candidates({op}); SELECT pg_sleep(3); COMMIT;")

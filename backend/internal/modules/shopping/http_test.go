@@ -19,7 +19,7 @@ type stubWriter struct {
 	err     error
 }
 
-func (s stubWriter) CreateRequest(context.Context, uuid.UUID, uuid.UUID, string, string, int64, DestinationInput) (RequestResult, error) {
+func (s stubWriter) CreateRequestForSite(context.Context, uuid.UUID, uuid.UUID, string, string, int64, DestinationInput, int64) (RequestResult, error) {
 	return RequestResult{ID: s.id, State: StateDraft, Revision: 1}, s.err
 }
 func (s stubWriter) AttachDestination(context.Context, uuid.UUID, int64, int64, DestinationInput) (int64, error) {
@@ -47,6 +47,13 @@ func (s stubWriter) RecordHubReceipt(context.Context, uuid.UUID, int64, int64, s
 type stubReader struct {
 	rows []CustomerRequestRecord
 	err  error
+}
+
+func TestCreateRequestRequiresApprovedSite(t *testing.T) {
+	body := `{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item","quantity":1,"destination":{"kind":"saved","addressId":1,"addressRevision":"1"}}`
+	if _, ok := decodeCreateRequest(httptest.NewRequest(http.MethodPost, "/shopping/requests", strings.NewReader(body))); ok {
+		t.Fatal("creation without an approved site must be rejected")
+	}
 }
 
 func (s stubReader) ListCustomerRequests(context.Context, uuid.UUID, *int64) ([]CustomerRequestRecord, error) {
@@ -109,7 +116,7 @@ func TestHandleShoppingWrites(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	h.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
-		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","optionsText":"M","quantity":2,"destination":{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Customer"}}`)))
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","siteId":1,"productUrl":"https://store.example/item/5","optionsText":"M","quantity":2,"destination":{"kind":"manual","serviceAreaId":1,"address":"Street","recipientName":"Customer"}}`)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d %s", rec.Code, rec.Body.String())
 	}
@@ -130,7 +137,7 @@ func TestHandleShoppingWrites(t *testing.T) {
 	conflict := NewHandler(stubReader{}, allow).WithWriter(stubWriter{err: ErrConflict})
 	rec = httptest.NewRecorder()
 	conflict.HandleCreateRequest(rec, httptest.NewRequest(http.MethodPost, "/shopping/requests",
-		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","productUrl":"https://store.example/item/5","quantity":1,"destination":{"kind":"saved","addressId":1,"addressRevision":"1"}}`)))
+		strings.NewReader(`{"requestId":"b0000000-0000-4000-8000-000000000001","siteId":1,"productUrl":"https://store.example/item/5","quantity":1,"destination":{"kind":"saved","addressId":1,"addressRevision":"1"}}`)))
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on creation conflict, got %d", rec.Code)
 	}

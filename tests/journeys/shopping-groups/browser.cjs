@@ -5,7 +5,7 @@ const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function main(){
- const [origin,operator,captain,customer,first,second]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,operator,captain,customer,second]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const button=(p,name)=>p.getByRole('button',{name,exact:true});
  let stage='login',op;
@@ -23,7 +23,54 @@ async function main(){
  }
  try{
   op=await login('operator',operator,1280);
-  await openOperatorSection(op,'التسوق العالمي المساعد');
+  stage='customer creates the delivery request';
+  const buyer=await login('customer',customer,390);
+  await buyer.goto(origin+'/');
+  await button(buyer,'كل التصنيفات').click();
+  await button(buyer,'الشراء من المواقع العالمية').last().click();
+  await button(buyer,'طلب تسوق جديد').click();
+  await buyer.getByLabel('رابط المنتج',{exact:true}).fill('https://shopping.example/browser-e2e');
+  await button(buyer,'عنوان لمرة واحدة').click();
+  await button(buyer,'Group city — Group area').click();
+  await buyer.getByLabel('اسم المستلم',{exact:true}).fill('Browser recipient');
+  await buyer.getByLabel('عنوان التوصيل',{exact:true}).fill('Private street');
+  const sent=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/shopping/requests'&&r.request().method()==='POST');
+  await button(buyer,'إرسال الطلب').click();
+  const response=await sent;assert.equal(response.status(),201);
+  const first=(await response.json()).id;
+  await buyer.getByText('طلب رقم '+first+' · بانتظار المراجعة',{exact:true}).waitFor();
+  await openOperatorSection(op,'الشراء من المواقع العالمية');
+  stage='quote and customer consent';
+  const card=op.locator('.ant-card').filter({has:op.getByText('طلب #'+first,{exact:true})}).first();
+  await card.getByRole('button',{name:'مراجعة وإصدار عرض',exact:true}).click();
+  for(const [label,value] of [['العملة','USD'],['تكلفة المنتج','1.00'],['الشحن الدولي','0'],['الرسوم والضرائب','0'],
+   ['التوصيل المحلي','0'],['انتهاء العرض بتوقيت اليمن','2090-01-01T12:00'],['التسليم المتوقع بتوقيت اليمن','2090-01-05T12:00']]){
+   await op.getByLabel(label,{exact:true}).fill(value);
+  }
+  await op.getByRole('checkbox',{name:'راجعت توفر المنتج والخيارات والتكاليف'}).check();
+  await button(op,'إصدار العرض').click();
+  await buyer.reload();
+  const quote=buyer.getByText('طلب رقم '+first+' · عرض بانتظار موافقتك',{exact:true}).locator('..');
+  await quote.getByRole('button',{name:'قبول العرض المعروض',exact:true}).click();
+  await buyer.getByText('طلب رقم '+first+' · تم قبول العرض',{exact:true}).waitFor();
+  stage='purchase and physical hub receipt';
+  await button(op,'تحديث الطلبات').click();
+  await card.getByRole('button',{name:'تسجيل نية الشراء',exact:true}).click();
+  await card.getByRole('button',{name:'حفظ نية الشراء',exact:true}).click();
+  await card.getByText('جارٍ الشراء',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'مراجعة محاولة الشراء',exact:true}).click();
+  await card.getByLabel('النتيجة الموثقة',{exact:true}).click();
+  await op.getByText('شراء مؤكد',{exact:true}).click();
+  await card.getByLabel('مرجع الشراء الموثق',{exact:true}).fill('SYNTH-GROUP-BROWSER');
+  await card.getByRole('checkbox',{name:'راجعت دليل النتيجة'}).check();
+  await card.getByRole('button',{name:'تسجيل النتيجة',exact:true}).click();
+  await card.getByText('تم الشراء',{exact:true}).waitFor();
+  const received=op.locator('.ant-card').filter({has:op.getByText('شحنة الطلب #'+first,{exact:true})}).first();
+  await received.getByLabel('حالة الطرد عند الاستلام',{exact:true}).fill('sealed browser box');
+  await received.getByRole('checkbox',{name:'تحققت من مرجع الشراء وحالة الطرد'}).check();
+  await received.getByRole('button',{name:'تسجيل الاستلام',exact:true}).click();
+  await received.getByText('تم الاستلام',{exact:true}).waitFor();
+  await button(op,'تحديث الإسناد والعهدة').click();
   stage='select group';
   await op.getByRole('checkbox',{name:new RegExp('^'+first+' ·')}).check();
   await op.getByRole('checkbox',{name:new RegExp('^'+second+' ·')}).check();
@@ -78,8 +125,7 @@ async function main(){
   const code=(await codeText.innerText()).match(/[0-9A-F]{8}$/)[0];
   assert.ok(code);
   stage='customer confirmation with lost response';
-  const buyer=await login('customer',customer,390);
-  await button(buyer,'التسوق العالمي المساعد').click();
+  await buyer.reload();
   const delivery=buyer.getByText('طلب '+first,{exact:true}).locator('..');
   await delivery.getByLabel('رمز التسليم',{exact:true}).fill(code);
   await buyer.route(u=>u.pathname.endsWith('/items/'+first+'/confirm'),async route=>{
@@ -145,8 +191,11 @@ async function main(){
   const ledger=op.getByRole('region',{name:'أدلة التسوق العالمي'});
   await ledger.getByText('دليل '+evidenceId+' · طلب '+first+' · تسليم مؤكد',{exact:true}).waitFor();
   assert.equal(await ledger.getByText('طلب '+second,{exact:false}).count(),0);
-  console.log(JSON.stringify({group,attention:true}));
- }catch(e){throw new Error('Stage '+stage+' at '+(op?.url()??'login')+': '+e.message)}
+  console.log(JSON.stringify({group,first,second,attention:true}));
+ }catch(e){
+  const view=await op?.locator('body').innerText().catch(()=>'');
+  throw new Error('Stage '+stage+' at '+(op?.url()??'login')+': '+e.message+'\n'+(view??'').slice(0,3500));
+ }
  finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

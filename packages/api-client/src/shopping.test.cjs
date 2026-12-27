@@ -32,7 +32,7 @@ test('shopping writes reject mismatched receipts and preserve conflicts',async()
   global.fetch=async()=>Response.json({id:8,state:'accepted',revision:3});
   await assert.rejects(api.acceptShoppingQuote(session,7,{revision:2,quoteRevision:1}),failure(503));
   global.fetch=async()=>Response.json({}, {status:409});
-  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2,
+  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:2,siteId:1,
    destination:{kind:'saved',addressId:1,addressRevision:'1'}}),failure(409));
  }finally{global.fetch=original}
 });
@@ -61,7 +61,7 @@ test('shopping destinations keep private details out of the operator projection'
   global.fetch=async()=>Response.json({items:[{...row,destination:area}]});
   assert.equal((await api.operatorShoppingRequests(session))[0].destination.serviceAreaId,1);
   await assert.rejects(api.customerShoppingRequests(session),failure(503));
-  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:1,
+  await assert.rejects(api.createShoppingRequest(session,{requestId:key,productUrl:row.productUrl,quantity:1,siteId:1,
    destination:{kind:'manual',serviceAreaId:1,address:'Street',recipientName:'Name',latitude:0}}),failure(400));
   global.fetch=async()=>Response.json({id:7,state:'draft',revision:3});
   assert.equal((await api.attachShoppingDestination(session,7,{revision:2,

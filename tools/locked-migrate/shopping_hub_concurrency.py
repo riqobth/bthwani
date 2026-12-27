@@ -2,6 +2,7 @@
 
 
 def verify(sql, writer, finish, wait, sleeping, check):
+    site=sql("SELECT id FROM shopping.sites WHERE domain='shopping.example'")
     source = "'19999501-0000-4000-8000-000000000001'"
     hub = "'19999502-0000-4000-8000-000000000001'"
     customer = "'19999503-0000-4000-8000-000000000001'"
@@ -15,14 +16,14 @@ def verify(sql, writer, finish, wait, sleeping, check):
       INSERT INTO geography.service_areas(id,city_id,name,created_by) VALUES(19999510,19999510,'Hub concurrency',19999501);
       COMMIT;""")
     sql(f"""DO $$ DECLARE rid bigint; cmd uuid := gen_random_uuid(); BEGIN
-      SELECT id INTO rid FROM shopping.create_request_with_destination({customer},gen_random_uuid(),
-       'https://example.com/hub-concurrency','',1,'{{"kind":"manual","serviceAreaId":19999510,"address":"Street","recipientName":"Name"}}');
+      SELECT id INTO rid FROM shopping.create_request_for_site({customer},gen_random_uuid(),
+       'https://shopping.example/hub-concurrency','',1,'{{"kind":"manual","serviceAreaId":19999510,"address":"Street","recipientName":"Name"}}',{site});
       PERFORM shopping.issue_quote_with_estimate({source},rid,1,1,'USD',100,0,0,0,now()+interval '1 hour',now()+interval '1 day');
       PERFORM shopping.accept_quote({customer},rid,2,1);
       PERFORM shopping.begin_purchase({source},rid,3,cmd);
       PERFORM shopping.record_purchase_outcome({source},rid,4,cmd,'confirmed','PO-CONCURRENT',NULL);
     END $$;""")
-    rid = sql("SELECT id FROM shopping.requests WHERE product_url='https://example.com/hub-concurrency'")
+    rid = sql("SELECT id FROM shopping.requests WHERE product_url='https://shopping.example/hub-concurrency'")
     receipt = f"SELECT shopping.record_hub_receipt({hub},{rid},5,'sealed');"
     first = writer("BEGIN; SET LOCAL ROLE scope_runtime; " + receipt + " SELECT pg_sleep(3); COMMIT;")
     wait(lambda: sleeping() == "1")

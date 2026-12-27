@@ -16,3 +16,5 @@ Owners: [#91](https://github.com/riqobth/bthwani/issues/91), [#23](https://githu
 - [x] T012 Extend the shared vehicle policy to shopping, serialize document changes against eligibility, and require explicit policy review in Operator Web.
 - [x] T013 Expose scoped Finance evidence for each verified custody event and accepted quote. Preserve returns across later offers and keep posting dependent on approved terms.
 - [ ] T014 Qualify financial posting only after the owner approves commercial terms and provider authority (native device verification is no longer required for issue closure under `docs/DEVELOPMENT.md`).
+- [x] T015 Verify compact Customer site choices, saved and one-time addresses, and enforcement of the Operator-managed active site registry across HTTP and runtime SQL. Assisted-shopping Web qualification passed 70 checks.
+- [x] T016 Require separately authorized site publication, preserve revision evidence and verify denial, revocation, replay and the Operator recovery journey. The site policy fixture and concurrent revocation check passed; Web recovered a lost publication response without duplication.

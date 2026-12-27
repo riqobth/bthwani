@@ -14,6 +14,12 @@ availability, issues an itemized quote (product cost, international shipping,
 duties/fees, local delivery fee, currency and expiry), and records customer
 acceptance before any purchase is attempted.
 
+Customers choose from the active sites maintained in the Operator workspace.
+The form may select a site from a matching product link and lets the Customer
+choose or correct it. A new request requires an active site and an HTTPS link
+under its registered domain. Disabling a site removes it from new requests.
+An identical retry of a previously recorded request returns its original result.
+
 The Customer selects a saved delivery address or enters a one-time address in an
 active service area. A map pin is optional, as in Store checkout. The request
 retains an immutable destination snapshot and, for a saved address, its source
@@ -95,3 +101,13 @@ bound to the confirmed purchase attempt. Repeating the same receipt returns its
 original result; a different condition or actor cannot replace it. Customers
 see the stage without the internal reference or condition. Historical purchases
 without verified evidence require authorized recovery.
+
+## Site publication authority
+
+The owner approves the assisted shopping journey and requires separate
+authorization for supported sites. Sites start unpublished. Only an active
+Operator with the independently provisioned site publisher grant can publish,
+change or withdraw a site. Each change records the publisher and exact
+revision. Existing requests retain their captured site name and can replay
+after withdrawal. Publishing a site does not authorize a purchase, payment,
+provider integration or commercial terms.

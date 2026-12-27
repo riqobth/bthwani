@@ -1,5 +1,6 @@
 """Qualify serialized purchase intents and outcome reconciliation."""
 def verify(sql, writer, finish, wait, sleeping, check):
+    site=sql("SELECT id FROM shopping.sites WHERE domain='shopping.example'")
     op="'19999301-0000-4000-8000-000000000001'"
     customer="'19999302-0000-4000-8000-000000000001'"
     command="'19999303-0000-4000-8000-000000000001'"
@@ -11,7 +12,7 @@ def verify(sql, writer, finish, wait, sleeping, check):
       INSERT INTO identity.identity_links(provider_subject,person_id) VALUES({op},19999301),({customer},19999302);
       INSERT INTO operators.operators(id,person_id,state) VALUES(19999301,19999301,'active');
       INSERT INTO shopping.grants(person_id,capability) VALUES(19999301,'sourcing_manage');
-      SELECT id FROM shopping.create_request_with_destination({customer},'19999304-0000-4000-8000-000000000001','https://example.com/concurrency','',1,jsonb_build_object('kind','manual','serviceAreaId',19999310,'address','Synthetic street','recipientName','Synthetic customer'));
+      SELECT id FROM shopping.create_request_for_site({customer},'19999304-0000-4000-8000-000000000001','https://shopping.example/concurrency','',1,jsonb_build_object('kind','manual','serviceAreaId',19999310,'address','Synthetic street','recipientName','Synthetic customer'),{site});
       COMMIT;""")
     rid=sql("SELECT id FROM shopping.requests WHERE customer_person_id=19999302")
     sql(f"""SELECT shopping.issue_quote_with_estimate({op},{rid},1,1,'USD',5000,0,0,0,now()+interval '1 hour',now()+interval '1 day');

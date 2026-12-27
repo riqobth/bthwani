@@ -58,11 +58,17 @@ async function verify(){
   await button(c,'الشراء من المواقع العالمية').last().click();
   stage='customer creation and lost response';
   await button(c,'طلب تسوق جديد').click();
-  await button(c,'شي إن').click();
-  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shein.com/item/browser');
-  await c.getByLabel('الخيارات (اللون، المقاس أو وصف إضافي)',{exact:true}).fill('blue');
+  for(const site of ['موقع الاختبار الأول','موقع الاختبار الثاني','موقع الاختبار الثالث'])await button(c,site).waitFor();
+  await snapshot(c,'customer-shopping-form');
+  await button(c,'موقع الاختبار الثالث').click();
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shopping.example/item/browser');
+  await button(c,'إرسال الطلب').click();
+  await c.getByText('أدخل رابط HTTPS صالحًا من الموقع المحدد أو اختر الموقع المطابق للرابط.',{exact:true}).waitFor();
+  await button(c,'موقع الاختبار الأول').click();
+  await c.getByLabel('الخيارات (اختياري)',{exact:true}).fill('blue');
   await c.getByLabel('الكمية',{exact:true}).fill('2');
-  await button(c,'Synthetic home · Synthetic area · Changed street').waitFor();
+  await c.getByText('Synthetic home · Synthetic area · Changed street',{exact:true}).waitFor();
+  await button(c,'تغيير العنوان').click();
   await button(c,'Synthetic home · Synthetic area · Changed street').click();
   let created;
   const createPath=u=>u.pathname==='/shopping/requests';
@@ -81,16 +87,55 @@ async function verify(){
   const op=await login('operator',operator);
   stage='operator discovery destination';
   await openOperatorSection(op,'تصنيفات الصفحة الرئيسية');
-  const shoppingCategory=op.getByRole('row').filter({hasText:'الشراء من المواقع العالمية'});
+  const shoppingCategory=op.getByRole('row').filter({
+   has:op.getByRole('cell',{name:'الشراء من المواقع العالمية',exact:true})
+  }).filter({hasNotText:'تسوق اختبار الظهور'});
   await shoppingCategory.waitFor();
   await shoppingCategory.getByRole('button',{name:'تعديل',exact:true}).click();
   const categoryEditor=op.getByRole('dialog',{name:'تعديل التصنيف',exact:true});
   await categoryEditor.getByLabel('وجهة التصنيف',{exact:true}).click();
   await op.locator('.ant-select-item-option').filter({hasText:'الشراء من المواقع العالمية'}).last().waitFor();
   await categoryEditor.getByLabel('وجهة التصنيف',{exact:true}).press('Escape');
-  await categoryEditor.getByRole('button',{name:'إغلاق',exact:true}).click();
-  stage='operator quote';
+  await categoryEditor.getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  stage='operator site publication recovery';
   await openOperatorSection(op,'الشراء من المواقع العالمية');
+  await button(op,'إضافة موقع').click();
+  const siteForm=op.locator('form').filter({has:op.getByLabel('نطاق الموقع',{exact:true})});
+  await op.getByLabel('اسم الموقع',{exact:true}).fill('Browser synthetic');
+  await op.getByLabel('نطاق الموقع',{exact:true}).fill('browser-shopping.example');
+  await op.getByRole('switch',{name:'إتاحة الموقع للطلبات الجديدة'}).click();
+  await op.getByRole('checkbox',{name:'أؤكد اعتماد هذا النطاق لإتاحته للطلبات الجديدة'}).check();
+  await op.route(u=>u.pathname==='/operator/shopping/sites',async route=>{
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await siteForm.locator('button[type="submit"]').click();
+  await op.getByText('توجد بيانات مطابقة. أعد المحاولة بالمفتاح نفسه للتحقق من نتيجة الإضافة.',{exact:true}).waitFor();
+  await siteForm.locator('button[type="submit"]').click();
+  const siteRow=(name,domain,state)=>op.locator('.ant-list-item').filter({hasText:name+' · '+domain+' · '+state});
+  await siteRow('Browser synthetic','browser-shopping.example','نشط').waitFor();
+  stage='publish and withdraw named sites';
+  const presets=[['شي إن','shein.com'],['علي بابا','alibaba.com'],['نون','noon.com']];
+  const setSiteActive=async (name,domain,active)=>{
+   const state=active?'متوقف':'نشط';
+   const row=siteRow(name,domain,state);
+   await row.getByRole('button',{name:'تعديل',exact:true}).click();
+   await siteForm.getByRole('switch',{name:'إتاحة الموقع للطلبات الجديدة'}).click();
+   if(active)await siteForm.getByRole('checkbox',{name:'أؤكد اعتماد هذا النطاق لإتاحته للطلبات الجديدة'}).check();
+   await siteForm.getByRole('button',{name:'حفظ',exact:true}).click();
+   await siteRow(name,domain,active?'نشط':'متوقف').waitFor();
+  };
+  for(const [name,domain] of presets)await setSiteActive(name,domain,true);
+  await c.reload();
+  await button(c,'طلب تسوق جديد').click();
+  for(const [name] of presets){
+   await button(c,name).click();
+   assert.equal(await button(c,name).getAttribute('aria-pressed'),'true');
+  }
+  for(const [name,domain] of presets)await setSiteActive(name,domain,false);
+  await c.reload();
+  await button(c,'طلب تسوق جديد').click();
+  for(const [name] of presets)assert.equal(await button(c,name).count(),0);
+  stage='operator quote';
   const card=op.locator('.ant-card').filter({has:op.getByText('طلب #'+created.id,{exact:true})}).first();
   await card.getByRole('button',{name:'مراجعة وإصدار عرض',exact:true}).click();
   await op.getByLabel('العملة',{exact:true}).fill('USD');
@@ -112,6 +157,7 @@ async function verify(){
   await c.getByText('طلب رقم '+created.id+' · عرض بانتظار موافقتك',{exact:true}).waitFor();
   await snapshot(c,'customer-quote');
   const requestCard=c.getByText('طلب رقم '+created.id+' · عرض بانتظار موافقتك',{exact:true}).locator('..');
+  await requestCard.getByText(/^صلاحية العرض بتوقيت اليمن · /).waitFor();
   await c.route(u=>u.pathname==='/shopping/requests/'+created.id+'/accept-quote',async route=>{
    const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
   },{times:1});
@@ -155,8 +201,9 @@ async function verify(){
   await c.getByText('طلب رقم '+created.id+' · وصل إلى المركز',{exact:true}).waitFor();
   stage='one-time destination';
   await button(c,'طلب تسوق جديد').click();
-  await button(c,'شي إن').click();
-  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shein.com/manual-browser');
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shopping.example/manual-browser');
+  assert.equal(await button(c,'موقع الاختبار الأول').getAttribute('aria-pressed'),'true');
+  await button(c,'تغيير العنوان').click();
   await button(c,'عنوان لمرة واحدة').click();
   await button(c,'Synthetic city — Synthetic area').click();
   await c.getByLabel('اسم المستلم',{exact:true}).fill('Browser recipient');
@@ -168,7 +215,8 @@ async function verify(){
   stage='legacy attachment after lost response';
   const legacyCard=c.getByText('طلب رقم '+legacy+' · بانتظار المراجعة',{exact:true}).locator('..');
   await legacyCard.getByRole('button',{name:'إضافة وجهة التسليم',exact:true}).click();
-  await legacyCard.getByRole('button',{name:'Synthetic home · Synthetic area · Changed street',exact:true}).waitFor();
+  await legacyCard.getByRole('button',{name:'تغيير العنوان',exact:true}).click();
+  await legacyCard.getByRole('button',{name:'Synthetic home · Synthetic area · Changed street',exact:true}).click();
   await c.route(u=>u.pathname==='/shopping/requests/'+legacy+'/destination',async route=>{
    const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
   },{times:1});
@@ -177,7 +225,7 @@ async function verify(){
   console.log(JSON.stringify({id:created.id,manualId:manual.id}));
  }catch(error){
   const views=await Promise.all(pages.map(p=>p.locator('body').innerText().catch(()=>'')));
-  throw new Error(stage+': '+error.message+'\n'+views.map(v=>v.slice(0,2200)).join('\n---\n'));
+  throw new Error(stage+': '+error.stack+'\n'+views.map(v=>v.slice(0,2200)).join('\n---\n'));
  }
  finally{await browser.close()}
 }

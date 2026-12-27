@@ -24,6 +24,7 @@ def verify(h,operator,hub,assign,captain,customer,foreign):
           "INSERT INTO shopping.grants(person_id,capability) VALUES "
           "(19832901,'sourcing_manage'),(19832901,'hub_receive'),(19832901,'group_assign'),"
           "(19832902,'hub_receive'),(19832903,'group_assign');"
+          "INSERT INTO shopping.site_publishers(person_id) VALUES (19832901);"
           "INSERT INTO fulfillment.vehicle_identity_authorities(namespace,label,active) VALUES ('group_runtime','Synthetic',true);"
           "INSERT INTO fulfillment.vehicle_registry_reviewers(person_id,active) VALUES (19832901,true);"
           "INSERT INTO fulfillment.vehicle_policy_publishers(person_id,active) VALUES (19832901,true);"
@@ -51,9 +52,12 @@ def verify(h,operator,hub,assign,captain,customer,foreign):
     def call(path,actor=None,method="GET",body=None):
         return h.call(path,method,body,actor.headers if actor else None)
     def key(): return str(uuid.uuid4())
+    status,site=call("/operator/shopping/sites",operator,"POST",{
+      "requestId":key(),"name":"Synthetic shopping site","domain":"shopping.example","active":True})
+    h.check("Operator publishes the site for the complete delivery journey",status==200 and site["active"])
     def seed(suffix):
         status,r=call("/shopping/requests",customer,"POST",{"requestId":key(),
-         "productUrl":"https://example.com/group-"+suffix,"optionsText":"blue","quantity":1,
+         "productUrl":"https://shopping.example/group-"+suffix,"siteId":site["id"],"optionsText":"blue","quantity":1,
          "destination":{"kind":"manual","serviceAreaId":19832912,"address":"Private street","recipientName":"Recipient"}})
         h.check("Customer creates "+suffix,status==201)
         rid=r["id"]
@@ -161,22 +165,31 @@ def verify(h,operator,hub,assign,captain,customer,foreign):
           "confirmKey":key()}
         run_collection(Path(os.environ["BTHWANI_POSTMAN"]).resolve(),
           ROOT/"tests/journeys/contract/shopping-groups",ROOT/"backend/contracts/http/openapi.json",fixture,h.check)
-    # Prepare a separate pair for the Web walkthrough.
+    # The first Web request is created in Customer and follows the entire delivery journey.
     if os.environ.get("BTHWANI_BROWSER")=="1":
-        a,b=seed("browser-a"),seed("browser-b")
+        b=seed("browser-b")
         h.stage="shopping groups browser"
         run=subprocess.run([os.environ.get("BTHWANI_NODE","node"),str(ROOT/"tests/journeys/shopping-groups/browser.cjs")],
           input=json.dumps([h.url,[operator.email,operator.password],[captain.email,captain.password],
-                            [customer.email,customer.password],a[0],b[0]]),text=True,capture_output=True,timeout=240,
+                            [customer.email,customer.password],b[0]]),text=True,capture_output=True,timeout=240,
           env={**os.environ,"BTHWANI_WORKTREE":str(h.worktree)})
         if run.returncode: raise RuntimeError(redact_diagnostic(run.stderr[-5000:]))
         result=json.loads([line for line in run.stdout.splitlines() if line.startswith("{")][-1])
-        group=int(result["group"])
+        group,first,second=(int(result[k]) for k in ("group","first","second"))
         h.check("Browser opens exact shopping evidence after failure and delayed response",result["attention"] is True)
         h.check("Browser closes the group after delivery and physical return",h.sql(
           f"SELECT count(*) FROM fulfillment.shopping_groups WHERE id={group} AND state='closed'")=="1")
         h.check("Browser retained distinct item outcomes",h.sql(
-          f"SELECT string_agg(state,',' ORDER BY request_id) FROM fulfillment.shopping_group_items WHERE group_id={group}")=="delivered,returned")
+          f"SELECT count(*) FROM fulfillment.shopping_group_items WHERE group_id={group} AND "
+          f"((request_id={first} AND state='delivered') OR (request_id={second} AND state='returned'))")=="2")
+        h.check("The same browser request retains accepted quote, purchase, hub and customer proof",h.sql(
+          f"SELECT count(*) FROM shopping.requests r "
+          "JOIN shopping.quotes q ON q.request_id=r.id AND q.revision=r.accepted_quote_revision AND q.accepted_at IS NOT NULL "
+          "JOIN shopping.hub_receipts h ON h.request_id=r.id "
+          "JOIN shopping.confirmed_hub_purchases a ON a.request_id=r.id AND a.id=h.purchase_attempt_id "
+          "JOIN fulfillment.shopping_group_proofs p ON p.request_id=r.id "
+          f"WHERE r.id={first} AND r.state='delivered' AND p.group_id={group} "
+          "AND p.confirmed_by=r.customer_person_id AND p.confirmed_at IS NOT NULL")=="1")
     print(f"PASS shopping groups qualification ({h.checks} checks)",flush=True)
 
 

@@ -1,0 +1,20 @@
+# made by 100x verify mutate
+# command: python3 -B tools/locked-migrate/verify-shopping-sites.py --fixture-only
+# defect: backend/database/migrations/00337_require_approved_shopping_site.sql:56 edit: Allow an operator without publication authority to proceed.
+# exit: 1
+# digest: e835a7e47d3c56a2
+FAIL  shopping-site-publication. a planted defect made the check fail at backend/database/migrations/00337_require_approved_shopping_site.sql:56: edit: Allow an operator without publication authority to proceed. (exit 1)
+Traceback (most recent call last):
+  File "<project>/tools/locked-migrate/verify-shopping-sites.py", line 113, in <module>
+    main()
+  File "<project>/tools/locked-migrate/verify-shopping-sites.py", line 77, in main
+    run("docker", "exec", "-i", name, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+  File "<project>/tools/locked-migrate/verify-shopping-sites.py", line 18, in run
+    raise RuntimeError(f"{args[0]} failed\n{result.stderr[-3000:]}")
+RuntimeError: docker failed
+ERROR:  null value in column "publisher_id" of relation "site_revisions" violates not-null constraint
+DETAIL:  Failing row contains (4, 1, null, Synthetic, policy.example, t, 2026-12-27 01:14:07.979314+00).
+CONTEXT:  SQL statement "INSERT INTO shopping.site_revisions(site_id,revision,publisher_id,name,domain,active)
+    VALUES(s.id,s.revision,actor,s.name,s.domain,s.active)"
+PL/pgSQL function shopping.save_site(uuid,bigint,uuid,bigint,text,text,boolean) line 38 at SQL statement
+PL/pgSQL function inline_code_block line 15 at IF

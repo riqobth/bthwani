@@ -157,18 +157,6 @@ func (s *Store) CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID
 	`, subject, key))
 }
 
-func (s *Store) CreateRequest(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput) (RequestResult, error) {
-	normalizedURL, err := validateCreation(productURL, optionsText, quantity)
-	if err != nil || key == uuid.Nil {
-		return RequestResult{}, ErrInvalidRequest
-	}
-	var result RequestResult
-	err = s.db.QueryRow(ctx, `
-		SELECT id, state, revision FROM shopping.create_request_with_destination($1, $2, $3, $4, $5, $6)
-	`, subject, key, normalizedURL, optionsText, quantity, destination).Scan(&result.ID, &result.State, &result.Revision)
-	return result, err
-}
-
 func (s *Store) AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error) {
 	var next int64
 	err := s.db.QueryRow(ctx, `SELECT shopping.attach_destination($1,$2,$3,$4)`, subject, id, revision, destination).Scan(&next)

@@ -175,8 +175,8 @@ export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientCont
    return request(result(await api.GET('/shopping/requests/by-key/{requestId}',{signal,headers:headers(s),params:{path:{requestId:key}}})),true);
   }),
   createShoppingRequest:(s:Session,b:CreateShoppingRequestInput)=>bounded(async signal=>{
-   if(!record(b)||!isNonNilUuid(b.requestId)||typeof b.productUrl!=='string'||b.productUrl.length>2048||
-    !/^https?:\/\//.test(b.productUrl)||!storeId(b.quantity)||(b.optionsText!==undefined&&
+   if(!record(b)||!isNonNilUuid(b.requestId)||!storeId(b.siteId)||typeof b.productUrl!=='string'||b.productUrl.length>2048||
+    !/^https:\/\//i.test(b.productUrl)||!storeId(b.quantity)||(b.optionsText!==undefined&&
      (typeof b.optionsText!=='string'||Array.from(b.optionsText).length>500)))bad();
    destinationInput(b.destination);
    return mutation(result(await api.POST('/shopping/requests',{signal,headers:writeHeaders(s),body:b})));

@@ -75880,7 +75880,8 @@
           "requestId",
           "productUrl",
           "quantity",
-          "destination"
+          "destination",
+          "siteId"
         ],
         "additionalProperties": false,
         "properties": {

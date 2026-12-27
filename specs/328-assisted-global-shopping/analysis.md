@@ -12,9 +12,10 @@ boundaries rather than duplicated.
 
 ## Current status
 
-Request creation, itemized quote review and purchase intent reconciliation are
-integrated. Purchase execution, grouped delivery and financial settlement remain open. No real external purchases,
-FX providers or commercial terms are authorized in this scope.
+Request creation, itemized quote review, purchase evidence reconciliation,
+hub intake and grouped local delivery are integrated. Financial posting awaits
+approved terms and provider authority. No real external purchases, FX providers
+or commercial terms are authorized in this scope.
 
 ## Current verification
 
@@ -130,4 +131,37 @@ remains open.
 
 [Group design](group-design.md) records the Fleetbase comparison, ownership,
 legacy reconciliation and the required custody and settlement boundaries.
-Group selection, physical delivery and Finance acceptance remain open.
+The design originally left group selection, physical delivery and Finance
+acceptance open. The current qualification below records the implemented scope.
+
+### Approved sites and end-to-end qualification
+
+Migration 337 requires separately authorized site publication and records each
+published revision. The initial Shein, Alibaba and Noon entries remain available
+to the authorized Operator for review and activation. Customers see only active
+sites, and new requests require a matching HTTPS domain. Withdrawing a site
+blocks new requests while preserving identical retries of existing requests.
+The site-free runtime creation path is revoked. A Customer creation checkpoint
+binds the selected site and destination to the original retry command.
+
+The isolated site policy fixture and concurrent revocation check passed.
+The assisted-shopping HTTP, Postman and Chrome qualification passed 70 checks.
+Chrome exercised site publication and withdrawal, the three named site choices,
+saved and one-time destinations, quote consent, purchase reconciliation, hub
+receipt and recovery after lost responses. Postman passed 22 cases with 71
+assertions. The shopping-groups qualification exercises one request from
+Customer submission through quote consent, purchase, hub receipt, Operator
+assignment, Captain custody and Customer delivery confirmation in Chrome.
+The durable readback checks the same request's accepted quote, verified
+purchase, hub receipt and Customer proof. A second parcel exercises physical
+return. The qualification passed 74 checks, including scoped Finance evidence.
+Its Postman collection passed 15 cases with 27 assertions. All purchases and
+deliveries used synthetic data. Financial posting
+remains blocked pending owner approval of terms and provider authority.
+
+The full isolated migration qualification passed 682 checks, including the
+site publication fixture. A separate concurrent revocation check passed.
+The permission design was reviewed against the SQL locks, runtime grants,
+revision checks, API projections and Web recovery. An independent EGM Goldfish
+review was unavailable under the host's delegation restriction. This review
+was performed in the current context.

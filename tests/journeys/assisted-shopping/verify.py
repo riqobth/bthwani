@@ -42,8 +42,16 @@ def verify(h,operator,customer,other):
     h.check("Hidden assisted shopping categories leave public discovery",status==200 and not hidden["active"] and
             all(c["id"]!=category["id"] for c in call("/discovery-categories")[1]))
     status,sites=call("/shopping/sites")
-    h.check("Public shopping sites come from the registry",status==200 and len(sites)>=3 and all(x["active"] for x in sites))
+    h.check("Sites start without unapproved publications",status==200 and sites==[])
+    h.check("Ordinary operators cannot manage site policy",call("/operator/shopping/sites",operator)[0]==403)
     h.check("Customers cannot manage shopping sites",call("/operator/shopping/sites",customer)[0]==403)
+    h.sql("INSERT INTO shopping.site_publishers(person_id) VALUES (19832801);")
+    for name,domain in [("موقع الاختبار الأول","shopping.example"),("موقع الاختبار الثاني","second-shopping.example"),("موقع الاختبار الثالث","third-shopping.example")]:
+        status,created_site=call("/operator/shopping/sites",operator,"POST",{
+            "requestId":str(uuid.uuid4()),"name":name,"domain":domain,"active":True})
+        h.check("Authorized publisher activates "+domain,status==200 and created_site["domain"]==domain)
+    status,sites=call("/shopping/sites")
+    h.check("Public shopping sites come from the registry",status==200 and len(sites)==3 and all(x["active"] for x in sites))
     site_body={"requestId":str(uuid.uuid4()),"name":"Synthetic site","domain":"synthetic.example","active":True}
     status,site=call("/operator/shopping/sites",operator,"POST",site_body)
     h.check("Operator creates a shopping site",status==200 and site["domain"]=="synthetic.example")
@@ -51,13 +59,24 @@ def verify(h,operator,customer,other):
     site_update={"name":"Synthetic site updated","domain":"synthetic.example","active":True,"revision":site["revision"]}
     status,site_updated=call(f"/operator/shopping/sites/{site['id']}",operator,"PUT",site_update)
     h.check("Operator updates a shopping site",status==200 and site_updated["name"]=="Synthetic site updated")
-    payload={"requestId":str(uuid.uuid4()),"productUrl":"https://example.com/item/fixture",
+    selected_site=next(site for site in sites if site["domain"]=="shopping.example")
+    payload={"requestId":str(uuid.uuid4()),"productUrl":"https://shopping.example/item/fixture","siteId":selected_site["id"],
              "optionsText":"blue","quantity":2,
              "destination":{"kind":"saved","addressId":19832812,"addressRevision":"1"}}
     selected={**payload,"requestId":str(uuid.uuid4()),"siteId":site["id"],"productUrl":"https://synthetic.example/item/fixture"}
     h.check("Selected site rejects another domain",call("/shopping/requests",customer,"POST",{**selected,"productUrl":"https://other.example/item"})[0]==400)
     status,selected_result=call("/shopping/requests",customer,"POST",selected)
     h.check("Selected site is captured on the request",status==201 and call("/shopping/requests/by-key/"+selected["requestId"],customer)[1]["siteName"]=="Synthetic site updated")
+    without_site={k:v for k,v in payload.items() if k!="siteId"}
+    h.check("Creation without an approved site is rejected",call("/shopping/requests",customer,"POST",without_site)[0]==400)
+    status,disabled=call(f"/operator/shopping/sites/{site['id']}",operator,"PUT",
+                         {**site_update,"active":False,"revision":site_updated["revision"]})
+    h.check("Disabled sites leave customer discovery",status==200 and disabled["active"] is False and
+            all(s["id"]!=site["id"] for s in call("/shopping/sites")[1]))
+    h.check("Disabled site rejects new requests",call("/shopping/requests",customer,"POST",
+            {**selected,"requestId":str(uuid.uuid4())})[0]==400)
+    h.check("Existing request replays after site is disabled",
+            call("/shopping/requests",customer,"POST",selected)==(201,selected_result))
     unauth=call("/shopping/requests",method="POST",body=payload)[0]
     h.check(f"Shopping creation requires authentication (HTTP {unauth})",unauth==401)
     status,created=call("/shopping/requests",customer,"POST",payload)
@@ -169,6 +188,8 @@ def verify(h,operator,customer,other):
         h.check("Browser journey persisted and reconciled one purchase",h.sql(
             f"SELECT count(*) FROM shopping.requests r JOIN shopping.hub_receipts h ON h.request_id=r.id "
             f"WHERE r.id={int(receipt['id'])} AND r.state='received_hub' AND h.condition_note='sealed browser box'")=="1")
+        h.check("Browser site publication recovered without duplication",h.sql(
+            "SELECT count(*) FROM shopping.site_revisions WHERE domain='browser-shopping.example'")=="1")
         h.check("Browser saved the one-time destination",h.sql(
             f"SELECT address FROM shopping.delivery_destinations WHERE request_id={int(receipt['manualId'])}")=="Browser street")
         h.check("Browser recovered the historical destination attachment",h.sql(

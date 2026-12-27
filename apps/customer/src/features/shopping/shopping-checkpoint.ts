@@ -7,7 +7,7 @@ const options={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
 const environment=web?'':Array.from(JSON.stringify([
  process.env.EXPO_PUBLIC_API_URL,process.env.EXPO_PUBLIC_IDENTITY_URL,
 ]),v=>(v.codePointAt(0)??0).toString(16).padStart(6,'0')).join('');
-export type ShoppingCheckpoint={requestId:string;fingerprint:string;version?:2};
+export type ShoppingCheckpoint={requestId:string;fingerprint:string;version?:2|3};
 function prefix(scope:string,person:number){
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(person)||person<1)throw new Error('Invalid account scope');
  return `bthwani.shopping.v1.${scope}.${person}.${environment}.`;
@@ -15,9 +15,9 @@ function prefix(scope:string,person:number){
 function parse(raw:string):ShoppingCheckpoint {
  const value=JSON.parse(raw) as Partial<ShoppingCheckpoint>;
  if(!isNonNilUuid(value.requestId)||typeof value.fingerprint!=='string'||!/^[0-9a-f]{64}$/.test(value.fingerprint)||
-  (value.version!==undefined&&value.version!==2))
+  (value.version!==undefined&&value.version!==2&&value.version!==3))
   throw new Error('Invalid shopping checkpoint');
- return {requestId:value.requestId,fingerprint:value.fingerprint,...(value.version===2?{version:2 as const}:{})};
+ return {requestId:value.requestId,fingerprint:value.fingerprint,...(value.version?{version:value.version}:{})};
 }
 export function readShoppingCheckpoint(scope:string,person:number):ShoppingCheckpoint|undefined {
  const key=prefix(scope,person);
@@ -40,8 +40,8 @@ export function saveShoppingCheckpoint(scope:string,person:number,value:Shopping
 }
 export function upgradeShoppingCheckpoint(scope:string,person:number,old:ShoppingCheckpoint,value:ShoppingCheckpoint){
  const current=readShoppingCheckpoint(scope,person);
- if(!current||current.requestId!==old.requestId||current.fingerprint!==old.fingerprint||current.version!==undefined||
-  value.requestId!==old.requestId||value.version!==2)throw new Error('Shopping checkpoint changed');
+ if(!current||current.requestId!==old.requestId||current.fingerprint!==old.fingerprint||current.version!==old.version||old.version===3||
+  value.requestId!==old.requestId||value.version!==3)throw new Error('Shopping checkpoint changed');
  const key=prefix(scope,person),raw=JSON.stringify(parse(JSON.stringify(value)));
  if(web)globalThis.localStorage.setItem(key+value.requestId,raw);
  else SecureStore.setItem(key,raw,options);

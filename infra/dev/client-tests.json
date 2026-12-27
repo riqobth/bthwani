@@ -23,6 +23,8 @@
     "apps/captain/src/features/delivery/live-location.native.test.cjs",
     "packages/api-client/src/product-client.test.cjs",
     "packages/api-client/src/shopping.test.cjs",
+    "apps/customer/src/features/shopping/shopping-site.test.cjs",
+    "apps/customer/src/features/shopping/shopping-fingerprint.test.cjs",
     "packages/api-client/src/validation/operator-expired-offer-attention.test.cjs",
     "packages/api-client/src/account-recovery.test.cjs",
     "packages/ui-expo/src/features/account-recovery/recovery-url.test.cjs",

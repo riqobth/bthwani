@@ -2,14 +2,14 @@ import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
-import Feather from '@expo/vector-icons/Feather';
-import {Banner,Body,Button,Card,EmptyState,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {controlMetrics} from '@bthwani/design-tokens';
+import {Banner,Body,Button,Card,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {clearShoppingCheckpoint,readShoppingCheckpoint,saveShoppingCheckpoint,upgradeShoppingCheckpoint,type ShoppingCheckpoint} from './shopping-checkpoint';
-import {shoppingDestinationFingerprint,shoppingFingerprint} from './shopping-fingerprint';
+import {shoppingDestinationFingerprint,shoppingFingerprint,shoppingSiteFingerprint} from './shopping-fingerprint';
 import {useServiceAddresses} from '../addresses/ServiceAddressChoices';
 import {LegacyDeliveryConfirmation,ShoppingDeliveries} from './ShoppingDeliveries';
 import {ShoppingDestinationPicker} from './ShoppingDestinationPicker';
+import {shoppingSiteForUrl} from './shopping-site';
 
 const labels:Record<string,string>={
  draft:'بانتظار المراجعة',quoted:'عرض بانتظار موافقتك',accepted:'تم قبول العرض',
@@ -20,14 +20,23 @@ const labels:Record<string,string>={
 };
 
 export function GlobalShoppingScreen({client,session,scope,person}:{client:Client;session:Session;scope:string;person:number}){
- const theme=useDesignTheme();
  const [items,setItems]=useState<ShoppingRequest[]>([]);
  const [before,setBefore]=useState<number>();
  const [previous,setPrevious]=useState<(number|undefined)[]>([]);
  const [checkpoint,setCheckpoint]=useState<ShoppingCheckpoint>();
  const [creating,setCreating]=useState(false);
- const [sites,setSites]=useState<ShoppingSite[]>([]),[siteId,setSiteId]=useState<number>(),[sitesError,setSitesError]=useState(false);
- const loadSites=useCallback(()=>{setSitesError(false);void client.shoppingSites().then(rows=>{if(alive.current)setSites(rows)},()=>{if(alive.current)setSitesError(true)})},[client]);
+ const [sites,setSites]=useState<ShoppingSite[]>([]),[sitesError,setSitesError]=useState(false),[sitesLoaded,setSitesLoaded]=useState(false);
+ const [siteId,setSiteId]=useState<number>();
+ const siteReadVersion=useRef(0);
+ const loadSites=useCallback(()=>{
+  const version=++siteReadVersion.current;
+  setSitesError(false);
+  void client.shoppingSites().then(rows=>{
+   if(alive.current&&version===siteReadVersion.current){setSites(rows);setSitesLoaded(true)}
+  },()=>{
+   if(alive.current&&version===siteReadVersion.current){setSites([]);setSitesLoaded(false);setSitesError(true)}
+  });
+ },[client]);
  const [url,setUrl]=useState(''),[options,setOptions]=useState(''),[quantity,setQuantity]=useState('1');
  const [fieldErrors,setFieldErrors]=useState<{url?:string;options?:string;quantity?:string;destination?:string}>({});
  const [destination,setDestination]=useState<ShoppingDestinationInput>();
@@ -36,14 +45,15 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  const {addresses,failed:addressError,retry:retryAddresses}=useServiceAddresses(client,session);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(true);
  const [loadedOnce,setLoadedOnce]=useState(false);
- const writing=useRef(false),alive=useRef(false);
+ const writing=useRef(false),alive=useRef(false),readVersion=useRef(0);
  const loadAreas=useCallback(()=>{
   setAreaError(false);
   void client.listActiveServiceAreas().then(rows=>{if(alive.current)setAreas(rows)},()=>{if(alive.current){setAreas([]);setAreaError(true)}});
  },[client]);
  const load=useCallback(async(cursor?:number)=>{
+  const version=++readVersion.current;
   const rows=await client.customerShoppingRequests(session,cursor);
-  if(alive.current){setItems(rows);setLoadedOnce(true)}
+  if(alive.current&&version===readVersion.current){setItems(rows);setLoadedOnce(true)}
   return rows;
  },[client,session]);
  const recover=useCallback(async()=>{
@@ -64,58 +74,57 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   }
  },[client,session,scope,person]);
  const initialize=useCallback(async()=>{
-  setBlocked(true);
-  try{await recover();await load();if(alive.current)setBlocked(false)}
+  setBlocked(true);setMessage('');
+  try{await recover();await load();if(alive.current){setBefore(undefined);setPrevious([]);setBlocked(false)}}
   catch{if(alive.current)setMessage('تعذر التحقق من الطلبات أو استعادة الإرسال السابق. أعد التحقق.')}
  },[recover,load]);
  useEffect(()=>{
   alive.current=true;loadAreas();loadSites();void initialize();
-  return ()=>{alive.current=false};
+  const sitesTimer=setInterval(loadSites,60000);
+  return ()=>{alive.current=false;clearInterval(sitesTimer)};
  },[initialize,loadAreas,loadSites]);
- const [siteError,setSiteError]=useState(false);
  const optionsCount=Array.from(options.trim()).length;
+ const detectedSite=shoppingSiteForUrl(url,sites);
+ const selected=siteId===undefined?detectedSite:sites.find(site=>site.id===siteId&&site.active);
  const parsedQuantity=Number(quantity);
  const validStepperQuantity=Number.isSafeInteger(parsedQuantity)&&parsedQuantity>=1;
  function stepQuantity(delta:number){
   const base=validStepperQuantity?parsedQuantity:1;
-  const next=Math.max(1,base+delta);
+  const next=Math.min(Number.MAX_SAFE_INTEGER,Math.max(1,base+delta));
   setQuantity(String(next));
   setFieldErrors(current=>current.quantity?{...current,quantity:undefined}:current);
  }
  async function submit(){
   const qty=Number(quantity),productUrl=url.trim(),optionsText=options.trim();
   const nextErrors:{url?:string;options?:string;quantity?:string;destination?:string}={};
-  const selected=sites.find(s=>s.id===siteId);
-  if(!selected){setSiteError(true);return}
   if(!productUrl)nextErrors.url='أدخل رابط المنتج.';
-  else {
-   try {const parsed=new URL(productUrl);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||productUrl.length>2048||!(parsed.hostname===selected.domain||parsed.hostname.endsWith('.'+selected.domain)))nextErrors.url='أدخل رابطًا آمنًا من الموقع المحدد.'}
-   catch{nextErrors.url='أدخل رابطًا صحيحًا من الموقع المحدد.'}
-  }
+  else if(!selected||!shoppingSiteForUrl(productUrl,[selected]))nextErrors.url='أدخل رابط HTTPS صالحًا من الموقع المحدد أو اختر الموقع المطابق للرابط.';
   if(Array.from(optionsText).length>500)nextErrors.options='يجب ألا تتجاوز الخيارات 500 حرف.';
   if(!Number.isSafeInteger(qty)||qty<1)nextErrors.quantity='أدخل كمية صحيحة أكبر من أو تساوي 1.';
   if(!destination)nextErrors.destination='اختر وجهة التسليم لإصدار عرض السعر.';
-  if(Object.keys(nextErrors).length>0||!destination){
+  if(Object.keys(nextErrors).length>0||!destination||!selected){
    setFieldErrors(nextErrors);
    setMessage('');
    return;
   }
   setFieldErrors({});
   if(writing.current)return;
-  writing.current=true;setBusy(true);setMessage('');
+  writing.current=true;readVersion.current++;setBusy(true);setMessage('');
   let newKey:string|undefined;
   try{
    const requestId=checkpoint?.requestId??uuid.v4();
-   const fingerprint=await shoppingDestinationFingerprint(requestId,productUrl,optionsText,qty,destination);
-   const expected=checkpoint?.version===2?fingerprint:await shoppingFingerprint(requestId,productUrl,optionsText,qty);
+   const fingerprint=await shoppingSiteFingerprint(requestId,productUrl,optionsText,qty,destination,selected.id);
+   const expected=checkpoint?.version===3?fingerprint:checkpoint?.version===2
+    ?await shoppingDestinationFingerprint(requestId,productUrl,optionsText,qty,destination)
+    :await shoppingFingerprint(requestId,productUrl,optionsText,qty);
    if(checkpoint&&checkpoint.fingerprint!==expected){
     setMessage('البيانات تختلف عن الطلب السابق. أعد إدخال البيانات الأصلية.');return;
    }
    if(!checkpoint){
-    const saved:ShoppingCheckpoint={requestId,fingerprint,version:2};
+    const saved:ShoppingCheckpoint={requestId,fingerprint,version:3};
     saveShoppingCheckpoint(scope,person,saved);newKey=requestId;setCheckpoint(saved);
-   }else if(checkpoint.version!==2){
-    const saved:ShoppingCheckpoint={requestId,fingerprint,version:2};
+   }else if(checkpoint.version!==3){
+    const saved:ShoppingCheckpoint={requestId,fingerprint,version:3};
     upgradeShoppingCheckpoint(scope,person,checkpoint,saved);setCheckpoint(saved);
    }
    const result=await client.createShoppingRequest(session,{requestId,productUrl,optionsText,quantity:qty,destination,siteId:selected.id});
@@ -128,6 +137,7 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
    if(error instanceof ServiceError&&error.status===400&&newKey){
     clearShoppingCheckpoint(scope,person,newKey);
     if(alive.current)setCheckpoint(readShoppingCheckpoint(scope,person));
+    if(alive.current)loadSites();
    }
    if(alive.current)setMessage(error instanceof ServiceError&&error.status===400
     ?'لم تُقبل البيانات. تحقق من الرابط والكمية، ثم أعد التحقق من الطلب المحفوظ.'
@@ -136,7 +146,7 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  }
  async function attach(row:ShoppingRequest){
   if(writing.current||!attachDestination)return;
-  writing.current=true;setBusy(true);setMessage('');
+  writing.current=true;readVersion.current++;setBusy(true);setMessage('');
   try{
    await client.attachShoppingDestination(session,row.id,{revision:row.revision,destination:attachDestination});
    setMessage('حُفظت وجهة التسليم. يلزم إصدار عرض جديد.');
@@ -151,7 +161,7 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  }
  async function action(row:ShoppingRequest,kind:'accept'|'cancel'){
   if(writing.current)return;
-  writing.current=true;setBusy(true);setMessage('');
+  writing.current=true;readVersion.current++;setBusy(true);setMessage('');
   let uncertain=false;
   try{
    if(kind==='accept'&&row.quote)await client.acceptShoppingQuote(session,row.id,{revision:row.revision,quoteRevision:row.quote.revision});
@@ -174,11 +184,27 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  }
  async function move(cursor:number|undefined,history:(number|undefined)[]){
   if(writing.current)return;
+  writing.current=true;
   setBusy(true);
   try{await load(cursor);setBefore(cursor);setPrevious(history)}
   catch{setMessage('تعذر تحميل الصفحة. أعد المحاولة.')}
-  finally{setBusy(false)}
+  finally{writing.current=false;setBusy(false)}
  }
+ const refreshList=useCallback(async()=>{
+  if(writing.current)return;
+  const version=readVersion.current+1;
+  try{await load(before)}
+  catch{
+   if(alive.current&&version===readVersion.current&&!writing.current){
+    setItems([]);setBlocked(true);setMessage('تعذر تحديث الطلبات. أعد التحقق قبل المتابعة.');
+   }
+  }
+ },[load,before]);
+ useEffect(()=>{
+  if(blocked||creating||checkpoint||items.length===0)return;
+  const timer=setInterval(()=>{if(!busy)void refreshList()},30000);
+  return()=>clearInterval(timer);
+ },[blocked,creating,checkpoint,items.length,busy,refreshList]);
  return <Stack padding="lg" gap="md">
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {areaError?<Button variant="secondary" onPress={loadAreas}>إعادة تحميل مناطق التسليم</Button>:null}
@@ -190,39 +216,36 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   {blocked||checkpoint?<Button variant="secondary" disabled={busy} onPress={()=>void initialize()}>التحقق من الطلبات المحفوظة</Button>:null}
   {!blocked&&!checkpoint&&!creating&&items.length>0?
    <Button variant="primary" disabled={busy} onPress={()=>setCreating(true)}>طلب تسوق جديد</Button>:null}
-  {!blocked&&!checkpoint&&items.length===0?<EmptyState
-   icon={<Feather name="shopping-bag" size={24} color={theme.accent}/>}
-   role="status"
-   title="لا توجد طلبات تسوق عالمي بعد"
-   description="أضف رابط المنتج وخياراته والكمية ووجهة التسليم لنراجع الطلب ونرسل لك عرض سعر واضح قبل أي التزام."/>:null}
   {!blocked&&(creating||checkpoint||items.length===0)?<Card testID="global-shopping-form"><Stack gap="sm">
    <SectionTitle>طلب تسوق جديد</SectionTitle>
-   <Banner tone="info">
-    <Body>تُراجع تفاصيل المنتج والشحن الدولي والرسوم والتوصيل المحلي وموعد التسليم المتوقع بتوقيت اليمن ضمن عرض السعر قبل موافقتك.</Body>
-   </Banner>
    <Stack gap="xs">
-    <Body emphasis="strong">اختر الموقع العالمي</Body>
+    <Body emphasis="strong">المواقع المعتمدة</Body>
+    <Row gap="xs" flexWrap="wrap">
+     {sites.map(site=><Button key={site.id} compact touchTarget selected={selected?.id===site.id}
+      variant={selected?.id===site.id?'tonal':'secondary'} disabled={busy} onPress={()=>{
+       setSiteId(site.id);setFieldErrors(current=>({...current,url:undefined}));
+      }}>{site.name}</Button>)}
+    </Row>
     {sitesError?<Button variant="secondary" onPress={loadSites}>إعادة تحميل المواقع</Button>:null}
-    {!sitesError&&sites.length===0?<Body color="muted">لا توجد مواقع متاحة حاليًا.</Body>:null}
-    <Row gap="sm">{sites.map(site=><Button key={site.id} variant={siteId===site.id?'primary':'secondary'} onPress={()=>{setSiteId(site.id);setSiteError(false)}}>{site.name}</Button>)}</Row>
-    {siteError?<Body role="alert" color="warning">اختر موقعًا أولًا.</Body>:null}
+    {sitesLoaded&&sites.length===0?<Body color="muted">لا توجد مواقع متاحة حاليًا.</Body>:null}
    </Stack>
    <Stack gap="xs">
-    <Field label="رابط المنتج" value={url} maxLength={2048} onChangeText={value=>{setUrl(value);if(fieldErrors.url)setFieldErrors(current=>({...current,url:undefined}))}} placeholder="https://..." autoCapitalize="none"/>
+    <Field label="رابط المنتج" value={url} maxLength={2048} disabled={busy} onChangeText={value=>{setUrl(value);if(fieldErrors.url)setFieldErrors(current=>({...current,url:undefined}))}} placeholder="https://..." autoCapitalize="none" autoCorrect={false}/>
     {fieldErrors.url?<Body role="alert" color="warning">{fieldErrors.url}</Body>:null}
    </Stack>
    <Stack gap="xs">
-    <Field label="الخيارات (اللون، المقاس أو وصف إضافي)" value={options} maxLength={500} onChangeText={value=>{setOptions(value);if(fieldErrors.options)setFieldErrors(current=>({...current,options:undefined}))}} placeholder="اللون أو المقاس"/>
-    <Body color="muted">{`${optionsCount} / 500 حرف`}</Body>
+    <Field label="الخيارات (اختياري)" value={options} maxLength={500} disabled={busy} onChangeText={value=>{setOptions(value);if(fieldErrors.options)setFieldErrors(current=>({...current,options:undefined}))}} placeholder="اللون أو المقاس أو وصف إضافي"/>
+    {optionsCount>=450?<Body size="caption" color="muted">{`${optionsCount} / 500 حرف`}</Body>:null}
     {fieldErrors.options?<Body role="alert" color="warning">{fieldErrors.options}</Body>:null}
    </Stack>
    <Stack gap="xs">
-    <Row gap="sm" alignItems="flex-end">
+    <Body emphasis="strong">الكمية</Body>
+    <Row gap="sm" alignItems="center">
      <Button variant="secondary" compact touchTarget aria-label="إنقاص الكمية" disabled={busy||(validStepperQuantity&&parsedQuantity<=1)} onPress={()=>stepQuantity(-1)}>−</Button>
-     <Stack flex={1}>
-      <Field label="الكمية" value={quantity} onChangeText={value=>{setQuantity(value);if(fieldErrors.quantity)setFieldErrors(current=>({...current,quantity:undefined}))}} keyboardType="number-pad"/>
+     <Stack width={controlMetrics.quantityInputMinWidth*2}>
+      <Field aria-label="الكمية" align="center" value={quantity} disabled={busy} onChangeText={value=>{setQuantity(value);if(fieldErrors.quantity)setFieldErrors(current=>({...current,quantity:undefined}))}} keyboardType="number-pad"/>
      </Stack>
-     <Button variant="secondary" compact touchTarget aria-label="زيادة الكمية" disabled={busy} onPress={()=>stepQuantity(1)}>+</Button>
+     <Button variant="secondary" compact touchTarget aria-label="زيادة الكمية" disabled={busy||(validStepperQuantity&&parsedQuantity===Number.MAX_SAFE_INTEGER)} onPress={()=>stepQuantity(1)}>+</Button>
     </Row>
     {fieldErrors.quantity?<Body role="alert" color="warning">{fieldErrors.quantity}</Body>:null}
    </Stack>
@@ -230,10 +253,14 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
     <ShoppingDestinationPicker {...{addresses,areas}} value={destination} onChange={value=>{setDestination(value);if(fieldErrors.destination)setFieldErrors(current=>({...current,destination:undefined}))}} disabled={busy}/>
     {fieldErrors.destination?<Body role="alert" color="warning">{fieldErrors.destination}</Body>:null}
    </Stack>
-   <Button variant="primary" disabled={busy} onPress={()=>void submit()}>{checkpoint?'إعادة محاولة الطلب نفسه':'إرسال الطلب'}</Button>
-   {creating&&!checkpoint?<Button variant="ghost" disabled={busy} onPress={()=>{setCreating(false);setUrl('');setOptions('');setQuantity('1');setDestination(undefined);setFieldErrors({})}}>إغلاق النموذج</Button>:null}
+   <Button variant="primary" disabled={busy||!sitesLoaded||sites.length===0} onPress={()=>void submit()}>{checkpoint?'إعادة محاولة الطلب نفسه':'إرسال الطلب'}</Button>
+   {creating&&!checkpoint?<Button variant="ghost" disabled={busy} onPress={()=>{setCreating(false);setUrl('');setSiteId(undefined);setOptions('');setQuantity('1');setDestination(undefined);setFieldErrors({})}}>إغلاق النموذج</Button>:null}
   </Stack></Card>:null}
   <ShoppingDeliveries key={scope} {...{client,session,scope}} onChanged={()=>load(before)}/>
+  {!blocked&&items.length>0?<Row gap="sm" alignItems="center" justifyContent="space-between">
+   <SectionTitle>طلباتي</SectionTitle>
+   <Button variant="ghost" compact touchTarget disabled={busy||creating} onPress={()=>void refreshList()}>تحديث الطلبات</Button>
+  </Row>:null}
   {items.map(row=><Card key={row.id}><Stack gap="sm">
    <Body emphasis="strong">{'طلب رقم '+row.id+' · '+labels[row.state]}</Body>
    {row.siteName?<Body>{row.siteName}</Body>:null}<Body>{row.productUrl}</Body><Body>{'الكمية: '+row.quantity+' · '+row.optionsText}</Body>
@@ -251,7 +278,7 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
     <Body>{'الرسوم والضرائب · '+formatMoney(row.quote.dutiesFeesMinor,row.quote.currency)}</Body>
     <Body>{'التوصيل المحلي · '+formatMoney(row.quote.localDeliveryMinor,row.quote.currency)}</Body>
     <Body emphasis="strong">{'الإجمالي · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}</Body>
-    <Body>{'صلاحية العرض حتى '+new Date(row.quote.expiresAt).toLocaleString('ar')}</Body>
+    <Body>{'صلاحية العرض بتوقيت اليمن · '+parcelQuoteTimeLabel(row.quote.expiresAt)}</Body>
     <Body>{row.quote.estimatedDeliveryAt?'التسليم المتوقع بتوقيت اليمن · '+parcelQuoteTimeLabel(row.quote.estimatedDeliveryAt):'موعد التسليم غير محدد. يلزم عرض جديد.'}</Body>
     {row.state==='quoted'&&row.destination?<Button variant="primary" disabled={busy||blocked||!row.quote.estimatedDeliveryAt||
       Date.parse(row.quote.expiresAt)<=Date.now()||Date.parse(row.quote.estimatedDeliveryAt)<=Date.now()} onPress={()=>void action(row,'accept')}>قبول العرض المعروض</Button>:null}
