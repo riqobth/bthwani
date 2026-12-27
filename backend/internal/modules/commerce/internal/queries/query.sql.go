@@ -808,6 +808,39 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 	return items, nil
 }
 
+const recordMeasuredReturnInspection = `-- name: RecordMeasuredReturnInspection :one
+SELECT commerce.record_measured_return_inspection($1::uuid,$2::bigint,
+  $3::bigint,$4::bigint,$5::text,
+  $6::integer,$7::text,$8::text)::jsonb AS result
+`
+
+type RecordMeasuredReturnInspectionParams struct {
+	Subject      pgtype.UUID
+	TargetStore  int64
+	TargetOrder  int64
+	TargetItem   int64
+	Kind         string
+	ReceivedBase int32
+	Action       string
+	Condition    pgtype.Text
+}
+
+func (q *Queries) RecordMeasuredReturnInspection(ctx context.Context, arg RecordMeasuredReturnInspectionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordMeasuredReturnInspection,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.Kind,
+		arg.ReceivedBase,
+		arg.Action,
+		arg.Condition,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const recordReturnInspection = `-- name: RecordReturnInspection :one
 SELECT commerce.record_return_inspection($1::uuid,$2::bigint,
  $3::bigint,$4::bigint,$5::text,

@@ -132,6 +132,11 @@ SELECT commerce.ack_after_delivery_review(sqlc.arg(subject)::uuid,sqlc.arg(targe
  sqlc.arg(target_order)::bigint)::jsonb AS review;
 
 
+-- name: RecordMeasuredReturnInspection :one
+SELECT commerce.record_measured_return_inspection(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+  sqlc.arg(target_order)::bigint,sqlc.arg(target_item)::bigint,sqlc.arg(kind)::text,
+  sqlc.arg(received_base)::integer,sqlc.arg(action)::text,sqlc.narg(condition)::text)::jsonb AS result;
+
 -- name: RecordReturnInspection :one
 SELECT commerce.record_return_inspection(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_order)::bigint,sqlc.arg(target_item)::bigint,sqlc.arg(action)::text,
