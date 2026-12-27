@@ -1,6 +1,6 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
-import {DeviceAppearanceSettings} from '@bthwani/ui-expo/device-appearance';
+import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
 import {useCallback,useEffect,useState} from 'react';
 import {router,useGlobalSearchParams,usePathname} from 'expo-router';
 import {reconcileTracking,stopTrackingForLogout} from './live-location';
@@ -8,7 +8,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {AccountMenuRow,Body,Button,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
@@ -30,7 +30,7 @@ type AvailabilityState={status:'ready';revision:string;start:number;expires:numb
 type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};
 type DispatchBoard={kind:'mission';availability:AvailabilityState;tasksState:TasksState};
 type Board=DispatchBoard|{kind:'earnings';earnings:Awaited<ReturnType<ReturnType<typeof import('@bthwani/api-client').productClient>['captainEarnings']>>}|{kind:'account'}|{kind:'shopping'}|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
-type AccountSection='wallet'|'security'|'appearance';
+type AccountSection='wallet'|'security';
 function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
  client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  const taskList=board.tasksState.status==='ready'?board.tasksState.tasks:[];
@@ -166,11 +166,10 @@ function CaptainAccountEntry({client,session,scope,section,onSection}:{
  if(section)return <Stack gap="md">
   {section==='wallet'&&scope?<WalletChangePanel key={scope} walletOwner="captain" scope={scope} client={client} session={session}/>:null}
   {section==='security'?<SectionTitle>الأمان والإشعارات</SectionTitle>:null}
-  {section==='appearance'?<DeviceAppearanceSettings/>:null}
  </Stack>;
  return <Stack gap="sm">
   <AccountMenuRow icon="credit-card" label="تغيير محفظة الدفع" onPress={()=>onSection('wallet')} disabled={!scope}/>
-  <AccountMenuRow icon="sun" label="مظهر التطبيق" onPress={()=>onSection('appearance')}/>
+  <AccountAppearanceRow/>
   <AccountMenuRow icon="shield" label="الأمان والإشعارات" onPress={()=>onSection('security')}/>
  </Stack>;
 }

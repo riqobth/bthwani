@@ -12,7 +12,7 @@ embedded Customer app. Merchant and Captain retain their role-specific
 settings and account permissions. No shared account contract changes.
 
 Use the shared BTHWANI account heading and Expo UI buttons for the directory
-rows. Use the Expo UI picker for device appearance, with separate storage keys
+rows. Use three inline Expo UI controls for device appearance, with separate storage keys
 for each application. Keep domain-owned wallet and security controls in their
 existing views. The Merchant opens a full-screen account directory and retains
 its personal accent editor in the appearance view.

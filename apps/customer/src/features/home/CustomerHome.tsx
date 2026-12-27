@@ -14,7 +14,7 @@ import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
-import {DeviceAppearanceSettings} from '@bthwani/ui-expo/device-appearance';
+import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
 import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
@@ -108,7 +108,7 @@ export default function Customer() {
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
   const showSubscriptions=page==='subscriptions';
-  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance'||accountSection==='security')?accountSection:null;
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='security')?accountSection:null;
   function openAccountDestination(destination:AccountDestination){
     if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
     else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
@@ -187,10 +187,9 @@ export default function Customer() {
           })}
           onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
         account!=='1'?null:!accountPanel?(
-          <CustomerAccountLinks onOpen={openAccountDestination}/>
+          <CustomerAccountLinks onOpen={openAccountDestination} appearanceContent={<AccountAppearanceRow/>}/>
         ):(
           <Stack gap="md">
-            {accountPanel==='appearance'?<DeviceAppearanceSettings/>:null}
             {rows.filter((row):row is Account=>row!==null).map(({wallet,addresses,addressesReady,serviceAreas,serviceAreasReady,unavailable})=>
               <Stack key="account-details" gap="md">
                 {accountPanel==='addresses'?<AddressesPanel

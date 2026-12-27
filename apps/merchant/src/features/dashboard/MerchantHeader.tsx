@@ -6,6 +6,7 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
 import {AccountMenuRow,AccountPageHeading,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 import {searchStores} from '../stores/store-search';
 
@@ -109,7 +110,8 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
       {onPayout?<AccountMenuRow icon="credit-card" label="طلب سحب المستحقات" onPress={()=>{setMenu(null);onPayout()}}/>:null}
       {onWallet?<AccountMenuRow icon="briefcase" label="تغيير محفظة التاجر" onPress={()=>{setMenu(null);onWallet()}}/>:null}
       <AccountMenuRow icon="shield" label="الأمان والإشعارات" onPress={()=>{setMenu(null);onSecurity()}}/>
-      <AccountMenuRow icon="sun" label="مظهر التطبيق" onPress={()=>{setMenu(null);onPersonalAppearance()}}/>
+      <AccountAppearanceRow/>
+      <Button variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>تخصيص لون التاجر</Button>
       <Button disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
      </Stack>
     </ScrollView>

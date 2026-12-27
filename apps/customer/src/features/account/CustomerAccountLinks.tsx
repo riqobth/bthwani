@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {AccountMenuRow,Stack} from '@bthwani/ui-expo/components';
 
 export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security';
@@ -12,8 +13,10 @@ const destinations=[
  {id:'security',label:'الأمان والإشعارات',icon:'shield'},
 ] as const;
 
-export function CustomerAccountLinks({onOpen}:{onOpen:(destination:AccountDestination)=>void}){
+export function CustomerAccountLinks({onOpen,appearanceContent}:{onOpen:(destination:AccountDestination)=>void;appearanceContent?:ReactNode}){
  return <Stack gap="sm" width="100%" maxWidth={620} alignSelf="center">
-  {destinations.map(({id,label,icon})=><AccountMenuRow key={id} label={label} icon={icon} onPress={()=>onOpen(id)}/>)}
+  {destinations.map(({id,label,icon})=><Stack key={id} gap="sm">
+   {id==='appearance'&&appearanceContent?appearanceContent:<AccountMenuRow label={label} icon={icon} onPress={()=>onOpen(id)}/>}
+  </Stack>)}
  </Stack>;
 }

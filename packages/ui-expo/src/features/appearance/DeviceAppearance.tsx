@@ -1,8 +1,11 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import {Host,Picker} from '@expo/ui';
-import {Body,Card,SectionTitle} from '../../components';
+import {Button,Host,RNHostView} from '@expo/ui';
+import Feather from '@expo/vector-icons/Feather';
+import {View} from 'react-native';
+import {radii,spacing} from '@bthwani/design-tokens';
+import {Body,Stack,Row as LayoutRow} from '../../components';
 import {useDesignAppearance,useDesignTheme} from '../../theme/provider';
 
 const modes=[
@@ -63,20 +66,38 @@ export function useDeviceAppearancePreferences(){
  return settings;
 }
 
-export function DeviceAppearanceSettings(){
- const settings=useDeviceAppearancePreferences();
- const {appearance,busy,failed,choose}=settings;
+export function AppearanceSwitch(){
+ const {appearance,busy,choose}=useDeviceAppearancePreferences();
  const theme=useDesignTheme(),{scheme}=useDesignAppearance();
- return <Card gap="sm">
-  <SectionTitle>مظهر التطبيق</SectionTitle>
-  <Body color="muted">يُحفظ الاختيار على هذا الجهاز.</Body>
-  <Host matchContents={{vertical:true}} style={{width:'100%'}} ignoreSafeArea="all" colorScheme={scheme}
-   seedColor={theme.accent} layoutDirection="rightToLeft">
-   <Picker<Appearance> accessibilityLabel="مظهر التطبيق" selectedValue={appearance} enabled={!busy}
-    onValueChange={mode=>void choose(mode)}>
-    {modes.map(([mode,label])=><Picker.Item key={mode} value={mode} label={label}/>)}
-   </Picker>
-  </Host>
-  {failed?<Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>:null}
- </Card>;
+ return <View style={{flexDirection:'row-reverse',alignItems:'center',gap:2,backgroundColor:theme.control,
+  borderColor:theme.border,borderWidth:1,borderRadius:24,padding:3}}>
+  {([
+   ['system','حسب الجهاز','monitor'],['light','فاتح','sun'],['dark','داكن','moon'],
+  ] as const).map(([mode,label,icon])=>{
+   const selected=appearance===mode;
+   return <Host key={mode} matchContents style={{width:44,height:44}} ignoreSafeArea="all" colorScheme={scheme} seedColor={theme.accent}>
+    <Button testID={`appearance-${mode}`} variant="text" disabled={busy} onPress={()=>void choose(mode)}
+     style={{width:44,height:44,borderRadius:22,backgroundColor:selected?theme.tint:'transparent'}}>
+     <RNHostView matchContents><View accessible accessibilityRole="image" accessibilityState={{selected}} accessibilityLabel={selected?`${label}، محدد`:label}>
+      <Feather name={icon} size={18} color={selected?theme.accent:theme.muted}/>
+     </View></RNHostView>
+    </Button>
+   </Host>;
+  })}
+ </View>;
+}
+
+export function AccountAppearanceRow(){
+ const theme=useDesignTheme(),{failed}=useDeviceAppearancePreferences();
+ return <Stack gap="xs"><LayoutRow gap="xs" alignItems="center" justifyContent="space-between"
+  background="surface" borderColor="border" borderWidth={1} radius="card" padding="sm">
+  <LayoutRow gap="sm" alignItems="center">
+   <View style={{backgroundColor:theme.tint,borderRadius:radii.control,padding:spacing.sm}}>
+    <Feather name="sun" size={18} color={theme.accent}/>
+   </View>
+   <Body emphasis="strong">مظهر التطبيق</Body>
+  </LayoutRow>
+  <AppearanceSwitch/>
+ </LayoutRow>
+ {failed?<Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>:null}</Stack>;
 }

@@ -14,7 +14,6 @@ async function verify(){
    page.on('console',message=>{if(/Encountered two children with the same key/.test(message.text()))errors.push(message.text())});
    const [email,password]=readFileSync(root+'/'+role+'.txt','utf8').trim().split('\n');
    const button=name=>page.getByRole('button',{name,exact:true});
-   const appearance=()=>page.getByRole('combobox',{name:'مظهر التطبيق',exact:true});
    await page.goto('http://'+role+'.localhost:'+port);
    await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
    await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -32,21 +31,12 @@ async function verify(){
     await button('تغيير كلمة المرور').waitFor();
     await button('إغلاق').click();
     await button('الحساب').first().click();
-    await button('مظهر التطبيق').click();
-    await button('إغلاق مظهر التطبيق').waitFor();
-    await appearance().selectOption('dark');
-    assert.equal(await appearance().inputValue(),'dark');
+    await page.getByTestId('appearance-dark').click();
     await page.reload();
     await button('الحساب').first().click();
-    await button('مظهر التطبيق').click();
-    await appearance().waitFor();
-    assert.equal(await appearance().inputValue(),'dark');
-    await button('إغلاق مظهر التطبيق').click();
-    await button('الحساب').first().click();
-    await button('مظهر التطبيق').click();
-    assert.equal(await appearance().inputValue(),'dark');
-    await appearance().selectOption('system');
-    await button('إغلاق مظهر التطبيق').click();
+    await page.getByTestId('appearance-dark').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('bthwani.merchant.color-scheme.v1')),'dark');
+    await page.getByTestId('appearance-system').click();
    }else{
     await button('المزيد').click();
     await button('الحساب').click();
@@ -57,17 +47,13 @@ async function verify(){
     await button('تغيير كلمة المرور').waitFor();
     await button('العودة إلى إدارة الحساب').click();
     await button('تغيير محفظة الدفع').waitFor();
-    await button('مظهر التطبيق').click();
-    await appearance().selectOption('dark');
+    await page.getByTestId('appearance-dark').click();
     await page.reload();
-    await button('مظهر التطبيق').click();
-    await appearance().waitFor();
-    assert.equal(await appearance().inputValue(),'dark');
-    await button('العودة إلى إدارة الحساب').click();
-    await button('مظهر التطبيق').click();
-    assert.equal(await appearance().inputValue(),'dark');
-    await appearance().selectOption('system');
-    await button('العودة إلى إدارة الحساب').click();
+    await button('المزيد').click();
+    await button('الحساب').click();
+    await page.getByTestId('appearance-dark').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('bthwani.captain.color-scheme.v1')),'dark');
+    await page.getByTestId('appearance-system').click();
     await button('العودة إلى المهمة').click();
     await page.getByText('مركز المهمة',{exact:true}).waitFor();
    }

@@ -4,7 +4,7 @@ The account directory follows the supplied visual hierarchy while retaining
 BTHWANI's theme and existing domain controls. Customer location selection stays
 in its existing picker. Merchant and Captain show only their own account actions.
 
-The shared Expo UI row provides navigation and the appearance picker stores a
+The shared Expo UI row provides navigation and the inline appearance switch stores a
 separate preference for each app. Security remains under the authenticated
 session. The embedded Customer preview remains synthetic.
 
