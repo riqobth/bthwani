@@ -242,6 +242,26 @@ Merchant order attention and intake warnings, and compact Operator navigation.
 Keep secondary details available on demand, with permission checks and
 accessible controls on narrow and wide screens.
 
+Keep the Customer workspace mounted across canonical Store navigation and
+browser return, using the available viewport for scrolling without reserving
+space for the router. A direct Store link remains usable. Basket review opens
+the receipt for each recorded order without submitting checkout or payment.
+
+Place Merchant Store work before account security. Personal appearance opens
+from the account menu in a dismissible dialog that stays open during a save
+and closes on logout. Store settings keep their selected destination visible
+across the six destinations. Use compact rows where readable, a single column
+at large text scales and a wrapping layout on wide screens.
+
+Operator sections have a clear heading and purpose, including empty queues.
+Keep grouped destinations, search results and selection accessible in the
+sidebar and narrow-screen drawer. At 320 CSS pixels, dashboard metric shortcuts
+use a consistent two-column layout and the shared minimum touch height without
+changing their destination. Normalize Arabic and Persian digits in Store
+search. Carry an exact authorized Store ID separately from editable search
+text, distinguish equal names by ID and allow a widened search to return to
+the selected Store.
+
 ### Workspace state and financial display
 
 Keep the authenticated account controls available while a Store loads or
