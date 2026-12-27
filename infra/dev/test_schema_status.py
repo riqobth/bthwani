@@ -5,10 +5,43 @@ import unittest
 from unittest.mock import patch
 import stat
 
-from build import schema_status, publish_generated
+from build import refresh_schema_manifest, schema_status, publish_generated
 
 
 class SchemaStatusTests(unittest.TestCase):
+    def test_refresh_rejects_empty_migration_stream_without_changing_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "database/migrations").mkdir(parents=True)
+            manifest = root / "manifest"
+            manifest.write_text("existing")
+            with self.assertRaisesRegex(SystemExit, "No local SQL migrations"):
+                refresh_schema_manifest(root, manifest)
+            self.assertEqual(manifest.read_text(), "existing")
+
+    def test_refresh_tracks_added_changed_and_removed_local_migrations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "database/migrations"
+            folder.mkdir(parents=True)
+            first = folder / "00001_first.sql"
+            first.write_text("SELECT 1;")
+            manifest = root / "manifest"
+            self.assertTrue(refresh_schema_manifest(root, manifest))
+            inode = manifest.stat().st_ino
+            self.assertFalse(refresh_schema_manifest(root, manifest))
+            self.assertEqual(manifest.stat().st_ino, inode)
+            first.write_text("SELECT 2;")
+            second = folder / "00002_second.sql"
+            second.write_text("SELECT 3;")
+            self.assertTrue(refresh_schema_manifest(root, manifest))
+            self.assertIn(hashlib.sha256(first.read_bytes()).hexdigest(), manifest.read_text())
+            self.assertIn("database/migrations/00002_second.sql", manifest.read_text())
+            first.unlink()
+            self.assertTrue(refresh_schema_manifest(root, manifest))
+            self.assertNotIn("00001_first.sql", manifest.read_text())
+            self.assertIn("matches", schema_status(root, manifest, manifest))
+
     def test_inventory_diagnostic_names_added_and_missing_migrations(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

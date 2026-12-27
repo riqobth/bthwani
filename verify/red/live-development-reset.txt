@@ -1,42 +1,79 @@
 # made by 100x verify mutate
-# command: python3 -B -m unittest discover -s infra/dev -p test_live_preflight.py
-# defect: infra/dev/live.py:670 edit: An interrupted reset must block startup
+# command: python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
+# defect: infra/dev/live.py:601 edit: Allow a reset with an unrelated service selection
 # exit: 1
-# digest: e7637652b789e193
-FAIL  live-development-reset. a planted defect made the check fail at infra/dev/live.py:670: edit: An interrupted reset must block startup (exit 1)
-Local synthetic profile: fixture
-schema activation not recorded; qualify migrations before ./dev live up
+# digest: 0e2dcca637db4bbc
+FAIL  live-development-reset. a planted defect made the check fail at infra/dev/live.py:601: edit: Allow a reset with an unrelated service selection (exit 1)
+Android phone: restored development port forwarding.
+.Android phone: could not open captain; retry its launch.
+Android phone: launch requested for merchant.
+Android phone: launch requested for customer.
+..Android phone: launch requested for captain.
+Android phone: launch requested for merchant.
+Android phone: launch requested for customer.
+...Android: unsupported mobile role; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+.Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+Android: ADB or preview configuration unavailable; Web previews remain available.
+.Android: no authorized device; reconnect and run up again.
+.Android phone: launch requested for captain.
+Android phone: launch requested for merchant.
+Android phone: launch requested for customer.
+.Android phone: launch requested for merchant.
+..........................PASS reuse exact local OpenAPI generation inputs and outputs
+.PASS reuse exact local OpenAPI generation inputs and outputs
+.PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+.PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+.PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+.PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+PASS reuse exact local sqlc generation inputs and outputs
+PASS reuse exact local OpenAPI generation inputs and outputs
+.PASS reuse exact local OpenAPI generation inputs and outputs
+...........API build failed (CalledProcessError); see build output.
+Keeping the previous API running until the next edit.
+.API build failed (CalledProcessError); see build output.
+..API build failed (RuntimeError); see build output.
+..Local synthetic profile: fixture
+schema activation not recorded; run ./dev live up
 ...api ready http://127.0.0.1:60282
 Local synthetic profile: fixture
-schema activation not recorded; qualify migrations before ./dev live up
-..F......F....api ready http://127.0.0.1:60282
+schema activation not recorded; run ./dev live up
+............F......api ready http://127.0.0.1:60282
 Local synthetic profile: fixture
-schema activation not recorded; qualify migrations before ./dev live up
-.....
+schema activation not recorded; run ./dev live up
+.............................................................................................................
 ======================================================================
-FAIL: test_interrupted_reset_blocks_startup_until_reset_is_retried (test_live_preflight.LivePreflightTests.test_interrupted_reset_blocks_startup_until_reset_is_retried)
+FAIL: test_reset_needs_no_confirmation_and_rejects_services (test_live_preflight.LivePreflightTests.test_reset_needs_no_confirmation_and_rejects_services)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<project>/infra/dev/test_live_preflight.py", line 143, in test_interrupted_reset_blocks_startup_until_reset_is_retried
-    self.assertTrue((base / "development-reset-in-progress").exists())
-AssertionError: False is not true
-
-======================================================================
-FAIL: test_reset_only_removes_canonical_synthetic_state (test_live_preflight.LivePreflightTests.test_reset_only_removes_canonical_synthetic_state)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "<project>/infra/dev/test_live_preflight.py", line 133, in test_reset_only_removes_canonical_synthetic_state
-    self.assertEqual(result.returncode, 0, result.stderr)
-AssertionError: 1 != 0 : Traceback (most recent call last):
-  File "<tmp>/bthwani-live-preflight-v3m6yd40/product/infra/dev/live.py", line 676, in <module>
-    reset_marker.unlink()
-  File "/usr/lib/python3.12/pathlib.py", line 1344, in unlink
-    os.unlink(self)
-FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/bthwani-live-preflight-v3m6yd40/home/.local/state/bthwani/d7b1690b93ef/development-reset-in-progress'
-
+  File "<project>/infra/dev/test_live_preflight.py", line 124, in test_reset_needs_no_confirmation_and_rejects_services
+    self.assertNotEqual(self.live_command("reset", "customer").returncode, 0)
+AssertionError: 0 == 0
 
 ----------------------------------------------------------------------
-Ran 22 tests in 5.276s
+Ran 189 tests in 7.577s
 
-FAILED (failures=2)
+FAILED (failures=1)
 api ready http://127.0.0.1:60282

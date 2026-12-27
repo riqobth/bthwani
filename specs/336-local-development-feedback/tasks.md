@@ -8,9 +8,10 @@
 ## Stable development lifecycle
 
 - [x] T005 Fix the daily profile selection and test that legacy selection is ignored.
-- [x] T006 Add an explicitly confirmed development reset with interruption recovery.
+- [x] T006 Add local profile reset without approval, with interruption recovery.
 - [x] T007 Request all installed Android clients and test launch failures independently.
 - [x] T008 Verify repeated live startup, Web smoke checks, native diagnostics and an isolated Docker reset.
 - [x] T009 Restore missing Android reverse mappings after reconnection and preserve conflicting mappings.
 - [x] T010 Verify each Android development client's launch settings in the generated manifest.
 - [x] T011 Preserve the verified API after failed builds and reject mismatched cold starts.
+- [x] T012 Refresh local migration checksums and support resetting changed migration history.

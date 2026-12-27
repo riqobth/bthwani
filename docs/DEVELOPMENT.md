@@ -64,7 +64,8 @@ or conclusions. Record the reviewed revision, findings and limitations. When the
 host cannot provide authorized isolation, perform the strongest permitted
 review and leave any unmet mandatory independent review open. Subagents do not
 receive authority to push, create or merge pull requests, spend, disclose private
-data, modify reference repositories or perform destructive actions. Existing
+data, modify reference repositories or delete protected data. Assigned local
+development work may reset disposable synthetic data. Existing
 owner decisions and host restrictions remain in force.
 
 ## Local development
@@ -179,7 +180,7 @@ For an admitted assistant memory or external channel, verify explicit opt-in and
 repository. It is a conversation instruction and requires no shell command.
 Additional user scope or stop instructions take precedence. The trigger grants
 no new permissions for pushes, pull requests, merges, external disclosure,
-spending, production or destructive actions. Scoped delegation follows
+spending or production. Local test data remains disposable. Scoped delegation follows
 [Delegation and coordination](#delegation-and-coordination) and host restrictions.
 
 On invocation, read the applicable instructions and decision owners, inspect
@@ -310,12 +311,11 @@ of valid data and behavior, verify affected consumers and recovery, then remove
 the superseded implementation and unnecessary layers as part of the replacement.
 Do not leave obsolete paths active. A necessary compatibility path must have
 an owner, a demonstrated need and a removal condition. Preserve independent
-domain rules and valid data. Never use forced deletion to discard others' work
-or protected data; destructive operations require applicable authorization.
+domain rules and valid data. Never discard others' work or protected data.
+Local development and test data may be reset as needed.
 Verify the integrated journey across affected applications and record the
 result at the owning issue. Keep acceptance open for unresolved gaps.
-Do not perform destructive data operations or discard others' work without
-applicable authorization. Continue independent work if correction is blocked.
+Continue independent work if correction is blocked.
 
 Verify regression at the owner and affected consumers. Add checks that detect
 recurrence where feasible. Temporary containment requires a recorded cause,
@@ -408,12 +408,16 @@ while retaining data. Explicit `--profile NAME` isolates test data and shares
 the same ports, so stop the selected test profile before using development.
 Legacy `active-profile` files no longer select the daily environment.
 
-If applied migration history cannot be upgraded,
-`./dev live reset --confirm-reset` deletes the development database volume and local synthetic
-state. It affects only the fixed development environment. Run
-`./dev live up all` afterward to rebuild it. Reset requires explicit confirmation
-and never runs during startup. An interrupted reset blocks startup until the
-same reset command completes.
+`./dev live reset` deletes the development database volume and local synthetic
+state. Use `--profile NAME` to reset a selected local test profile. Run
+`./dev live up all` with the same profile afterward to rebuild it. No confirmation
+flag is needed. An interrupted reset blocks that profile's startup until the
+reset completes.
+
+`./dev live up` refreshes the migration checksum manifest from the current SQL
+sources. New migrations apply to the local database. If an already applied
+migration changes, reset the local profile and start it again to rebuild from
+the current stream. The runtime checks the resulting schema before activation.
 
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
 

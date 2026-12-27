@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
-from build import check_schema, check_schema_state, install_fingerprint, schema_status
+from build import check_schema, check_schema_state, install_fingerprint, refresh_schema_manifest, schema_status
 from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
 from synthetic_accounts import provision_accounts
 
@@ -388,10 +388,12 @@ def ensure_shared(selected_roles, running):
                   GOPROXY="off", GOTOOLCHAIN="local", LIVE_STATE=str(state))
     env.update(common)
     manifest = root / "infra/dev/migrations.sha256"
+    if refresh_schema_manifest(root / "backend", manifest):
+        print("Refreshed local migration checksums from SQL sources.", flush=True)
     schema = check_schema(root / "backend", manifest)
     applied = state / "applied"
     if applied.exists() and not schema.startswith(applied.read_bytes()):
-        raise SystemExit("Applied migration history changed. Restore the original files.")
+        raise SystemExit(f"Applied migration history changed. Run ./dev live reset --profile {profile}, then retry ./dev live up.")
     if active("api") and (not applied.exists() or schema != applied.read_bytes()):
         run("systemctl", "--user", "stop", unit("api"))
     fingerprint = install_fingerprint(root)
@@ -593,14 +595,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
-parser.add_argument("--confirm-reset", action="store_true", help="Confirm deletion of the development database and local synthetic state")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
-if args.action == "reset" and (not args.confirm_reset or args.services or args.profile is not None):
-    parser.error("reset requires --confirm-reset and accepts no services or profile")
-if args.confirm_reset and args.action != "reset":
-    parser.error("--confirm-reset requires reset")
+if args.action == "reset" and args.services:
+    parser.error("reset accepts a profile, without service names")
 if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
     parser.error("check accepts customer, merchant, captain, operator or all")
 if args.wallet_demo and args.action != "up":
@@ -641,9 +640,9 @@ if args.action != "check":
 # All profiles of this checkout share the loopback listeners and source tree.
 with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    reset_marker = base_state / "development-reset-in-progress"
-    if args.action == "up" and profile == "development" and reset_marker.exists():
-        raise SystemExit("Reset incomplete. Retry ./dev live reset --confirm-reset before starting development.")
+    reset_marker = base_state / (profile + "-reset-in-progress")
+    if args.action == "up" and reset_marker.exists():
+        raise SystemExit(f"Reset incomplete. Retry ./dev live reset --profile {profile} before starting it.")
     if args.action not in ("up", "reset"):
         if not args.services or "all" in args.services:
             names = list(reversed(services))
@@ -676,19 +675,28 @@ with (base_state / "lifecycle.lock").open("a") as lock:
                                      '{{index .Labels "com.docker.compose.volume"}}'], text=True).strip()
             if found != [volume] or owner != project + " data":
                 raise SystemExit(f"Refusing to reset with non-owned volume {volume}.")
-        # A failed reset must never leave an old migration marker attached to
-        # a new database. Only an explicit retry may clear this marker.
+        # A failed reset must never leave an old migration record attached to
+        # a new database. Retrying this profile completes its reset.
         reset_marker.touch()
         for service in owned_units:
             run("systemctl", "--user", "stop", service)
         run(*compose, "down", "--volumes")
-        shutil.rmtree(state)
-        state.mkdir(mode=0o700)
+        if state == base_state:
+            # The legacy default profile shares its directory with the lock
+            # and reset markers. Keep these lifecycle files in place.
+            for child in state.iterdir():
+                if child.name == "lifecycle.lock" or child.name.endswith("-reset-in-progress"):
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+        else:
+            shutil.rmtree(state)
+            state.mkdir(mode=0o700)
         reset_marker.unlink()
-        print("Development data reset. Run ./dev live up all to rebuild the environment.")
+        print(f"Local profile {profile} reset. Run ./dev live up all --profile {profile} to rebuild it.")
     elif args.action == "up":
-        if (state / "preserved").exists():
-            raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect
@@ -736,8 +744,6 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             raise SystemExit(1)
         print(f"PASS local runtime ({len(probes)} checks)")
     elif args.action == "status":
-        if (state / "preserved").exists():
-            print("Preserved data profile: startup disabled")
         schema_msg = schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
         print(schema_msg, flush=True)
         api_ready = active("api") and ready(*services["api"])

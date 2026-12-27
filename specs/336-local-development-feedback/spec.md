@@ -25,8 +25,11 @@ it for integration with a short, repeatable local feedback loop.
   Customer foregrounded when selected.
 - Preserve data on ordinary stop and restart. Explicit test profiles remain
   isolated and share the development ports.
-- A confirmed development reset removes only its synthetic state and volume.
-  An interrupted reset blocks startup until explicitly retried.
+- A local reset removes the selected profile's synthetic state and volume
+  without an approval flag. An interrupted reset blocks that profile's startup
+  until the reset completes. Other profiles remain unchanged.
+- Local startup refreshes migration checksums from current SQL. Changed applied
+  migrations can be used after resetting the local profile.
 - Restore missing Android reverse mappings after an authorized device reconnects
   while mobile development is running. Do not replace conflicting mappings.
 - Configure each Android development client to reopen its own Metro server

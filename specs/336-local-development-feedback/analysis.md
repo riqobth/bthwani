@@ -1,5 +1,15 @@
 # Consistency review
 
+## Local reset and migration updates
+
+The current workflow resets a selected local profile without confirmation and
+ignores legacy preservation markers. Startup regenerates the migration checksum
+inventory. Changed applied history requires a local reset before rebuilding.
+The focused development-tool tests cover profile isolation, interrupted resets,
+symlink and volume ownership checks, and checksum regeneration. An isolated
+Docker volume test also confirmed that resetting one profile leaves its sibling
+unchanged. Earlier evidence below describes the historical workflow.
+
 The local smoke check reads only synthetic loopback services that the selected
 profile owns. It does not certify user journeys, authorization or full CI.
 Existing focused tests and browser journeys remain responsible for those

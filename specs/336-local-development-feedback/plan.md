@@ -15,11 +15,13 @@ tests and the applicable local checks. Verify a real live profile when available
 ## Stable development lifecycle
 
 Use the fixed `development` profile for every ordinary command. Keep explicit
-profiles for isolated tests. Guard the explicit reset with confirmation, the
-existing lifecycle lock and an interruption marker. Request each installed
+profiles for isolated tests. Reset the selected local profile without a
+confirmation flag, using the lifecycle lock and an interruption marker. Request each installed
 Android client after forwarding the selected Metro and API ports. Verify the
 default selection, reset boundaries and recovery in isolated tests and repeat
 startup against the real local environment.
+Refresh the migration checksum manifest from SQL on local startup. Reset the
+selected local profile when applied history has changed.
 
 ## Connection recovery
 

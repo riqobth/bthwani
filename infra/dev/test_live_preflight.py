@@ -77,17 +77,17 @@ class LivePreflightTests(unittest.TestCase):
         self.assertIn("Local synthetic profile: default", result.stdout)
         self.assertEqual((base / "active-profile").read_text(), "preview\n")
 
-    def test_preserved_profile_blocks_start_before_services(self):
+    def test_legacy_preserved_marker_does_not_block_local_start(self):
         base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
         base.mkdir(parents=True)
         (base / "preserved").touch()
         (base / "applied").write_text("saved schema")
         (base / "active-profile").write_text("preview\n")
         self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
-        blocked = self.run_up("--profile", "default")
-        self.assertNotEqual(blocked.returncode, 0)
-        self.assertIn("Profile default is preserved", blocked.stderr)
-        self.assertNotIn("Qualified Node", blocked.stderr)
+        selected = self.run_up("--profile", "default")
+        self.assertNotEqual(selected.returncode, 0)
+        self.assertIn("Qualified Node v24.24.0 not found", selected.stderr)
+        self.assertNotIn("is preserved", selected.stderr)
         self.assertEqual((base / "applied").read_text(), "saved schema")
         allowed = self.run_up()
         self.assertIn("Qualified Node v24.24.0 not found", allowed.stderr)
@@ -119,17 +119,54 @@ class LivePreflightTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(self.root / "dev"), "live", *args],
                               cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
 
-    def test_reset_requires_confirmation_and_rejects_other_profiles(self):
+    def test_reset_needs_no_confirmation_and_rejects_services(self):
         _, state, legacy, log = self.reset_fixture()
-        self.assertNotEqual(self.live_command("reset").returncode, 0)
-        self.assertNotEqual(self.live_command("reset", "--confirm-reset", "--profile", "preview").returncode, 0)
+        self.assertNotEqual(self.live_command("reset", "customer").returncode, 0)
+        self.assertNotEqual(self.live_command("reset", "--profile", "../outside").returncode, 0)
         self.assertFalse(log.exists())
         self.assertEqual((state / "fixture-data").read_text(), "synthetic")
         self.assertEqual((legacy / "fixture-data").read_text(), "keep")
+        result = self.live_command("reset")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((state / "fixture-data").exists())
+
+    def test_reset_selected_profile_leaves_other_local_profiles_unchanged(self):
+        base, state, legacy, log = self.reset_fixture()
+        result = self.live_command("reset", "--profile", "preview")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((legacy / "fixture-data").exists())
+        self.assertEqual((state / "fixture-data").read_text(), "synthetic")
+        self.assertIn(base.name + "-preview", log.read_text())
+
+    def test_reset_legacy_default_keeps_lifecycle_lock_and_other_profiles(self):
+        base, state, legacy, log = self.reset_fixture()
+        base.mkdir(parents=True, exist_ok=True)
+        (base / "fixture-data").write_text("legacy")
+        result = self.live_command("reset", "--profile", "default")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((base / "fixture-data").exists())
+        self.assertTrue((base / "lifecycle.lock").exists())
+        self.assertTrue((state / "fixture-data").exists())
+        self.assertTrue((legacy / "fixture-data").exists())
+        self.assertIn("bthwani-live-" + base.name, log.read_text())
+
+    def test_reset_refuses_symlinked_profile(self):
+        _, state, legacy, log = self.reset_fixture()
+        outside = self.home / "outside"
+        outside.mkdir()
+        (outside / "fixture-data").write_text("keep")
+        shutil.rmtree(legacy)
+        legacy.symlink_to(outside, target_is_directory=True)
+        result = self.live_command("reset", "--profile", "preview")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("symlinked", result.stderr)
+        self.assertFalse(log.exists())
+        self.assertEqual((outside / "fixture-data").read_text(), "keep")
+        self.assertTrue((state / "fixture-data").exists())
 
     def test_reset_only_removes_canonical_synthetic_state(self):
         base, state, legacy, log = self.reset_fixture()
-        result = self.live_command("reset", "--confirm-reset")
+        result = self.live_command("reset")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((state / "fixture-data").exists())
         self.assertEqual((legacy / "fixture-data").read_text(), "keep")
@@ -139,17 +176,34 @@ class LivePreflightTests(unittest.TestCase):
 
     def test_interrupted_reset_blocks_startup_until_reset_is_retried(self):
         base, state, _, _ = self.reset_fixture(docker_exit=1)
-        self.assertNotEqual(self.live_command("reset", "--confirm-reset").returncode, 0)
+        self.assertNotEqual(self.live_command("reset").returncode, 0)
         self.assertTrue((base / "development-reset-in-progress").exists())
         self.assertTrue((state / "fixture-data").exists())
         result = self.run_up()
         self.assertIn("Reset incomplete", result.stderr)
+        docker = self.home / "empty-bin/docker"
+        docker.write_text('#!/bin/sh\nexit 0\n')
+        retried = self.live_command("reset")
+        self.assertEqual(retried.returncode, 0, retried.stderr)
+        self.assertFalse((base / "development-reset-in-progress").exists())
+        self.assertFalse((state / "fixture-data").exists())
+
+    def test_interrupted_profile_reset_does_not_block_other_profiles(self):
+        base, state, legacy, _ = self.reset_fixture(docker_exit=1)
+        failed = self.live_command("reset", "--profile", "preview")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertTrue((base / "preview-reset-in-progress").exists())
+        self.assertIn("Reset incomplete", self.run_up("--profile", "preview").stderr)
+        self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
+        self.assertIn("Qualified Node v24.24.0 not found", self.run_up().stderr)
+        self.assertTrue((state / "fixture-data").exists())
+        self.assertTrue((legacy / "fixture-data").exists())
 
     def test_reset_refuses_unowned_units_before_removing_data(self):
         base, state, _, log = self.reset_fixture()
         systemctl = self.home / "empty-bin/systemctl"
         systemctl.write_text("#!/bin/sh\nprintf 'LoadState=loaded\\nActiveState=active\\nTransient=no\\nFragmentPath=/etc/foreign.service\\n'\n")
-        result = self.live_command("reset", "--confirm-reset")
+        result = self.live_command("reset")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Refusing to reset", result.stderr)
         self.assertFalse(log.exists())
@@ -163,7 +217,7 @@ class LivePreflightTests(unittest.TestCase):
                           f"'volume ls') printf '%s\\n' 'bthwani-live-{base.name}-development_data' ;;\n"
                           "'volume inspect') printf 'other-project data\\n' ;;\n"
                           "*) printf '%s\\n' \"$*\" >> \"$LIVE_TEST_LOG\" ;;\nesac\n")
-        result = self.live_command("reset", "--confirm-reset")
+        result = self.live_command("reset")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Refusing to reset", result.stderr)
         self.assertFalse(log.exists())
@@ -334,10 +388,11 @@ esac
         result = self.run_up()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Applied migration history changed", result.stderr)
+        self.assertIn("./dev live reset --profile development", result.stderr)
         self.assertEqual(applied.read_bytes(), previous)
         self.assert_discovery_only(base, log)
 
-    def test_unqualified_migration_edit_blocks_before_stopping_api(self):
+    def test_migration_edit_refreshes_manifest_and_allows_local_reset(self):
         base, migration, manifest, log = self.prepare_running_fixture("captain")
         applied = base / "applied"
         previous = manifest.read_bytes()
@@ -345,7 +400,10 @@ esac
         migration.write_text("-- +goose Up\nSELECT 2;\n")
         result = self.run_up()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Unqualified migration change", result.stderr)
+        self.assertIn("Applied migration history changed", result.stderr)
+        self.assertIn("./dev live reset --profile development", result.stderr)
+        self.assertEqual(manifest.read_text(), hashlib.sha256(migration.read_bytes()).hexdigest()
+                         + "  database/migrations/00001_fixture.sql\n")
         self.assertEqual(applied.read_bytes(), previous)
         self.assert_discovery_only(base, log)
 
