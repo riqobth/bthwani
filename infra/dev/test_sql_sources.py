@@ -2,10 +2,33 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from sql_sources import check_schema, check_schema_state, refresh_schema_manifest
+from sql_sources import check_function_privileges, check_schema, check_schema_state, refresh_schema_manifest
 
 
 class MigrationManifestTests(unittest.TestCase):
+    def test_function_privileges_follow_the_matching_definition(self):
+        definition = """-- +goose StatementBegin
+CREATE FUNCTION finance.read_value(subject uuid, include_all boolean DEFAULT false) RETURNS boolean
+    LANGUAGE sql AS $$ SELECT include_all $$;
+-- +goose StatementEnd
+"""
+        revoke = "REVOKE ALL ON FUNCTION finance.read_value(subject uuid, include_all boolean) FROM PUBLIC;\n"
+        grant = "GRANT ALL ON FUNCTION finance.read_value(subject uuid, include_all boolean) TO scope_runtime;\n"
+        with tempfile.TemporaryDirectory(prefix="bthwani-function-privileges-") as temporary:
+            migration = Path(temporary) / "00001_test.sql"
+            migration.write_text(definition + revoke + grant)
+            check_function_privileges(temporary)
+            for invalid in (
+                definition + "\n" + revoke + grant,
+                definition + revoke.replace("include_all boolean", "include_all text") + grant,
+                definition + revoke + grant.replace("subject uuid", "subject bigint"),
+                definition + revoke + grant + revoke,
+            ):
+                with self.subTest(source=invalid):
+                    migration.write_text(invalid)
+                    with self.assertRaises(ValueError):
+                        check_function_privileges(temporary)
+
     def test_manifest_tracks_pending_and_changed_history(self):
         with tempfile.TemporaryDirectory(prefix="bthwani-migration-manifest-") as temporary:
             base = Path(temporary)

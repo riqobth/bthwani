@@ -1,8 +1,40 @@
 """Manage migration manifests and discover domain-owned sqlc inputs and outputs."""
 import hashlib
 from pathlib import Path
+import re
 import shutil
 import tempfile
+
+
+def check_function_privileges(migrations):
+    """Require each function's privileges directly after its definition."""
+    definition = re.compile(
+        r"(?m)^-- [+]goose StatementBegin\nCREATE FUNCTION ([\w.]+)[(]([\s\S]*?)[)] RETURNS"
+        r"[\s\S]*?^-- [+]goose StatementEnd\n"
+    )
+    privileges = re.compile(
+        r"REVOKE ALL ON FUNCTION ([\w.]+)[(]([^\n]*)[)] FROM PUBLIC;\n"
+        r"(?:GRANT ALL ON FUNCTION ([\w.]+)[(]([^\n]*)[)] TO scope_runtime;\n)?"
+    )
+    for path in sorted(Path(migrations).glob("*.sql")):
+        source = path.read_text()
+        definitions = list(definition.finditer(source))
+        if len(definitions) != len(re.findall(r"(?m)^CREATE FUNCTION\b", source)):
+            raise ValueError(f"Function definition outside a Goose statement in {path.name}")
+        revokes = grants = 0
+        for function in definitions:
+            access = privileges.match(source, function.end())
+            arguments = re.sub(r"\s+DEFAULT\s+[^,]+(?=,|$)", "", function[2])
+            if not access or (access[1], access[2]) != (function[1], arguments):
+                raise ValueError(f"Missing or mismatched adjacent privileges for {function[1]} in {path.name}")
+            if access[3] and (access[3], access[4]) != (access[1], access[2]):
+                raise ValueError(f"Mismatched runtime grant for {function[1]} in {path.name}")
+            revokes += 1
+            grants += bool(access[3])
+        if revokes != len(re.findall(r"(?m)^REVOKE .* ON FUNCTION\b", source)) or grants != len(
+            re.findall(r"(?m)^GRANT .* ON FUNCTION\b", source)
+        ):
+            raise ValueError(f"Detached function privileges in {path.name}")
 
 
 def refresh_schema_manifest(base, manifest):

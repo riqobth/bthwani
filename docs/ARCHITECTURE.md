@@ -708,4 +708,18 @@ Where paid calls are admitted, use the authorized financial and operational owne
 
 ## Decisions and acceptance
 
+Decision authority follows the responsibility. [Product](PRODUCT.md) and the
+owner audit govern product requirements, this document governs architecture and
+domain boundaries, [Development](DEVELOPMENT.md) governs verification and delivery,
+and [Security](../SECURITY.md) governs safeguards. GitHub Issues own current work
+and acceptance evidence. Resolve conflicts with the relevant decision owner;
+keep proposals distinct from approved decisions and remove competing copies
+after preserving unique decisions at their owner.
+
+For a material decision or necessary exception, record the owner, affected
+scope, evidence, risks and reversal or review condition at the owning location.
+Exceptions cannot bypass security, financial or custody invariants. Platform
+policy authority, Store settings and daily operations remain distinct; the
+owning domain enforces authorization and rules at the protected operation.
+
 Validate choices through real vertical slices, not tool installation. Use proportionate decision notes for material choices, alternatives, evidence and reversal conditions; no ADR per edit. Specific dependencies, supported versions and boundaries are qualified/pinned in native sources. Distinguish binding requirements, preferred defaults, candidates and verified facts; revisit decisions when requirements, risk, evidence or alternatives change, not for uniformity. Product licensing remains an owner decision, not inferred from reference licenses or repository visibility; never publish or adopt assets with unresolved rights. No required final stack migration before first working slice. Follow PRODUCT and DEVELOPMENT for actual acceptance and authorization.

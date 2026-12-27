@@ -491,6 +491,14 @@ and negative cases so faster feedback cannot silently omit required checks.
 
 ### Development and test data
 
+Local live development edits and previews the actual BTHWANI product sources.
+The code, contracts, schema definitions and verification tooling remain product
+artifacts even when exercised with synthetic records. They may be rebuilt or
+removed at their responsibility owner when warranted, with affected consumers,
+behavior and recovery verified. A disposable fixture or successful prototype
+does not establish acceptance of the integrated product. Local data resets do
+not authorize deleting user changes, GitHub records, secrets or external data.
+
 All development and test data are treated as fictional and disposable. This
 includes accounts, orders, inventory, classifications, transactions, fixtures,
 generated data and copies of development and test data, regardless of format.

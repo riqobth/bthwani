@@ -40,14 +40,14 @@ test("live build changes run development source tests", () => {
 
 test("database changes run their local integration and generated binding checks", () => {
   for (const file of [
-    "backend/database/migrations/00040_finance_return_evidence.sql",
+    "backend/database/migrations/99999_example.sql",
     "backend/database/migrations.sha256",
     "tools/verify-database.py",
     "tools/locked-migrate/main.go",
     "backend/internal/modules/finance/testdata/payment_readback_verify.sql",
   ]) assert.ok(ids([file]).includes("database-integration"), file);
   for (const file of [
-    "backend/database/migrations/00040_finance_return_evidence.sql",
+    "backend/database/migrations/99999_example.sql",
     "backend/sqlc.yaml",
     "backend/internal/modules/finance/internal/queries/query.sql",
     "tools/generate-sqlc.py",
