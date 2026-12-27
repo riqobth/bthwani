@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Verify migrations and restore against a disposable, loopback-only PostgreSQL."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import secrets
 import subprocess
 import sys
 import tempfile
+from threading import Barrier
 import time
 import uuid
 
@@ -82,8 +84,10 @@ def main():
                              "has_function_privilege('scope_runtime', "
                              "'commerce.measured_quantity_projection(bigint,bigint)','EXECUTE'), "
                              "has_function_privilege('scope_runtime', "
-                             "'finance.read_return_payment_evidence_page(uuid,bigint,bigint,boolean)','EXECUTE');", database)
-                if result != "f|f|t":
+                             "'finance.read_return_payment_evidence_page(uuid,bigint,bigint,boolean)','EXECUTE'), "
+                             "has_table_privilege('scope_runtime','commerce.refund_line_facts','SELECT'), "
+                             "to_regprocedure('finance.partial_inspected_wallet_refund_candidate_legacy(bigint,bigint)') IS NULL;", database)
+                if result != "f|f|t|f|t":
                     raise RuntimeError("Unexpected runtime privileges: " + result)
 
             migrate(BOUNDARY, BOUNDARY)
@@ -108,6 +112,73 @@ def main():
             migrate(expected=0)
             privileges()
 
+            # Keep committed concurrent refund fixtures out of the restore database.
+            sql("CREATE DATABASE refund_check TEMPLATE stores;")
+            sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "refund_verify.sql").read_text(), "refund_check")
+            subject = "00000000-0000-4000-8000-000000000101"
+            version = sql(
+                "SELECT finance.return_evidence_version(finance.return_evidence_snapshot(900103,900103));",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing concurrent refund evidence")
+            attestation = sql(
+                f"SELECT finance.attest_return_evidence('{subject}',900103,900103,'{version}')->>'state';",
+                "refund_check",
+            )
+            if attestation != "recorded":
+                raise RuntimeError("Concurrent refund attestation failed")
+            version = sql(
+                f"SELECT finance.read_partial_inspected_wallet_refund('{subject}',900103,900103)->>'evidenceVersion';",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing concurrent refund version")
+            barrier = Barrier(2)
+            target = 900103
+
+            def refund(request):
+                barrier.wait(timeout=15)
+                return sql(
+                    "SET ROLE scope_runtime; SELECT finance.refund_partial_inspected_wallet_order("
+                    f"'{subject}',{target},{target},'{request}','{version}','partial_return_verified');",
+                    "refund_check",
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(refund, [
+                    "00000000-0000-4000-8000-000000000204",
+                    "00000000-0000-4000-8000-000000000205",
+                ]))
+            if sum(result == "409" for result in results) != 1 or sum(result.startswith("{") for result in results) != 1:
+                raise RuntimeError("Competing refunds did not produce one posting and one conflict")
+            if sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' "
+                   "AND reference_id=900103;", "refund_check") != "1":
+                raise RuntimeError("Competing refunds produced duplicate postings")
+
+            version = sql(
+                "SELECT finance.return_evidence_version(finance.return_evidence_snapshot(900104,900104));",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing retry refund evidence")
+            if sql(f"SELECT finance.attest_return_evidence('{subject}',900104,900104,'{version}')->>'state';",
+                   "refund_check") != "recorded":
+                raise RuntimeError("Retry refund attestation failed")
+            version = sql(f"SELECT finance.read_partial_inspected_wallet_refund('{subject}',900104,900104)"
+                          "->>'evidenceVersion';", "refund_check")
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing retry refund version")
+            target = 900104
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(refund, ["00000000-0000-4000-8000-000000000206"] * 2))
+            if results[0] != results[1] or not results[0].startswith("{"):
+                raise RuntimeError("Concurrent retries did not return the same refund")
+            if sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' "
+                   "AND reference_id=900104;", "refund_check") != "1":
+                raise RuntimeError("Concurrent retries produced duplicate postings")
+
             dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
                        capture_output=True).stdout
             sql("CREATE DATABASE restored;")
@@ -117,7 +188,7 @@ def main():
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
             print(f"PASS isolated migration 1–{BOUNDARY}, return contract upgrade to {versions[-1]}, "
-                  "evidence, replay, data, privileges and restore")
+                  "refunds, concurrent retries, evidence, data, privileges and restore")
         finally:
             if container:
                 subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)

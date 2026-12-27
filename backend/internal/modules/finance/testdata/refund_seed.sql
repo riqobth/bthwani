@@ -1,0 +1,46 @@
+-- Disposable isolated database only. Seed unrelated identity/store dependencies
+-- without constructing the entire product journey. Refunds run with triggers enabled.
+SET session_replication_role=replica;
+INSERT INTO identity.people(id) VALUES (900101),(900102),(900103);
+INSERT INTO identity.identity_links(provider_subject,person_id)
+VALUES ('00000000-0000-4000-8000-000000000101',900101);
+INSERT INTO operators.operators(id,person_id,state) VALUES (900101,900101,'active');
+INSERT INTO finance.synthetic_refund_approvers(person_id) VALUES (900101);
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (900103,900103,'active');
+INSERT INTO merchants.store_owners(store_id,merchant_id) VALUES (900104,900103);
+INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+SELECT n,('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,900102,900104,'completed','USD',400
+FROM generate_series(900101,900104) n;
+INSERT INTO commerce.order_items(order_id,item_id,title,unit,unit_price_minor,quantity,line_total_minor,stock_id,catalog_stock_id)
+SELECT n,n,'Synthetic item','unit',100,4,400,
+ '00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000022'
+FROM generate_series(900101,900104) n;
+INSERT INTO commerce.after_delivery_reviews(order_id,reason)
+SELECT n,'damaged_item' FROM generate_series(900101,900104) n;
+INSERT INTO commerce.return_inspections(order_id,item_id,quantity,received_at,received_by,condition,inspected_at,inspected_by)
+SELECT n,n,CASE WHEN n=900102 THEN 4 ELSE 2 END,'2026-01-01 00:00Z',900101,
+ 'apparently_intact','2026-01-02 00:00Z',900101 FROM generate_series(900101,900104) n;
+INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+VALUES ('00000000-0000-4000-8000-000000000100',900104,'USD',1250,'order_total','platform','wallet','truncate_minor',
+ tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
+INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+VALUES ('00000000-0000-4000-8000-000000000100',900104,'USD',tstzrange('2020-01-01','2100-01-01','[)'),900101,
+ '00000000-0000-4000-8000-000000000100');
+INSERT INTO finance.order_commission_terms(order_id,commission_bps,source,agreement_version_id)
+SELECT n,1250,'preview_agreement','00000000-0000-4000-8000-000000000100' FROM generate_series(900101,900104) n;
+INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor) VALUES
+ (900101,'customer',900102,'available','USD',0),
+ (900102,'merchant',900103,'available','USD',1400),
+ (900103,'platform',0,'escrow','USD',0),
+ (900104,'platform',0,'revenue','USD',200);
+INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor,settled_commission_bps)
+SELECT n*10+1,'order_hold:'||n,'order_hold',n,'USD',400,NULL FROM generate_series(900101,900104) n
+UNION ALL
+SELECT n*10+2,'order_settle:'||n,'order_settle',n,'USD',400,1250 FROM generate_series(900101,900104) n;
+INSERT INTO finance.postings(entry_id,account_id,amount_minor)
+SELECT n*10+1,900101,-400 FROM generate_series(900101,900104) n UNION ALL
+SELECT n*10+1,900103,400 FROM generate_series(900101,900104) n UNION ALL
+SELECT n*10+2,900103,-400 FROM generate_series(900101,900104) n UNION ALL
+SELECT n*10+2,900102,350 FROM generate_series(900101,900104) n UNION ALL
+SELECT n*10+2,900104,50 FROM generate_series(900101,900104) n;
+SET session_replication_role=origin;
