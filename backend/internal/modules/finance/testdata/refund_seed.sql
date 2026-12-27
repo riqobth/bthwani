@@ -73,4 +73,31 @@ VALUES (900106,900107,900104,'USD',400,'handed_over','00000000-0000-4000-8000-00
  '00000000-0000-4000-8000-000000000307',9001062,900101,clock_timestamp());
 INSERT INTO finance.postings(entry_id,account_id,amount_minor)
 VALUES (9001063,900105,-400),(9001063,900102,350),(9001063,900104,50);
+-- Mixed settlement preserves the wallet hold and separately collected cash.
+INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
+ handover_method,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name,delivery_source)
+VALUES (900108,'00000000-0000-4000-8000-000000000108',900102,900109,'completed','USD',400,
+ 'delivery',900109,'City','Area','Address','Recipient','bthwani');
+INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+VALUES ('00000000-0000-4000-8000-000000000109',900109,'USD',1250,'order_total','platform','mixed','truncate_minor',
+ tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
+INSERT INTO finance.order_commission_terms(order_id,commission_bps,source,agreement_version_id)
+VALUES (900108,1250,'preview_agreement','00000000-0000-4000-8000-000000000109');
+INSERT INTO finance.order_tenders(order_id,mode) VALUES (900108,'mixed');
+INSERT INTO finance.order_tender_splits(order_id,wallet_minor,cash_minor,currency) VALUES (900108,250,150,'USD');
+INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
+VALUES (900107,'captain',900107,'earned','USD',0);
+INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor,settled_commission_bps)
+VALUES (9001081,'order_hold:900108','order_hold',900108,'USD',250,NULL),
+       (9001082,'synthetic-mixed-collect','cod_collect',900108,'USD',150,NULL),
+       (9001083,'order_settle:900108','order_settle',900108,'USD',400,1250);
+INSERT INTO finance.postings(entry_id,account_id,amount_minor)
+VALUES (9001081,900101,-250),(9001081,900103,250),(9001082,900105,150),(9001082,900107,-150),
+       (9001083,900103,-250),(9001083,900105,-150),(9001083,900102,350),(9001083,900104,50);
+INSERT INTO finance.cod_custody(order_id,captain_person_id,store_id,currency,amount_minor,status,collect_request_id,collect_entry_id)
+VALUES (900108,900107,900109,'USD',150,'collected','00000000-0000-4000-8000-000000000308',9001082);
+INSERT INTO finance.cod_reservations(order_id,assignment_revision,captain_person_id,account_id,currency,amount_minor,state)
+VALUES (900108,1,900107,900107,'USD',150,'collected');
+INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
+VALUES ('00000000-0000-4000-8000-000000000308',900108,900102,1,400,'USD',9001081);
 SET session_replication_role=origin;
