@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Tabs, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type productClient } from "@bthwani/api-client";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
+import { OperatorWriteScope } from "../session/OperatorWriteScope";
+import { developerWriteNeedsReadback } from "./developer-write-recovery";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -51,14 +53,37 @@ async function apiJson<T>(path: string, session: Session, init?: RequestInit): P
   return (await res.json()) as T;
 }
 
-export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+export function DeveloperAdminPanel(props: Props) {
+  return <OperatorWriteScope {...props} active>{scope => <DeveloperWorkspace key={scope} scope={scope} {...props} />}</OperatorWriteScope>;
+}
+
+function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scope }: Props & { scope: string }) {
+  const checkpoint = `bthwani:developer-write:${scope}`;
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [writing, setWriting] = useState(false);
+  const writeInFlight = useRef(false);
+  const [recovery, setRecovery] = useState(() => {
+    try { return sessionStorage.getItem(checkpoint) === "pending"; } catch { return false; }
+  });
+  const [recoveryRead, setRecoveryRead] = useState(false);
   const [secretModal, setSecretModal] = useState<{ title: string; value: string } | null>(null);
   const [credForm] = Form.useForm<{ ownerScope: string; scopes: string }>();
+
+  function markPending(pending: boolean) {
+    try {
+      if (pending) sessionStorage.setItem(checkpoint, "pending");
+      else sessionStorage.removeItem(checkpoint);
+    } catch { /* Recovery remains available in the current view. */ }
+  }
+
+  function closeSecret() {
+    markPending(false);
+    setSecretModal(null);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +104,8 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
         }
       }
       if (failures.length) setError("تعذر تحميل بعض بيانات المطورين. تحقق من الصلاحيات أو أعد التحديث.");
+      if (c.status === "fulfilled") setRecoveryRead(true);
+      return c.status === "fulfilled";
     } finally {
       setLoading(false);
     }
@@ -89,6 +116,10 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
   }, [load]);
 
   async function createCredential(values: { ownerScope: string; scopes: string }) {
+    if (writeInFlight.current || recovery) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    markPending(true);
     setError("");
     try {
       const scopes = values.scopes.split(",").map((s) => s.trim()).filter(Boolean);
@@ -101,29 +132,57 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
       await load();
     } catch (err) {
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        markPending(false);
         handleScopedError(err);
         if (err.status === 403) setError("لا تتوفر صلاحية إنشاء مفاتيح API لهذا الحساب.");
         return;
       }
+      if (developerWriteNeedsReadback(err instanceof ServiceError ? err.status : undefined)) {
+        setRecovery(true);
+        setRecoveryRead(false);
+        await load();
+        return;
+      }
+      markPending(false);
       setError("تعذر إنشاء مفتاح API. تحقق من النطاق والمجالات.");
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
     }
   }
 
   async function revokeCredential(row: CredentialItem) {
+    if (writeInFlight.current || recovery) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    markPending(true);
     setError("");
     try {
       await apiJson(`/operator/developer/credentials/${row.id}/revoke`, session, {
         method: "POST",
         body: JSON.stringify({ revision: row.revision }),
       });
+      markPending(false);
       await load();
     } catch (err) {
       if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+        markPending(false);
         handleScopedError(err);
         if (err.status === 403) setError("لا تتوفر صلاحية إلغاء مفاتيح API لهذا الحساب.");
         return;
       }
+      if (developerWriteNeedsReadback(err instanceof ServiceError ? err.status : undefined)) {
+        setRecovery(true);
+        setRecoveryRead(false);
+        await load();
+        return;
+      }
+      markPending(false);
+      if (err instanceof ServiceError && err.status === 409) await load();
       setError("تعذر إلغاء المفتاح أو تغيّر إصداره. حدّث القائمة.");
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
     }
   }
 
@@ -138,7 +197,7 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
       render: (_, row) =>
         row.state === "active" ? (
           <Popconfirm title="إلغاء هذا المفتاح نهائيًا؟" onConfirm={() => void revokeCredential(row)}>
-            <Button danger size="small">إلغاء</Button>
+            <Button danger size="small" disabled={writing || loading || recovery}>إلغاء</Button>
           </Popconfirm>
         ) : null,
     },
@@ -156,7 +215,11 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
       {error ? <Alert type="warning" showIcon title={error} /> : null}
-      <Button loading={loading} onClick={() => void load()}>تحديث بيانات المطورين</Button>
+      {recovery && <Alert type="warning" showIcon
+        title="تعذر تأكيد نتيجة الإجراء"
+        description="راجع قائمة المفاتيح وحالتها قبل أي إجراء جديد. إذا أُنشئ مفتاح دون ظهور سره، ألغِه بعد تأكيد حالته ثم أنشئ بديلًا."
+        action={<Button disabled={!recoveryRead || loading || writing} onClick={() => { markPending(false); setRecovery(false); }}>راجعت القائمة</Button>} />}
+      <Button loading={loading} disabled={writing} onClick={() => { setRecoveryRead(false); void load(); }}>تحديث بيانات المطورين</Button>
       <Tabs
         items={[
           {
@@ -172,7 +235,7 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
                     <Form.Item name="scopes" rules={[{ required: true, message: "مطلوب" }]}>
                       <Input placeholder="orders:read, webhooks:manage" />
                     </Form.Item>
-                    <Button type="primary" htmlType="submit">إنشاء مفتاح</Button>
+                    <Button type="primary" htmlType="submit" loading={writing} disabled={loading || recovery}>إنشاء مفتاح</Button>
                   </Form>
                 </Card>
                 <Table rowKey="id" loading={loading} dataSource={credentials} columns={credColumns} scroll={{ x: "max-content" }} />
@@ -196,8 +259,8 @@ export function DeveloperAdminPanel({ client, session, onUnauthorized, onForbidd
       <Modal
         open={secretModal !== null}
         title={secretModal?.title}
-        onOk={() => setSecretModal(null)}
-        onCancel={() => setSecretModal(null)}
+        onOk={closeSecret}
+        onCancel={closeSecret}
         okText="تم الحفظ"
         cancelButtonProps={{ style: { display: "none" } }}
       >

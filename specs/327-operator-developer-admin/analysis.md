@@ -2,35 +2,37 @@
 
 Owner: [#89](https://github.com/riqobth/bthwani/issues/89).
 
-## Reference baseline
+## Reference decision
 
-As recorded in [#89](https://github.com/riqobth/bthwani/issues/89), the inspected
-external reference is Fleetbase `dev-engine` addon (`461abda`) and Core API
-(`e20c107`), informing scoped credential lifecycle, webhook registration and
-delivery attempt logs. BTHWANI retains its own SQL authority, dedicated
-separated grants, `useOperatorScopedAccess` UI isolation and Arabic-first
-Operator surface. No reference code is imported.
+BTHWANI owns credential administration in
+`backend/internal/modules/developer/`, the PostgreSQL `developer` schema
+and `apps/operator/src/features/developer/`. Separate capability and owner
+scope grants control access. No external code is imported.
 
-## Structural safeguards
+The earlier Fleetbase dev-engine `461abda` and Core API `e20c107` comparison
+informed the initial design. The current Core API
+`6c16207c4578a42ba16a2a7ed39754919be90bbb` was also inspected at
+`src/Http/Controllers/Internal/v1/ApiCredentialController.php`,
+`WebhookEndpointController.php`, `WebhookRequestLogController.php` and
+`migrations/2023_04_25_094311_create_api_credentials_table.php`.
+IAM Engine revision `adc550f8ef6053c32f9fc6096641b28f73d6a6b9` was
+available for comparison. Core API is AGPL-3.0. Its company-scoped credential
+and webhook lifecycle informs the comparison. BTHWANI retains its independent
+SQL authority, scoped grants and Arabic Operator interface.
 
-- No global Operator permission grants access to developer credentials or
-  webhook management; independent grants are enforced in SQL.
-- Outbound delivery never executes inside a domain write transaction.
-- Secrets are hashed at rest and never returned after creation/rotation.
-- WebSockets and public metrics endpoints are explicitly deferred until a
-  demonstrated consumer exists.
+## Verification and remaining scope
 
-## Current status
+The Operator Web journey at `tests/journeys/developer-admin/verify.py`
+uses an isolated database, identity service and API. It confirms that a
+committed creation with a lost response is read back, remains blocked across
+reload until reviewed, and can be revoked without creating a second key.
+The browser stores only an account-scoped pending marker in session storage.
+The secret is displayed once and is never stored in the browser checkpoint.
 
-Specification, plan and task decomposition created. Implementation tasks T002–T007
-remain pending. No production credentials or external consumers are configured.
-
-## Current verification
-
-The SQL runtime role is qualified for scoped credential reads and writes by
-`backend/database/tests/shopping_runtime.sql`. Scope grants must be explicitly
-provisioned by the protected owner. JSON contract tests cover redacted list
-projections. The outbound transport rejects unsafe resolved addresses and
-bounds responses. Webhook registration remains unavailable pending recoverable
-protected signing keys and durable delivery processing. Credential authentication,
-rotation, and independent consumer acceptance remain open.
+Credential primitives and signed loopback delivery have focused Go tests.
+Webhook registration remains unavailable until a protected recoverable
+signing-key provider and durable delivery owner are authorized and configured.
+A real consumer, credential authentication and rotation, durable delivery
+retries and recovery remain open. WebSocket fanout and public metrics are
+deferred until a demonstrated consumer exists. No production integration is
+activated.
