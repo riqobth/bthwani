@@ -51,6 +51,7 @@ async function vehicleAccessibility(page, label) {
 
     const c = await login('captain', captain, 390);
     await c.getByText(/Sedan.*white.*CONF-101/).waitFor();
+    await c.getByText('راجع منطقة التوصيل والمركبة قبل قبول العرض.', { exact: true }).waitFor();
     await vehicleAccessibility(c, 'المركبة المختارة للقبول');
     assert.equal(await button(c, 'قبول المهمة').isEnabled(), true);
     await button(c, 'المزيد').click();
@@ -80,6 +81,7 @@ async function vehicleAccessibility(page, label) {
     const body = response.request().postDataJSON();
     assert.ok(body.vehicleId > 0 && body.selectionRevision > 1 && body.identityRevision > 0);
     await c.getByText('المركبة المعتمدة للمهمة', { exact: true }).waitFor();
+    await c.getByText('انتظر إذن المتجر قبل استلام الطلب.', { exact: true }).filter({visible:true}).first().waitFor();
 
     stage = 'customer readback';
     const u = await login('customer', customer, 430);
