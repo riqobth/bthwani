@@ -174,7 +174,7 @@ assert.equal(await buyer.getByTestId('customer-support').count(),0);
 assert.equal(staleAcknowledgments,0);
 buyer.off('request',countStale);
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
-await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+await buyer.getByRole('button',{name:'تواصل معنا',exact:true}).click();
 await notification.waitFor();
 let readCalls=0;
 await buyer.route('**/me/support/notifications/*/read',async route=>{
@@ -221,9 +221,9 @@ const expectedTime=await op.evaluate(value=>new Intl.DateTimeFormat('ar-YE',{
  calendar:'gregory',timeZone:'Asia/Aden',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
 }).format(new Date(value)),detail.items[0].createdAt);
 await op.getByText(expectedTime,{exact:true}).first().waitFor();
-await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByText('العودة إلى إدارة الحساب',{exact:true}).click();
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
-await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+await buyer.getByRole('button',{name:'تواصل معنا',exact:true}).click();
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
 await buyer.getByRole('button',{name:'حالات الدعم',exact:true}).click();
 const caseSearch=buyer.getByLabel('البحث في حالات الصفحة',{exact:true});
@@ -234,7 +234,7 @@ await buyer.getByRole('button',{name:new RegExp(title)}).waitFor();
 await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).click();
 assert.equal(await caseSearch.inputValue(),'');
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
-await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByText('العودة إلى إدارة الحساب',{exact:true}).click();
 
 // Backgrounding must discard the displayed case until a fresh authorized
 // read succeeds. A denied read also clears the in-memory draft.
@@ -246,7 +246,7 @@ const draftCaseResponse=await request.post(origin('customer')+'/me/support/cases
 assert.equal(draftCaseResponse.status(),200);
 const draftCase=await draftCaseResponse.json();
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
-await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+await buyer.getByRole('button',{name:'تواصل معنا',exact:true}).click();
 await buyer.getByRole('button',{name:new RegExp(draftTitle)}).click();
 const replyDraft=buyer.getByLabel('الرد',{exact:true});
 await replyDraft.fill('مسودة رد خاصة');
@@ -302,7 +302,7 @@ await buyer.getByText('سُجّل الرد.',{exact:true}).waitFor();
 assert.equal(writeCalls,2);
 const resumedCase=await (await request.get(origin('customer')+'/me/support/cases/'+draftCase.id)).json();
 assert.equal(resumedCase.items.filter(item=>item.body==='رد محفوظ قبل العودة').length,1);
-await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByText('العودة إلى إدارة الحساب',{exact:true}).click();
 
 // Creation drafts also require fresh order ownership after resuming.
 await buyer.goto(origin('customer')+'/?supportOrder='+order.id);
@@ -333,7 +333,7 @@ await buyer.getByText('العودة إلى المتاجر',{exact:true}).click()
 
 if(fixture?.[4]){
  await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
- await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+ await buyer.getByRole('button',{name:'تواصل معنا',exact:true}).click();
  await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
  await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
  await readHistory.waitFor();
@@ -348,7 +348,7 @@ if(fixture?.[4]){
   await switchHeld;await route.fulfill({response});
  },{times:1});
  await readHistory.click();await switchStarted;
- await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+ await buyer.getByText('العودة إلى إدارة الحساب',{exact:true}).click();
  await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
  await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
  await buyer.getByLabel('البريد الإلكتروني',{exact:true}).fill(fixture[4][0]);
@@ -356,7 +356,7 @@ if(fixture?.[4]){
  await buyer.getByText('دخول',{exact:true}).click();
  await buyer.getByRole('button',{name:'حسابي',exact:true}).waitFor();
  await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
- await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
+ await buyer.getByRole('button',{name:'تواصل معنا',exact:true}).click();
  await buyer.getByText('لا توجد إشعارات دعم غير مقروءة.',{exact:true}).waitFor();
  const finished=buyer.waitForEvent('requestfinished',{predicate:r=>caseAccess(new URL(r.url()))});
  releaseSwitch();await finished;
