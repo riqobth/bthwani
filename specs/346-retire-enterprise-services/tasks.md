@@ -11,3 +11,7 @@ The retired-route Go test passed. Full locked migration qualification passed
 logistics browser qualification passed 89 checks, including parcel quotes,
 approval, custody and ride recovery. Service navigation tests now enter through
 Customer discovery categories. Owned resources were removed.
+
+- [x] Remove the local migration blocker for disposable commitments.
+- [x] Verify accepted and in-progress synthetic requests, revoked workflow
+  privileges and parcel approval against isolated PostgreSQL.

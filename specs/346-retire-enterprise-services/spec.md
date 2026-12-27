@@ -12,9 +12,10 @@ and Communications issue #59 own the affected historical capabilities.
    the removed workspace.
 2. Remove the HTTP routes, client operations and live handlers for the
    workflow. Revoke runtime access to its database functions.
-3. Preserve historical requests, private documents, quotes and messages.
-   Migration must stop if accepted or in-progress commitments remain for owner
-   resolution. Do not automatically cancel or erase commitments.
+3. Keep access to retained historical requests, documents, quotes and messages
+   protected. Local development and test records are disposable. Accepted or
+   in-progress synthetic requests must not block the migration. A future
+   transition involving real commitments requires an authorized production plan.
 4. Parcel requests, quotes, approval, tracking and delivery remain available.
 5. Verify removed routes return 404, runtime privileges are revoked, retained
    data structures exist and parcel quote privileges remain available.

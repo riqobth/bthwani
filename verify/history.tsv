@@ -521,3 +521,7 @@ ts	id	event	commit	hash	note	result
 2026-12-27T02:45:52Z	live-development-reset	amend	2edc5ef1	f759002abd0e7945	was {"property":"Local reset needs no confirmation, clears only the selected synthetic profile, ignores legacy preservation markers, and blocks startup after an interrupted reset","covers":"infra/dev/live.py","command":"python3 -B -m unittest discover -s infra/dev -p test_live_preflight.py","level":"sampled"} evidence: Local development data are disposable. Reset supports each local profile, and startup regenerates migration checksums; divergent applied history is resolved by resetting the local profile.	unchecked
 2026-12-27T02:45:52Z	live-development-reset	run	2edc5ef1	f759002abd0e7945	exit 0, 7.1 s	holds
 2026-12-27T02:46:51Z	live-development-reset	mutate	2edc5ef1	f759002abd0e7945	killed 9, survived 0, invalid 0. 9 planted. Report in verify/mutation/live-development-reset.txt	killed 9 of 9
+2026-12-27T03:07:36Z	disposable-enterprise-retirement	add	e259e9a0	aa968ff1431910cb	Retirement proceeds with synthetic accepted or in-progress enterprise requests, revokes workflow access and leaves parcel approval available.	unchecked
+2026-12-27T03:07:37Z	disposable-enterprise-retirement	run	e259e9a0	aa968ff1431910cb	exit 0, 6.8 s	holds
+2026-12-27T03:08:07Z	disposable-enterprise-retirement	mutate	eefda376	aa968ff1431910cb	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/disposable-enterprise-retirement.txt	killed 1 of 1
+2026-12-27T03:09:01Z	disposable-enterprise-retirement	run	eefda376	aa968ff1431910cb	exit 0, 7.6 s	holds

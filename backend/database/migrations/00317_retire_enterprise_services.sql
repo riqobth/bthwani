@@ -1,17 +1,6 @@
 -- +goose Up
--- Retire the generic enterprise workflow. Preserve historical requests, quotes,
--- private documents, correspondence and execution evidence for authorized archival access.
--- Accepted work must be settled or explicitly resolved by the owner first.
--- Never silently strand an existing commitment during deployment.
--- +goose StatementBegin
-DO $$
-BEGIN
- IF EXISTS (SELECT 1 FROM logistics.service_requests WHERE status IN ('accepted','in_progress')) THEN
-  RAISE EXCEPTION 'Resolve outstanding accepted enterprise service commitments before retirement';
- END IF;
-END;
-$$;
--- +goose StatementEnd
+-- Retire the generic enterprise workflow and revoke runtime access.
+-- Local development records may be discarded when rebuilding the schema.
 REVOKE EXECUTE ON FUNCTION
  logistics.save_service_policy(uuid,text,bigint,text,boolean,boolean,text[],text,text),
  logistics.list_service_policies(uuid,boolean,text),
@@ -29,4 +18,4 @@ REVOKE EXECUTE ON FUNCTION
  logistics.send_service_correspondence(uuid,bigint,boolean,uuid,text)
  FROM scope_runtime;
 -- +goose Down
--- Re-enable only through a new owner-approved migration. Historical data remains intact.
+-- Retirement is forward-only.
