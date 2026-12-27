@@ -59,6 +59,7 @@
     }
   },
   "scripts": {
+    "check:unit": "node --experimental-transform-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mjs\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:web": "expo export --platform web --source-maps external --output-dir dist"
   }

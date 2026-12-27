@@ -1,55 +1,61 @@
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { mkdtempSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const test = require("node:test");
-const { planChecks } = require("./check-fast.cjs");
+const { collectChangedFiles, planChecks } = require("./check-fast.cjs");
 
 const ids = (files) => planChecks(files).map((step) => step.id);
 
-test("merchant recovery changes run the command tests", () => {
-  assert.ok(ids(["apps/merchant/src/features/inventory/merchant-stock-readback.ts"]).includes("merchant-command-tests"));
-  assert.ok(
-    ids(["apps/merchant/src/features/command-slot.ts"]).includes(
-      "merchant-command-tests",
-    ),
-  );
-  assert.ok(
-    ids([
-      "apps/merchant/src/features/inventory/lot-count-slot.test.mjs",
-    ]).includes("merchant-command-tests"),
-  );
-  assert.ok(
-    ids(["apps/merchant/src/features/catalog/SharedCataloguePicker.tsx"]).includes(
-      "merchant-command-tests",
-    ),
-  );
-  assert.ok(
-    ids(["packages/api-client/src/operations/variable-offers.ts"]).includes(
-      "merchant-command-tests",
-    ),
-  );
+test("workspace changes run the unit suites owned by project manifests", () => {
+  for (const file of [
+    "apps/merchant/src/features/inventory/merchant-stock-readback.ts",
+    "apps/customer/src/features/transport/transport-locations.ts",
+    "packages/api-client/src/transport/request.ts",
+    "packages/ui-expo/src/theme/provider.tsx",
+    "pnpm-lock.yaml",
+    "infra/dev/check-fast.cjs",
+  ]) {
+    const step = planChecks([file]).find((step) => step.id === "workspace-unit-tests");
+    assert.ok(step, file);
+    assert.deepEqual(step.args, ["exec", "nx", "run-many", "-t", "check:unit"]);
+  }
 });
 
 test("backend changes run Go tests", () => {
-  const steps = planChecks([
-    "backend/internal/transport/httpapi/request_test.go",
-  ]);
-  const step = steps.find((value) => value.id === "go-test");
+  const step = planChecks(["backend/internal/transport/httpapi/request_test.go"])
+    .find((step) => step.id === "go-test");
   assert.ok(step);
   assert.equal(step.args[0], "test");
 });
 
-test("API validation and operations run contract tests", () => {
-  assert.ok(ids(["packages/api-client/src/validation/geography.ts"]).includes("api-validation-tests"));
-  assert.ok(ids(["packages/api-client/src/operations/discovery.ts"]).includes("api-validation-tests"));
-  assert.ok(!ids(["docs/PRODUCT.md"]).includes("api-validation-tests"));
+test("documentation changes do not run workspace unit tests", () => {
+  assert.deepEqual(ids(["docs/PRODUCT.md"]), ["docs"]);
 });
 
-test("documentation changes do not run unrelated command tests", () => {
-  assert.ok(!ids(["docs/PRODUCT.md"]).includes("merchant-command-tests"));
-});
-
-test("transport location changes run the shared journey tests", () => {
-  assert.ok(ids(["apps/customer/src/features/mobility/RidesPanel.tsx"]).includes("transport-location-tests"));
-  assert.ok(ids(["apps/customer/src/features/logistics/ParcelsPanel.tsx"]).includes("transport-location-tests"));
-  assert.ok(ids(["apps/customer/src/features/transport/transport-locations.ts"]).includes("transport-location-tests"));
-  assert.ok(ids(["apps/customer/src/features/transport/TransportAreaStatus.tsx"]).includes("transport-location-tests"));
+test("collects literal paths from the branch, index and working tree", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "bthwani-check-selection-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd, stdio: "pipe" });
+  git("init", "-q");
+  git("config", "user.name", "Check Selection");
+  git("config", "user.email", "check-selection@example.invalid");
+  for (const name of ["old-branch.ts", "old-index.ts", "deleted.ts", "edited.ts"]) {
+    writeFileSync(join(cwd, name), name);
+  }
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD").toString().trim();
+  git("mv", "old-branch.ts", "ملف الفرع.ts");
+  git("commit", "-qm", "branch move");
+  git("mv", "old-index.ts", "ملف المرحلة.ts");
+  rmSync(join(cwd, "deleted.ts"));
+  for (const name of ["edited.ts", "ملف\nمحلي.ts"]) {
+    writeFileSync(join(cwd, name), "local change");
+  }
+  assert.deepEqual(collectChangedFiles(base, cwd), [
+    "deleted.ts", "edited.ts", "old-branch.ts", "old-index.ts",
+    "ملف\nمحلي.ts", "ملف الفرع.ts", "ملف المرحلة.ts",
+  ]);
 });

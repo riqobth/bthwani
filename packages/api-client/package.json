@@ -2,6 +2,9 @@
   "name": "@bthwani/api-client",
   "private": true,
   "version": "0.0.0",
+  "scripts": {
+    "check:unit": "node --experimental-transform-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mjs\""
+  },
   "dependencies": {
     "openapi-fetch": "0.17.0"
   },

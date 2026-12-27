@@ -235,40 +235,12 @@ function planChecks(files, options = {}) {
       args: ['exec', 'biome', 'lint', '--no-errors-on-unmatched', ...lintFiles],
     });
   }
-  const merchantCommandFiles = files.some(file =>
-    /^apps\/merchant\/src\/features\/(?:command-(?:slot|storage)(?:\.test)?\.|(?:inventory|catalog)\/[^/]*-slot(?:\.test)?\.|catalog\/(?:catalogue-command-storage|SharedCataloguePicker|CatalogueProposals|ProductCategoryRequests|MeasuredOfferManager)\.tsx?$)/.test(file) ||
-    /^apps\/merchant\/src\/features\/inventory\/merchant-(?:stock-readback(?:\.test)?|inventory-actions|purchase-actions)\./.test(file) ||
-    /^packages\/api-client\/src\/(?:validation|operations)\//.test(file) ||
-    file === 'infra/dev/check-fast.cjs');
-  if (merchantCommandFiles) {
+  if (files.some(jsWorkspaceFile) || files.includes('infra/dev/check-fast.cjs')) {
     steps.push({
-      id: 'merchant-command-tests',
-      label: 'Merchant command recovery tests',
-      cmd: process.execPath,
-      args: [
-        '--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
-        'apps/merchant/src/features/command-slot.test.mjs',
-        'apps/merchant/src/features/catalog/catalogue-command-slot.test.mjs',
-        'apps/merchant/src/features/inventory/lot-count-slot.test.mjs',
-        'apps/merchant/src/features/catalog/measured-offer-slot.test.mjs',
-        'apps/merchant/src/features/inventory/merchant-stock-readback.test.mjs',
-      ],
-    });
-  }
-  const transportLocationFiles = files.some(file =>
-    /^apps\/customer\/src\/features\/(?:transport\/(?:transport-locations|useTransportLocations|TransportAreaStatus)\.|logistics\/ParcelsPanel\.|mobility\/RidesPanel\.)/.test(file));
-  if (transportLocationFiles) {
-    steps.push({
-      id: 'transport-location-tests', label: 'Customer transport location tests', cmd: process.execPath,
-      args: ['--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
-        'apps/customer/src/features/transport/transport-locations.test.mjs'],
-    });
-  }
-  if (files.some(file => /^packages\/api-client\/src\/(?:validation|operations)\//.test(file))) {
-    steps.push({
-      id: 'api-validation-tests', label: 'API validation contract tests', cmd: process.execPath,
-      args: ['--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
-        'packages/api-client/src/validation/validation-contracts.test.mjs'],
+      id: 'workspace-unit-tests',
+      label: 'Workspace unit tests',
+      cmd: 'pnpm',
+      args: ['exec', 'nx', 'run-many', '-t', 'check:unit'],
     });
   }
   if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
@@ -427,18 +399,18 @@ function loadGoPackageDeps() {
   return res.status === 0 ? parseGoList(res.stdout, backendDir) : null;
 }
 
-function collectChangedFiles(base) {
+function collectChangedFiles(base, cwd = ROOT) {
+  const diff = ['diff', '--name-only', '--no-renames', '-z'];
   const seen = new Set();
   for (const args of [
-    ['diff', '--name-only', `${base}...HEAD`],
-    ['diff', '--name-only', '--cached'],
-    ['diff', '--name-only'],
-    ['ls-files', '--others', '--exclude-standard'],
+    [...diff, `${base}...HEAD`, '--'],
+    [...diff, '--cached', '--'],
+    [...diff, '--'],
+    ['ls-files', '-z', '--others', '--exclude-standard'],
   ]) {
-    const out = execFileSync(GIT_BIN, args, { cwd: ROOT, encoding: 'utf8' });
-    for (const line of out.split(/\r?\n/)) {
-      const clean = line.trim().replace(/\\/g, '/');
-      if (clean) seen.add(clean);
+    const out = execFileSync(GIT_BIN, args, { cwd, encoding: 'utf8' });
+    for (const file of out.split('\0')) {
+      if (file) seen.add(file);
     }
   }
   return [...seen].sort(lexCompare);
