@@ -1,7 +1,7 @@
 import { PwaInstall } from '@bthwani/ui-expo/pwa';
 import { WalletChangePanel } from '@bthwani/ui-expo/wallet-change';
 import { useDesignAppearance } from '@bthwani/ui-expo/theme';
-import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type DraftProfile, type Session, type Store, type StoreBranchInput, type StoreCaptain } from '@bthwani/api-client';
+import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
 import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui-expo/components';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
@@ -22,11 +22,11 @@ import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
 import type { StockInspection } from '../inventory/contracts';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
 import { supportsMerchantRequestId } from '../request-id';
-import type { BranchSave } from '../stores/BranchesPanel';
 import { readStoreWorkspace } from '../stores/read-store-workspace';
 import { StoreList } from '../stores/StoreList';
 import { useStoreAvailability } from '../stores/useStoreAvailability';
 import { useStoreDraft, type DraftIntent } from '../stores/useStoreDraft';
+import { useStoreOperations, type ProfileEdit } from '../stores/useStoreOperations';
 import { MerchantAccountModals } from './MerchantAccountModals';
 import { MerchantHeader } from './MerchantHeader';
 import { MerchantWorkspaceSections } from './MerchantWorkspaceSections';
@@ -38,10 +38,9 @@ const validWorkspaceSections = new Set<string>(workspaceSections.map(([id]) => i
 const storedSession = nativeDevelopmentSession('merchant');
 const nativeApi = process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity = process.env.EXPO_PUBLIC_IDENTITY_URL;
-type Edit = {scope: string; id: number; profile: DraftProfile};
 type ScreenProps = {
- edit: Edit | null;
- rememberEdit: (edit: Edit | null) => void;
+ edit: ProfileEdit | null;
+ rememberEdit: (edit: ProfileEdit | null) => void;
  identifier: string;
  setIdentifier: (value: string) => void;
  initial: Session | null;
@@ -59,12 +58,11 @@ export default function Merchant() {
  const [visible, setVisible] = useState(true);
  const [revision, setRevision] = useState(0);
  const generation = useRef(0);
- const [edit, setEdit] = useState<Edit | null>(null);
+ const [edit, setEdit] = useState<ProfileEdit | null>(null);
  const [intent, setIntent] = useState<DraftIntent | null>(null);
  const [catalogueAttempt, setCatalogueAttempt] = useState<CatalogAttempt | null>(null);
  const [retryLogout, setRetryLogout] = useState(false);
  const [nativeSession, setNativeSession] = useState<Session | null>(storedSession.read);
- // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(() => {
   const hide = () => {generation.current++; setVisible(false);};
   const resume = () => {setRevision(++generation.current); setVisible(true);};
@@ -88,7 +86,7 @@ export default function Merchant() {
   <MerchantScreen
    key={revision}
    edit={edit}
-   rememberEdit={current<Edit | null>(setEdit)}
+   rememberEdit={current<ProfileEdit | null>(setEdit)}
    identifier={identifier}
    setIdentifier={current<string>(setIdentifier)}
    initial={nativeSession}
@@ -131,12 +129,10 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [stores, setStores] = useState<Store[]>([]);
  const [account, setAccount] = useState<AccountState>(undefined);
  const [selected, setSelected] = useState<Store | null>(null);
- const [profile, setProfile] = useState<DraftProfile | null>(null);
- const [workspaceIncomplete, setWorkspaceIncomplete] = useState(false);
  const [activeServiceAreas, setActiveServiceAreas] = useState<ActiveServiceArea[] | null>(null);
+ const [workspaceIncomplete, setWorkspaceIncomplete] = useState(false);
  const [items, setItems] = useState<CatalogItem[] | null>(null);
  const [stockDetail, setStockDetail] = useState<StockInspection | null>(null);
- const [captains, setCaptains] = useState<StoreCaptain[] | null>(null);
  const [notice, setNotice] = useState('');
  const [catalogStockRequest, setCatalogStockRequest] = useState<{scope: string; storeId: number; itemId: number | StockReviewFilter} | null>(null);
  const [settingsSection, setSettingsSection] = useState<StoreSettingsSection>('details');
@@ -178,8 +174,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const setSection = useCallback((next: WorkspaceSection) => {
   if (next !== 'catalog') setCatalogStockRequest(null);
   if ((next === 'overview' && rawSectionRef.current === undefined) || rawSectionRef.current === next) return;
-  // Sections share one authenticated workspace. Update its search param without
-  // replacing the route and losing the selected Store's current readback state.
   router.setParams({section: next === 'overview' ? undefined : next});
  }, []);
 
@@ -191,6 +185,11 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const availabilityOps = useStoreAvailability({
   client, session, selected, activeServiceAreas, busy, logoutPending, setBusy, setError, setNotice,
   onSessionExpired: clearSession, onStoreDenied: clearData,
+ });
+ const storeOps = useStoreOperations({
+  client, session, selected, busy, logoutPending, edit, rememberEdit, setBusy, setError, setNotice, setQuery,
+  setSelected, setStores, setActiveServiceAreas, setVerifiedAvailability: availabilityOps.setVerifiedAvailability,
+  invalidateAvailability: availabilityOps.invalidateAvailability, clearCatalogAccess, clearData, explain,
  });
  const orderSummary = useStoreOrderSummary(client, session, selected?.id, !logoutPending);
  const orderOps = useMerchantOrders({
@@ -208,8 +207,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setWorkspaceIncomplete(false); setActiveServiceAreas(null); setCatalogStockRequest(null);
   if (!preserveSection) setSection('overview');
   if (!preserveEdit) rememberEdit(null);
-  setSelected(null); setProfile(null); availabilityOps.clearAvailability();
-  setItems(null); setStockDetail(null); orderOps.resetOrders(); setCaptains(null);
+  setSelected(null); storeOps.setProfile(null); availabilityOps.clearAvailability();
+  setItems(null); setStockDetail(null); orderOps.resetOrders(); storeOps.setCaptains(null);
   finance.clearAgreementAccess(); setNotice('');
  }
  function clearData() {setStores([]); clearSelection();}
@@ -229,20 +228,20 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
  }
 
- function applyWorkspace(workspace: Awaited<ReturnType<typeof readStoreWorkspace>>, savedEdit: Edit | null = null) {
+ function applyWorkspace(workspace: Awaited<ReturnType<typeof readStoreWorkspace>>, savedEdit: ProfileEdit | null = null) {
   const {store, profile: fresh, availability: settings, areas, items: catalogue, orders: page, captains: roster} = workspace;
   if (savedEdit && fresh) {
    if (fresh.stage === 'draft' && fresh.revision === savedEdit.profile.revision) {
-    setProfile(savedEdit.profile); setNotice('استعدنا تعديلاتك غير المحفوظة.');
+    storeOps.setProfile(savedEdit.profile); setNotice('استعدنا تعديلاتك غير المحفوظة.');
    } else {
-    rememberEdit(null); setProfile(fresh); setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+    rememberEdit(null); storeOps.setProfile(fresh); setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
    }
-  } else setProfile(fresh);
+  } else storeOps.setProfile(fresh);
   availabilityOps.setVerifiedAvailability(settings);
   setActiveServiceAreas(areas);
   setItems(catalogue);
   orderOps.applyOrderPage(page);
-  setCaptains(roster);
+  storeOps.setCaptains(roster);
   setWorkspaceIncomplete([fresh, settings, areas, catalogue, page, roster].some(value => value === null));
   preferredStore.current = store.id;
   setSelected(store);
@@ -335,49 +334,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   preferredStore.current = id;
   void detail(id);
  }
- async function reloadActiveServiceAreas() {
-  if (!client || !session || !selected || busy || logoutPending) return;
-  setBusy(true);
-  try {setActiveServiceAreas(await client.listActiveServiceAreas());}
-  catch {setActiveServiceAreas(null);}
-  finally {setBusy(false);}
- }
- async function setStoreCaptain(personId: number, active: boolean): Promise<boolean> {
-  if (!client || !session || !selected || busy || logoutPending) return false;
-  setBusy(true); setError(''); setNotice('');
-  try {
-   const saved = await client.setStoreCaptain(session, selected.id, personId, {active});
-   setCaptains(rows => rows ? [...rows.filter(r => r.personId !== saved.personId), saved].sort((a, b) => a.personId - b.personId) : [saved]);
-   setNotice(saved.active ? 'تم تفعيل الكابتن على المتجر.' : 'تم إيقاف الكابتن على المتجر.');
-   return true;
-  } catch (e) {
-   if (e instanceof ServiceError && e.status === 404) setError('الكابتن غير مسجل أو غير موجود.');
-   else if (e instanceof ServiceError && e.status === 409) setError('لا يمكن تفعيل هذا الكابتن على المتجر حاليًا.');
-   else if (e instanceof ServiceError && e.status === 400) setError('تحقق من رقم الكابتن.');
-   else setError(explain(e));
-   return false;
-  } finally {setBusy(false);}
- }
- async function readBranches() {
-  if (!client || !session || !selected || busy || logoutPending) return null;
-  setBusy(true); setError('');
-  try {return await client.storeBranches(session, selected.id);}
-  catch (e) {if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) setError(explain(e)); return null;}
-  finally {setBusy(false);}
- }
- async function saveBranch(branchId: string, input: StoreBranchInput): Promise<BranchSave> {
-  if (!client || !session || !selected || busy || logoutPending) return 'unknown';
-  setBusy(true); setError('');
-  try {return await client.saveStoreBranch(session, selected.id, branchId, input);}
-  catch (e) {
-   if (e instanceof ServiceError) {
-    if ([401, 403, 404].includes(e.status)) {setError(explain(e)); return 'rejected';}
-    if (e.status === 409) return 'conflict';
-    if (e.status === 400) return 'rejected';
-   }
-   return 'unknown';
-  } finally {setBusy(false);}
- }
  async function readOrderStock(api: ReturnType<typeof merchantClient>, s: Session, storeId: number) {
   try {setItems(await api.items(s, storeId));} catch {setItems(null);}
  }
@@ -400,48 +356,6 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) clearCatalogAccess();
    if (!rawSectionRef.current || rawSectionRef.current === 'overview') setError('تعذر تحديث الكتالوج. أعد المحاولة قبل فتح المخزون.');
    return false;
-  } finally {setBusy(false);}
- }
- async function refreshIntake(nextSection: StoreSettingsSection) {
-  if (!client || !session || !selected || busy || logoutPending) return false;
-  setBusy(true); setError('');
-  try {
-   const [profileResult, availabilityResult] = await Promise.allSettled([
-    client.profile(session, selected.id), client.storeAvailability(session, selected.id),
-   ]);
-   const denied = [profileResult, availabilityResult].some(r => r.status === 'rejected' && r.reason instanceof ServiceError && [401, 403, 404].includes(r.reason.status));
-   if (denied) {setProfile(null); availabilityOps.invalidateAvailability(); clearCatalogAccess(); setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.'); return false;}
-   if (profileResult.status === 'fulfilled') {
-    const savedProfile = profileResult.value;
-    if (edit?.id === selected.id && edit.scope === client.context(session) && savedProfile.stage === 'draft' && edit.profile.revision === savedProfile.revision) {
-     setProfile(edit.profile);
-    } else {
-     if (edit?.id === selected.id && edit.scope === client.context(session)) {rememberEdit(null); setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');}
-     setProfile(savedProfile);
-    }
-   } else setProfile(null);
-   if (availabilityResult.status === 'fulfilled') availabilityOps.setVerifiedAvailability(availabilityResult.value);
-   else availabilityOps.invalidateAvailability();
-   if ((nextSection === 'details' ? profileResult : availabilityResult).status === 'rejected') {setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.'); return false;}
-   return true;
-  } catch (err) {
-   if (err instanceof ServiceError && [401, 403, 404].includes(err.status)) {setProfile(null); availabilityOps.invalidateAvailability(); clearCatalogAccess();}
-   setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
-   return false;
-  } finally {setBusy(false);}
- }
- async function saveProfile(input: DraftProfile) {
-  if (!client || !session || !selected || busy || logoutPending) return;
-  setBusy(true); setError(''); setNotice('');
-  try {
-   const saved = await client.saveProfile(session, selected.id, profile?.stage === 'submitted' ? input : {...input, name: input.name.trim(), activity: input.activity.trim(), city: input.city.trim(), address: input.address.trim()});
-   rememberEdit(null); setProfile(saved); setSelected({...selected, name: saved.name});
-   setStores(rows => rows.map(row => row.id === selected.id ? {...row, name: saved.name} : row));
-   setQuery(''); setNotice(saved.stage === 'submitted' ? 'تم إرسال المسودة للمراجعة.' : 'تم حفظ المسودة.');
-  } catch (e) {
-   if (e instanceof ServiceError && e.status === 409) {clearData(); setError('تغيّرت المسودة. حدّث قائمة المتاجر وافتح النسخة الحالية.');}
-   else if (e instanceof ServiceError && e.status === 400) setError('تحقق من بيانات المسودة.');
-   else setError(explain(e));
   } finally {setBusy(false);}
  }
  async function logout() {
@@ -512,17 +426,17 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
              settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
              wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}
              onReloadWorkspace={() => void detail(selected.id, true)}
-             profile={profile} onProfileChange={next => {const scope = client?.context(session); if (scope) rememberEdit({scope, id: selected.id, profile: next}); setProfile(next); setNotice('');}}
-             onSaveProfile={saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={reloadActiveServiceAreas}
-             availabilityOps={availabilityOps} onReadBranches={readBranches} onSaveBranch={saveBranch}
+             profile={storeOps.profile} onProfileChange={next => {const scope = client?.context(session); if (scope) rememberEdit({scope, id: selected.id, profile: next}); storeOps.setProfile(next); setNotice('');}}
+             onSaveProfile={storeOps.saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={storeOps.reloadActiveServiceAreas}
+             availabilityOps={availabilityOps} onReadBranches={storeOps.readBranches} onSaveBranch={storeOps.saveBranch}
              items={items} catalogStockRequest={catalogStockRequest} onStockRequestHandled={() => setCatalogStockRequest(null)}
              catalogueAttempt={catalogueAttempt} stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
              catalog={catalog} orderSummary={orderSummary} orderOps={orderOps}
              onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
-             onRefreshIntake={refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
+             onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
              wallets={finance.wallets} walletState={finance.walletState} onRefreshWallets={finance.refreshWallets}
              agreements={finance.agreements} onLoadAgreements={finance.loadAgreements} onConsentAgreement={finance.consentAgreement}
-             onClearAgreementAccess={finance.clearAgreementAccess} captains={captains} onSetStoreCaptain={setStoreCaptain}
+             onClearAgreementAccess={finance.clearAgreementAccess} captains={storeOps.captains} onSetStoreCaptain={storeOps.setStoreCaptain}
             />
            ) : <>
             <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error} onQueryChange={value => {setQuery(value); clearSelection();}} onSelect={detail} />
