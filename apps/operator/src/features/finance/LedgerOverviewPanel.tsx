@@ -155,7 +155,7 @@ export function LedgerOverviewPanel({
         setUnsettled([]);
         failedLabels.push('الطلبات غير المسوّاة');
       }
-      setLedgerReady(anySuccess);
+      setLedgerReady(unsettledRes.status === 'fulfilled');
       if (failedLabels.length > 0) {
         setNotice({
           type: anySuccess ? 'warning' : 'error',

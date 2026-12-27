@@ -28,7 +28,7 @@ def main():
         )
         store = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'Customer Store');"))
         h.sql(
-            f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'Customer Store','Aden','Main Street','Grocery','submitted');"
+            f"SELECT merchants.save_categorized_draft('{merchant.subject}',{store},1,'Customer Store','Aden','Main Street',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');"
             f"SELECT merchants.review_submission('{operator.subject}',{store},2,'publish','');"
         )
         offer = int(h.sql(f"SELECT catalog.create_item('{merchant.subject}',{store},gen_random_uuid(),'Free offer','piece',0,'YER',5,true);"))

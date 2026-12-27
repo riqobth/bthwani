@@ -29,7 +29,7 @@ def main():
         stores = []
         for name, stage in (("Direct published", "published"), ("Pending review", "submitted")):
             store = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'{name}');"))
-            h.sql(f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'{name}','Aden','Main Street','Grocery','submitted');")
+            h.sql(f"SELECT merchants.save_categorized_draft('{merchant.subject}',{store},1,'{name}','Aden','Main Street',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');")
             if stage == "published":
                 h.sql(f"SELECT merchants.review_submission('{operator.subject}',{store},2,'publish','');")
             stores.append(store)

@@ -16,7 +16,11 @@ DECLARE owner_id uuid:='97812000-0000-4000-8000-000000000001';
  ends timestamptz:=now()+interval '1 day';
 BEGIN
  store:=merchants.create_draft(owner_id,gen_random_uuid(),'متجر الحملة');
- PERFORM merchants.save_draft(owner_id,store,1,'متجر الحملة','عدن','شارع','بقالة','submitted');
+ IF to_regprocedure('merchants.save_categorized_draft(uuid,bigint,bigint,text,text,text,bigint,text)') IS NOT NULL THEN
+  PERFORM merchants.save_categorized_draft(owner_id,store,1,'متجر الحملة','عدن','شارع',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');
+ ELSE
+  PERFORM merchants.save_draft(owner_id,store,1,'متجر الحملة','عدن','شارع','بقالة','submitted');
+ END IF;
  PERFORM merchants.review_submission(operator_id,store,2,'publish','');
  coupon:=(promotions.create_store_coupon(owner_id,store,'MARKET10','خصم','percent_bps',1000,NULL,0,NULL,true,NULL,NULL)->>'id')::bigint;
  ASSERT promotions.store_campaigns(other_id,store) IS NULL;

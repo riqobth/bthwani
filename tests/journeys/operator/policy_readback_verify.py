@@ -26,13 +26,13 @@ def verify(h, operator, merchant, ordinary, *, people, browser, postman):
     )
     store = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'Policy Store');"))
     h.sql(
-        f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'Policy Store','Aden','Main Street','Grocery','submitted');"
+        f"SELECT merchants.save_categorized_draft('{merchant.subject}',{store},1,'Policy Store','Aden','Main Street',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');"
         f"SELECT merchants.review_submission('{operator.subject}',{store},2,'publish','');"
     )
     h.sql(f"INSERT INTO finance.store_commission_publishers(person_id,store_id) VALUES ({op_id},{store});")
     second = int(h.sql(f"SELECT merchants.create_draft('{merchant.subject}',gen_random_uuid(),'Policy Second');"))
     h.sql(
-        f"SELECT merchants.save_draft('{merchant.subject}',{second},1,'Policy Second','Aden','Main Street','Grocery','submitted');"
+        f"SELECT merchants.save_categorized_draft('{merchant.subject}',{second},1,'Policy Second','Aden','Main Street',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');"
         f"SELECT merchants.review_submission('{operator.subject}',{second},2,'publish','');"
         f"INSERT INTO finance.store_commission_publishers(person_id,store_id) VALUES ({op_id},{second});"
     )

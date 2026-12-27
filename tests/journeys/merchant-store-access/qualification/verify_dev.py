@@ -1204,7 +1204,7 @@ try:
     stage='historical inspected refund fixture'
     f_store_id=int(sql(f"SELECT merchants.create_draft('{a[0]}'::uuid,gen_random_uuid(),'متجر سريع')"))
     check('historical Store draft created',f_store_id>0)
-    check('historical Store submitted',sql(f"SELECT merchants.save_draft('{a[0]}'::uuid,{f_store_id},1,'متجر سريع','عدن','شارع 1','بقالة','submitted')")=='2')
+    check('historical Store submitted',sql(f"SELECT merchants.save_categorized_draft('{a[0]}'::uuid,{f_store_id},1,'متجر سريع','عدن','شارع 1',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted')")=='2')
     check('historical Store published',sql(f"SELECT merchants.review_submission('{c[0]}'::uuid,{f_store_id},2,'publish','')")=='3')
     item=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},gen_random_uuid(),'خبز بر','رغيف',250,'YER',10,true)"))
     check('historical item created',item>0)

@@ -110,7 +110,7 @@ def main():
               c := geography.create_city('{op_sub}','YE','مدينة العرض');
               a := geography.create_service_area('{op_sub}',c,'منطقة العرض');
               s := merchants.create_draft('{merch_sub}',gen_random_uuid(),'متجر العرض');
-              PERFORM merchants.save_draft('{merch_sub}',s,1,'متجر العرض','عدن','شارع','بقالة','submitted');
+              PERFORM merchants.save_categorized_draft('{merch_sub}',s,1,'متجر العرض','عدن','شارع',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');
               PERFORM merchants.review_submission('{op_sub}',s,2,'publish','');
               INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
                 handover_method,delivery_source,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name)

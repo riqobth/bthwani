@@ -15,7 +15,11 @@ BEGIN
  city:=geography.create_city('98413000-0000-4000-8000-000000000001','YE','مدينة التعيين');
  area:=geography.create_service_area('98413000-0000-4000-8000-000000000001',city,'منطقة التعيين');
  store:=merchants.create_draft('98412000-0000-4000-8000-000000000001',gen_random_uuid(),'متجر التعيين');
- PERFORM merchants.save_draft('98412000-0000-4000-8000-000000000001',store,1,'متجر التعيين','عدن','شارع','بقالة','submitted');
+ IF to_regprocedure('merchants.save_categorized_draft(uuid,bigint,bigint,text,text,text,bigint,text)') IS NOT NULL THEN
+  PERFORM merchants.save_categorized_draft('98412000-0000-4000-8000-000000000001',store,1,'متجر التعيين','عدن','شارع',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');
+ ELSE
+  PERFORM merchants.save_draft('98412000-0000-4000-8000-000000000001',store,1,'متجر التعيين','عدن','شارع','بقالة','submitted');
+ END IF;
  PERFORM merchants.review_submission('98413000-0000-4000-8000-000000000001',store,2,'publish','');
  INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,
   handover_method,delivery_source,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name)

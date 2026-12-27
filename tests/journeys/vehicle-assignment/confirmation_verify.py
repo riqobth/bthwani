@@ -58,7 +58,7 @@ def main():
         city = int(h.sql(f"SELECT geography.create_city('{op.subject}','YE','Aden');"))
         area = int(h.sql(f"SELECT geography.create_service_area('{op.subject}',{city},'Crater');"))
         h.sql(
-            f"SELECT merchants.save_draft('{merchant.subject}',{store},1,'Confirmation Store','Aden','Main Street','Grocery','submitted');"
+            f"SELECT merchants.save_categorized_draft('{merchant.subject}',{store},1,'Confirmation Store','Aden','Main Street',(SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'),'submitted');"
             f"SELECT merchants.review_submission('{op.subject}',{store},2,'publish','');"
             f"INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,"
             f"handover_method,delivery_source,delivery_service_area_id,delivery_city_name,delivery_service_area_name,delivery_address,recipient_name) "
