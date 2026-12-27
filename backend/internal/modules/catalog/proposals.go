@@ -3,7 +3,6 @@ package catalog
 import (
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -55,7 +54,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "scope", "title", "brand", "label", "attributes", "gtin", "categoryId")
 	key, k := f["requestId"].(string)
-	request, err := uuid.Parse(key)
+	request, validRequest := httpapi.ParseCanonicalUUID(key)
 	scope, s := f["scope"].(string)
 	title, t := f["title"].(string)
 	brand, b := f["brand"].(string)
@@ -64,7 +63,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	attrs, at := f["attributes"].(map[string]any)
 	raw, valid := sharedAttributes(attrs)
 	category, categoryOK := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
-	if !categoryOK || !ok || !k || err != nil || request == uuid.Nil || request.String() != key || !s || (scope != "shared" && scope != "store") ||
+	if !categoryOK || !ok || !k || !validRequest || !s || (scope != "shared" && scope != "store") ||
 		!t || title == "" || !httpapi.ValidTextField(title, 120) || !b || !httpapi.ValidTextField(brand, 120) ||
 		!l || label == "" || !httpapi.ValidTextField(label, 120) || !c || (code != "" && !validGTIN(code)) || !at || !valid {
 		httpapi.WriteError(w, 400)
@@ -126,10 +125,10 @@ func (a Catalog) RequestCataloguePromotion(w http.ResponseWriter, r *http.Reques
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 2048, "requestId", "variantId", "consent")
 	key, k := f["requestId"].(string)
-	request, err := uuid.Parse(key)
+	request, validRequest := httpapi.ParseCanonicalUUID(key)
 	variant, v := httpapi.ParseStrictInt64(f["variantId"], 1, 9007199254740991)
 	consent, c := f["consent"].(bool)
-	if !ok || !k || err != nil || request == uuid.Nil || request.String() != key || !v || !c || !consent {
+	if !ok || !k || !validRequest || !v || !c || !consent {
 		httpapi.WriteError(w, 400)
 		return
 	}

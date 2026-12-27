@@ -31,3 +31,20 @@ func TestParseCanonicalUUID(t *testing.T) {
 		})
 	}
 }
+
+func TestParseNonNilUUID(t *testing.T) {
+	valid := "123e4567-e89b-12d3-a456-426614174000"
+	for _, tc := range []struct {
+		value any
+		valid bool
+	}{
+		{valid, true}, {strings.ToUpper(valid), true},
+		{strings.ReplaceAll(valid, "-", ""), false}, {"urn:uuid:" + valid, false},
+		{uuid.Nil.String(), false}, {nil, false}, {1, false},
+	} {
+		id, ok := ParseNonNilUUID(tc.value)
+		if ok != tc.valid || (ok && id.String() != valid) {
+			t.Fatalf("ParseNonNilUUID(%v) = %s, %v", tc.value, id, ok)
+		}
+	}
+}

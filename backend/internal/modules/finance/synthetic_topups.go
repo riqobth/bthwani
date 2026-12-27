@@ -33,8 +33,8 @@ type syntheticTransfer struct {
 }
 
 func validSyntheticReference(provider, reference string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(reference)
-	return id, (provider == "synthetic-a" || provider == "synthetic-b") && err == nil && id != uuid.Nil && id.String() == reference
+	id, valid := httpapi.ParseCanonicalUUID(reference)
+	return id, (provider == "synthetic-a" || provider == "synthetic-b") && valid
 }
 
 // Provider B reports a transaction state and nested monetary amounts.
@@ -131,8 +131,8 @@ func (a Finance) readSyntheticTransfer(ctx context.Context, provider string, ref
 	if !valid {
 		return transfer, uuid.Nil, 503
 	}
-	wallet, err := uuid.Parse(transfer.WalletReference)
-	if err != nil || wallet == uuid.Nil || wallet.String() != transfer.WalletReference ||
+	wallet, validWallet := httpapi.ParseCanonicalUUID(transfer.WalletReference)
+	if !validWallet ||
 		transfer.Provider != provider || transfer.Reference != reference.String() ||
 		(transfer.Status != "pending" && transfer.Status != "confirmed" && transfer.Status != "failed") ||
 		!httpapi.ValidCurrencyCodeSyntax(transfer.Currency) || transfer.GrossMinor < 1 || transfer.GrossMinor > 9007199254740991 ||

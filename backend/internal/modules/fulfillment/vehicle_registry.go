@@ -31,8 +31,8 @@ func registryInput[T any](r *http.Request, required, optional []string) (T, bool
 	if !ok {
 		return body, false
 	}
-	id, err := uuid.Parse(key)
-	if err != nil || id == uuid.Nil || id.String() != key {
+	_, validID := httpapi.ParseCanonicalUUID(key)
+	if !validID {
 		return body, false
 	}
 	raw, err := json.Marshal(fields)

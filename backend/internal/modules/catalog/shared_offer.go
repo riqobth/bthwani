@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -18,13 +17,13 @@ func decodeSharedOffer(body io.Reader) (httpapi.CreateSharedOfferInput, int64, b
 		return out, 0, false
 	}
 	key, okKey := fields["requestId"].(string)
-	requestID, err := uuid.Parse(key)
+	requestID, validRequest := httpapi.ParseNonNilUUID(key)
 	revision, okRev := fields["sourceRevision"].(string)
 	expected, revErr := strconv.ParseInt(revision, 10, 64)
 	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
 	currency, okCurrency := fields["currency"].(string)
 	available, okAvail := fields["available"].(bool)
-	if !okKey || err != nil || requestID == uuid.Nil || len(key) != 36 || !okRev || revErr != nil || expected < 1 || strconv.FormatInt(expected, 10) != revision || !okPrice || !okCurrency || !httpapi.ValidCurrencyCodeSyntax(currency) || !okAvail {
+	if !okKey || !validRequest || !okRev || revErr != nil || expected < 1 || strconv.FormatInt(expected, 10) != revision || !okPrice || !okCurrency || !httpapi.ValidCurrencyCodeSyntax(currency) || !okAvail {
 		return out, 0, false
 	}
 	return httpapi.CreateSharedOfferInput{RequestId: requestID, SourceRevision: revision, PriceMinor: price, Currency: currency, Available: available}, expected, true

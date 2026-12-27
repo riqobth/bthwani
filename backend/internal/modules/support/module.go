@@ -137,8 +137,8 @@ func (s Support) read(w http.ResponseWriter, r *http.Request, operator bool, id 
 	})
 }
 func requestKey(s string) (pgtype.UUID, bool) {
-	k, err := uuid.Parse(s)
-	if err != nil || k == uuid.Nil || k.String() != s {
+	k, valid := httpapi.ParseCanonicalUUID(s)
+	if !valid {
 		return pgtype.UUID{}, false
 	}
 	return pgtype.UUID{Bytes: k, Valid: true}, true

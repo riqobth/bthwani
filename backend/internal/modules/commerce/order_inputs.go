@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -36,10 +35,10 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		return out, nil, nil, false
 	}
 	reqStr, okR := fields["requestId"].(string)
-	reqID, err := uuid.Parse(reqStr)
+	reqID, validRequest := httpapi.ParseNonNilUUID(reqStr)
 	storeID, okS := httpapi.ParseStrictInt64(fields["storeId"], 1, 9007199254740991)
 	rawItems, okI := fields["items"].([]any)
-	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
+	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
 	}
 	if raw, found := fields["campaignId"]; found {
@@ -151,9 +150,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		key, _ := choice["branchId"].(string)
-		branch, err := uuid.Parse(key)
+		branch, validBranch := httpapi.ParseNonNilUUID(key)
 		revision, _ := choice["revision"].(string)
-		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); err != nil || len(key) != 36 || branch == uuid.Nil || !valid {
+		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); !validBranch || !valid {
 			return out, nil, nil, false
 		}
 		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}

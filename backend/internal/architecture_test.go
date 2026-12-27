@@ -1,14 +1,68 @@
 package internal_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// UUIDs received over product HTTP contracts use the shared wire parsers.
+// Identity's external provider responses retain their provider-specific parsing.
+func TestModuleUUIDParsingUsesWireBoundary(t *testing.T) {
+	providerFiles := map[string]bool{"identity/scoped_sessions.go": true, "identity/session.go": true}
+	root := "modules"
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil || providerFiles[filepath.ToSlash(rel)] {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			return err
+		}
+		for _, imp := range file.Imports {
+			name, err := strconv.Unquote(imp.Path.Value)
+			if err != nil || name != "github.com/google/uuid" {
+				continue
+			}
+			alias := "uuid"
+			if imp.Name != nil {
+				alias = imp.Name.Name
+			}
+			if alias == "." {
+				t.Errorf("%s uses a dot import for UUID parsing", path)
+				continue
+			}
+			ast.Inspect(file, func(node ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				selector, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok || selector.Sel.Name != "Parse" {
+					return true
+				}
+				if ident, ok := selector.X.(*ast.Ident); ok && ident.Name == alias {
+					t.Errorf("%s parses a UUID directly; use the HTTP wire parser", path)
+				}
+				return true
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 const modulePrefix = "github.com/riqobth/bthwani/backend/internal/modules/"
 

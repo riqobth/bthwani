@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -173,9 +172,9 @@ func (a Catalog) saveSharedProduct(w http.ResponseWriter, r *http.Request, id in
 	}
 	if id == 0 {
 		key, keyOK := fields["requestId"].(string)
-		request, err := uuid.Parse(key)
+		request, validRequest := httpapi.ParseCanonicalUUID(key)
 		category, categoryOK := httpapi.ParseStrictInt64(fields["categoryId"], 1, 9007199254740991)
-		if !keyOK || err != nil || request == uuid.Nil || request.String() != key || !categoryOK {
+		if !keyOK || !validRequest || !categoryOK {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -269,14 +268,14 @@ func (a Catalog) CreateStoreSharedCatalogueOffer(w http.ResponseWriter, r *http.
 		return
 	}
 	key, k := fields["requestId"].(string)
-	request, err := uuid.Parse(key)
+	request, validRequest := httpapi.ParseNonNilUUID(key)
 	variant, v := httpapi.ParseStrictInt64(fields["variantId"], 1, 9007199254740991)
 	unit, u := fields["unit"].(string)
 	price, p := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
 	currency, c := fields["currency"].(string)
 	qty, q := httpapi.ParseStrictInt32(fields["stockQty"], 0, 2147483647)
 	available, b := fields["available"].(bool)
-	if !k || err != nil || len(key) != 36 || request == uuid.Nil || !v || !u || unit == "" || !httpapi.ValidTextField(unit, 40) ||
+	if !k || !validRequest || !v || !u || unit == "" || !httpapi.ValidTextField(unit, 40) ||
 		!p || !c || !httpapi.ValidCurrencyCodeSyntax(currency) || !q || !b {
 		httpapi.WriteError(w, 400)
 		return

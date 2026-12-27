@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -98,8 +97,8 @@ func (l *Logistics) PublishOperatorParcelPolicy(w http.ResponseWriter, r *http.R
 		return
 	}
 	key, ok := fields["requestId"].(string)
-	id, err := uuid.Parse(key)
-	if !ok || err != nil || id == uuid.Nil || id.String() != key {
+	id, validID := httpapi.ParseCanonicalUUID(key)
+	if !ok || !validID {
 		httpapi.WriteError(w, 400)
 		return
 	}

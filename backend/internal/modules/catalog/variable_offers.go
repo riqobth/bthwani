@@ -96,9 +96,7 @@ func (a Catalog) CreateVariableOffer(w http.ResponseWriter, r *http.Request, id 
 	variableCommandResponse(w, raw, err)
 }
 func stockVariableRequest(v any) (uuid.UUID, bool) {
-	s, ok := v.(string)
-	id, err := uuid.Parse(s)
-	return id, ok && err == nil && len(s) == 36 && id != uuid.Nil
+	return httpapi.ParseNonNilUUID(v)
 }
 func (a Catalog) UpdateVariableOffer(w http.ResponseWriter, r *http.Request, id, itemID int64) {
 	subject, ok := a.requireLinkedSubject(w, r)

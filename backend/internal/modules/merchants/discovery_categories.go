@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	queries "github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -78,8 +77,8 @@ func (a Merchants) manageDiscoveryCategory(w http.ResponseWriter, r *http.Reques
 	var expected pgtype.Int8
 	if target == 0 {
 		text, t := f["requestId"].(string)
-		id, err := uuid.Parse(text)
-		if !t || err != nil || id == uuid.Nil || id.String() != text || !active {
+		id, validID := httpapi.ParseCanonicalUUID(text)
+		if !t || !validID || !active {
 			httpapi.WriteError(w, 400)
 			return
 		}

@@ -9,7 +9,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -103,8 +102,8 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 		[]string{"requestId", "body"}, []string{"audioType", "audioBase64", "documentBase64"})
 	requestID, idOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
-	key, err := uuid.Parse(requestID)
-	if !ok || !idOK || !bodyOK || err != nil || key == uuid.Nil || key.String() != requestID || !validMessageBody(body) {
+	key, validKey := httpapi.ParseCanonicalUUID(requestID)
+	if !ok || !idOK || !bodyOK || !validKey || !validMessageBody(body) {
 		httpapi.WriteError(w, 400)
 		return
 	}
