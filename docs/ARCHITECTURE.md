@@ -3,7 +3,7 @@
 ## Category ownership
 
 The Merchants domain owns the platform discovery category registry and Store
-assignment. A discovery category has a typed destination for Stores, parcels or
+assignment. A discovery category has a typed destination for Stores, «وصل لي» or
 rides. Only Store destinations can be assigned to Stores. Service authorization
 remains with the service that owns the journey. The Catalogue domain owns the
 Product taxonomy, category requests and Product assignment. Both expose read
