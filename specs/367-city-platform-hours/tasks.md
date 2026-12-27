@@ -8,4 +8,11 @@
 - [x] Add Operator city-hours editor (`ServiceAreaPanel.tsx`).
 - [ ] Add Merchant outside-hours policy toggle (`AvailabilityPanel.tsx`).
 - [x] Show real city operating hours and open/closed pill in Customer (`MarketplaceResults.tsx`).
+- [x] Limit the strip to the selected city, use the Asia/Aden calendar for overnight hours, and refresh the current status.
 - [x] Run Go build/tests (`geography`, `httpapi`) and `pnpm run check:live` (`PASS 6 affected checks`).
+
+The city-hours day calculation passed focused tests. A rendered Customer
+fixture showed no unselected city and displayed the selected city's hours.
+Central pickup currently stores a city name without a canonical city ID.
+Enforcement and the Merchant policy control remain open until that
+association is explicitly established.

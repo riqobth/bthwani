@@ -24,6 +24,7 @@ import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,t
 import {serviceCities} from '../home/browsing-location';
 import {NearbyLocationPicker} from './NearbyLocationPicker';
 import {distanceLabel,straightLineKm,type NearbyOrigin} from './nearby-stores';
+import {cityHoursToday} from './city-hours-today';
 
 function StoreCover({uri,alt,onPress,disabled}:{uri:string;alt:string;onPress:()=>void;disabled:boolean}){
  const t=useDesignTheme();
@@ -111,10 +112,19 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
  const [discoveryCategoryAttempt,setDiscoveryCategoryAttempt]=useState(0);
  const [discoveryCategoryRead,setDiscoveryCategoryRead]=useState<{api:typeof api;attempt:number;items:DiscoveryCategory[]|null}>();
  const [cityHours,setCityHours]=useState<CityOperatingHours[]>([]);
+ const [hoursClock,setHoursClock]=useState(()=>new Date());
  useEffect(()=>{
-  let live=true;
-  void api.listCityOperatingHours().then(items=>{if(live)setCityHours(items)},()=>{if(live)setCityHours([])});
-  return ()=>{live=false};
+  let live=true,loading=false;
+  async function refreshHours(){
+   if(loading)return;
+   loading=true;
+   try{const items=await api.listCityOperatingHours();if(live)setCityHours(items)}
+   catch{if(live)setCityHours([])}
+   finally{loading=false;if(live)setHoursClock(new Date())}
+  }
+  void refreshHours();
+  const timer=setInterval(()=>void refreshHours(),60000);
+  return ()=>{live=false;clearInterval(timer)};
  },[api]);
  useEffect(()=>{
   let live=true;
@@ -151,11 +161,9 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
  const publicationOrderAvailable=allStores.some(store=>!!store.publishedAt);
  const searching=query.trim().length>0;
  const openStoreCount=allStores.filter(acceptsOrders).length;
- const activeCityHours=(selectedCity?cityHours.find(h=>h.cityId===selectedCity.cityId):undefined)
-  ??(selectedArea?cityHours.find(h=>h.cityId===selectedArea.cityId):undefined)
-  ??cityHours.find(h=>h.scheduleEnabled)
-  ??cityHours[0];
- const todayPeriods=activeCityHours?.scheduleEnabled?activeCityHours.weeklyHours[new Date().getDay()]??[]:[];
+ const selectedHoursCityId=selectedArea?.cityId??filters.cityId;
+ const activeCityHours=cityHours.find(h=>h.cityId===selectedHoursCityId);
+ const todayPeriods=activeCityHours?.scheduleEnabled?cityHoursToday(activeCityHours.weeklyHours,hoursClock):[];
  const cityHoursLabel=activeCityHours?.scheduleEnabled&&todayPeriods.length>0
   ?`أوقات دوام ${activeCityHours.cityName}: ${todayPeriods.map(p=>`${p.opensAt} - ${p.closesAt}`).join('، ')}`
   :activeCityHours?.scheduleEnabled
