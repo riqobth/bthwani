@@ -597,6 +597,15 @@ Assess responsibilities for every task and apply the applicable guidance through
 | Engineering Guardrails | Scope implementation and verify affected behavior with fresh evidence. |
 | UI/UX Pro Max, Brand, Design System and Impeccable | Apply the design responsibilities and verification requirements above and below, according to the affected journey. |
 
+#### Applying the skills during a change
+
+- **Plan the outcome.** For a material change, use Spec Kit to connect the intended behavior, domain boundaries and failure cases to implementation tasks and acceptance checks. Reuse approved specifications and update the owning issue when scope changes.
+- **Review the design early.** For significant architectural or cross-domain risks, give an authorized fresh-context Goldfish reviewer the relevant design, contracts and acceptance criteria. Resolve findings with the decision owner and record the revision and isolation limits. Keep mandatory independent acceptance open if that evidence is missing.
+- **Challenge the critical behavior.** For significant correctness risks, use 100x Engineer guidance to identify invariants and representative failures before implementation. Verify them at the owning domain and its affected consumers. For a refund, include authorization, duplicate requests and the recorded financial result.
+- **Verify through implementation.** Apply relevant Superpowers guidance to reproduce failures, develop tests where they improve confidence, and review the actual changes. Run the affected checks before claiming completion. Reuse evidence only while it still covers the candidate and scope.
+
+Record findings, decisions, verification results and remaining gaps in the existing work item. For routine changes, use focused checks. Combine the skills when their responsibilities apply together and avoid repeating the same review without a change in scope or evidence.
+
 For each material change, identify applicable skill responsibilities and use
 their required capabilities during implementation and verification. Record
 decision-relevant execution evidence or a specific limitation at the owning
