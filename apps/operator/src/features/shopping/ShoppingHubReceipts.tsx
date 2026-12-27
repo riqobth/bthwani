@@ -98,8 +98,8 @@ function ReceiptCard({row,client,session,scope,capture,handle,refresh,onChanged}
     !row.purchaseVerified?<Alert type="warning" title="يلزم التحقق من دليل الشراء السابق قبل الاستلام"/>:
     pending?<Button disabled={busy} onClick={()=>void send(pending)}>إعادة إرسال الاستلام نفسه</Button>:
     <Form layout="vertical" disabled={busy} onFinish={()=>void send({revision:row.revision,conditionNote:note.trim()})}>
-     <Form.Item label="حالة الطرد عند الاستلام"><Input aria-label="حالة الطرد عند الاستلام" maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></Form.Item>
-     <Checkbox checked={reviewed} onChange={e=>setReviewed(e.target.checked)}>تحققت من مرجع الشراء وحالة الطرد</Checkbox>
+     <Form.Item label="حالة الغرض عند الاستلام"><Input aria-label="حالة الغرض عند الاستلام" maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></Form.Item>
+     <Checkbox checked={reviewed} onChange={e=>setReviewed(e.target.checked)}>تحققت من مرجع الشراء وحالة الغرض</Checkbox>
      <div><Button type="primary" htmlType="submit" disabled={!reviewed||!note.trim()}>تسجيل الاستلام</Button></div>
     </Form>}
    {notice?<Alert type="info" title={notice}/>:null}

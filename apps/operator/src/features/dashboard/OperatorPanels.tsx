@@ -99,7 +99,7 @@ export const sectionDescriptions: Record<string,string> = {
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
-  "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن نقل الطرود.",
+  "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
 };
 type Props = {
   client: ReturnType<typeof productClient>;

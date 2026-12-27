@@ -25,7 +25,7 @@ const sizeLabels: Record<Size,string> = {
 };
 const reasonLabels: Record<Reason,string> = {
   recipient_unavailable:'المستلم غير متاح', invalid_address:'العنوان غير صالح',
-  recipient_refused:'رفض المستلم', damaged:'تلف الطرد', other:'أخرى',
+  recipient_refused:'رفض المستلم', damaged:'تلف الغرض', other:'أخرى',
 };
 function selected<T extends string>(values: readonly (string|number)[], allowed: readonly T[]): T[] {
   return values.filter((v):v is T => typeof v==='string' && allowed.includes(v as T));
@@ -157,7 +157,7 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
   }
   const stale=!!draft&&draft.version!==(policy?.version??0);
   const input=draft?policyInput(draft,''):null;
-  return <Card title="سياسة نقل الطرود" extra={<Button disabled={busy} onClick={()=>void load()}>تحديث</Button>}>
+  return <Card title="سياسة وصل لي" extra={<Button disabled={busy} onClick={()=>void load()}>تحديث</Button>}>
     <Space orientation="vertical" size="middle" style={{width:'100%'}}>
       <Typography.Paragraph>تسري السياسة المعتمدة على الطلبات الجديدة فقط. يحتفظ كل طلب بإصداره عند الاعتماد.</Typography.Paragraph>
       {error?<Alert type="warning" showIcon title={error}/>:null}
@@ -172,11 +172,11 @@ function Workspace({client,session,onUnauthorized,onForbidden,scope}:Props&{scop
         onClick={()=>{setDraft(policyDraft(policy));setMessage('');setError('');}}>إنشاء إصدار سياسة</Button>:null}
       {draft?<Form layout="vertical" onFinish={prepare}>
         {stale?<Alert type="warning" title="تغيّر إصدار السياسة. ألغِ المسودة وراجع الإصدار الحالي."/>:null}
-        <Form.Item label="أنواع الطرود المسموحة" required>
+        <Form.Item label="أنواع الأغراض المسموحة" required>
           <Checkbox.Group options={parcelItems.map(value=>({value,label:itemLabels[value]}))} value={draft.items}
             disabled={busy} onChange={v=>update('items',selected(v,parcelItems))}/>
         </Form.Item>
-        <Form.Item label="أحجام الطرود المسموحة" required>
+        <Form.Item label="أحجام الأغراض المسموحة" required>
           <Checkbox.Group options={parcelSizes.map(value=>({value,label:sizeLabels[value]}))} value={draft.sizes}
             disabled={busy} onChange={v=>update('sizes',selected(v,parcelSizes))}/>
         </Form.Item>

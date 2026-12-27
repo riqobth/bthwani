@@ -17,8 +17,8 @@ First owner-backed vertical slice of the independent `logistics/` module (`#57`)
   - `GET /operator/logistics/parcels`
   - `POST /operator/logistics/parcels/{id}/status`
 - **`@bthwani/api-client`**: `packages/api-client/src/operations/logistics.ts` with strict runtime validation.
-- **Operator UI (`apps/operator`)**: `#/logistics` (`الطرود واللوجستيات`) panel (`LogisticsPanel.tsx`) to review requests, issue quotes, and update delivery status.
-- **Customer UI (`apps/customer`)**: `ParcelsPanel.tsx` accessible from `CustomerHome` via `خدمة الطرود` (`/?parcels=1`) so customers can request, view, and cancel parcel deliveries without disrupting existing Store navigation.
+- **Operator UI (`apps/operator`)**: `#/logistics` (`وصل لي`) panel (`LogisticsPanel.tsx`) to review requests, issue quotes, and update delivery status.
+- **Customer UI (`apps/customer`)**: `ParcelsPanel.tsx` accessible from `CustomerHome` via `وصل لي` (`/?parcels=1`) so customers can request, view, and cancel parcel deliveries without disrupting existing Store navigation.
 
 ## Acceptance
 - SQL fixture `backend/database/tests/logistics_parcels.sql` passes.

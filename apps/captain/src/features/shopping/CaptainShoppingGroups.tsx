@@ -77,7 +77,7 @@ export function CaptainShoppingGroups({client,session,scope}:Props){
  const disabled=busy||!!pending;
  return <Stack gap="md">
   <SectionTitle>مجموعات التسوق المحلي</SectionTitle>
-  <Body color="muted">اقبل المجموعة بعد التحقق من المركبة. أكّد استلام كل طرد من المركز قبل عرض وجهته ورمز تسليمه.</Body>
+  <Body color="muted">اقبل المجموعة بعد التحقق من المركبة. أكّد استلام كل غرض من المركز قبل عرض وجهته ورمز تسليمه.</Body>
   {notice?<Banner tone={failed||pending?'warning':'info'} role={failed||pending?'alert':'status'}>{notice}</Banner>:null}
   {pending?<Button disabled={busy} onPress={()=>void send(pending,true)}>إعادة محاولة العملية نفسها</Button>:null}
   <Button disabled={busy||loading} onPress={()=>void load()}>تحديث المجموعات</Button>
@@ -88,7 +88,7 @@ export function CaptainShoppingGroups({client,session,scope}:Props){
    icon={<Feather name="package" size={24} color={theme.accent}/>}
    role="status"
    title="لا توجد مجموعات تسوق في هذه الصفحة"
-   description="عندما تُسند لك مجموعة تسوق محلي ستظهر هنا لقبولها وتأكيد استلام طرودها من المركز."/>:null}
+   description="عندما تُسند لك مجموعة تسوق محلي ستظهر هنا لقبولها وتأكيد استلام أغراضها من المركز."/>:null}
   {groups.map(g=><Card key={g.id} gap="sm">
    <Body emphasis="strong">{'مجموعة '+g.id+' · '+labels[g.state]}</Body>
    <Body color="muted">{'المركبة '+g.vehicleId}</Body>
@@ -99,14 +99,14 @@ export function CaptainShoppingGroups({client,session,scope}:Props){
    {g.items.map(i=><Stack key={i.requestId} gap="xs">
     <Body>{'طلب '+i.requestId+' · '+labels[i.state]}</Body>
     {g.state==='accepted'&&i.state==='release_pending'?<Button disabled={disabled} onPress={()=>act('acknowledge',g,i)}>
-     تأكيد استلام الطرد من المركز</Button>:null}
+     تأكيد استلام الغرض من المركز</Button>:null}
     {g.state==='accepted'&&i.state==='in_transit'?<>
      {details?.requestId===i.requestId?<Stack gap="xs">
       <Body>{details.recipientName+' · '+details.city+' · '+details.serviceArea}</Body>
       <Body>{details.address}</Body><Body emphasis="strong">{'رمز التسليم: '+details.proof}</Body>
-      <Body color="muted">اعرض الرمز للعميل عند تسليم الطرد ليؤكده في تطبيقه.</Body>
+      <Body color="muted">اعرض الرمز للعميل عند تسليم الغرض ليؤكده في تطبيقه.</Body>
      </Stack>:<Button disabled={disabled} onPress={()=>void show(g.id,i.requestId)}>عرض الوجهة ورمز التسليم</Button>}
-     <Button disabled={disabled} onPress={()=>act('return',g,i)}>بدء إعادة الطرد للمركز</Button>
+     <Button disabled={disabled} onPress={()=>act('return',g,i)}>بدء إعادة الغرض للمركز</Button>
     </>:null}
    </Stack>)}
   </Card>)}

@@ -56,7 +56,7 @@ const exceptionReasonLabels: Record<string, string> = {
   recipient_unavailable: 'المستلم غير متاح',
   invalid_address: 'عنوان غير صحيح',
   recipient_refused: 'رفض الاستلام',
-  damaged: 'طرد تالف',
+  damaged: 'غرض تالف',
   other: 'سبب آخر',
 };
 
@@ -644,14 +644,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
             <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
           {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','returned','cancelled'].includes(r.status))
-            ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
+            ? <Body role="status" color="muted">لا توجد طلبات وصل لي سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? (
           history.denied ? null : <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل طلبات وصل لي</Button>
         ) : rows.length === 0 ? (
-          <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
+          <EmptyState role="status" title="لا توجد طلبات وصل لي بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
           historyPage.visible.map(row => (
             <Stack key={row.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
@@ -710,7 +710,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           ))
         )}
         {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
-        {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض طرود سابقة إضافية</Button> : null}
+        {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض طلبات وصل لي سابقة إضافية</Button> : null}
       </Card>
     </Stack>
   );

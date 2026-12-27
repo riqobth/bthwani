@@ -60,7 +60,7 @@ const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: "المستلم غير متاح",
   invalid_address: "العنوان غير واضح أو غير صحيح",
   recipient_refused: "رفض المستلم الاستلام",
-  damaged: "تلف الطرد",
+  damaged: "تلف الغرض",
   other: "سبب آخر",
 };
 
@@ -200,7 +200,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
           handleScopedError(err);
           if (err.status === 403) {
             setResolving(null);
-            setError("لا تتوفر صلاحية معالجة استثناءات الطرود لهذا الحساب.");
+            setError("لا تتوفر صلاحية معالجة استثناءات طلبات وصل لي لهذا الحساب.");
           }
           return;
         }
@@ -374,12 +374,12 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
           loading={loading}
           scroll={{ x: 840 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: <Empty description={statusFilter === "all" ? "لا توجد طلبات طرود مستقلة بعد" : "لا توجد طرود بهذه الحالة"} /> }}
+          locale={{ emptyText: <Empty description={statusFilter === "all" ? "لا توجد طلبات وصل لي بعد" : "لا توجد طلبات وصل لي بهذه الحالة"} /> }}
         />
       </Space>
       <Modal
         open={!!editing}
-        title={editing ? `تحديث الطلب وصل لي #${editing.id}` : "تحديث الطرد"}
+        title={editing ? `تحديث طلب وصل لي #${editing.id}` : "تحديث طلب وصل لي"}
         okText="حفظ التحديث"
         cancelText="إلغاء"
         okButtonProps={{ loading: saving }}
@@ -400,7 +400,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       </Modal>
       <Modal
         open={!!resolving}
-        title={resolving ? `إغلاق تعذّر الطلب وصل لي #${resolving.id}` : "إغلاق تعذّر الطرد"}
+        title={resolving ? `إغلاق تعذّر طلب وصل لي #${resolving.id}` : "إغلاق حالة تعذّر التسليم"}
         okText="تأكيد الإغلاق"
         cancelText="إلغاء"
         okButtonProps={{ loading: resolvingBusy }}
@@ -421,7 +421,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
             options={resolveStatusOptions.filter(option => option.value !== "returned" ||
               !!resolving && parcelReturnAllowed(resolving.exceptionReason, resolving.parcelPolicyReturnReasons))} />
           {resolving && !parcelReturnAllowed(resolving.exceptionReason, resolving.parcelPolicyReturnReasons) ?
-            <Alert type="info" showIcon title="سياسة الطرد لا تسمح بالإرجاع لهذا السبب." /> : null}
+            <Alert type="info" showIcon title="سياسة وصل لي لا تسمح بالإرجاع لهذا السبب." /> : null}
           <Input.TextArea aria-label="ملاحظة تشغيلية اختيارية للعميل" rows={3} maxLength={240} placeholder="ملاحظة تشغيلية اختيارية للعميل" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
         </Space>
       </Modal>

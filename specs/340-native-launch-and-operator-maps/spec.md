@@ -2,7 +2,7 @@
 
 ## Scope
 
-Development environment work is tracked in [#2](https://github.com/riqobth/bthwani/issues/2). The map previews support the existing [ride](../225-ride-access-and-pins/spec.md) and [parcel](../224-parcel-access-and-pins/spec.md) journeys and service requests. This work does not change their data contracts or grant access to locations.
+Development environment work is tracked in [#2](https://github.com/riqobth/bthwani/issues/2). The map previews support the existing [ride](../225-ride-access-and-pins/spec.md) and [parcel](../224-parcel-access-and-pins/spec.md) journeys and their requests. This work does not change their data contracts or grant access to locations.
 
 ## Acceptance
 

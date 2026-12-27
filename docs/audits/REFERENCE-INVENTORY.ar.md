@@ -44,11 +44,11 @@
 
 | المالك | المسؤولية والقرار | متابعة القبول |
 |---|---|---|
-| العميل | الاكتشاف والمتاجر والسلال والطلبات والحساب والدعم، والنقل والطرود والتسوق العالمي داخل التطبيق | [#52](https://github.com/riqobth/bthwani/issues/52)، [#56](https://github.com/riqobth/bthwani/issues/56)، [#57](https://github.com/riqobth/bthwani/issues/57)، [#91](https://github.com/riqobth/bthwani/issues/91) |
+| العميل | الاكتشاف والمتاجر والسلال والطلبات والحساب والدعم، والنقل و«وصل لي» والتسوق العالمي داخل التطبيق | [#52](https://github.com/riqobth/bthwani/issues/52)، [#56](https://github.com/riqobth/bthwani/issues/56)، [#57](https://github.com/riqobth/bthwani/issues/57)، [#91](https://github.com/riqobth/bthwani/issues/91) |
 | التاجر | المتجر والمظهر والموظفون والكتالوج والمشتريات والمخزون والتحضير والعروض | [#24](https://github.com/riqobth/bthwani/issues/24)، [#54](https://github.com/riqobth/bthwani/issues/54)، [#58](https://github.com/riqobth/bthwani/issues/58) |
-| الكابتن | المهام والرحلات والطرود والمركبات والحيازة والمستحقات | [#55](https://github.com/riqobth/bthwani/issues/55)، [#23](https://github.com/riqobth/bthwani/issues/23) |
+| الكابتن | المهام والرحلات و«وصل لي» والمركبات والحيازة والمستحقات | [#55](https://github.com/riqobth/bthwani/issues/55)، [#23](https://github.com/riqobth/bthwani/issues/23) |
 | المشغل | مراجعة المتاجر والكتالوج والطلبات والتوزيع والمالية والمحتوى والدعم والسياسات والتحليلات | [#29](https://github.com/riqobth/bthwani/issues/29)، [#59](https://github.com/riqobth/bthwani/issues/59)، [#60](https://github.com/riqobth/bthwani/issues/60)، [#85](https://github.com/riqobth/bthwani/issues/85) |
-| الخدمات | الهوية والأذونات والكتالوج والمخزون والتجارة والتوزيع والمالية والجغرافيا والإشعارات والمحتوى والترويج والدعم والنقل والطرود والتسوق والتطوير والمظهر | تتبع كل عقد إلى SQL والمستهلك والاختبارات لدى مالكه. لا يثبت وجود المسار قبول الرحلة |
+| الخدمات | الهوية والأذونات والكتالوج والمخزون والتجارة والتوزيع والمالية والجغرافيا والإشعارات والمحتوى والترويج والدعم والنقل و«وصل لي» والتسوق والتطوير والمظهر | تتبع كل عقد إلى SQL والمستهلك والاختبارات لدى مالكه. لا يثبت وجود المسار قبول الرحلة |
 
 ## حدود المراجعة
 

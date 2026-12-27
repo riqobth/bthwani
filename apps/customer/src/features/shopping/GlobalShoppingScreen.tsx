@@ -16,7 +16,7 @@ const labels:Record<string,string>={
  purchasing:'جارٍ الشراء',purchase_unknown:'نتيجة الشراء قيد التحقق',purchased:'تم الشراء',
  received_hub:'وصل إلى المركز',grouped_assigned:'أُسند للتوصيل المحلي',delivered:'تم التسليم',delivery_unverified:'تسليم سابق يحتاج تأكيدك',
  group_assignment_unverified:'إسناد سابق يحتاج التحقق من العهدة',legacy_delivery_confirmed:'أكدت استلام الطلب السابق',
- legacy_hub_unverified:'الطرد في المركز وتحتاج بياناته السابقة للمراجعة',cancelled:'ملغي',
+ legacy_hub_unverified:'الغرض في المركز، وبياناته السابقة بحاجة إلى مراجعة',cancelled:'ملغي',
 };
 
 export function GlobalShoppingScreen({client,session,scope,person}:{client:Client;session:Session;scope:string;person:number}){

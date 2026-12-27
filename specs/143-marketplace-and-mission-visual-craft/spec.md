@@ -11,7 +11,7 @@
 - `apps/customer/src/features/discovery/MarketplaceResults.tsx`:
   - Add a responsive **«خدمات بثواني»** hub below the hero banner (when `!browseOnly`) with 3 semantic service cards:
     - المتاجر والطلبات (`shopping-bag`) → `browse=1`
-    - توصيل الطرود (`package`) → `parcels=1`
+    - وصل لي (`package`) → `parcels=1`
     - نقل الركاب (`map`) → `rides=1`
   - Add subtle `elevation.card` depth to store cards in the marketplace grid while preserving `testID`, badges, and Arabic copy.
 - `apps/captain/src/features/delivery/CaptainScreen.tsx`:

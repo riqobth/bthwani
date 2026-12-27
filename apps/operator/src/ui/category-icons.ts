@@ -3,7 +3,7 @@ import {discoveryCategoryIcons,discoveryVerticalIcons,productCategoryIcons,type 
 export const categoryIconLabels:Record<BuiltinProductCategoryIcon,string>={
  grid:'شبكة', 'shopping-bag':'حقيبة تسوق', 'shopping-cart':'عربة تسوق',
  coffee:'قهوة',heart:'قلب',smartphone:'هاتف',home:'منزل',droplet:'قطرة',
- book:'كتاب',package:'طرد',briefcase:'حقيبة عمل',gift:'هدية',truck:'شاحنة',
+ book:'كتاب',package:'غرض',briefcase:'حقيبة عمل',gift:'هدية',truck:'شاحنة',
  map:'خريطة','plus-circle':'علامة إضافة',sun:'شمس',monitor:'شاشة',
  shirt:'ملابس',star:'نجمة',tool:'أدوات',layers:'طبقات',music:'موسيقى',
  camera:'كاميرا',tag:'وسم',

@@ -71,12 +71,12 @@ function Delivery({client,session,scope,item,onChanged}:{client:Props['client'];
  return <Card gap="sm">
   <Body emphasis="strong">{'طلب '+item.requestId}</Body>
   {notice?<Body color="muted">{notice}</Body>:null}
-  {item.state==='return_pending'?<Body>الطرد في طريقه للعودة إلى المركز.</Body>:<>
-   <Body>بعد استلام الطرد، أدخل رمز التسليم الذي يعرضه الكابتن.</Body>
+  {item.state==='return_pending'?<Body>الغرض في طريقه للعودة إلى المركز.</Body>:<>
+   <Body>بعد استلام الغرض، أدخل رمز التسليم الذي يعرضه الكابتن.</Body>
    <Field label="رمز التسليم" value={proof} onChangeText={v=>setProof(v.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,8))}
     autoCapitalize="characters" autoCorrect={false} disabled={busy||!!pending}/>
    {pending?<Button disabled={busy} onPress={()=>void send(pending,true)}>إعادة محاولة التأكيد نفسه</Button>:
-    <Button variant="primary" disabled={busy||!!until||proof.length!==8} onPress={confirm}>تأكيد استلام الطرد</Button>}
+    <Button variant="primary" disabled={busy||!!until||proof.length!==8} onPress={confirm}>تأكيد استلام الغرض</Button>}
   </>}
  </Card>;
 }
@@ -101,7 +101,7 @@ export function LegacyDeliveryConfirmation({client,session,scope,id,revision,onC
   }finally{writing.current=false;setBusy(false)}
  }
  return <Stack gap="xs">
-  <Body color="muted">هذا تسليم سابق لا توجد له عهدة موثقة. أكد الاستلام فقط إذا استلمت الطرد بالفعل.</Body>
+  <Body color="muted">هذا تسليم سابق لا توجد له عهدة موثقة. أكد الاستلام فقط إذا استلمت الغرض بالفعل.</Body>
   {notice?<Body color="muted">{notice}</Body>:null}
   <Button variant="primary" disabled={busy} onPress={()=>void confirm()}>{uncertain?'إعادة محاولة التأكيد نفسه':'تأكيد استلام الطلب السابق'}</Button>
  </Stack>;

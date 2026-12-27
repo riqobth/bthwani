@@ -71,7 +71,7 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
   {label:'متاجر بانتظار المراجعة',value:loading?undefined:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
   {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
   {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):cases,icon:'support',target:'support'},
-  {label:'طرود مستقلة نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
+  {label:'طلبات وصل لي نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
   {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility'},
   {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners'},
  ] as const;
