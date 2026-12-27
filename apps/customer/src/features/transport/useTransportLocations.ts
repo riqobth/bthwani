@@ -1,46 +1,44 @@
-import { useCallback, useState } from 'react';
-import type { ActiveServiceArea, CustomerAddress } from '@bthwani/api-client';
-import { savedAddressPin } from '../addresses/saved-address-pin';
-
-type Stop = 'pickup' | 'dropoff';
-type Location = {
-  areaId: number | undefined;
-  address: string;
-  accessNote: string;
-  latitude: string;
-  longitude: string;
-};
-type Locations = Record<Stop, Location>;
-
-function emptyLocation(areaId?: number): Location {
-  return { areaId, address: '', accessNote: '', latitude: '', longitude: '' };
-}
+import { useCallback, useRef, useState } from "react";
+import type { ActiveServiceArea, CustomerAddress } from "@bthwani/api-client";
+import { savedAddressPin } from "../addresses/saved-address-pin";
+import {
+  changeTransportLocation,
+  changeTransportArea,
+  emptyTransportLocation,
+  reconcileTransportLocations,
+  type TransportLocation,
+  type TransportLocations,
+  type TransportStop,
+} from "./transport-locations";
 
 export function useTransportLocations() {
-  const [locations, setLocations] = useState<Locations>(() => ({
-    pickup: emptyLocation(),
-    dropoff: emptyLocation(),
+  const areasInitialized = useRef(false);
+  const [locations, setLocations] = useState<TransportLocations>(() => ({
+    pickup: emptyTransportLocation(),
+    dropoff: emptyTransportLocation(),
   }));
 
-  const update = useCallback((stop: Stop, change: (location: Location) => Location) => {
+  const update = useCallback((stop: TransportStop, change: (location: TransportLocation) => TransportLocation) => {
     setLocations(current => ({ ...current, [stop]: change(current[stop]) }));
   }, []);
 
-  const changeLocation = useCallback((stop: Stop, areaId: number | undefined, address: string) => {
-    update(stop, current => current.areaId === areaId && current.address === address
-      ? current
-      : { ...emptyLocation(areaId), address });
+  const changeLocation = useCallback((stop: TransportStop, areaId: number | undefined, address: string) => {
+    update(stop, current => changeTransportLocation(current, areaId, address));
   }, [update]);
 
-  const setAccessNote = useCallback((stop: Stop, accessNote: string) => {
+  const changeArea = useCallback((stop: TransportStop, areaId: number) => {
+    update(stop, current => changeTransportArea(current, areaId));
+  }, [update]);
+
+  const setAccessNote = useCallback((stop: TransportStop, accessNote: string) => {
     update(stop, current => ({ ...current, accessNote }));
   }, [update]);
 
-  const setPin = useCallback((stop: Stop, latitude: string, longitude: string) => {
+  const setPin = useCallback((stop: TransportStop, latitude: string, longitude: string) => {
     update(stop, current => ({ ...current, latitude, longitude }));
   }, [update]);
 
-  const selectAddress = useCallback((stop: Stop, saved: CustomerAddress) => {
+  const selectAddress = useCallback((stop: TransportStop, saved: CustomerAddress) => {
     const [latitude, longitude] = savedAddressPin(saved);
     update(stop, current => {
       const sameLocation = current.areaId === saved.serviceAreaId &&
@@ -50,32 +48,21 @@ export function useTransportLocations() {
         address: saved.address,
         latitude,
         longitude,
-        accessNote: sameLocation ? current.accessNote : '',
+        accessNote: sameLocation ? current.accessNote : "",
       };
     });
   }, [update]);
 
-  const reconcileAreas = useCallback((areas: ActiveServiceArea[], initialize: boolean) => {
-    const reconcile = (current: Location): Location => {
-      if (current.areaId === undefined) {
-        return initialize ? { ...current, areaId: areas[0]?.serviceAreaId } : current;
-      }
-      return areas.some(area => area.serviceAreaId === current.areaId) ? current : emptyLocation();
-    };
-    setLocations(current => ({ pickup: reconcile(current.pickup), dropoff: reconcile(current.dropoff) }));
-  }, []);
-
-  const clearAreas = useCallback(() => {
-    setLocations(current => ({
-      pickup: { ...current.pickup, areaId: undefined },
-      dropoff: { ...current.dropoff, areaId: undefined },
-    }));
+  const reconcileAreas = useCallback((areas: ActiveServiceArea[]) => {
+    const initialize = !areasInitialized.current;
+    if (areas.length) areasInitialized.current = true;
+    setLocations(current => reconcileTransportLocations(current, areas, initialize));
   }, []);
 
   const resetDetails = useCallback(() => {
     setLocations(current => ({
-      pickup: emptyLocation(current.pickup.areaId),
-      dropoff: emptyLocation(current.dropoff.areaId),
+      pickup: emptyTransportLocation(current.pickup.areaId),
+      dropoff: emptyTransportLocation(current.dropoff.areaId),
     }));
   }, []);
 
@@ -83,5 +70,5 @@ export function useTransportLocations() {
     setLocations(current => ({ pickup: current.dropoff, dropoff: current.pickup }));
   }, []);
 
-  return { ...locations, changeLocation, setAccessNote, setPin, selectAddress, reconcileAreas, clearAreas, resetDetails, swap };
+  return { ...locations, changeLocation, changeArea, setAccessNote, setPin, selectAddress, reconcileAreas, resetDetails, swap };
 }

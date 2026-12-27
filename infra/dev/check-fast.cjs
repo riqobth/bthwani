@@ -253,6 +253,15 @@ function planChecks(files, options = {}) {
       ],
     });
   }
+  const transportLocationFiles = files.some(file =>
+    /^apps\/customer\/src\/features\/(?:transport\/(?:transport-locations|useTransportLocations|TransportAreaStatus)\.|logistics\/ParcelsPanel\.|mobility\/RidesPanel\.)/.test(file));
+  if (transportLocationFiles) {
+    steps.push({
+      id: 'transport-location-tests', label: 'Customer transport location tests', cmd: process.execPath,
+      args: ['--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
+        'apps/customer/src/features/transport/transport-locations.test.mjs'],
+    });
+  }
   if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
     steps.push({
       id: 'check-selection-tests', label: 'Check selection tests', cmd: process.execPath,

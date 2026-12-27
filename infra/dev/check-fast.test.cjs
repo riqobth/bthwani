@@ -39,3 +39,10 @@ test("backend changes run Go tests", () => {
 test("documentation changes do not run unrelated command tests", () => {
   assert.ok(!ids(["docs/PRODUCT.md"]).includes("merchant-command-tests"));
 });
+
+test("transport location changes run the shared journey tests", () => {
+  assert.ok(ids(["apps/customer/src/features/mobility/RidesPanel.tsx"]).includes("transport-location-tests"));
+  assert.ok(ids(["apps/customer/src/features/logistics/ParcelsPanel.tsx"]).includes("transport-location-tests"));
+  assert.ok(ids(["apps/customer/src/features/transport/transport-locations.ts"]).includes("transport-location-tests"));
+  assert.ok(ids(["apps/customer/src/features/transport/TransportAreaStatus.tsx"]).includes("transport-location-tests"));
+});

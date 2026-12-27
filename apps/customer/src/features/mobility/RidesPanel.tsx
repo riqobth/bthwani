@@ -30,6 +30,8 @@ import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
+import { canSubmitTransportRequest, type TransportAreaRead } from '../transport/transport-locations';
+import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
@@ -68,7 +70,7 @@ function RideRating({ ride, client, session, onUpdated, onDenied }: {
     try {
       const page = await client.customerRideHistory(session, { id: ride.id });
       const current = [...page.active, ...page.items].find(item => item.id === ride.id);
-      if (!current || current.status !== 'completed') throw new ServiceError(503);
+      if (current?.status !== 'completed') throw new ServiceError(503);
       onUpdated(current);
       if (current.rating != null) setSaved(current.rating);
       setBlocked(false);
@@ -123,10 +125,11 @@ function RideRating({ ride, client, session, onUpdated, onDenied }: {
 
 export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
-  const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
+  const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
+  const areas = areaRead.areas;
   const savedAddresses = useServiceAddresses(client, session);
-  const { pickup, dropoff, changeLocation, setAccessNote, setPin, selectAddress,
-    reconcileAreas, clearAreas, resetDetails } = useTransportLocations();
+  const { pickup, dropoff, changeLocation, changeArea, setAccessNote, setPin, selectAddress,
+    reconcileAreas, resetDetails } = useTransportLocations();
   const { areaId: pickupAreaId, address: pickupAddress, accessNote: pickupAccessNote,
     latitude: pickupLat, longitude: pickupLng } = pickup;
   const { areaId: dropoffAreaId, address: dropoffAddress, accessNote: dropoffAccessNote,
@@ -141,11 +144,12 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState<PendingRide>();
   const [checkpointId, setCheckpointId] = useState<string>();
+  const canSubmitLocations = canSubmitTransportRequest(!!pending, { pickup, dropoff }, areas);
   const [restoring, setRestoring] = useState(true);
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
-  const areaDefaultsInitialized = useRef(false);
+  const loadGeneration = useRef(0);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerRideHistory(session,query), [client, session]);
   const history = useServiceHistory<Ride>(fetchPage,rows,setRows);
@@ -165,6 +169,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   });
 
   const load = useCallback(async (message = '') => {
+    const generation = ++loadGeneration.current;
+    setAreaRead({ status: 'loading', areas: [] });
     resetPolling();
     setLoading(true);
     setError('');
@@ -173,6 +179,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         fetchPage(),
         client.listActiveServiceAreas(),
       ]);
+      if (generation !== loadGeneration.current) return;
       const errors: string[] = [];
       if (ridesRes.status === 'fulfilled') {
         history.firstPage(ridesRes.value);
@@ -182,24 +189,20 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       }
       if (areasRes.status === 'fulfilled') {
         const serviceAreas = areasRes.value;
-        setAreas(serviceAreas);
-        const firstArea = serviceAreas[0];
-        const initialize = !areaDefaultsInitialized.current;
-        if (firstArea) areaDefaultsInitialized.current = true;
-        reconcileAreas(serviceAreas, initialize);
+        setAreaRead({ status: 'ready', areas: serviceAreas });
+        reconcileAreas(serviceAreas);
       } else {
-        setAreas([]);
-        clearAreas();
-        errors.push('تعذّر تحميل مناطق الخدمة.');
+        setAreaRead({ status: 'failed', areas: [] });
       }
       setError(errors.length ? `${errors.join(' ')} أعد المحاولة.` : message);
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [client, resetPolling, fetchPage, history.firstPage, reconcileAreas, clearAreas]);
+  }, [client, resetPolling, fetchPage, history.firstPage, reconcileAreas]);
 
   useEffect(() => {
     void load();
+    return () => { loadGeneration.current++; };
   }, [load]);
 
   const acceptReceipt = useCallback((ride: Ride, requestId: string) => {
@@ -248,8 +251,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   useEffect(() => { void restore(); }, [restore]);
 
   async function submit() {
-    if (busy || restoring || storageBlocked || sending.current || !pickupAreaId || !dropoffAreaId) return;
-    if (!pickupAddress.trim() || !dropoffAddress.trim()) {
+    const requestPickupArea = pending?.pickupAreaId ?? pickupAreaId;
+    const requestDropoffArea = pending?.dropoffAreaId ?? dropoffAreaId;
+    if (busy || restoring || storageBlocked || sending.current || !requestPickupArea || !requestDropoffArea || !canSubmitLocations) return;
+    if (!pending && (!pickupAddress.trim() || !dropoffAddress.trim())) {
       setError('أدخل نقطة الانطلاق والوجهة.');
       return;
     }
@@ -264,8 +269,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
       return;
     }
     const intent = pending ?? {
-      requestId: checkpointId ?? uuid.v4(), pickupAreaId, pickupAddress: pickupAddress.trim(),
-      dropoffAreaId, dropoffAddress: dropoffAddress.trim(), vehicleClass,
+      requestId: checkpointId ?? uuid.v4(), pickupAreaId: requestPickupArea, pickupAddress: pickupAddress.trim(),
+      dropoffAreaId: requestDropoffArea, dropoffAddress: dropoffAddress.trim(), vehicleClass,
       ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
       ...(parsedPickupPin !== 'invalid' && parsedPickupPin.lat !== null && parsedPickupPin.lng !== null
         ? { pickupLatitude: parsedPickupPin.lat, pickupLongitude: parsedPickupPin.lng }
@@ -421,6 +426,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
             </Button>
           ))}
         </Row>
+        <TransportAreaStatus read={areaRead} disabled={busy} onRetry={() => void load()} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
           latitude={pickupLat} longitude={pickupLng}
@@ -432,7 +438,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
             <Body emphasis="strong">منطقة الانطلاق</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeLocation('pickup', a.serviceAreaId, ''); }}>
+                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeArea('pickup', a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -456,7 +462,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
             <Body emphasis="strong">منطقة الوصول</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeLocation('dropoff', a.serviceAreaId, ''); }}>
+                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeArea('dropoff', a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -473,7 +479,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || !canSubmitLocations} onPress={() => void submit()}>
           {pending ? 'إعادة محاولة الطلب نفسه' : 'طلب الرحلة'}
         </Button>
         {recoveryMessage ? <Banner tone="warning" role="status">{recoveryMessage}</Banner> : null}
@@ -554,9 +560,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
                       : 'تغيّرت تفاصيل الرحلة. راجع الأجرة مجددًا قبل الموافقة.'}
                   </Body> : null}
                   <Button variant="primary" disabled={busy} onPress={() => {
+                    if (ride.fareMinor == null || !ride.fareCurrency) return;
                     setError('');
                     setFareReview({
-                      id: ride.id, revision: ride.revision, amount: ride.fareMinor!, currency: ride.fareCurrency!,
+                      id: ride.id, revision: ride.revision, amount: ride.fareMinor, currency: ride.fareCurrency,
                     });
                   }}>مراجعة الأجرة</Button>
                 </Stack>

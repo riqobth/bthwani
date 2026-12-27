@@ -37,6 +37,8 @@ import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
+import { canSubmitTransportRequest, type TransportAreaRead } from '../transport/transport-locations';
+import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
@@ -117,18 +119,20 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
-  const areaDefaultsInitialized = useRef(false);
+  const loadGeneration = useRef(0);
 
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
-  const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
+  const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
+  const areas = areaRead.areas;
   const [parcelPolicy, setParcelPolicy] = useState<ParcelPolicy | null>();
   const savedAddresses = useServiceAddresses(client, session);
-  const { pickup, dropoff, changeLocation, setAccessNote, setPin, selectAddress,
-    reconcileAreas, clearAreas, resetDetails, swap } = useTransportLocations();
+  const { pickup, dropoff, changeLocation, changeArea, setAccessNote, setPin, selectAddress,
+    reconcileAreas, resetDetails, swap } = useTransportLocations();
   const { areaId: pickupAreaId, address: pickupAddress, accessNote: pickupAccessNote,
     latitude: pickupLat, longitude: pickupLng } = pickup;
   const { areaId: dropoffAreaId, address: dropoffAddress, accessNote: dropoffAccessNote,
     latitude: dropoffLat, longitude: dropoffLng } = dropoff;
+  const canSubmitLocations = canSubmitTransportRequest(!!pending, { pickup, dropoff }, areas);
   const pickupPin = requiredParcelPin(pickupLat, pickupLng);
   const dropoffPin = requiredParcelPin(dropoffLat, dropoffLng);
   function swapLocations() {
@@ -174,6 +178,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   });
 
   const load = useCallback(async (message = '') => {
+    const generation = ++loadGeneration.current;
+    setAreaRead({ status: 'loading', areas: [] });
     resetPolling();
     setLoading(true);
     setParcelPolicy(undefined);
@@ -184,6 +190,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         client.listActiveServiceAreas(),
         client.customerParcelPolicy(session),
       ]);
+      if (generation !== loadGeneration.current) return;
       const errors: string[] = [];
       if (parcelsRes.status === 'fulfilled') {
         history.firstPage(parcelsRes.value);
@@ -194,15 +201,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       }
       if (areasRes.status === 'fulfilled') {
         const serviceAreas = areasRes.value;
-        setAreas(serviceAreas);
-        const firstArea = serviceAreas[0];
-        const initialize = !areaDefaultsInitialized.current;
-        if (firstArea) areaDefaultsInitialized.current = true;
-        reconcileAreas(serviceAreas, initialize);
+        setAreaRead({ status: 'ready', areas: serviceAreas });
+        reconcileAreas(serviceAreas);
       } else {
-        setAreas([]);
-        clearAreas();
-        errors.push('تعذّر تحميل مناطق الخدمة.');
+        setAreaRead({ status: 'failed', areas: [] });
       }
       if (policyRes.status === 'fulfilled') {
         const policy = policyRes.value;
@@ -216,12 +218,13 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       }
       setError(errors.length ? errors.join(' ') : message);
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [client, session, resetPolling, fetchPage, history.firstPage, reconcileAreas, clearAreas]);
+  }, [client, session, resetPolling, fetchPage, history.firstPage, reconcileAreas]);
 
   useEffect(() => {
     void load();
+    return () => { loadGeneration.current++; };
   }, [load]);
 
   const acceptReceipt = useCallback((receipt: ParcelRequest, requestId: string) => {
@@ -276,8 +279,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   }, [restore]);
 
   async function submit() {
-    if (busy || restoring || storageBlocked || sending.current || !pickupAreaId || !dropoffAreaId) return;
-    if (!pickupAddress.trim() || !dropoffAddress.trim() || !recipientName.trim() || !description.trim()) {
+    const requestPickupArea = pending?.pickupAreaId ?? pickupAreaId;
+    const requestDropoffArea = pending?.dropoffAreaId ?? dropoffAreaId;
+    if (busy || restoring || storageBlocked || sending.current || !requestPickupArea || !requestDropoffArea || !canSubmitLocations) return;
+    if (!pending && (!pickupAddress.trim() || !dropoffAddress.trim() || !recipientName.trim() || !description.trim())) {
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الغرض.');
       return;
     }
@@ -305,11 +310,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       if (!pickupPin || !dropoffPin) return;
       intent = {
         requestId: checkpointId ?? uuid.v4(),
-        pickupAreaId,
+        pickupAreaId: requestPickupArea,
         pickupAddress: pickupAddress.trim(),
         pickupLatitude: pickupPin.lat,
         pickupLongitude: pickupPin.lng,
-        dropoffAreaId,
+        dropoffAreaId: requestDropoffArea,
         dropoffAddress: dropoffAddress.trim(),
         dropoffLatitude: dropoffPin.lat,
         dropoffLongitude: dropoffPin.lng,
@@ -474,6 +479,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Button variant="secondary" disabled={busy || !!pending || (!pickupAddress && !dropoffAddress)}
           onPress={swapLocations}>تبديل الاستلام والتسليم</Button>
         <Body size="caption" color="muted">عند التبديل، أدخل اسم المستلم في موقع التسليم الجديد.</Body>
+        <TransportAreaStatus read={areaRead} disabled={busy} onRetry={() => void load()} />
         <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
           label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
           latitude={pickupLat} longitude={pickupLng}
@@ -485,7 +491,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
             <Body emphasis="strong">منطقة الاستلام</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeLocation('pickup', a.serviceAreaId, ''); }}>
+                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeArea('pickup', a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -510,7 +516,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
             <Body emphasis="strong">منطقة التسليم</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeLocation('dropoff', a.serviceAreaId, ''); }}>
+                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeArea('dropoff', a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -567,7 +573,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId || (!pending && (!pickupPin || !dropoffPin || parcelPolicy === undefined))} onPress={() => void submit()}>
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || (!pending && (!canSubmitLocations || !pickupPin || !dropoffPin || parcelPolicy === undefined))} onPress={() => void submit()}>
           {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب وصل لي'}
         </Button>
         {checkpointId || storageBlocked ? (
