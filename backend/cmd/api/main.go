@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/deliverystudy"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/riqobth/bthwani/backend/internal/web/customerstore"
 )
@@ -133,7 +134,7 @@ func main() {
 		}}
 	mux := http.NewServeMux()
 	registerProductRoutes(mux, productRoutes)
-	newDeliveryStudy().register(mux, a.Identity)
+	deliverystudy.New().Register(mux, a.Identity)
 	scopedIdentityMutation := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) == 0 &&
 			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {

@@ -1,0 +1,92 @@
+package internal_test
+
+import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const modulePrefix = "github.com/riqobth/bthwani/backend/internal/modules/"
+
+// allowedCrossModuleImports defines the explicit domain-to-domain import allowlist.
+// Cross-module imports outside this map require architectural review.
+var allowedCrossModuleImports = map[string]map[string]bool{
+	"commerce": {
+		"catalog": true,
+	},
+}
+
+// allowedCmdAPIFiles defines the bootstrap-only files permitted in cmd/api.
+// Domain simulations and business handlers must live under backend/internal/.
+var allowedCmdAPIFiles = map[string]bool{
+	"browser_write.go":  true,
+	"composition.go":    true,
+	"config.go":         true,
+	"main.go":           true,
+	"product_routes.go": true,
+}
+
+func TestBackendModuleBoundaries(t *testing.T) {
+	fset := token.NewFileSet()
+	modulesRoot := filepath.Join("modules")
+
+	err := filepath.WalkDir(modulesRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return err
+		}
+		rel, err := filepath.Rel(modulesRoot, path)
+		if err != nil {
+			return err
+		}
+		srcModule := strings.Split(filepath.ToSlash(rel), "/")[0]
+
+		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Errorf("parse %s: %v", path, err)
+			return nil
+		}
+		for _, imp := range file.Imports {
+			importPath := strings.Trim(imp.Path.Value, `"`)
+			if !strings.HasPrefix(importPath, modulePrefix) {
+				continue
+			}
+			rest := strings.TrimPrefix(importPath, modulePrefix)
+			parts := strings.Split(rest, "/")
+			targetModule := parts[0]
+			if targetModule == srcModule {
+				continue
+			}
+			if len(parts) > 1 && parts[1] == "internal" {
+				t.Errorf("%s imports private package %s of module %s", path, importPath, targetModule)
+				continue
+			}
+			if !allowedCrossModuleImports[srcModule][targetModule] {
+				t.Errorf("%s imports disallowed module %s (%s)", path, targetModule, importPath)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk modules: %v", err)
+	}
+}
+
+func TestCmdAPIBootstrapOnly(t *testing.T) {
+	cmdAPIRoot := filepath.Join("..", "cmd", "api")
+	entries, err := filepath.Glob(filepath.Join(cmdAPIRoot, "*.go"))
+	if err != nil {
+		t.Fatalf("glob cmd/api: %v", err)
+	}
+	for _, entry := range entries {
+		name := filepath.Base(entry)
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if !allowedCmdAPIFiles[name] {
+			t.Errorf("unexpected non-bootstrap file in cmd/api: %s (move domain logic under backend/internal/)", name)
+		}
+	}
+}
