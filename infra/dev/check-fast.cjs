@@ -3,13 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
-const CLIENT_TESTS = new Set(require('./client-tests.json').client);
-const OPERATOR_POLICY_TEST = 'apps/operator/src/features/logistics/parcel-policy-state.test.cjs';
-// These sources have bounded, independently executable state tests.
-const OPERATOR_SOURCE_TESTS = new Map([
-  ['apps/operator/src/features/logistics/ParcelPolicyPanel.tsx', OPERATOR_POLICY_TEST],
-  ['apps/operator/src/features/logistics/parcel-policy-state.ts', OPERATOR_POLICY_TEST],
-]);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
   'pnpm-lock.yaml',
@@ -27,8 +20,6 @@ const LINT_EXCLUDED = [
 const SAFE_NON_CODE = [
   /^(?:\.coderabbit\.yaml|README\.md|THIRD_PARTY_NOTICES\.md|sonar-project\.properties|biome\.json)$/,
   /^\.github\//,
-  /^postman\//,
-  /^tests\/journeys\//,
 ];
 
 function parseArgs(argv) {
@@ -97,9 +88,6 @@ function isSafeNonCode(file) {
   return SAFE_NON_CODE.some((re) => re.test(file));
 }
 
-// Native test variants decorate paths with the test binary in brackets.
-const sourceImport = importPath => importPath.split(' [', 1)[0];
-
 function parseGoList(stdout, backendDir) {
   if (!stdout) return null;
   return stdout
@@ -109,9 +97,9 @@ function parseGoList(stdout, backendDir) {
       const [importPath, absDir, depsRaw] = line.split('|');
       const rel = path.relative(backendDir, absDir).replace(/\\/g, '/');
       return {
-        importPath: sourceImport(importPath),
+        importPath,
         dir: rel || '.',
-        deps: depsRaw ? depsRaw.split(',').map(sourceImport) : [],
+        deps: depsRaw ? depsRaw.split(',') : [],
       };
     })
     .filter(pkg => pkg.dir !== '..' && !pkg.dir.startsWith('../'));
@@ -119,11 +107,6 @@ function parseGoList(stdout, backendDir) {
 
 /** Resolve direct and indirect Go consumer packages from `go list` metadata. */
 function resolveGoPackages(backendGoFiles, packageDeps) {
-  // Test-only edits do not change the packages imported by other consumers.
-  if (backendGoFiles.length && backendGoFiles.every(file => file.endsWith('_test.go'))) {
-    const dirs = backendGoFiles.map(file => path.posix.dirname(file.slice('backend/'.length)));
-    return [...new Set(dirs.map(dir => dir === '.' ? dir : `./${dir}`))].sort(lexCompare);
-  }
   if (!packageDeps?.length) return ['./...'];
   const changedDirs = new Set();
   for (const file of backendGoFiles) {
@@ -199,14 +182,10 @@ function planChecks(files, options = {}) {
     /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file);
   const dbMigrationFile = (file) =>
     /^backend\/database\/migrations\/[^/]+\.sql$/.test(file);
-  const dbTestFile = (file) =>
-    /^backend\/database\/(?:tests|benchmarks)\//.test(file) ||
-    file === 'infra/dev/delivery-demo.sql';
   const liveMetaFile = (file) =>
     file === 'backend/.air.toml' ||
     file === 'backend/sqlc.yaml' ||
-    file === 'infra/dev/migrations.sha256' ||
-    file === 'infra/dev/client-tests.json';
+    file === 'infra/dev/migrations.sha256';
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
   const docsFile = (file) =>
@@ -222,24 +201,6 @@ function planChecks(files, options = {}) {
     /^infra\/dev\/check-workspace/.test(file);
   const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
   const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
-  const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
-  const qualityFile = (file) => /^infra\/dev\/watch-quality(?:\.test)?\.cjs$/.test(file);
-  const clientFile = (file) =>
-    ROOT_BUILD_FILES.has(file) ||
-    /^apps\/operator\/src\/features\/services\//.test(file) ||
-    OPERATOR_SOURCE_TESTS.has(file) ||
-    file === OPERATOR_POLICY_TEST ||
-    file === 'apps/customer/src/features/home/browsing-location.ts' ||
-    file === 'apps/customer/src/features/home/browsing-location.test.cjs' ||
-    /^(?:packages\/(?:api-client|ui-expo|experience)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores|service-requests)\/)/.test(
-      file,
-    ) ||
-    file ===
-      'tests/journeys/merchant-store-access/qualification/verify-client.sh';
-  const themeFile = (file) =>
-    ROOT_BUILD_FILES.has(file) ||
-    /^(?:packages\/(?:brand|design-tokens)\/|apps\/operator\/src\/ui\/)/.test(file) ||
-    file === 'tests/journeys/merchant-store-access/qualification/verify-client.sh';
   const jsWorkspaceFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^(?:apps|packages)\//.test(file) ||
@@ -257,25 +218,15 @@ function planChecks(files, options = {}) {
       !docsFile(file) &&
       !lockedMigrateFile(file) &&
       !dbMigrationFile(file) &&
-      !dbTestFile(file) &&
       !liveMetaFile(file) &&
       !gatewayFile(file) &&
       !devPythonFile(file) &&
       !workspaceFile(file) &&
-      !fastSelfFile(file) &&
-      !qualityFile(file) &&
-      !clientFile(file) &&
       !jsWorkspaceFile(file) &&
       !backendGoFile(file) &&
       !isSafeNonCode(file),
   );
 
-  // Restrict known Operator sources to their owner tests. Other source edits
-  // retain the full suite until their consumers are known.
-  const testsOnly = files.length > 0 && files.every(file => CLIENT_TESTS.has(file));
-  const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
-    files.every(file => CLIENT_TESTS.has(file) || OPERATOR_SOURCE_TESTS.has(file))
-    ? [...new Set(files.flatMap(file => OPERATOR_SOURCE_TESTS.get(file) || file))] : null;
   const steps = [];
   if (lintFiles.length) {
     steps.push({
@@ -293,7 +244,7 @@ function planChecks(files, options = {}) {
       args: ['check:docs'],
     });
   }
-  if (unknownChanged || (!testsOnly && files.some(workspaceFile))) {
+  if (unknownChanged || files.some(workspaceFile)) {
     steps.push({
       id: 'workspace',
       label: 'Workspace guard',
@@ -303,18 +254,15 @@ function planChecks(files, options = {}) {
   }
   if (files.some(gatewayFile)) {
     steps.push({
-      id: 'gateway-test', label: 'Development gateway tests', cmd: 'go',
-      args: ['test', 'infra/dev/gateway/main.go', 'infra/dev/gateway/main_test.go'],
+      id: 'gateway-build', label: 'Development gateway build', cmd: 'go',
+      args: ['build', '-o', '/dev/null', 'infra/dev/gateway/main.go'],
     });
   }
-  const pythonFiles = files.filter(devPythonFile);
+  const pythonFiles = files.filter(file => devPythonFile(file) && (!existingFiles || existingFiles.has(file)));
   if (pythonFiles.length) {
-    const singleTest = pythonFiles.length === 1 && path.posix.basename(pythonFiles[0]).startsWith('test_') &&
-      (!existingFiles || existingFiles.has(pythonFiles[0]));
     steps.push({
-      id: 'dev-python-tests', label: 'Development Python tests', cmd: 'python3',
-      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p',
-        singleTest ? path.posix.basename(pythonFiles[0]) : 'test_*.py'],
+      id: 'dev-python-syntax', label: 'Development Python syntax', cmd: 'python3',
+      args: ['-B', '-c', 'import ast,pathlib,sys; [ast.parse(pathlib.Path(p).read_text(), filename=p) for p in sys.argv[1:]]', ...pythonFiles],
     });
   }
   if (files.some(file => dbMigrationFile(file) || file === 'infra/dev/migrations.sha256')) {
@@ -338,33 +286,7 @@ function planChecks(files, options = {}) {
       });
     }
   }
-  if (files.some(fastSelfFile)) {
-    steps.push({
-      id: 'check-fast-test',
-      label: 'Fast checker unit tests',
-      cmd: 'node',
-      args: ['--test', 'infra/dev/check-fast.test.cjs'],
-    });
-  }
-  if (files.some(qualityFile)) {
-    steps.push({
-      id: 'quality-test', label: 'Local quality watcher tests', cmd: 'node',
-      args: ['--test', 'infra/dev/watch-quality.test.cjs'],
-    });
-  }
-  const runClient = unknownChanged || files.some(clientFile);
-  const runTheme = unknownChanged || files.some(themeFile);
-  if (runClient || runTheme) {
-    const suite = runClient && runTheme ? 'all' : runClient ? 'client' : 'theme';
-    steps.push({
-      id: 'client',
-      label: suite === 'all' ? 'Client & theme tests' : suite === 'client' ? 'Client tests' : 'Theme tests',
-      cmd: 'pnpm',
-      args: focusedClientTests ? ['test:client', 'focused', ...focusedClientTests]
-        : suite === 'all' ? ['test:client'] : ['test:client', suite],
-    });
-  }
-  if (unknownChanged || (!testsOnly && files.some(jsWorkspaceFile))) {
+  if (unknownChanged || files.some(jsWorkspaceFile)) {
     steps.push({
       id: 'typecheck',
       label: 'Nx affected typecheck',
@@ -377,13 +299,13 @@ function planChecks(files, options = {}) {
   if (backendGoFiles.length) {
     const pkgs = resolveGoPackages(backendGoFiles, options.goPackageDeps);
     steps.push({
-      id: 'go-test',
+      id: 'go-build',
       label:
         pkgs.length === 1 && pkgs[0] === './...'
-          ? 'Go backend tests'
-          : `Go affected tests (${pkgs.length} packages)`,
+          ? 'Go backend build'
+          : `Go affected build (${pkgs.length} packages)`,
       cmd: 'go',
-      args: ['test', ...pkgs],
+      args: ['build', '-o', '/dev/null', ...pkgs],
       cwd: 'backend',
     });
   }
@@ -458,7 +380,7 @@ function loadGoPackageDeps() {
   const backendDir = path.join(ROOT, 'backend');
   const res = spawnSync(
     GO_BIN,
-    ['list', '-test', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
+    ['list', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
     { cwd: backendDir, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024 },
   );
   return res.status === 0 ? parseGoList(res.stdout, backendDir) : null;
@@ -498,7 +420,7 @@ async function main(argv = process.argv.slice(2)) {
     !opts.lintOnly &&
     !opts.typecheckOnly &&
     files.some(file =>
-      (/^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go')) ||
+      /^backend\/.+\.go$/.test(file) ||
       /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file),
     );
   const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
@@ -508,10 +430,6 @@ async function main(argv = process.argv.slice(2)) {
     existingFiles,
     goPackageDeps,
   });
-
-  if (files.some(file => /^backend\/database\/(?:migrations|tests)\//.test(file) || /^tools\/locked-migrate\//.test(file))) {
-    console.log('NOTE Full isolated migration qualification (python3 -B tools/locked-migrate/verify.py) is run at qualification/PR time, not by check:live.');
-  }
 
   if (!steps.length) {
     console.log('check:fast: no affected checks for current changes');

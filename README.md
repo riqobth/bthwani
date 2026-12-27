@@ -8,13 +8,8 @@ New independent multi-service product for Yemen. This is the active product repo
 - [Development](docs/DEVELOPMENT.md)
 - [Security](SECURITY.md)
 
-Current bootstrap verification (requires Python 3; no product dependencies):
+Check governance documents with `python3 -B tools/check-docs.py`.
 
-~~~sh
-python3 -B -m unittest discover -s tools -p 'test_*.py'
-python3 -B tools/check-docs.py
-~~~
-
-For a prepared Linux workstation, see [Merchant development and qualification](tests/journeys/merchant-store-access/README.md). Run `./dev live up` for the persistent synthetic Customer preview, `./dev live up all` (or `./dev live up customer merchant ...`) for multiple interfaces at once, or `./dev` for isolated qualification. A single same-origin gateway on `127.0.0.1:60279` routes each interface by hostname (`http://customer.localhost:60279`, `http://merchant.localhost:60279`, `http://captain.localhost:60279`, `http://operator.localhost:60279`) so browser cookies stay isolated per role while the API, identity service and database are shared. Stop one interface with `./dev live stop <role>`, or inspect all active services and URLs with `./dev live status`. See the [Customer and Captain delivery preview](tests/journeys/merchant-store-access/README.md#local-delivery-preview) for a funded sample order and handover.
+On a prepared Linux workstation, run `./dev live up` for the persistent synthetic Customer preview or `./dev live up all` for all interfaces. The same-origin gateway on `127.0.0.1:60279` routes Customer, Merchant, Captain and Operator by hostname. Stop an interface with `./dev live stop <role>` and inspect services with `./dev live status`. Run `./dev` for an isolated source build.
 
 Public visibility is not an outbound software license. Licensing and third-party asset admission require owner decisions before code adoption. The existing BTHWANI portfolio remains preserved outside this repository.
