@@ -24,3 +24,11 @@ cart and checkout recovery behavior.
    details expand on demand, while intake and stock warnings remain visible.
 6. Operator compact navigation fits the viewport and overview metrics use
    denser spacing on small screens.
+
+## Visual refinement
+
+Use border-led surfaces for ordinary cards and reserve elevation for focused
+content. Keep Captain mission steps readable at narrow widths, show task
+actions before secondary details, and remove repeated instructions. Use a
+compact neutral Merchant order summary and keep the pending action prominent.
+Refresh remains accessible as a secondary action.

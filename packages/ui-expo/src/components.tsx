@@ -168,7 +168,7 @@ export function Card({children,elevated=false,padding='lg',gap='md',testID,flex}
  children?:ReactNode;elevated?:boolean;padding?:Space;gap?:Space;testID?:string;flex?:number;
 }){
  const t=useDesignTheme();
- const shadow=elevated?elevation.raised:elevation.card;
+ const shadow=elevated?elevation.raised:elevation.none;
  return <View testID={testID} style={{flex,backgroundColor:elevated?t.elevated:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing[padding],gap:spacing[gap],...shadow}}>{children}</View>;
 }
 const metricTones:Record<BadgeTone,{color:ThemeColorRole;surface:ThemeColorRole}>={

@@ -97,31 +97,31 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   void onSettings(section).then(opened=>{if(!opened){setIntakeRevision(n=>n+1);setStockRevision(n=>n+1)}});
  }
  return <Stack gap="lg">
-  <Stack testID="merchant-current-orders" background="brand" radius="panel" padding="xl" gap="md">
+  <Stack testID="merchant-current-orders" background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
    <Row alignItems="center" gap="md">
     <Stack flex={1} gap="xs">
-     <Body size="caption" color="onBrandMuted">مساحة المتجر</Body>
-     <Title color="onBrand">الطلبات الحالية</Title>
+     <Body size="caption" color="muted">مساحة المتجر</Body>
+     <Title color="text">الطلبات الحالية</Title>
     </Stack>
     <Pressable accessibilityRole="button" accessibilityLabel="تحديث أعداد الطلبات" disabled={busy||summary===undefined}
      onPress={onRefreshSummary} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.minWidth,alignItems:'center',justifyContent:'center'}}>
-     <Feather name="refresh-cw" size={22} color={t.onBrandMuted}/>
+     <Feather name="refresh-cw" size={22} color={t.muted}/>
     </Pressable>
    </Row>
    {summary?<Row gap="sm">
-    <Stack flex={1} background="brandActive" radius="medium" padding="md" gap="xs">
-     <Title color="onBrand" align="center">{pendingCount}</Title><Body color="onBrandMuted" align="center">بانتظار القبول</Body>
+    <Stack flex={1} background="tint" radius="medium" padding="md" gap="xs">
+     <Title color="accent" align="center">{pendingCount}</Title><Body color="muted" align="center">بانتظار القبول</Body>
     </Stack>
-    <Stack flex={1} background="brandActive" radius="medium" padding="md" gap="xs">
-     <Title color="onBrand" align="center">{activeCount}</Title><Body color="onBrandMuted" align="center">قيد التجهيز والتسليم</Body>
+    <Stack flex={1} background="control" radius="medium" padding="md" gap="xs">
+     <Title color="text" align="center">{activeCount}</Title><Body color="muted" align="center">قيد التجهيز والتسليم</Body>
     </Stack>
-   </Row>:<Body role="status" color="onBrandMuted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
+   </Row>:<Body role="status" color="muted">{summary===null?'تعذّر قراءة أعداد الطلبات. حدّث للمحاولة مجددًا.':'جارٍ قراءة أعداد الطلبات…'}</Body>}
    {summary?<Stack flexDirection={wide?'row':'column'} alignItems={wide?'center':'stretch'} gap="sm">
     {pendingCount>0?<Button variant="primary" disabled={busy} onPress={onPendingOrders}>عرض الطلبات بانتظار القبول</Button>:
      activeCount>0?<Button variant="primary" disabled={busy} onPress={onActiveOrders}>عرض الطلبات الحالية</Button>:
      <Button disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>}
     {pendingCount>0&&activeCount>0?<Button disabled={busy} onPress={onActiveOrders}>عرض الطلبات الجارية</Button>:null}
-    <Body size="caption" color="onBrandMuted">آخر قراءة · {formatDate(summary.asOf)}</Body>
+    <Body size="caption" color="muted">آخر قراءة · {formatDate(summary.asOf)}</Body>
    </Stack>:summary===null?<Stack alignItems={wide?'flex-start':'stretch'}>
     <Button disabled={busy} onPress={onRefreshSummary}>إعادة قراءة الطلبات</Button>
    </Stack>:null}

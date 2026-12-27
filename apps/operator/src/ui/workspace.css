@@ -95,3 +95,12 @@
  .operator-overview-toolbar { gap: 8px; }
  .operator-overview-toolbar .ant-input-affix-wrapper { width: 100%; }
 }
+
+@media (max-width: 600px) {
+ .operator-header { padding: 8px 16px !important; gap: 8px !important; flex-wrap: nowrap !important; }
+ .operator-header-start { flex-basis: 0 !important; gap: 8px; }
+ .operator-global-search { width: auto; min-width: 0; }
+ .operator-header-actions { flex-shrink: 0; }
+ .operator-profile-label { display: none; }
+ .operator-profile-trigger { padding-inline: 8px !important; }
+}

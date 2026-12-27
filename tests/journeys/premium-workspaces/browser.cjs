@@ -27,11 +27,11 @@ async function run(){
      if(path==='/stores')return json([{id:1,name:'متجر الاختبار'}],{'X-Merchant-Context':'a'.repeat(64)});
      if(path==='/stores/1')return json({id:1,name:'متجر الاختبار'});
      if(path==='/stores/1/orders/summary')return summaryFails?fail(503):json({storeId:1,pending:2,accepted:1,ready:0,asOf:'2026-12-25T10:00:00Z'});
-     if(path==='/stores/1/draft')return json({name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'published',revision:'1'});
+     if(path==='/stores/1/draft')return json({categoryId:null,name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'published',revision:'1'});
      if(path==='/stores/1/availability')return json({acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
-      storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',
+      storeDeliveryEnabled:true,platformDeliveryEnabled:true,outsidePlatformHoursPolicy:'delivery_only',scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',
       weeklyHours:Array.from({length:7},()=>[]),closedDates:[],serviceAreas:[],revision:'1'});
-     if(path==='/stores/1/items')return json([]);
+     if(path==='/stores/1/items'||path==='/stores/1/captains')return json([]);
      if(path==='/stores/1/stock-priorities'){
       const days=Number(new URL(request.url()).searchParams.get('days'));
       return json({performance:{storeId:1,days,from:'2026-12-01T00:00:00Z',until:days===7?'2026-12-08T00:00:00Z':'2026-12-31T00:00:00Z',
@@ -45,7 +45,7 @@ async function run(){
      if(path==='/public/service-areas')return json([]);
      if(path==='/public/marketplace-items')return barcodeFails?fail(503):json([]);
      if(path==='/public/marketplace/variable-offers')return json([]);
-     if(path==='/operator/store-submissions')return json([{id:1,name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',
+     if(path==='/operator/store-submissions')return json([{id:1,categoryId:null,name:'متجر الاختبار',city:'صنعاء',address:'شارع حدة',activity:'بقالة',
       stage:'submitted',revision:'1',reviewNote:''}]);
      if(path==='/operator/orders/unsettled')return json(unsettled);
      if(path==='/operator/support/cases')return json({items:[],more:false});
@@ -91,7 +91,10 @@ async function run(){
     }else if(role==='merchant'){
      const focus=page.getByTestId('merchant-current-orders');
      await focus.getByText('بانتظار القبول',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'تفاصيل المتجر والمخزون والإحصاءات',exact:true}).click();
      await page.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'إخفاء تفاصيل المتجر',exact:true}).click();
+     await focus.scrollIntoViewIfNeeded();
      await capture();
      const refresh=focus.getByRole('button',{name:'تحديث أعداد الطلبات',exact:true});
      summaryFails=true;await refresh.click();

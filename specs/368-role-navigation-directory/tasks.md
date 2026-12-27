@@ -22,3 +22,7 @@ The live and fast checks passed before concurrent city-hours contract changes.
 A later live check failed while the generated StoreAvailability contract and
 its parser were being updated. Recheck the combined branch after that work
 is complete. No purchase was submitted in the invoice check.
+
+- [x] Simplify Captain mission progress and defer secondary details.
+- [x] Reduce shared card elevation and Merchant summary visual weight.
+- [x] Verify four Web workspaces at 320px and 1200px with synthetic reads.

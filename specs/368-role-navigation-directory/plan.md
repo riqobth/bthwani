@@ -13,3 +13,8 @@ The invoice footer publishes only the existing validated action and total to
 its containing sheet. Keep checkout decisions in CartReview. Use existing
 location-filtered stores for campaign visibility. Preserve task and inventory
 warnings while progressively revealing secondary role content.
+
+For the visual refinement, use the existing semantic surfaces and elevation
+tokens. Preserve Captain custody and confirmation actions and Merchant order
+readback. Verify responsive layouts with the premium workspace browser
+journey and refresh its fixtures to match the current API validators.

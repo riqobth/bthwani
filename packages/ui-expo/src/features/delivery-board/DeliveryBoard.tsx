@@ -35,7 +35,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=false,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=true,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
@@ -71,7 +71,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     </Stack>:
     <>
      {!logoutPending&&(!workspaceHeader||workspacePage||workspaceAccount)?<Stack gap="md">
-      {showRefresh?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
+      {showRefresh?<View style={compactRefresh?{alignItems:"flex-start"}:undefined}><Button compact={compactRefresh} variant={compactRefresh?"ghost":"secondary"} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>:null}
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}

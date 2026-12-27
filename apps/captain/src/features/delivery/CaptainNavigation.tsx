@@ -1,10 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {AccountPageHeading,Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
-import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
 const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
@@ -25,21 +25,18 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   </Stack>
   {links.map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
- return <Stack background="surface" borderWidth={1} borderColor="border" padding="sm" radius="card" gap="sm">
-  <Stack flexDirection="row" alignItems="center" gap="sm">
-   <BrandSignature appRole="captain" compact/><Body size="caption" color="muted">للكابتن</Body>
-   <View style={{flex:1}}/>
-
-  </Stack>
-  {page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null}
- </Stack>;
+ return page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null;
 }
 export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{page:CaptainPage;onAccountBack:()=>void;accountSectionOpen?:boolean}){
  const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'وصل لي':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
  const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الطرود وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
  if(page==='account')return <AccountPageHeading onBack={onAccountBack}
   backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
- return <WorkspaceHeading context="مساحة الكابتن" title={title} description={description}/>;
+ return <Stack gap="xs">
+  <Body size="caption" color="accent" emphasis="strong">مساحة الكابتن</Body>
+  <Title>{title}</Title>
+  <Body color="muted">{description}</Body>
+ </Stack>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
