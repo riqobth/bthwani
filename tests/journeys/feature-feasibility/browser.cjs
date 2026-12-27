@@ -22,21 +22,30 @@ async function verify() {
       if (path === '/operator/support/cases') return route.fulfill({ json: { items: [], more: false } });
       return route.fulfill({ status: 503, json: {} });
     });
-    await page.goto(origin + '/#/feature-feasibility');
-    await page.getByText('دراسات محلية تجريبية', { exact: true }).waitFor();
+    await page.goto(origin + '/#/delivery-subscriptions');
+    await page.getByText('دراسة اشتراك التوصيل', { exact: true }).waitFor();
     if (process.env.BTHWANI_FEASIBILITY_SCREENSHOT) {
-      await page.getByRole('region', { name: 'دراسات الجدوى' }).screenshot({
+      await page.getByRole('region', { name: 'اشتراكات التوصيل' }).screenshot({
         path: process.env.BTHWANI_FEASIBILITY_SCREENSHOT,
       });
     }
-    const audit = await new AxeBuilder({ page }).include('[aria-label="دراسات الجدوى"]')
+    const audit = await new AxeBuilder({ page }).include('[aria-label="اشتراكات التوصيل"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     assert.deepEqual(audit.violations.map(v => v.id), [], 'feasibility accessibility violations');
-    await page.getByLabel('سعر الشهر', { exact: true }).fill('1000');
+    await page.getByLabel('سعر الخطة التجريبي', { exact: true }).fill('1000');
+    await page.getByLabel('مدة الخطة بالأيام').fill('90');
+    await page.getByLabel('الحد الأدنى لقيمة الطلب').fill('600');
+    await page.getByRole('button', { name: 'معاينة صفحة العميل' }).click();
+    await page.getByText('معاينة داخلية فقط').waitFor();
+    await page.getByRole('button', { name: 'إغلاق معاينة العميل' }).click();
     await page.getByText('هامش المنصة التقديري (وحدة تجريبية)', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'بدء الاشتراك التجريبي' }).isDisabled(), true);
     await page.getByRole('checkbox', { name: 'أوافق على شروط الخطة التجريبية' }).check();
+    await page.getByRole('checkbox', { name: 'السماح بتجربة التجديد عند انتهاء المدة' }).check();
     await page.getByRole('button', { name: 'بدء الاشتراك التجريبي' }).click();
+    await page.getByRole('button', { name: 'تجربة توصيل طلب' }).click();
+    await page.getByText('قيمة الطلب أقل من الحد التجريبي').waitFor();
+    await page.getByLabel('قيمة الطلب التجريبي').fill('600');
     await page.getByRole('button', { name: 'تجربة توصيل طلب' }).click();
     await page.getByRole('button', { name: 'إعادة إرسال الطلب الأخير' }).click();
     await page.getByText(/1 من 4 توصيلات/).waitFor();
@@ -44,6 +53,17 @@ async function verify() {
     await page.getByRole('button', { name: 'الانتقال إلى نهاية المدة' }).click();
     await page.getByRole('button', { name: 'تجربة توصيل طلب' }).click();
     await page.getByText('انتهت مدة الخطة').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'تجربة التجديد' }).count(), 0);
+    await page.getByRole('button', { name: 'إعادة دورة الاشتراك' }).click();
+    await page.getByRole('checkbox', { name: 'أوافق على شروط الخطة التجريبية' }).check();
+    await page.getByRole('checkbox', { name: 'السماح بتجربة التجديد عند انتهاء المدة' }).check();
+    await page.getByRole('button', { name: 'بدء الاشتراك التجريبي' }).click();
+    await page.getByRole('button', { name: 'الانتقال إلى نهاية المدة' }).click();
+    await page.getByRole('checkbox', { name: 'أؤكد شروط التجديد التجريبي' }).check();
+    await page.getByRole('button', { name: 'تجربة التجديد' }).click();
+    await page.getByText(/0 من 4 توصيلات/).waitFor();
+    await page.goto(origin + '/#/feature-feasibility');
+    await page.getByText('دراسات محلية تجريبية', { exact: true }).waitFor();
     await page.getByRole('radio', { name: 'عجلة الجوائز' }).click();
     await page.getByLabel('رقم السحب من 0 إلى 9999').fill('9999');
     await page.getByRole('button', { name: 'إجراء سحب تجريبي' }).click();
@@ -75,8 +95,11 @@ async function verify() {
     await page.getByText('الميزانية لا تسمح بطلب جديد').waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.getByRole('radio', { name: 'اشتراك التوصيل' }).click();
-    assert.equal(await page.getByLabel('سعر الشهر', { exact: true }).inputValue(), '1000');
+    await page.getByRole('button', { name: 'فتح اشتراكات التوصيل في التسويق' }).click();
+    await page.getByRole('region', { name: 'اشتراكات التوصيل' }).waitFor();
+    await page.goto(origin + '/#/marketing-overview');
+    await page.getByRole('button', { name: 'فتح اشتراكات التوصيل' }).click();
+    await page.getByRole('region', { name: 'اشتراكات التوصيل' }).waitFor();
     assert.deepEqual(writes, [], 'studies must not send writes');
     console.log('PASS Operator feasibility studies, local state, compact layout and no writes');
   } finally {

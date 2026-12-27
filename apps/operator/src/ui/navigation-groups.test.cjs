@@ -8,7 +8,7 @@ const {navigationGroups,operatorGroupFor,personalSections}=process.env.BTHWANI_C
 test('each workspace belongs to exactly one expected domain',()=>{
  const expected={
   workspace:['overview'],stores:['stores','merchants','content-reviews'],products:['catalog'],orders:['order-monitor'],
-  marketing:['marketing-overview','marketing-campaigns','promotions','content-banners','marketing-results'],
+  marketing:['marketing-overview','delivery-subscriptions','marketing-campaigns','promotions','content-banners','marketing-results'],
   operations:['dispatch-monitor','captains','fleet','logistics','mobility','global-shopping'],finance:['wallets','payouts','wallet-changes','merchant-wallet-changes','captain-wallet-changes','ledger','captain-pay','captain-payouts','return-payment-evidence'],
   support:['support'],reports:['analytics'],platform:['discovery-categories','geography','policies','appearance','developer','feature-feasibility'],
  };
@@ -22,7 +22,7 @@ test('each workspace belongs to exactly one expected domain',()=>{
 test('workspace icons refer to the intended domain',()=>{
  const icons=Object.fromEntries(navigationGroups.flatMap(g=>g.items.map(([key,,icon])=>[key,icon])));
  const expected={overview:'overview',stores:'stores',merchants:'merchants','content-reviews':'stores',
-  catalog:'catalog','order-monitor':'catalog','marketing-overview':'marketing','marketing-campaigns':'marketing',
+  catalog:'catalog','order-monitor':'catalog','marketing-overview':'marketing','delivery-subscriptions':'marketing','marketing-campaigns':'marketing',
   promotions:'catalog','content-banners':'stores','marketing-results':'analytics','dispatch-monitor':'geography',
   captains:'captains',fleet:'captains',logistics:'catalog',mobility:'captains','global-shopping':'catalog',wallets:'wallets',payouts:'wallets','wallet-changes':'wallets','merchant-wallet-changes':'wallets','captain-wallet-changes':'wallets',ledger:'ledger','captain-pay':'ledger','captain-payouts':'wallets',
   'return-payment-evidence':'ledger',support:'support',analytics:'analytics','discovery-categories':'overview',geography:'geography',

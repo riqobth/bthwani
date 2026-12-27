@@ -142,6 +142,12 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
     <Button onClick={()=>onNavigate('dispatch-monitor',undefined,undefined,undefined,'expired-offers')}>عروض توصيل منتهية</Button>
    </Space>
   </Card>
+  <Card title="التسويق">
+   <Space wrap>
+    <Button onClick={()=>onNavigate('marketing-overview')}>نظرة عامة على التسويق</Button>
+    <Button onClick={()=>onNavigate('delivery-subscriptions')}>اشتراكات التوصيل</Button>
+   </Space>
+  </Card>
   <OrderAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
   <ShoppingAttention client={client} session={session} onNavigate={onNavigate} active={active} refresh={refresh}
    onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>

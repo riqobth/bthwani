@@ -504,3 +504,8 @@ ts	id	event	commit	hash	note	result
 2026-12-27T01:36:10Z	shopping-site-publication	run	4e15ef3c	1b4625a5de452b49	exit 0, 6.2 s	holds
 2026-12-27T01:36:35Z	shopping-site-publication	mutate	4e15ef3c	1b4625a5de452b49	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/shopping-site-publication.txt	killed 1 of 1
 2026-12-27T01:36:35Z	shopping-site-publication	sync	4e15ef3c	1b4625a5de452b49	Reviewed historical revision replay, migration-origin withdrawal evidence and exact host checks. The isolated SQL and planted permission defect checks passed.	holds
+2026-12-27T02:06:20Z	feasibility-scenarios	amend	30004504	f473db1724345f54	was {"property":"Synthetic scenarios bound prize exposure and preserve unresolved AI cost reservations without external effects","covers":"apps/operator/src/features/feasibility/feasibility.ts","command":"node --test apps/operator/src/features/feasibility/feasibility.test.cjs","level":"bounded"} evidence: Delivery study now snapshots duration, minimum and Store scope, and simulates explicit renewal consent.	unchecked
+2026-12-27T02:06:20Z	feasibility-scenarios	run	30004504	f473db1724345f54	exit 0, 0.3 s	holds
+2026-12-27T02:06:32Z	feasibility-scenarios	mutate	30004504	f473db1724345f54	killed 29, survived 11, invalid 0. 40 planted of 125 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 29 of 40
+2026-12-27T02:06:56Z	feasibility-scenarios	run	30004504	f473db1724345f54	exit 0, 0.2 s	holds
+2026-12-27T02:07:03Z	feasibility-scenarios	mutate	30004504	f473db1724345f54	killed 38, survived 2, invalid 0. 40 planted of 125 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 38 of 40

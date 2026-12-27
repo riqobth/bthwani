@@ -1,55 +1,120 @@
 # made by 100x verify mutate
 # command: node --test apps/operator/src/features/feasibility/feasibility.test.cjs
-# defect: apps/operator/src/features/feasibility/feasibility.ts:15 arithmetic: - becomes +
+# defect: apps/operator/src/features/feasibility/feasibility.ts:4 condition: !Number.isSafeInteger(value) || value < min || value > max becomes false
 # exit: 1
-# digest: aa10652fa3d741d9
-FAIL  feasibility-scenarios. a planted defect made the check fail at apps/operator/src/features/feasibility/feasibility.ts:15: arithmetic: - becomes + (exit 1)
-✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (5.128541ms)
-✔ delivery plan requires consent and preserves its terms, usage and expiry (1.0091ms)
-✔ delivery expiry denies a new order even when coverage remains (0.467288ms)
-✔ wheel enforces one spin per participant and reserves the largest prize before drawing (0.860909ms)
-✔ wheel estimate agrees with all possible draws and bounds exposure (18.243244ms)
-✔ listing needs review and expires before further inquiries (0.708614ms)
-✔ listing accepts each proposed category and enforces text and duration boundaries (0.657974ms)
-✔ participant and request identifiers reject malformed input (0.738671ms)
-✔ AI budget reserves once, holds unknown usage, reconciles and stops new requests (0.733902ms)
-✔ reported AI overrun is retained and blocks further reservations (0.403118ms)
-✔ paid intelligence estimates separate proposed revenue from maximum provider cost (0.432143ms)
-✔ the study rejects additional distinct requests at its storage limit (34.385007ms)
-✔ zero budget denies admission and unknown reservations survive repeated reconciliation (0.548306ms)
-ℹ tests 13
+# digest: 83e787cbc7830fe6
+FAIL  feasibility-scenarios. a planted defect made the check fail at apps/operator/src/features/feasibility/feasibility.ts:4: condition: !Number.isSafeInteger(value) || value < min || value > max becomes false (exit 1)
+✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (3.05845ms)
+✔ delivery plan requires consent and preserves its terms, usage and expiry (0.718724ms)
+✔ delivery expiry denies a new order even when coverage remains (0.294496ms)
+✔ delivery study freezes store scope, minimum and duration and requires separate renewal consent (0.66683ms)
+✖ delivery study rejects invalid scope and terms (0.56255ms)
+✔ delivery study includes zero values and the first day and rejects dates beyond its bound (0.593652ms)
+✔ wheel enforces one spin per participant and reserves the largest prize before drawing (0.743336ms)
+✖ wheel estimate agrees with all possible draws and bounds exposure (19.946341ms)
+✔ listing needs review and expires before further inquiries (0.986226ms)
+✖ listing accepts each proposed category and enforces text and duration boundaries (0.788579ms)
+✔ participant and request identifiers reject malformed input (0.877448ms)
+✔ AI budget reserves once, holds unknown usage, reconciles and stops new requests (1.140703ms)
+✔ reported AI overrun is retained and blocks further reservations (0.271521ms)
+✖ paid intelligence estimates separate proposed revenue from maximum provider cost (0.467226ms)
+✔ the study rejects additional distinct requests at its storage limit (27.735781ms)
+✔ zero budget denies admission and unknown reservations survive repeated reconciliation (0.596334ms)
+ℹ tests 16
 ℹ suites 0
-ℹ pass 12
-ℹ fail 1
+ℹ pass 11
+ℹ fail 5
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 249.172764
+ℹ duration_ms 212.037702
 
 ✖ failing tests:
 
 test at apps/operator/src/features/feasibility/feasibility.test.cjs:12:1
-✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (5.128541ms)
-  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
-  + actual - expected
-  
-    {
-      covered: 4,
-  +   margin: 2200,
-  -   margin: 200,
-      maximumCost: 1000,
-      savings: 400
-    }
-  
-      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:13:10)
+✖ delivery estimates cap covered orders and distinguish customer savings from platform margin (3.05845ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:16:10)
       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
       at Test.run (node:internal/test_runner/test:1432:25)
       at Test.start (node:internal/test_runner/test:1292:17)
       at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
-    generatedMessage: true,
+    generatedMessage: false,
     code: 'ERR_ASSERTION',
-    actual: { covered: 4, savings: 400, margin: 2200, maximumCost: 1000 },
-    expected: { covered: 4, savings: 400, margin: 200, maximumCost: 1000 },
-    operator: 'deepStrictEqual',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at apps/operator/src/features/feasibility/feasibility.test.cjs:66:1
+✖ delivery study rejects invalid scope and terms (0.56255ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:70:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at apps/operator/src/features/feasibility/feasibility.test.cjs:98:1
+✖ wheel estimate agrees with all possible draws and bounds exposure (19.946341ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:106:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at apps/operator/src/features/feasibility/feasibility.test.cjs:126:1
+✖ listing accepts each proposed category and enforces text and duration boundaries (0.788579ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:135:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at apps/operator/src/features/feasibility/feasibility.test.cjs:174:1
+✖ paid intelligence estimates separate proposed revenue from maximum provider cost (0.467226ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (<project>/apps/operator/src/features/feasibility/feasibility.test.cjs:179:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
     diff: 'simple'
   }

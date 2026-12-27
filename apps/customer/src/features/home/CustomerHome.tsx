@@ -6,9 +6,7 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import Feather from "@expo/vector-icons/Feather";
-import { Body,Button,EmptyState,SectionTitle,Stack } from "@bthwani/ui-expo/components";
-import { useDesignTheme } from "@bthwani/ui-expo/theme";
+import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
@@ -18,6 +16,7 @@ import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 import {CustomerAppearanceSettings} from "../account/CustomerAppearanceSettings";
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
+import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
 import {CustomerWalletTools} from "../account/CustomerWalletTools";
 import { AddressesPanel } from "../addresses/AddressesPanel";
@@ -90,7 +89,6 @@ async function loadCustomer(
   return firstFailure?partialBoardRead(data,firstFailure.reason):data;
 }
 export default function Customer() {
-  const theme = useDesignTheme();
   const draftBook = useCartDraftBook();
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
   const [locationOpen,setLocationOpen]=useState(false);
@@ -141,7 +139,7 @@ export default function Customer() {
 
   return (
     <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'}
-      showRefresh={page!=='account'||accountPanel==='addresses'||accountPanel==='wallet'}
+      showRefresh={!showSubscriptions&&(page!=='account'||accountPanel==='addresses'||accountPanel==='wallet')}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation} open={locationOpen} onOpenChange={setLocationOpen}/>}
@@ -175,16 +173,7 @@ export default function Customer() {
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        showSubscriptions?(
-          <Stack gap="md" testID="customer-subscriptions">
-            <EmptyState
-              icon={<Feather name="award" size={24} color={theme.accent}/>}
-              role="status"
-              title="الاشتراكات غير مفعّلة حاليًا"
-              description="لا توجد باقات اشتراك أو تجديد تلقائي نشطة في حسابك الآن. عند اعتماد الشروط والأسعار ستظهر هنا بوضوح قبل أي موافقة."
-              action={<Button variant="secondary" onPress={()=>router.replace('/')}>تصفح المتاجر</Button>}/>
-          </Stack>
-        ):parcels!==undefined||rides!==undefined?(
+        showSubscriptions?<CustomerDeliverySubscriptions/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>

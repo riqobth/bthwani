@@ -5,7 +5,7 @@ const source = process.env.BTHWANI_CLIENT_TEST_OUTPUT
   : './feasibility.ts';
 const {
   estimateDelivery, estimateWheel, drawWheel, createListing, changeListing,
-  startDeliveryPlan, useDeliveryPlan, cancelDeliveryPlan,
+  startDeliveryPlan, useDeliveryPlan, cancelDeliveryPlan, renewDeliveryPlan,
   createBudget, reserveBudget, markUnknown, settleBudget, stopBudget, estimateIntelligencePlan,
 } = require(source);
 
@@ -40,6 +40,48 @@ test('delivery expiry denies a new order even when coverage remains', () => {
   assert.equal(useDeliveryPlan(subscription, 'a', 34, true).orders.length, 1);
   assert.throws(() => useDeliveryPlan(subscription, 'a', 35, true));
   assert.throws(() => cancelDeliveryPlan(subscription, 35));
+});
+
+test('delivery study freezes store scope, minimum and duration and requires separate renewal consent', () => {
+  const plan = { price: 900, fee: 100, cost: 75, included: 3, durationDays: 90,
+    minimumSubtotal: 200, storeIds: ['restaurant-1'] };
+  let subscription = startDeliveryPlan(plan, true, 5, true);
+  plan.storeIds.push('restaurant-2');
+  assert.equal(subscription.endsDay, 95);
+  assert.throws(() => useDeliveryPlan(subscription, 'a', 6, true, { storeId: 'restaurant-2', subtotal: 200 }));
+  assert.throws(() => useDeliveryPlan(subscription, 'a', 6, true, { storeId: 'restaurant-1', subtotal: 199 }));
+  subscription = useDeliveryPlan(subscription, 'a', 6, true, { storeId: 'restaurant-1', subtotal: 200 });
+  assert.equal(subscription.orders.length, 1);
+  assert.throws(() => renewDeliveryPlan(subscription, 94, true));
+  assert.throws(() => renewDeliveryPlan(subscription, 95, false));
+  const renewed = renewDeliveryPlan(subscription, 95, true);
+  assert.equal(renewed.endsDay, 185);
+  assert.equal(renewed.renewalConsent, true);
+  assert.equal(renewDeliveryPlan(renewed, 185, true).endsDay, 275);
+  assert.deepEqual(renewed.orders, []);
+  assert.throws(() => renewDeliveryPlan(cancelDeliveryPlan(subscription, 7), 95, true));
+  assert.throws(() => renewDeliveryPlan(startDeliveryPlan(plan, true, 5), 95, true));
+});
+
+test('delivery study rejects invalid scope and terms', () => {
+  const plan = { price: 1, fee: 1, cost: 1, included: 1 };
+  for (const patch of [{ durationDays: 0 }, { durationDays: 366 }, { minimumSubtotal: -1 },
+    { storeIds: [] }, { storeIds: ['a', 'a'] }, { storeIds: ['bad id'] }]) {
+    assert.throws(() => startDeliveryPlan({ ...plan, ...patch }, true, 0));
+  }
+});
+
+test('delivery study includes zero values and the first day and rejects dates beyond its bound', () => {
+  const plan = { price: 0, fee: 0, cost: 0, included: 1, durationDays: 1,
+    minimumSubtotal: 0, storeIds: ['a'] };
+  const first = startDeliveryPlan(plan, true, 0, true);
+  assert.equal(useDeliveryPlan(first, 'order', 0, true, { storeId: 'a', subtotal: 0 }).orders.length, 1);
+  assert.equal(cancelDeliveryPlan(first, 0).state, 'cancel_scheduled');
+  const later = startDeliveryPlan(plan, true, 5);
+  assert.throws(() => cancelDeliveryPlan(later, 4));
+  assert.throws(() => useDeliveryPlan(later, 'order', 4, true, { storeId: 'a', subtotal: 0 }));
+  assert.equal(startDeliveryPlan(plan, true, 36499).endsDay, 36500);
+  assert.throws(() => startDeliveryPlan(plan, true, 36500));
 });
 
 test('wheel enforces one spin per participant and reserves the largest prize before drawing', () => {

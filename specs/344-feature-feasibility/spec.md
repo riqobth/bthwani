@@ -9,10 +9,14 @@ or call a model provider.
 
 ## Proposed journeys
 
-- **Delivery subscription.** An optional monthly plan covers a bounded number
-  of eligible platform deliveries. Compare customer savings, platform
-  contribution and maximum delivery cost. Orders beyond the limit use the
-  ordinary fee. A paid transition and renewal require explicit consent.
+- **Delivery subscription.** Study an optional plan with a configurable
+  duration, store scope, minimum order value and bounded number of eligible
+  platform deliveries. Compare customer savings, platform contribution and
+  maximum delivery cost. Orders outside the terms use the ordinary fee.
+  Renewal requires separate consent in the simulation. Open the study from
+  the Operator's marketing navigation and preview the customer details.
+  Customer and Merchant subscription destinations explain the unavailable
+  state without publishing the study or enabling a purchase.
 - **Prize wheel.** A free, limited participation campaign uses published
   odds, one participation per person per campaign period and a funded prize
   ceiling. Compare expected and worst-case costs. Reserve enough for the
@@ -45,7 +49,9 @@ prices, odds, currencies, contractual terms or legal eligibility.
   reserved, reconciliation is idempotent and overruns stop new requests.
 - The paid-plan estimate separates proposed revenue, maximum provider cost
   and contribution before other expenses.
-- The Operator can switch studies and retain local state, reset each scenario,
-  use the controls on a compact screen and see that no writes are sent.
+- The Operator can switch between the remaining studies and retain their local
+  state, reset each scenario, use the controls on a compact screen and see that
+  no writes are sent. The delivery study retains local state while switching
+  Operator sections and resets on a page reload.
 - Verify the rendered Operator experience and scoped accessibility. Keep
   production activation and cross-domain integration open.

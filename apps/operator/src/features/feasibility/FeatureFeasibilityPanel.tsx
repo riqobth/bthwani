@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
+import {useNavigate} from 'react-router';
 import { Alert, Button, Card, Checkbox, Input, InputNumber, Radio, Select, Space, Statistic, Typography } from 'antd';
 import {
   budgetUsed, changeListing, createBudget, createListing, drawWheel, estimateDelivery, estimateWheel, estimateIntelligencePlan,
-  cancelDeliveryPlan, startDeliveryPlan, useDeliveryPlan as consumeDeliveryPlan,
+  cancelDeliveryPlan, renewDeliveryPlan, startDeliveryPlan, useDeliveryPlan as consumeDeliveryPlan,
   listingCategories, markUnknown, reserveBudget, settleBudget, stopBudget, wheelPrizes,
   type Budget, type Listing, type ListingAction, type ListingCategory,
 } from './feasibility';
@@ -27,53 +28,109 @@ function attempt<T>(action: () => T, success: (value: T) => void, onError: (mess
   catch (error) { onError(error instanceof Error ? error.message : 'تعذر إكمال التجربة'); }
 }
 
-const initialDelivery = { price: 1200, fee: 400, cost: 250, included: 4, used: 3 };
+const initialDelivery = { price: 1200, fee: 400, cost: 250, included: 4, used: 3, durationDays: 30, minimumSubtotal: 0 };
+const studyStores = [
+  { id: 'restaurant-1', label: 'مطعم تجريبي ١' },
+  { id: 'restaurant-2', label: 'مطعم تجريبي ٢' },
+  { id: 'store-1', label: 'متجر تجريبي ١' },
+];
 function DeliveryStudy() {
   const [input, setInput] = useState(initialDelivery);
+  const [stores, setStores] = useState<string[]>(['restaurant-1', 'store-1']);
   const [subscription, setSubscription] = useState<ReturnType<typeof startDeliveryPlan> | null>(null);
   const [consent, setConsent] = useState(false);
+  const [renewalConsent, setRenewalConsent] = useState(false);
+  const [renewalConfirmed, setRenewalConfirmed] = useState(false);
   const [eligible, setEligible] = useState(true);
+  const [orderStore, setOrderStore] = useState('restaurant-1');
+  const [subtotal, setSubtotal] = useState(500);
+  const [preview, setPreview] = useState(false);
   const [day, setDay] = useState(0);
   const [error, setError] = useState('');
   const result = input.included > 0 ? estimateDelivery(input) : null;
   const fields: [keyof typeof input, string, number][] = [
-    ['price', 'سعر الشهر', 1_000_000], ['fee', 'رسم التوصيل المعتاد', 1_000_000],
+    ['price', 'سعر الخطة التجريبي', 1_000_000], ['fee', 'رسم التوصيل المعتاد', 1_000_000],
     ['cost', 'تكلفة التوصيل على المنصة', 1_000_000], ['included', 'التوصيلات المشمولة', 1000],
-    ['used', 'التوصيلات المطلوبة خلال الشهر', 1000],
+    ['used', 'التوصيلات المطلوبة خلال المدة', 1000], ['durationDays', 'مدة الخطة بالأيام', 365],
+    ['minimumSubtotal', 'الحد الأدنى لقيمة الطلب', 1_000_000],
   ];
+  const validPlan = !!result && input.durationDays > 0 && stores.length > 0;
+  function changePlan(action: () => void) {
+    action(); setConsent(false); setRenewalConsent(false);
+  }
   function update(action: () => ReturnType<typeof startDeliveryPlan>) {
     attempt(action, setSubscription, setError);
   }
   return <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-    <Typography.Paragraph>خطة شهرية اختيارية لتوصيل طلبات مؤهلة عبر المنصة. تبقى الطلبات الزائدة برسومها المعتادة. التجديد يحتاج موافقة واضحة.</Typography.Paragraph>
-    <div style={grid}>{fields.map(([key, label, max]) => <NumberField key={key} id={'delivery-' + key}
-      label={label} max={max} value={input[key]} onChange={value => setInput(old => ({ ...old, [key]: value }))} />)}</div>
+    <Typography.Paragraph>قارن خطة اختيارية لتوصيل طلبات متاجر محددة عبر المنصة. تبقى الطلبات غير المشمولة برسومها المعتادة. القيم والمتاجر هنا تجريبية.</Typography.Paragraph>
+    <div style={{...grid, gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 240px), 1fr))'}}>{fields.map(([key, label, max]) => <NumberField key={key} id={'delivery-' + key}
+      label={label} max={max} value={input[key]} onChange={value => changePlan(() => setInput(old => ({ ...old, [key]: value })))} />)}</div>
+    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+      <legend>المتاجر المشمولة في التجربة</legend>
+      <Space wrap>{studyStores.map(store => <Checkbox key={store.id} checked={stores.includes(store.id)}
+        onChange={event => {
+          const checked = event.target.checked;
+          changePlan(() => setStores(old => checked ? [...old, store.id] : old.filter(id => id !== store.id)));
+        }}>{store.label}</Checkbox>)}</Space>
+    </fieldset>
+    {input.durationDays===0||!stores.length?<Alert type="warning" showIcon
+      title="حدد مدة موجبة ومتجرًا واحدًا على الأقل لبدء التجربة."/>:null}
     {result ? <div style={grid}>
       <Card size="small"><Statistic title="التوصيلات المشمولة فعليًا" value={result.covered} /></Card>
       <Card size="small"><Statistic title={'توفير العميل (' + units + ')'} value={result.savings} /></Card>
       <Card size="small"><Statistic title={'هامش المنصة التقديري (' + units + ')'} value={result.margin} /></Card>
       <Card size="small"><Statistic title={'أقصى تكلفة للخطة (' + units + ')'} value={result.maximumCost} /></Card>
     </div> : <Alert type="warning" title="أدخل عددًا موجبًا للتوصيلات المشمولة" />}
-    <Button onClick={() => setInput(initialDelivery)}>إعادة القيم المقترحة</Button>
+    <Space wrap>
+      <Button onClick={() => changePlan(() => { setInput(initialDelivery); setStores(['restaurant-1', 'store-1']); })}>إعادة القيم المقترحة</Button>
+      <Button aria-expanded={preview} onClick={() => setPreview(value => !value)}>{preview ? 'إغلاق معاينة العميل' : 'معاينة صفحة العميل'}</Button>
+    </Space>
+    {preview ? <Card size="small" title="معاينة صفحة العميل" >
+      <Space orientation="vertical" size="small">
+        <Alert type="info" title="معاينة داخلية فقط" description="هذه الخطة غير منشورة ولا يمكن الاشتراك بها." />
+        <Typography.Title level={4} style={{ margin: 0 }}>اشتراك التوصيل</Typography.Title>
+        <Typography.Text>{input.included} توصيلات خلال {input.durationDays} يومًا · {units} {input.price}</Typography.Text>
+        <Typography.Text>الحد الأدنى للطلب {input.minimumSubtotal} {units}</Typography.Text>
+        <Typography.Text>المتاجر المشمولة في المعاينة</Typography.Text>
+        {stores.length ? <ul>{studyStores.filter(store => stores.includes(store.id)).map(store => <li key={store.id}>{store.label}</li>)}</ul>
+          : <Typography.Text type="secondary">لم تُحدد متاجر.</Typography.Text>}
+        <Typography.Text type="secondary">{renewalConsent
+          ? 'التجديد في التجربة يحتاج تأكيد الشروط عند نهاية المدة.'
+          : 'تنتهي الخطة التجريبية عند نهاية المدة دون تجديد.'}</Typography.Text>
+      </Space>
+    </Card> : null}
     <Card size="small" title="تجربة دورة الاشتراك">
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <Typography.Text>تُحفظ شروط الخطة عند بدء التجربة لمدة 30 يومًا. الإلغاء يوقف التجديد عند نهاية المدة.</Typography.Text>
+        <Typography.Text>تُحفظ شروط الخطة عند بدء التجربة. الإلغاء يوقف التجديد عند نهاية المدة.</Typography.Text>
         {!subscription ? <>
           <Checkbox checked={consent} onChange={event => setConsent(event.target.checked)}>أوافق على شروط الخطة التجريبية</Checkbox>
-          <Button type="primary" disabled={!consent || !result}
-            onClick={() => update(() => startDeliveryPlan(input, consent, day))}>بدء الاشتراك التجريبي</Button>
+          <Checkbox checked={renewalConsent} onChange={event => setRenewalConsent(event.target.checked)}>السماح بتجربة التجديد عند انتهاء المدة</Checkbox>
+          <Button type="primary" disabled={!consent || !validPlan}
+            onClick={() => update(() => startDeliveryPlan({ ...input, storeIds: stores }, consent, day, renewalConsent))}>بدء الاشتراك التجريبي</Button>
         </> : <>
           <Typography.Text>اليوم {day} · {subscription.state === 'active' ? 'نشط' : 'الإلغاء مجدول'} ·
             {' '}{subscription.orders.length} من {subscription.plan.included} توصيلات</Typography.Text>
           <Checkbox checked={eligible} onChange={event => setEligible(event.target.checked)}>الطلب مؤهل لتوصيل المنصة</Checkbox>
+          <Field label="متجر الطلب التجريبي" id="delivery-order-store">
+            <Select id="delivery-order-store" value={orderStore} onChange={setOrderStore}
+              options={studyStores.map(store => ({ value: store.id, label: store.label }))} style={{ width: '100%' }} />
+          </Field>
+          <NumberField label="قيمة الطلب التجريبي" id="delivery-order-subtotal" value={subtotal} max={1_000_000} onChange={setSubtotal} />
+          {day >= subscription.endsDay && subscription.state === 'active' && subscription.renewalConsent ? <>
+            <Checkbox checked={renewalConfirmed} onChange={event => setRenewalConfirmed(event.target.checked)}>أؤكد شروط التجديد التجريبي</Checkbox>
+            <Button disabled={!renewalConfirmed} onClick={() => {
+              update(() => renewDeliveryPlan(subscription, day, renewalConfirmed)); setRenewalConfirmed(false);
+            }}>تجربة التجديد</Button>
+          </> : null}
           <Space wrap>
-            <Button onClick={() => update(() => consumeDeliveryPlan(subscription, `order-${subscription.orders.length + 1}`, day, eligible))}>
+            <Button onClick={() => update(() => consumeDeliveryPlan(subscription, `order-${subscription.orders.length + 1}`, day, eligible,
+              { storeId: orderStore, subtotal }))}>
               تجربة توصيل طلب
             </Button>
             <Button disabled={!subscription.orders.length}
               onClick={() => {
                 const last = subscription.orders.at(-1);
-                if (last) update(() => consumeDeliveryPlan(subscription, last, day, eligible));
+                if (last) update(() => consumeDeliveryPlan(subscription, last, day, eligible, { storeId: orderStore, subtotal }));
               }}>
               إعادة إرسال الطلب الأخير
             </Button>
@@ -82,7 +139,8 @@ function DeliveryStudy() {
           </Space>
         </>}
         {error ? <Alert type="warning" showIcon title={error} /> : null}
-        <Button onClick={() => { setSubscription(null); setConsent(false); setEligible(true); setDay(0); setError(''); }}>
+        <Button onClick={() => { setSubscription(null); setConsent(false); setRenewalConsent(false); setRenewalConfirmed(false);
+          setEligible(true); setOrderStore('restaurant-1'); setSubtotal(500); setDay(0); setError(''); }}>
           إعادة دورة الاشتراك
         </Button>
       </Space>
@@ -251,20 +309,28 @@ function IntelligenceStudy() {
   </Space>;
 }
 
+export function DeliverySubscriptionStudy() {
+  return <section aria-label="اشتراكات التوصيل"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+    <Alert type="info" showIcon title="دراسة اشتراك التوصيل"
+      description="هذه تجربة محلية ببيانات افتراضية. لا تنشر باقات ولا تفعّل اشتراكًا أو دفعًا." />
+    <DeliveryStudy/>
+  </Space></section>;
+}
+
 export function FeatureFeasibilityPanel() {
-  const [study, setStudy] = useState<'delivery' | 'wheel' | 'classified' | 'intelligence'>('delivery');
+  const navigate=useNavigate();
+  const [study, setStudy] = useState<'wheel' | 'classified' | 'intelligence'>('wheel');
   return <section aria-label="دراسات الجدوى"><Space orientation="vertical" size="middle" style={{ width: '100%' }}>
     <Alert type="info" showIcon title="دراسات محلية تجريبية"
       description="تتغير القيم داخل هذه الصفحة فقط. لا تنشر التجارب عروضًا أو إعلانات، ولا تشغّل دفعًا أو مزود ذكاء." />
     <Radio.Group aria-label="نوع الدراسة" style={{ width: '100%' }} value={study} onChange={event => setStudy(event.target.value)}>
       <div style={grid}>
-        <Radio value="delivery">اشتراك التوصيل</Radio>
         <Radio value="wheel">عجلة الجوائز</Radio>
         <Radio value="classified">الإعلانات المبوبة</Radio>
         <Radio value="intelligence">الذكاء المدفوع</Radio>
       </div>
     </Radio.Group>
-    <div hidden={study !== 'delivery'}><DeliveryStudy /></div>
+    <Button onClick={()=>navigate('/delivery-subscriptions')}>فتح اشتراكات التوصيل في التسويق</Button>
     <div hidden={study !== 'wheel'}><WheelStudy /></div>
     <div hidden={study !== 'classified'}><ClassifiedStudy /></div>
     <div hidden={study !== 'intelligence'}><IntelligenceStudy /></div>

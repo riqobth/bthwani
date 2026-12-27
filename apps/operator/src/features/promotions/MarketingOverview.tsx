@@ -35,6 +35,12 @@ export function MarketingOverview({client,session,onNavigate,onUnauthorized}:Pro
  const ready=campaigns?.filter(c=>c.eligibleNow&&!c.featured);
  const scheduled=campaigns?.filter(c=>c.enabled&&Date.parse(c.startsAt)>now);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <Card title="اشتراك التوصيل">
+   <Space orientation="vertical">
+    <Typography.Text type="secondary">دراسة محلية لشروط التغطية والتكلفة والتجديد. لا توجد خطة منشورة أو رسوم مفعّلة.</Typography.Text>
+    <Button onClick={()=>onNavigate('delivery-subscriptions')}>فتح اشتراكات التوصيل</Button>
+   </Space>
+  </Card>
   {errors.length?<Alert type="warning" showIcon title={[...new Set(errors)].join(' ')} action={<Button onClick={()=>setRevision(n=>n+1)}>إعادة المحاولة</Button>}/>:null}
   {loading?<Spin/>:<>
    <Space wrap size="middle">

@@ -23,6 +23,12 @@ introduce another financial ledger, model integration or public listing store.
 The prototypes cannot authorize business effects. A future product implementation
 must place its rules and persistence with the appropriate backend owner.
 
+Expose the delivery study as a dedicated Operator marketing destination.
+The dashboard and marketing overview link to that destination. The Customer
+subscription page and the Merchant marketing tab explain the current
+unavailable state. Captain workflows continue to show task information without
+subscription management. The delivery study remains in local component state.
+
 ## Implementation
 
 - Add bounded, deterministic calculations and transitions in
