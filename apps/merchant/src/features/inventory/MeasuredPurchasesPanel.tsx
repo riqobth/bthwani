@@ -21,6 +21,7 @@ import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import type { GTINAccess } from "../catalog/GTINLookup";
 import { validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
 import { MeasuredPurchaseForm, type MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";
+import { MeasuredSuppliersSection } from "./MeasuredSuppliersSection";
 export function MeasuredPurchasesPanel({
   access,
   locations,
@@ -450,70 +451,31 @@ export function MeasuredPurchasesPanel({
               }
             }}
           />
-          <Button
-            variant="secondary"
+          <MeasuredSuppliersSection
+            suppliers={suppliers}
+            supplierId={supplierId}
+            supplierMore={supplierMore}
+            mode={mode}
+            blocked={blocked}
             expanded={showSuppliers}
-            disabled={blocked}
-            onPress={() => setShowSuppliers((v) => !v)}
-          >
-            اختيار وإدارة الموردين
-          </Button>
-          {showSuppliers ? (
-            <>
-              {suppliers.map((s) => (
-                <Stack key={s.id} gap="xs">
-                  <Button
-                    variant={
-                      mode === "create" && supplierId === s.id
-                        ? "tonal"
-                        : "ghost"
-                    }
-                    selected={mode === "create" && supplierId === s.id}
-                    disabled={blocked || !s.active}
-                    onPress={() => {
-                      if (mode !== "create") change("create");
-                      else setReview(false);
-                      setSupplierId(s.id);
-                      setShowSuppliers(false);
-                    }}
-                  >
-                    {s.name}
-                    {s.active ? "" : " · متوقف"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={blocked}
-                    onPress={() => {
-                      change("supplier_status");
-                      setStatusTarget(s);
-                      setShowSuppliers(false);
-                    }}
-                  >
-                    {s.active ? "تعطيل المورد" : "تفعيل المورد"} · {s.name}
-                  </Button>
-                </Stack>
-              ))}
-              {supplierMore ? (
-                <Button
-                  variant="ghost"
-                  disabled={blocked}
-                  onPress={() => void moreSuppliers()}
-                >
-                  موردون أقدم
-                </Button>
-              ) : null}
-              <Button
-                variant="secondary"
-                disabled={blocked}
-                onPress={() => {
-                  change("supplier");
-                  setShowSuppliers(false);
-                }}
-              >
-                إضافة مورد
-              </Button>
-            </>
-          ) : null}
+            onToggleExpanded={() => setShowSuppliers((v) => !v)}
+            onSelectSupplier={(id) => {
+              if (mode !== "create") change("create");
+              else setReview(false);
+              setSupplierId(id);
+              setShowSuppliers(false);
+            }}
+            onToggleSupplierStatus={(s) => {
+              change("supplier_status");
+              setStatusTarget(s);
+              setShowSuppliers(false);
+            }}
+            onAddSupplier={() => {
+              change("supplier");
+              setShowSuppliers(false);
+            }}
+            onLoadMore={() => void moreSuppliers()}
+          />
           {mode !== "create" ? (
             <Button
               variant="secondary"
