@@ -157,6 +157,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     <Body role="status" color="warning">لا توجد عروض مفعّلة في الكتالوج حسب آخر قراءة.</Body>
     <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
    </Stack>:null}
+   {/* biome-ignore lint/complexity/useMathMinMax: ISO timestamp strings cannot use Math.min */}
    <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
   </Card>:null}
   {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}

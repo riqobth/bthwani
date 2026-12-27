@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Button,Card,Empty,Grid,Input,Skeleton,Space,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import {formatMoney,type StoreSubmission,type productClient,type Session,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
-import {controlMetrics,spacing} from '@bthwani/design-tokens';
+import {spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 import {OrderAttention} from './OrderAttention';
 import {ShoppingAttention} from './ShoppingAttention';
@@ -154,13 +154,13 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
   <Typography.Title level={4} style={{margin:0}}>مؤشرات المنصة</Typography.Title>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
   <div className="operator-metrics">
-   {metrics.map(m=><Card className="operator-metric" key={m.label} styles={{body:{padding:spacing.lg}}}>
+   {metrics.map(m=><Card className="operator-metric" key={m.label}>
     <div className="operator-metric-content">
      <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
       <div className="operator-metric-value">{m.value===undefined?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
      <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
     </div>
-    <Button className="operator-metric-link" type="link" style={{minHeight:controlMetrics.compactHeight}} aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
+    <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
    </Card>)}
   </div>
  </div>;

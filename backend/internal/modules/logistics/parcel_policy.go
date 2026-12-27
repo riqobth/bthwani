@@ -2,11 +2,9 @@ package logistics
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -38,9 +36,8 @@ func parcelPolicyChoices(value any, allowed map[string]bool, allowEmpty bool) ([
 
 func writeParcelPolicyResult(w http.ResponseWriter, raw []byte, err error) {
 	if err != nil {
-		var pgerr *pgconn.PgError
-		if errors.As(err, &pgerr) {
-			switch pgerr.Code {
+		if code, ok := httpapi.PGErrorCode(err); ok {
+			switch code {
 			case "42501":
 				httpapi.WriteError(w, 403)
 				return

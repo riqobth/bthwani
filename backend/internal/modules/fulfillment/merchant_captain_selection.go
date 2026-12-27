@@ -2,19 +2,16 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 func writeCaptainOfferError(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "40001" {
+	if code, ok := httpapi.PGErrorCode(err); ok && code == "40001" {
 		httpapi.WriteError(w, 409)
 		return
 	}

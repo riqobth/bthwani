@@ -2,12 +2,10 @@ package promotions
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/promotions/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -28,11 +26,8 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func pgErrCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
+	code, _ := httpapi.PGErrorCode(err)
+	return code
 }
 
 func (a Promotions) ListStoreCoupons(w http.ResponseWriter, r *http.Request, id int64) {

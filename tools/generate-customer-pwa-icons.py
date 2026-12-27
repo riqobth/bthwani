@@ -4,7 +4,7 @@ import struct
 import zlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "public" / "pwa"
+ROOT = Path(__file__).resolve().parent.parent / "apps" / "customer" / "public" / "pwa"
 SEGMENTS = [(4, 8, 20, 8), (20, 8, 19, 21), (19, 21, 5, 21),
             (5, 21, 4, 8), (8, 9, 8, 6), (16, 6, 16, 9)]
 

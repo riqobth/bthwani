@@ -3,7 +3,6 @@ package finance
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -39,9 +37,8 @@ func validWalletReviewReason(reason string) bool {
 }
 
 func writeWalletOwnershipError(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
+	if code, ok := httpapi.PGErrorCode(err); ok {
+		switch code {
 		case "42501":
 			httpapi.WriteError(w, 403)
 			return

@@ -2,14 +2,12 @@ package content
 
 import (
 	"encoding/json"
-	"errors"
 	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/riqobth/bthwani/backend/internal/modules/content/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -31,11 +29,8 @@ func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func bannerPgCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
+	code, _ := httpapi.PGErrorCode(err)
+	return code
 }
 
 func validTargetRoute(route string) bool {

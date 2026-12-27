@@ -2,21 +2,16 @@ package identity
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/identity/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 func staffPgCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
+	code, _ := httpapi.PGErrorCode(err)
+	return code
 }
 
 func (a Identity) ListStoreStaff(w http.ResponseWriter, r *http.Request, id int64) {

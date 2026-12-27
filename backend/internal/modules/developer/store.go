@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/developer/internal/queries"
@@ -79,12 +79,11 @@ func NewStore(db *pgxpool.Pool) *Store {
 }
 
 func mapPGError(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		if pgErr.Code == "42501" {
+	if code, ok := httpapi.PGErrorCode(err); ok {
+		if code == "42501" {
 			return ErrAccessDenied
 		}
-		if pgErr.Code == "PT409" {
+		if code == "PT409" {
 			return ErrConflict
 		}
 	}

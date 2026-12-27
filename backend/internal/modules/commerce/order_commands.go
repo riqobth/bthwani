@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -207,11 +206,11 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			Latitude:      latitude, Longitude: longitude, SavedAddressID: savedAddressID,
 		})
 	}
-	var pgErr *pgconn.PgError
+	pgCode, isPG := httpapi.PGErrorCode(err)
 	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == "22023":
+	case isPG && pgCode == "22023":
 		httpapi.WriteError(w, 400)
-	case errors.As(err, &pgErr) && pgErr.Code == "40001":
+	case isPG && pgCode == "40001":
 		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)

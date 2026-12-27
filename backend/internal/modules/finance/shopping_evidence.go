@@ -3,11 +3,9 @@ package finance
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -111,8 +109,7 @@ func (a Finance) ListOperatorShoppingEvidence(w http.ResponseWriter, r *http.Req
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: cursor, PolicyOnly: policyOnly,
 	})
 	if err != nil {
-		var pgerr *pgconn.PgError
-		if errors.As(err, &pgerr) && pgerr.Code == "42501" {
+		if code, ok := httpapi.PGErrorCode(err); ok && code == "42501" {
 			httpapi.WriteError(w, 403)
 		} else {
 			httpapi.WriteError(w, 503)

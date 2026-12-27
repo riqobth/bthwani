@@ -3,13 +3,11 @@ package finance
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -171,8 +169,7 @@ func (a Finance) ReconcileSyntheticTopup(w http.ResponseWriter, r *http.Request)
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Provider: provider, TransferRef: pgtype.UUID{Bytes: id, Valid: true},
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "42501" {
+		if code, ok := httpapi.PGErrorCode(err); ok && code == "42501" {
 			httpapi.WriteError(w, 403)
 		} else {
 			httpapi.WriteError(w, 503)
@@ -194,9 +191,8 @@ func (a Finance) ReconcileSyntheticTopup(w http.ResponseWriter, r *http.Request)
 		Outcome: transfer.Status, Currency: transfer.Currency, Gross: transfer.GrossMinor, Fee: transfer.FeeMinor, Net: transfer.NetMinor,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) {
-			switch pgErr.Code {
+		if code, ok := httpapi.PGErrorCode(err); ok {
+			switch code {
 			case "42501":
 				httpapi.WriteError(w, 403)
 				return

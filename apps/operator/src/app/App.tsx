@@ -124,9 +124,7 @@ export function App() {
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
       {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
       <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
-       <Layout.Header className="operator-header" style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
-        height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
-        justifyContent:'space-between',gap:spacing.md,flexWrap:'wrap'}}>
+       <Layout.Header className="operator-header" style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`}}>
         <div className="operator-header-start">
          {!screens.lg?<Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}

@@ -10,7 +10,6 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -223,8 +222,7 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 		})
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && (pgErr.Code == "P0421" || pgErr.Code == "40001") {
+	if code, ok := httpapi.PGErrorCode(err); ok && (code == "P0421" || code == "40001") {
 		httpapi.WriteError(w, 409)
 		return
 	}
