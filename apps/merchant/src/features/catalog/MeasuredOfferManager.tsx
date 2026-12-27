@@ -2,7 +2,6 @@ import {
   formatMoney,
   measurementBase,
   measurementInput,
-  measurementUnit,
   parseIntegerInput,
   validBaseAmount,
   type MeasureUnit,
@@ -21,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { merchantMeasuredOfferSlot } from "./catalogue-command-storage";
 import type { MeasuredOfferCommand } from "./measured-offer-slot";
 import { MeasuredOfferForm } from "./MeasuredOfferForm";
+import { MeasuredOfferPendingBanner } from "./MeasuredOfferPendingBanner";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import type { GTINAccess } from "./GTINLookup";
 
@@ -342,39 +342,13 @@ export function MeasuredOfferManager({
               {message}
             </Banner>
           ) : null}
-          {pending === "unavailable" ? (
-            <Banner tone="warning">
-              تعذر قراءة مرجع العملية السابقة. استعد سياق الحساب قبل إجراء
-              تغيير.
-            </Banner>
-          ) : pending ? (
-            <Stack gap="xs">
-              <Body emphasis="strong">مراجعة عملية القياس المحفوظة</Body>
-              <Body>
-                {pending.action === "create"
-                  ? "إنشاء عرض للمنتج رقم " + pending.input.variantId
-                  : "تعديل العرض رقم " +
-                    pending.itemId +
-                    " · الإصدار " +
-                    pending.input.revision}
-              </Body>
-              <Body>
-                {kindLabel[pending.input.kind]} ·{" "}
-                {formatMoney(pending.input.rateMinor, pending.input.currency)}{" "}
-                لكل 1 {standardUnit[pending.input.kind]}
-              </Body>
-              {pending.action === "create" ? (
-                <Body>
-                  الرصيد الأولي {pending.input.availableBase}{" "}
-                  {measurementUnit(pending.input.kind)}
-                </Body>
-              ) : null}
-              <Body>{pending.input.available ? "متاح للبيع" : "متوقف"}</Body>
-              <Button disabled={blocked || busy} onPress={() => void submit()}>
-                إعادة تأكيد عملية القياس نفسها
-              </Button>
-            </Stack>
-          ) : null}
+          <MeasuredOfferPendingBanner
+            pending={pending}
+            kindLabel={kindLabel}
+            standardUnit={standardUnit}
+            disabled={blocked || busy}
+            onConfirm={() => void submit()}
+          />
           {stockPending === "unavailable" ? (
             <Banner tone="warning">
               تعذر قراءة مرجع حركة المخزون. استعد سياق الحساب قبل إجراء تغيير.
