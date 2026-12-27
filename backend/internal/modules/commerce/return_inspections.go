@@ -109,7 +109,7 @@ func (a Commerce) RecordReturnInspection(w http.ResponseWriter, r *http.Request,
 	var raw []byte
 	var err error
 	if measurement != nil {
-		raw, err = a.queries.RecordMeasuredReturnInspection(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
+		raw, err = a.recordMeasuredReturnInspection(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
 			id, orderId, itemId, string(measurement.Kind), measurement.ReceivedBase, action, condition)
 	} else {
 		raw, err = a.queries.RecordReturnInspection(r.Context(), commercequeries.RecordReturnInspectionParams{

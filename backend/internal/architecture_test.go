@@ -90,3 +90,17 @@ func TestCmdAPIBootstrapOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestQueriesPackagesPureSqlc(t *testing.T) {
+	matches, err := filepath.Glob(filepath.Join("modules", "*", "internal", "queries", "*.go"))
+	if err != nil {
+		t.Fatalf("glob queries packages: %v", err)
+	}
+	for _, match := range matches {
+		name := filepath.Base(match)
+		if name == "db.go" || name == "models.go" || strings.HasSuffix(name, ".sql.go") {
+			continue
+		}
+		t.Errorf("hand-written Go file inside sqlc-generated queries package: %s (move to owning module root)", match)
+	}
+}
