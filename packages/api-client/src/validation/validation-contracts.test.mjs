@@ -22,10 +22,24 @@ const { validOperatorOrderMonitorPage } = await import("./operator-order-monitor
 const { ServiceError } = await import("../service-error.ts");
 const { parseReviewedCheckout } = await import("./commerce.ts");
 const { parseReturnPaymentEvidence } = await import("./finance.ts");
+const { parseCatalogueImportJob } = await import("../operations/shared-catalogue.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
 const split = { walletMinor: 30, cashMinor: 70, currency: "YER", state: "wallet_held" };
+
+test("catalogue import receipts identify the confirmed row and original revision", () => {
+  const command = { title: "Item", input: { requestId: "00000000-0000-4000-8000-000000000002",
+    variantId: 2, unit: "unit", priceMinor: 100, currency: "USD", stockQty: 5, available: true },
+    update: { itemId: 3, title: "Item", revision: "1" } };
+  const job = { requestId: "00000000-0000-4000-8000-000000000001", commands: [command],
+    next: 1, rejection: null, closed: true, receipts: [{ index: 0, itemId: 3, revision: "2" }] };
+  assert.deepEqual(parseCatalogueImportJob(job), job);
+  invalid(() => parseCatalogueImportJob({ ...job, receipts: [{ index: 0, itemId: 4, revision: "2" }] }));
+  invalid(() => parseCatalogueImportJob({ ...job, receipts: [{ index: 1, itemId: 3, revision: "2" }] }));
+  invalid(() => parseCatalogueImportJob({ ...job, receipts: [{ index: 0, itemId: 3, revision: "0" }] }));
+  assert.deepEqual(parseCatalogueImportJob({ ...job, receipts: [] }).receipts, []);
+});
 
 test("reviewed checkout preserves the payable total and rejects impossible totals", () => {
   const body = {

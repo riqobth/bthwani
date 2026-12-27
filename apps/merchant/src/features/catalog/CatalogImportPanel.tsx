@@ -26,6 +26,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  const store=useMemo(()=>createStore(access),[access]);
  const [legacy,setLegacy]=useState(()=>{try{return store?.progress()??null}catch{return 'unavailable' as const}});
  const [job,setJob]=useState<CatalogueImportJob|null>(null);
+ const [completed,setCompleted]=useState<CatalogueImportJob|null>(null);
  const [loadingJob,setLoadingJob]=useState(true);
  const [jobUnavailable,setJobUnavailable]=useState(false);
  const draft=useRef<CatalogueImportCreate|null>(null);
@@ -62,8 +63,8 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   try{
    const current=await access.client.getStoreCatalogueImport(access.session,access.storeId);
    if(!alive.current)return;
-   setJob(current);setJobUnavailable(false);
-   if(current&&legacy&&legacy!=='unavailable'&&store){
+   setJob(current?.closed?null:current);setCompleted(current?.closed?current:null);setJobUnavailable(false);
+   if(current&&!current.closed&&legacy&&legacy!=='unavailable'&&store){
     try{
      const same=current.commands.length===legacy.count&&current.commands.every((c,i)=>
       !c.update&&c.title===store.command(i).title&&Object.entries(c.input).every(([key,value])=>
@@ -160,7 +161,7 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   try{
    const saved=await access.client.createStoreCatalogueImport(access.session,access.storeId,body);
    if(!alive.current)return;
-   setJob(saved.closed?null:saved);draft.current=null;setDraftPending(false);
+   setJob(saved.closed?null:saved);setCompleted(saved.closed?saved:null);draft.current=null;setDraftPending(false);
    if(fromLegacy&&store){store.finish();setLegacy(null)}
    setMessage(saved.closed?'الدفعة السابقة مغلقة.':'تم حفظ الصفوف المعتمدة في المتجر. ابدأ التنفيذ عند الجاهزية.');
   }catch(e){
@@ -216,13 +217,13 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
  async function finish(){
   if(!job||!beginWork())return;
   try{
-   await access.client.stepStoreCatalogueImport(access.session,access.storeId,job.requestId,job.next,true);
+   const closed=await access.client.stepStoreCatalogueImport(access.session,access.storeId,job.requestId,job.next,true);
    if(alive.current){
-    setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});
+    setCompleted(closed);setJob(null);setTable(null);setMapping(null);setReview(false);setMatches({});setSuggestions({});setCategorySuggestions({});setSelected({});
     setCancelConfirm(false);setMessage('تم إغلاق الدفعة.');
    }
   }catch{
-   if(alive.current){setMessage('تغيرت حالة الدفعة أو تعذر تأكيد الإغلاق. حدّث الحالة.');await loadJob()}
+   if(alive.current)setMessage('لم يتأكد إغلاق الدفعة. أعد الإغلاق بالمرجع نفسه أو حدّث الحالة.');
   }finally{endWork()}
  }
  return <Card gap="sm">
@@ -233,6 +234,14 @@ export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:
   {legacy==='unavailable'||!store?<Banner tone="warning">تعذر فتح سياق الاستعادة. تحقق من الحساب والمتجر قبل الاستيراد.</Banner>:null}
   <Button variant="secondary" disabled={busy||working||loadingJob||!access.active} onPress={()=>void loadJob()}>تحديث حالة الدفعة</Button>
   {jobUnavailable?<Banner tone="warning">تعذر قراءة حالة الدفعة. حدّث الحالة قبل المتابعة.</Banner>:null}
+  {(job??completed)?<Stack gap="xs">
+   <Body emphasis="strong">إيصالات الصفوف المؤكدة</Body>
+   {(job??completed)!.receipts.map(receipt=><Body key={receipt.index}>
+    {(job??completed)!.commands[receipt.index]?.title} · عرض #{receipt.itemId} · إصدار {receipt.revision}
+   </Body>)}
+   {(job??completed)!.receipts.length<(job??completed)!.next?
+    <Body color="muted">بعض الإيصالات القديمة لم تُسجل. راجع العروض في الكتالوج.</Body>:null}
+  </Stack>:null}
   {job?<Stack gap="sm">
    <Body role="status">تم تأكيد {job.next} من {job.commands.length} عرضًا.</Body>
    {job.next<job.commands.length?<Body>الصف التالي · {job.commands[job.next]?.title}</Body>:null}

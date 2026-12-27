@@ -10771,6 +10771,12 @@ export interface components {
             /** @enum {integer|null} */
             rejection: 400 | 404 | 409 | null;
             closed: boolean;
+            receipts: {
+                index: number;
+                /** Format: int64 */
+                itemId: number;
+                revision: string;
+            }[];
         };
         CatalogueImportUpdate: {
             /** Format: int64 */

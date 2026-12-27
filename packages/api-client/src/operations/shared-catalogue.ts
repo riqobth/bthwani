@@ -36,12 +36,13 @@ export function validSharedCatalogueOffer(v:SharedCatalogueOfferInput){
  const suffix=m.kind==='mass'?'غ':m.kind==='volume'?'مل':'مم';
  return v.unit===`عبوة ${size} ${suffix}`&&available===BigInt(v.stockQty)*size&&measuredPriceMinor(Number(m.rateMinor),Number(m.baseAmount))===v.priceMinor;
 }
-function importJob(value:unknown):CatalogueImportJob{
+export function parseCatalogueImportJob(value:unknown):CatalogueImportJob{
  if(!record(value)||!isNonNilUuid(value.requestId)||!Array.isArray(value.commands)||
   value.commands.length<1||value.commands.length>100||typeof value.closed!=='boolean'||
   !Number.isInteger(value.next)||Number(value.next)<0||Number(value.next)>value.commands.length||
   !(value.rejection===null||typeof value.rejection==='number'&&[400,404,409].includes(value.rejection))||
-  value.rejection!==null&&Number(value.next)===value.commands.length)throw new ServiceError(503);
+  value.rejection!==null&&Number(value.next)===value.commands.length||
+  !Array.isArray(value.receipts)||value.receipts.length>Number(value.next))throw new ServiceError(503);
  const ids=new Set<string>(),variants=new Set<number>(),items=new Set<number>();
  for(const c of value.commands){
   if(!record(c)||typeof c.title!=='string'||!c.title||Array.from(c.title).length>245||/[\p{Cc}]/u.test(c.title)||
@@ -56,6 +57,17 @@ function importJob(value:unknown):CatalogueImportJob{
   if(ids.has(input.requestId)||variants.has(input.variantId))throw new ServiceError(503);
   ids.add(input.requestId);variants.add(input.variantId);
  }
+ let previous=-1;
+ for(const receipt of value.receipts){
+  if(!record(receipt)||Object.keys(receipt).length!==3||!Number.isInteger(receipt.index)||
+   Number(receipt.index)<0||Number(receipt.index)>=Number(value.next)||
+   previous>=0&&receipt.index!==previous+1||!storeId(receipt.itemId)||!revision(receipt.revision))
+   throw new ServiceError(503);
+  const command=value.commands[Number(receipt.index)] as CatalogueImportCommand;
+  if(command.update&&command.update.itemId!==receipt.itemId)throw new ServiceError(503);
+  previous=Number(receipt.index);
+ }
+ if(previous>=0&&previous!==Number(value.next)-1)throw new ServiceError(503);
  return value as CatalogueImportJob;
 }
 function validImportOffer(input:SharedCatalogueOfferInput,updating:boolean){
@@ -235,14 +247,14 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const r=await api.GET('/stores/{id}/catalogue-import',{signal,headers:headers(s),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data)||r.data.length>1)throw new ServiceError(503);
-   const jobs=r.data.map(importJob);if(jobs.some(j=>j.closed))throw new ServiceError(503);return jobs[0]??null;
+   const jobs=r.data.map(parseCatalogueImportJob);return jobs[0]??null;
   }),
   createStoreCatalogueImport:(s:Session,id:number,body:CatalogueImportCreate)=>bounded(async signal=>{
    if(!storeId(id)||!isNonNilUuid(body.requestId)||!body.commands.length||body.commands.length>100||
     body.commands.some(c=>!validImportOffer(c.input,c.update!==undefined)))throw new ServiceError(400);
    const r=await api.POST('/stores/{id}/catalogue-import',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const job=importJob(r.data);
+   const job=parseCatalogueImportJob(r.data);
    if(job.requestId!==body.requestId||job.commands.length!==body.commands.length||
     !job.commands.every((c,i)=>sameImportCommand(c,body.commands[i]!)))throw new ServiceError(503);
    return job;
@@ -253,7 +265,7 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const r=close?await api.POST('/stores/{id}/catalogue-import/close',options):
     await api.POST('/stores/{id}/catalogue-import/advance',options);
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const job=importJob(r.data);
+   const job=parseCatalogueImportJob(r.data);
    if(job.requestId!==requestId||close&&!job.closed||!close&&(job.closed||job.next<index))throw new ServiceError(503);
    return job;
   }),
