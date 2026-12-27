@@ -5,6 +5,7 @@ const { planChecks } = require("./check-fast.cjs");
 const ids = (files) => planChecks(files).map((step) => step.id);
 
 test("merchant recovery changes run the command tests", () => {
+  assert.ok(ids(["apps/merchant/src/features/inventory/merchant-stock-readback.ts"]).includes("merchant-command-tests"));
   assert.ok(
     ids(["apps/merchant/src/features/command-slot.ts"]).includes(
       "merchant-command-tests",

@@ -10,26 +10,26 @@ import type {
   PurchaseBatchActions,
 } from "./contracts";
 import type { MerchantInventoryOptions } from "./merchant-inventory-context";
+import { readBackMerchantStock } from "./merchant-stock-readback";
 import { purchaseBatchSlot } from "./purchase-batch-slot";
 import { purchaseOrderSlot } from "./purchase-order-slot";
 import { stockLotSlot } from "./stock-lot-slot";
 import { lotCountSlot } from "./lot-count-slot";
 
-export function createMerchantPurchaseActions({
-  client,
-  session,
-  selected,
-  busy,
-  logoutPending,
-  isWeb,
-  nativeApi,
-  nativeIdentity,
-  stockDetail,
-  setBusy,
-  setError,
-  setItems,
-  setStockDetail,
-}: MerchantInventoryOptions) {
+export function createMerchantPurchaseActions(options: MerchantInventoryOptions) {
+  const {
+    client,
+    session,
+    selected,
+    busy,
+    logoutPending,
+    isWeb,
+    nativeApi,
+    nativeIdentity,
+    stockDetail,
+    setBusy,
+    setError,
+  } = options;
   function batchSlot() {
     const scope = client && session ? client.context(session) : undefined;
     if (!scope || !selected) return null;
@@ -167,18 +167,7 @@ export function createMerchantPurchaseActions({
             command.input,
           );
           slot.remove(command.input.requestId);
-          const [offers, snapshot] = await Promise.allSettled([
-            client.items(session, command.storeId),
-            client.stockDetail(session, command.storeId, command.itemId),
-          ]);
-          if (offers.status === "fulfilled") setItems(offers.value);
-          else setError("سُجّل الجرد. حدّث المنتجات قبل تعديل المخزون.");
-          if (snapshot.status === "fulfilled")
-            setStockDetail({
-              storeId: command.storeId,
-              itemId: command.itemId,
-              result: snapshot.value,
-            });
+          await readBackMerchantStock(options, command.storeId, command.itemId);
           return receipt;
         } catch (error) {
           if (
@@ -238,14 +227,7 @@ export function createMerchantPurchaseActions({
       try {
         await client.adjustStockLot(session, storeId, itemId, input);
         slot.remove(input.requestId);
-        const [offers, snapshot] = await Promise.allSettled([
-          client.items(session, storeId),
-          client.stockDetail(session, storeId, itemId),
-        ]);
-        if (offers.status === "fulfilled") setItems(offers.value);
-        else setError("سُجّل تعديل الدفعة. حدّث المنتجات قبل تعديل المخزون.");
-        if (snapshot.status === "fulfilled")
-          setStockDetail({ storeId, itemId, result: snapshot.value });
+        await readBackMerchantStock(options, storeId, itemId);
       } catch (error) {
         if (error instanceof ServiceError && [400, 409].includes(error.status))
           slot.remove(input.requestId);
@@ -386,18 +368,7 @@ export function createMerchantPurchaseActions({
               command.orderId,
               command.input,
             );
-          const [offers, snapshot] = await Promise.allSettled([
-            client.items(session, command.storeId),
-            client.stockDetail(session, command.storeId, command.itemId),
-          ]);
-          if (offers.status === "fulfilled") setItems(offers.value);
-          else setError("سُجّل الاستلام؛ حدّث المنتجات قبل تعديل المخزون.");
-          if (snapshot.status === "fulfilled")
-            setStockDetail({
-              storeId: command.storeId,
-              itemId: command.itemId,
-              result: snapshot.value,
-            });
+          await readBackMerchantStock(options, command.storeId, command.itemId);
         }
         slot.remove(command.input.requestId);
       } catch (error) {

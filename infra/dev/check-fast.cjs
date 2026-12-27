@@ -237,6 +237,7 @@ function planChecks(files, options = {}) {
   }
   const merchantCommandFiles = files.some(file =>
     /^apps\/merchant\/src\/features\/(?:command-(?:slot|storage)(?:\.test)?\.|(?:inventory|catalog)\/[^/]*-slot(?:\.test)?\.|catalog\/(?:catalogue-command-storage|SharedCataloguePicker|CatalogueProposals|ProductCategoryRequests|MeasuredOfferManager)\.tsx?$)/.test(file) ||
+    /^apps\/merchant\/src\/features\/inventory\/merchant-(?:stock-readback(?:\.test)?|inventory-actions|purchase-actions)\./.test(file) ||
     /^packages\/api-client\/src\/(?:validation|operations)\//.test(file) ||
     file === 'infra/dev/check-fast.cjs');
   if (merchantCommandFiles) {
@@ -250,6 +251,7 @@ function planChecks(files, options = {}) {
         'apps/merchant/src/features/catalog/catalogue-command-slot.test.mjs',
         'apps/merchant/src/features/inventory/lot-count-slot.test.mjs',
         'apps/merchant/src/features/catalog/measured-offer-slot.test.mjs',
+        'apps/merchant/src/features/inventory/merchant-stock-readback.test.mjs',
       ],
     });
   }

@@ -13,6 +13,7 @@ import type {
   ShipmentActions,
 } from "./contracts";
 import type { MerchantInventoryOptions } from "./merchant-inventory-context";
+import { readBackMerchantStock } from "./merchant-stock-readback";
 import { createMerchantPurchaseActions } from "./merchant-purchase-actions";
 
 import { stockTransferSlot } from "./stock-transfer-slot";
@@ -36,7 +37,6 @@ export function createMerchantInventoryActions(
     stockDetail,
     setBusy,
     setError,
-    setItems,
     setStockDetail,
     explain,
     isCurrentScope,
@@ -221,18 +221,7 @@ export function createMerchantInventoryActions(
           command.itemId,
           command.input,
         );
-        const [offers, snapshot] = await Promise.allSettled([
-          client.items(session, command.storeId),
-          client.stockDetail(session, command.storeId, command.itemId),
-        ]);
-        if (offers.status === "fulfilled") setItems(offers.value);
-        else setError("سُجّلت حركة الشحنة؛ حدّث المنتجات قبل تعديل المخزون.");
-        if (snapshot.status === "fulfilled")
-          setStockDetail({
-            storeId: command.storeId,
-            itemId: command.itemId,
-            result: snapshot.value,
-          });
+        await readBackMerchantStock(options, command.storeId, command.itemId);
         slot.remove(command.input.requestId);
       } catch (error) {
         if (error instanceof ServiceError && [400, 409].includes(error.status))
@@ -292,18 +281,7 @@ export function createMerchantInventoryActions(
           input,
         );
         slot.remove(input.requestId);
-        const [offers, snapshot] = await Promise.allSettled([
-          client.items(session, storeId),
-          client.stockDetail(session, storeId, itemId),
-        ]);
-        if (offers.status === "fulfilled") setItems(offers.value);
-        else setError("سُجّل الاستلام؛ حدّث المنتجات قبل تعديل المخزون.");
-        if (snapshot.status === "fulfilled")
-          setStockDetail({ storeId, itemId, result: snapshot.value });
-        else {
-          setStockDetail({ storeId, itemId, result: "unavailable" });
-          setError("سُجّل الاستلام؛ تعذر تحديث رصيد المخزون. حدّث التفاصيل قبل إجراء تغيير جديد.");
-        }
+        await readBackMerchantStock(options, storeId, itemId);
         return receipt;
       } catch (error) {
         if (error instanceof ServiceError && [400, 409].includes(error.status))
@@ -367,14 +345,7 @@ export function createMerchantInventoryActions(
           input,
         );
         slot.remove(input.requestId);
-        const [offers, snapshot] = await Promise.allSettled([
-          client.items(session, storeId),
-          client.stockDetail(session, storeId, itemId),
-        ]);
-        if (offers.status === "fulfilled") setItems(offers.value);
-        else setError("سُجّل الجرد؛ حدّث المنتجات قبل تعديل المخزون.");
-        if (snapshot.status === "fulfilled")
-          setStockDetail({ storeId, itemId, result: snapshot.value });
+        await readBackMerchantStock(options, storeId, itemId);
         return receipt;
       } catch (error) {
         if (error instanceof ServiceError && [400, 409].includes(error.status))
@@ -454,14 +425,7 @@ export function createMerchantInventoryActions(
           input,
         );
         finish();
-        const [offers, snapshot] = await Promise.allSettled([
-          client.items(session, storeId),
-          client.stockDetail(session, storeId, itemId),
-        ]);
-        if (offers.status === "fulfilled") setItems(offers.value);
-        else setError("سُجّل النقل؛ حدّث المتجر قبل تعديل كميات الكتالوج.");
-        if (snapshot.status === "fulfilled")
-          setStockDetail({ storeId, itemId, result: snapshot.value });
+        await readBackMerchantStock(options, storeId, itemId);
         return result;
       } catch (e) {
         if (e instanceof ServiceError && [400, 409].includes(e.status))
