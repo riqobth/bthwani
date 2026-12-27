@@ -47,7 +47,7 @@ func (s inspectedRefundScope) valid(raw []byte) bool {
 	}
 	if json.Unmarshal(raw, &v) != nil || v.OrderID != s.orderID || v.ItemID != s.itemID ||
 		!httpapi.ValidSafeID(v.OrderID) || !httpapi.ValidSafeID(v.ItemID) ||
-		!validPayoutCurrency(v.Currency) || !httpapi.ValidSafeID(v.AmountMinor) {
+		!httpapi.ValidCurrencyCodeSyntax(v.Currency) || !httpapi.ValidSafeID(v.AmountMinor) {
 		return false
 	}
 	keys := []string{"status", "orderId", "itemId", "currency", "amountMinor"}

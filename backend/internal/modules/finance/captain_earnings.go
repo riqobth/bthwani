@@ -53,7 +53,7 @@ func (a Finance) ApproveCaptainPayPolicy(w http.ResponseWriter, r *http.Request)
 	currency, cOK := fields["currency"].(string)
 	id, idOK := httpapi.ParseCanonicalUUID(request)
 	amount, amountOK := httpapi.ParseStrictInt64(fields["amountMinor"], 1, 9007199254740991)
-	if !rOK || !cOK || !idOK || !amountOK || !validPayoutCurrency(currency) {
+	if !rOK || !cOK || !idOK || !amountOK || !httpapi.ValidCurrencyCodeSyntax(currency) {
 		httpapi.WriteError(w, 400)
 		return
 	}

@@ -29,7 +29,7 @@ func (a Finance) RequestCaptainSyntheticPayout(w http.ResponseWriter, r *http.Re
 	id, idOK := httpapi.ParseCanonicalUUID(request)
 	amount, amountOK := httpapi.ParseStrictInt64(fields["amountMinor"], 1, 9007199254740991)
 	version, versionOK := httpapi.ParseStrictInt64(fields["bindingVersion"], 0, 9007199254740991)
-	if !rOK || !pOK || !cOK || !idOK || !amountOK || !versionOK || !validPayoutCurrency(currency) ||
+	if !rOK || !pOK || !cOK || !idOK || !amountOK || !versionOK || !httpapi.ValidCurrencyCodeSyntax(currency) ||
 		(provider != "synthetic-a" && provider != "synthetic-b") {
 		httpapi.WriteError(w, 400)
 		return
