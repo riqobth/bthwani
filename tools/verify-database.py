@@ -219,6 +219,38 @@ def main():
             if sql(redeem % 901003, "refund_check") != "conflict":
                 raise RuntimeError("Expired coupon was redeemed")
 
+            sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            # Two customers compete for three eligible units; seven expired units
+            # must never satisfy either reservation.
+            barrier = Barrier(2)
+
+            def checkout_saleable(customer):
+                barrier.wait(timeout=15)
+                return sql(
+                    "SELECT commerce.create_order_on_stock("
+                    f"'00000000-0000-4000-8000-000000{customer}',902002,"
+                    f"'00000000-0000-4000-8000-000000{customer + 10}',"
+                    "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                    "refund_check",
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(checkout_saleable, [902001, 902003]))
+            if results.count("-3") != 1 or sum(int(result) > 0 for result in results) != 1:
+                raise RuntimeError("Concurrent checkout did not enforce saleable stock")
+            winner = [902001, 902003][next(i for i, result in enumerate(results) if int(result) > 0)]
+            replay = sql(
+                "SELECT commerce.create_order_on_stock("
+                f"'00000000-0000-4000-8000-000000{winner}',902002,"
+                f"'00000000-0000-4000-8000-000000{winner + 10}',"
+                "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                "refund_check",
+            )
+            if replay != next(result for result in results if int(result) > 0):
+                raise RuntimeError("Checkout retry did not return the original order")
+            if sql("SELECT quantity FROM inventory.stock_lot_balances WHERE "
+                   "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
+                raise RuntimeError("Concurrent checkout consumed expired stock")
             sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
