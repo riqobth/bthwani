@@ -45,9 +45,6 @@ SELECT fulfillment.write_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target):
 -- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint) AS q;
 
--- name: ClearLiveLocation :one
-SELECT fulfillment.clear_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::integer AS status;
-
 -- name: StartLiveLocation :one
 SELECT fulfillment.start_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid)::integer AS status;
 

@@ -479,25 +479,6 @@ $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
-CREATE FUNCTION fulfillment.clear_live_location(subject uuid, target bigint) RETURNS integer
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE person bigint;
-BEGIN
-    SELECT person_id INTO person FROM identity.identity_links WHERE provider_subject=subject FOR SHARE;
-    IF person IS NULL THEN RETURN 404; END IF;
-    PERFORM 1 FROM commerce.orders WHERE id=target FOR UPDATE;
-    PERFORM fulfillment.revoke_location_session(order_id,captain_id,session_id)
-      FROM fulfillment.location_sessions WHERE order_id=target AND captain_id=person;
-    DELETE FROM fulfillment.live_locations WHERE order_id=target AND captain_id=person;
-    DELETE FROM fulfillment.location_sessions WHERE order_id=target AND captain_id=person;
-    RETURN 200;
-END;
-$$;
--- +goose StatementEnd
-
--- +goose StatementBegin
 CREATE FUNCTION fulfillment.clear_live_location_session(subject uuid, target bigint, session_key uuid) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'

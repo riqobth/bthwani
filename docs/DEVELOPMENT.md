@@ -424,6 +424,23 @@ sources. New migrations apply to the local database. If an already applied
 migration changes, reset the local profile and start it again to rebuild from
 the current stream. The runtime checks the resulting schema before activation.
 
+Docker cleanup is scoped to the checkout and selected profile. The Compose
+project owns its database volume and local network. Use the lifecycle commands
+above to stop or reset it. Check ownership before removing any additional
+container, network, volume or image. Other checkouts and reference environments
+may share images or similarly named resources. Leave resources with unknown
+ownership intact. Do not use global prune commands for a project reset.
+
+Validate the tracked composition from the repository root with
+
+```sh
+LIVE_STATE=/tmp/bthwani-compose-validation docker compose --env-file /dev/null -f infra/dev/compose.yaml config --quiet
+```
+
+Rebuild the selected local profile after a changed applied migration, then run
+`./dev live check all`. Docker readiness alone does not establish API or
+application readiness.
+
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
 
 ### Incremental feedback and measured improvements

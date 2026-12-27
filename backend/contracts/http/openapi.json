@@ -19424,6 +19424,7 @@
           {
             "name": "sessionId",
             "in": "query",
+            "required": true,
             "schema": {
               "type": "string",
               "format": "uuid"

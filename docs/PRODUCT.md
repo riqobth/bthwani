@@ -128,6 +128,11 @@ Build new Customer and Captain Expo apps, selectively adopting qualified current
 
 - Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
 
+A Captain's location stop applies only to the sharing session that requested
+it. Stopping an older device session cannot stop a newer one. Stop device
+collection independently of the remote response and retain the scoped recovery
+intent until the original operation is resolved.
+
 ### Independent services
 
 - Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.

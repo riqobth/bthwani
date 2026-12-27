@@ -306,6 +306,27 @@ Place applicable verification beside its owning responsibility. Cross-owner acce
 
 Keep the development entrypoint and workspace manifest at the root, unit-specific manifests/build configuration beside their units, compose.yaml as the local infrastructure composition and infra/dev/ for necessary specialized settings. Dockerfiles belong beside their building units when needed. .env.example documents safe required inputs without secrets; runtime values, state, backups and private material remain outside public Git. Do not add a separate dev-engine, production stack or duplicate configuration authority without proven need. The live loop, command qualification and failure recovery are defined in [DEVELOPMENT](DEVELOPMENT.md#continuous-live-development).
 
+### Local infrastructure and deployment boundaries
+
+The tracked [Compose file](../infra/dev/compose.yaml) owns the local PostgreSQL,
+Kratos, synthetic mail sink and fixed loopback bridge. PostgreSQL and Kratos
+images are pinned by digest. The bridge exposes only the required loopback
+ports. Local API, payment simulation, gateway and application processes run
+from the workspace under the development lifecycle. Their source and
+configuration remain with their owners.
+
+The checkout and profile identify the Compose project, its database volume
+and the owned transient services. Profiles share listeners and cannot run
+concurrently on the same ports. Local state and credentials are generated
+outside the repository. A reset removes only the selected disposable profile
+after ownership checks. Startup recreates it. See [local lifecycle](DEVELOPMENT.md#environment-lifecycle).
+
+There is no production container stack in the current repository. If a
+deployment requires containers, qualify build units, image inputs and digests,
+runtime configuration, secrets, health checks, migrations and recovery at
+their actual deployment owners. Keep that environment separate from local
+synthetic data and never treat a development Compose run as release evidence.
+
 ### First executable slice and growth
 
 The initial tree is the existing governance files plus only the files required to prove a small real journey. For example, if scoped Merchant Store access is selected, grow apps/merchant/, backend/cmd/api/, backend/internal/bootstrap/, the necessary identity and merchants modules, HTTP contract, migration stream, client package if useful, actual manifests, local runtime configuration and tests. Do not create all four apps, all domains, a worker or all shared packages up front. Other ready slices can proceed independently; this example does not choose the first delivery or authorize sensitive integration without applicable review and verification. Develop directly in the product checkout. Verify local edit-to-visible, generation, migration, real consumers, failure/recovery and clean independent build where relevant to the slice; do not block independent code work on a later gate.
@@ -390,7 +411,7 @@ Store ownership, publication and marketplace discovery eligibility belong to Mer
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 
-Fulfillment serializes location start, write, replacement and stop under the order lock. Revoked and displaced session IDs cannot restart during the delivery lifetime. Native clients persist start and stop intent before network operations, stop device collection independently, and retain only scoped recovery metadata after logout. Recovery requires the original Captain's authorization. Location read freshness and session expiry remain enforced by the server.
+Fulfillment serializes location start, write, replacement and stop under the order lock. Stop requires the exact session ID and cannot clear a newer session from another device. Revoked and displaced session IDs cannot restart during the delivery lifetime. Native clients persist start and stop intent before network operations, stop device collection independently, and retain only scoped recovery metadata after logout. Recovery requires the original Captain's authorization. Location read freshness and session expiry remain enforced by the server.
 
 Location revocations are bounded per Captain and delivery. At the bound, new starts fail closed while scoped stops preserve any different active session. A retained marker prevents delayed starts from restoring revoked sessions.
 

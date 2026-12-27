@@ -1086,8 +1086,6 @@ GRANT ALL ON FUNCTION fulfillment.claim_with_vehicle(subject uuid, target_order 
 
 REVOKE ALL ON FUNCTION fulfillment.clear_finished_location() FROM PUBLIC;
 
-REVOKE ALL ON FUNCTION fulfillment.clear_live_location(subject uuid, target bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION fulfillment.clear_live_location(subject uuid, target bigint) TO scope_runtime;
 
 REVOKE ALL ON FUNCTION fulfillment.clear_live_location_session(subject uuid, target bigint, session_key uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION fulfillment.clear_live_location_session(subject uuid, target bigint, session_key uuid) TO scope_runtime;

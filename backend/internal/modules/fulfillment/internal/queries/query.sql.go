@@ -238,22 +238,6 @@ func (q *Queries) CaptainVehicleSafetyHolds(ctx context.Context, subject pgtype.
 	return holds, err
 }
 
-const clearLiveLocation = `-- name: ClearLiveLocation :one
-SELECT fulfillment.clear_live_location($1::uuid,$2::bigint)::integer AS status
-`
-
-type ClearLiveLocationParams struct {
-	Subject pgtype.UUID
-	Target  int64
-}
-
-func (q *Queries) ClearLiveLocation(ctx context.Context, arg ClearLiveLocationParams) (int32, error) {
-	row := q.db.QueryRow(ctx, clearLiveLocation, arg.Subject, arg.Target)
-	var status int32
-	err := row.Scan(&status)
-	return status, err
-}
-
 const clearLiveLocationSession = `-- name: ClearLiveLocationSession :one
 SELECT fulfillment.clear_live_location_session($1::uuid,$2::bigint,
  $3::uuid)::integer AS status
