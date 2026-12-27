@@ -8,6 +8,7 @@ const {randomUUID} = require('node:crypto');
 const {launchBrowser} = require('../_shared/browser-launch.cjs');
 const {BrowserCoverage} = require('../_shared/browser-coverage.cjs');
 const {serveFixtureRole} = require('../_shared/fixture-role-bundle.cjs');
+const {openCustomerService}=require('../_shared/customer-services.cjs');
 
 async function login(page,origin,credentials,role) {
   await page.goto(origin + (role==='customer'?'/?account=1':'/?page=rides'));
@@ -16,14 +17,13 @@ async function login(page,origin,credentials,role) {
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   if(role==='customer'){
     await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'وصل لي',exact:true}).click();
+    await openCustomerService(page,'وصل لي');
     await page.getByTestId('customer-parcels-panel').waitFor();
     await page.reload();
     await page.getByTestId('customer-parcels-panel').waitFor();
     assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
     await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
-    await page.getByRole('button',{name:'حسابي',exact:true}).first().click();
-    await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+    await openCustomerService(page,'نقل الركاب');
     assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
   }
   await page.getByTestId(`${role}-rides-panel`).waitFor();

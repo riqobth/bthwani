@@ -5,6 +5,7 @@ const {verifyHistoryPage}=require('./history-page.cjs');
 const {readFileSync}=require('node:fs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {openCustomerService}=require('../_shared/customer-services.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {openOperatorMenu,revealOperatorGroup}=require('../_shared/operator-navigation.cjs');
 const {navigationGroups}=require('../../../apps/operator/src/ui/navigation-groups.ts');
@@ -25,9 +26,9 @@ async function verify(){
  };
  try {
   const buyer=await open('customer',customer,'/?account=1');
-  await buyer.getByRole('button',{name:'وصل لي',exact:true}).waitFor();
+  await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
   assert.equal(await buyer.getByRole('button',{name:'طلبات الخدمات المؤسسية',exact:true}).count(),0);
-  await buyer.getByRole('button',{name:'وصل لي',exact:true}).click();
+  await openCustomerService(buyer,'وصل لي');
   const firstPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.2, 44\.2$/});
   const secondPin=buyer.getByRole('button',{name:/^استخدام عنوان محفوظ للاستلام — عنوان متطابق.*15\.3, 44\.2$/});
   await firstPin.click();
@@ -163,7 +164,8 @@ async function verify(){
   await buyer.getByText('ملاحظة: تسعير تجريبي',{exact:true}).waitFor();
   // The UI must stop offering approval after the displayed deadline.
   const expiredBuyer=await open('customer',customer,'/?account=1');
-  await expiredBuyer.getByRole('button',{name:'وصل لي',exact:true}).click();
+  await expiredBuyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
+  await openCustomerService(expiredBuyer,'وصل لي');
   await expiredBuyer.getByText('طلب وصل لي #'+id,{exact:true}).waitFor();
   await expiredBuyer.clock.setFixedTime(new Date(Date.now()+2*3600000));
   await expiredBuyer.reload();
