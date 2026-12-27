@@ -23,12 +23,9 @@ export {validVariableOfferInput} from './operations/variable-offers';
 import {variableOfferOperations} from './operations/variable-offers';
 export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
-export {
-  validBundleAssemblyInput,
-  validPurchaseBatchInput,
-  validPurchaseLotInput,
-  validStockLotAdjustment,
-} from "./operations/inventory";
+export { validBundleAssemblyInput } from "./validation/inventory-bundles";
+export { validPurchaseBatchInput, validPurchaseLotInput } from "./validation/inventory-purchases";
+export { validStockLotAdjustment } from "./validation/inventory-lots";
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
@@ -190,7 +187,7 @@ export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
 export {formatParcelWeight,parseParcelWeightInput} from './parcel-measurement';
 export {parseCoordinatePairInput} from './coordinate-input';
-export {validRejectionInput} from './operations/inventory';
+export {validRejectionInput} from './validation/inventory-purchases';
 
 export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";
 

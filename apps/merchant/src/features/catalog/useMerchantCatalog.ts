@@ -67,38 +67,57 @@ export function useMerchantCatalog({
   isWeb,
   nativeApi,
   nativeIdentity,
-  setBusy,
-  setError,
-  setNotice,
-  setItems,
+  setBusy: updateBusy,
+  setError: updateError,
+  setNotice: updateNotice,
+  setItems: updateItems,
   stockDetail,
-  setStockDetail,
-  beginCatalogue,
-  rememberCatalogue,
+  setStockDetail: updateStockDetail,
+  beginCatalogue: startCatalogue,
+  rememberCatalogue: updateCatalogue,
   explain,
-  clearData,
+  clearData: resetData,
 }: Options) {
-  const catalogueScope=useRef({client,session,storeId:selected?.id,logoutPending});
-  catalogueScope.current={client,session,storeId:selected?.id,logoutPending};
+  const catalogueScope = useRef({ client, session, storeId: selected?.id, logoutPending, generation: 0 });
+  const previousScope = catalogueScope.current;
+  if (previousScope.client !== client || previousScope.session !== session ||
+      previousScope.storeId !== selected?.id || previousScope.logoutPending !== logoutPending) {
+    catalogueScope.current = {
+      client, session, storeId: selected?.id, logoutPending, generation: previousScope.generation + 1,
+    };
+  }
+  const generation = catalogueScope.current.generation;
+  const isCurrentScope = () => catalogueScope.current.generation === generation;
+  // A response belongs to the store and session that started it, even if the
+  // user has since selected another store or returned to the original one.
+  const setBusy = (value: boolean) => { if (isCurrentScope()) updateBusy(value); };
+  const setError = (value: string) => { if (isCurrentScope()) updateError(value); };
+  const setNotice = (value: string) => { if (isCurrentScope()) updateNotice(value); };
+  const setItems = (value: CatalogItem[] | null) => { if (isCurrentScope()) updateItems(value); };
+  const setStockDetail: typeof updateStockDetail = value => { if (isCurrentScope()) updateStockDetail(value); };
+  const beginCatalogue = (value: CatalogAttempt) => isCurrentScope() && startCatalogue(value);
+  const rememberCatalogue = (value: CatalogAttempt | null) => { if (isCurrentScope()) updateCatalogue(value); };
+  const clearData = () => { if (isCurrentScope()) resetData(); };
   const catalogueRefresh=useRef(0);
+  const stockRead = useRef(0);
   async function loadStock(itemId: number) {
     if (!client || !session || !selected || busy || logoutPending) return;
     const storeId = selected.id;
+    const request = ++stockRead.current;
+    const isLatest = () => isCurrentScope() && request === stockRead.current;
     setBusy(true);
     setError("");
     setStockDetail({ storeId, itemId, result: "loading" });
     try {
-      setStockDetail({
-        storeId,
-        itemId,
-        result: await client.stockDetail(session, storeId, itemId),
-      });
+      const result = await client.stockDetail(session, storeId, itemId);
+      if (isLatest()) setStockDetail({ storeId, itemId, result });
     } catch (e) {
+      if (!isLatest()) return;
       if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
         setError(explain(e));
       setStockDetail({ storeId, itemId, result: "unavailable" });
     } finally {
-      setBusy(false);
+      if (isLatest()) setBusy(false);
     }
   }
   async function readOlderStock<Page>(
@@ -122,7 +141,8 @@ export function useMerchantCatalog({
     setBusy(true);
     setError("");
     try {
-      return await read(client, session, selected.id);
+      const page = await read(client, session, selected.id);
+      return isCurrentScope() ? page : null;
     } catch (e) {
       if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
         setError(explain(e));
@@ -696,9 +716,7 @@ export function useMerchantCatalog({
     if(!client||!session||!selected)throw new ServiceError(403);
     const request=++catalogueRefresh.current;
     const items=await client.items(session,selected.id);
-    const current=catalogueScope.current;
-    if(request!==catalogueRefresh.current||current.client!==client||current.session!==session||
-       current.storeId!==selected.id||current.logoutPending)return;
+    if(request!==catalogueRefresh.current||!isCurrentScope())return;
     setItems(items);
     setNotice("تم تحديث الكتالوج.");
   }

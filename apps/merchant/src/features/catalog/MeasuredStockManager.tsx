@@ -11,7 +11,8 @@ import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/s
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import type {GTINAccess} from './GTINLookup';
 import {measuredStockSummary} from './measured-stock-summary';
-import {MeasuredPurchasesPanel,measuredPurchaseSummary,validLocalSupplierCommand,type LocalSupplierCommand} from './MeasuredPurchasesPanel';
+import { MeasuredPurchasesPanel } from './MeasuredPurchasesPanel';
+import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from './measured-purchase-command';
 
 type Command=MeasuredStockCommand|MeasuredPurchaseCommand|LocalSupplierCommand;
 type Pending={storeId:number;itemId:number;command:Command};
