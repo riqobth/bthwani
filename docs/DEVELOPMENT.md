@@ -633,6 +633,19 @@ Verify actual local token/theme propagation through workspace sources, rendered 
 
 ## Git, security and delivery
 
+### Lightweight CI
+
+Every ready pull request receives the Product gate and the independent documentation
+check. Product selects jobs from changed paths, including both sides of moves.
+Unknown inputs and shared CI configuration select all scopes. Drafts defer
+Product verification until ready. Main pushes and merge groups run all scopes.
+
+Pull requests run affected backend checks, migration manifest and executor
+checks, or frontend unit checks and typechecking as selected. Web exports run
+on full main, merge-group and manual verification. A partial manual run does not
+satisfy the Product gate. Database application and interactive journeys remain
+local acceptance work when affected. CI does not provision a database or deploy.
+
 Develop continuously in the actual local product sources. Choose or reuse a branch according to the work; no fixed name, lifetime, task count, branch-per-task or mandatory branch retirement cycle. Keep main as the protected integration source. Synchronize with current main when needed, preserving unique work. Retire branches or worktrees only when no longer useful, all unique work is preserved or abandonment authorized, and no active dependent, writer or protected state remains.
 
 Separate the four independent cycles—continuous local development/preview/testing, local commits at coherent recoverable checkpoints, pushing only when preservation, coordination or remote verification warrants it, and opening a pull request only for genuine integration value or a demonstrated remote-verification need. Edit, run, test, correct and improve locally without requiring a commit, push, pull request or CI for each edit or task. Never run `git push` or `gh pr create` as a routine post-task step. Continue related ready work on the active work branch rather than stopping after a single small slice; combine related tasks and improvements adaptively when this improves the overall result, without any fixed batch size, schedule, compulsory delivery cycle or obligation to integrate each eligible increment immediately. Do not accumulate incompatible, unsafe or unnecessarily divergent work. Choose the scope and timing of integration by actual value, dependencies, readiness and risk; keep the live loop moving.

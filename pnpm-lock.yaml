@@ -204,9 +204,6 @@ importers:
       typescript-legacy:
         specifier: npm:typescript@6.0.3
         version: typescript@6.0.3
-      yaml:
-        specifier: 2.9.0
-        version: 2.9.0
 
   apps/captain:
     dependencies:

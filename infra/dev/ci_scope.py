@@ -1,9 +1,18 @@
-"""Select compilation and static checks for the product workflow."""
+"""Select Product CI responsibilities from the complete set of changed paths."""
 import os
 import subprocess
 
 SCOPES = ("tooling", "backend", "database", "frontend", "typecheck")
 HTTP_CONTRACT = "backend/contracts/http/openapi.json"
+DOCUMENTS = {"README.md", "AGENTS.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"}
+SHARED_INPUTS = {
+    "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "nx.json", "biome.json",
+    "dev", "infra/dev/ci_scope.py", "infra/dev/ci_gate.py",
+}
+SQL_GENERATION = {
+    "tools/generate-sqlc.py",
+    "infra/dev/sqlc_schema.py", "infra/dev/sql_sources.py",
+}
 
 
 def select_scopes(event, requested, paths):
@@ -13,26 +22,46 @@ def select_scopes(event, requested, paths):
         if requested not in SCOPES:
             raise ValueError("Unknown workflow scope")
         return {requested}
-    if event == "push":
+    if event in {"push", "merge_group"}:
         return set(SCOPES)
     if event != "pull_request":
         raise ValueError("Unknown workflow event")
     if not paths:
         return set(SCOPES)
+
     selected = set()
     for path in paths:
-        if path.startswith(("backend/", "tools/locked-migrate/", "infra/dev/gateway/")):
+        if path in SHARED_INPUTS or path.startswith(".github/"):
+            return set(SCOPES)
+        if path in DOCUMENTS or path.startswith("docs/"):
+            # The documentation workflow runs independently on every event.
+            continue
+        if path in SQL_GENERATION:
+            selected.update(("tooling", "backend", "database"))
+        elif path.startswith("backend/"):
             selected.add("backend")
-        if path.startswith(("backend/database/migrations/", "tools/locked-migrate/")) or path == "infra/dev/migrations.sha256":
-            selected.add("database")
-        if path.startswith(("apps/", "packages/")) or path in (
-            HTTP_CONTRACT, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "nx.json", "biome.json"
-        ):
+            if (path.startswith("backend/database/migrations/") or path == "backend/sqlc.yaml"
+                    or "/internal/queries/" in path):
+                selected.add("database")
+            if path == HTTP_CONTRACT:
+                selected.add("frontend")
+        elif path.startswith(("apps/", "packages/")):
             selected.add("frontend")
-        if path.startswith(("infra/dev/", "tools/", ".github/")) or path == "dev":
+        elif path.startswith("tools/locked-migrate/"):
+            selected.update(("tooling", "backend", "database"))
+        elif path.startswith("infra/dev/"):
             selected.add("tooling")
-        if path in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "dev", ".github/workflows/product.yml"):
-            selected.update(SCOPES)
+            if path.startswith("infra/dev/gateway/"):
+                selected.add("backend")
+            if path == "infra/dev/migrations.sha256":
+                selected.add("database")
+            if path == "infra/dev/check-workspace.cjs":
+                selected.add("frontend")
+        elif path.startswith("tools/"):
+            selected.add("tooling")
+        else:
+            # New build inputs must never silently bypass verification.
+            return set(SCOPES)
     return selected
 
 

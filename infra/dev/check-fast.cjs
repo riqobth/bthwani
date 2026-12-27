@@ -257,6 +257,13 @@ function planChecks(files, options = {}) {
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_ci_scope.py'],
     });
   }
+  if (files.some(file => file.startsWith('.github/workflows/') || file.startsWith('.github/actions/') ||
+      /^infra\/dev\/(?:ci_|test_ci_)/.test(file))) {
+    steps.push({
+      id: 'ci-gate-tests', label: 'CI gate tests', cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_ci_*.py'],
+    });
+  }
   if (unknownChanged || files.some(docsFile)) {
     steps.push({
       id: 'docs',

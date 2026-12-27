@@ -4,28 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Build scope
+        description: Verification scope
         type: choice
         required: true
         default: full
         options: [full, tooling, backend, database, frontend, typecheck]
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-    paths: &inputs
-      - 'backend/**'
-      - 'apps/**'
-      - 'packages/**'
-      - 'tools/**'
-      - 'infra/dev/**'
-      - dev
-      - biome.json
-      - package.json
-      - nx.json
-      - pnpm-*.yaml
-      - .github/workflows/product.yml
   push:
     branches: [main]
-    paths: *inputs
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: product-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -61,34 +50,32 @@ jobs:
           INPUT_SCOPE: ${{ inputs.scope || 'full' }}
           PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
         run: python3 -B infra/dev/ci_scope.py >> "$GITHUB_OUTPUT"
-      - if: steps.select.outputs.run_backend == 'true' || steps.select.outputs.run_database == 'true'
-        working-directory: backend
-        run: PYTHONPATH=../infra/dev python3 -B -c 'from build import check_schema; check_schema()'
 
   tooling:
     needs: scope
     if: needs.scope.outputs.tooling == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: |
           python3 -B tools/check-docs.py
-          python3 -B -m unittest discover -s infra/dev -p test_ci_scope.py
+          python3 -B -m unittest discover -s infra/dev -p 'test_ci_*.py'
+          node --test infra/dev/check-fast.test.cjs
           python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for p in pathlib.Path("infra/dev").glob("*.py")]'
 
   backend:
     needs: scope
     if: needs.scope.outputs.backend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - *checkout
-      - &go-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             ~/go/pkg/mod
@@ -101,28 +88,28 @@ jobs:
           go mod download
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
-          go vet -mod=readonly ./...
-          go build -mod=readonly -o /dev/null ./...
+          go test -mod=readonly ./...
 
   database:
     needs: scope
     if: needs.scope.outputs.database == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - *checkout
-      - *go-cache
-      - working-directory: tools/locked-migrate
-        run: |
-          go mod download
-          go mod verify
-          go build -mod=readonly -o "$RUNNER_TEMP/locked-migrate" .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify migration manifest
+        run: PYTHONPATH=infra/dev python3 -B -c 'from build import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("infra/dev/migrations.sha256"))'
+      - name: Build migration executor
+        working-directory: tools/locked-migrate
+        run: go build -mod=readonly -o /dev/null .
 
   frontend:
     needs: scope
     if: needs.scope.outputs.frontend == 'true' || needs.scope.outputs.typecheck == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       NX_DAEMON: 'false'
       NX_NO_CLOUD: 'true'
@@ -133,39 +120,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: ./.github/actions/setup-node-pnpm
       - if: needs.scope.outputs.frontend == 'true'
         run: |
           node infra/dev/check-workspace.cjs
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            pnpm exec biome lint --changed --since="${{ github.event.pull_request.base.sha }}" --no-errors-on-unmatched --diagnostic-level=warn
-          fi
+          pnpm exec biome lint apps packages --no-errors-on-unmatched
+          pnpm exec nx run-many -t check:unit --parallel=2 --skip-nx-cache --outputStyle=static
       - run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
-      - if: needs.scope.outputs.frontend == 'true'
+      - if: needs.scope.outputs.frontend == 'true' && github.event_name != 'pull_request'
         run: pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 
   product:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
     needs: [scope, tooling, backend, database, frontend]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - env:
-          SCOPE: ${{ needs.scope.result }}
-          TOOLING: ${{ needs.tooling.result }}
-          BACKEND: ${{ needs.backend.result }}
-          DATABASE: ${{ needs.database.result }}
-          FRONTEND: ${{ needs.frontend.result }}
-          RUN_TOOLING: ${{ needs.scope.outputs.tooling }}
-          RUN_BACKEND: ${{ needs.scope.outputs.backend }}
-          RUN_DATABASE: ${{ needs.scope.outputs.database }}
-          RUN_FRONTEND: ${{ needs.scope.outputs.frontend }}
-          RUN_TYPECHECK: ${{ needs.scope.outputs.typecheck }}
-        run: |
-          test "$SCOPE" = success
-          if [ "$RUN_TOOLING" = true ]; then test "$TOOLING" = success; else test "$TOOLING" = skipped; fi
-          if [ "$RUN_BACKEND" = true ]; then test "$BACKEND" = success; else test "$BACKEND" = skipped; fi
-          if [ "$RUN_DATABASE" = true ]; then test "$DATABASE" = success; else test "$DATABASE" = skipped; fi
-          if [ "$RUN_FRONTEND" = true ] || [ "$RUN_TYPECHECK" = true ]; then test "$FRONTEND" = success; else test "$FRONTEND" = skipped; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate selected job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 -B infra/dev/ci_gate.py

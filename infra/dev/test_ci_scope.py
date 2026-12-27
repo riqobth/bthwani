@@ -53,3 +53,17 @@ class ProductScopeTests(unittest.TestCase):
             )
             selected = {line for line in result.splitlines() if line.endswith("=true")}
             self.assertEqual(selected, {"run_backend=true", "run_frontend=true"})
+
+    def test_documentation_and_unknown_inputs(self):
+        self.assertEqual(select_scopes("pull_request", "", ["docs/PRODUCT.md"]), set())
+        self.assertEqual(select_scopes("pull_request", "", ["new-build-config"]), set(SCOPES))
+
+    def test_database_and_shared_workflow_inputs(self):
+        self.assertEqual(select_scopes("pull_request", "", ["backend/database/migrations/00001.sql"]),
+                         {"backend", "database"})
+        self.assertEqual(select_scopes("pull_request", "", [".github/actions/setup-node-pnpm/action.yml"]),
+                         set(SCOPES))
+
+    def test_main_and_merge_queue_run_all_scopes(self):
+        for event in ("push", "merge_group"):
+            self.assertEqual(select_scopes(event, "", []), set(SCOPES))
