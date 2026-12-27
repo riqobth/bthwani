@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge,
   Banner,
   Body,
   Button,
   Field,
-  ItemTitle,
   Stack,
 } from "@bthwani/ui-expo/components";
 import {
@@ -20,6 +18,7 @@ import {
 } from "@bthwani/api-client";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import { merchantCatalogueSlot } from "./catalogue-command-storage";
+import { CatalogueProposalList } from "./CatalogueProposalList";
 import { ProductCategoryRequests } from "./ProductCategoryRequests";
 import type { GTINAccess } from "./GTINLookup";
 
@@ -423,64 +422,24 @@ export function CatalogueProposals({
           >
             {pending ? "إعادة تأكيد الاقتراح" : "إرسال الاقتراح"}
           </Button>
-          <ItemTitle>اقتراحات المتجر</ItemTitle>
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onPress={() => void refresh()}
-          >
-            تحديث الاقتراحات
-          </Button>
-          {rows.map((r) => (
-            <Stack key={r.id} gap="xs">
-              <Body>
-                {r.title} · {r.label}
-              </Body>
-              <Badge
-                tone={
-                  r.state === "approved"
-                    ? "success"
-                    : r.state === "rejected"
-                      ? "warning"
-                      : "neutral"
-                }
-              >
-                {r.scope === "store" ? "خاص بمتجرك" : "مشترك"} ·{" "}
-                {r.state === "pending"
-                  ? "قيد المراجعة"
-                  : r.state === "approved"
-                    ? "معتمد"
-                    : "مرفوض"}
-              </Badge>
-              {r.note ? <Body>{r.note}</Body> : null}
-              {r.state === "approved" && r.variant ? (
-                <Button
-                  disabled={blocked || busy}
-                  onPress={() => onSelect(r.variant!)}
-                >
-                  استخدام المنتج المعتمد
-                </Button>
-              ) : null}
-            </Stack>
-          ))}
-          {rows.length === 50 || rows.length > 50 ? (
-            <Button
-              disabled={busy}
-              onPress={() => {
-                if (lock.current) return;
-                lock.current = true;
-                setBusy(true);
-                void load(rows[rows.length - 1]!.id)
-                  .catch(() => setMessage("تعذر تحميل المزيد."))
-                  .finally(() => {
-                    lock.current = false;
-                    setBusy(false);
-                  });
-              }}
-            >
-              تحميل المزيد
-            </Button>
-          ) : null}
+          <CatalogueProposalList
+            rows={rows}
+            busy={busy}
+            blocked={blocked}
+            onRefresh={() => void refresh()}
+            onSelect={onSelect}
+            onLoadMore={(lastId) => {
+              if (lock.current) return;
+              lock.current = true;
+              setBusy(true);
+              void load(lastId)
+                .catch(() => setMessage("تعذر تحميل المزيد."))
+                .finally(() => {
+                  lock.current = false;
+                  setBusy(false);
+                });
+            }}
+          />
         </Stack>
       ) : null}
     </Stack>
