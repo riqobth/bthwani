@@ -201,3 +201,27 @@ CREATE FUNCTION inventory.stock_movements_page(target_stock uuid, before_id bigi
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.stock_movements_page(target_stock uuid, before_id bigint) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.recount_available(target_stock uuid, stock_unit text, new_quantity integer) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE old_stock inventory.stock%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT old_stock FROM inventory.stock WHERE id=target_stock FOR UPDATE;
+ IF old_stock.unit=stock_unit AND old_stock.available_qty=new_quantity THEN RETURN; END IF;
+ IF inventory.has_counted_lots(target_stock) OR inventory.stock_in_delivery_custody(target_stock) THEN
+  RAISE EXCEPTION 'Allocation-specific count required' USING ERRCODE='40001';
+ END IF;
+ IF old_stock.unit<>stock_unit AND EXISTS(
+  SELECT FROM inventory.reservations WHERE stock_id=target_stock AND state='held'
+ ) THEN RAISE EXCEPTION 'Cannot relabel held stock'; END IF;
+ UPDATE inventory.stock SET unit=stock_unit,available_qty=new_quantity WHERE id=target_stock;
+ INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after)
+ VALUES(target_stock,CASE WHEN old_stock.unit=stock_unit THEN 'recount' ELSE 'unit_recount' END,
+  'native',old_stock.unit,stock_unit,old_stock.available_qty,new_quantity);
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.recount_available(target_stock uuid, stock_unit text, new_quantity integer) FROM PUBLIC;

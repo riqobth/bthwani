@@ -65,24 +65,6 @@ $$;
 REVOKE ALL ON FUNCTION inventory.apply_stock_count(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, lot uuid, lot_count boolean, expected bigint, physical integer, reason text) FROM PUBLIC;
 
 -- +goose StatementBegin
-CREATE FUNCTION inventory.check_lot_recount() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE tracked bigint;
-BEGIN
- IF NEW.kind NOT IN ('recount','unit_recount') THEN RETURN NEW; END IF;
- SELECT coalesce(sum(quantity::bigint),0) INTO tracked FROM inventory.stock_lot_balances WHERE stock_id=NEW.stock_id;
- IF tracked>NEW.available_after OR (NEW.kind='unit_recount' AND tracked>0) THEN
-  RAISE EXCEPTION 'reconcile recorded lots before changing this stock' USING ERRCODE='40001';
- END IF;
- RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION inventory.check_lot_recount() FROM PUBLIC;
-
--- +goose StatementBegin
 CREATE FUNCTION inventory.count_branch_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, branch uuid, expected_movement bigint, physical integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
@@ -194,43 +176,6 @@ REVOKE ALL ON FUNCTION inventory.count_central_stock(subject uuid, target_store 
 GRANT ALL ON FUNCTION inventory.count_central_stock(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, expected_movement bigint, physical integer) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION inventory.count_lot_quantities(stock uuid, lot uuid) RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE s inventory.stock%ROWTYPE; tracked bigint; held_total bigint; held_tracked bigint;
- selected_held bigint; selected_available bigint; invalid boolean;
-BEGIN
- SELECT x.* INTO STRICT s FROM inventory.stock x WHERE x.id=count_lot_quantities.stock;
- SELECT coalesce(sum(quantity::bigint),0) INTO tracked FROM inventory.stock_lot_balances WHERE stock_id=stock;
- SELECT coalesce(sum(quantity::bigint),0) INTO held_total FROM inventory.reservations WHERE stock_id=stock AND state='held';
- SELECT coalesce(sum((e->>'quantity')::bigint),0),
-  coalesce(sum((e->>'quantity')::bigint) FILTER(WHERE (e->>'lotId')::uuid=lot),0)
- INTO held_tracked,selected_held
- FROM inventory.reservations r JOIN inventory.reservation_lot_allocations a USING(order_id,stock_id)
- CROSS JOIN LATERAL jsonb_array_elements(a.lots) e WHERE r.stock_id=stock AND r.state='held';
- SELECT EXISTS(
-  SELECT FROM inventory.reservations r JOIN inventory.reservation_lot_allocations a USING(order_id,stock_id)
-  WHERE r.stock_id=stock AND r.state='held' AND
-   ((SELECT coalesce(sum((e->>'quantity')::bigint),0) FROM jsonb_array_elements(a.lots) e)>r.quantity OR
-    EXISTS(SELECT FROM jsonb_array_elements(a.lots) e LEFT JOIN inventory.stock_lots l ON l.id=(e->>'lotId')::uuid
-     WHERE l.id IS NULL OR l.root_stock_id<>s.catalog_stock_id OR l.unit<>s.unit OR (e->>'quantity')::bigint<1))
- ) INTO invalid;
- IF tracked>s.available_qty OR held_tracked>held_total OR invalid THEN
-  RAISE EXCEPTION 'Inconsistent stock lot allocations' USING ERRCODE='40001';
- END IF;
- IF lot IS NULL THEN selected_available:=s.available_qty-tracked; selected_held:=held_total-held_tracked;
- ELSE
-  SELECT coalesce((SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=lot),0)
-   INTO selected_available;
- END IF;
- RETURN jsonb_build_object('available',selected_available,'held',selected_held::text);
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION inventory.count_lot_quantities(stock uuid, lot uuid) FROM PUBLIC;
-
--- +goose StatementBegin
 CREATE FUNCTION inventory.count_stock_lot(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, lot uuid, expected bigint, physical integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
@@ -283,39 +228,3 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.count_stock_lot(subject uuid, target_store bigint, target_offer bigint, request_key uuid, target_stock uuid, lot uuid, expected bigint, physical integer) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION inventory.has_counted_lots(stock uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
- SELECT EXISTS(SELECT FROM inventory.stock_lot_balances WHERE stock_id=stock AND quantity>0)
- OR EXISTS(SELECT FROM inventory.reservations r JOIN inventory.reservation_lot_allocations a USING(order_id,stock_id)
-  WHERE r.stock_id=stock AND r.state='held' AND jsonb_array_length(a.lots)>0);
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION inventory.has_counted_lots(stock uuid) FROM PUBLIC;
-
--- +goose StatementBegin
-CREATE FUNCTION inventory.recount_available(target_stock uuid, stock_unit text, new_quantity integer) RETURNS void
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE old_stock inventory.stock%ROWTYPE;
-BEGIN
- SELECT * INTO STRICT old_stock FROM inventory.stock WHERE id=target_stock FOR UPDATE;
- IF old_stock.unit=stock_unit AND old_stock.available_qty=new_quantity THEN RETURN; END IF;
- IF inventory.has_counted_lots(target_stock) OR inventory.stock_in_delivery_custody(target_stock) THEN
-  RAISE EXCEPTION 'Allocation-specific count required' USING ERRCODE='40001';
- END IF;
- IF old_stock.unit<>stock_unit AND EXISTS(
-  SELECT FROM inventory.reservations WHERE stock_id=target_stock AND state='held'
- ) THEN RAISE EXCEPTION 'Cannot relabel held stock'; END IF;
- UPDATE inventory.stock SET unit=stock_unit,available_qty=new_quantity WHERE id=target_stock;
- INSERT INTO inventory.movements(stock_id,kind,origin,previous_unit,unit,available_before,available_after)
- VALUES(target_stock,CASE WHEN old_stock.unit=stock_unit THEN 'recount' ELSE 'unit_recount' END,
-  'native',old_stock.unit,stock_unit,old_stock.available_qty,new_quantity);
-END;
-$$;
--- +goose StatementEnd
-REVOKE ALL ON FUNCTION inventory.recount_available(target_stock uuid, stock_unit text, new_quantity integer) FROM PUBLIC;

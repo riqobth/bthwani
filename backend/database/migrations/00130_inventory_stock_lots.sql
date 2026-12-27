@@ -320,3 +320,33 @@ END;
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION inventory.take_stock_lots(stock uuid, units integer, original integer, allow_expired boolean) FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.check_lot_recount() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE tracked bigint;
+BEGIN
+ IF NEW.kind NOT IN ('recount','unit_recount') THEN RETURN NEW; END IF;
+ SELECT coalesce(sum(quantity::bigint),0) INTO tracked FROM inventory.stock_lot_balances WHERE stock_id=NEW.stock_id;
+ IF tracked>NEW.available_after OR (NEW.kind='unit_recount' AND tracked>0) THEN
+  RAISE EXCEPTION 'reconcile recorded lots before changing this stock' USING ERRCODE='40001';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.check_lot_recount() FROM PUBLIC;
+
+-- +goose StatementBegin
+CREATE FUNCTION inventory.has_counted_lots(stock uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+ SELECT EXISTS(SELECT FROM inventory.stock_lot_balances WHERE stock_id=stock AND quantity>0)
+ OR EXISTS(SELECT FROM inventory.reservations r JOIN inventory.reservation_lot_allocations a USING(order_id,stock_id)
+  WHERE r.stock_id=stock AND r.state='held' AND jsonb_array_length(a.lots)>0);
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION inventory.has_counted_lots(stock uuid) FROM PUBLIC;
