@@ -235,3 +235,24 @@ func (s *Store) CreateRequestForSite(ctx context.Context, subject, key uuid.UUID
 	err = s.db.QueryRow(ctx, `SELECT id,state,revision FROM shopping.create_request_for_site($1,$2,$3,$4,$5,$6,$7)`, subject, key, normalized, optionsText, quantity, destination, site).Scan(&result.ID, &result.State, &result.Revision)
 	return result, err
 }
+
+func (s *Store) ListSites(ctx context.Context, subject any, operator bool) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRow(ctx, "SELECT shopping.list_sites($1,$2)", subject, operator).Scan(&data)
+	return data, err
+}
+
+func (s *Store) SaveSite(ctx context.Context, subject uuid.UUID, id int64, key, revision any, name, domain string, active bool) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRow(ctx, "SELECT shopping.save_site($1,$2,$3,$4,$5,$6,$7)", subject, id, key, revision, name, domain, active).Scan(&data)
+	return data, err
+}
+
+func (s *Store) QueryGroupJSON(ctx context.Context, query string, args ...any) ([]byte, error) {
+	var result []byte
+	err := s.db.QueryRow(ctx, query, args...).Scan(&result)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}

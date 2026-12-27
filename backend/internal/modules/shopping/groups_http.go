@@ -16,8 +16,7 @@ import (
 
 // groupQuery executes only the fixed, scoped RPCs selected by the HTTP adapter.
 func (h *Handler) groupQuery(w http.ResponseWriter, r *http.Request, query string, args ...any) {
-	var result []byte
-	err := h.groups.db.QueryRow(r.Context(), query, args...).Scan(&result)
+	result, err := h.groups.QueryGroupJSON(r.Context(), query, args...)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (len(result) == 0 || string(result) == "null")) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

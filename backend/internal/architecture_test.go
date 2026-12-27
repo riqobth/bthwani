@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,5 +103,45 @@ func TestQueriesPackagesPureSqlc(t *testing.T) {
 			continue
 		}
 		t.Errorf("hand-written Go file inside sqlc-generated queries package: %s (move to owning module root)", match)
+	}
+}
+
+func TestHTTPHandlersNoDirectDB(t *testing.T) {
+	fset := token.NewFileSet()
+	modulesRoot := filepath.Join("modules")
+
+	err := filepath.WalkDir(modulesRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		name := filepath.Base(path)
+		if name != "http.go" && !strings.HasSuffix(name, "_http.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Errorf("parse %s: %v", path, err)
+			return nil
+		}
+		for _, imp := range file.Imports {
+			if strings.Trim(imp.Path.Value, `"`) == "github.com/jackc/pgx/v5/pgxpool" {
+				t.Errorf("%s imports pgxpool directly; route database access through the module store", path)
+			}
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("read %s: %v", path, err)
+			return nil
+		}
+		text := string(src)
+		for _, needle := range []string{".db.Query(", ".db.QueryRow(", ".db.Exec("} {
+			if strings.Contains(text, needle) {
+				t.Errorf("%s calls %s directly; route database access through the module store", path, needle)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk modules: %v", err)
 	}
 }

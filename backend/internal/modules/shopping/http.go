@@ -60,10 +60,17 @@ type Writer interface {
 	RecordHubReceipt(ctx context.Context, subject uuid.UUID, id, revision int64, note string) (int64, error)
 }
 
+// GroupSiteStore abstracts authorized shopping group and site database queries for HTTP handlers.
+type GroupSiteStore interface {
+	ListSites(ctx context.Context, subject any, operator bool) ([]byte, error)
+	SaveSite(ctx context.Context, subject uuid.UUID, id int64, key, revision any, name, domain string, active bool) ([]byte, error)
+	QueryGroupJSON(ctx context.Context, query string, args ...any) ([]byte, error)
+}
+
 // Handler serves Customer assisted global shopping read and write endpoints.
 type Handler struct {
 	reader          Reader
-	groups          *Store
+	groups          GroupSiteStore
 	writer          Writer
 	requireCustomer func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)

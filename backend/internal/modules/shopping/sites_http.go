@@ -24,9 +24,13 @@ func (s *Shopping) listSites(w http.ResponseWriter, r *http.Request, operator bo
 		}
 		subject = id
 	}
+	if s.handler.groups == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	var data []byte
-	if err := s.handler.groups.db.QueryRow(r.Context(), "SELECT shopping.list_sites($1,$2)", subject, operator).Scan(&data); err != nil {
+	data, err := s.handler.groups.ListSites(r.Context(), subject, operator)
+	if err != nil {
 		writeFailure(w, err)
 		return
 	}
@@ -87,8 +91,11 @@ func (s *Shopping) saveSite(w http.ResponseWriter, r *http.Request, id int64) {
 		}
 		revision = n
 	}
-	var data []byte
-	err := s.handler.groups.db.QueryRow(r.Context(), "SELECT shopping.save_site($1,$2,$3,$4,$5,$6,$7)", subject, id, key, revision, name, domain, active).Scan(&data)
+	if s.handler.groups == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	data, err := s.handler.groups.SaveSite(r.Context(), subject, id, key, revision, name, domain, active)
 	if err != nil {
 		writeFailure(w, err)
 		return
