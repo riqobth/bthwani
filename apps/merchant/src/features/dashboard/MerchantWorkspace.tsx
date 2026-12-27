@@ -8,7 +8,7 @@ import { MerchantOverview } from './MerchantOverview';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import { useDesignAppearance } from '@bthwani/ui-expo/theme';
 import { WorkspaceNavigation, StoreChooserNavigation, workspaceSections, type WorkspaceSection } from './WorkspaceNavigation';
-import { productClient as merchantClient, ServiceError, validStoreAvailabilityInput, matchesStoreAvailabilityInput, type ActiveServiceArea, type CatalogItem, type DraftProfile, type MerchantAgreementVersion, type Session, type SetStoreAvailabilityInput, type Store, type StoreAvailability, type StoreBranchInput, type StoreCaptain, type StoreDraft, type WalletBalance } from '@bthwani/api-client';
+import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type DraftProfile, type MerchantAgreementVersion, type Session, type Store, type StoreBranchInput, type StoreCaptain, type StoreDraft, type WalletBalance } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
 import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui-expo/components';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
@@ -39,8 +39,8 @@ import type { BranchSave } from '../stores/BranchesPanel';
 import { readStoreWorkspace } from '../stores/read-store-workspace';
 import { StoreList } from '../stores/StoreList';
 import { StoreSettingsPanel } from '../stores/StoreSettingsPanel';
-import { availabilityCommandSlot, retainCurrentAvailability } from '../stores/availability-command';
 import { AvailabilityRecovery } from '../stores/AvailabilityRecovery';
+import { useStoreAvailability } from '../stores/useStoreAvailability';
 const validWorkspaceSections=new Set<string>(workspaceSections.map(([id])=>id));
 function SectionContent({active,children}:{active:boolean;children:React.ReactNode}){
  return <View style={{display:active?'flex':'none'}} accessibilityElementsHidden={!active}
@@ -126,17 +126,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [account,setAccount]=useState<AccountState>(undefined);
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
- const [availability,setAvailability]=useState<StoreAvailability|null>(null);
- const [availabilityVerified,setAvailabilityVerified]=useState(true);
- const availabilityScope=client&&session?client.context(session):undefined;
- const selectedId=selected?.id;
- const availabilitySlot=useMemo(()=>availabilityCommandSlot(availabilityScope,selectedId),[availabilityScope,selectedId]);
- const storedAvailability=useMemo(()=>availabilitySlot?.read()??null,[availabilitySlot]);
- const [availabilityCommand,setAvailabilityCommand]=useState<{
-  slot:NonNullable<typeof availabilitySlot>;value:SetStoreAvailabilityInput|'unavailable'|null
- }>();
- const pendingAvailability=availabilityCommand?.slot===availabilitySlot?availabilityCommand.value:storedAvailability;
- const availabilityLock=useRef(false);
  const [workspaceIncomplete,setWorkspaceIncomplete]=useState(false);
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
@@ -228,11 +217,15 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   if(!isWeb)markLogout(value);
   setLocalLogout(value);
  }
+ const {availability,availabilityVerified,pendingAvailability,setVerifiedAvailability,clearAvailability,invalidateAvailability,saveAvailability,recoverAvailability,reloadAvailability}=useStoreAvailability({
+  client,session,selected,activeServiceAreas,busy,logoutPending,setBusy,setError,setNotice,
+  onSessionExpired:clearSession,onStoreDenied:clearData,
+ });
  const orderSummary=useStoreOrderSummary(client,session,selected?.id,!logoutPending);
  const {orders,applyOrderPage,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder,dispatchCaptain}=useMerchantOrders({
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,
-  setAvailability:value=>{setAvailability(value);setAvailabilityVerified(true)},
-  invalidateAvailability:()=>{setAvailability(null);setAvailabilityVerified(false)},
+  setAvailability:setVerifiedAvailability,
+  invalidateAvailability,
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock,onOrderChanged:orderSummary.refresh
  });
  const {loadStock,stockHistory,stockLocations,stockCounts,stockReceiving,purchases,purchaseBatches,shipments,createSharedOffer,updateCatalogItem,refreshSharedCatalogue}=useMerchantCatalog({
@@ -241,7 +234,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  });
  const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
- function clearSelection(preserveSection=false,preserveEdit=false){setWorkspaceIncomplete(false);setActiveServiceAreas(null);setCatalogStockRequest(null);if(!preserveSection)setSection('overview');if(!preserveEdit)rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setAvailabilityVerified(true);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('')}
+ function clearSelection(preserveSection=false,preserveEdit=false){setWorkspaceIncomplete(false);setActiveServiceAreas(null);setCatalogStockRequest(null);if(!preserveSection)setSection('overview');if(!preserveEdit)rememberEdit(null);setSelected(null);setProfile(null);clearAvailability();setItems(null);setStockDetail(null);resetOrders();setCaptains(null);clearAgreementAccess();setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);setWalletScope(undefined);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -295,8 +288,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
    }
   }else setProfile(fresh);
-  setAvailability(settings);
-  setAvailabilityVerified(settings!==null);
+  setVerifiedAvailability(settings);
   setActiveServiceAreas(areas);
   setItems(catalogue);
   applyOrderPage(page);
@@ -445,7 +437,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    ]);
    const denied=[profileResult,availabilityResult].some(result=>result.status==='rejected'&&
     result.reason instanceof ServiceError&&[401,403,404].includes(result.reason.status));
-   if(denied){setProfile(null);setAvailability(null);setAvailabilityVerified(false);clearCatalogAccess();
+   if(denied){setProfile(null);invalidateAvailability();clearCatalogAccess();
     setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false}
    if(profileResult.status==='fulfilled'){
     const savedProfile=profileResult.value;
@@ -459,15 +451,15 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     }
    }else setProfile(null);
    if(availabilityResult.status==='fulfilled'){
-    setAvailability(availabilityResult.value);setAvailabilityVerified(true);
-   }else{setAvailability(null);setAvailabilityVerified(false)}
+    setVerifiedAvailability(availabilityResult.value);
+   }else{invalidateAvailability()}
    if((section==='details'?profileResult:availabilityResult).status==='rejected'){
     setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');return false
    }
    return true;
   }catch(error){
    if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
-    setProfile(null);setAvailability(null);clearCatalogAccess();
+    setProfile(null);invalidateAvailability();clearCatalogAccess();
    }
    setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
    return false;
@@ -489,98 +481,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     clearData();setError('تغيّرت المسودة. حدّث قائمة المتاجر وافتح النسخة الحالية.');
    }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المسودة.');
    else setError(explain(e));
-  }finally{setBusy(false)}
- }
- function forgetAvailability(input:SetStoreAvailabilityInput){
-  if(!availabilitySlot)return;
-  availabilitySlot.remove(input.revision);
-  setAvailabilityCommand({slot:availabilitySlot,value:availabilitySlot.read()});
- }
- function resolveAvailability(current:StoreAvailability,input:SetStoreAvailabilityInput,normal=false){
-  setAvailability(current);setAvailabilityVerified(true);
-  if(BigInt(current.revision)<=BigInt(input.revision))return false;
-  forgetAvailability(input);
-  if(!matchesStoreAvailabilityInput(input,current)){
-   setError('تغيّرت إعدادات الاستقبال. نعرض النسخة الحالية لمراجعتها.');return true;
-  }
-  setError('');
-  setNotice(!normal?'تم التحقق من الإعدادات الحالية المطابقة للتغيير.':
-   input.platformCityId!==undefined||input.outsidePlatformHoursPolicy!==undefined?'تم حفظ مدينة المتجر وسياسة الإغلاق.':
-   input.serviceAreaIds!==undefined?'تم حفظ مناطق التوصيل المخدومة.':
-   input.closedDates!==undefined?'تم حفظ تواريخ الإغلاق الاستثنائية.':
-   input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
-   current.acceptingOrders!==availability?.acceptingOrders?(current.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.'):'تم تحديث طرق الخدمة المتاحة.');
-  return true;
- }
- function denyAvailabilityAccess(error:unknown){
-  if(!(error instanceof ServiceError)||![401,403,404].includes(error.status))return false;
-  // A denied Store read invalidates the cached workspace as well as settings.
-  // The scoped command stays in its device slot for a later authorized read.
-  if(error.status===401){clearSession();setError('انتهت الجلسة. سجّل الدخول مجددًا.');}
-  else{
-   clearData();
-   setError('لم يعد الوصول إلى المتجر متاحًا. حدّث قائمة المتاجر للتحقق من صلاحيتك.');
-  }
-  return true;
- }
- async function readAvailability(){
-  if(!client||!session||!selected)return null;
-  try{return await client.storeAvailability(session,selected.id)}
-  catch(error){
-   setAvailabilityVerified(false);
-   if(denyAvailabilityAccess(error))return null;
-   setError('تعذّر التحقق من إعدادات الاستقبال. احتفظنا بالمحاولة للمراجعة.');return null;
-  }
- }
- async function sendAvailability(input:SetStoreAvailabilityInput,initial:boolean,original=input,retaining=false){
-  if(!client||!session||!selected)return;
-  try{
-   const saved=await client.setStoreAvailability(session,selected.id,input);
-   if(retaining&&BigInt(saved.revision)>BigInt(original.revision)){
-    setAvailability(saved);setAvailabilityVerified(true);forgetAvailability(original);setNotice('انتهت المحاولة. نعرض الإعدادات الحالية.');
-   }else if(!resolveAvailability(saved,original,initial))setError('لم تتأكد نتيجة التغيير. تحقق من المحاولة.');
-  }catch(error){
-   // A response can fail after the write, and a previous send may still be
-   // running. Only an advanced revision resolves the retained command.
-   const current=await readAvailability();
-   if(current&&!resolveAvailability(current,original))setError(error instanceof ServiceError&&[400,409].includes(error.status)?
-    'رفض الخادم هذا الإرسال. راجع المحاولة واحتفظ بالإعدادات الحالية لإنهائها.':
-    'لم تتأكد نتيجة التغيير. تحقق من المحاولة أو أعد إرسالها.');
-  }
- }
- async function saveAvailability(input:SetStoreAvailabilityInput){
-  if(!client||!session||!selected||!availabilityVerified||busy||logoutPending||availabilityLock.current||
-     (input.serviceAreaIds!==undefined&&activeServiceAreas===null))return;
-  if(!validStoreAvailabilityInput(input)){setError('تحقق من إعدادات الاستقبال.');return}
-  if(!availabilitySlot||pendingAvailability||!availabilitySlot.write(input)){
-   setError('تعذّر حفظ مرجع آمن للتغيير. لم يُرسل الطلب.');return;
-  }
-  setAvailabilityCommand({slot:availabilitySlot,value:input});
-  availabilityLock.current=true;setBusy(true);setError('');setNotice('');
-  try{await sendAvailability(input,true)}finally{availabilityLock.current=false;setBusy(false)}
- }
- async function recoverAvailability(action:'check'|'retry'|'retain'){
-  if(!client||!session||!selected||!availabilitySlot||!pendingAvailability||pendingAvailability==='unavailable'||busy||logoutPending||availabilityLock.current)return;
-  const input=pendingAvailability;
-  availabilityLock.current=true;setBusy(true);setError('');setNotice('');
-  try{
-   const current=await readAvailability();
-   if(!current||resolveAvailability(current,input))return;
-   if(current.revision!==input.revision){setError('تعذّر التحقق من تسلسل الإعدادات. أعد المحاولة.');return}
-   if(action==='check'){setNotice('ما زالت نتيجة التغيير غير محسومة. أعد إرسال التغيير نفسه أو احتفظ بالإعدادات الحالية.');return}
-   // Advancing the same revision with the current settings fences a delayed
-   // original command. The revision check allows only one write to commit.
-   await sendAvailability(action==='retry'?input:retainCurrentAvailability(current),false,input,action==='retain');
-  }finally{availabilityLock.current=false;setBusy(false)}
- }
- async function reloadAvailability(){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');
-  try{setAvailability(await client.storeAvailability(session,selected.id));setAvailabilityVerified(true)}
-  catch(error){
-   setAvailabilityVerified(false);
-   if(denyAvailabilityAccess(error))return;
-   setError('تعذّر تحديث حالة استقبال الطلبات. أعد المحاولة.');
   }finally{setBusy(false)}
  }
  const canCreate=!!(session&&client?.context(session)&&account?.merchantState==='active')&&(!unresolved||!!pending);
