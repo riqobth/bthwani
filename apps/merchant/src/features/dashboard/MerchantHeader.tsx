@@ -4,15 +4,15 @@ import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native'
 import type {Store} from '@bthwani/api-client';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
-import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {AccountMenuRow,AccountPageHeading,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
+export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onWallet,onPayout,onPersonalAppearance,onRefresh,onLogout,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
+ onSecurity:()=>void;onWallet?:()=>void;onPayout?:()=>void;onPersonalAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
@@ -27,7 +27,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
   if(Platform.OS==='web')trigger.current?.focus();
  };
  useEffect(()=>{
-  if(Platform.OS!=='web'||!menu)return;
+  if(Platform.OS!=='web'||!menu||menu==='account')return;
   panelRef.current?.focus();
   const closeOnEscape=(event:KeyboardEvent)=>{
    if(event.key!=='Escape'||event.defaultPrevented||
@@ -48,7 +48,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
   style={{width:controlMetrics.minWidth,height:controlMetrics.compactHeight,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
   <Feather name={name} size={20} color={t.text}/>
  </Pressable>;
- const panel=menu?<View ref={panelRef} testID="merchant-header-menu" {...(Platform.OS==='web'?{tabIndex:-1 as const}:{})} style={[
+ const panel=menu&&menu!=='account'?<View ref={panelRef} testID="merchant-header-menu" {...(Platform.OS==='web'?{tabIndex:-1 as const}:{})} style={[
   {backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,padding:spacing.md,gap:spacing.sm},
   Platform.OS==='web'?{position:'absolute',top:wide?60:menu==='stores'?112:54,right:spacing.md,
    ...(menu==='stores'?{width:300,maxWidth:'95%'}:{left:spacing.md,right:undefined,width:320,maxWidth:'95%'}),
@@ -65,15 +65,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
      {!searchStores(stores,query).length?<Body color="muted">لا توجد متاجر مطابقة.</Body>:null}
     </ScrollView>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onManage()}}>إدارة متاجري</Button>
-   </>:menu==='account'?<>
-    <Body emphasis="strong">الحساب</Body>
-    {onPayout?<Button compact variant="ghost" onPress={()=>{setMenu(null);onPayout()}}>طلب سحب المستحقات</Button>:null}
-    {onWallet?<Button compact variant="ghost" onPress={()=>{setMenu(null);onWallet()}}>تغيير محفظة التاجر</Button>:null}
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{scheme==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onRefresh()}}>تحديث المتاجر</Button>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
    </>:<>
     <Body emphasis="strong">الإشعارات</Body>
     {notifications?notifications(()=>setMenu(null)):<Body color="muted">اختر متجراً لعرض إشعاراته.</Body>}
@@ -101,13 +93,27 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
    {wide?iconButton('bell','الإشعارات','notifications'):null}
    {wide?iconButton('user','الحساب','account'):null}
   </Stack>
-  {Platform.OS==='web'?panel:menu?<Modal transparent visible animationType="fade" onRequestClose={()=>toggle(menu)}>
+  {Platform.OS==='web'?panel:panel?<Modal transparent visible animationType="fade" onRequestClose={dismiss}>
    <SafeAreaProvider>
     <SafeAreaView edges={['bottom','left','right']} style={{flex:1,justifyContent:'flex-end'}}>
      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>toggle(menu)}/>
-     <ScrollView style={{maxHeight:'85%',flexGrow:0}} keyboardShouldPersistTaps="handled">{panel}</ScrollView>
+     {panel?<ScrollView style={{maxHeight:'85%',flexGrow:0}} keyboardShouldPersistTaps="handled">{panel}</ScrollView>:null}
     </SafeAreaView>
    </SafeAreaProvider>
+  </Modal>:null}
+  {menu==='account'?<Modal visible animationType="fade" onRequestClose={dismiss}>
+   <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:t.canvas}}>
+    <ScrollView contentContainerStyle={{padding:spacing.lg,alignItems:'center'}}>
+     <Stack width="100%" maxWidth={620} gap="md">
+      <AccountPageHeading backLabel="العودة إلى مساحة التاجر" onBack={dismiss}/>
+      {onPayout?<AccountMenuRow icon="credit-card" label="طلب سحب المستحقات" onPress={()=>{setMenu(null);onPayout()}}/>:null}
+      {onWallet?<AccountMenuRow icon="briefcase" label="تغيير محفظة التاجر" onPress={()=>{setMenu(null);onWallet()}}/>:null}
+      <AccountMenuRow icon="shield" label="الأمان والإشعارات" onPress={()=>{setMenu(null);onSecurity()}}/>
+      <AccountMenuRow icon="sun" label="مظهر التطبيق" onPress={()=>{setMenu(null);onPersonalAppearance()}}/>
+      <Button disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
+     </Stack>
+    </ScrollView>
+   </SafeAreaView></SafeAreaProvider>
   </Modal>:null}
  </View>;
 }

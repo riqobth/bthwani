@@ -1,4 +1,5 @@
 import {AccountRecovery,isAccountRecoveryPage} from '@bthwani/ui-expo/account-recovery';
+import {DeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
 import {MerchantExperience} from '../features/dashboard/MerchantExperience';
 import {isEmbeddedAppearancePreview} from '@bthwani/experience';
 import {useEffect} from 'react';
@@ -19,7 +20,9 @@ function AppRoutes(){
  const preview=Platform.OS==='web'&&isEmbeddedAppearancePreview();
  return <SafeAreaView style={{flex:1,backgroundColor:theme.canvas}}>
   <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/>
-  {isAccountRecoveryPage()?<AccountRecovery/>:preview?<MerchantExperience/>:<Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />}
+  {isAccountRecoveryPage()?<AccountRecovery/>:preview?<MerchantExperience/>:<DeviceAppearancePreferences storageKey="bthwani.merchant.color-scheme.v1">
+   <Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />
+  </DeviceAppearancePreferences>}
  </SafeAreaView>;
 }
 

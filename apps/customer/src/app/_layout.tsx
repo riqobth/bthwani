@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { Platform, StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui-expo/theme';
-import {CustomerAppearancePreferences} from '../features/account/CustomerAppearanceSettings';
+import {DeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
 import Customer from '../features/home/CustomerHome';
 import {CustomerExperience} from '../features/stores/CustomerExperience';
 
@@ -23,9 +23,9 @@ function AppRoutes() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
       <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'} />
-      {preview?<CustomerExperience/>:<CustomerAppearancePreferences>
+      {preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
         {recovery?<AccountRecovery/>:<Customer/>}
-      </CustomerAppearancePreferences>}
+      </DeviceAppearancePreferences>}
       {/* The workspace owns the visible screen across Store routes. Keep the
           router mounted without taking space from the workspace. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

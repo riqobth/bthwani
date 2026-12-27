@@ -21,6 +21,7 @@ type Props<T> = {
  onLogout?:()=>void;
  beforeLogout?:()=>Promise<void>;
  showAccountSecurity?:boolean;
+ showLogout?:boolean;
  workspaceHeader?:ReactNode|((client:Client,session:Session|undefined,scope:string|undefined)=>ReactNode);
  workspaceNotices?:(client:Client,session:Session)=>ReactNode;
  workspaceSidebar?:ReactNode;
@@ -34,7 +35,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=false,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,showLogout=true,workspaceHeader,workspaceNotices,workspaceSidebar,compactRefresh=false,showRefresh=true,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,verifiedScope,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,readFailure,busy,logoutPending,
   act,enroll,commit,send,refreshNow,retryRead}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
@@ -76,9 +77,9 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
        <Body background="surface" radius="medium" padding="lg">{empty}</Body>}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PushDeviceSettings appRole={role} client={client} session={session}/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<ForegroundAlertSettings appRole={role}/>:null}
-      {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
+      {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={'password:'+client.context(session)} client={client} session={session}/>:null}
      </Stack>:null}
-     {!workspaceHeader||workspaceAccount?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
+     {showLogout&&(!workspaceHeader||workspaceAccount)?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
  </ScrollView>{workspaceFooter}</View></View>;

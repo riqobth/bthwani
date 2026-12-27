@@ -14,7 +14,7 @@ import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
-import {CustomerAppearanceSettings} from "../account/CustomerAppearanceSettings";
+import {DeviceAppearanceSettings} from '@bthwani/ui-expo/device-appearance';
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
 import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
@@ -91,7 +91,6 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   const [browsingLocation,setBrowsingLocation]=useState<BrowsingLocation|null>(null);
-  const [locationOpen,setLocationOpen]=useState(false);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
@@ -111,14 +110,13 @@ export default function Customer() {
   const showSubscriptions=page==='subscriptions';
   const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance'||accountSection==='security')?accountSection:null;
   function openAccountDestination(destination:AccountDestination){
-    if(destination==='location')setLocationOpen(true);
-    else if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
+    if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
     else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
     else if(destination==='support')router.push({pathname:'/',params:{support:'1'}});
     else router.push({pathname:'/',params:{account:'1',accountSection:destination}});
   }
   const storeRoute=id!==undefined||shop!==undefined;
-  const onLogout=()=>{setLocationOpen(false);setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
+  const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
@@ -138,11 +136,11 @@ export default function Customer() {
 
 
   return (
-    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'}
+    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'} showLogout={!accountPanel}
       showRefresh={!showSubscriptions&&(page!=='account'||accountPanel==='addresses'||accountPanel==='wallet')}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
-       location={browsingLocation} onChange={setBrowsingLocation} open={locationOpen} onOpenChange={setLocationOpen}/>}
+       location={browsingLocation} onChange={setBrowsingLocation} accountSectionOpen={!!accountPanel}/>}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
       workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
@@ -192,8 +190,7 @@ export default function Customer() {
           <CustomerAccountLinks onOpen={openAccountDestination}/>
         ):(
           <Stack gap="md">
-            <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>
-            {accountPanel==='appearance'?<CustomerAppearanceSettings/>:null}
+            {accountPanel==='appearance'?<DeviceAppearanceSettings/>:null}
             {rows.filter((row):row is Account=>row!==null).map(({wallet,addresses,addressesReady,serviceAreas,serviceAreasReady,unavailable})=>
               <Stack key="account-details" gap="md">
                 {accountPanel==='addresses'?<AddressesPanel

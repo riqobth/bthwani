@@ -2,7 +2,7 @@ import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,Text,View,useWindowDimensions} from 'react-native';
-import {Body,Stack} from '@bthwani/ui-expo/components';
+import {AccountPageHeading,Body,Stack} from '@bthwani/ui-expo/components';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
@@ -27,7 +27,7 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
  </Stack>;
 }
 type Utility='notifications'|'support';
-export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,locationLabel,onOpenLocation}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void}){
+export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void}){
  const t=useDesignTheme();
  const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
@@ -65,8 +65,13 @@ export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,loca
   style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
    borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
   <Feather name="map-pin" size={15} color={t.accent}/>
-  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(wide?'مناطق التوصيل':'الموقع')}</Text>
+  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(accountLocation?'اختر الموقع':wide?'مناطق التوصيل':'الموقع')}</Text>
  </Pressable>;
+ if(page==='account')return <Stack gap="sm">
+  <AccountPageHeading backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى الرئيسية'}
+   onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('market'):open('market')}/>
+  {!accountSectionOpen?locationButton:null}
+ </Stack>;
  if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
   <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
    <BrandSignature appRole="customer" compact/>

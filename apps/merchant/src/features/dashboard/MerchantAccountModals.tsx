@@ -5,6 +5,7 @@ import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
 import { ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
 import { PushDeviceSettings } from '@bthwani/ui-expo/push-devices';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import { DeviceAppearanceSettings } from '@bthwani/ui-expo/device-appearance';
 import { PersonalAppearanceEditor } from '../appearance/PersonalAppearanceEditor';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
@@ -56,6 +57,7 @@ export function MerchantAccountModals({
                 <Button compact variant="ghost" disabled={personalSaving} onPress={onClosePersonal}>
                   إغلاق مظهر التطبيق
                 </Button>
+                <DeviceAppearanceSettings />
                 <PersonalAppearanceEditor client={client} session={session} onBusyChange={onPersonalBusyChange} />
               </Stack>
             </ScrollView>

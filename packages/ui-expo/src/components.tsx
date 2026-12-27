@@ -1,11 +1,13 @@
 import {Children,useEffect,useState,type ReactNode} from 'react';
 import {ActivityIndicator,Platform,Pressable,Text,View,type DimensionValue,type ViewStyle,type TextProps} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
 import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 import type {AssignedVehicle} from '@bthwani/api-client';
 export {SearchField} from './SearchField';
 export {Field} from './Field';
+export {AccountMenuRow} from './AccountMenuRow';
 
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
@@ -38,6 +40,18 @@ export function AssignedVehicleLabel({vehicle}:{vehicle:AssignedVehicle|undefine
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
 export const SectionTitle=(p:BodyProps)=><Copy type="section" heading {...p}/>;
 export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;
+
+export function AccountPageHeading({onBack,backLabel}:{onBack:()=>void;backLabel:string}){
+ const theme=useDesignTheme();
+ return <Row alignItems="center" gap="sm">
+  <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
+   style={({pressed})=>({minWidth:44,minHeight:44,borderRadius:radii.control,alignItems:'center',justifyContent:'center',
+    backgroundColor:pressed?theme.tint:theme.surface})}>
+   <Feather name="arrow-right" size={22} color={theme.text} accessible={false}/>
+  </Pressable>
+  <Title>إدارة الحساب</Title>
+ </Row>;
+}
 
 // Adapt the reference's explicit variant/disabled/pressed contract rather than
 // giving features arbitrary control colors. All text/outline decisions come from the theme.

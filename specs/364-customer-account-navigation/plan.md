@@ -11,6 +11,12 @@ address, and support routes. Operator can preview the same menu through the
 embedded Customer app. Merchant and Captain retain their role-specific
 settings and account permissions. No shared account contract changes.
 
+Use the shared BTHWANI account heading and Expo UI buttons for the directory
+rows. Use the Expo UI picker for device appearance, with separate storage keys
+for each application. Keep domain-owned wallet and security controls in their
+existing views. The Merchant opens a full-screen account directory and retains
+its personal accent editor in the appearance view.
+
 Verify read-only access and navigation using the live synthetic profile.
 Run the isolated saved-address, account-security, and embedded-preview journeys.
 
@@ -46,3 +52,17 @@ store listing confirms the customer app's scope. Keep BTHWANI's theme and
 existing domain controls. Open security and wallet tools on demand and keep
 the embedded preview navigation consistent. Use distinct React keys for
 independent account panels.
+
+## Account directories across roles
+
+Use BTHWANI's existing colors, typography and permissions with the supplied
+navigation hierarchy. Verify each role in the live Web preview and inspect
+the native Android account and settings views. Verify appearance selection
+and reopening, return navigation, and the absence of duplicate React keys.
+
+The focused Web journeys passed for all three roles, including appearance
+restoration after reload. Android inspection covered the three account menus,
+Captain and Merchant security views, and the three appearance pickers.
+TypeScript and the
+affected live and branch checks passed. iOS and manual screen-reader checks
+remain unverified.

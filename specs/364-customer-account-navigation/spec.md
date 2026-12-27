@@ -10,3 +10,9 @@ The account landing page presents a short directory of orders, subscriptions,
 balance, addresses, support, appearance, and security settings. Detailed
 forms open only when selected. Order verification progress belongs with order
 history. Wallet receipts and change requests open from the balance view.
+
+The Captain and Merchant account directories use the same visual hierarchy.
+Each shows only destinations available to that role. Security and appearance
+open on selection, with sign-out kept on the directory. Appearance choices
+are stored per application on the device. Account navigation remains usable
+with screen readers and in Arabic right-to-left layout.

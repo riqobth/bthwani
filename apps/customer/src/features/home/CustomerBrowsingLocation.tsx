@@ -13,18 +13,16 @@ type LocationRead={
  areas:ActiveServiceArea[]|null;addresses:CustomerAddress[]|null;
 };
 
-export function CustomerBrowsingHeader({client,session,scope,page,cartCount,location,onChange,open,onOpenChange}:{
+export function CustomerBrowsingHeader({client,session,scope,page,cartCount,location,onChange,accountSectionOpen}:{
  client:Client;session:Session|undefined;scope:string|undefined;page:CustomerPage;cartCount:number;
- location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;
- open:boolean;onOpenChange:(open:boolean)=>void;
+ location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;
 }){
  const theme=useDesignTheme();
  const selected=visibleBrowsingLocation(location,scope);
- const setOpen=onOpenChange;
+ const [open,setOpen]=useState(false);
  const [attempt,setAttempt]=useState(0);
  const [read,setRead]=useState<LocationRead>();
  const [notice,setNotice]=useState('');
- useEffect(()=>{if(open){setNotice('');setAttempt(n=>n+1)}},[open]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: close the picker on account changes.
  useEffect(()=>{setOpen(false)},[scope]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly requests a fresh read.
@@ -61,8 +59,8 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
    selected.address?`${selected.address.label} · ${selected.area.cityName}`:
     `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
  return <>
-  <CustomerNavigation page={page} cartCount={cartCount} locationLabel={label}
-   onOpenLocation={()=>setOpen(true)}/>
+  <CustomerNavigation page={page} cartCount={cartCount} locationLabel={label} accountSectionOpen={accountSectionOpen}
+   onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
     <View accessibilityViewIsModal style={{width:'100%',maxWidth:560,maxHeight:'85%',backgroundColor:theme.surface,borderRadius:18,padding:16,gap:12}}>

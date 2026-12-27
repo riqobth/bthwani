@@ -33,6 +33,7 @@
     "./store-share": "./src/store-share.tsx",
     "./account-recovery": "./src/features/account-recovery/index.ts",
     "./direction": "./src/direction/PlatformDirection.tsx",
+    "./device-appearance": "./src/features/appearance/DeviceAppearance.tsx",
     "./theme": "./src/theme/provider.tsx",
     "./payout": "./src/features/payout/index.ts",
     "./inspected-refund": "./src/features/orders/InspectedRefundReadback.tsx",

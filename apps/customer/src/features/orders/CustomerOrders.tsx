@@ -77,12 +77,9 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  return <Stack gap="md" testID="customer-order-history">
   <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
-  {savedCartCount>0?<Card padding="md" gap="xs" testID="customer-saved-carts-shortcut">
-   <Row gap="sm" alignItems="center" justifyContent="space-between" flexWrap="wrap">
-    <Body>{`لديك ${savedCartCount} سلات متاجر محفوظة غير مكتملة.`}</Body>
-    <Button variant="tonal" disabled={busy} onPress={()=>router.replace('/')}>سلاتي</Button>
-   </Row>
-  </Card>:null}
+  <Button variant="tonal" disabled={busy} onPress={()=>router.push({pathname:'/',params:{cart:'1',from:'orders'}})}>
+   {savedCartCount>0?`سلاتي (${savedCartCount})`:'سلاتي'}
+  </Button>
   <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}

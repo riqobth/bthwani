@@ -410,12 +410,13 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  function returnToDiscovery(){
   if(fromProductSearch&&router.canGoBack())router.back();
   else if(from==='marketplace'&&openedMarketplaceStore===Number(shop)&&router.canGoBack())router.back();
+  else if(from==='saved-carts')router.canGoBack()?router.back():router.replace({pathname:'/',params:{cart:'1'}});
   else if(from==='marketplace')router.replace({pathname:'/',params:{browse:'1'}});
   else if(from==='banner-offers')router.replace({pathname:'/',params:{bannerOffers:'1',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}});
   else if(from==='campaigns')router.replace({pathname:'/',params:{campaigns:'1',...(cursor?{campaignCursor:String(cursor)}:{})}});
   else router.replace('/');
  }
- const storeBackLabel=fromProductSearch?'العودة إلى نتائج المنتجات':from==='marketplace'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
+ const storeBackLabel=from==='saved-carts'?'العودة إلى سلاتي':fromProductSearch?'العودة إلى نتائج المنتجات':from==='marketplace'?'العودة إلى المتاجر':from==='banner-offers'?'العودة إلى اللافتات':from==='campaigns'?'العودة إلى العروض':currentReview?'العودة إلى مراجعة السلال':'كل المتاجر';
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
@@ -440,11 +441,14 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    <Body color="muted">راجع سلال المتاجر وافتح كل متجر لتعديل أصنافه.</Body>
   </Stack>
   {Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
-   <BasketReview carts={storesForScope} shop={api.shop} busy={busy} onOpen={openStore}
-    onClose={()=>router.replace('/')} outcomes={[]} stores={stores??[]}/>:
+   <BasketReview carts={storesForScope} shop={api.shop} busy={busy} onOpen={id=>{
+     setReviewFlow(undefined);router.push({pathname:'/store/[id]',params:{id:String(id),from:'saved-carts'}});
+    }}
+    onClose={()=>router.replace(from==='orders'?{pathname:'/',params:{orders:'1'}}:'/')} closeLabel={from==='orders'?'العودة إلى طلباتي':undefined} outcomes={[]} stores={stores??[]}/>:
    <Stack background="surface" radius="card" padding="lg" gap="sm">
     <Body color="muted">سلتك فارغة حالياً.</Body>
     <Button variant="primary" onPress={()=>router.replace('/')}>تصفح المتاجر</Button>
+    {from==='orders'?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>العودة إلى طلباتي</Button>:null}
    </Stack>}
   {scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="primary" disabled={busy||!canCheckout} onPress={()=>{setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]});router.replace('/')}}>مراجعة سلال المتاجر</Button>:null}

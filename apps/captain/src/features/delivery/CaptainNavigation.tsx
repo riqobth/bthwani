@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {AccountPageHeading,Body,Button,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
 
@@ -33,9 +33,11 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   {page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null}
  </Stack>;
 }
-export function CaptainHeading({page}:{page:CaptainPage}){
+export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{page:CaptainPage;onAccountBack:()=>void;accountSectionOpen?:boolean}){
  const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'وصل لي':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
  const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الطرود وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
+ if(page==='account')return <AccountPageHeading onBack={onAccountBack}
+  backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
  return <WorkspaceHeading context="مساحة الكابتن" title={title} description={description}/>;
 }
 

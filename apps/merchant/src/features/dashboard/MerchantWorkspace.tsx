@@ -102,7 +102,7 @@ export default function Merchant(){
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
 function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
- const {scheme,setAppearance,setPersonalAccent}=useDesignAppearance();
+ const {setPersonalAccent}=useDesignAppearance();
  const {width,height}=useWindowDimensions();
  const wide=width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
@@ -618,7 +618,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onSelect={id=>{setWalletScope(undefined);switchStore(id)}} onManage={()=>{setWalletScope(undefined);switchStore(0)}} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
   onWallet={account?.merchantState==='active'&&client?()=>void openWallet():undefined}
   onPayout={account?.merchantState==='active'&&client?()=>void openWallet('payout'):undefined}
-  scheme={scheme} onAppearance={()=>setAppearance(scheme==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
@@ -735,7 +734,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     </Stack>:null}
     <MerchantAccountModals logoutPending={logoutPending} client={client} session={session}
      personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={()=>setPersonalOpen(false)}
-     onPersonalBusyChange={setPersonalSaving} securityOpen={securityOpen} onCloseSecurity={()=>setSecurityOpen(false)}
+     onPersonalBusyChange={setPersonalSaving}
+     securityOpen={securityOpen} onCloseSecurity={()=>setSecurityOpen(false)}
      pendingSwitch={pendingSwitch} onConfirmSwitch={performSwitch} onCancelSwitch={()=>setPendingSwitch(null)}/>
    </Stack>}
    {busy?<Loading aria-label="جارٍ التحميل"/>:null}
