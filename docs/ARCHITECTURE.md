@@ -335,12 +335,36 @@ One canonical source per contract, rule, logical fact and effective configuratio
 
 ## Canonical ownership
 
-Candidate boundaries, refined by actual rules and dependencies:
-- Identity: stable person, role admission, sessions/grants; resource owners enforce authorization too. Merchant/Store: ownership, membership, publication, market eligibility and operational availability.
-- Catalogue: product/variant/attributes and Store Offer, price/unit basis; Inventory: stock identity/location, reservations and movements; Commerce: cart, checkout intent, per-Store orders, final terms and lifecycle. Define transaction coordination for cross-owner invariants. No duplicate stock or orders.
-- Fulfillment: dispatch, assignment, custody, delivery/pickup; Mobility: passenger booking, matching and fare lifecycle; Fleet: vehicles, devices, assets and operational tracking. Share primitives only when semantics agree; location privacy and retention.
-- Finance: exact financial effects, agreement terms/consent, funding, holds, allocations, collection, reconciliation, settlement and reversal. A qualified adopted ledger may own postings; finance owns policy, not a parallel writable balance. No float for money.
-- Communications, notification delivery, support, content/promotions, derived analytics and optional intelligence as needed. FieldMarketer/referral rewards and classifieds deferred; ordinary commerce promotions independent.
+The current Go domain owners live under `backend/internal/modules`. Each
+owner controls its writes and contracts. Shared views combine authorized reads
+without acquiring write authority over the underlying records.
+
+| Module | Responsibility |
+| --- | --- |
+| `identity` | Person and account identity, role admission, sessions, Store staff grants and revocation. Resource owners enforce their own access. |
+| `merchants` | Merchant and Store ownership, publication, branches, market consent, discovery categories, search-indexing preference and Store operating settings. |
+| `geography` | Cities, service areas, city schedules and Customer addresses. Store selection and service eligibility use these facts. |
+| `catalog` | Product and Variant identities, taxonomy, images, Store Offers, bundle recipes, catalogue import and price/measurement basis. |
+| `inventory` | Physical stock, locations, reservations, movements, lots, counts, transfers, suppliers, purchases, receipts and bundle assembly. |
+| `commerce` | Store checkout attempts, independent Store Orders, captured order terms, transitions, returns, order conversations and their scoped read models. |
+| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
+| `logistics` | وصل لي requests, quotes, assignment and delivery evidence for point-to-point item transport. |
+| `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
+| `shopping` | Assisted global-shopping requests, quotes, purchase evidence and distribution groups. Each delivered order retains its own custody. |
+| `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
+| `promotions` | Coupon and campaign eligibility, funding, redemption, reversal and budget limits. Finance owns resulting postings. |
+| `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
+| `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
+| `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
+| `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
+| `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |
+| `developer` | Integration credentials, webhook configuration, delivery attempts and authorized diagnostics. Domain owners produce the underlying events. |
+
+There is no separate writable Fleet, analytics, intelligence or policy engine.
+Fleet operations currently belong to Fulfillment. Derived metrics and
+recommendations use the owning domain's facts and permissions. Operator policy
+screens compose the owners' authorized workflows. No FieldMarketer or
+classifieds module is admitted for the current applications.
 
 Catalogue identities have one owner and either global visibility or a single Store scope. Store proposals and publication consent are reviewed by Operator through the catalogue owner. Publishing a private product preserves its variant and offer identities and verifies the reviewed snapshot, including image digests. Store access is enforced by the database for search, offers and proposals. Catalogue owns product identities, variant labels, attributes, GTINs and shared images. Operator manages these identities, imports and reviews matches. Merchant selects shared variants and owns Store Offer terms. Inventory owns physical stock. Existing Store-private identities remain readable until an authorized Operator explicitly links them to a shared variant. Linking preserves the Store Offer, stock and order history. Shared identity review excludes private Store products. Existing Store images remain private until an authorized shared image is supplied.
 
