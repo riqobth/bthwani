@@ -584,6 +584,20 @@ Record material differences and the choice in the owning work item. Research
 and isolated probes should resolve material uncertainties, with a clear stopping
 point once the decision has sufficient evidence.
 
+For a comprehensive comparison, examine capabilities in both directions.
+Identify reference capabilities missing or weaker in BTHWANI and BTHWANI-only
+behavior that must survive replacement. Compare equivalent capabilities by
+their actual lifecycle, contracts, ownership and failure behavior. A reference
+feature is a candidate until its fit, rights and required product decisions are
+qualified.
+
+When the requested scope includes historical sources, identify the available
+branches, tags and revisions relevant to the responsibility. Compare content
+and history to find unique or superseded behavior and reuse evidence for
+identical content. Record exact source paths and revisions and any access or
+coverage limits. Follow the read-only reference policy; routine changes do not
+require a new survey of every branch or repository.
+
 The comparison must lead to a usable outcome. Identify which lifecycle behavior
 will be reused, adapted or built, and which gaps remain. Reference parity alone
 does not establish BTHWANI acceptance. Trace the selected behavior through its

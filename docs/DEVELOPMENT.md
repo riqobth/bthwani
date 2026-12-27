@@ -43,6 +43,16 @@ or status label cannot substitute for integrated behavior. Reuse valid evidence
 and record non-applicability with a reason. Do not require this material-work
 record for routine edits already covered by the existing evidence.
 
+When a comprehensive audit is requested, record its agreed scope and coverage
+in the owning work item. Identify reviewed capabilities and source revisions,
+unique target-only behavior, excluded or deferred candidates with reasons, and
+inaccessible or unverified parts. Distinguish source inspection from executed
+checks and integrated acceptance. Link each material confirmed gap to the
+selected decision, implementation and affected consumer evidence, or record
+the blocker and next action. Reuse valid evidence and continue ready work while
+other parts remain under review. An audit inventory does not establish acceptance
+or require a separate backlog.
+
 ## Delegation and coordination
 
 Use subagents only when necessary to complete work safely or obtain a mandatory
