@@ -69,9 +69,9 @@ owner decisions and host restrictions remain in force.
 
 ## Local development
 
-Continue local development when final business inputs are missing. Choose synthetic users, cities, hours, prices, subscription and funding terms, and simulate payments and settlements. Implement and test the complete journeys. Make values that change during normal operation configurable by the authorized actor. Selecting a store or pickup city does not require a separate owner decision for each store.
+Local live development uses synthetic users, cities, hours, prices, subscription and funding terms, and simulated payments and settlements. Choose and change these values freely. Implement and test the complete journeys. Make values that change during normal operation configurable by the authorized actor. Selecting a store or pickup city needs no separate owner decision.
 
-Keep synthetic data and effects separate from real money, production data and live providers. Retain authorization, financial integrity and recovery checks in the local product. Approval of actual commercial terms, spending and production activation applies when those real actions are proposed. Existing Git delivery and security requirements still apply. Missing launch decisions do not block independent local work.
+All local development and test data are disposable. Delete, replace or regenerate them as needed without requesting owner approval. See [development and test data](#development-and-test-data) for database resets and migration rebuilds.
 
 ## Work and acceptance
 
@@ -445,17 +445,12 @@ their contents. Verify the new structure and business invariants with current
 fixtures. Historical migration verification still uses fixtures appropriate to
 the schema being tested.
 
-No category of development or test data requires preservation for product
-compatibility. Verify the target is an isolated development or test environment
-before replacing synthetic data. This is already authorized and needs no new
-owner approval. Never reset volumes silently. Applied migration history
-remains immutable on persistent environments. Production systems and operational
-access controls remain governed by [SECURITY](../SECURITY.md).
-
-For structural correction, the owner authorizes discarding obsolete synthetic
-data in confirmed isolated development and test environments. Recreate those
-data from current fixtures as needed. Do not add compatibility migrations or
-code solely to preserve discarded test records.
+No category of local development or test data requires preservation for product
+compatibility. This includes local database volumes and generated configuration.
+Verify the target is the intended local environment, then reset or recreate it
+as needed without owner approval. Do not add compatibility migrations or code
+solely to preserve discarded test records. When retaining a database, keep its
+applied migration history consistent with the migration stream.
 
 When a full migration rebuild is selected and every affected environment can
 be recreated without a persistent consumer of the old history, replace the
