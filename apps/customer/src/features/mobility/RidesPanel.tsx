@@ -22,24 +22,15 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
-import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
+import { useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
 import { canSubmitTransportRequest, type TransportAreaRead } from '../transport/transport-locations';
-import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
 import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
-
-const classLabels: Record<RideVehicleClass, string> = {
-  economy: 'اقتصادية',
-  comfort: 'مريحة',
-  motorcycle: 'دراجة نارية',
-};
-const classOptions: RideVehicleClass[] = ['economy', 'comfort', 'motorcycle'];
-
 import { RideHistoryRow, type FareReview } from './RideHistoryRow';
+import { RideRequestForm } from './RideRequestForm';
 
 type PendingRide = RequestRideInput & { requestId: string };
 
@@ -329,85 +320,34 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
 
   return (
     <Stack gap="lg" testID="customer-rides-panel">
-      <Card elevated>
-        <SectionTitle>طلب رحلة ركاب</SectionTitle>
-        <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. ستراجع الأجرة التي يحددها فريق التشغيل قبل عرض الرحلة على الكباتن.</Body>
-        <Row gap="xs" flexWrap="wrap">
-          {classOptions.map(option => (
-            <Button
-              key={option}
-              compact
-              selected={vehicleClass === option}
-              variant={vehicleClass === option ? 'tonal' : 'secondary'}
-              disabled={busy || !!pending}
-              onPress={() => setVehicleClass(option)}
-            >
-              {classLabels[option]}
-            </Button>
-          ))}
-        </Row>
-        <TransportAreaStatus read={areaRead} disabled={busy} onRetry={() => void load()} />
-        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
-          label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
-          latitude={pickupLat} longitude={pickupLng}
-          disabled={busy || !!pending} onSelect={item => {
-            selectAddress('pickup', item);
-          }} />
-        {areas.length > 0 ? (
-          <Stack gap="xs">
-            <Body emphasis="strong">منطقة الانطلاق</Body>
-            <Row gap="xs" flexWrap="wrap">
-              {areas.map(a => (
-                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeArea('pickup', a.serviceAreaId); }}>
-                  {`${a.cityName} — ${a.serviceAreaName}`}
-                </Button>
-              ))}
-            </Row>
-          </Stack>
-        ) : null}
-        <Field label="عنوان الانطلاق" value={pickupAddress} onChangeText={address => changeLocation('pickup', pickupAreaId, address)} maxLength={240} disabled={busy || !!pending} />
-        <Field label="تفاصيل الوصول للانطلاق (اختياري)" value={pickupAccessNote} onChangeText={note => setAccessNote('pickup', note)} maxLength={160} disabled={busy || !!pending} />
-        <LocationPinPicker locationKey={JSON.stringify([pickupAreaId, pickupAddress])} label="اختيار نقطة الانطلاق من الخريطة"
-          latitudeLabel="خط عرض الانطلاق (اختياري)" longitudeLabel="خط طول الانطلاق (اختياري)"
-          disabled={busy || !!pending} latitude={pickupLat} longitude={pickupLng}
-          onSelect={(lat, lng) => setPin('pickup', lat, lng)} />
-        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
-          label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
-          latitude={dropoffLat} longitude={dropoffLng}
-          disabled={busy || !!pending} onSelect={item => {
-            selectAddress('dropoff', item);
-          }} />
-        {areas.length > 0 ? (
-          <Stack gap="xs">
-            <Body emphasis="strong">منطقة الوصول</Body>
-            <Row gap="xs" flexWrap="wrap">
-              {areas.map(a => (
-                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeArea('dropoff', a.serviceAreaId); }}>
-                  {`${a.cityName} — ${a.serviceAreaName}`}
-                </Button>
-              ))}
-            </Row>
-          </Stack>
-        ) : null}
-        <Field label="عنوان الوصول" value={dropoffAddress} onChangeText={address => changeLocation('dropoff', dropoffAreaId, address)} maxLength={240} disabled={busy || !!pending} />
-        <Field label="تفاصيل الوصول للوجهة (اختياري)" value={dropoffAccessNote} onChangeText={note => setAccessNote('dropoff', note)} maxLength={160} disabled={busy || !!pending} />
-        <LocationPinPicker locationKey={JSON.stringify([dropoffAreaId, dropoffAddress])} label="اختيار نقطة الوصول من الخريطة"
-          latitudeLabel="خط عرض الوصول (اختياري)" longitudeLabel="خط طول الوصول (اختياري)"
-          disabled={busy || !!pending} latitude={dropoffLat} longitude={dropoffLng}
-          onSelect={(lat, lng) => setPin('dropoff', lat, lng)} />
-        <Body size="caption" color="muted">يمكنك إدخال الإحداثيات يدويًا دون الحاجة لصلاحية موقع الجهاز.</Body>
-        {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
-          إعادة تحميل العناوين المحفوظة
-        </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || !canSubmitLocations} onPress={() => void submit()}>
-          {pending ? 'إعادة محاولة الطلب نفسه' : 'طلب الرحلة'}
-        </Button>
-        {recoveryMessage ? <Banner tone="warning" role="status">{recoveryMessage}</Banner> : null}
-        {checkpointId || storageBlocked ? <Button variant="secondary" disabled={busy || restoring} onPress={() => void restore()}>تحقّق من حالة طلب الرحلة المحفوظ</Button> : null}
-        {notice ? <Banner tone="success">{notice}</Banner> : null}
-        {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-        {!loading && rows === null ? <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل بيانات الرحلات</Button> : null}
-      </Card>
+      <RideRequestForm
+        vehicleClass={vehicleClass}
+        setVehicleClass={setVehicleClass}
+        areaRead={areaRead}
+        areas={areas}
+        savedAddresses={savedAddresses}
+        pickup={pickup}
+        dropoff={dropoff}
+        canSubmitLocations={canSubmitLocations}
+        onReload={() => void load()}
+        onSelectAddress={selectAddress}
+        onChangeArea={changeArea}
+        onChangeLocation={changeLocation}
+        onSetAccessNote={setAccessNote}
+        onSetPin={setPin}
+        busy={busy}
+        loading={loading}
+        restoring={restoring}
+        storageBlocked={storageBlocked}
+        hasPending={!!pending}
+        hasRows={rows !== null}
+        checkpointId={checkpointId}
+        recoveryMessage={recoveryMessage}
+        notice={notice}
+        error={error}
+        onSubmit={() => void submit()}
+        onRestore={() => void restore()}
+      />
 
       <Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
