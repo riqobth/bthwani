@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -57,9 +56,7 @@ func (a Fulfillment) OfferOrderToBthwaniCaptain(w http.ResponseWriter, r *http.R
 		return
 	}
 	var body httpapi.OfferOrderCaptainInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 1024, &body) ||
 		!httpapi.ValidSafeID(body.Revision) || !httpapi.ValidSafeID(body.CaptainPersonId) {
 		httpapi.WriteError(w, 400)
 		return
@@ -95,9 +92,7 @@ func (a Fulfillment) ReofferOrderAutomatic(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var body httpapi.ReofferOrderAutomaticInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 1024, &body) ||
 		!httpapi.ValidSafeID(body.Revision) {
 		httpapi.WriteError(w, 400)
 		return

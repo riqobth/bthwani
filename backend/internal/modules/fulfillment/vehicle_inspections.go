@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -84,9 +83,7 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 		return
 	}
 	var body httpapi.SubmitVehicleInspectionInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) ||
 		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleRevision) ||
 		!body.Findings.Valid() || utf8.RuneCountInString(body.Notes) > 500 {
 		httpapi.WriteError(w, 400)

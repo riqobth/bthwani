@@ -12,20 +12,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func decodeRideBody(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if r.Body == nil {
-		httpapi.WriteError(w, 400)
-		return false
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-	dec.DisallowUnknownFields()
-	if dec.Decode(dst) != nil {
-		httpapi.WriteError(w, 400)
-		return false
-	}
-	return true
-}
-
 func (a Mobility) ListCustomerRides(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -83,7 +69,8 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body httpapi.RequestRideInput
-	if !decodeRideBody(w, r, &body) {
+	if !httpapi.DecodeJSONBody(r, 4<<10, &body) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	if !httpapi.ValidSafeID(body.PickupAreaId) || !httpapi.ValidSafeID(body.DropoffAreaId) ||
@@ -197,7 +184,8 @@ func (a Mobility) CancelCustomerRide(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	var body httpapi.CancelRideInput
-	if !decodeRideBody(w, r, &body) {
+	if !httpapi.DecodeJSONBody(r, 4<<10, &body) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	if body.Revision < 1 {
@@ -264,7 +252,8 @@ func (a Mobility) TransitionCaptainRide(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var body httpapi.TransitionCaptainRideInput
-	if !decodeRideBody(w, r, &body) {
+	if !httpapi.DecodeJSONBody(r, 4<<10, &body) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	if body.Revision < 1 || !body.Action.Valid() {

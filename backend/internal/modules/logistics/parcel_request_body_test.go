@@ -28,7 +28,10 @@ func TestParcelRequestBodyRequiresOneJSONContentType(t *testing.T) {
 		{"missing pin", `{"pickupLatitude":0,"pickupLongitude":0,"dropoffLatitude":1}`, []string{"application/json"}, false},
 		{"null pin", `{"pickupLatitude":null,"pickupLongitude":0,"dropoffLatitude":1,"dropoffLongitude":2}`, []string{"application/json"}, false},
 		{"unknown field", strings.TrimSuffix(pins, "}") + `,"extra":1}`, []string{"application/json"}, false},
+		{"duplicate pin", strings.TrimSuffix(pins, "}") + `,"pickupLatitude":1}`, []string{"application/json"}, false},
+		{"aliased pin", strings.TrimSuffix(pins, "}") + `,"PickupLatitude":1}`, []string{"application/json"}, false},
 		{"trailing value", pins + ` {}`, []string{"application/json"}, false},
+		{"trailing garbage", pins + ` garbage`, []string{"application/json"}, false},
 		{"oversized", pins + strings.Repeat(" ", 8192), []string{"application/json"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -59,9 +58,7 @@ func (a Fulfillment) RecordVehicleFuel(w http.ResponseWriter, r *http.Request) {
 		httpapi.RecordVehicleFuelInput
 		OdometerKm *int64 `json:"odometerKm"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF || uuid.UUID(body.RequestId) == uuid.Nil ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) || uuid.UUID(body.RequestId) == uuid.Nil ||
 		!httpapi.ValidSafeID(body.CaptainPersonId) || !httpapi.ValidSafeID(body.VehicleRevision) || !body.FuelType.Valid() ||
 		body.VolumeMl < 1 || body.VolumeMl > 1000000000 || body.OdometerKm == nil || *body.OdometerKm < 0 || *body.OdometerKm > 10000000 {
 		httpapi.WriteError(w, 400)

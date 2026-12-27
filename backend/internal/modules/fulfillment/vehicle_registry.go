@@ -20,10 +20,10 @@ var registryReference = regexp.MustCompile(`^[A-Z0-9]{1,160}$`)
 // does not authorize a dispatch or release a safety hold.
 func registryInput[T any](r *http.Request, required, optional []string) (T, bool) {
 	var body T
-	if r.Body == nil {
+	if r.Body == nil || !httpapi.ValidJSONContentType(r) {
 		return body, false
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 8192, required, optional)
+	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 8192, required, optional)
 	if !ok {
 		return body, false
 	}

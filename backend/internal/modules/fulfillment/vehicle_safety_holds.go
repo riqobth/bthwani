@@ -2,7 +2,6 @@ package fulfillment
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -117,9 +116,7 @@ func (a Fulfillment) PlaceOperatorVehicleSafetyHold(w http.ResponseWriter, r *ht
 		return
 	}
 	var body httpapi.PlaceVehicleSafetyHoldInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) ||
 		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleRevision) {
 		httpapi.WriteError(w, 400)
 		return
@@ -151,9 +148,7 @@ func (a Fulfillment) ReleaseOperatorVehicleSafetyHold(w http.ResponseWriter, r *
 		return
 	}
 	var body httpapi.ReleaseVehicleSafetyHoldInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF ||
+	if !httpapi.DecodeJSONBody(r, 4096, &body) ||
 		uuid.UUID(body.RequestId) == uuid.Nil || !httpapi.ValidSafeID(body.VehicleRevision) {
 		httpapi.WriteError(w, 400)
 		return

@@ -42,9 +42,7 @@ func (a Fulfillment) UpsertCaptainVehicle(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var body httpapi.UpsertCaptainVehicleInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || !body.VehicleType.Valid() || body.Revision < 0 {
+	if !httpapi.DecodeJSONBody(r, 4<<10, &body) || !body.VehicleType.Valid() || body.Revision < 0 {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -112,9 +110,7 @@ func (a Fulfillment) ReviewOperatorVehicle(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var body httpapi.ReviewCaptainVehicleInput
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || !body.State.Valid() || body.Revision < 1 {
+	if !httpapi.DecodeJSONBody(r, 4<<10, &body) || !body.State.Valid() || body.Revision < 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
