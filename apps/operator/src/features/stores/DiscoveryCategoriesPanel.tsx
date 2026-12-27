@@ -88,7 +88,9 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
   if(lock.current||index+step<0||index+step>=categories.length)return;
   lock.current=true;setBusy(true);setError('');setNotice('');
   const ordered=[...categories];
-  [ordered[index],ordered[index+step]]=[ordered[index+step]!,ordered[index]!];
+  const current=ordered[index],swap=ordered[index+step];
+  if(!current||!swap)return;
+  ordered[index]=swap;ordered[index+step]=current;
   try{
    const saved=await client.orderOperatorDiscoveryCategories(session,ordered.map(({id,revision})=>({id,revision})));
    setCategories(saved);setNotice('تم حفظ ترتيب التصنيفات.');
@@ -144,7 +146,7 @@ export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbid
       {title:'إجراء',render:(_,r)=><Button disabled={busy} onClick={()=>{setAssignment(r);setSelected(r.categoryId);setError('')}}>تغيير</Button>},
      ]}/>
      <Space><Button disabled={busy||cursors.length<2} onClick={()=>page(0,false)}>السابق</Button>
-      <Button disabled={busy||stores.length<100} onClick={()=>page(stores.at(-1)!.id,true)}>التالي</Button>
+      <Button disabled={busy||stores.length<100} onClick={()=>{const last=stores.at(-1);if(last)page(last.id,true);}}>التالي</Button>
       <Button disabled={busy} onClick={()=>void load(cursors.at(-1)??0)}>تحديث</Button></Space>
     </Space>},
    ]}/>

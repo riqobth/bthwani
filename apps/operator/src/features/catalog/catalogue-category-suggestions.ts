@@ -20,5 +20,6 @@ export function suggestCategories(title:string,options:CategoryOption[]){
 }
 export function uniqueSuggestedCategory(title:string,options:CategoryOption[]){
  const matches=suggestCategories(title,options);
- return matches.length&&(!matches[1]||matches[0]!.score>matches[1].score)?matches[0]!.option.id:null;
+ const first=matches[0];
+ return first&&(!matches[1]||first.score>matches[1].score)?first.option.id:null;
 }

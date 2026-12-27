@@ -103,7 +103,7 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
  if(allowed===false&&!pending)return null;
  if(allowed===false)return <Card title="إرسال المجموعة المحفوظ">
   <Alert type="warning" title="تحقق من صلاحية الإسناد لاستعادة نتيجة الإرسال." showIcon/>
-  <Button loading={busy} onClick={()=>void send(pending!,true)}>إعادة محاولة العملية المحفوظة</Button>
+  <Button loading={busy} onClick={()=>{if(pending)void send(pending,true);}}>إعادة محاولة العملية المحفوظة</Button>
  </Card>;
  const disabled=busy||!!pending;
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>

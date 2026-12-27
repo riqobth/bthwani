@@ -118,7 +118,8 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
     setPolicies(nextPolicies);
     const areas: Area[] = ["activation", "documents", "store", "ride", "parcel", "shopping"];
     results.forEach((result, i) => {
-      if (result.status === "rejected" && !handleAuthError(result.reason, areas[i]!)) {
+      const area = areas[i];
+      if (result.status === "rejected" && area && !handleAuthError(result.reason, area)) {
         setError("تعذر تحميل بعض بيانات تعيين المركبات. حدّث البيانات للمحاولة مجددًا.");
       }
     });
@@ -277,7 +278,9 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
   async function publishPolicy(rules: VehicleServicePolicyRules) {
     const current = capture();
     if (!selectedPolicyService) return;
-    const version = policies[selectedPolicyService]!.version;
+    const selectedPolicy = policies[selectedPolicyService];
+    if (!selectedPolicy) return;
+    const version = selectedPolicy.version;
     if (!rules.timeZone.trim()) {
       setError("أدخل المنطقة الزمنية للسياسة.");
       return;
@@ -403,8 +406,10 @@ export function VehicleAssignmentPanel({ client, session, onUnauthorized, onForb
                 }))}
               />
             </Space>
-            <VehiclePolicyEditor key={`${selectedPolicyService}:${policies[selectedPolicyService]!.version}`}
-              policy={policies[selectedPolicyService]!} busy={busy} onPublish={rules => void publishPolicy(rules)} />
+            {policies[selectedPolicyService] ? (
+              <VehiclePolicyEditor key={`${selectedPolicyService}:${policies[selectedPolicyService].version}`}
+                policy={policies[selectedPolicyService]} busy={busy} onPublish={rules => void publishPolicy(rules)} />
+            ) : null}
           </Space>
         </Card> : null}
 

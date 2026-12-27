@@ -116,14 +116,14 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
   if(product!=null&&shipping!=null&&fees!=null&&local!=null&&!Number.isSafeInteger(product+shipping+fees+local)){
    errors.local='مجموع المبالغ يتجاوز الحد الآمن.';
   }
-  if(Object.keys(errors).length>0){
+  if(Object.keys(errors).length>0||product==null||shipping==null||fees==null||local==null||expiresAt==null||estimatedDeliveryAt==null){
    setFieldErrors(errors);
    setNotice('راجع الحقول الموضّحة قبل إصدار العرض.');
    return;
   }
   setFieldErrors({});
   const input={revision:draft.row.revision,quote:{revision:(draft.row.quote?.revision??0)+1,currency,
-   productMinor:product!,internationalShipMinor:shipping!,dutiesFeesMinor:fees!,localDeliveryMinor:local!,expiresAt:expiresAt!,estimatedDeliveryAt:estimatedDeliveryAt!}};
+   productMinor:product,internationalShipMinor:shipping,dutiesFeesMinor:fees,localDeliveryMinor:local,expiresAt,estimatedDeliveryAt}};
   void send(input,draft.row);
  }
  function previewTotal(current:Draft){

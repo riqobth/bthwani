@@ -66,7 +66,8 @@ export function CatalogueImport({client,session,categories,onChanged}:Props){
   });
   const queue=[...groups.values()];let cursor=0,changed=false;
   async function process(i:number){
-   const row=rows[i]!,category=rowCategories[i]!;
+   const row=rows[i],category=rowCategories[i];
+   if(!row||category==null)return;
    const input={title:row.title,brand:row.brand,label:row.label,gtin:row.gtin,attributes:{}};
    const pending=pendingNew.current.get(i);
    if(pending){
@@ -83,8 +84,8 @@ export function CatalogueImport({client,session,categories,onChanged}:Props){
     if(recovered)changed=true;
     mark(i,recovered?'أُضيف':'موجود');return;
    }
-   if(matches.length){
-    const product=matches[0]!.variant;
+   if(matches[0]){
+    const product=matches[0].variant;
     if(matches.some(m=>!sameProduct(m)||m.variant.productId!==product.productId||
        m.reason==='gtin'||same(m.variant.label,row.label))){
      if(pendingVariants.current.has(i))throw new ServiceError(503);
@@ -108,7 +109,8 @@ export function CatalogueImport({client,session,categories,onChanged}:Props){
   }
   async function worker(){
    while(cursor<queue.length){
-    const group=queue[cursor++]!;
+    const group=queue[cursor++];
+    if(!group)continue;
     for(const i of group){
      try{await process(i)}
      catch(e){

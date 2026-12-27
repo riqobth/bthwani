@@ -164,7 +164,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
     {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
     {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>setCategoryTarget(r)}>تصنيف المنتج</Button><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
    ]}/>
-   {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
+   {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>{const last=rows.at(-1);if(last)void load(term,last.variantId);}}>تحميل المزيد</Button>:null}
    <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
    {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
   </Space>;
@@ -191,7 +191,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    <Table rowKey="storeId" loading={storeLoading} dataSource={stores} pagination={{pageSize:15}} columns={[
     {title:'المتجر',dataIndex:'name'},{title:'الرقم',dataIndex:'storeId'},
    ]}/>
-   {storeMore&&storeVariant&&stores.length>0?<Button loading={storeLoading} onClick={()=>void showStores(storeVariant,stores[stores.length-1]!.storeId)}>تحميل المزيد</Button>:null}
+   {storeMore&&storeVariant&&stores.length>0?<Button loading={storeLoading} onClick={()=>{const last=stores.at(-1);if(last)void showStores(storeVariant,last.storeId);}}>تحميل المزيد</Button>:null}
   </Modal>
   <Modal open={!!editor} title={editor?.kind==='edit'?'تعديل هوية المنتج':editor?.kind==='editVariant'?'تعديل المتغير':editor?.kind==='variant'?'إضافة متغير':'إضافة منتج مشترك'} okText={createUncertain?'إعادة الحفظ بالمرجع نفسه':'حفظ'} cancelText="إلغاء" cancelButtonProps={{disabled:createUncertain||saving}} onCancel={()=>{if(!saving&&!createUncertain){invalidateReview();setEditor(null)}}} onOk={()=>void save()} confirmLoading={saving} closable={!createUncertain} mask={{closable:!createUncertain}} destroyOnHidden>
    {error?<Alert type="warning" title={error} showIcon/>:null}

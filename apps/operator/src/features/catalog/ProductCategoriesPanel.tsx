@@ -127,13 +127,15 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
     if(target.scopeStoreId!==null){
      const rows=await client.operatorCatalogueProposals(session,after,false);
      latest=rows.find(p=>p.variant?.variantId===target.variantId)?.variant??undefined;
-     if(latest||rows.length<50)break;
-     after=rows[rows.length-1]!.id;
+     const lastRow=rows.at(-1);
+     if(latest||rows.length<50||!lastRow)break;
+     after=lastRow.id;
     }else{
      const rows=await client.operatorSharedCatalogue(session,'',after);
      latest=rows.find(v=>v.variantId===target.variantId);
-     if(latest||rows.length<50)break;
-     after=rows[rows.length-1]!.variantId;
+     const lastRow=rows.at(-1);
+     if(latest||rows.length<50||!lastRow)break;
+     after=lastRow.variantId;
     }
    }
    if(!latest){setError('تعذر العثور على المنتج. أغلق النافذة وحدّث الكتالوج.');return}

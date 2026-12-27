@@ -43,7 +43,7 @@ function appOrigin(app:AppearanceApp):string|null{
  u.hostname=app+'.localhost';return u.origin;
 }
 export function ApplicationPreview({app,value,banner,store,storeId,storeName,published,publishedStore,storePreview=false}:{app:AppearanceApp;value:AppearancePreview;banner?:PreviewBanner;store?:StoreAppearance;storeId?:number;storeName?:string;published?:AppearancePreview;publishedStore?:StoreAppearance;storePreview?:boolean}){
- const [screen,setScreen]=useState(screens[app][0]!.value);
+ const [screen,setScreen]=useState(screens[app][0]?.value??'home');
  const [size,setSize]=useState<Size>('desktop');
  const [scheme,setScheme]=useState<'light'|'dark'>('light');
  const [ready,setReady]=useState(false);

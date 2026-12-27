@@ -16,7 +16,7 @@ export function ProductCategoryRequestsPanel({client,session,onChanged,onUnautho
  const [categoryId,setCategoryId]=useState<number|null>(null),[note,setNote]=useState('');
  const [error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
  const lock=useRef(false),generation=useRef(0);
- const cursor=cursors[cursors.length-1]!;
+ const cursor=cursors.at(-1)??0;
  const report=useCallback((e:unknown)=>{
   if(e instanceof ServiceError&&(e.status===401||e.status===403)){
    setRows([]);setTarget(null);handle(e);
@@ -66,7 +66,7 @@ export function ProductCategoryRequestsPanel({client,session,onChanged,onUnautho
   <Space orientation="vertical" style={{width:'100%'}}>
    <Space>
     <Button disabled={busy||cursors.length===1} onClick={()=>setCursors(old=>old.slice(0,-1))}>السابق</Button>
-    <Button disabled={busy||rows.length<100} onClick={()=>setCursors(old=>[...old,rows[rows.length-1]!.id])}>التالي</Button>
+    <Button disabled={busy||rows.length<100} onClick={()=>{const last=rows.at(-1);if(last)setCursors(old=>[...old,last.id]);}}>التالي</Button>
     <Button disabled={busy} onClick={()=>void load()}>تحديث</Button>
    </Space>
    {error&&!target?<Alert type="info" title={error} showIcon/>:null}

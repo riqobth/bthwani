@@ -20,7 +20,7 @@ function readPending(key:string,orderId:number,itemId:number,partial:boolean):Pe
   !Number.isSafeInteger(p.merchantMinor)||p.merchantMinor<0||!Number.isSafeInteger(p.platformMinor)||p.platformMinor<0||
   p.merchantMinor+p.platformMinor!==p.amountMinor||!positive(p.holdEntryId)||!positive(p.settlementEntryId)||
   !/^[a-f0-9]{64}$/.test(p.evidenceVersion)||c.version!==p.evidenceVersion||
-  (partial&&(!positive(p.soldQuantity)||!positive(p.returnedQuantity)||p.returnedQuantity!>p.soldQuantity!))||
+  (partial&&(typeof p.soldQuantity!=='number'||!positive(p.soldQuantity)||typeof p.returnedQuantity!=='number'||!positive(p.returnedQuantity)||p.returnedQuantity>p.soldQuantity))||
   c.reason!==(partial?'partial_return_verified':'full_return_verified')||!isNonNilUuid(c.requestId))throw new Error('Invalid saved refund');
  return value;
 }
