@@ -722,4 +722,16 @@ Exceptions cannot bypass security, financial or custody invariants. Platform
 policy authority, Store settings and daily operations remain distinct; the
 owning domain enforces authorization and rules at the protected operation.
 
+For a material product rule, trace the approved decision to the owning domain,
+the protected write or read operation, its contracts and affected consumers.
+Keep enforcement with that domain and use its existing revision and audit
+mechanisms where required. Preserve the applied decision context when the
+domain needs it to explain historical outcomes. Shared views and previews
+consume the owner's result and cannot authorize a commitment.
+
+Keep an exception with the decision it qualifies. Reassess it when its
+assumptions change and remove it when the need ends. A candidate exception
+cannot change an approved product decision or grant new authority without the
+applicable owner authorization.
+
 Validate choices through real vertical slices, not tool installation. Use proportionate decision notes for material choices, alternatives, evidence and reversal conditions; no ADR per edit. Specific dependencies, supported versions and boundaries are qualified/pinned in native sources. Distinguish binding requirements, preferred defaults, candidates and verified facts; revisit decisions when requirements, risk, evidence or alternatives change, not for uniformity. Product licensing remains an owner decision, not inferred from reference licenses or repository visibility; never publish or adopt assets with unresolved rights. No required final stack migration before first working slice. Follow PRODUCT and DEVELOPMENT for actual acceptance and authorization.

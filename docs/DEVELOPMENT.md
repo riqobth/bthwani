@@ -101,6 +101,14 @@ their owners before adding dependent behavior, remove superseded paths after
 verification, and apply the [development data policy](#development-and-test-data)
 to authorized resets. Record material findings and remaining acceptance in the
 owning issue. Closing requires evidence for the affected integrated behavior.
+
+For material governance changes, trace the approved decision through its
+responsible domain, contracts and affected consumers. Verify the permitted
+operation and applicable denial, revocation and stale-revision cases at the
+owning operation. Check historical readback and recovery where the domain
+requires them. Link the tested revision and evidence in the owning issue;
+record unverified cases and their reasons. Reuse existing checks where they
+cover the rule, and add a regression check when a proven gap warrants it.
 Use the [work issue template](../.github/ISSUE_TEMPLATE/work.md) for new issues.
 When starting an existing issue, add the structural review checklist if absent.
 Record evidence and reasons for non-applicable items in the issue. The template
