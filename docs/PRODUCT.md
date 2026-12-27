@@ -14,7 +14,9 @@ Product approval and development permission are separate. Local development may
 implement and verify complete simulated journeys with synthetic data and
 configurable example values under [local development](DEVELOPMENT.md#local-development).
 Experiments do not change the approved product scope or activate a commercial
-offering.
+offering. Use explicit synthetic assumptions to complete local journeys without
+waiting for real prices, cities, providers or contracts. Preserve authorization,
+financial and custody invariants in the simulated behavior.
 
 ## Product direction and reference scope
 
@@ -126,7 +128,7 @@ The Customer home page supports operational announcements, image-based promotion
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
-Develop and verify delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](PRODUCT-DECISIONS.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](PRODUCT-DECISIONS.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
 Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](PRODUCT-DECISIONS.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
