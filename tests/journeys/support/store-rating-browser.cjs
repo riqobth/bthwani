@@ -78,7 +78,7 @@ const assert=require('node:assert/strict');
   await coverage.finish(page);
   await coverage.start(page,'customer',url);
   await page.goto(url+'/store/'+storeId);
-  await page.getByText(/تقييم المتجر 4\.00 من 5/).waitFor();
+  await page.getByRole('button',{name:/تقييم المتجر 4\.00 من 5/}).waitFor();
   await page.getByRole('button',{name:/عرض توزيع التقييمات/}).click();
   await page.getByText('تقييمات العملاء',{exact:true}).waitFor();
   await page.getByText('إجمالي التقييمات (1)',{exact:true}).waitFor();
