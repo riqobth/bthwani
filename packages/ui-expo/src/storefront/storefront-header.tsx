@@ -57,9 +57,9 @@ export function StorefrontHeader({name,subtitle,appearance,logoUri,logoAlt,cartC
   </Pressable>;
  const showCover=!!coverUri&&failedCover!==coverUri;
  if(shopping)return <Stack gap="sm">
-  {showCover?<View><Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
+  {showCover&&coverUri?<View><Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
    onPress={()=>setExpandedCover(true)} style={{width:'100%',aspectRatio:width>=850?2.8:1.9,maxHeight:400}}>
-   <Image source={{uri:coverUri!}} accessibilityLabel={coverAlt||name} contentFit="cover" contentPosition={width>=850?'top':'center'} cachePolicy="none"
+   <Image source={{uri:coverUri}} accessibilityLabel={coverAlt||name} contentFit="cover" contentPosition={width>=850?'top':'center'} cachePolicy="none"
     onError={()=>setFailedCover(coverUri)} style={{width:'100%',height:'100%'}}/>
   </Pressable>
    <View pointerEvents="box-none" style={{position:'absolute',top:spacing.sm,start:spacing.sm,end:spacing.sm,flexDirection:'row',justifyContent:'space-between'}}>

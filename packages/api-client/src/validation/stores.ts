@@ -260,6 +260,11 @@ export function parseStoreAvailability(value:unknown):StoreAvailability{
 
 
 export function sameWeeklyHours(left:WeeklyHours,right:WeeklyHours):boolean{
- return left.length===right.length&&left.every((day,index)=>day.length===right[index]!.length&&day.every((period,periodIndex)=>
-  period.opensAt===right[index]![periodIndex]!.opensAt&&period.closesAt===right[index]![periodIndex]!.closesAt));
+ return left.length===right.length&&left.every((day,index)=>{
+  const otherDay=right[index];
+  return otherDay!==undefined&&day.length===otherDay.length&&day.every((period,periodIndex)=>{
+   const other=otherDay[periodIndex];
+   return other!==undefined&&period.opensAt===other.opensAt&&period.closesAt===other.closesAt;
+  });
+ });
 }

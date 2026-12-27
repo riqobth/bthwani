@@ -20,8 +20,7 @@ function page(v:unknown){
  if(!Array.isArray(v)||v.length>maxDiscoveryCategories)throw new ServiceError(503);
  const rows=v.map(category);
  if(new Set(rows.map(x=>x.id)).size!==rows.length||
-  rows.some((x,i)=>i>0&&(x.sortOrder<rows[i-1]!.sortOrder||
-   (x.sortOrder===rows[i-1]!.sortOrder&&x.id<=rows[i-1]!.id))))throw new ServiceError(503);
+  rows.some((x,i)=>{const prev=rows[i-1];return prev!==undefined&&(x.sortOrder<prev.sortOrder||(x.sortOrder===prev.sortOrder&&x.id<=prev.id));}))throw new ServiceError(503);
  return rows;
 }
 function same(a:DiscoveryCategory,b:Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'>){
@@ -56,7 +55,7 @@ export function discoveryCategoryOperations({api,headers,writeHeaders,bounded}:C
    const r=await api.PUT('/operator/discovery-categories/order',{signal,headers:writeHeaders(s),body:{order}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const rows=page(r.data);
-   if(rows.length!==order.length||rows.some((x,i)=>x.id!==order[i]!.id||x.sortOrder!==i*100))throw new ServiceError(503);
+   if(rows.length!==order.length||rows.some((x,i)=>x.id!==order[i]?.id||x.sortOrder!==i*100))throw new ServiceError(503);
    return rows;
   }),
   operatorStoreCategoryAssignments:(s:Session,after=0)=>bounded(async signal=>{

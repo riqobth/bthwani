@@ -99,7 +99,7 @@ export function marketingOperations({api,headers,bounded}:ClientContext) {
    const v=r.data;
    if(!v||!Array.isArray(v.items)||v.items.length>24||(v.nextBefore!==null&&!storeId(v.nextBefore)))throw new ServiceError(503);
    const items=v.items.map(publicDetail);
-   if(items.some((item,i)=>i>0&&item.id>=items[i-1]!.id)||(before!==undefined&&items.some(item=>item.id>=before))||
+   if(items.some((item,i)=>{const prev=items[i-1];return prev!==undefined&&item.id>=prev.id;})||(before!==undefined&&items.some(item=>item.id>=before))||
     (v.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==v.nextBefore)))throw new ServiceError(503);
    return {items,nextBefore:v.nextBefore} satisfies PublicCampaignPage;
   }),

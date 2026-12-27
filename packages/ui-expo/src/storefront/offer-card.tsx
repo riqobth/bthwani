@@ -99,8 +99,8 @@ export function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onC
   {item.stockQty<=3||line?<Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>:null}
   {line?<Stack gap="xs">
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
-   {issue==='changed'?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
-    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {formatMoney(line!.expected.priceMinor,line!.expected.currency)} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
+   {issue==='changed'&&line?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
+    <Body role="alert" color="warning">تغير العرض. السابق: {line.expected.title} · {formatMoney(line.expected.priceMinor,line.expected.currency)} / {line.expected.unit}. راجع بيانات العرض أعلاه.</Body>
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
    </Stack>:null}
   </Stack>:null}

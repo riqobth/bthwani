@@ -49,7 +49,7 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
  function page<T extends {id:number}>(v:unknown,parse:(v:unknown)=>T,before?:number,position:(item:T)=>number=(item=>item.id)){
   if(!record(v)||!Array.isArray(v.items)||v.items.length>50||typeof v.more!=='boolean'||(v.more&&v.items.length!==50))throw new ServiceError(503);
   const items=v.items.map(parse);
-  if(items.some((x,i)=>(before!==undefined&&position(x)>=before)||(i>0&&position(items[i-1]!)<=position(x))))throw new ServiceError(503);
+  if(items.some((x,i)=>{const prev=items[i-1];return (before!==undefined&&position(x)>=before)||(prev!==undefined&&position(prev)<=position(x));}))throw new ServiceError(503);
   return {items,more:v.more};
  }
  function key(v:string){if(!isNonNilUuid(v)||v!==v.toLowerCase())throw new ServiceError(400)}

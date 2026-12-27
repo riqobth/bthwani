@@ -13,7 +13,7 @@ export const appearanceAccentPresets=[
 export const appearanceSwatches=[...new Set(Array.from({length:6},(_,row)=>Array.from({length:12},(_,column)=>{
  const hue=column*30;
  const saturation=row===0?0:0.82;
- const lightness=[0.5,0.9,0.75,0.6,0.45,0.28][row]!;
+ const lightness=[0.5,0.9,0.75,0.6,0.45,0.28][row]??0.5;
  const c=(1-Math.abs(2*lightness-1))*saturation;
  const x=c*(1-Math.abs((hue/60)%2-1)),m=lightness-c/2;
  const rgb=hue<60?[c,x,0]:hue<120?[x,c,0]:hue<180?[0,c,x]:hue<240?[0,x,c]:hue<300?[x,0,c]:[c,0,x];
@@ -25,11 +25,11 @@ export function validApplicationAccent(value:unknown):value is string{
 function channels(hex:string){return [1,3,5].map(i=>Number.parseInt(hex.slice(i,i+2),16));}
 function luminance(hex:string){
  const c=channels(hex).map(v=>{const n=v/255;return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4});
- return 0.2126*c[0]!+0.7152*c[1]!+0.0722*c[2]!;
+ return 0.2126*(c[0]??0)+0.7152*(c[1]??0)+0.0722*(c[2]??0);
 }
 function mix(hex:string,target:string,amount:number){
  const a=channels(hex),b=channels(target);
- return '#'+a.map((v,i)=>Math.round(v+(b[i]!-v)*amount).toString(16).padStart(2,'0')).join('').toUpperCase();
+ return '#'+a.map((v,i)=>Math.round(v+((b[i]??v)-v)*amount).toString(16).padStart(2,'0')).join('').toUpperCase();
 }
 export function colorContrast(a:string,b:string){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)}
 export function onColor(hex:string):string{

@@ -33,8 +33,8 @@ export function parseMoneyInput(value:string,currency:string):number|null {
   if(digits===undefined||value.length>32)return null;
   const text=value.trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660))).replace('٫','.');
   const match=/^([0-9]+)(?:\.([0-9]+))?$/.exec(text);
-  if(!match||(match[2]?.length??0)>digits)return null;
-  const amount=BigInt(match[1]!)*10n**BigInt(digits)+BigInt((match[2]??'').padEnd(digits,'0')||'0');
+  if(!match||match[1]===undefined||(match[2]?.length??0)>digits)return null;
+  const amount=BigInt(match[1])*10n**BigInt(digits)+BigInt((match[2]??'').padEnd(digits,'0')||'0');
   return amount<=BigInt(Number.MAX_SAFE_INTEGER)?Number(amount):null;
 }
 

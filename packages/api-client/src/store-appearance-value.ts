@@ -12,7 +12,9 @@ export function moveStoreSection(value:StoreAppearance,section:StoreSection,offs
  const sections=[...storeSections(value)];
  const from=sections.indexOf(section),to=from+offset;
  if(from<0||to<0||to>=sections.length)return value;
- [sections[from],sections[to]]=[sections[to]!,sections[from]!];
+ const first=sections[from],second=sections[to];
+ if(!first||!second)return value;
+ sections[from]=second;sections[to]=first;
  return {...value,sections};
 }
 export function validStoreAppearance(v:unknown):v is StoreAppearance{

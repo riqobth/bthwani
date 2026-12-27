@@ -28,7 +28,7 @@ function page<T extends {id:number}>(v:unknown,parse:(v:unknown)=>T,before?:numb
  if(!record(v)||Object.keys(v).length!==2||!Array.isArray(v.items)||v.items.length>20||typeof v.more!=='boolean'||
   (v.more&&v.items.length!==20))throw new ServiceError(503);
  const items=v.items.map(parse);
- if(items.some((x,i)=>(before!==undefined&&x.id>=before)||(i>0&&items[i-1]!==undefined&&items[i-1]!.id<=x.id)))throw new ServiceError(503);
+ if(items.some((x,i)=>{const prev=items[i-1];return (before!==undefined&&x.id>=before)||(prev!==undefined&&prev.id<=x.id);}))throw new ServiceError(503);
  return {items,more:v.more};
 }
 export function storeReviewOperations({api,writeHeaders,bounded}:ClientContext){

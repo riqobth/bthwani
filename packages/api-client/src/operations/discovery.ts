@@ -54,7 +54,7 @@ export function discoveryOperations(context: ClientContext) {
     if(!r.response.ok)throw new ServiceError(r.response.status);
     if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
     const offers=r.data.map(parseOffer),wanted=new Set(ids);
-    if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
+    if(offers.some((item,index)=>{const prev=offers[index-1];return item.storeId!==id||!wanted.has(item.id)||(prev!==undefined&&item.id<=prev.id);}))
       throw new ServiceError(503);
     return offers;
   }
@@ -101,7 +101,7 @@ export function discoveryOperations(context: ClientContext) {
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
-      if(offers.some((offer,index)=>offer.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      if(offers.some((offer,index)=>offer.id<=(offers[index-1]?.id??afterId)))throw new ServiceError(503);
       return offers;
     }),
     marketplace: () =>
@@ -222,7 +222,7 @@ export function discoveryOperations(context: ClientContext) {
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
-      if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      if(offers.some((item,index)=>item.storeId!==id||item.id<=(offers[index-1]?.id??afterId)))throw new ServiceError(503);
       return offers;
     }),
     relatedCataloguePage: (id:number,anchor:number,afterId=0) => bounded(async(signal)=>{
@@ -233,7 +233,7 @@ export function discoveryOperations(context: ClientContext) {
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
       if((afterId===0?!offers.some(offer=>offer.id===anchor):offers.some(offer=>offer.id===anchor))||
-        offers.some((offer,index)=>offer.storeId!==id||offer.id<=(index?offers[index-1]!.id:afterId)))
+        offers.some((offer,index)=>offer.storeId!==id||offer.id<=(offers[index-1]?.id??afterId)))
         throw new ServiceError(503);
       return offers;
     }),
@@ -260,7 +260,7 @@ export function discoveryOperations(context: ClientContext) {
         if (
           offers.some((i) => i.storeId !== id) ||
           new Set(offers.map((i) => i.id)).size !== offers.length ||
-          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
+          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>{const prev=offers[index-1];return prev!==undefined&&item.id<=prev.id;})))
         )
           throw new ServiceError(503);
         return { store, offers };

@@ -256,7 +256,7 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const job=parseCatalogueImportJob(r.data);
    if(job.requestId!==body.requestId||job.commands.length!==body.commands.length||
-    !job.commands.every((c,i)=>sameImportCommand(c,body.commands[i]!)))throw new ServiceError(503);
+    !job.commands.every((c,i)=>{const expected=body.commands[i];return expected!==undefined&&sameImportCommand(c,expected);}))throw new ServiceError(503);
    return job;
   }),
   stepStoreCatalogueImport:(s:Session,id:number,requestId:string,index:number,close=false)=>bounded(async signal=>{

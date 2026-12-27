@@ -13,12 +13,13 @@ export async function pickOrderDocument():Promise<OrderDocument|null>{
  return doc;
 }
 async function readDocument(asset:DocumentPicker.DocumentPickerAsset):Promise<string>{
- if(asset.file){
+ const webFile=asset.file;
+ if(webFile){
   return new Promise((resolve,reject)=>{
    const reader=new FileReader();
    reader.onload=()=>typeof reader.result==='string'?resolve(reader.result.split(',')[1]??''):reject(new Error('document'));
    reader.onerror=reject;
-   reader.readAsDataURL(asset.file!);
+   reader.readAsDataURL(webFile);
   });
  }
  const {File}=await import('expo-file-system');

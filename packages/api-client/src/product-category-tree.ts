@@ -27,8 +27,8 @@ export function productCategoryTree<T extends CategoryNode>(categories:readonly 
  const seen=new Set<number>();
  const stack=(children.get(null)??[]).slice().reverse().map(category=>({category,depth:0,path:''}));
  while(stack.length){
-  const item=stack.pop()!;
-  if(seen.has(item.category.id))continue;
+  const item=stack.pop();
+  if(!item||seen.has(item.category.id))continue;
   seen.add(item.category.id);
   const path=item.path?item.path+' / '+item.category.nameAr:item.category.nameAr;
   rows.push({...item,path});

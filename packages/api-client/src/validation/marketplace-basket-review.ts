@@ -52,9 +52,9 @@ export function parseMarketplaceBasketReview(value:Review,id:number,input:Input)
   });
   const known=matched?subtotal:null,complete=matched===source.length?subtotal:null;
   if((known===null?store.matchedSubtotalMinor!==null:
-    !Number.isSafeInteger(store.matchedSubtotalMinor)||BigInt(store.matchedSubtotalMinor!)!==known)||
+    typeof store.matchedSubtotalMinor!=='number'||!Number.isSafeInteger(store.matchedSubtotalMinor)||BigInt(store.matchedSubtotalMinor)!==known)||
    (complete===null?store.subtotalMinor!==null:
-    !Number.isSafeInteger(store.subtotalMinor)||BigInt(store.subtotalMinor!)!==complete))return fail();
+    typeof store.subtotalMinor!=='number'||!Number.isSafeInteger(store.subtotalMinor)||BigInt(store.subtotalMinor)!==complete))return fail();
   return {...store,items};
  });
  if(value.nextAfter!==null&&(!storeId(value.nextAfter)||stores.length!==24||

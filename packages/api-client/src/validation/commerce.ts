@@ -250,7 +250,8 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   paymentMode==='cash'||paymentMode==='mixed'||riskConfirmed!==undefined||hasDest||hasSource||savedAddressId!==undefined||
   (pickupSelection===undefined)===(centralPickup===undefined))||centralPickup&&!measured)throw new ServiceError(status);
  const total=items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0);
- if(new Set(items.map(i=>i.itemId)).size!==items.length||items.some(i=>i.expected.currency!==items[0]!.expected.currency)||
+ const firstCurrency=items[0]?.expected.currency;
+ if(new Set(items.map(i=>i.itemId)).size!==items.length||!firstCurrency||items.some(i=>i.expected.currency!==firstCurrency)||
   (hasCoupon?expectedTotalMinor>total:expectedTotalMinor!==total)||
   !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=expectedTotalMinor)||(handoverMethod==='delivery'&&expectedTotalMinor===0))throw new ServiceError(status);
  return {
@@ -287,7 +288,7 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
     !(order.paymentStatus==='unpaid'&&(order.status==='cancelled'||order.status==='rejected')))throw new ServiceError(503);
  if(body.paymentMode==='mixed'&&(!order.paymentSplit||order.paymentSplit.walletMinor!==body.walletMinor))throw new ServiceError(503);
  if(body.paymentMode!=='mixed'&&order.paymentSplit)throw new ServiceError(503);
- if(body.paymentMode!=='cash'&&body.paymentMode!=='mixed'&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus!))throw new ServiceError(503);
+ if(body.paymentMode!=='cash'&&body.paymentMode!=='mixed'&&order.paymentStatus!==undefined&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus))throw new ServiceError(503);
  const expectedCoupon=body.couponCode?.trim().toUpperCase();
  if((expectedCoupon===undefined)!==(order.appliedCoupon===undefined)||
     (expectedCoupon!==undefined&&expectedCoupon!==order.appliedCoupon?.code))throw new ServiceError(503);
