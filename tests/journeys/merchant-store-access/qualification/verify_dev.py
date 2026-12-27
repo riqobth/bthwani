@@ -1574,6 +1574,9 @@ try:
     check('Operator closes city',call(url,f'/operator/cities/{city}/hours','PUT',hours,token(c[1]))[0]==200)
     check('closed city blocks new pickup',call(url,'/orders','POST',{**request,'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==409)
     check('closed city preserves original receipt',call(url,'/orders','POST',request,token(b[1]))==(200,order))
+    if os.environ.get('BTHWANI_POSTMAN'):
+     run_collection(pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve(),JOURNEYS/'contract/store-city-hours',
+      P/'contracts/http/openapi.json',{'baseUrl':url,'tokenMerchant':a[1],'tokenForeign':b[1],'storeId':f_store_id,'cityId':city},check)
     status,current=call(url,endpoint,'PUT',{**body,'platformCityId':city,'outsidePlatformHoursPolicy':'delivery_only'},token(a[1]))
     check('owner changes outside-hours policy',status==200 and current['outsidePlatformHoursPolicy']=='delivery_only')
     check('pickup allowed under delivery-only policy',call(url,'/orders','POST',{**request,'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200)
