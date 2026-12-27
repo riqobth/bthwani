@@ -123,7 +123,7 @@ func (q *Queries) CaptainMissionHistory(ctx context.Context, arg CaptainMissionH
 }
 
 const captainTasks = `-- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
+SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,
        coalesce(delivery_address, '')::text AS delivery_address,
        coalesce(recipient_name, '')::text AS recipient_name,
@@ -236,22 +236,6 @@ func (q *Queries) CaptainVehicleSafetyHolds(ctx context.Context, subject pgtype.
 	var holds []byte
 	err := row.Scan(&holds)
 	return holds, err
-}
-
-const clearLiveLocation = `-- name: ClearLiveLocation :one
-SELECT fulfillment.clear_live_location($1::uuid,$2::bigint)::integer AS status
-`
-
-type ClearLiveLocationParams struct {
-	Subject pgtype.UUID
-	Target  int64
-}
-
-func (q *Queries) ClearLiveLocation(ctx context.Context, arg ClearLiveLocationParams) (int32, error) {
-	row := q.db.QueryRow(ctx, clearLiveLocation, arg.Subject, arg.Target)
-	var status int32
-	err := row.Scan(&status)
-	return status, err
 }
 
 const clearLiveLocationSession = `-- name: ClearLiveLocationSession :one

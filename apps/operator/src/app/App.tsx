@@ -124,7 +124,7 @@ export function App() {
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
       {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
       <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
-       <Layout.Header style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
+       <Layout.Header className="operator-header" style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
         height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
         justifyContent:'space-between',gap:spacing.md,flexWrap:'wrap'}}>
         <div className="operator-header-start">
@@ -146,7 +146,7 @@ export function App() {
            else if(value.startsWith('campaign:'))navigate('marketing-campaigns',Number(value.slice(9)));
            else {const store=submissions.find(s=>'store:'+s.id===value);if(store)navigate('stores',store.id)}
           }}>
-          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر والحملات" aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
+          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="بحث" aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
          </AutoComplete>
          {searching&&(campaignRead==='loading'||queueReadState==='loading')?<Typography.Text role="status" type="secondary">جارٍ تحميل نتائج البحث…</Typography.Text>:null}
          {searching&&(campaignRead==='denied'||queueReadState==='denied')?<Typography.Text role="status" type="warning">بعض نتائج البحث غير متاحة لهذا الحساب.</Typography.Text>:null}
@@ -155,7 +155,7 @@ export function App() {
           <Button size="small" onClick={()=>{if(campaignRead==='error')setSearchRevision(n=>n+1);if(queueReadState==='error')void loadQueue()}}>إعادة المحاولة</Button>
          </Space>:null}
         </div>
-        <Space wrap>
+        <Space className="operator-header-actions" wrap>
          {pwaInstall}
          <Tooltip title={supportCountReady?'حالات الدعم المفتوحة':'عدد حالات الدعم غير متاح'}><Badge count={supportCountReady?(openSupportMore?openSupportCount+'+':openSupportCount):'—'} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
          <OperatorProfileMenu client={client} session={session} loggingOut={loggingOut}
@@ -181,7 +181,7 @@ export function App() {
         </div>
        </Layout.Content>
       </Layout>
-      <Drawer title="القائمة" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
+      <Drawer title="القائمة" width="min(340px, 90vw)" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
     </Layout>
   );
 }

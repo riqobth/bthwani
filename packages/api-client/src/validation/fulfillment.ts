@@ -39,7 +39,7 @@ export function parseHandoffProofInput(value:string):string|null{
  const proof=normalizeDecimalDigits(value).replace(/[A-F]/g,letter=>letter.toLowerCase());
  return proofPattern.test(proof)?proof:null;
 }
-export function parseDeliveryAreaSnapshot(value:unknown):DeliveryAreaSnapshot{
+function parseDeliveryAreaSnapshot(value:unknown):DeliveryAreaSnapshot{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||!storeId(value.serviceAreaId))throw new ServiceError(503);
  return {
   serviceAreaId:value.serviceAreaId,

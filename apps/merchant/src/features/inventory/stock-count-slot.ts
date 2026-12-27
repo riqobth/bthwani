@@ -1,6 +1,6 @@
 import { validStockCountInput, type StockCountInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type { StockTransferStorage } from './stock-transfer-slot';
+import type { CommandStorage } from '../command-slot';
 
 type Pending = { storeId: number; itemId: number; input: StockCountInput };
 function isPending(value: unknown, stockId: string): value is Pending {
@@ -17,7 +17,7 @@ function isPending(value: unknown, stockId: string): value is Pending {
     v.input.stockId === stockId
   );
 }
-export function stockCountSlot(scope: string, stockId: string, storage: StockTransferStorage, environment?: string) {
+export function stockCountSlot(scope: string, stockId: string, storage: CommandStorage, environment?: string) {
   return createCommandSlot<Pending>({
     prefix: 'bthwani.merchant.stock-count.v1.',
     scope,

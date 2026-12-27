@@ -1,5 +1,5 @@
-import {measuredPriceMinor,normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant,type SharedCatalogueOfferInput} from '@bthwani/api-client';
-import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
+import { measuredPriceMinor, normalizeGTIN, parseIntegerInput, validSharedCatalogueOffer, type CatalogItem, type SharedCatalogueVariant, type SharedCatalogueOfferInput } from '@bthwani/api-client';
+import type { CommandStorage } from '../command-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin','packKind','baseAmount','rateMinor'] as const;
 export type ImportField=typeof importFields[number];
@@ -14,7 +14,7 @@ const aliases:Record<ImportField,string[]>={
 };
 
 export function parseOfferCSV(text:string):ImportTable{
- let bytes=0;for(const c of text){const n=c.codePointAt(0)!;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
+ let bytes=0;for(const c of text){const n=c.codePointAt(0)??0;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
  if(bytes>65536)throw Error('الحد الأقصى للملف 64 KiB.');
  const input=text.replace(/^\uFEFF/,'');
  const rows:string[][]=[];let row:string[]=[],field='',quoted=false,closed=false;
@@ -35,7 +35,7 @@ export function parseOfferCSV(text:string):ImportTable{
 }
 export function offerTableFromRows(rows:string[][]):ImportTable{
  const headers=rows[0];
- if(!headers||!headers.length||headers.length>32||headers.some(h=>!h.trim())||
+ if(!headers?.length||headers.length>32||headers.some(h=>!h.trim())||
   new Set(headers.map(h=>h.trim().toLowerCase())).size!==headers.length)throw Error('أضف عناوين الأعمدة.');
  const data=rows.slice(1).filter(r=>r.some(c=>c.trim()!==''));
  if(!data.length||data.length>100||data.some(r=>r.length!==headers.length))throw Error('تحقق من عدد الصفوف والأعمدة.');
@@ -102,7 +102,7 @@ export async function suggestOfferMatches(
  });
  const queue=[...titles.entries()];let cursor=0,failed=0;
  const normalize=(s:string)=>Array.from(s.normalize('NFKC').toLowerCase().replace(/[أإآٱ]/g,'ا'))
-  .filter(char=>{const code=char.codePointAt(0)!;return code!==0x640&&!(code>=0x64b&&code<=0x652)&&code!==0x670})
+  .filter(char=>{const code=char.codePointAt(0)??0;return code!==0x640&&!(code>=0x64b&&code<=0x652)&&code!==0x670})
   .join('').trim();
  async function worker(){
   while(!stopped()){
@@ -128,7 +128,7 @@ export function changesExistingOffer(row:ImportRow,item:CatalogItem){
 
 export type ImportCommand={title:string;input:SharedCatalogueOfferInput};
 export type ImportProgress={count:number;next:number};
-export function offerImportStore(storage:StockTransferStorage,scope:string,storeId:number,environment='',preferences:StockTransferStorage=storage){
+export function offerImportStore(storage:CommandStorage,scope:string,storeId:number,environment='',preferences:CommandStorage=storage){
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(storeId)||storeId<1)throw Error('scope');
  const key='bthwani.merchant.offer-import.v1.'+(environment?environment+'.':'')+scope+'.'+storeId;
  function progress():ImportProgress|null{
@@ -164,7 +164,7 @@ export function offerImportStore(storage:StockTransferStorage,scope:string,store
   saveMapping:(headers:string[],mapping:ImportMapping)=>{
    const value=JSON.stringify({headers,mapping});
    // Keep native secure-store values small, including multibyte headings.
-   let bytes=0;for(const c of value){const n=c.codePointAt(0)!;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
+   let bytes=0;for(const c of value){const n=c.codePointAt(0)??0;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
    if(bytes>1800||headers.length>32||!importFields.every(k=>Number.isInteger(mapping[k])&&mapping[k]>=-1&&mapping[k]<headers.length))throw Error('storage');
    preferences.write(key+'.mapping',value);
    if(preferences!==storage){try{storage.clear(key+'.mapping')}catch{}}
@@ -204,7 +204,7 @@ export async function executeOfferImport(
   const command=store.command(p.next);
   try{await send(command.input)}catch(e){return rejected(e)?'rejected':'unknown'}
   // If persistence fails, replay the same immutable command on the next run.
-  store.advance(p.next);p=store.progress()!;
+  store.advance(p.next);const nextProgress=store.progress();if(!nextProgress)return 'stopped';p=nextProgress;
   changed(p);
  }
  return p.next===p.count?'complete':'stopped';
@@ -221,7 +221,9 @@ export async function matchOfferBarcodes(
   while(!stopped()){
    const index=pending[cursor++];
    if(index===undefined)return;
-   const code=rows[index]!.gtin;
+   const row=rows[index];
+   if(!row)return;
+   const code=row.gtin;
    try{
     const page=await lookup(code);
     if(stopped())return;

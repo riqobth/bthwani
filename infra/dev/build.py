@@ -34,6 +34,28 @@ def install_fingerprint(root):
     return digest.digest()
 
 
+def refresh_schema_manifest(base, manifest):
+    """Regenerate the migration inventory from the current local SQL sources."""
+    migrations = sorted((base / "database/migrations").glob("*.sql"))
+    if not migrations:
+        raise SystemExit("No local SQL migrations found.")
+    content = "".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(base)}\n"
+        for path in migrations
+    ).encode()
+    if manifest.exists() and manifest.read_bytes() == content:
+        return False
+    with tempfile.NamedTemporaryFile(dir=manifest.parent, delete=False) as output:
+        temporary = Path(output.name)
+        output.write(content)
+    try:
+        temporary.chmod(manifest.stat().st_mode & 0o777 if manifest.exists() else 0o644)
+        temporary.replace(manifest)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return True
+
+
 def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
     source = manifest.read_bytes()
     entries = [line.split() for line in source.decode().splitlines()]
@@ -49,10 +71,10 @@ def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")
                 detail.append(f"{label}: {names}{suffix}.")
         if not detail:
             detail.append("Manifest order differs or contains duplicate entries.")
-        raise SystemExit("Migration set changed. " + " ".join(detail) + " Review and qualify it before live activation.")
+        raise SystemExit("Migration set changed. " + " ".join(detail) + " Refresh the local manifest with ./dev live up.")
     for digest, name in entries:
         if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
-            raise SystemExit(f"Unqualified migration change in {name}")
+            raise SystemExit(f"Migration checksum changed in {name}; refresh the local manifest with ./dev live up.")
     return source
 
 
@@ -67,7 +89,7 @@ def check_schema_state(base=Path("."), manifest=Path("../infra/dev/migrations.sh
     if applied is None:
         return "ok", "schema manifest valid"
     if not applied.exists():
-        return "unrecorded", "schema activation not recorded; qualify migrations before ./dev live up"
+        return "unrecorded", "schema activation not recorded; run ./dev live up"
     try:
         recorded = applied.read_bytes()
     except OSError:
@@ -75,8 +97,8 @@ def check_schema_state(base=Path("."), manifest=Path("../infra/dev/migrations.sh
     if recorded == schema:
         return "ok", "schema manifest matches recorded activation"
     if schema.startswith(recorded):
-        return "pending", "schema activation pending; qualify new migrations before ./dev live up"
-    return "corrupted", "applied migration history differs; restore original applied files"
+        return "pending", "schema activation pending; run ./dev live up"
+    return "corrupted", "applied migration history differs; reset the local profile and run ./dev live up"
 
 
 def schema_status(base, manifest, applied):

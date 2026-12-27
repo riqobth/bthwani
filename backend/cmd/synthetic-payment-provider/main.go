@@ -1,5 +1,5 @@
 // synthetic-payment-provider serves isolated, authenticated qualification fixtures.
-// It is never a payment processor. Payout fixtures persist in an isolated state file.
+// It is never a payment processor. Fixtures persist in isolated state files.
 package main
 
 import (
@@ -52,6 +52,7 @@ func authorized(r *http.Request, token string) bool {
 type simulator struct {
 	readToken, adminToken   string
 	payoutToken, payoutPath string
+	evidencePath            string
 	payouts                 map[string]payout
 	mu                      sync.Mutex
 	transfers               map[string]transfer
@@ -96,7 +97,19 @@ func (s *simulator) seed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "capacity", http.StatusServiceUnavailable)
 		return
 	}
-	s.transfers[key] = t
+	next := make(map[string]transfer, len(s.transfers)+1)
+	for k, v := range s.transfers {
+		next[k] = v
+	}
+	next[key] = t
+	published, err := writeState(s.evidencePath, evidenceState{Transfers: next, Ownership: s.ownership})
+	if published {
+		s.transfers = next
+	}
+	if err != nil {
+		http.Error(w, "evidence state unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	writeJSON(w, http.StatusOK, t)
 }
 func (s *simulator) read(w http.ResponseWriter, r *http.Request) {
@@ -180,17 +193,19 @@ func main() {
 	if err != nil {
 		log.Fatal("invalid synthetic payout state")
 	}
-	address := os.Getenv("SYNTHETIC_LISTEN")
-	if address == "" {
-		address = ":8080"
-	} else {
-		host, port, err := net.SplitHostPort(address)
-		number, parseErr := strconv.Atoi(port)
-		if err != nil || host != "127.0.0.1" || parseErr != nil || number < 1 || number > 65535 {
-			log.Fatal("explicit loopback listener required")
-		}
+	evidencePath := payoutPath + ".evidence"
+	evidence, err := loadEvidenceState(evidencePath)
+	if err != nil {
+		log.Fatal("invalid synthetic evidence state")
 	}
-	server := http.Server{Addr: address, Handler: (&simulator{readToken: read, adminToken: admin, payoutToken: payoutToken, payoutPath: payoutPath, payouts: payouts, transfers: make(map[string]transfer)}).handler(),
+	address := os.Getenv("SYNTHETIC_LISTEN")
+	host, port, err := net.SplitHostPort(address)
+	number, parseErr := strconv.Atoi(port)
+	if err != nil || host != "127.0.0.1" || parseErr != nil || number < 1 || number > 65535 {
+		log.Fatal("explicit loopback listener required")
+	}
+	server := http.Server{Addr: address, Handler: (&simulator{readToken: read, adminToken: admin, payoutToken: payoutToken, payoutPath: payoutPath, payouts: payouts,
+		evidencePath: evidencePath, transfers: evidence.Transfers, ownership: evidence.Ownership}).handler(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }

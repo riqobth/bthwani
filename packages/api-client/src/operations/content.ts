@@ -74,7 +74,7 @@ export function contentOperations(context: ClientContext) {
       const page=r.data;
       if(!page||!Array.isArray(page.items)||page.items.length>24||(page.nextBefore!==null&&!storeId(page.nextBefore)))throw new ServiceError(503);
       const items=page.items.map(parseBanner);
-      if(items.some((item,i)=>!item.image||(i>0&&item.id>=items[i-1]!.id)||(before!==undefined&&item.id>=before))||
+      if(items.some((item,i)=>{const prev=items[i-1];return !item.image||(prev!==undefined&&item.id>=prev.id)||(before!==undefined&&item.id>=before);})||
         (page.nextBefore!==null&&(items.length!==24||items.at(-1)?.id!==page.nextBefore)))throw new ServiceError(503);
       return {items,nextBefore:page.nextBefore};
     }),

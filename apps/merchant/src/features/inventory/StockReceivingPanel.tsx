@@ -1,13 +1,10 @@
-import {parseIntegerInput,ServiceError,validStockReceiptInput,type StockReceiptInput,type StockReceipt,type StockDetail} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {StockTransferStorageError} from './stock-transfer-slot';
+import type { StockReceivingActions } from './contracts';
+import { parseIntegerInput, ServiceError, validStockReceiptInput, type StockDetail } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import { CommandStorageError } from '../command-slot';
 
-export type StockReceivingActions={
- recovery:(itemId:number,stockId:string,branchId?:string)=>StockReceiptInput|'unverified'|'different-offer'|'unavailable'|null;
- receive:(itemId:number,stockId:string,input:StockReceiptInput)=>Promise<StockReceipt>;
-};
 type ReceivingDetail=Pick<StockDetail,'itemId'|'stockId'|'unit'|'availableQty'>&{branchId?:string;branchName?:string;enabled?:boolean};
 export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:ReceivingDetail;actions:StockReceivingActions;busy:boolean;onReload:()=>void}){
  const [quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
@@ -26,9 +23,11 @@ export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:Recei
   lock.current=true;setRunning(true);setConfirm(false);setMessage('');
   try{
    await actions.receive(detail.itemId,detail.stockId,input);
-   setQuantity('');setReference('');setMessage('سُجّل الاستلام في المخزون.');onReload();
+   setQuantity('');setReference('');setMessage('سُجّل الاستلام في المخزون.');
+   // Branch balances are loaded separately from the central stock snapshot.
+   if(detail.branchId)onReload();
   }catch(error){
-   if(error instanceof StockTransferStorageError)setMessage('لم يُرسل الاستلام لتعذر حفظ مرجع الاسترجاع.');
+   if(error instanceof CommandStorageError)setMessage('لم يُرسل الاستلام لتعذر حفظ مرجع الاسترجاع.');
    else if(error instanceof ServiceError&&[400,409].includes(error.status)){
     setMessage('لم يُسجّل الاستلام. راجع الكمية ومرجع التسليم قبل المحاولة.');onReload();
    }else setMessage('النتيجة غير مؤكدة. أعد التحقق من نفس الاستلام.');
@@ -40,7 +39,10 @@ export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:Recei
   <Body>سجّل الكمية التي وصلت إلى {detail.branchName??'الرصيد غير المنقول'} ومرجع سطر التسليم.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {typeof recovery==='string'?<Banner tone="warning" role="alert">تعذر بدء استلام جديد. تحقق من الحساب أو افتح العرض صاحب العملية المعلقة.</Banner>:null}
-  {pending?<Button disabled={blocked} onPress={submit}>إعادة التحقق من الاستلام</Button>:<>
+  {pending?<Stack gap="sm">
+   <Body>الاستلام المحفوظ {pending.quantity} {detail.unit} · المرجع {pending.reference}</Body>
+   <Button disabled={blocked} onPress={submit}>إعادة التحقق من الاستلام</Button>
+  </Stack>:<>
    <Field aria-label="كمية الاستلام" keyboardType="numeric" value={quantity} disabled={blocked} onChangeText={v=>{setQuantity(v);setConfirm(false)}}/>
    <Field aria-label="مرجع التسليم" value={reference} disabled={blocked} onChangeText={v=>{setReference(v);setConfirm(false)}}/>
    {confirm?<Stack gap="sm">

@@ -1,0 +1,15 @@
+import {createContext,type Dispatch,type SetStateAction} from 'react';
+import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+
+export type InvoiceAction={total:string;disabled:boolean;submit:()=>void};
+export const InvoiceFooterContext=createContext<Dispatch<SetStateAction<InvoiceAction|null>>|null>(null);
+
+export function InvoiceFooter({action}:{action:InvoiceAction|null}){
+ if(!action)return null;
+ return <Stack background="surface" borderTopWidth={1} borderColor="border" padding="md" gap="sm">
+  <Row alignItems="center" justifyContent="space-between">
+   <Body color="muted">الإجمالي</Body><Body emphasis="strong">{action.total}</Body>
+  </Row>
+  <Button variant="primary" disabled={action.disabled} onPress={action.submit}>تأكيد الطلب</Button>
+ </Stack>;
+}

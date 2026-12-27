@@ -1,8 +1,8 @@
-import { validStockShipmentInput, type StockShipmentInput } from '@bthwani/api-client';
+import type { ShipmentCommand } from './contracts';
+import { validStockShipmentInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type { StockTransferStorage } from './stock-transfer-slot';
+import type { CommandStorage } from '../command-slot';
 
-export type ShipmentCommand = { storeId: number; itemId: number; stockId: string; input: StockShipmentInput };
 function isShipment(value: unknown, stockId: string): value is ShipmentCommand {
   const v = value as ShipmentCommand;
   return (
@@ -18,7 +18,7 @@ function isShipment(value: unknown, stockId: string): value is ShipmentCommand {
     (v.input.action !== 'dispatch' || v.input.stockId === v.stockId)
   );
 }
-export function shipmentSlot(scope: string, stockId: string, storage: StockTransferStorage, environment?: string) {
+export function shipmentSlot(scope: string, stockId: string, storage: CommandStorage, environment?: string) {
   return createCommandSlot<ShipmentCommand>({
     prefix: 'bthwani.merchant.stock-shipment.v1.',
     scope,

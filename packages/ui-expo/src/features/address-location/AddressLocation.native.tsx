@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import {useEffect,useRef,useState} from 'react';
 import {Body,Button,Stack} from '../../components';
 import {locationCityMismatch,streetSuggestion} from './format';
+import {localSimulation} from '../../local-simulation';
 
 export function AddressLocation({disabled,expectedCity,onApply}:{disabled:boolean;expectedCity?:string;onApply:(address:string)=>void}){
  const [busy,setBusy]=useState(false);
@@ -14,6 +15,7 @@ export function AddressLocation({disabled,expectedCity,onApply}:{disabled:boolea
   if(disabled||running.current)return;
   running.current=true;setBusy(true);setSuggestion(null);setMessage('');
   try{
+   if(localSimulation){setSuggestion({address:'شارع تجريبي، مبنى ١',city:expectedCity??null});return;}
    const permission=await Location.requestForegroundPermissionsAsync();
    if(!active.current)return;
    if(!permission.granted){setMessage('لم يُسمح باستخدام الموقع. يمكنك إدخال العنوان يدويًا.');return;}
@@ -29,8 +31,8 @@ export function AddressLocation({disabled,expectedCity,onApply}:{disabled:boolea
   finally{running.current=false;if(active.current)setBusy(false);}
  }
  return <Stack gap="xs">
-  <Body color="muted">عند الطلب يُستخدم موقعك لدى خدمة خرائط الجهاز لاقتراح عنوان شارع.</Body>
-  <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>اقتراح عنوان من موقعي</Button>
+  <Body color="muted">{localSimulation?'يُقترح عنوان تجريبي دون استخدام موقع الجهاز.':'عند الطلب يُستخدم موقعك لدى خدمة خرائط الجهاز لاقتراح عنوان شارع.'}</Body>
+  <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>{localSimulation?'اقتراح عنوان تجريبي':'اقتراح عنوان من موقعي'}</Button>
   {message?<Body role="status">{message}</Body>:null}
   {suggestion?<Stack gap="xs">
    <Body>العنوان المقترح · {suggestion.address}</Body>

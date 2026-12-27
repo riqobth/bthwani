@@ -61,26 +61,18 @@ func (a Fulfillment) ClearCaptainLiveLocation(w http.ResponseWriter, r *http.Req
 		httpapi.WriteError(w, 400)
 		return
 	}
-	if values, present := r.URL.Query()["sessionId"]; present && (len(values) != 1 || params.SessionId == nil) {
+	if values := r.URL.Query()["sessionId"]; len(values) != 1 {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	var status int32
-	var err error
-	if params.SessionId != nil {
-		key := [16]byte(*params.SessionId)
-		if key == [16]byte{} {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		status, err = a.queries.ClearLiveLocationSession(r.Context(), queries.ClearLiveLocationSessionParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, SessionKey: pgtype.UUID{Bytes: key, Valid: true},
-		})
-	} else {
-		status, err = a.queries.ClearLiveLocation(r.Context(), queries.ClearLiveLocationParams{
-			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id,
-		})
+	key := [16]byte(params.SessionId)
+	if key == [16]byte{} {
+		httpapi.WriteError(w, 400)
+		return
 	}
+	status, err := a.queries.ClearLiveLocationSession(r.Context(), queries.ClearLiveLocationSessionParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, SessionKey: pgtype.UUID{Bytes: key, Valid: true},
+	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

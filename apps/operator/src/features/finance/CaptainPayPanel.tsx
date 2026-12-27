@@ -71,14 +71,29 @@ function PayWorkspace({client,session,onUnauthorized,scope,personId}:Props&{scop
  const load=useCallback(async()=>{
   setReady(false);
   try{
-   const [p,e]=await Promise.all([client.captainPayPolicies(session),client.operatorCaptainEarnings(session)]);
+   const [pRes,eRes]=await Promise.allSettled([client.captainPayPolicies(session),client.operatorCaptainEarnings(session)]);
    if(!live.current)return;
-   setPolicies(p);setEarnings(e);
-   const remaining=savedIntents(prefix).filter(item=>{
-    if(p.some(row=>matches(row,item.intent))){localStorage.removeItem(item.key);return false;}
-    return true;
-   });
-   setSaved(remaining);setReady(true);
+   const authError=[pRes,eRes].find((r):r is PromiseRejectedResult=>r.status==='rejected'&&r.reason instanceof ServiceError&&(r.reason.status===401||r.reason.status===403));
+   if(authError){handleError(authError.reason);return;}
+   const failedLabels:string[]=[];
+   if(pRes.status==='fulfilled'){
+    const p=pRes.value;
+    setPolicies(p);
+    const remaining=savedIntents(prefix).filter(item=>{
+     if(p.some(row=>matches(row,item.intent))){localStorage.removeItem(item.key);return false;}
+     return true;
+    });
+    setSaved(remaining);setReady(true);
+   }else{
+    setPolicies([]);setSaved([]);failedLabels.push('سياسات الأجور');
+   }
+   if(eRes.status==='fulfilled'){setEarnings(eRes.value);}
+   else{setEarnings([]);failedLabels.push('قيود الأرباح');}
+   if(failedLabels.length>0){
+    setError(`تعذّر تحميل: ${failedLabels.join('، ')}. أعد التحميل أو استعد الطلب المحفوظ.`);
+   }else{
+    setError('');
+   }
   }catch(err){if(live.current)handleError(err);}
  },[client,session,prefix,handleError]);
  useEffect(()=>{

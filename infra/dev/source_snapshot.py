@@ -5,12 +5,12 @@ import subprocess
 
 INPUTS = (
     "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "dev",
+    "nx.json", "biome.json",
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
     "infra/dev/expo-native-config.cjs",
-    "infra/dev/client-tests.json",
-    "infra/dev/check-workspace.cjs", "infra/dev/check-workspace.test.cjs",
+    "infra/dev/check-workspace.cjs",
     "infra/dev/build.py", "infra/dev/sql_sources.py", "infra/dev/sqlc_schema.py",
-    "tests/journeys", "postman/collections", "tools/locked-migrate", "tools/generate-sqlc.py",
+    "tools/locked-migrate", "tools/generate-sqlc.py",
 )
 
 

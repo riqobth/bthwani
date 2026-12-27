@@ -57,7 +57,7 @@ export function LegacyCataloguePanel({client,session,onUnauthorized,onForbidden}
     {title:'المتجر',dataIndex:'storeName'},{title:'الصنف',dataIndex:'title'},{title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
     {title:'إجراء',render:(_,row)=><Button onClick={()=>open(row)}>مراجعة الربط</Button>},
    ]}/>
-   {more&&rows.length?<Button loading={loading} onClick={()=>void load(rows[rows.length-1]!.itemId)}>تحميل المزيد</Button>:null}
+   {more&&rows.length?<Button loading={loading} onClick={()=>{const last=rows.at(-1);if(last)void load(last.itemId);}}>تحميل المزيد</Button>:null}
   </Space>
   <Modal open={!!current} title="مراجعة ربط الهوية" onCancel={()=>{if(!busy)setCurrent(null)}}
    onOk={()=>void link()} okText="تأكيد الربط" cancelText="إلغاء" confirmLoading={busy}

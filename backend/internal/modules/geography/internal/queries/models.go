@@ -27,3 +27,13 @@ type GeographyOperatorServiceArea struct {
 	ServiceAreaActive   pgtype.Bool
 	ServiceAreaRevision pgtype.Int8
 }
+
+type GeographyPublicCityOperatingHour struct {
+	CityID          int64
+	CountryCode     string
+	CityName        string
+	ScheduleEnabled bool
+	OpenNow         bool
+	WeeklyHours     []byte
+	Revision        int64
+}

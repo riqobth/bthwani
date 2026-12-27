@@ -33,9 +33,22 @@ def verify_native(app: Path, role: str) -> None:
     metadata = {p.get(ANDROID + "name") for p in manifest.findall(".//meta-data")}
     if "com.google.android.geo.API_KEY" not in metadata:
         raise RuntimeError(f"{role}: missing Android Maps configuration")
+    application_metadata = {p.get(ANDROID + "name"): p.get(ANDROID + "value")
+                            for p in application.findall("meta-data")}
+    port = {"customer": 61100, "merchant": 61101, "captain": 61102}[role]
+    if (application_metadata.get("DEV_CLIENT_DEFAULT_LAUNCHER_URL") != f"http://127.0.0.1:{port}"
+            or application_metadata.get("DEV_CLIENT_TRY_TO_LAUNCH_LAST_BUNDLE") == "false"):
+        raise RuntimeError(f"{role}: Android development launcher configuration mismatch")
     if not (app / "android/app/google-services.json").is_file():
         raise RuntimeError(f"{role}: missing Android Firebase configuration")
+    resources = app / "android/app/src/main/res"
+    if not list(resources.glob("mipmap-*/ic_launcher.webp")) or not list(resources.glob("drawable-*/splashscreen_logo.png")):
+        raise RuntimeError(f"{role}: missing generated Android launch assets")
     plist = next((app / "ios").glob("*/Info.plist"))
+    if not list((app / "ios").glob("*/Images.xcassets/AppIcon.appiconset/Contents.json")) or not list(
+        (app / "ios").glob("*/Images.xcassets/SplashScreenLogo.imageset/Contents.json")
+    ):
+        raise RuntimeError(f"{role}: missing generated iOS launch assets")
     info = plistlib.loads(plist.read_bytes())
     if not info.get("ExpoLocalization_forcesRTL") or info.get("CFBundleLocalizations") != ["ar"]:
         raise RuntimeError(f"{role}: iOS Arabic RTL configuration missing")

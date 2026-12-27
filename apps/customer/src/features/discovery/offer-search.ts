@@ -1,4 +1,4 @@
-import {parseIntegerInput,type Offer} from '@bthwani/api-client';
+import {parseIntegerInput,categoryIsWithin,productCategoryTree,type PublicProductCategory,type Offer} from '@bthwani/api-client';
 import {searchText} from '../../search-text';
 
 export function searchStoreOffers(offers:Offer[],query:string):Offer[]{
@@ -15,19 +15,16 @@ export function searchStoreOffers(offers:Offer[],query:string):Offer[]{
  });
 }
 
-export function storeProductCategories(offers:Offer[]){
- const categories=new Map<number,NonNullable<Offer['category']>>();
- let uncategorized=false;
- for(const offer of offers){
-  if(offer.category)categories.set(offer.category.id,offer.category);
-  else uncategorized=true;
- }
- return {categories:[...categories.values()].sort((a,b)=>names.compare(a.nameAr,b.nameAr)||a.id-b.id),uncategorized};
+export function storeProductCategories(offers:Offer[],categories:PublicProductCategory[]){
+ const used=new Set(offers.flatMap(offer=>offer.category?[offer.category.id]:[]));
+ return productCategoryTree(categories).filter(({category})=>
+  [...used].some(id=>categoryIsWithin(id,category.id,categories)));
 }
 
-export function filterProductCategory(offers:Offer[],categoryId:number|null):Offer[]{
+export function filterProductCategory(offers:Offer[],categoryId:number|null,categories:PublicProductCategory[]=[]):Offer[]{
  if(categoryId===null)return offers;
- return offers.filter(offer=>categoryId===0?!offer.category:offer.category?.id===categoryId);
+ return offers.filter(offer=>!!offer.category&&
+  (offer.category.id===categoryId||categoryIsWithin(offer.category.id,categoryId,categories)));
 }
 
 export type OfferOrder='original'|'name'|'price'|'comparison';

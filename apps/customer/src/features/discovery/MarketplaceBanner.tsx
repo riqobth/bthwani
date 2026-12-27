@@ -20,34 +20,37 @@ export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:Prev
     window.addEventListener('keydown',close);
     return()=>window.removeEventListener('keydown',close);
   },[enlarged]);
-  return <Stack background={bg} borderWidth={1} borderColor="border" radius="card" padding="lg" gap="xs">
-   {imageUri&&!failed?<Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة اللافتة: ${imageAlt||banner.title}`}
+  const hasImage=!!imageUri&&!failed;
+  return <View style={{backgroundColor:theme[bg],borderWidth:1,borderColor:theme.border,borderRadius:16,overflow:'hidden'}}>
+   {hasImage?<Pressable accessibilityRole="button" accessibilityLabel={`تكبير صورة اللافتة: ${imageAlt||banner.title}`}
      onPress={()=>setOpenUri(imageUri)}>
      <Image source={{uri:imageUri}} accessibilityLabel={imageAlt||banner.title} onError={()=>setFailedUri(imageUri)}
-       contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.5,borderRadius:12}}/>
+       contentFit="cover" cachePolicy="none" style={{width:'100%',aspectRatio:2.35}}/>
    </Pressable>:null}
-   <Row alignItems="center" justifyContent="space-between" gap="md" flexWrap="wrap">
+   <View style={{paddingHorizontal:12,paddingVertical:hasImage?8:14}}>
+   <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
     {banner.targetRoute!=='none'?<Pressable accessibilityRole="link" accessibilityLabel={`فتح وجهة اللافتة: ${banner.title}`} onPress={onOpen} style={{flex:1}}>
      <Stack gap="xxs">
       <ItemTitle color={fg}>{banner.title}</ItemTitle>
-      {banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
+      {!hasImage&&banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
      </Stack>
     </Pressable>:<Stack flex={1} gap="xxs">
      <ItemTitle color={fg}>{banner.title}</ItemTitle>
-     {banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
+     {!hasImage&&banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
     </Stack>}
     {banner.targetRoute!=='none'?<Button compact variant={banner.tone==='highlight'?'primary':'tonal'} onPress={onOpen}>
      {banner.ctaLabel||'عرض المزيد'}
     </Button>:null}
    </Row>
-   {imageUri&&!failed?<Modal visible={enlarged} transparent animationType="fade" onRequestClose={()=>setOpenUri(undefined)}>
+   </View>
+   {hasImage?<Modal visible={enlarged} transparent animationType="fade" onRequestClose={()=>setOpenUri(undefined)}>
     <View accessibilityViewIsModal style={{flex:1,backgroundColor:theme.overlay,justifyContent:'center',padding:20,gap:16}}>
      <Image source={{uri:imageUri}} accessibilityLabel={imageAlt||banner.title} contentFit="contain" cachePolicy="none"
        style={{width:'100%',height:'65%'}}/>
      <Button onPress={()=>setOpenUri(undefined)}>إغلاق الصورة</Button>
     </View>
    </Modal>:null}
-  </Stack>;
+  </View>;
 }
 
 export function openMarketplaceBanner(banner:PreviewBanner,onOpenStore:(id:number)=>void){

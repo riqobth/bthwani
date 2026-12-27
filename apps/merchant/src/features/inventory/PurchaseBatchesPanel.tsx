@@ -1,14 +1,9 @@
-import {parseIntegerInput,ServiceError,validPurchaseBatchInput,type CatalogItem,type PurchaseBatch,type PurchaseBatchInput,type Supplier} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
+import type { PurchaseBatchActions } from './contracts';
+import { parseIntegerInput, ServiceError, validPurchaseBatchInput, type CatalogItem, type PurchaseBatch, type PurchaseBatchInput, type Supplier } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
-export type PurchaseBatchActions={
- suppliers:(after?:string)=>Promise<Supplier[]>;
- read:(before?:string)=>Promise<PurchaseBatch[]>;
- recovery:()=>PurchaseBatchInput|'unavailable'|null;
- submit:(input:PurchaseBatchInput)=>Promise<void>;
-};
 export function PurchaseBatchesPanel({items,actions,busy,onStock}:{items:CatalogItem[];actions:PurchaseBatchActions;busy:boolean;onStock:(id:number)=>void}){
  const [suppliers,setSuppliers]=useState<Supplier[]|null>(null),[supplierId,setSupplierId]=useState('');
  const [rows,setRows]=useState<PurchaseBatch[]|null>(null),[query,setQuery]=useState('');

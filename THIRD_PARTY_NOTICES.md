@@ -28,6 +28,19 @@ artifacts, security and owner licensing decisions remain separate gates.
 The original reference names/brands, imagery, fonts and dependencies are not licensed for use merely by this record. These entries record the actual bounded adaptations, not approval of an entire upstream product. Mercur/Medusa administrative navigation and system-theme patterns were inspected as behavioral references only; no code or assets imported.
 
 
+## Category icon previews
+
+Operator category previews at `apps/operator/src/ui/category-icon-paths.ts`
+are vector outlines extracted from the installed
+[@expo/vector-icons 15.0.2](https://www.npmjs.com/package/@expo/vector-icons/v/15.0.2)
+fonts used by Customer. The generator records the selected glyphs and converts
+their coordinate system for SVG. General icons use
+[Feather](https://github.com/feathericons/feather/tree/v4.29.2)
+under the [MIT license](docs/third-party/feather-4.29.2-license.txt).
+Vertical icons use [Pictogrammers Material Design Icons](https://pictogrammers.com/library/mdi/)
+under the [Apache 2.0 license](docs/third-party/apache-2.0.txt).
+No competitor artwork is included.
+
 ## Shared brand typography
 
 The unmodified Readex Pro Regular (400), SemiBold (600) and Bold (700) font binaries at `packages/brand/src/fonts/` are from [@expo-google-fonts/readex-pro 0.4.1](https://www.npmjs.com/package/@expo-google-fonts/readex-pro/v/0.4.1), the exact version and SHA-512 integrity recorded in the inspected Delivery Plus lockfile. The assets retain the [SIL Open Font License 1.1](packages/brand/src/fonts/OFL-ReadexPro.txt). Only the three required original font binaries and their license are adopted, not the generator or other reference assets. The shared semantic typography contract is in design-tokens; Expo and Operator load the same source assets through their native renderers.
@@ -43,5 +56,5 @@ licenses cover the runtime dependencies added for XLSX preview.
 | [efp 217b81952dec](https://github.com/xuri/efp/tree/217b81952dec) | [BSD-3-Clause](docs/third-party/efp-217b81952dec-license.txt) |
 | [nfp 2ddeb826f9a9](https://github.com/xuri/nfp/tree/2ddeb826f9a9) | [BSD-3-Clause](docs/third-party/nfp-2ddeb826f9a9-license.txt) |
 | [go-deepcopy v1.7.2](https://github.com/tiendc/go-deepcopy/tree/v1.7.2) | [MIT](docs/third-party/go-deepcopy-1.7.2-license.txt) |
-| [mscfb v1.0.9](https://github.com/richardlehane/mscfb/tree/v1.0.9) | [Apache-2.0](docs/third-party/mscfb-1.0.9-license-txt.txt) |
-| [msoleps v1.0.6](https://github.com/richardlehane/msoleps/tree/v1.0.6) | [Apache-2.0](docs/third-party/msoleps-1.0.6-license-txt.txt) |
+| [mscfb v1.0.9](https://github.com/richardlehane/mscfb/tree/v1.0.9) | [Apache-2.0](docs/third-party/apache-2.0.txt) |
+| [msoleps v1.0.6](https://github.com/richardlehane/msoleps/tree/v1.0.6) | [Apache-2.0](docs/third-party/apache-2.0.txt) |

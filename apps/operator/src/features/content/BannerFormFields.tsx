@@ -1,0 +1,112 @@
+import { Form, Input, InputNumber, Select } from 'antd';
+import type { BannerTone } from '@bthwani/api-client';
+
+export const bannerToneMeta: Record<BannerTone, string> = {
+  accent: 'أساسي (أخضر)',
+  highlight: 'مميز (ذهبي)',
+  success: 'إيجابي',
+  info: 'معلوماتي',
+};
+
+export const bannerRouteOptions = [
+  { value: 'none', label: 'بدون رابط' },
+  { value: 'browse', label: 'تصفح المتاجر' },
+  { value: 'parcels', label: 'وصل لي' },
+  { value: 'rides', label: 'نقل الركاب' },
+  { value: 'store', label: 'متجر محدد' },
+];
+
+export function BannerFormFields({
+  routeKind,
+  statusLabel,
+  includeArchived = false,
+  withPlaceholders = false,
+}: {
+  routeKind: string | undefined;
+  statusLabel: string;
+  includeArchived?: boolean;
+  withPlaceholders?: boolean;
+}) {
+  return (
+    <>
+      <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
+        <Input maxLength={120} placeholder={withPlaceholders ? 'مثال: عروض نهاية الأسبوع' : undefined} />
+      </Form.Item>
+      <Form.Item name="subtitle" label="وصف مختصر">
+        <Input maxLength={240} placeholder={withPlaceholders ? 'نص توضيحي قصير يظهر أسفل العنوان' : undefined} />
+      </Form.Item>
+      {withPlaceholders ? (
+        <div className="operator-form-grid">
+          <Form.Item name="ctaLabel" label="نص الزر">
+            <Input maxLength={48} placeholder="مثال: تصفح الآن" />
+          </Form.Item>
+          <BannerGridTail
+            routeKind={routeKind}
+            statusLabel={statusLabel}
+            includeArchived={includeArchived}
+            withPlaceholders={withPlaceholders}
+          />
+        </div>
+      ) : (
+        <>
+          <Form.Item name="ctaLabel" label="نص الزر">
+            <Input maxLength={48} />
+          </Form.Item>
+          <div className="operator-form-grid">
+            <BannerGridTail
+              routeKind={routeKind}
+              statusLabel={statusLabel}
+              includeArchived={includeArchived}
+              withPlaceholders={withPlaceholders}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function BannerGridTail({
+  routeKind,
+  statusLabel,
+  includeArchived,
+  withPlaceholders,
+}: {
+  routeKind: string | undefined;
+  statusLabel: string;
+  includeArchived: boolean;
+  withPlaceholders: boolean;
+}) {
+  return (
+    <>
+      <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
+        <Select options={bannerRouteOptions} />
+      </Form.Item>
+      {routeKind === 'store' ? (
+        <Form.Item name="storeId" label="رقم المتجر" rules={[{ required: true, message: 'أدخل رقم المتجر' }]}>
+          <InputNumber
+            min={1}
+            precision={0}
+            style={{ width: '100%' }}
+            placeholder={withPlaceholders ? 'مثال: 1' : undefined}
+          />
+        </Form.Item>
+      ) : null}
+      <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
+        <Select options={Object.entries(bannerToneMeta).map(([value, label]) => ({ value, label }))} />
+      </Form.Item>
+      <Form.Item name="status" label={statusLabel} rules={[{ required: true }]}>
+        <Select
+          options={[
+            { value: 'draft', label: 'مسودة' },
+            { value: 'published', label: 'منشورة' },
+            ...(includeArchived ? [{ value: 'archived', label: 'مؤرشفة' }] : []),
+          ]}
+        />
+      </Form.Item>
+      <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
+        <InputNumber min={0} max={10000} />
+      </Form.Item>
+    </>
+  );
+}

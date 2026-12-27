@@ -1,27 +1,22 @@
-import {LotCountPanel} from './LotCountPanel';
+import type { StockInspection, ReadStockHistory, StockLocationActions, StockCountActions, ShipmentActions, PurchaseActions, StockReceivingActions } from './contracts';
+import { LotCountPanel } from './LotCountPanel';
 import { StockLotPanel } from './StockLotPanel';
-import type { StockDetail,StockMovementPage,StockReservationPage } from '@bthwani/api-client';
-import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui-expo/components';
-import { useRef,useState } from 'react';
-import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
-import {CountApprovalHistoryPanel} from './CountApprovalHistoryPanel';
-import {StockCountPanel,type StockCountActions} from './StockCountPanel';
-import {StockShipmentsPanel,type ShipmentActions} from './StockShipmentsPanel';
-import {PurchaseOrdersPanel,type PurchaseActions} from './PurchaseOrdersPanel';
-import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
+import type { StockDetail } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { StockTransferPanel } from './StockTransferPanel';
+
+import { CountApprovalHistoryPanel } from './CountApprovalHistoryPanel';
+import { StockCountPanel } from './StockCountPanel';
+
+import { StockShipmentsPanel } from './StockShipmentsPanel';
+
+import { PurchaseOrdersPanel } from './PurchaseOrdersPanel';
+
+import { StockReceivingPanel } from './StockReceivingPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
-export type StockInspection={
- storeId:number;
- itemId:number;
- result:StockDetail|'loading'|'unavailable';
-};
-
-export type ReadStockHistory={
- movements:(itemId:number,stockId:string,before:string)=>Promise<StockMovementPage|null>;
- reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
-};
 
 export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
  const detail=typeof result==='object'?result:null;
@@ -32,7 +27,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
-   <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
+   <StockTransferPanel key={identity} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy} onReloadDetail={onReload}/>
    <StockCountPanel key={`count-${identity}`} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <CountApprovalHistoryPanel key={`approval-${identity}`} itemId={detail.itemId} stockId={detail.stockId} read={counts.history} busy={busy}/>
    <StockReceivingPanel key={`receive-${identity}`} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>

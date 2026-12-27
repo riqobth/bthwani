@@ -1,21 +1,21 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Pressable,View,useWindowDimensions} from 'react-native';
-import {Body,Stack} from '@bthwani/ui-expo/components';
+import {Pressable,Text,View,useWindowDimensions} from 'react-native';
+import {AccountPageHeading,Body,Stack} from '@bthwani/ui-expo/components';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
-export type CustomerPage='market'|'browse'|'favorites'|'orders'|'cart'|'account';
-const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
+export type CustomerPage='market'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
+const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;
 function open(next:CustomerPage){
- router.replace(next==='market'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
+ router.replace(next==='market'?'/':{pathname:'/',params:next==='orders'?{orders:'1'}:next==='subscriptions'?{subscriptions:'1'}:next==='cart'?{cart:'1'}:next==='browse'?{browse:'1'}:next==='favorites'?{favorites:'1'}:{account:'1'}});
 }
 function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:boolean;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
  const t=useDesignTheme();
  return <Stack flexDirection="row" flexWrap={mobile?undefined:"wrap"} alignItems="center" gap="xs">
-  {links.filter(([id])=>!mobile||id!=='favorites').map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
+  {links.filter(([id])=>!mobile||!['favorites','browse','cart'].includes(id)).map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onNavigate?onNavigate(id):open(id)}
    style={{flex:mobile?1:undefined,flexGrow:mobile?undefined:1,alignItems:'center',justifyContent:'center',
     minHeight:mobile?56:controlMetrics.compactHeight,borderRadius:controlMetrics.radius,
@@ -26,38 +26,78 @@ function Links({page,mobile,cartCount,onNavigate}:{page:CustomerPage;mobile:bool
   </Pressable>)}
  </Stack>;
 }
-export function CustomerNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
+type Utility='notifications'|'support';
+export function CustomerNavigation({page,cartCount,onNavigate,onOpenUtility,locationLabel,onOpenLocation,accountSectionOpen=false,onAccountBack}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void;onOpenUtility?:(p:Utility)=>void;locationLabel?:string;onOpenLocation?:()=>void;accountSectionOpen?:boolean;onAccountBack?:()=>void}){
  const t=useDesignTheme();
+ const typeStyle=useDesignTypography();
  const {width}=useWindowDimensions();
  const wide=width>=850;
- function location(){if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',location:'1'}})}
- const locationButton=<Pressable accessibilityRole="button" accessibilityLabel="مناطق التوصيل" onPress={location}
-  style={{minHeight:controlMetrics.compactHeight,paddingHorizontal:spacing.sm,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
-  <Feather name="map-pin" size={20} color={t.accent}/>
-  <Body color="accent"> {wide?'مناطق التوصيل':'الموقع'}</Body>
+ const accountLocation=page==='account'&&!!onOpenLocation;
+ function location(){if(onOpenLocation){onOpenLocation();return}if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',location:'1'}})}
+ function utility(destination:Utility){
+  if(onOpenUtility){onOpenUtility(destination);return}
+  if(onNavigate){onNavigate(destination==='notifications'?'orders':'account');return}
+  router.replace({pathname:'/',params:destination==='notifications'?{orders:'1'}:{support:'1'}});
+ }
+ const utilities=<Stack flexDirection="row" alignItems="center" gap="xs">
+  {([['notifications','إشعارات الطلبات','bell'],['support','الدعم','message-circle']] as const).map(([id,label,icon])=>
+   <Pressable key={id} accessibilityRole="button" accessibilityLabel={label} onPress={()=>utility(id)}
+    style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+    <Feather name={icon} size={18} color={t.text}/>
+   </Pressable>)}
+ </Stack>;
+ const searchButton=<Pressable accessibilityRole="button" accessibilityLabel="البحث في المتاجر والمنتجات"
+  onPress={()=>{if(onNavigate){onNavigate('browse');return}router.replace({pathname:'/',params:{browse:'1',search:'1'}})}}
+  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+  <Feather name="search" size={18} color={t.text}/>
  </Pressable>;
- if(!wide)return <Stack gap="xs"><Stack background="surface" radius="card" padding="xs" flexDirection="row" alignItems="center">
-  {locationButton}
-  <Stack flex={1} flexDirection="row" alignItems="center" gap="xs">
-   <View style={{flex:1}}/>
+ const cartButton=<Pressable accessibilityRole="button" accessibilityLabel={cartCount>0?`السلة (${cartCount})`:'السلة'}
+  aria-pressed={page==='cart'} accessibilityState={{selected:page==='cart'}}
+  onPress={()=>onNavigate?onNavigate('cart'):open('cart')}
+  style={({pressed})=>({width:36,height:36,borderRadius:18,backgroundColor:page==='cart'||pressed?t.tint:t.control,alignItems:'center',justifyContent:'center'})}>
+  <Feather name="shopping-cart" size={18} color={page==='cart'?t.accent:t.text}/>
+  {cartCount>0?<View style={{position:'absolute',top:-3,end:-3,minWidth:17,height:17,borderRadius:9,
+   backgroundColor:t.accent,alignItems:'center',justifyContent:'center',paddingHorizontal:3}}>
+   <Text style={[typeStyle('caption'),{color:t.surface,fontSize:10,lineHeight:12,fontWeight:'700'}]}>{cartCount>99?'99+':cartCount}</Text>
+  </View>:null}
+ </Pressable>;
+ const locationButton=<Pressable accessibilityRole="button" accessibilityLabel={onOpenLocation?`اختيار موقع التصفح · ${locationLabel??'الموقع'}`:'مناطق التوصيل'} onPress={location}
+  style={{minHeight:36,maxWidth:accountLocation?undefined:wide?300:132,paddingHorizontal:spacing.sm,
+   borderRadius:18,backgroundColor:accountLocation?t.tint:t.control,flexDirection:'row',alignItems:'center',gap:spacing.xxs,flexShrink:1}}>
+  <Feather name="map-pin" size={15} color={t.accent}/>
+  <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:t.accent,fontWeight:'600',flexShrink:1}]}>{accountLocation?'موقع التصفح · ':''}{locationLabel&&locationLabel!=='اختر الموقع'?locationLabel:(accountLocation?'اختر الموقع':wide?'مناطق التوصيل':'الموقع')}</Text>
+ </Pressable>;
+ if(page==='account')return <Stack gap="sm">
+  <AccountPageHeading backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى الرئيسية'}
+   onBack={()=>onAccountBack?onAccountBack():accountSectionOpen?router.replace({pathname:'/',params:{account:'1'}}):onNavigate?onNavigate('market'):open('market')}/>
+  {!accountSectionOpen?locationButton:null}
+ </Stack>;
+ if(!wide)return <Stack gap="xs"><Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="sm" flexDirection="row" alignItems="center" justifyContent="space-between" gap="xs">
+  <Stack flexDirection="row" alignItems="center" gap="xs" flex={1}>
    <BrandSignature appRole="customer" compact/>
-   <View style={{flex:1}}/>
+   {!accountLocation?locationButton:null}
   </Stack>
-  <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>onNavigate?onNavigate('favorites'):open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
-   <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
-  </Pressable>
- </Stack><PwaInstall/></Stack>;
+  <Stack flexDirection="row" alignItems="center" gap="xs">
+   {searchButton}
+   {utilities}
+   {cartButton}
+  </Stack>
+ </Stack>{accountLocation?locationButton:null}<PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <BrandSignature appRole="customer"/>
    <View style={{flex:1}}/>
-   {locationButton}
+   {searchButton}
+   {utilities}
+   {!accountLocation?locationButton:null}
    <PwaInstall/>
   </Stack>
   <Links page={page} mobile={false} cartCount={cartCount} onNavigate={onNavigate}/>
+  {accountLocation?locationButton:null}
  </Stack>;
 }
 export function CustomerMobileNavigation({page,cartCount,onNavigate}:{page:CustomerPage;cartCount:number;onNavigate?:(p:CustomerPage)=>void}){
+ const t=useDesignTheme();
  const {width}=useWindowDimensions();
- return width<850?<Stack background="surface" padding="xs"><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></Stack>:null;
+ return width<850?<View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:spacing.xs,paddingVertical:spacing.xxs}}><Links page={page} mobile cartCount={cartCount} onNavigate={onNavigate}/></View>:null;
 }

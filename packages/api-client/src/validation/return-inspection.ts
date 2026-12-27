@@ -3,7 +3,7 @@ import { validBaseAmount, validMeasurementKind } from '../measured-quantity';
 import { validReturnCondition } from './commerce';
 import { record } from './primitives';
 
-export function validMeasuredReturnReceiptInput(value: unknown): value is MeasuredReturnReceiptInput {
+function validMeasuredReturnReceiptInput(value: unknown): value is MeasuredReturnReceiptInput {
  return record(value) && !Array.isArray(value) && Object.keys(value).length===2 &&
   validMeasurementKind(value.kind) && validBaseAmount(value.receivedBase);
 }

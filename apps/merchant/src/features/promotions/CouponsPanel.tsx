@@ -1,4 +1,4 @@
-import {discountLabel} from './coupon-display';
+import {couponLimitLabel,discountLabel} from './coupon-display';
 import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
 import {DraftCouponExperience} from './DraftCouponExperience';
 import {CouponExperience} from './CouponExperience';
@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
+  formatMoney,
   parseIntegerInput,
   type CreateStoreCouponInput,
   type Session,
@@ -226,18 +227,20 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     }
   }
 
+  const parsedValue = parseIntegerInput(valueInput, 1, discountType === 'percent_bps' ? 100 : Number.MAX_SAFE_INTEGER);
+  const parsedMin = parseIntegerInput(minSubtotalInput || '0', 0, Number.MAX_SAFE_INTEGER);
+  const parsedMax = maxRedemptionsInput.trim()
+      ? parseIntegerInput(maxRedemptionsInput, 1, 1000000)
+      : null;
+
+  const normCurrency = currency.trim().toUpperCase();
+  const fixedCurrency = discountType==='fixed_minor' && /^[A-Z]{3}$/.test(normCurrency) ? normCurrency : null;
   async function handleCreate(preview=false) {
     if (blocked || pending.current) return;
     setError('');
     setNotice('');
     const normCode = code.trim().toUpperCase();
     const normTitle = title.trim();
-    const parsedValue = parseIntegerInput(valueInput, 1, discountType === 'percent_bps' ? 100 : Number.MAX_SAFE_INTEGER);
-    const parsedMin = parseIntegerInput(minSubtotalInput || '0', 0, Number.MAX_SAFE_INTEGER);
-    const parsedMax = maxRedemptionsInput.trim()
-      ? parseIntegerInput(maxRedemptionsInput, 1, 1000000)
-      : null;
-
     if (!/^[A-Z0-9_-]{3,32}$/.test(normCode)) {
       setError('أدخل رمز كوبون من 3 إلى 32 حرفًا إنجليزيًا أو رقمًا.');
       return;
@@ -258,8 +261,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       setError('الحد الأقصى للاستخدام غير صالح.');
       return;
     }
-    const normCurrency = currency.trim().toUpperCase();
-    if (discountType === 'fixed_minor' && !/^[A-Z]{3}$/.test(normCurrency)) {
+
+    if (discountType === 'fixed_minor' && !fixedCurrency) {
       setError('أدخل رمز عملة من 3 أحرف كبيرة مثل YER.');
       return;
     }
@@ -370,6 +373,11 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           <Field flex={1} minWidth={140} label="الحد الأدنى للطلب" keyboardType="numeric" value={minSubtotalInput} onChangeText={setMinSubtotalInput} disabled={blocked} />
           <Field flex={1} minWidth={140} label="حد الاستخدام (اختياري)" placeholder="غير محدود" keyboardType="numeric" value={maxRedemptionsInput} onChangeText={setMaxRedemptionsInput} disabled={blocked} />
         </Row>
+        {parsedValue!==null&&(fixedCurrency||discountType==='percent_bps')&&(!maxRedemptionsInput.trim()||parsedMax!==null)?<Stack gap="xs">
+          <Body>يتحمل المتجر {fixedCurrency?formatMoney(parsedValue,fixedCurrency):parsedValue+'٪'} لكل استخدام مؤهل · {parsedMax==null?'الاستخدام غير محدود':`حتى ${parsedMax} استخدام`}</Body>
+          <Body color="muted">{couponLimitLabel(parsedValue,fixedCurrency,parsedMax)}</Body>
+          {parsedMin!==null&&parsedMin>0?<Body color="muted">الحد الأدنى {fixedCurrency?formatMoney(parsedMin,fixedCurrency):`${parsedMin} وحدة صغرى من عملة الطلب`}</Body>:null}
+        </Stack>:null}
         <Button variant="ghost" expanded={scheduleOpen} disabled={blocked} onPress={()=>setScheduleOpen(v=>!v)}>جدولة الكوبون اختياريًا</Button>
         {!scheduleOpen&&(startDay||endDay)?<Body size="caption" color="muted">
           {startDay?'البدء '+startDay:'البدء الآن'} · {endDay?'التوقف '+endDay:'دون موعد توقف'} · بتوقيت اليمن

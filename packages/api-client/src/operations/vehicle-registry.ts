@@ -23,7 +23,7 @@ const vehicleTypes = new Set(['bicycle', 'motorcycle', 'car', 'van']);
 const states = new Set(['pending', 'verified', 'rejected', 'duplicate']);
 const exact = (v: unknown, keys: string[]): v is Record<string, unknown> =>
   record(v) && !Array.isArray(v) && Object.keys(v).length === keys.length &&
-  keys.every(key => Object.prototype.hasOwnProperty.call(v, key));
+  keys.every(key => Object.hasOwn(v, key));
 const detailKeys = ['requestId', 'vehicleType', 'plateNumber', 'makeModel', 'color'];
 const vehicleKeys = [
   'id', 'captainPersonId', 'revision', 'identityRevision', 'vehicleType', 'plateNumber',

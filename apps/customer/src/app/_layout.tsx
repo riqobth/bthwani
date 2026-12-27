@@ -6,9 +6,10 @@ import {PlatformDirection} from '@bthwani/ui-expo/direction';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
-import { Platform, View } from 'react-native';
+import { Platform, StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
+import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui-expo/theme';
+import {DeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
 import Customer from '../features/home/CustomerHome';
 import {CustomerExperience} from '../features/stores/CustomerExperience';
 
@@ -16,9 +17,15 @@ import {CustomerExperience} from '../features/stores/CustomerExperience';
 
 function AppRoutes() {
   const theme = useDesignTheme();
+  const { scheme } = useDesignAppearance();
+  const recovery=isAccountRecoveryPage();
+  const preview=!recovery&&Platform.OS==='web'&&isEmbeddedAppearancePreview();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
-      {isAccountRecoveryPage()?<AccountRecovery/>:Platform.OS==='web'&&isEmbeddedAppearancePreview()?<CustomerExperience/>:<Customer />}
+      <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'} />
+      {preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
+        {recovery?<AccountRecovery/>:<Customer/>}
+      </DeviceAppearancePreferences>}
       {/* The workspace owns the visible screen across Store routes. Keep the
           router mounted without taking space from the workspace. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

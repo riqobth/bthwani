@@ -43,7 +43,8 @@ export function applyBudgetPlan(cart:Cart,items:Items,quantities:BudgetQuantitie
   if(!line||draftQuantity(line)!==item.quantity||line.expected.title!==expected.title||
    line.expected.unit!==expected.unit||line.expected.priceMinor!==expected.priceMinor||
    line.expected.currency!==expected.currency)return null;
-  const count=parseIntegerInput(quantities[item.itemId]!,0,item.quantity);
+  const raw=quantities[item.itemId];
+  const count=raw!==undefined?parseIntegerInput(raw,0,item.quantity):null;
   if(count===null)return null;
   if(count>0)next[item.itemId]={...line,raw:String(count)};
  }

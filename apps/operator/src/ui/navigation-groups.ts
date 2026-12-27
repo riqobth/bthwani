@@ -6,13 +6,12 @@ export const navigationGroups=[
  ]},
  {key:'products',label:'الكتالوج والمنتجات',items:[['catalog','كتالوج المنتجات','catalog']]},
  {key:'orders',label:'إدارة الطلبات',items:[['order-monitor','متابعة الطلبات','catalog']]},
- {key:'marketing',label:'التسويق',items:[['marketing-overview','نظرة عامة على التسويق','marketing'],['marketing-campaigns','حملات المنصة','marketing'],['promotions','العروض والكوبونات','catalog'],['content-banners','لافتات الواجهة','stores'],['marketing-results','نتائج التسويق','analytics']]},
+ {key:'marketing',label:'التسويق',items:[['marketing-overview','نظرة عامة على التسويق','marketing'],['delivery-subscriptions','اشتراكات التوصيل','marketing'],['marketing-campaigns','حملات المنصة','marketing'],['promotions','العروض والكوبونات','catalog'],['content-banners','لافتات الواجهة','stores'],['marketing-results','نتائج التسويق','analytics']]},
  {key:'operations',label:'التشغيل',items:[
   ['dispatch-monitor','متابعة التوصيل','geography'],
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
-  ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],
-  ['service-requests','طلبات الخدمات','catalog'],
-  ['global-shopping','التسوق العالمي المساعد','catalog'],
+  ['logistics','وصل لي','catalog'],['mobility','نقل الركاب','captains'],
+  ['global-shopping','الشراء من المواقع العالمية','catalog'],
  ]},
  {key:'finance',label:'المالية',items:[
   ['wallets','مطابقة شحن المحافظ','wallets'],['payouts','سحب المستحقات','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],
@@ -23,7 +22,8 @@ export const navigationGroups=[
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
  {key:'platform',label:'إدارة المنصة',items:[
-  ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
+  ['discovery-categories','تصنيفات الصفحة الرئيسية','overview'],['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
+  ['feature-feasibility','دراسات الجدوى','analytics'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 

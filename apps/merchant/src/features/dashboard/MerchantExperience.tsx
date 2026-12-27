@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {ScrollView,View,useWindowDimensions} from 'react-native';
-import {Body,Button,Card,Field,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,Card,Field,SectionTitle,Title} from '@bthwani/ui-expo/components';
 import {formatMoney,parseIntegerInput} from '@bthwani/api-client';
 import {WorkspaceNavigation,workspaceSections,type WorkspaceSection} from './WorkspaceNavigation';
 import {MerchantOverviewIntro} from './MerchantOverviewIntro';

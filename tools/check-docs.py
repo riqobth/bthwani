@@ -1,4 +1,5 @@
-"""Bounded checks for the required Markdown authorities, not semantic acceptance.
+"""Bounded checks for the required Markdown authorities and module ownership.
+These checks do not establish semantic acceptance.
 
 Recognizes plain ATX headings, fenced blocks and simple inline local links.
 It is not a general Markdown parser or external link checker.
@@ -10,7 +11,10 @@ from urllib.parse import unquote
 
 REQUIRED = (
     "AGENTS.md", "README.md", "SECURITY.md",
-    "docs/PRODUCT.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
+    "docs/PRODUCT.md", "docs/BTHWANI-PRODUCT-AUDIT.ar.md",
+    "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
+    "docs/audits/MARKET-DIRECT-STRATEGY.ar.md", "docs/audits/REFERENCE-INVENTORY.ar.md",
+    "docs/third-party/expo-native-qualification.md", "THIRD_PARTY_NOTICES.md",
 )
 TICKS = re.compile(r"`+")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -93,6 +97,28 @@ def scan(text):
     return anchors, links, has_body, fence_start
 
 
+def check_ownership(root, text):
+    """Ensure the canonical ownership table covers the current backend modules."""
+    heading = "## Canonical ownership\n"
+    if heading not in text:
+        return ["docs/ARCHITECTURE.md: missing canonical ownership section"]
+    section = text.split(heading, 1)[1].split("\n## ", 1)[0]
+    entries = re.findall(r"^\| `([a-z][a-z0-9_]*)` \|", section, re.MULTILINE)
+    modules_dir = root / "backend/internal/modules"
+    if not modules_dir.is_dir():
+        return ["backend/internal/modules: missing module directory"]
+    modules = {path.name for path in modules_dir.iterdir() if path.is_dir()}
+    listed = set(entries)
+    errors = []
+    if len(entries) != len(listed):
+        errors.append("docs/ARCHITECTURE.md: duplicate module ownership entries")
+    for name in sorted(modules - listed):
+        errors.append(f"docs/ARCHITECTURE.md: missing module ownership for {name}")
+    for name in sorted(listed - modules):
+        errors.append(f"docs/ARCHITECTURE.md: unknown module ownership {name}")
+    return errors
+
+
 def check(root):
     root = root.resolve()
     errors = []
@@ -110,6 +136,8 @@ def check(root):
         except OSError:
             errors.append(f"{name}: unreadable authority")
             continue
+        if name == "docs/ARCHITECTURE.md":
+            errors.extend(check_ownership(root, text))
         if not text.strip() or not text.endswith("\n"):
             errors.append(f"{name}: empty or missing final newline")
         for lineno, line in enumerate(text.splitlines(), 1):
@@ -152,4 +180,4 @@ if __name__ == "__main__":
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)
-    print("PASS: required governance documents, body, fences and simple local links (documentation scope only)")
+    print("PASS: required governance documents, local links and backend ownership coverage")

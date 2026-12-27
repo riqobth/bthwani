@@ -31,7 +31,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
-import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
+import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
@@ -66,7 +66,7 @@ const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: 'المستلم غير متاح',
   invalid_address: 'عنوان غير صحيح',
   recipient_refused: 'رفض الاستلام',
-  damaged: 'طرد تالف',
+  damaged: 'غرض تالف',
   other: 'سبب آخر',
 };
 
@@ -79,7 +79,7 @@ const exceptionReasons: ParcelExceptionReason[] = [
 ];
 
 const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelInput['action']; label: string; variant: 'primary' | 'tonal'}>> = {
-  quoted: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
+  quoted: {action: 'accept', label: 'قبول الطلب', variant: 'primary'},
   accepted: {action: 'pickup', label: 'تأكيد الاستلام', variant: 'tonal'},
 };
 
@@ -94,7 +94,7 @@ type Props = {
 function ParcelHandoff({code}:{code:string}) {
   const [show,setShow]=useState(false);
   return <Stack gap="xs">
-    <Body>أظهر الرمز للعميل بعد تسليم الطرد ليؤكد الاستلام من حسابه.</Body>
+    <Body>أظهر الرمز للعميل بعد تسليم الغرض ليؤكد الاستلام من حسابه.</Body>
     {show?<ItemTitle emphasis="code">{code}</ItemTitle>:null}
     <Button variant="secondary" onPress={()=>setShow(v=>!v)}>{show?'إخفاء رمز التسليم':'عرض رمز التسليم'}</Button>
   </Stack>;
@@ -171,8 +171,8 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
         action,
         ...(binding ?? {}),
       }).catch((error:unknown)=>{refresh();throw error;});
-      return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
-    }, 'تغيّرت حالة الطرد أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
+      return `تم تحديث حالة طلب وصل لي #${updated.id} إلى «${statusMeta[updated.status].label}».`;
+    }, 'تغيّرت حالة طلب وصل لي أو المركبة المختارة. راجع القائمة المحدّثة وتأكد من اختيار مركبة موثقة.');
   }
 
   function reportException(parcel: CaptainParcel, reason: ParcelExceptionReason, note: string) {
@@ -183,8 +183,8 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
         ...(note ? {note} : {}),
       });
       setReportingId(null);
-      return `تم تسجيل تعذّر التسليم للطرد #${updated.id}.`;
-    }, 'تغيّرت حالة الطرد أو تعذّر تسجيل الاستثناء. راجع القائمة المحدّثة.');
+      return `تم تسجيل تعذّر التسليم لطلب وصل لي #${updated.id}.`;
+    }, 'تغيّرت حالة طلب وصل لي أو تعذّر تسجيل الاستثناء. راجع القائمة المحدّثة.');
   }
 
   function renderParcel(parcel: CaptainParcel) {
@@ -195,7 +195,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
     return (
       <Stack key={parcel.id} testID={`captain-parcel-${parcel.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-          <ItemTitle>{`طرد #${parcel.id}`}</ItemTitle>
+          <ItemTitle>{`طلب وصل لي #${parcel.id}`}</ItemTitle>
           <Row gap="xs" flexWrap="wrap">
             {hasQuote ? (
               <Badge tone="accent">{formatMoney(parcel.quoteMinor as number, parcel.quoteCurrency as string)}</Badge>
@@ -264,7 +264,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
               <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
                 تم الإرجاع للمرسل
               </Button> :
-              <Body size="caption" color="muted">الإرجاع غير متاح لهذا السبب وفق سياسة الطرد. أعد المحاولة أو راجع المشغّل.</Body>}
+              <Body size="caption" color="muted">الإرجاع غير متاح لهذا السبب وفق سياسة وصل لي. أعد المحاولة أو راجع المشغّل.</Body>}
           </Row>
         ) : null}
         {step ? (
@@ -284,30 +284,30 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
   return (
     <Stack gap="lg" testID="captain-parcels-panel">
       <Row gap="md" flexWrap="wrap">
-        <MetricTile label="طرودي الجارية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
+        <MetricTile label="طلبات وصل لي الجارية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
         <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />
         <MetricTile label="مكتملة بالسجل" value={history.length} tone="neutral" />
       </Row>
       <Card elevated={mine.length > 0}>
-        <SectionTitle>طرودي الجارية</SectionTitle>
+        <SectionTitle>طلبات وصل لي الجارية</SectionTitle>
         {mine.length === 0 ? (
           <EmptyState
             icon={<Feather name="package" size={24} color={theme.accent} />}
             role="status"
-            title="لا توجد طرود قيد التنفيذ حاليًا."
+            title="لا توجد طلبات وصل لي قيد التنفيذ حاليًا."
           />
         ) : (
           mine.map(renderParcel)
         )}
       </Card>
       <Card>
-        <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
+        <SectionTitle>طلبات وصل لي المتاحة</SectionTitle>
         {openRequests.length?<VehicleConfirmation selection={selection} refresh={refresh}/>:null}
         {openRequests.length === 0 ? (
           <EmptyState
             icon={<Feather name="inbox" size={24} color={theme.accent} />}
             role="status"
-            title="لا توجد طلبات طرود جديدة الآن."
+            title="لا توجد طلبات وصل لي جديدة الآن."
           />
         ) : (
           openRequests.map(renderParcel)
@@ -315,7 +315,7 @@ export function CaptainParcelsPanel({parcels, busy, commit, client, session}: Pr
       </Card>
       {history.length ? (
         <Card>
-          <SectionTitle>سجل الطرود</SectionTitle>
+          <SectionTitle>سجل طلبات وصل لي</SectionTitle>
           {history.map(renderParcel)}
         </Card>
       ) : null}

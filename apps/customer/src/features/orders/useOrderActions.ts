@@ -1,5 +1,5 @@
 import { ServiceError, type Order, type Session } from '@bthwani/api-client';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import * as SecureStore from 'expo-secure-store';
 import { uuid } from 'expo';
 import { useCallback, useEffect, useRef, useState } from 'react';

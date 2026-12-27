@@ -10,6 +10,7 @@ Session,
 UpdateCityInput,
 UpdateCustomerAddressInput,
 UpdateServiceAreaInput,
+WeeklyHours,
 } from "../contracts";
 import {canonicalGtin} from "../validation/gtin";
 import { ServiceError } from "../service-error";
@@ -19,6 +20,7 @@ import {
 boundedText,
 exactRecord,
 parseCity,
+parseActiveServiceAreas,
 parseCustomerAddress,
 parseCustomerAddresses,
 parseOperatorArea,
@@ -28,7 +30,8 @@ validateUpdateAddressInput,
 } from "../validation/geography";
 import { parseAddressBell } from "../validation/address-bell";
 import { storeId,trimmedText } from "../validation/primitives";
-import { parseActiveServiceArea,parsePublished } from "../validation/stores";
+import { parsePublished } from "../validation/stores";
+import { validStoreRatingBreakdown } from "../validation/store-rating";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   function validLookup(id:number,ids:readonly number[]){
@@ -37,7 +40,7 @@ export function discoveryOperations(context: ClientContext) {
   async function readPublishedStore(id:number,signal:AbortSignal){
     if(!storeId(id))throw new ServiceError(400);
     const r=await api.GET('/public/stores/{id}',{signal,params:{path:{id},query:{
-      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,
+      includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true,includePublicationTime:true,includeDiscoveryLocation:true,
     }}});
     if(!r.response.ok)throw new ServiceError(r.response.status);
     const store=parsePublished(r.data);
@@ -51,7 +54,7 @@ export function discoveryOperations(context: ClientContext) {
     if(!r.response.ok)throw new ServiceError(r.response.status);
     if(!Array.isArray(r.data)||r.data.length>ids.length)throw new ServiceError(503);
     const offers=r.data.map(parseOffer),wanted=new Set(ids);
-    if(offers.some((item,index)=>item.storeId!==id||!wanted.has(item.id)||(index>0&&item.id<=offers[index-1]!.id)))
+    if(offers.some((item,index)=>{const prev=offers[index-1];return item.storeId!==id||!wanted.has(item.id)||(prev!==undefined&&item.id<=prev.id);}))
       throw new ServiceError(503);
     return offers;
   }
@@ -78,8 +81,7 @@ export function discoveryOperations(context: ClientContext) {
       const r=await api.GET('/public/stores/{id}/rating',{signal,params:{path:{id}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const v=r.data;
-      if(!v||v.storeId!==id||!Number.isSafeInteger(v.count)||!Number.isSafeInteger(v.total)||v.count<0||
-        v.total<v.count||v.total>5*v.count)throw new ServiceError(503);
+      if(!validStoreRatingBreakdown(v,id))throw new ServiceError(503);
       return v;
     }),
     orderStoreRating:(s:Session,id:number,score?:number)=>bounded(async(signal)=>{
@@ -99,7 +101,7 @@ export function discoveryOperations(context: ClientContext) {
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
-      if(offers.some((offer,index)=>offer.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      if(offers.some((offer,index)=>offer.id<=(offers[index-1]?.id??afterId)))throw new ServiceError(503);
       return offers;
     }),
     marketplace: () =>
@@ -107,7 +109,7 @@ export function discoveryOperations(context: ClientContext) {
         const r = await api.GET("/public/stores", {
           signal,
           params: {
-            query: { includeServiceAreas: true, includeDeliverySources: true },
+            query: { includeServiceAreas: true, includeDeliverySources: true, includePublicationTime:true,includeDiscoveryLocation:true },
           },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
@@ -199,13 +201,40 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
       return offers;
     }),
+    browseMarketplaceCategoryOffers: (categoryId:number,offset=0) => bounded(async(signal)=>{
+      if(!storeId(categoryId)||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
+      const r=await api.GET('/public/marketplace-category-offers',{signal,params:{query:{categoryId,offset}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      return r.data.map(parseOffer);
+    }),
+    searchMarketplaceOffers: (query:string, offset=0) => bounded(async(signal)=>{
+      const trimmed=query.trim();
+      if(!trimmed||[...trimmed].length>120||!Number.isSafeInteger(offset)||offset<0||offset>1000)throw new ServiceError(400);
+      const r=await api.GET("/public/marketplace-offers",{signal,params:{query:{q:trimmed,offset}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      return r.data.map(parseOffer);
+    }),
     cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
       if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
       const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},query:{includePickupStock:true,afterId}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
       const offers=r.data.map(parseOffer);
-      if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      if(offers.some((item,index)=>item.storeId!==id||item.id<=(offers[index-1]?.id??afterId)))throw new ServiceError(503);
+      return offers;
+    }),
+    relatedCataloguePage: (id:number,anchor:number,afterId=0) => bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(anchor)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},
+        query:{includePickupStock:true,relatedTo:anchor,afterId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if((afterId===0?!offers.some(offer=>offer.id===anchor):offers.some(offer=>offer.id===anchor))||
+        offers.some((offer,index)=>offer.storeId!==id||offer.id<=(offers[index-1]?.id??afterId)))
+        throw new ServiceError(503);
       return offers;
     }),
     catalogueLookup: (id:number,ids:readonly number[]) => bounded(signal=>readLookup(id,ids,signal)),
@@ -231,7 +260,7 @@ export function discoveryOperations(context: ClientContext) {
         if (
           offers.some((i) => i.storeId !== id) ||
           new Set(offers.map((i) => i.id)).size !== offers.length ||
-          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
+          (ids===undefined&&paged && (offers.length>24 || offers.some((item,index)=>{const prev=offers[index-1];return prev!==undefined&&item.id<=prev.id;})))
         )
           throw new ServiceError(503);
         return { store, offers };
@@ -240,8 +269,35 @@ export function discoveryOperations(context: ClientContext) {
       bounded(async (signal) => {
         const r = await api.GET("/public/service-areas", { signal });
         if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseActiveServiceAreas(r.data);
+      }),
+    listCityOperatingHours: () =>
+      bounded(async (signal) => {
+        const r = await api.GET("/public/city-hours", { signal });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseActiveServiceArea);
+        return r.data;
+      }),
+    setCityOperatingHours: (
+      s: Session,
+      cityId: number,
+      body: {
+        scheduleEnabled: boolean;
+        weeklyHours: WeeklyHours;
+        expectedRevision?: string;
+      },
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(cityId)) throw new ServiceError(400);
+        const r = await api.PUT("/operator/cities/{cityId}/hours", {
+          signal,
+          headers: headers(s),
+          params: { path: { cityId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!r.data) throw new ServiceError(503);
+        return r.data;
       }),
     operatorServiceAreas: (s: Session) =>
       bounded(async (signal) => {

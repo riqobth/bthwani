@@ -1,4 +1,4 @@
-import type {Session} from '@bthwani/api-client';
+
 import type {PayoutWorkflow} from './PayoutPanel';
 
 export const merchantPayoutWorkflow:PayoutWorkflow={

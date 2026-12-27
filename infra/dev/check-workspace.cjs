@@ -4,7 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
 const root = path.resolve(__dirname, '../..');
-const ts = createRequire(path.join(root, 'package.json'))('typescript');
+let cachedTs;
+function getTs() {
+ return (cachedTs ??= createRequire(path.join(root, 'package.json'))('typescript-legacy'));
+}
 const read = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const inside = (p, dir) => {
  const rel = path.relative(dir, p);
@@ -18,7 +21,8 @@ function sources(dir) {
  });
 }
 // Layout direction belongs to the platform configuration and document root.
-function directionOverrides(file, text, tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)) {
+function directionOverrides(file, text, tree = getTs().createSourceFile(file, text, getTs().ScriptTarget.Latest, true)) {
+ const ts = getTs();
  const violations=[];
  function visit(node) {
   if(ts.isJsxAttribute(node)&&(['direction','dir','writingDirection'].includes(node.name.getText(tree))||
@@ -35,7 +39,8 @@ function directionOverrides(file, text, tree = ts.createSourceFile(file, text, t
  visit(tree);
  return violations;
 }
-function imports(file, text, tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)) {
+function imports(file, text, tree = getTs().createSourceFile(file, text, getTs().ScriptTarget.Latest, true)) {
+ const ts = getTs();
  const found = [];
  const add = node => { if (node && ts.isStringLiteralLike(node)) found.push(node.text); };
  function visit(node) {
@@ -54,7 +59,8 @@ function imports(file, text, tree = ts.createSourceFile(file, text, ts.ScriptTar
 const visualColor = /^(?:bg|background(?:Color)?|color(?:[A-Z]\w*)?|border(?:\w*Color|Top|Bottom|Left|Right)?|fill|stroke|shadowColor)$/;
 const colorLiteral = v => /#[a-f0-9]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\s*\(/i.test(v) ||
  /^(?:white|black|red|green|blue|gold|orange|purple|cyan|magenta|volcano|geekblue|lime|yellow|pink|gray|grey|brown|navy|teal)$/i.test(v);
-function rawColors(file,text,tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true)) {
+function rawColors(file,text,tree=getTs().createSourceFile(file,text,getTs().ScriptTarget.Latest,true)) {
+ const ts = getTs();
  const found=[];
  function value(node,name){
   if(!node)return;
@@ -133,16 +139,20 @@ function featureBoundaryViolation(unit, file, spec) {
 // Use TypeScript's resolver for source modules, including platform variants and
 // .js imports that resolve to TypeScript. Literal asset imports may be files
 // without TypeScript declarations, so check their actual path as well.
-const relativeResolutionOptions = {
- moduleResolution: ts.ModuleResolutionKind.Bundler,
- allowJs: true,
- resolveJsonModule: true,
- moduleSuffixes: ['', '.web', '.native', '.ios', '.android'],
-};
+let cachedRelativeResolutionOptions;
+function getRelativeResolutionOptions() {
+ return (cachedRelativeResolutionOptions ??= {
+  moduleResolution: getTs().ModuleResolutionKind.Bundler,
+  allowJs: true,
+  resolveJsonModule: true,
+  moduleSuffixes: ['', '.web', '.native', '.ios', '.android'],
+ });
+}
 function relativeImportExists(file, spec, cache) {
+ const ts = getTs();
  if(!spec.startsWith('.'))return true;
  if(ts.sys.fileExists(path.resolve(path.dirname(file),spec)))return true;
- return !!ts.resolveModuleName(spec,file,relativeResolutionOptions,ts.sys,cache).resolvedModule;
+ return !!ts.resolveModuleName(spec,file,getRelativeResolutionOptions(),ts.sys,cache).resolvedModule;
 }
 
 function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8'), trees=null) {
@@ -164,9 +174,40 @@ function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8'), trees=null)
  return cycles;
 }
 
+// Prevent account-security or pure ProductClient type imports from leaking back
+// through delivery-board.
+function deliveryBoardBoundaryViolation(file, tree) {
+ const ts = getTs();
+ const violations = [];
+ for (const stmt of tree.statements) {
+  if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteralLike(stmt.moduleSpecifier)) continue;
+  const spec = stmt.moduleSpecifier.text;
+  if (spec !== '@bthwani/ui-expo/delivery-board' && spec !== '../delivery-board') continue;
+  const named = stmt.importClause?.namedBindings;
+  if (!named || !ts.isNamedImports(named)) continue;
+  const names = named.elements.map(e => (e.propertyName || e.name).text);
+  for (const n of names) {
+   if (n === 'PasswordPanel' || n === 'AccountSessions')
+    violations.push(spec + ' must not export ' + n + '; import from @bthwani/ui-expo/account-security');
+  }
+  if (names.length === 1 && names[0] === 'Client')
+   violations.push(spec + ' Client-only import; use ProductClient from @bthwani/api-client');
+ }
+ return violations;
+}
+function filenameConventionViolation(file) {
+ const base = path.basename(file);
+ if (!/\.(ts|tsx)$/.test(base) || base.endsWith('.d.ts')) return;
+ const stem = base.replace(/(\.(native|web|test|spec))?\.(ts|tsx)$/, '');
+ // Reject camelCase filenames outside use* React hooks.
+ if (/^[a-z]+[A-Z][a-zA-Z0-9]*$/.test(stem) && !stem.startsWith('use')) {
+  return 'use PascalCase for components or kebab-case for modules/helpers (hooks use use*)';
+ }
+}
 function check() {
+ const ts = getTs();
  const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
- const resolutionCache=ts.createModuleResolutionCache(root, f=>f, relativeResolutionOptions);
+ const resolutionCache=ts.createModuleResolutionCache(root, f=>f, getRelativeResolutionOptions());
  const fail=(where,msg)=>errors.push(where+': '+msg);
  for(const kind of ['apps','packages']) for(const ent of fs.readdirSync(path.join(root,kind),{withFileTypes:true})) {
   if(!ent.isDirectory() || ent.name.startsWith('.'))continue;
@@ -204,7 +245,10 @@ function check() {
    const {text,tree}=parsed.get(f);
    if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui-expo')
     for(const override of directionOverrides(f,text,tree))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
+   const nameViolation = filenameConventionViolation(f);
+   if (nameViolation) fail(path.relative(root,f),nameViolation);
    if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text,tree))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
+   for(const violation of deliveryBoardBoundaryViolation(f,tree))fail(path.relative(root,f),violation);
    for(const spec of imports(f,text,tree)){
     const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
     if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
@@ -238,5 +282,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles,relativeImportExists};
+module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles,relativeImportExists,deliveryBoardBoundaryViolation,filenameConventionViolation};
 if(require.main===module)check();

@@ -4,36 +4,22 @@ import {
   type BannerStatus,
   type BannerTone,
   type MerchandisingBanner,
+  type ProductClient as Client,
   type Session,
-  type productClient,
 } from '@bthwani/api-client';
-import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
-import {BannerImageEditor} from './BannerImageEditor';
+import { Alert, Button, Card, Form, Modal, Segmented, Space, Table, Tag, Typography } from 'antd';
+import { BannerFormFields, bannerToneMeta as toneMeta } from './BannerFormFields';
+import { BannerImageEditor } from './BannerImageEditor';
+import { BannerScheduleModal } from './BannerScheduleModal';
+import { buildRoute, formatRouteLabel, parseRoute, sortBanners } from './banner-routes';
 import type { ColumnsType } from 'antd/es/table';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
-
-type Client = ReturnType<typeof productClient>;
 
 const statusMeta: Record<BannerStatus, { label: string; color: string }> = {
   draft: { label: 'مسودة', color: 'default' },
   published: { label: 'منشورة', color: 'success' },
   archived: { label: 'مؤرشفة', color: 'warning' },
 };
-
-const toneMeta: Record<BannerTone, string> = {
-  accent: 'أساسي (أخضر)',
-  highlight: 'مميز (ذهبي)',
-  success: 'إيجابي',
-  info: 'معلوماتي',
-};
-
-const routeOptions = [
-  { value: 'none', label: 'بدون رابط' },
-  { value: 'browse', label: 'تصفح المتاجر' },
-  { value: 'parcels', label: 'توصيل الطرود' },
-  { value: 'rides', label: 'نقل الركاب' },
-  { value: 'store', label: 'متجر محدد' },
-];
 
 type BannerFormValues = {
   title: string;
@@ -45,34 +31,6 @@ type BannerFormValues = {
   status: BannerStatus;
   sortOrder: number;
 };
-
-function parseRoute(targetRoute: string): { routeKind: string; storeId?: number } {
-  if (targetRoute.startsWith('store:')) {
-    const id = Number(targetRoute.slice(6));
-    if (Number.isSafeInteger(id) && id > 0) {
-      return { routeKind: 'store', storeId: id };
-    }
-  }
-  return { routeKind: routeOptions.some(o => o.value === targetRoute) ? targetRoute : 'none' };
-}
-
-function buildRoute(routeKind: string, storeId?: number): string {
-  if (routeKind === 'store' && storeId && Number.isSafeInteger(storeId) && storeId > 0) {
-    return `store:${storeId}`;
-  }
-  return routeKind;
-}
-
-function formatRouteLabel(route: string): string {
-  if (route.startsWith('store:')) {
-    return `متجر #${route.slice(6)}`;
-  }
-  return routeOptions.find(o => o.value === route)?.label ?? route;
-}
-
-function sortBanners(items: MerchandisingBanner[]): MerchandisingBanner[] {
-  return [...items].sort((a, b) => a.sortOrder - b.sortOrder || b.id - a.id);
-}
 
 type Props = {
   client: Client;
@@ -427,45 +385,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           initialValues={{ routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
           onFinish={values => void onCreate(values)}
         >
-          <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
-            <Input maxLength={120} placeholder="مثال: عروض نهاية الأسبوع" />
-          </Form.Item>
-          <Form.Item name="subtitle" label="وصف مختصر">
-            <Input maxLength={240} placeholder="نص توضيحي قصير يظهر أسفل العنوان" />
-          </Form.Item>
-          <div className="operator-form-grid">
-            <Form.Item name="ctaLabel" label="نص الزر">
-              <Input maxLength={48} placeholder="مثال: تصفح الآن" />
-            </Form.Item>
-            <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select options={routeOptions} />
-            </Form.Item>
-            {createRouteKind === 'store' ? (
-              <Form.Item
-                name="storeId"
-                label="رقم المتجر"
-                rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
-              >
-                <InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="مثال: 1" />
-              </Form.Item>
-            ) : null}
-            <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
-              <Select
-                options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
-              />
-            </Form.Item>
-            <Form.Item name="status" label="الحالة الأولية" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'draft', label: 'مسودة' },
-                  { value: 'published', label: 'منشورة' },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
-              <InputNumber min={0} max={10000} />
-            </Form.Item>
-          </div>
+          <BannerFormFields routeKind={createRouteKind} statusLabel="الحالة الأولية" withPlaceholders />
           <Button type="primary" htmlType="submit" loading={saving}>
             إنشاء اللافتة
           </Button>
@@ -508,17 +428,17 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         onSaved={updated=>{setRows(prev=>sortBanners(prev.map(row=>row.id===updated.id?updated:row)));setImageBanner(null);setNotice('تم حفظ صورة اللافتة.');}}
         onUncertain={()=>{setImageBanner(null);setRows([]);void load().then(()=>setError('تعذّر تأكيد حفظ الصورة. راجع القائمة قبل المحاولة.'));}}/>:null}
 
-      <Modal open={scheduling!==null} title="فترة نشر اللافتة" okText="حفظ الفترة" cancelText="إلغاء"
-        confirmLoading={saving} onCancel={()=>setScheduling(null)} onOk={()=>void saveSchedule()}>
-        <Typography.Paragraph>الأوقات بالتوقيت العالمي UTC. اترك الحقل فارغاً لعدم تقييد الطرف المقابل.</Typography.Paragraph>
-        <Form.Item label="بداية النشر" htmlFor="banner-window-start">
-          <Input id="banner-window-start" type="datetime-local" step={1} value={windowStart} onChange={e=>setWindowStart(e.target.value)}/>
-        </Form.Item>
-        <Form.Item label="نهاية النشر" htmlFor="banner-window-end">
-          <Input id="banner-window-end" type="datetime-local" step={1} value={windowEnd} onChange={e=>setWindowEnd(e.target.value)}/>
-        </Form.Item>
-        {error?<Alert type="warning" showIcon title={error}/>:null}
-      </Modal>
+      <BannerScheduleModal
+        open={scheduling !== null}
+        saving={saving}
+        windowStart={windowStart}
+        windowEnd={windowEnd}
+        error={error}
+        onChangeStart={setWindowStart}
+        onChangeEnd={setWindowEnd}
+        onCancel={() => setScheduling(null)}
+        onSave={() => void saveSchedule()}
+      />
 
       <Modal
         open={editing !== null}
@@ -531,46 +451,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         destroyOnHidden
       >
         <Form form={editForm} name="editBanner" layout="vertical" onFinish={values => void onEditSubmit(values)}>
-          <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
-            <Input maxLength={120} />
-          </Form.Item>
-          <Form.Item name="subtitle" label="وصف مختصر">
-            <Input maxLength={240} />
-          </Form.Item>
-          <Form.Item name="ctaLabel" label="نص الزر">
-            <Input maxLength={48} />
-          </Form.Item>
-          <div className="operator-form-grid">
-            <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select options={routeOptions} />
-            </Form.Item>
-            {editRouteKind === 'store' ? (
-              <Form.Item
-                name="storeId"
-                label="رقم المتجر"
-                rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
-              >
-                <InputNumber min={1} precision={0} style={{ width: "100%" }} />
-              </Form.Item>
-            ) : null}
-            <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
-              <Select
-                options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
-              />
-            </Form.Item>
-            <Form.Item name="status" label="الحالة" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'draft', label: 'مسودة' },
-                  { value: 'published', label: 'منشورة' },
-                  { value: 'archived', label: 'مؤرشفة' },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
-              <InputNumber min={0} max={10000} />
-            </Form.Item>
-          </div>
+          <BannerFormFields routeKind={editRouteKind} statusLabel="الحالة" includeArchived />
         </Form>
       </Modal>
     </Space>

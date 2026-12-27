@@ -57,7 +57,7 @@ export function BudgetPreview({api,storeId,review,disabled,onApply}:{
   }finally{if(request===sequence.current)setLoading(false)}
  }
  return <Stack gap="sm">
-  <Button variant="ghost" expanded={open} disabled={disabled} onPress={()=>setOpen(v=>!v)}>مقارنة السلة بميزانيتي</Button>
+  <Button compact variant="ghost" expanded={open} disabled={disabled} onPress={()=>setOpen(v=>!v)}>مقارنة الميزانية</Button>
   {open&&currency?<Stack gap="sm" padding="md" radius="control" background="tint">
    <Body color="muted">أدخل ميزانية الأصناف بعملة {currency}. لا يشمل التقدير التوصيل أو الخصومات، وتُراجع الكميات عند اختيار موقع الاستلام.</Body>
    <Field label="ميزانية الأصناف" aria-label="ميزانية الأصناف" keyboardType="decimal-pad" value={budget} disabled={disabled||loading}

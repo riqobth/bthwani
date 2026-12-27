@@ -1,12 +1,13 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
+import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
+import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
-const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
+const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
 export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
@@ -24,25 +25,29 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
   </Stack>
   {links.map(([id,label,icon])=>link(id,label,icon))}
  </Stack>;
- return <Stack background="surface" padding="md" radius="card" gap="sm">
-  <Stack flexDirection="row" alignItems="center" gap="sm">
-   <BrandSignature appRole="captain" compact/><Body size="caption" color="muted">للكابتن</Body>
-   <View style={{flex:1}}/>
-
-  </Stack>
-  {page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null}
- </Stack>;
+ return page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null;
 }
-export function CaptainHeading({page}:{page:CaptainPage}){
- const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
- const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الطرود وتسليمها.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
- return <WorkspaceHeading context="مساحة الكابتن" title={title} description={description}/>;
+export function CaptainHeading({page,onAccountBack,accountSectionOpen=false}:{page:CaptainPage;onAccountBack:()=>void;accountSectionOpen?:boolean}){
+ const title=page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'وصل لي':page==='shopping'?'التسوق العالمي':page==='payout'?'سحب الأرباح':page==='earnings'?'أرباح الكابتن':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة';
+ const description=page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='shopping'?'تابع عروض التسوق واستلام الأغراض وتسليمها.':page==='parcels'?'اقبل طلبات وصل لي وحدث حالتها.':page==='payout'?'اطلب سحب الأرباح المؤكدة وتابع مراجعة المالية.':page==='earnings'?'راجع الأرباح المؤكدة والمبالغ المحجوزة للعهدة النقدية.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.';
+ if(page==='account')return <AccountPageHeading onBack={onAccountBack}
+  backLabel={accountSectionOpen?'العودة إلى إدارة الحساب':'العودة إلى المهمة'}/>;
+ return <Stack gap="xs">
+  <Body size="caption" color="accent" emphasis="strong">مساحة الكابتن</Body>
+  <Title>{title}</Title>
+  <Body color="muted">{description}</Body>
+ </Stack>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const secondary=links.slice(3);
+ const groups=[
+  {label:'الخدمات',items:[links[3]]},
+  {label:'العهدة والأرباح',items:[links[4],links[5],links[6]]},
+  {label:'السجل والحساب',items:[links[7],links[8],links[9]]},
+ ] as const;
  const secondaryActive=secondary.some(([id])=>id===page);
  const link=([id,label,icon]:typeof links[number],compact=false)=><Pressable key={id}
   accessibilityRole="button" accessibilityLabel={label} aria-pressed={page===id}
@@ -54,8 +59,9 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
   <Body size={compact?'caption':'body'} align={compact?'center':undefined}
    color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
  </Pressable>;
- return <Stack background="surface" padding="xs" gap="xs">
-  {more?<Stack gap="xs">{secondary.map(item=>link(item))}</Stack>:null}
+ return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:4,paddingVertical:4}}>
+  <NavigationDirectory visible={more} groups={groups} current={page} onClose={()=>setMore(false)}
+   onSelect={id=>{setMore(false);onPage(id)}}/>
   <Stack flexDirection="row" gap="xs">
    {links.slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-expanded={more}
@@ -67,5 +73,5 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
     <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
   </Stack>
- </Stack>;
+ </View>;
 }

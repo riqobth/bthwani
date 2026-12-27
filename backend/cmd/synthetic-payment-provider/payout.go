@@ -61,6 +61,10 @@ func decodePayout(r io.Reader, withStatus bool) (payout, bool) {
 
 // A successful rename publishes the new state even if directory sync fails.
 func writePayoutState(path string, payouts map[string]payout) (published bool, err error) {
+	return writeState(path, payouts)
+}
+
+func writeState(path string, value any) (published bool, err error) {
 	if !filepath.IsAbs(path) {
 		return false, errors.New("absolute payout state path required")
 	}
@@ -71,7 +75,7 @@ func writePayoutState(path string, payouts map[string]payout) (published bool, e
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	if err = json.NewEncoder(f).Encode(payouts); err == nil {
+	if err = json.NewEncoder(f).Encode(value); err == nil {
 		err = f.Sync()
 	}
 	closeErr := f.Close()

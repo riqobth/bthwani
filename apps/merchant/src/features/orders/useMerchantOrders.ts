@@ -24,6 +24,7 @@ type OrderWorkspaceOptions = {
   setError: (value: string) => void;
   setNotice: (value: string) => void;
   setAvailability: (value: StoreAvailability) => void;
+  invalidateAvailability: () => void;
   clearStockDetail: () => void;
   explain: (error: unknown) => string;
   readOrderStock: (
@@ -43,6 +44,7 @@ export function useMerchantOrders({
   setError,
   setNotice,
   setAvailability,
+  invalidateAvailability,
   clearStockDetail,
   explain,
   readOrderStock,
@@ -59,6 +61,10 @@ export function useMerchantOrders({
     setOrderLookup(null);
     setOrderCutoffs([]);
     setMoreOrders(false);
+  }
+  function applyOrderPage(page: Awaited<ReturnType<Client["storeOrderPage"]>> | null) {
+    setOrders(page?.items ?? "unavailable");
+    setMoreOrders(page?.more ?? false);
   }
   async function fetchOrderPage(
     api: ReturnType<typeof merchantClient>,
@@ -82,8 +88,7 @@ export function useMerchantOrders({
     lookup = orderLookup,
   ) {
     const page = await fetchOrderPage(api, s, storeId, filter, cutoffs, lookup);
-    setOrders(page.items);
-    setMoreOrders(page.more);
+    applyOrderPage(page);
     return page.items;
   }
   async function readOrderBoard(
@@ -94,14 +99,15 @@ export function useMerchantOrders({
     cutoffs = orderCutoffs,
     lookup = orderLookup,
   ) {
-    const [page, methods] = await Promise.all([
+    const [page, methods] = await Promise.allSettled([
       fetchOrderPage(api, s, storeId, filter, cutoffs, lookup),
       api.storeAvailability(s, storeId),
     ]);
-    setAvailability(methods);
-    setOrders(page.items);
-    setMoreOrders(page.more);
-    return page.items;
+    if (methods.status === "fulfilled") setAvailability(methods.value);
+    else invalidateAvailability();
+    if (page.status === "rejected") throw page.reason;
+    applyOrderPage(page.value);
+    return page.value.items;
   }
   async function refreshOrders(
     filter = orderFilter,
@@ -218,6 +224,7 @@ export function useMerchantOrders({
         setError("تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.");
       }
     } finally {
+      onOrderChanged();
       setBusy(false);
     }
   }
@@ -279,6 +286,7 @@ export function useMerchantOrders({
         setError("تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.");
       }
     } finally {
+      onOrderChanged();
       setBusy(false);
     }
   }
@@ -407,13 +415,12 @@ export function useMerchantOrders({
   }
   return {
     orders,
-    setOrders,
+    applyOrderPage,
     orderFilter,
     orderLookup,
     orderCutoffs,
     moreOrders,
     resetOrders,
-    readOrderPage,
     refreshOrders,
     acknowledgeReview,
     recordReturn,

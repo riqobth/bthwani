@@ -104,27 +104,146 @@ func (a Catalog) SetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Re
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, valid := httpapi.DecodeStringFields(r.Body, 2796400, "expected", "base64")
-	expected, encoded := fields["expected"], fields["base64"]
-	if !valid || (expected != "" && !imageDigest.MatchString(expected)) || len(encoded) > 2796204 {
+	expected, data, valid := readCatalogImageInput(r)
+	if !valid {
 		httpapi.WriteError(w, 400)
 		return
+	}
+	status, err := a.queries.SetOperatorVariantImage(r.Context(), queries.SetOperatorVariantImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Variant: id, Expected: expected, Content: data,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if status != 200 {
+		httpapi.WriteError(w, int(status))
+		return
+	}
+	imageResponse(w, data)
+}
+
+func readCatalogImageInput(r *http.Request) (string, []byte, bool) {
+	fields, valid := httpapi.DecodeStringFields(r.Body, 2796400, "expected", "base64")
+	if !valid {
+		return "", nil, false
+	}
+	return decodeCatalogImage(fields["expected"], fields["base64"])
+}
+
+func decodeCatalogImage(expected, encoded string) (string, []byte, bool) {
+	if (expected != "" && !imageDigest.MatchString(expected)) || len(encoded) > 2796204 {
+		return "", nil, false
 	}
 	data := []byte{}
 	if encoded != "" {
 		raw, err := base64.StdEncoding.Strict().DecodeString(encoded)
 		if err != nil || base64.StdEncoding.EncodeToString(raw) != encoded {
-			httpapi.WriteError(w, 400)
-			return
+			return "", nil, false
 		}
-		data, ok = mediaimage.Sanitize(raw)
-		if !ok {
-			httpapi.WriteError(w, 400)
-			return
+		var valid bool
+		data, valid = mediaimage.Sanitize(raw)
+		if !valid {
+			return "", nil, false
 		}
 	}
-	status, err := a.queries.SetOperatorVariantImage(r.Context(), queries.SetOperatorVariantImageParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Variant: id, Expected: expected, Content: data,
+	return expected, data, true
+}
+
+func (a Catalog) GetStorePrivateVariantImage(w http.ResponseWriter, r *http.Request, store, variant int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(variant) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data, err := a.queries.PrivateVariantImage(r.Context(), queries.PrivateVariantImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Variant: variant,
+	})
+	sharedCatalogueResponse(w, data, err)
+}
+
+func (a Catalog) SetStorePrivateVariantImage(w http.ResponseWriter, r *http.Request, store, variant int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(variant) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, valid := httpapi.DecodeObjectFields(r.Body, 2796800, "expected", "base64", "rightsReference", "rightsConfirmed")
+	expected, eok := fields["expected"].(string)
+	encoded, bok := fields["base64"].(string)
+	rights, rok := fields["rightsReference"].(string)
+	confirmed, cok := fields["rightsConfirmed"].(bool)
+	if !valid || !eok || !bok || !rok || !cok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	expected, data, valid := decodeCatalogImage(expected, encoded)
+	if !valid {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	status, err := a.queries.SetPrivateVariantImage(r.Context(), queries.SetPrivateVariantImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Variant: variant, Expected: expected, Content: data,
+		Rights: rights, Confirmed: confirmed,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if status != 200 {
+		httpapi.WriteError(w, int(status))
+		return
+	}
+	imageResponse(w, data)
+}
+
+func (a Catalog) GetStorePrivateItemImage(w http.ResponseWriter, r *http.Request, store, item int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data, err := a.queries.PrivateItemImage(r.Context(), queries.PrivateItemImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Item: item,
+	})
+	sharedCatalogueResponse(w, data, err)
+}
+
+func (a Catalog) SetStorePrivateItemImage(w http.ResponseWriter, r *http.Request, store, item int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, valid := httpapi.DecodeObjectFields(r.Body, 2796800, "expected", "base64", "rightsReference", "rightsConfirmed")
+	expected, eok := fields["expected"].(string)
+	encoded, bok := fields["base64"].(string)
+	rights, rok := fields["rightsReference"].(string)
+	confirmed, cok := fields["rightsConfirmed"].(bool)
+	if !valid || !eok || !bok || !rok || !cok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	expected, data, valid := decodeCatalogImage(expected, encoded)
+	if !valid {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	status, err := a.queries.SetPrivateItemImage(r.Context(), queries.SetPrivateItemImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: store, Item: item, Expected: expected, Content: data,
+		Rights: rights, Confirmed: confirmed,
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)

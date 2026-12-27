@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { ServiceError, type OperatorServiceArea, type Session } from '@bthwani/api-client';
+import { ServiceError, type CityOperatingHours, type OperatorServiceArea, type Session, type WeeklyHours } from '@bthwani/api-client';
 import type { productClient } from '@bthwani/api-client';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
@@ -12,6 +12,13 @@ type Props = { client: ReturnType<typeof productClient>; session: Session; onUna
 export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [rows, setRows] = useState<OperatorServiceArea[]>([]);
+  const [cityHours, setCityHours] = useState<CityOperatingHours[]>([]);
+  const [hoursModal, setHoursModal] = useState<CityOperatingHours | null>(null);
+  const [hoursEnabled, setHoursEnabled] = useState(false);
+  const [weekdayOpen, setWeekdayOpen] = useState('07:30');
+  const [weekdayClose, setWeekdayClose] = useState('23:59');
+  const [fridayOpen, setFridayOpen] = useState('13:30');
+  const [fridayClose, setFridayClose] = useState('23:59');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +36,11 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     const stillCurrent = () => readScope.current === scope && scope.sequence === sequence;
     setLoading(true); setError(null);
     try {
-      const next = await client.operatorServiceAreas(session);
-      if (stillCurrent()) setRows(next);
+      const [next, hours] = await Promise.all([
+        client.operatorServiceAreas(session),
+        client.listCityOperatingHours().catch(() => [] as CityOperatingHours[]),
+      ]);
+      if (stillCurrent()) { setRows(next); setCityHours(hours); }
     } catch (e) {
       if (!stillCurrent()) return;
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
@@ -100,9 +110,59 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     </Popconfirm>;
   }
 
+  function openCityHours(row: OperatorServiceArea) {
+    const existing = cityHours.find((h) => h.cityId === row.cityId);
+    const weekday = existing?.weeklyHours?.[0]?.[0];
+    const friday = existing?.weeklyHours?.[5]?.[0];
+    setHoursEnabled(existing?.scheduleEnabled ?? false);
+    setWeekdayOpen(weekday?.opensAt ?? '07:30');
+    setWeekdayClose(weekday?.closesAt ?? '23:59');
+    setFridayOpen(friday?.opensAt ?? '13:30');
+    setFridayClose(friday?.closesAt ?? '23:59');
+    setHoursModal(existing ?? {
+      cityId: row.cityId,
+      countryCode: row.countryCode,
+      cityName: row.cityName,
+      scheduleEnabled: false,
+      openNow: true,
+      timeZone: 'Asia/Aden',
+      weeklyHours: [[], [], [], [], [], [], []],
+      revision: '1',
+    });
+  }
+
+  async function saveCityHours() {
+    if (!hoursModal) return;
+    const weeklyHours: WeeklyHours = [0, 1, 2, 3, 4, 5, 6].map((day) =>
+      day === 5
+        ? [{ opensAt: fridayOpen.trim(), closesAt: fridayClose.trim() }]
+        : [{ opensAt: weekdayOpen.trim(), closesAt: weekdayClose.trim() }],
+    );
+    setSaving(true); setError(null);
+    try {
+      await client.setCityOperatingHours(session, hoursModal.cityId, {
+        scheduleEnabled: hoursEnabled,
+        weeklyHours,
+        expectedRevision: cityHours.some((h) => h.cityId === hoursModal.cityId) ? hoursModal.revision : undefined,
+      });
+      setHoursModal(null);
+      await load();
+    } catch (e) {
+      if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
+        handleScopedError(e);
+      } else {
+        setError(e instanceof ServiceError && e.status === 409 ? 'تغير جدول دوام المدينة. حدّث القائمة وحاول مجددًا.' : 'تعذر حفظ أوقات دوام المدينة. تحقق من صيغة الوقت (HH:MM).');
+      }
+    } finally { setSaving(false); }
+  }
+
   const columns: ColumnsType<OperatorServiceArea> = [
     { title: 'الدولة', dataIndex: 'countryCode', width: 100 },
-    { title: 'المدينة', dataIndex: 'cityName', render: (name: string, row) => <Space><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{rows.find((candidate) => candidate.cityId === row.cityId)?.serviceAreaId === row.serviceAreaId ? geographyToggle('city',row) : null}</Space> },
+    { title: 'المدينة', dataIndex: 'cityName', render: (name: string, row) => {
+      const hours = cityHours.find((h) => h.cityId === row.cityId);
+      const isFirst = rows.find((candidate) => candidate.cityId === row.cityId)?.serviceAreaId === row.serviceAreaId;
+      return <Space wrap><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{hours?.scheduleEnabled ? <Tag color={hours.openNow ? 'success' : 'warning'}>{hours.openNow ? 'مفتوح الآن' : 'مغلق الآن'}</Tag> : null}{isFirst ? geographyToggle('city',row) : null}{isFirst ? <Button size="small" onClick={() => openCityHours(row)}>دوام المدينة</Button> : null}</Space>;
+    } },
     { title: 'منطقة الخدمة', dataIndex: 'serviceAreaName', render: (name: string | null, row) => name == null ? <Body type="secondary">لا توجد مناطق بعد</Body> : <Space><Body>{name}</Body><Tag color={row.serviceAreaActive ? 'success' : 'default'}>{row.serviceAreaActive ? 'نشطة' : 'موقوفة'}</Tag></Space> },
     { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? geographyToggle('area',row) : null },
   ];
@@ -126,5 +186,22 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     </Card>
     <Table scroll={{x:"max-content"}} rowKey={(row) => `${row.cityId}:${row.serviceAreaId ?? 'city'}`} columns={columns} dataSource={rows} loading={loading} pagination={{ pageSize: 10 }} locale={{ emptyText: 'لا توجد مدن. أضف مدينة بعد التحقق من مصدرها.' }} />
     <Button onClick={() => void load()} loading={loading}>تحديث القائمة</Button>
+    <Modal open={!!hoursModal} title={hoursModal ? `أوقات دوام ${hoursModal.cityName} (توقيت اليمن)` : ''} okText="حفظ الدوام" cancelText="إغلاق" confirmLoading={saving} onOk={() => void saveCityHours()} onCancel={() => setHoursModal(null)}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Space><Switch checked={hoursEnabled} onChange={setHoursEnabled} /><Body>تفعيل جدول دوام المنصة لهذه المدينة</Body></Space>
+        <Space wrap>
+          <Body>السبت–الخميس:</Body>
+          <Input aria-label="فتح السبت إلى الخميس" value={weekdayOpen} onChange={(e) => setWeekdayOpen(e.target.value)} style={{ width: 100 }} placeholder="07:30" />
+          <Body>إلى</Body>
+          <Input aria-label="إغلاق السبت إلى الخميس" value={weekdayClose} onChange={(e) => setWeekdayClose(e.target.value)} style={{ width: 100 }} placeholder="23:59" />
+        </Space>
+        <Space wrap>
+          <Body>الجمعة:</Body>
+          <Input aria-label="فتح الجمعة" value={fridayOpen} onChange={(e) => setFridayOpen(e.target.value)} style={{ width: 100 }} placeholder="13:30" />
+          <Body>إلى</Body>
+          <Input aria-label="إغلاق الجمعة" value={fridayClose} onChange={(e) => setFridayClose(e.target.value)} style={{ width: 100 }} placeholder="23:59" />
+        </Space>
+      </Space>
+    </Modal>
   </div>;
 }

@@ -140,6 +140,8 @@ func (a Catalog) saveSharedProduct(w http.ResponseWriter, r *http.Request, id in
 	names := []string{"title", "brand", "label", "attributes", "gtin"}
 	if id != 0 {
 		names = append(names, "revision")
+	} else {
+		names = append(names, "requestId", "categoryId")
 	}
 	fields, ok := httpapi.DecodeObjectFields(r.Body, 8192, names...)
 	if !ok {
@@ -169,7 +171,22 @@ func (a Catalog) saveSharedProduct(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 400)
 		return
 	}
-	data, err := a.queries.SaveSharedProduct(r.Context(), queries.SaveSharedProductParams{
+	if id == 0 {
+		key, keyOK := fields["requestId"].(string)
+		request, err := uuid.Parse(key)
+		category, categoryOK := httpapi.ParseStrictInt64(fields["categoryId"], 1, 9007199254740991)
+		if !keyOK || err != nil || request == uuid.Nil || request.String() != key || !categoryOK {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		data, err := a.queries.CreateCategorizedSharedProduct(r.Context(), queries.CreateCategorizedSharedProductParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestKey: pgtype.UUID{Bytes: request, Valid: true},
+			Category: category, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: gtin,
+		})
+		sharedCatalogueResponse(w, data, err)
+		return
+	}
+	data, err := a.queries.AddSharedProductVariant(r.Context(), queries.AddSharedProductVariantParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Product: id, Expected: expected, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: gtin,
 	})
 	sharedCatalogueResponse(w, data, err)

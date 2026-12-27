@@ -66,22 +66,22 @@ export function ShoppingGroupHub({client,session,scope,active,version,capture,ha
    {notice?<Alert type="info" showIcon title={notice}/>:null}
    {pending?<Button loading={busy} onClick={()=>void send(pending,true)}>إعادة محاولة العهدة نفسها</Button>:null}
    <Button disabled={busy} onClick={()=>void load()}>تحديث العهدة</Button>
-   {!items.length?<Typography.Text type="secondary">لا توجد طرود مجموعات في هذه الصفحة.</Typography.Text>:null}
+   {!items.length?<Typography.Text type="secondary">لا توجد مجموعات للتسليم في هذه الصفحة.</Typography.Text>:null}
    {items.map(i=><fieldset key={i.requestId} style={{border:0,padding:0,margin:0,minWidth:0}}>
-    <legend><Typography.Text strong>{'طرد الطلب '+i.requestId}</Typography.Text></legend>
+    <legend><Typography.Text strong>{'محتويات الطلب '+i.requestId}</Typography.Text></legend>
     <Divider/>
     <Space orientation="vertical" style={{width:'100%'}}>
      <Tag>{labels[i.state]}</Tag>
      <Typography.Text>{'مرجع الشراء '+i.purchaseRef+' · الكابتن '+i.captainPersonId+' · الكمية '+i.quantity}</Typography.Text>
      <Typography.Text>{i.productUrl}</Typography.Text>
-     <Input aria-label={'دليل العهدة '+i.requestId} placeholder="حالة الطرد والتحقق من الحيازة الفعلية" maxLength={500}
+     <Input aria-label={'دليل العهدة '+i.requestId} placeholder="حالة الغرض والتحقق من الحيازة الفعلية" maxLength={500}
       value={notes[i.requestId]??''} onChange={e=>setNotes(n=>({...n,[i.requestId]:e.target.value}))}/>
      <Button type="primary" disabled={busy||!!pending||!notes[i.requestId]?.trim()} onClick={()=>act(i)}>
-      {i.state==='at_hub'?'تسجيل التسليم للكابتن':'تأكيد حيازة المركز للطرد'}</Button>
+      {i.state==='at_hub'?'تسجيل التسليم للكابتن':'تأكيد حيازة المركز للغرض'}</Button>
     </Space>
    </fieldset>)}
-   <Space><Button disabled={busy||before===undefined} onClick={()=>setBefore(undefined)}>أحدث الطرود</Button>
-    <Button disabled={busy||!next} onClick={()=>setBefore(next??undefined)}>طرود أقدم</Button></Space>
+   <Space><Button disabled={busy||before===undefined} onClick={()=>setBefore(undefined)}>أحدث طلبات التسليم</Button>
+    <Button disabled={busy||!next} onClick={()=>setBefore(next??undefined)}>طلبات تسليم أقدم</Button></Space>
   </Space>
  </Card>;
 }

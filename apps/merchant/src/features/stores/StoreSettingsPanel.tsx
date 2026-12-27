@@ -1,4 +1,5 @@
-import { MarketplaceConsentPanel } from './MarketplaceConsentPanel';
+import { StorePublicationConsentPanel } from './StorePublicationConsentPanel';
+import {StoreDiscoveryLocationPanel} from './StoreDiscoveryLocationPanel';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type {
@@ -18,6 +19,7 @@ import { AvailabilityPanel } from './AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from './BranchesPanel';
 import { DraftEditor } from './DraftEditor';
 import { StoreAppearanceEditor } from './StoreAppearanceEditor';
+import { StoreMediaEditor } from './StoreMediaEditor';
 
 type MerchantClient = ReturnType<typeof merchantClient>;
 
@@ -84,9 +86,11 @@ export function StoreSettingsPanel({
       <SectionContent active={settingsSection === 'details'}>
         {profile ? (
           <Stack gap="lg">
-            <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
-            {client&&session?<MarketplaceConsentPanel key={store.id}
-              client={client} session={session} storeId={store.id} active={settingsSection==='details'} busy={busy}/>:null}
+            <DraftEditor client={client} profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+            {client&&session&&profile.stage==='published'&&settingsSection==='details'?
+              <StoreDiscoveryLocationPanel key={store.id} client={client} session={session} storeId={store.id} busy={busy}/>:null}
+            {client&&session?(['marketplace','search'] as const).map(setting=><StorePublicationConsentPanel key={store.id+setting}
+              client={client} session={session} storeId={store.id} setting={setting} active={settingsSection==='details'} busy={busy}/>):null}
           </Stack>
         ) : (
           <Body>لا توجد بيانات متجر متاحة.</Body>
@@ -121,7 +125,10 @@ export function StoreSettingsPanel({
       </SectionContent>
       <SectionContent active={settingsSection === 'appearance'}>
         {settingsSection === 'appearance' && client && session ? (
-          <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+          <Stack gap="md">
+            <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+            <StoreMediaEditor key={`media-${store.id}`} client={client} session={session} id={store.id} />
+          </Stack>
         ) : null}
       </SectionContent>
       <SectionContent active={settingsSection === 'branches'}>

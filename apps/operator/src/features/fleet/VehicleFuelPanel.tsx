@@ -3,7 +3,7 @@ import {Alert,Button,Form,Input,Select,Space,Table,Typography} from "antd";
 import type {ColumnsType} from "antd/es/table";
 import {normalizeDecimalDigits,parseIntegerInput,ServiceError, type OperatorCaptainVehicle,
  type RecordVehicleFuelInput,type Session,type VehicleFuelReport,type productClient} from "@bthwani/api-client";
-import {useFleetScopedAccess} from "./useFleetScopedAccess";
+import {useOperatorScopedAccess as useFleetScopedAccess} from "../session/useOperatorScopedAccess";
 
 type Fuel=RecordVehicleFuelInput["fuelType"];
 const fuels:Record<Fuel,string>={petrol:"بنزين",diesel:"ديزل",other:"أخرى"};

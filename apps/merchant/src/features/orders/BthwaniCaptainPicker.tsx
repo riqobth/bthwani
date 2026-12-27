@@ -1,10 +1,10 @@
 import type {CaptainDispatchIntent} from './dispatch-recovery';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  type Order,
-  type Session,
-  type StoreBthwaniCaptainCandidate,
-  type productClient,
+import type {
+  Order,
+  Session,
+  StoreBthwaniCaptainCandidate,
+  productClient,
 } from '@bthwani/api-client';
 import {
   Badge,

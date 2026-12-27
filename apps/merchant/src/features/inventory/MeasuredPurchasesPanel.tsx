@@ -1,0 +1,525 @@
+import {
+  parseIntegerInput,
+  validMeasuredPurchaseCommand,
+  type MeasuredPurchaseCommand,
+  type MeasuredStockView,
+  type PurchaseDeliveryRejection,
+  type PurchaseOrderProgress,
+  type ReplenishmentEvidence,
+  type Supplier,
+} from "@bthwani/api-client";
+import {
+  Banner,
+  Body,
+  Button,
+  Stack,
+} from "@bthwani/ui-expo/components";
+import { useEffect, useRef, useState } from "react";
+import { MeasuredPurchaseOrderCard } from "./MeasuredPurchaseOrderCard";
+import { ReplenishmentPanel } from "./ReplenishmentPanel";
+import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
+import type { GTINAccess } from "../catalog/GTINLookup";
+import { validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
+import { MeasuredPurchaseForm, type MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";
+import { MeasuredSuppliersSection } from "./MeasuredSuppliersSection";
+export function MeasuredPurchasesPanel({
+  access,
+  locations,
+  revision,
+  disabled,
+  submit,
+}: {
+  access: GTINAccess;
+  locations: MeasuredStockView["locations"];
+  revision: number;
+  disabled: boolean;
+  submit: (command: MeasuredPurchaseCommand | LocalSupplierCommand) => void;
+}) {
+  const { storeId, client, session, active } = access;
+  const { itemId, stockId, kind, baseUnit: unit } = locations;
+  const [orders, setOrders] = useState<PurchaseOrderProgress[] | null>(null);
+  const [suppliers, setSuppliers] = useState<Supplier[] | null>(null);
+  const [basis, setBasis] = useState<ReplenishmentEvidence | null>(null);
+  const [supplierId, setSupplierId] = useState("");
+  const [selected, setSelected] = useState("");
+  const [mode, setMode] = useState<Mode>("create");
+  const [quantity, setQuantity] = useState("");
+  const [reference, setReference] = useState("");
+  const [reason, setReason] = useState("");
+  const [branch, setBranch] = useState("");
+  const [lot, setLot] = useState(false);
+  const [code, setCode] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [supplierName, setSupplierName] = useState("");
+  const [statusTarget, setStatusTarget] = useState<Supplier | null>(null);
+  const [review, setReview] = useState(false);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [orderMore, setOrderMore] = useState(false);
+  const [supplierMore, setSupplierMore] = useState(false);
+  const [showSuppliers, setShowSuppliers] = useState(false);
+  const [rejections, setRejections] = useState<{
+    orderId: string;
+    rows: PurchaseDeliveryRejection[];
+    more: boolean;
+  } | null>(null);
+  const generation = useRef(0),
+    lock = useRef(false);
+  const order = orders?.find((p) => p.id === selected);
+  const supplier = suppliers?.find((s) => s.id === supplierId && s.active);
+  const remaining = order
+    ? order.quantity - order.received - order.cancelled
+    : 0;
+  const units = parseIntegerInput(quantity, 1, 2147483647);
+  const branchName = locations.branches.find(
+    (b) => b.id === branch && b.enabled,
+  )?.name;
+  const blocked =
+    disabled || loading || !active || !supportsMerchantRequestId();
+
+  useEffect(() => {
+    // Refresh after a successful command or an explicit reload.
+    void revision;
+    void reload;
+    const n = ++generation.current;
+    if (!active) return;
+    setLoading(true);
+    setMessage("");
+    setBasis(null);
+    setOrders(null);
+    setSuppliers(null);
+    setReview(false);
+    void Promise.allSettled([
+      client.measuredPurchases(session, storeId, itemId, kind, "orders"),
+      client.suppliers(session, storeId),
+      client.replenishmentEvidence(session, storeId, itemId),
+    ])
+      .then(([pageRes, suppliersRes, evidenceRes]) => {
+        if (n !== generation.current) return;
+        const failedLabels: string[] = [];
+        let preferredSupplierId: string | undefined;
+        if (pageRes.status === "fulfilled" && pageRes.value.view === "orders") {
+          preferredSupplierId = pageRes.value.records[0]?.supplierId;
+          setOrders(pageRes.value.records);
+          setOrderMore(pageRes.value.records.length === 100);
+        } else {
+          setOrders(null);
+          setOrderMore(false);
+          failedLabels.push("أوامر الشراء");
+        }
+        if (suppliersRes.status === "fulfilled") {
+          const s = suppliersRes.value;
+          setSuppliers(s);
+          setSupplierMore(s.length === 100);
+          const activeSuppliers = s.filter((x) => x.active);
+          const preferred = activeSuppliers.find(
+            (x) => x.id === preferredSupplierId,
+          );
+          setSupplierId((old) =>
+            activeSuppliers.some((x) => x.id === old)
+              ? old
+              : (preferred?.id ??
+                (activeSuppliers.length === 1
+                  ? (activeSuppliers[0]?.id ?? "")
+                  : "")),
+          );
+        } else {
+          setSuppliers(null);
+          setSupplierMore(false);
+          failedLabels.push("الموردين");
+        }
+        if (
+          evidenceRes.status === "fulfilled" &&
+          evidenceRes.value.stockId === stockId &&
+          evidenceRes.value.unit === unit
+        ) {
+          setBasis(evidenceRes.value);
+        } else {
+          setBasis(null);
+          failedLabels.push("أساس التزويد");
+        }
+        if (failedLabels.length > 0) {
+          setMessage(`تعذر تحميل: ${failedLabels.join("، ")}. أعد المحاولة.`);
+        }
+      })
+      .finally(() => {
+        if (n === generation.current) setLoading(false);
+      });
+    return () => {
+      generation.current++;
+    };
+  }, [
+    client,
+    session,
+    storeId,
+    itemId,
+    stockId,
+    kind,
+    unit,
+    active,
+    revision,
+    reload,
+  ]);
+
+  function change(next: Mode, id = "") {
+    setMode(next);
+    setSelected(id);
+    setReview(false);
+    setMessage("");
+    setReference("");
+    setReason("");
+    setBranch("");
+    setLot(false);
+    setCode("");
+    setExpiry("");
+    setStatusTarget(null);
+    const p = orders?.find((x) => x.id === id);
+    setQuantity(
+      p && next === "receive"
+        ? String(p.quantity - p.received - p.cancelled)
+        : "",
+    );
+  }
+  function edit(set: (v: string) => void, value: string) {
+    set(value);
+    setReview(false);
+  }
+  function build(
+    requestId: string,
+  ): MeasuredPurchaseCommand | LocalSupplierCommand | null {
+    const common = { kind, requestId, stockId };
+    let c: MeasuredPurchaseCommand | LocalSupplierCommand;
+    if (mode === "supplier")
+      c = { action: "supplier", kind, requestId, name: supplierName.trim() };
+    else if (mode === "supplier_status") {
+      if (!statusTarget) return null;
+      c = {
+        action: "supplier_status",
+        kind,
+        requestId,
+        supplierId: statusTarget.id,
+        revision: statusTarget.revision,
+        active: !statusTarget.active,
+      };
+    } else if (mode === "create") {
+      if (
+        !supplier ||
+        !basis ||
+        basis.stockId !== stockId ||
+        basis.unit !== unit ||
+        units === null
+      )
+        return null;
+      c = {
+        ...common,
+        action: "create",
+        supplierId: supplier.id,
+        supplier: supplier.name,
+        unitEpoch: basis.unitEpoch,
+        quantity: units,
+      };
+    } else {
+      if (!order || remaining < 1) return null;
+      if (mode === "cancel")
+        c = {
+          ...common,
+          action: "cancel",
+          orderId: order.id,
+          quantity: remaining,
+        };
+      else {
+        if (units === null || units > remaining) return null;
+        if (mode === "reject")
+          c = {
+            ...common,
+            action: "reject",
+            orderId: order.id,
+            quantity: units,
+            reference: reference.trim(),
+            reason: reason.trim(),
+          };
+        else {
+          if (branch && !branchName) return null;
+          const receipt = {
+            ...common,
+            orderId: order.id,
+            quantity: units,
+            reference: reference.trim(),
+            branchId: branch || null,
+          };
+          c = lot
+            ? {
+                ...receipt,
+                action: "receive_lot",
+                lotCode: code.trim(),
+                expiresOn: expiry.trim() || null,
+              }
+            : { ...receipt, action: "receive" };
+        }
+      }
+    }
+    return validMeasuredPurchaseCommand(c) || validLocalSupplierCommand(c)
+      ? c
+      : null;
+  }
+  const draft = build(stockId);
+  async function startReview() {
+    if (blocked || !draft || lock.current) return;
+    if (draft.action !== "create") {
+      setReview(true);
+      return;
+    }
+    lock.current = true;
+    setLoading(true);
+    try {
+      const fresh = await client.replenishmentEvidence(
+        session,
+        storeId,
+        itemId,
+      );
+      if (fresh.stockId !== stockId || fresh.unit !== unit)
+        throw new Error("Stock changed");
+      if (fresh.unitEpoch !== basis?.unitEpoch) {
+        setBasis(fresh);
+        setMessage("تغير أساس وحدة المخزون. راجع أمر الشراء مجددًا.");
+        return;
+      }
+      setBasis(fresh);
+      setMessage("");
+      setReview(true);
+    } catch {
+      setMessage("تعذر تحديث أساس الشراء. أعد المحاولة.");
+    } finally {
+      lock.current = false;
+      setLoading(false);
+    }
+  }
+  function confirm() {
+    if (blocked || !review) return;
+    const c = build(merchantRequestId());
+    if (c) {
+      setReview(false);
+      submit(c);
+    }
+  }
+  async function moreOrders() {
+    if (lock.current || !orders?.length) return;
+    lock.current = true;
+    setLoading(true);
+    try {
+      const page = await client.measuredPurchases(
+        session,
+        storeId,
+        itemId,
+        kind,
+        "orders",
+        undefined,
+        orders.at(-1)?.id,
+      );
+      if (page.view !== "orders") throw new Error("Invalid page");
+      setOrders((old) => [...(old ?? []), ...page.records]);
+      setOrderMore(page.records.length === 100);
+    } catch {
+      setMessage("تعذر تحميل الأوامر الأقدم. أعد المحاولة.");
+    } finally {
+      lock.current = false;
+      setLoading(false);
+    }
+  }
+  async function moreSuppliers() {
+    if (lock.current || !suppliers?.length) return;
+    lock.current = true;
+    setLoading(true);
+    try {
+      const page = await client.suppliers(
+        session,
+        storeId,
+        suppliers.at(-1)?.id,
+      );
+      setSuppliers((old) => [...(old ?? []), ...page]);
+      setSupplierMore(page.length === 100);
+    } catch {
+      setMessage("تعذر تحميل الموردين الإضافيين. أعد المحاولة.");
+    } finally {
+      lock.current = false;
+      setLoading(false);
+    }
+  }
+  async function loadRejections(id: string, before?: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setLoading(true);
+    try {
+      const page = await client.measuredPurchases(
+        session,
+        storeId,
+        itemId,
+        kind,
+        "rejections",
+        id,
+        before,
+      );
+      if (page.view !== "rejections") throw new Error("Invalid page");
+      setRejections((old) => ({
+        orderId: id,
+        rows:
+          before && old?.orderId === id
+            ? [...old.rows, ...page.records]
+            : page.records,
+        more: page.records.length === 100,
+      }));
+    } catch {
+      setMessage("تعذر تحميل سجل الرفض. أعد المحاولة.");
+    } finally {
+      lock.current = false;
+      setLoading(false);
+    }
+  }
+  const form = (
+    <MeasuredPurchaseForm
+      mode={mode}
+      unit={unit}
+      blocked={blocked}
+      supplierName={supplierName}
+      setSupplierName={setSupplierName}
+      statusTarget={statusTarget}
+      supplier={supplier}
+      order={order}
+      remaining={remaining}
+      quantity={quantity}
+      setQuantity={setQuantity}
+      reference={reference}
+      setReference={setReference}
+      reason={reason}
+      setReason={setReason}
+      branch={branch}
+      setBranch={setBranch}
+      branchName={branchName}
+      branches={locations.branches}
+      lot={lot}
+      setLot={setLot}
+      code={code}
+      setCode={setCode}
+      expiry={expiry}
+      setExpiry={setExpiry}
+      review={review}
+      setReview={setReview}
+      draft={draft}
+      onEdit={edit}
+      onStartReview={() => void startReview()}
+      onConfirm={confirm}
+    />
+  );
+  return (
+    <Stack gap="sm" testID={`measured-purchases-${itemId}`}>
+      <Body emphasis="strong">أوامر شراء الموردين</Body>
+      <Body>
+        تُسجّل الكميات بوحدة {unit}. الاستلام يزيد المخزون، والرفض يسجل الملاحظة
+        دون زيادة الرصيد.
+      </Body>
+      {message ? (
+        <Banner tone="warning" role="status">
+          {message}
+        </Banner>
+      ) : null}
+      {loading ? <Body role="status">جارٍ تحميل بيانات الشراء…</Body> : null}
+      <Button
+        variant="secondary"
+        disabled={blocked}
+        onPress={() => {
+          change("create");
+          setReload((n) => n + 1);
+        }}
+      >
+        تحديث بيانات الشراء
+      </Button>
+      {basis && orders && suppliers ? (
+        <>
+          <ReplenishmentPanel
+            storeId={storeId}
+            itemId={itemId}
+            stockId={stockId}
+            disabled={blocked}
+            canUse={mode === "create" && !quantity && !review}
+            read={(id) => client.replenishmentEvidence(session, storeId, id)}
+            onUse={(v, e) => {
+              if (e.stockId === stockId) {
+                change("create");
+                setBasis(e);
+                setQuantity(v);
+              }
+            }}
+          />
+          <MeasuredSuppliersSection
+            suppliers={suppliers}
+            supplierId={supplierId}
+            supplierMore={supplierMore}
+            mode={mode}
+            blocked={blocked}
+            expanded={showSuppliers}
+            onToggleExpanded={() => setShowSuppliers((v) => !v)}
+            onSelectSupplier={(id) => {
+              if (mode !== "create") change("create");
+              else setReview(false);
+              setSupplierId(id);
+              setShowSuppliers(false);
+            }}
+            onToggleSupplierStatus={(s) => {
+              change("supplier_status");
+              setStatusTarget(s);
+              setShowSuppliers(false);
+            }}
+            onAddSupplier={() => {
+              change("supplier");
+              setShowSuppliers(false);
+            }}
+            onLoadMore={() => void moreSuppliers()}
+          />
+          {mode !== "create" ? (
+            <Button
+              variant="secondary"
+              disabled={blocked}
+              onPress={() => change("create")}
+            >
+              إنشاء أمر شراء
+            </Button>
+          ) : null}
+          {["create", "supplier", "supplier_status"].includes(mode)
+            ? form
+            : null}
+          <Body emphasis="strong">الأوامر</Body>
+          {orders.map((p) => (
+            <MeasuredPurchaseOrderCard
+              key={p.id}
+              order={p}
+              unit={unit}
+              blocked={blocked}
+              selected={selected === p.id}
+              mode={mode}
+              form={form}
+              client={client}
+              session={session}
+              storeId={storeId}
+              itemId={itemId}
+              kind={kind}
+              rejections={rejections}
+              onChangeMode={change}
+              onLoadRejections={(id, before) => void loadRejections(id, before)}
+            />
+          ))}
+          {!orders.length ? <Body>لا توجد أوامر شراء لهذا الصنف.</Body> : null}
+          {orderMore ? (
+            <Button
+              variant="ghost"
+              disabled={blocked}
+              onPress={() => void moreOrders()}
+            >
+              أوامر أقدم
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+    </Stack>
+  );
+}

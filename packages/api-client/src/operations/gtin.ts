@@ -13,7 +13,7 @@ export function normalizeGTIN(raw:string):string|null {
  for(let i=0;i<14;i++)sum+=Number(code[i])*(i%2===0?3:1);
  return sum%10===0?code:null;
 }
-export function gtinOperations({api,headers,writeHeaders,bounded}:ClientContext){
+export function gtinOperations({api,headers,bounded}:ClientContext){
  function valid(code:string){return code.length===14&&normalizeGTIN(code)===code;}
  function result(data:unknown){
   if(!record(data)||Object.keys(data).length!==1||typeof data.gtin!=='string'||(data.gtin!==''&&!valid(data.gtin)))throw new ServiceError(503);

@@ -10,20 +10,30 @@ import secrets
 import shutil
 import socket
 import subprocess as sp
+import sys
 import time
 import tempfile
 import urllib.error
 import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
-from build import check_schema, install_fingerprint, schema_status
-from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
+from build import check_schema, check_schema_state, install_fingerprint, refresh_schema_manifest, schema_status
+from lifecycle import (
+    check_local_isolation_env,
+    database_start_command,
+    owned_failed_unit,
+    service_start_action,
+    wait_database_ready,
+)
+from synthetic_accounts import provision_accounts
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
 origin = "http://127.0.0.1:60279"
-identity = "http://127.0.0.1:60281"
-api = "http://127.0.0.1:60282"
+identity_port = 60281
+api_port = 60282
+identity = f"http://127.0.0.1:{identity_port}"
+api = f"http://127.0.0.1:{api_port}"
 gateway_port = 60279
 apps = {
     "customer": {"ui_port": 61100, "host": f"customer.localhost:{gateway_port}",
@@ -35,6 +45,9 @@ apps = {
     "operator": {"ui_port": 61103, "host": f"operator.localhost:{gateway_port}",
                  "aliases": [], "mode": "vite", "ready_path": "/"},
 }
+operator_maps_preview = os.environ.get("BTHWANI_OPERATOR_MAPS_PREVIEW") == "1"
+if operator_maps_preview:
+    apps["operator"]["aliases"] = ["localhost:13000", "127.0.0.1:13000"]
 roles = tuple(apps)
 services = {"payments": (60283, "/health", 200), "api": (60282, "/stores", 401),
             **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
@@ -135,11 +148,21 @@ def wait(port, path, expected, host=None):
 
 
 def unit(name):
-    if name not in services:
+    if name not in services and name != "android-bridge":
         raise ValueError("unknown development service")
     if not re.fullmatch(r"bthwani-live-[0-9a-f]{12}(?:-[a-z][a-z0-9-]{0,23})?", project):
         raise ValueError("invalid development project")
     return project + "-" + name + ".service"
+
+
+def start_android_bridge():
+    if active("android-bridge"):
+        return
+    release_failed_unit("android-bridge")
+    ports = [app["ui_port"] for app in apps.values() if app["mode"] == "metro"] + [api_port, identity_port]
+    run("systemd-run", "--user", "--collect", "--unit", unit("android-bridge"),
+        "--working-directory", root, "-p", "Restart=on-failure", "-p", "RestartSec=2",
+        sys.executable, "-B", root / "infra/dev/android.py", "--watch", *map(str, ports))
 
 
 def active(name):
@@ -228,61 +251,19 @@ def register(email, password):
         return flow("login")
 
 
-def seed(keys):
-    if (state / "seeded").exists():
-        return
-    email = "merchant-" + state.name + "@example.invalid"
-    subject = register(email, keys["password"])
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (1) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
-    INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+def execute_seed_sql(sql):
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
-    (state / "merchant.txt").write_text(email + "\n" + keys["password"] + "\n")
-    (state / "seeded").touch()
 
 
-def seed_operator():
-    path = state / "operator.txt"
-    if path.exists():
-        return
-    email = "operator-" + state.name + "@example.invalid"
-    password = secrets.token_hex(16)
-    subject = register(email, password)
-    sql = f"""BEGIN;
-    INSERT INTO identity.people VALUES (5) ON CONFLICT DO NOTHING;
-    INSERT INTO identity.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
-    INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
-    COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
-    path.write_text(email + "\n" + password + "\n")
-
-
-def delivery_demo():
-    participants = {}
-    for role in ("customer", "captain"):
-        path = state / (role + ".txt")
-        if not path.exists():
-            with path.open("x") as f:
-                f.write(f"{role}-{state.name}@example.invalid\n{secrets.token_hex(16)}\n")
-        participants[role] = register(*path.read_text().splitlines())
+def delivery_demo(participants):
     sql = Path("infra/dev/delivery-demo.sql").read_text()
     for role, subject in participants.items():
         sql = sql.replace("@" + role, str(subject))
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
 
 
-def wallet_demo(admin_token):
-    # The demo explicitly provisions a synthetic Finance reviewer.
-    seed_operator()
-    reviewer_subject = register(*(state / "operator.txt").read_text().splitlines())
+def wallet_demo(admin_token, reviewer_subject):
     path = state / "wallet-customer.txt"
     if not path.exists():
         with path.open("x") as f:
@@ -318,8 +299,7 @@ def wallet_demo(admin_token):
       THEN RAISE EXCEPTION 'Wallet demo reviewer is disabled'; END IF;
     END $$;
     COMMIT;"""
-    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    execute_seed_sql(sql)
     for number, provider, status in ((1, "synthetic-a", "confirmed"), (2, "synthetic-b", "pending")):
         transfer = {"provider": provider, "reference": f"72010000-0000-4000-8000-{number:012d}",
                     "walletReference": f"72010000-0000-4000-8000-{number:012d}",
@@ -360,7 +340,8 @@ def check_profile_ports():
     # environment owns any of the shared loopback listeners.
     running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                   text=True).splitlines())
-    ports = {60280: "db" in running, 60281: "identity" in running,
+    ports = {60280: bool({"db", "local-bridge"} & running),
+             60281: bool({"identity", "local-bridge"} & running),
              60282: active("api"), 60283: active("payments"), gateway_port: active("gateway")}
     ports.update({app["ui_port"]: active(role) for role, app in apps.items()})
     for port, owned in ports.items():
@@ -371,7 +352,6 @@ def check_profile_ports():
                     sock.bind(("127.0.0.1", port))
             except OSError:
                 raise SystemExit(f"Port {port} is in use outside profile {profile}; stop its owning environment first.") from None
-    return running
 
 
 def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
@@ -383,9 +363,10 @@ def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
     binary = state / target_name
     record = state / (target_name + ".hash")
     if binary.is_file() and record.is_file() and record.read_text().strip() == expected:
-        return
+        return False
     run(*build_cmd, cwd=cwd)
     record.write_text(expected + "\n")
+    return True
 
 
 def all_browser_origins():
@@ -406,7 +387,7 @@ def gateway_routes():
     ]
 
 
-def ensure_shared(selected_roles, running):
+def ensure_shared(selected_roles):
     cache = Path(env["BTHWANI_CACHE"])
     common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
                   str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
@@ -414,10 +395,12 @@ def ensure_shared(selected_roles, running):
                   GOPROXY="off", GOTOOLCHAIN="local", LIVE_STATE=str(state))
     env.update(common)
     manifest = root / "infra/dev/migrations.sha256"
+    if refresh_schema_manifest(root / "backend", manifest):
+        print("Refreshed local migration checksums from SQL sources.", flush=True)
     schema = check_schema(root / "backend", manifest)
     applied = state / "applied"
     if applied.exists() and not schema.startswith(applied.read_bytes()):
-        raise SystemExit("Applied migration history changed. Restore the original files.")
+        raise SystemExit(f"Applied migration history changed. Run ./dev live reset --profile {profile}, then retry ./dev live up.")
     if active("api") and (not applied.exists() or schema != applied.read_bytes()):
         run("systemctl", "--user", "stop", unit("api"))
     fingerprint = install_fingerprint(root)
@@ -446,25 +429,34 @@ def ensure_shared(selected_roles, running):
     build_if_changed("mail-sink", [root / "infra/dev/identity/mail-sink.go"],
                      ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "mail-sink",
                       "infra/dev/identity/mail-sink.go"])
+    bridge_changed = build_if_changed(
+        "local-bridge", [root / "infra/dev/local-bridge/main.go"],
+        ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "local-bridge",
+         "infra/dev/local-bridge/main.go"])
     build_if_changed("synthetic-payment-provider",
                      [root / "backend/go.mod", root / "backend/go.sum",
                       *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
                         if not p.name.endswith("_test.go"))],
                      ["go", "build", "-mod=readonly", "-o", state / "synthetic-payment-provider",
                       "./cmd/synthetic-payment-provider"], cwd=root / "backend")
-    if "db" not in running:
-        try:
-            run(*database_start_command(compose))
-        except sp.CalledProcessError:
-            raise SystemExit(
-                "Local PostgreSQL did not become healthy. Its data volume was preserved. "
-                "Inspect the Compose db logs and retry ./dev live up."
-            ) from None
+    # Reconcile network changes while retaining the existing database volume.
+    try:
+        run(*database_start_command(compose))
+    except sp.CalledProcessError:
+        raise SystemExit(
+            "Local PostgreSQL did not become healthy. Its data volume was preserved. "
+            "Inspect the Compose db logs and retry ./dev live up."
+        ) from None
     if not wait_database_ready(compose):
         raise SystemExit(
             "Local PostgreSQL is still unavailable. Its data volume was preserved. "
             "Inspect the Compose db logs and retry ./dev live up."
         )
+    # Release the old identity port when upgrading from direct publication.
+    run(*compose, "up", "--no-start", "--no-deps", "--pull", "never", "identity")
+    bridge_options = ["--force-recreate"] if bridge_changed else []
+    run(*compose, "up", "-d", "--wait", "--wait-timeout", "300", "--no-deps",
+        "--pull", "never", *bridge_options, "local-bridge")
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
     if not applied.exists() or applied.read_bytes() != schema:
         with tempfile.TemporaryDirectory(dir=state) as tmp:
@@ -504,11 +496,14 @@ def ensure_shared(selected_roles, running):
         else:
             run(*compose, "up", "-d", "--pull", "never", "mail-sink")
     identity_record.write_bytes(identity_version)
-    seed(keys)
-    if "operator" in selected_roles:
-        seed_operator()
+    account_roles = set(selected_roles)
     if args.delivery_demo:
-        delivery_demo()
+        account_roles.update(("merchant", "customer", "captain"))
+    if args.wallet_demo:
+        account_roles.add("operator")
+    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if args.delivery_demo:
+        delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
     payment_version = hashlib.sha256((state / "synthetic-payment-provider").read_bytes() +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
@@ -521,7 +516,7 @@ def ensure_shared(selected_roles, running):
            "SYNTHETIC_PAYOUT_STATE": str(state / "synthetic-payouts.json")})
     payment_record.write_bytes(payment_version)
     if args.wallet_demo:
-        wallet_demo(payment_tokens["admin"])
+        wallet_demo(payment_tokens["admin"], subjects["operator"])
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
@@ -544,7 +539,8 @@ def ensure_shared(selected_roles, running):
         run("systemctl", "--user", "stop", unit("gateway"))
     start("gateway", root, [state / "gateway"],
           {"DEV_LISTEN": f"127.0.0.1:{gateway_port}", "DEV_API": api,
-           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json})
+           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json,
+           **({"DEV_OPERATOR_MAPS_LISTEN": "127.0.0.1:13000"} if operator_maps_preview else {})})
     running_version.write_bytes(gateway_version)
     return common
 
@@ -562,8 +558,8 @@ def up(selected_roles):
         raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
     if version != "v24.24.0":
         raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
-    running = check_profile_ports()
-    common = ensure_shared(selected_roles, running)
+    check_profile_ports()
+    common = ensure_shared(selected_roles)
     launched_roles = []
     try:
         for role in selected_roles:
@@ -581,6 +577,7 @@ def up(selected_roles):
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
                                     "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                    "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
                                     "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
                                    wait_ready=False)
             if did_launch:
@@ -611,12 +608,16 @@ def service_url(name):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("action", choices=["up", "stop", "status", "logs"])
+parser.add_argument("action", choices=["up", "stop", "status", "logs", "check", "reset"])
 parser.add_argument("services", nargs="*", choices=[*services, "all"])
-parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
+parser.add_argument("--profile", help="Explicit isolated synthetic data profile for tests; defaults to development")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
+if args.action == "reset" and args.services:
+    parser.error("reset accepts a profile, without service names")
+if args.action == "check" and any(name not in (*roles, "all") for name in args.services):
+    parser.error("check accepts customer, merchant, captain, operator or all")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
 if args.delivery_demo and args.action != "up":
@@ -637,21 +638,28 @@ if args.action == "up":
             else:
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
-selection = base_state / "active-profile"
-profile = args.profile if args.profile is not None else (selection.read_text().strip() if selection.exists() else "default")
+profile = args.profile if args.profile is not None else "development"
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
 project = "bthwani-live-" + state.name
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
+if args.action == "check" and not state.is_dir():
+    raise SystemExit(f"Local profile {profile} does not exist. Start the required app with ./dev live up ROLE.")
+if state.is_symlink():
+    raise SystemExit("Refusing to use a symlinked local state directory.")
 base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
-print("Local synthetic profile:", profile, flush=True)
+if args.action != "check":
+    print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
-with (base_state / "lifecycle.lock").open("w") as lock:
+with (base_state / "lifecycle.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    if args.action != "up":
+    reset_marker = base_state / (profile + "-reset-in-progress")
+    if args.action == "up" and reset_marker.exists():
+        raise SystemExit(f"Reset incomplete. Retry ./dev live reset --profile {profile} before starting it.")
+    if args.action not in ("up", "reset"):
         if not args.services or "all" in args.services:
             names = list(reversed(services))
         else:
@@ -659,22 +667,106 @@ with (base_state / "lifecycle.lock").open("w") as lock:
             for item in args.services:
                 if item not in names:
                     names.append(item)
-    if args.action == "up":
-        if (state / "preserved").exists():
-            raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
+    if args.action == "reset":
+        owned_units = []
+        runtime_dir = Path("/run/user") / str(os.getuid())
+        for name in ("android-bridge", *reversed(services)):
+            service = unit(name)
+            result = sp.run(["systemctl", "--user", "show", service, "-p", "LoadState",
+                             "-p", "Transient", "-p", "FragmentPath"],
+                            check=True, capture_output=True, text=True)
+            properties = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+            if properties.get("LoadState") == "not-found":
+                continue
+            if (properties.get("LoadState") != "loaded" or properties.get("Transient") != "yes"
+                    or properties.get("FragmentPath") != str(runtime_dir / "systemd/transient" / service)):
+                raise SystemExit(f"Refusing to reset with non-owned service {service}.")
+            owned_units.append(service)
+        volume = project + "_data"
+        found = sp.check_output(["docker", "volume", "ls", "--filter", f"name=^{volume}$",
+                                 "--format", "{{.Name}}"], text=True).splitlines()
+        if found:
+            owner = sp.check_output(["docker", "volume", "inspect", volume, "--format",
+                                     '{{index .Labels "com.docker.compose.project"}} '
+                                     '{{index .Labels "com.docker.compose.volume"}}'], text=True).strip()
+            if found != [volume] or owner != project + " data":
+                raise SystemExit(f"Refusing to reset with non-owned volume {volume}.")
+        # A failed reset must never leave an old migration record attached to
+        # a new database. Retrying this profile completes its reset.
+        reset_marker.touch()
+        for service in owned_units:
+            run("systemctl", "--user", "stop", service)
+        run(*compose, "down", "--volumes")
+        if state == base_state:
+            # The legacy default profile shares its directory with the lock
+            # and reset markers. Keep these lifecycle files in place.
+            for child in state.iterdir():
+                if child.name == "lifecycle.lock" or child.name.endswith("-reset-in-progress"):
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+        else:
+            shutil.rmtree(state)
+            state.mkdir(mode=0o700)
+        reset_marker.unlink()
+        print(f"Local profile {profile} reset. Run ./dev live up all --profile {profile} to rebuild it.")
+    elif args.action == "up":
+        isolation_error = check_local_isolation_env(env)
+        if isolation_error:
+            raise SystemExit(isolation_error)
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect
+            start_android_bridge()
             connect(root, selected_roles, apps, [60282, 60281])
     elif args.action == "stop":
+        if (not args.services or "all" in args.services) and active("android-bridge"):
+            run("systemctl", "--user", "stop", unit("android-bridge"))
         for name in names:
             if active(name):
                 run("systemctl", "--user", "stop", unit(name))
+        if not any(active(role) for role in ("customer", "merchant", "captain")) and active("android-bridge"):
+            run("systemctl", "--user", "stop", unit("android-bridge"))
         if not args.services or "all" in args.services:
             run(*compose, "stop")
+    elif args.action == "check":
+        from runtime_check import check_probe, smoke_probes
+
+        isolation_error = check_local_isolation_env(env)
+        if isolation_error:
+            raise SystemExit(isolation_error)
+
+        selected = list(roles) if "all" in args.services else list(dict.fromkeys(args.services))
+        if not selected:
+            selected = [role for role in roles if active(role)]
+        if not selected:
+            raise SystemExit("No local apps are running. Start one with ./dev live up ROLE.")
+        stopped = [name for name in ("api", "gateway", "payments", *selected) if not active(name)]
+        if stopped:
+            raise SystemExit("Local services stopped: " + ", ".join(stopped) + ". Start the selected app first.")
+        schema, message = check_schema_state(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        if schema != "ok":
+            raise SystemExit(message)
+        try:
+            running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
+                                          text=True, stderr=sp.DEVNULL).splitlines())
+        except (OSError, sp.CalledProcessError):
+            raise SystemExit("Cannot inspect the selected local Compose profile.") from None
+        if not {"db", "identity", "local-bridge"}.issubset(running):
+            raise SystemExit("The selected local database, identity or bridge service is stopped.")
+        failures = 0
+        probes = smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0])
+        for probe in probes:
+            error = check_probe(probe)
+            if error:
+                print(f"FAIL {probe.name} — {error}")
+            failures += error is not None
+        if failures:
+            raise SystemExit(1)
+        print(f"PASS local runtime ({len(probes)} checks)")
     elif args.action == "status":
-        if (state / "preserved").exists():
-            print("Preserved data profile: startup disabled")
         schema_msg = schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
         print(schema_msg, flush=True)
         api_ready = active("api") and ready(*services["api"])

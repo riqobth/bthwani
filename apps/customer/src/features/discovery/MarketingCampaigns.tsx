@@ -1,5 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
-import {AppState} from 'react-native';
+import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
@@ -12,8 +14,8 @@ export function useFeaturedCampaigns(api:Client,refresh:number){
  return usePublicCampaignFeed(read,refresh);
 }
 
-function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number)=>void}){
- const [expanded,setExpanded]=useState(false);
+function CampaignCard({api,c,marketplace,onOpen,initialExpanded=false}:{api:Client;c:FeaturedMarketingCampaign;marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void;initialExpanded?:boolean}){
+ const [expanded,setExpanded]=useState(initialExpanded);
  const [detail,setDetail]=useState<PublicCampaignDetail|null|undefined>();
  const [busy,setBusy]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -55,22 +57,53 @@ function CampaignCard({api,c,marketplace,onOpen}:{api:Client;c:FeaturedMarketing
    detail?<Stack gap="xs">
     <StoreCampaignTerms coupon={detail}/>
     <Button compact variant="ghost" onPress={()=>setAttempt(n=>n+1)}>تحديث تفاصيل العرض</Button>
-    {onOpen?<Button compact onPress={()=>onOpen(c.storeId)}>زيارة المتجر</Button>:null}
+    {onOpen?<Button compact onPress={()=>onOpen(c.storeId,c.id)}>زيارة المتجر</Button>:null}
    </Stack>:null):null}
   </StoreCampaignSurface>
  </Stack>;
 }
 
-export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number)=>void}){
+function CompactPromoPill({c,onSelect}:{c:FeaturedMarketingCampaign;onSelect:(id:number)=>void}){
+ const theme=useDesignTheme(),typeStyle=useDesignTypography();
+ return <Pressable accessibilityRole="button" accessibilityLabel={`${c.title} · ${c.storeName}`}
+  onPress={()=>onSelect(c.id)}
+  style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,width:296,
+   backgroundColor:pressed?theme.control:theme.tint,borderWidth:1,borderColor:theme.border,
+   borderRadius:14,paddingHorizontal:12,paddingVertical:10})}>
+  <View style={{width:36,height:36,borderRadius:10,backgroundColor:theme.surface,alignItems:'center',justifyContent:'center'}}>
+   <Feather name="tag" size={18} color={theme.accent}/>
+  </View>
+  <View style={{flex:1,minWidth:0}}>
+   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:theme.accent,fontWeight:'700'}]}>{c.title}</Text>
+   <Text numberOfLines={1} ellipsizeMode="tail" style={[typeStyle('caption'),{color:theme.muted}]}>{`${c.storeName} · ${c.code}`}</Text>
+  </View>
+  <View style={{backgroundColor:theme.accent,borderRadius:999,paddingHorizontal:10,paddingVertical:5}}>
+   <Text style={[typeStyle('caption'),{color:theme.surface,fontWeight:'700',fontSize:11}]}>عرض</Text>
+  </View>
+ </Pressable>;
+}
+
+export function MarketingCampaigns({api,rows,marketplace,onOpen}:{api:Client;rows:FeaturedMarketingCampaign[];marketplace:boolean;onOpen?:(id:number,campaignId:number)=>void}){
+ const [selected,setSelected]=useState<number|null>(null);
+ const campaign=rows.find(c=>c.id===selected);
  if(!rows.length)return null;
+ if(marketplace)return <Stack gap="sm" testID="customer-promo-campaigns-strip">
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,alignItems:'center'}}>
+   {rows.map(c=><CompactPromoPill key={c.id} c={c} onSelect={setSelected}/>)}
+  </ScrollView>
+  {campaign?<Stack gap="xs">
+   <CampaignCard key={campaign.id} api={api} c={campaign} marketplace onOpen={onOpen} initialExpanded/>
+   <Button compact variant="ghost" onPress={()=>setSelected(null)}>إغلاق تفاصيل الحملة</Button>
+  </Stack>:null}
+  <Button compact variant="ghost" onPress={()=>router.push({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>
+ </Stack>;
  return <Stack gap="sm">
   <SectionTitle>العروض المروّجة</SectionTitle>
-  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={marketplace} onOpen={onOpen}/>)}
-  {marketplace?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>جميع العروض المروّجة</Button>:null}
+  {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace={false} onOpen={onOpen}/>)}
  </Stack>;
 }
 
-export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id:number)=>void;cursor?:number}){
+export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id:number,campaignId:number)=>void;cursor?:number}){
  const [attempt,setAttempt]=useState(0);
  const read=useCallback(()=>api.publicCampaignPage(cursor),[api,cursor]);
  const result=usePublicContentPage(read,attempt);
@@ -87,7 +120,7 @@ export function PublicCampaignBrowser({api,onOpen,cursor}:{api:Client;onOpen:(id
   {state==='ready'&&!rows.length?<Body>لا توجد عروض مروّجة متاحة حاليًا.</Body>:null}
   {rows.map(c=><CampaignCard key={c.id} api={api} c={c} marketplace onOpen={onOpen}/>)}
   {cursor!==undefined?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{campaigns:'1'}})}>العودة إلى أول العروض</Button>:null}
-  {next!==null?<Button onPress={()=>router.replace({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
+   {next!==null?<Button onPress={()=>router.push({pathname:'/',params:{campaigns:'1',campaignCursor:String(next)}})}>العروض التالية</Button>:null}
  </Stack>;
 }
 

@@ -149,6 +149,32 @@ func (q *Queries) AttestReturnEvidence(ctx context.Context, arg AttestReturnEvid
 	return receipt, err
 }
 
+const attestReturnMeasuredEvidence = `-- name: AttestReturnMeasuredEvidence :one
+SELECT finance.attest_return_measured_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::jsonb)::jsonb AS receipt
+`
+
+type AttestReturnMeasuredEvidenceParams struct {
+	Subject          pgtype.UUID
+	TargetOrder      int64
+	TargetItem       int64
+	ExpectedVersion  string
+	ReviewedQuantity []byte
+}
+
+func (q *Queries) AttestReturnMeasuredEvidence(ctx context.Context, arg AttestReturnMeasuredEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attestReturnMeasuredEvidence,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.ExpectedVersion,
+		arg.ReviewedQuantity,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const authorizeSyntheticWalletReviewer = `-- name: AuthorizeSyntheticWalletReviewer :one
 SELECT finance.authorize_synthetic_wallet_reviewer($1::uuid)::boolean AS authorized
 `
@@ -748,16 +774,18 @@ func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntry
 }
 
 const listOperatorShoppingEvidence = `-- name: ListOperatorShoppingEvidence :one
-SELECT finance.list_operator_shopping_evidence($1::uuid,$2::bigint)::jsonb AS evidence
+SELECT finance.list_operator_shopping_evidence_filtered($1::uuid,$2::bigint,
+ $3::boolean)::jsonb AS evidence
 `
 
 type ListOperatorShoppingEvidenceParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
+	Subject    pgtype.UUID
+	BeforeID   pgtype.Int8
+	PolicyOnly bool
 }
 
 func (q *Queries) ListOperatorShoppingEvidence(ctx context.Context, arg ListOperatorShoppingEvidenceParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listOperatorShoppingEvidence, arg.Subject, arg.BeforeID)
+	row := q.db.QueryRow(ctx, listOperatorShoppingEvidence, arg.Subject, arg.BeforeID, arg.PolicyOnly)
 	var evidence []byte
 	err := row.Scan(&evidence)
 	return evidence, err

@@ -3,23 +3,40 @@
 This document owns durable product requirements and scope, not implementation status, a fixed backlog or approval of commercial terms. Discover actual capabilities from owning source, contracts, tests and runtime. Keep detailed executable rules and verification at their existing owners, not in parallel product engines or governance.
 
 The owner-approved behavioral decisions and their rationale are recorded in the
-[Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md), including its unnumbered
+[owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md), including its unnumbered
 decisions. Apply those details to the relevant product journeys and domain
-contracts. Historical implementation reports and reference comparisons in the
-audit do not establish current acceptance. Commercial terms, legal agreements,
+contracts. Historical implementation reports and reference comparisons do not establish current acceptance. Actual commercial terms, legal agreements,
 provider activation, spending and other protected decisions require the specific
-authorization identified in the audit. Resolve conflicting requirements at their
+authorization identified in the decision record. Resolve conflicting requirements at their
 owning documents.
+
+Product approval and development permission are separate. Local development may
+implement and verify complete simulated journeys with synthetic data and
+configurable example values under [local development](DEVELOPMENT.md#local-development).
+Experiments do not change the approved product scope or activate a commercial
+offering. Use explicit synthetic assumptions to complete local journeys without
+waiting for real prices, cities, providers or contracts. Preserve authorization,
+financial and custody invariants in the simulated behavior.
 
 ## Product direction and reference scope
 
 BTHWANI is a new independent multi-service product for Yemen: commerce, restaurants, delivery/logistics, passenger transport and future services. Build in a new single product repository and independent architecture through AI-Native Greenfield Engineering. Greenfield describes the foundation, not a requirement to reinvent mature implementations. Select lawful solutions by responsibility, not by project name, inherited architecture or language.
 
-Preserve the existing BTHWANI Fleetbase-derived portfolio, its unique work, tests, contracts, data/configuration and recovery outside this repository as valuable research assets. Map its capability breadth to admitted product requirements, candidate solutions, gaps or justified deferrals: FleetOps (orders, dispatch, fleet/vehicles, routes, geofences, maintenance, fuel, telematics and proof); Storefront (stores, marketplace networks, catalogues, offers, carts, checkout, payments, promotions, reviews, analytics, mobile stores); Pallet (stock, warehouses, purchasing, suppliers, kits, lots, expiry, counts, transfers); Ledger (double-entry accounts, wallets, invoices, cash handover, reporting, gateways); Core API/IAM (identity, organizations, roles, authorization, sessions); the legacy [Fleetbase Customer Portal extension](https://github.com/samriqobth/customer-portal) (reference only: service requests, quotes, invoices, documents, addresses, personnel, support); legacy Rider, Captain and Customer apps and public Web experiences; AI, Socket, routing, optimization, SDKs, integration/extension and development capabilities. This is non-exhaustive reference knowledge, not implemented or accepted new-product behavior. Do not silently omit agreed capabilities, or make qualification of the inherited stack or every upstream feature a prerequisite for new development.
+Preserve the existing BTHWANI Fleetbase-derived portfolio, its unique work, tests, contracts, data/configuration and recovery outside this repository as valuable research assets. Map its capability breadth to admitted product requirements, candidate solutions, gaps or justified deferrals: FleetOps (orders, dispatch, fleet/vehicles, routes, geofences, maintenance, fuel, telematics and proof); Storefront (stores, marketplace networks, catalogues, offers, carts, checkout, payments, promotions, reviews, analytics, mobile stores); Pallet (stock, warehouses, purchasing, suppliers, kits, lots, expiry, counts, transfers); Ledger (double-entry accounts, wallets, invoices, cash handover, reporting, gateways); Core API/IAM (identity, organizations, roles, authorization, sessions); legacy Rider, Captain and Customer apps and public Web experiences; AI, Socket, routing, optimization, SDKs, integration/extension and development capabilities. This is non-exhaustive reference knowledge, not implemented or accepted new-product behavior. Do not silently omit agreed capabilities, or make qualification of the inherited stack or every upstream feature a prerequisite for new development.
 
-Use Fleetbase as the first external reference for responsibilities it covers. Compare qualified specialized alternatives and select the best fit for BTHWANI. Fleetbase sets no quality ceiling. Discover reference capabilities when their domains are affected. Trace meaningful requirements to exact reference repository/revision/path and behavior where relevant; distinguish observed capability from inference and new requirement. Record admitted, deferred, rejected or unresolved scope with reasons in the existing work item or owning specification, not a parallel inventory. Preserve approved requirements; do not copy historical acceptance or count old proof IDs as completion. Additional discovery leads include configurable logistics workflows/order types, shift/planning, route manifests and maintenance; partial receipts, purchase/sales flows, lots, kits and transfer discrepancies; invoice/tax/reporting, accounting integrations and collection evidence; enterprise service requests, quotes, documents and support; operational console surfaces, fleet telematics and device protocols. These are discovery leads, not verified parity, guaranteed initial-release requirements or accepted implementations.
+Use Fleetbase as the first external reference for responsibilities it covers. Compare qualified specialized alternatives and select the best fit for BTHWANI. Fleetbase sets no quality ceiling. Discover reference capabilities when their domains are affected. Trace meaningful requirements to exact reference repository/revision/path and behavior where relevant; distinguish observed capability from inference and new requirement. Record admitted, deferred, rejected or unresolved scope with reasons in the existing work item or owning specification, not a parallel inventory. Preserve approved requirements; do not copy historical acceptance or count old proof IDs as completion. Additional discovery leads include configurable logistics workflows/order types, shift/planning, route manifests and maintenance; partial receipts, purchase/sales flows, lots, kits and transfer discrepancies; invoice/tax/reporting, accounting integrations and collection evidence; operational console surfaces, fleet telematics and device protocols. These are discovery leads, not verified parity, guaranteed initial-release requirements or accepted implementations.
 
 Sambthwani, Samrim and bthwani-work-tracking are ideas, requirements and experience only; never import their code, schemas, tests, credentials, configuration, architecture, old engines or governance. Existing Fleetbase-derived BTHWANI sources and other open-source projects are distinct candidates for learning, reuse, adoption, adaptation, composition, extension, improvement or independent implementation after qualification. Public repository visibility is owner-directed; it is not an outbound license grant or approval to publish private or third-party material. Preserve applicable rights, notices and provenance; protected commercial/legal decisions remain with the owner.
+
+City operating schedules are configured independently in Asia/Aden time.
+A Merchant explicitly selects an active canonical city for each Store. When
+a platform city schedule applies, the Store can pause delivery only (the
+default) or all new orders outside those hours. Pickup remains possible under
+the delivery-only policy when the Store itself is open and supports pickup.
+An unbound Store must select an active city before taking new orders once any
+city schedule is enabled. Existing orders and receipt recovery remain
+available. Show only configured city hours and support overnight intervals.
+The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md) records the scope.
 
 ## Platform policies and daily operations
 
@@ -48,7 +65,7 @@ Use these canonical product terms consistently in requirements, UI copy/localiza
 | Purchaser | المشتري | Actor making a purchase or booking, distinct from its recipient and payer where applicable. |
 | Payer | الدافع | Actor who authorizes or funds a payment; distinct from purchaser, recipient and the payment account where applicable. |
 
-Technical API client/consumer means software consuming a contract, not a Customer role. A direct link, marketplace discovery surface, logistics service, customer account section or Web/native target is not a separate application or actor. Customer Portal is only the historical name of the Fleetbase reference extension, never a new BTHWANI product, application, role or domain. Rider and Customer Web are legacy application names, not new application names or role synonyms. Passenger transport and public Web pages are capabilities/surfaces of Customer. Refer to that extension by its qualified legacy name only when discussing provenance. Evaluate its individual capabilities and assign each to the appropriate existing product domain and authorized surface. The Customer-facing functions belong inside Customer, on Web and mobile; Store management belongs in Merchant where applicable, and authorized platform administration belongs in Operator. Do not infer privileges or copy legacy routes/roles merely from names.
+Technical API client/consumer means software consuming a contract, not a Customer role. A direct link, marketplace discovery surface, logistics service, customer account section or Web/native target is not a separate application or actor. Rider and Customer Web are legacy application names, not new application names or role synonyms. Passenger transport and public Web pages are capabilities/surfaces of Customer. Evaluate its individual capabilities and assign each to the appropriate existing product domain and authorized surface. The Customer-facing functions belong inside Customer, on Web and mobile; Store management belongs in Merchant where applicable, and authorized platform administration belongs in Operator. Do not infer privileges or copy legacy routes/roles merely from names.
 
 ## Four active application targets
 
@@ -61,29 +78,94 @@ Technical API client/consumer means software consuming a contract, not a Custome
 
 For each Expo application use one source/application and the same user-facing capability, identity, routes, contracts, business behavior and visual experience on Web and mobile, responsive to viewport/input and platform capabilities; no separate web product, duplicated navigation or business logic. Native-only hardware/background APIs require a qualified platform adapter and honest limitations; do not promise browser equivalence for OS capabilities that browsers cannot supply. Preserve native tracking, permissions, camera, navigation, notifications, offline and recovery behavior; do not silently omit required journeys. Expo uses Metro for all its targets; Vite is for Operator, not an additional Expo bundler. No Next.js in the target. No extra app per service, market channel or device.
 
-Build new Customer and Captain Expo apps, selectively adopting qualified current assets when beneficial. Implement required Rider functions inside Customer (pickup/drop-off, fare/class/vehicle selection, booking, matching, ETA/live tracking, chat, safety, final fare, receipts, rating, history and recovery). Preserve admitted direct courier, logistics requests, quotes, invoices, documents, addresses, account and support functions within the single Customer application; assign merchant-owned management or platform administration functions to the authorized Merchant or Operator surface respectively. Qualify individual legacy Fleetbase extension capabilities by responsibility, not by its portal label. Implement required public links, catalog/search, checkout, branding, metadata/SEO, sharing, safe server-side API access and account behavior within Customer Expo Web. Qualify public route delivery/rendering, indexability, accessibility, deep links, caching and security. No standalone public storefront product, Next.js, Ember or Rider target. Retain legacy applications outside this repository as reference assets, not fallback dependencies. Merchant and Operator use the new product's authoritative domains and contracts; Operator covers required operational tools, routes, permissions and behaviors learned from the existing Console. No separate commerce backend. Do not expose privileged application keys or rely on client-side role checks. Preserve independent build units, not independent product silos.
+Build new Customer and Captain Expo apps, selectively adopting qualified current assets when beneficial. Implement required Rider functions inside Customer (pickup/drop-off, fare/class/vehicle selection, booking, matching, ETA/live tracking, chat, safety, final fare, receipts, rating, history and recovery). Keep «وصل لي», its quotes, saved addresses and related support within Customer. Place authorized operational management in Operator. Implement required public links, catalog/search, checkout, branding, metadata/SEO, sharing, safe server-side API access and account behavior within Customer Expo Web. Qualify public route delivery/rendering, indexability, accessibility, deep links, caching and security. No standalone public storefront product, Next.js, Ember or Rider target. Retain legacy applications outside this repository as reference assets, not fallback dependencies. Merchant and Operator use the new product's authoritative domains and contracts; Operator covers required operational tools, routes, permissions and behaviors learned from the existing Console. No separate commerce backend. Do not expose privileged application keys or rely on client-side role checks. Preserve independent build units, not independent product silos.
 
 ## Commerce, Stores and fulfilment
 
-- One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
-- A Store has one public URL and shares its page, catalogue, cart, checkout, orders, payment, identity and stock across direct access and marketplace discovery. The Merchant controls one option, “إظهار متجري في سوق بثواني”. When enabled, the Store appears in the market after publication eligibility is met. Disabling it preserves the direct link, history and obligations. Market inclusion does not imply operational availability or financial terms. Direct access does not bypass publication, Offer, serviceability or checkout rules.
-- Merchant registration can reuse the same verified person identity previously admitted as Customer; separate role admission from Store creation, commercial consent and publication. Use appropriate classification, city, address/location, category/vertical and operating eligibility. No fictitious stock, hours or approval. Store classification, commercial type, taxonomy, merchandising sections and geographic serviceability have distinct meanings; do not overload one field or force unnecessary hierarchy.
-- One coherent Catalogue owns Product identity, Variant, typed attributes, identifiers/barcodes and shared product images. Operator manages these identities and imports. Identities may be shared or restricted to one Store. A Merchant proposes either scope for Operator review and can track the decision. A Store may request publication of its private product with explicit rights consent covering all variants and images. Operator approval publishes the reviewed version, and changed identities require renewed review. Merchant selects a Catalogue variant for a Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Existing historical Store-private identities remain readable until Operator explicitly links them to a matching Catalogue variant, preserving offers, stock and orders. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers. Support discrete, measured and variable-measure goods, exact unit conversions, requested versus fulfilled quantities, explicit price basis, valid zero versus missing price, currency and versioned terms. Support required import/export, matching, preview/review, bulk operations, images, categories, availability, schedules and search/discovery. Reconcile existing identities with the central Catalogue and support Store categories, sections, favorites, popularity and eligible offers.
-- For each physical stock identity/location there is one authoritative stock writer. Study the reference Storefront Inventory and Pallet integration; preserve warehouse/purchasing/transfer/batch/expiry/count capabilities. Share the same physical stock across eligible direct/market channels; aggregate demand referencing the same stock before an atomic reserve. Verify availability, concurrent holds, consumption, release, receipts, transfers, shortages, corrections and recovery. Distinguish physical stock, reserved, in-transit and unavailable stock. Preserve obligations on shortages; no artificial balances, silent negative/rounding or duplicate independently writable totals.
-- Support Store import of Excel and CSV with column mapping, duplicate and error detection, review of matches and new items, and explicit approval before price or stock changes. Remember file mapping and resume interrupted imports without duplicate effects. AI suggestions are optional.
-- Support warehouse locations, suppliers and purchase orders with partial receipts, discrepancies and outstanding quantities. Track lots and expiry where needed, prioritize eligible lots nearing expiry, and keep unreceived transfers unavailable. Record expected and counted quantities, differences, reasons and approval; apply automatic approval only within authorized policy limits. For bundles, reserve and consume components once, or record assembly of prepacked stock without double counting.
-- Service cities/zones, validated addresses/recipient, location/rate and method eligibility support discovery and checkout. One cart/checkout experience may contain multiple Stores where supported. One Store Order belongs to one Store; retain a parent intent and traceable independent child orders, immutable price/quantity/terms snapshots and authorized adjustments. Revalidate eligibility and price before commitment; separate estimates, reservation, payment allocation and confirmed order. Preserve successful children on partial failure, reconcile unknown effects by original identities before retries, compensate only affected obligations. Handle preparation, acceptance, changes, cancellation, refunds, disputes, contact and proof through the actual state and permissions.
-- Three fulfillment modes for eligible Store orders: BTHWANI Captain, Store-affiliated Captain, Customer Pickup. Separate relationship, method, agreement, collector and Captain standing/membership. Support required fleet/dispatch/routing and merchant delivery options; qualified invitation/membership, availability, offer expiry, race-safe assignment, Store-to-Captain custody, pickup verification, final delivery proof, reassignment/exception recovery and authorized location visibility. No second effective assignment or premature reassignment/release of a custody obligation. Evaluate opportunity maps, presence freshness, retention, aggregate demand and privacy at the current owners. Do not inherit old numerical defaults as live policy.
-- Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.
-- For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Show the selected class, fare estimate and conditions before confirmation, and explain the final fare and any change requiring consent. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/COMPETITOR-WASLNY-2026-12-22.ar.md) provides interaction evidence. Customer bidding, automatic acceptance and booking for another passenger require separate product decisions before activation.
+### Stores and public channels
 
-- A Store has a distinctive public name under the BTHWANI domain. Validate uniqueness and safe naming. Public access exposes published information only and never grants management access. Market discovery and direct links share the same Store, with independent publication and search-indexing eligibility. Present the seller, fulfillment provider, applicable fees and return conditions before confirmation.
-- A Store may use BTHWANI Captains, its affiliated Captains or customer pickup where eligible. The Store manages its own Captains and their earnings under its agreement. BTHWANI manages its own delivery service and its actual system, payment, support and data obligations. A single complaint entry routes the case to the responsible party with scoped evidence and follow-up. Responsibility for a defect, delay, damage or failed delivery follows evidence, custody and agreed terms. A complaint alone does not authorize a deduction. Legal rights and obligations require independent review before activation.
-- For BTHWANI delivery, automatic distribution remains the default. An authorized Merchant may choose a specific eligible, available BTHWANI Captain for an order. Show only permitted professional information and the applicable delivery cost before confirmation. The selection sends a time-limited offer for the Captain to accept or decline. Recheck eligibility and availability at acceptance and prevent conflicting assignments. On decline or expiry, allow the Merchant to select another eligible Captain or return to automatic distribution. Selection does not create Store affiliation or change financial responsibilities. Protect personal contact details and precise locations.
-- Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
-- Point-to-point transport of items includes keys, documents and parcels. Require both map locations, with editable pins and access details. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
+- One stable Merchant identity can own multiple Stores. Distinguish Store ownership from delegated management: authorized managers and employees may manage Stores only within explicit scoped grants, without becoming owners by implication. A Store is a resource, not a person, role, separate app or wallet. Registration, draft, publication, eligibility, active hours/schedule, pause/closure, service geography, available Offer, fulfilment readiness and financial agreement are independent facts. Scoped invitations/delegation are finite, attributable and revocable; one verified actor may hold several eligible roles, not duplicate accounts. Protect private context on account/Store change.
+
+- Merchant registration can reuse the same verified person identity previously admitted as Customer; separate role admission from Store creation, commercial consent and publication. Use appropriate classification, city, address/location, category/vertical and operating eligibility. Local scenarios may use synthetic stock, hours and approvals. Real publication must use the applicable verified information and authorization. Store classification, commercial type, taxonomy, merchandising sections and geographic serviceability have distinct meanings; do not overload one field or force unnecessary hierarchy.
+
+- A Store has one public URL and shares its page, catalogue, cart, checkout, orders, payment, identity and stock across direct access and marketplace discovery. The Merchant controls one option, “إظهار متجري في سوق بثواني”. When enabled, the Store appears in the market after publication eligibility is met. Disabling it preserves the direct link, history and obligations. Market inclusion does not imply operational availability or financial terms. Direct access does not bypass publication, Offer, serviceability or checkout rules.
+
+- A Store has a distinctive public name under the BTHWANI domain. Validate uniqueness and safe naming. Public access exposes published information only and never grants management access. Market discovery and direct links share the same Store. Merchant market opt-in and external search-indexing preference are independent, and both remain subject to publication eligibility. Withdrawing either preference preserves the other preference, the direct link where publication allows it, and existing order obligations. Present the seller, fulfillment provider, applicable fees and return conditions before confirmation.
+
+### Discovery and catalogue
+
+- Platform Operators own discovery categories and the hierarchical Product taxonomy. Operators control names, icons, ordering, visibility and destinations for Store discovery, «وصل لي», rides and assisted global shopping. They assign Store destinations to Stores. Merchants select an active Store category during registration and an active Product category when proposing a product. They may request a missing Product category for Operator review. Merchants cannot create private categories. Customer discovery presents active categories in platform order and opens the configured journey. Product filters include descendant categories. Independent services retain their own authorization and journeys.
+
+- One coherent Catalogue owns Product identity, Variant, typed attributes, identifiers/barcodes and shared product images. Operator manages these identities and imports. Identities may be shared or restricted to one Store. A Merchant proposes either scope for Operator review and can track the decision. A Store may request publication of its private product with explicit rights consent covering all variants and images. Operator approval publishes the reviewed version, and changed identities require renewed review.
+- Merchant selects a Catalogue variant for a Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Existing historical Store-private identities remain readable until Operator explicitly links them to a matching Catalogue variant, preserving offers, stock and orders. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers.
+- Support discrete, measured and variable-measure goods, exact unit conversions, requested versus fulfilled quantities, explicit price basis, valid zero versus missing price, currency and versioned terms. Support required import/export, matching, preview/review, bulk operations, images, categories, availability, schedules and search/discovery. Reconcile existing identities with the central Catalogue and support Store categories, sections, favorites, popularity and eligible offers.
+
 - Search Stores and products using Arabic normalization, alternative names and relevance ranking, with product barcodes and contextual filters. Keep a usable manual path without AI. A Store can organize one product in several sections without duplicating its price or stock. Support distinct Store logos, optional covers and product images with safe processing, publication rules and rights review.
-- Mixed payment combines internal BTHWANI credit and cash on delivery for the same order. Record the payer's allocation separately from beneficiaries and fee funding. Show the customer's total and charges before confirmation. Revalidate coupons at confirmation, explain any changed total and obtain acceptance. Restore eligible coupon usage on cancellation without double restoration. Partial refunds follow affected items and actual payment shares.
+
+- Keep category display names intact while normalizing Arabic search terms and
+  aliases. Prevent ambiguous category aliases, including those of retired
+  categories. Suggestions are read only and require Operator classification.
+  Preserve historical assignments when a category is retired.
+
+### Stock and procurement
+
+- For each physical stock identity/location there is one authoritative stock writer. Study the reference Storefront Inventory and Pallet integration; preserve warehouse/purchasing/transfer/batch/expiry/count capabilities. Share the same physical stock across eligible direct/market channels; aggregate demand referencing the same stock before an atomic reserve. Verify availability, concurrent holds, consumption, release, receipts, transfers, shortages, corrections and recovery. Distinguish physical stock, reserved, in-transit and unavailable stock. Preserve obligations on shortages; no artificial balances, silent negative/rounding or duplicate independently writable totals.
+
+- Support Store import of Excel and CSV with column mapping, duplicate and error detection, review of matches and new items, and explicit approval before price or stock changes. Remember file mapping and resume interrupted imports without duplicate effects. AI suggestions are optional.
+
+  Workbook preview chooses a visible sheet and rejects unsupported or unsafe
+  files rather than silently truncating them. Preserve raw prices and advise
+  storing barcodes as text. Match exact barcodes before offering name
+  suggestions; neither preview nor a suggestion creates or updates an offer.
+  Scope remembered mappings to the account, Store and service environment.
+
+- Replenishment advice uses authorized stock evidence, counting shared stock
+  once and excluding unavailable or expired stock. Show observed consumption,
+  history coverage and outstanding purchases. Without promised dates, the
+  Merchant explicitly enters expected incoming quantity. Recheck evidence
+  before prefilling the existing purchase form; advice never places an order.
+  Estimate demand as the ceiling of consumption × (lead days + coverage days)
+  divided by complete observed days, capped at 28. Subtract
+  saleable stock and expected incoming, with a minimum suggestion of zero.
+  With no complete observation day, withhold the estimate. Unit changes
+  invalidate old evidence even when the unit name later changes back.
+
+- A Store owner can preview central bundle capacity from component offers, counting shared stock once and excluding expired lots. Save a named draft without changing stock or price. Publish or withdraw a recipe explicitly. Customers see current component prices and can add the components together; checkout revalidates and reserves actual stock. A prepacked bundle uses a separate output stock identity and records assembly movements once. The initial assembly scope excludes tracked lots and branch stock without explicit allocation. Withdrawing a recipe preserves existing carts and orders.
+
+- Support warehouse locations, suppliers and purchase orders with partial receipts, discrepancies and outstanding quantities. Track lots and expiry where needed, prioritize eligible lots nearing expiry, and keep unreceived transfers unavailable. Record expected and counted quantities, differences, reasons and approval; apply automatic approval only within authorized policy limits. For bundles, reserve and consume components once, or record assembly of prepacked stock without double counting.
+
+### Checkout and orders
+
+- For variable-measure goods, keep the requested quantity and price basis on the original order. The Merchant can propose a measured quantity before delivery is offered or custody begins. Show the authorized payer the original and proposed quantities, item amounts, discounts, payment allocation and total. Require explicit acceptance of the exact revision before changing obligations. A rejection or expired proposal leaves the original order intact and offers the applicable cancellation path. Show both the original and accepted quantities in the receipt. Never charge, release stock or change an assignment on an unconfirmed proposal. Where the payment, discount, return or stock allocation cannot be reconciled exactly, explain the limitation and retain the existing order.
+
+- Service cities/zones, validated addresses/recipient, location/rate and method eligibility support discovery and checkout. One cart/checkout experience may contain multiple Stores where supported. One Store Order belongs to one Store; retain a parent intent and traceable independent child orders, immutable price/quantity/terms snapshots and authorized adjustments. Revalidate eligibility and price before commitment; separate estimates, reservation, payment allocation and confirmed order. Preserve successful children on partial failure, reconcile unknown effects by original identities before retries, compensate only affected obligations. Handle preparation, acceptance, changes, cancellation, refunds, disputes, contact and proof through the actual state and permissions.
+
+### Delivery and responsibility
+
+- Three fulfillment modes for eligible Store orders: BTHWANI Captain, Store-affiliated Captain, Customer Pickup. Separate relationship, method, agreement, collector and Captain standing/membership. Support required fleet/dispatch/routing and merchant delivery options; qualified invitation/membership, availability, offer expiry, race-safe assignment, Store-to-Captain custody, pickup verification, final delivery proof, reassignment/exception recovery and authorized location visibility. No second effective assignment or premature reassignment/release of a custody obligation. Evaluate opportunity maps, presence freshness, retention, aggregate demand and privacy at the current owners. Do not inherit old numerical defaults as live policy.
+
+- A Store may use BTHWANI Captains, its affiliated Captains or customer pickup where eligible. The Store manages its own Captains and their earnings under its agreement. BTHWANI manages its own delivery service and its actual system, payment, support and data obligations. A single complaint entry routes the case to the responsible party with scoped evidence and follow-up. Responsibility for a defect, delay, damage or failed delivery follows evidence, custody and agreed terms. A complaint alone does not authorize a deduction. Legal rights and obligations require independent review before activation.
+
+- For BTHWANI delivery, automatic distribution remains the default. An authorized Merchant may choose a specific eligible, available BTHWANI Captain for an order. Show only permitted professional information and the applicable delivery cost before confirmation. The selection sends a time-limited offer for the Captain to accept or decline. Recheck eligibility and availability at acceptance and prevent conflicting assignments. On decline or expiry, allow the Merchant to select another eligible Captain or return to automatic distribution. Selection does not create Store affiliation or change financial responsibilities. Protect personal contact details and precise locations.
+
+- Store delivery can be free, fixed, distance/zone based or conditionally free within allowed settings. Platform delivery cost, the customer-facing fee and Captain earnings are distinct. Agreements identify who funds any difference. Support platform tariffs and quoted tasks with explicit acceptance. Use the same published Store for all eligible channels, and keep channel attribution unknown when it cannot be established. Market enrollment does not automatically select a fee model.
+
+A Captain's location stop applies only to the sharing session that requested
+it. Stopping an older device session cannot stop a newer one. Stop device
+collection independently of the remote response and retain the scoped recovery
+intent until the original operation is resolved.
+
+### Independent services
+
+- Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.
+
+- An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration.
+
+- For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Show the selected class, fare estimate and conditions before confirmation, and explain the final fare and any change requiring consent. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence. Customer bidding, automatic acceptance and booking for another passenger require separate product decisions before activation.
+
+- The Customer can use «وصل لي» to send items such as keys and documents between two locations. Require both map locations, with editable pins and access details. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
+
+### Vehicles and safety
 
 Vehicle inspection observations belong to the Captain and vehicle context recorded at submission. Show the original vehicle and report time in authorized Captain and Operator history. An observation does not certify roadworthiness, grant eligibility or automatically assign work. Document review, inspection, maintenance and dispatch eligibility are separate decisions. Preserve reports when vehicle details change.
 
@@ -101,13 +183,53 @@ The owner approved a location mismatch warning with permission and a choice to c
 
 The Customer home page supports operational announcements, image-based promotional banners and an all-offers destination. Content management controls ordering, publication, expiry, appropriate targeting and safe destinations. Provide managed categories with images and a full category view. Keep Store classification, product categories and Store sections distinct. Store cards show the real logo, name, address, order availability, service methods, rating, favorite action and eligible offers. Show distance when reliable location is available with appropriate consent. Display service availability by area and time according to approved rules, independently of Store opening hours and browsing availability. Product cards identify the seller in multi-Store results and show the image, sale unit, price, availability and cart action. Show verified discounts and comparable unit prices where supported. The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-الصفحة-الرئيسية-وبطاقات-الاكتشاف) records the approved scope and priorities.
 
-Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details, if separately authorized, must never activate a subscription or charge the customer.
+Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
-Delivery subscriptions and prize wheels are approved for feasibility study only. Activation, financial terms, providers and legal conditions require separate owner authorization. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+
+Compare delivery plans using the same demand and cost assumptions: show
+customer savings, contribution, maximum cost, eligible Stores, minimum order
+value, duration and delivery limit. Outside the plan, show the ordinary fee.
+Simulate renewal only with explicit consent and allow cancellation. A prize
+study uses free, bounded participation, visible odds and a funded maximum award;
+reject duplicate participation or an insufficient budget before drawing.
+These values are examples, not approved prices, odds or commercial terms.
 
 Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
+## End-to-end journeys and handoffs
+
+The table connects the product journeys to their responsible domains. Each domain
+owns its facts and writes under [canonical ownership](ARCHITECTURE.md#canonical-ownership).
+Applications show the resulting state and the next authorized action. A handoff
+never transfers the right to modify another domain's records. The detailed rules
+in the surrounding sections and the [owner decisions](BTHWANI-PRODUCT-AUDIT.ar.md)
+apply to each journey.
+
+| Journey | Handoff and observable outcome | Failure or recovery |
+| --- | --- | --- |
+| Identity and roles | Identity admits the person and role, then the resource owner checks current Store, Captain or Operator access. | Revoke access at the owner, clear stale private views and offer authorized recovery. |
+| Store setup | Merchants creates the Store, Geography validates its city and service area, Catalogue supplies Offers and Inventory supplies availability. The Merchant publishes or changes market visibility independently. | Keep the draft or current publication, explain missing requirements and recheck changes before publication. |
+| Discovery | Discovery and Content surface eligible Stores and Offers from Merchants and Catalogue, using current geographic and operating facts. | Show unavailable or stale facts accurately and retain a manual search path. |
+| Catalogue and stock | Catalogue identifies the variant and Store Offer. Inventory records receipts, locations and reservations before stock can be promised. | Review unmatched imports and discrepancies. Reconcile uncertain writes before retrying. |
+| Checkout | Commerce coordinates checkout and captures confirmed Store Orders and terms. Inventory reserves stock, Promotions validates redemptions, and Finance records payment allocation. | Revalidate changed terms with the payer. Preserve successful Store Orders and reconcile or compensate only the affected obligations. |
+| Preparation and delivery | Commerce advances the order, Fulfillment offers and assigns eligible Captains and records custody and proof, or the Customer collects the order. | Handle refusal, expiry, cancellation or failed delivery using the current custody and permissions. Prevent duplicate assignments. |
+| Money and settlement | Finance records funding, collection, obligations, applicable handover, refunds and beneficiary settlement against original references. | Reconcile pending or unknown outcomes before retry or compensation. Show outstanding obligations and authorized review. |
+| Passenger rides | Mobility owns booking, matching, fare decisions and trip completion. Fulfillment supplies eligible vehicle and Captain facts, and Finance owns financial effects. | Recheck eligibility and explain fare changes, cancellation or recovery in the ride context. |
+| وصل لي | Logistics captures the accepted quote and policy, assigns the eligible Captain and records delivery evidence. | Preserve the accepted version and custody. Route failed delivery and eligible returns through the original request. |
+| Global shopping | Shopping records the reviewed quote, Customer acceptance, purchase evidence and Operator-selected local distribution assignments. Finance owns payments and settlement. | Explain changed quotes before purchase and preserve independent custody and recovery for each order. |
+| Communication and support | Commerce owns order conversations, Notifications delivers scoped messages, and Support records cases and decisions. | Respect current access and consent. A complaint does not authorize a financial or custody change. |
+| Policy and administration | Operator exposes the responsible domain's policy, scope, version and effective time. The owning domain checks the current grant before applying the change. | Deny unauthorized changes, preserve historical commitments and show the reason and current effective rule. |
+| Content and appearance | Content and Appearance own their respective drafts, review, publication and restoration. Catalogue and Merchants retain their own media and Store facts. | Preserve the published version on failed review or publication. Keep previews isolated from live writes. |
+| Developer integrations | Developer owns scoped credentials and delivery diagnostics. Domain owners produce authorized events and enforce their own writes. | Respect revocation, retain event identity and reconcile retries without duplicate effects. |
+
+Apply the [acceptance policy](DEVELOPMENT.md#work-and-acceptance) to the actual
+affected applications and contracts. Local synthetic scenarios may exercise
+each outcome without activating external services or using real funds.
+
 ## Identity, finance and transactional integrity
+
+- Mixed payment combines internal BTHWANI credit and cash on delivery for the same order. Record the payer's allocation separately from beneficiaries and fee funding. Show the customer's total and charges before confirmation. Revalidate coupons at confirmation, explain any changed total and obtain acceptance. Restore eligible coupon usage on cancellation without double restoration. Partial refunds follow affected items and actual payment shares.
 
 The BTHWANI internal balance is a liability ledger, not a licensed external wallet. Eligible Customers, Captains, Merchants and future FieldMarketers use official payment providers for Cash In and Cash Out. The same provider wallet normally supports both where contracted. BTHWANI selects providers and verifies wallet ownership on onboarding. Changing an approved wallet requires a request and verification by authorized staff, with an audit record. No self-service replacement.
 
@@ -117,10 +239,133 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 
 - One stable person identity across contacts and independently admitted roles; Store/organization scope, employment, Captain standing and financial entitlement are distinct. Current resource owner checks authorization, revocation and readback; protect session/refresh, recovery, cross-origin handoff, account switching, storage and privacy. Prefer qualified standards and Passkeys/WebAuthn for privileged access; separate bootstrap, enrollment, authentication, recovery and grants. Do not import old identities, keys or credentials. Recipient is not purchaser or payer by default.
 - Use a single qualified ledger and authoritative product domains to achieve exact, attributable, balanced financial effects. Explicit currency/atomic units (including YER), range, rounding only by approved policy, immutable postings, linked reversals and reconstructible balances. Distinguish available/held/posted balance, cash custody, liabilities, receivables, earnings, funding, settlement and payout; no writable shadow balance. Versioned currency/terms changes retain historical meaning. Actual financial authority, independent review, activation and legal admission are distinct.
-- Versioned Store commercial agreements: commission or subscription as supported/approved, exact bases, fees, collector, mode, currency, effective dates, consent and Finance review separate from activation. Preserve historical terms and open rights. No invented rates or automatic fee changes. Subscription is an entitlement to supported contracted services, not identity/publication/payment authority. Keep payment allocation (wallet, cash, eligible mixed/other tender) distinct from beneficiary allocation; no duplicate credit for Store-retained proceeds. Explicit commission receivable/remittance and reconciliation where applicable.
+- Versioned Store commercial agreements: commission or subscription as supported/approved, exact bases, fees, collector, mode, currency, effective dates, consent and Finance review separate from activation. Preserve historical terms and open rights. Use configurable example rates locally. Actual rates and changes require an approved agreement. Subscription is an entitlement to supported contracted services, not identity/publication/payment authority. Keep payment allocation (wallet, cash, eligible mixed/other tender) distinct from beneficiary allocation; no duplicate credit for Store-retained proceeds. Explicit commission receivable/remittance and reconciliation where applicable.
 - Each Store has one active commercial model under the current decision, commission, subscription or explicit exemption. A hybrid requires a separate commercial decision. Distinguish permanent free access, a time-limited trial and zero commission. Show subscription services, limits, duration, renewal, cancellation, grace period and expiry effects. A paid transition requires explicit acceptance of the new terms.
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
+
+### Account security and sessions
+
+A signed-in person can reach account security in each role application,
+including before role admission completes. Password changes use the identity provider's settings
+flow, require matching confirmation and clear the inputs after submission.
+Explain reauthentication or an uncertain outcome without replaying the
+password. Never store or log password values.
+
+A signed-in person can review their own active sessions with authentication
+and expiry times, without tokens or network addresses. Use bounded pages and
+refresh. Ending a selected session or all other sessions requires confirmation
+and preserves the current session. Cancellation has no effect. Refresh the
+list after revocation. Recheck the bound account before writing, reject
+foreign or invalid session identifiers, and show a recovery path for an
+uncertain result.
+
+### Order history, receipts and Store activity
+
+Customers can open their orders directly from discovery and return to their
+drafts and selected history context. History is scoped to the signed-in person.
+Support all, active and past views, stable bounded pages, and search across
+owned order and Store numbers and purchased item names. Accept Arabic and
+Persian digits and normalize Arabic search forms. Keep failed reads distinct
+from empty results, discard stale responses, and clear private context on
+account change. An individual receipt remains available independently of the
+history page, wallet or address reads. Unknown and foreign orders reveal no
+private details. Opening a receipt never submits an order or payment. Show
+authorized conversations and eligible live delivery tracking from the receipt.
+
+Store owners and authorized staff can browse their Store's all, active and past
+orders in stable bounded pages, with follow-up actions limited by current
+permissions and state. Preserve completed-order review and return access.
+Merchant overview counts cover all orders created in the selected rolling
+period, independently of the visible page. Counts describe current order
+statuses and do not establish settlement or conversion. The authorized
+performance view defines its periods, currencies and merchandise totals
+explicitly and clears stale results when access or reads fail.
+
+## Role navigation and focused tasks
+
+Group secondary navigation by task while keeping primary destinations and the
+current task visible. Closing a navigation sheet leaves the task unchanged.
+Customer discovery links to independent services without duplicate account
+links. Account navigation includes personal actions and favorites, with orders
+and saved carts adjacent. Keep invoice totals and confirmation accessible
+while scrolling, subject to checkout validation. Prioritize Captain tasks,
+Merchant order attention and intake warnings, and compact Operator navigation.
+Keep secondary details available on demand, with permission checks and
+accessible controls on narrow and wide screens.
+
+Keep the Customer workspace mounted across canonical Store navigation and
+browser return, using the available viewport for scrolling without reserving
+space for the router. A direct Store link remains usable. Basket review opens
+the receipt for each recorded order without submitting checkout or payment.
+
+Place Merchant Store work before account security. Personal appearance opens
+from the account menu in a dismissible dialog that stays open during a save
+and closes on logout. Store settings keep their selected destination visible
+across the six destinations. Use compact rows where readable, a single column
+at large text scales and a wrapping layout on wide screens.
+
+Operator sections have a clear heading and purpose, including empty queues.
+Keep grouped destinations, search results and selection accessible in the
+sidebar and narrow-screen drawer. At 320 CSS pixels, dashboard metric shortcuts
+use a consistent two-column layout and the shared minimum touch height without
+changing their destination. Normalize Arabic and Persian digits in Store
+search. Carry an exact authorized Store ID separately from editable search
+text, distinguish equal names by ID and allow a widened search to return to
+the selected Store.
+
+### Workspace state and financial display
+
+Keep the authenticated account controls available while a Store loads or
+changes. Restore an unsaved Store draft only for the same authorized account
+and unchanged draft revision. If the revision changed, show the current draft.
+Submitted Store details remain read-only where required. Preserve unsaved
+fulfillment choices when moving between settings sections.
+
+After an uncertain stock rejection or failed catalogue refresh, hide stale
+stock and read the exact Offer again before offering another action. On Store
+or account change, clear prior staff data immediately. A denied refresh keeps
+staff changes unavailable until access is verified. Logout must revoke the
+session, and other open workspaces must hide prior private data on revalidation.
+Embedded previews remain isolated from the authenticated workspace.
+
+Display money in major units with its currency code. Keep amounts exact in
+minor units in contracts and calculations. If currency precision is unknown,
+label the value as minor units. Do not guess a decimal scale.
+
+### Conversations, notifications and support
+
+An ordering Customer and currently authorized Merchant can exchange order
+messages while the order is pending, accepted or ready, and read permitted
+history after closure. Keep access to contact details, location, money and
+custody separate. Each role has its own read position. Opening or paging
+a conversation does not mark it read. Explicitly acknowledge only through the
+displayed message so concurrent arrivals remain unread. Notification history exposes scoped identifiers, time and read state and
+opens the authorized conversation without changing the read position.
+
+Keep drafts and uncertain sends in the current verified session, scoped to
+person, Store and order. Retry with the original message identity and text.
+Clear private views on backgrounding, denial, logout or account change, and
+reauthorize before restoring a draft. After a full restart, inspect history
+before sending again. Failed reads remain distinct from empty results.
+
+A Customer can open an order support case from the receipt or marketplace,
+reply and revisit public explanations and notifications. Show the authorized
+order context before creation. An active Operator can reply, resolve with a
+public explanation, and record private investigation notes or an attributable
+internal escalation. Notes and escalation reasons never appear in Customer
+messages or notifications. Resolved cases are read-only and retain their
+history, private notes and escalation record. A matching resolution retry
+returns the recorded result and a conflicting one fails. A case never changes an order, payment or custody obligation.
+
+Order case queues by latest activity. Operators can filter all, open,
+resolved and actively escalated cases, with open cases shown by default.
+Apply filters before bounded cursor paging. Customer support notification
+history includes read and unread entries, at most 50 per page. Acknowledge
+individual entries idempotently after opening the authorized case. Newer
+navigation or a pending write must prevent a delayed notification from
+switching the selected case or acknowledging an obsolete view. Preserve
+the original request identity for an explicit retry after an uncertain write.
 
 ## Ease of completing tasks
 
@@ -167,6 +412,8 @@ reviewing or changing them. Record wider gaps as unaccepted until verified.
 
 The merchant sees preparation data. Delivery address and recipient details are disclosed only when necessary to the assigned delivery party and authorized Store staff. Access ends when the task no longer requires it. A Store does not automatically receive a marketing list. Separate service communication from marketing consent and preserve complaint, evidence and access history under applicable retention rules. Merchant reports cover their own Stores, while platform reports follow Operator grants.
 
+Operator marketing groups campaigns, visibility and results. Merchants share published Store links and QR codes. Customers can share Stores and products without sharing cart or personal data. Keep sharing voluntary, merchant-funded discounts subject to consent, and marketing messages independent. Use scoped demand and fulfillment evidence for growth suggestions without automatic spending.
+
 ## Optional assistance and operational controls
 
 Customer discovery and budgeted baskets, Merchant catalogue matching and stock reporting, and Operator factual analysis are candidates for role-scoped conversational assistance when admitted and enabled. Captain receives direct task guidance without a conversational assistant. Native search, validation, recommendations and operational explanations remain usable without a model. Assistance must show authoritative results, distinguish suggestions from committed actions, and preserve a manual path. Progress reflects real tool events. Allow cancellation without implying reversal of an already committed action.
@@ -177,6 +424,14 @@ Evaluate Arabic dialects, OCR, voice, forecasting and authorized channels only w
 
 Treat persistent assistant memory and external channels such as WhatsApp as optional capabilities for separate qualification. Explain what context is retained, let the user opt in, review, correct and remove it under approved retention rules, and keep sessions and roles isolated. Channel linking requires verified identity and consent. Respect opt-out and distinguish delivery from receipt. Continue the native journey when a channel is unavailable. No provider or channel activation is implied.
 
+For a paid intelligence study, compare a proposed request limit and fee against
+maximum provider cost and contribution before other expenses. Reserve the
+bounded cost once per request, retain an unknown result for reconciliation and
+stop new requests on an overrun or emergency stop. The ordinary workflow
+remains available. Study classifieds as drafts, moderation, publication,
+inquiry and expiry with abuse reporting and contact privacy; no checkout or
+promotion is implied. These studies do not authorize billing or publication.
+
 ## Cross-cutting product constraints
 
 Design for intermittent and slow connectivity and modest devices: bounded payloads, progressive rendering, meaningful offline states, safe resumption of interrupted requests and secure recoverable drafts where justified. Distinguish locally queued from committed effects; never imply offline financial or stock commitment without authoritative confirmation. Verify representative devices, connection loss and constrained networks; quantify latency, resources and availability targets per admitted journey rather than invent global numbers. Define purpose, minimum data, retention, authorized export/deletion and recovery subject to legal and financial obligations, and access/revocation across devices. Do not destroy committed financial history on account deletion. Actual retention, commercial thresholds and data-use policies remain owner decisions; see [SECURITY](../SECURITY.md).
@@ -185,7 +440,8 @@ Design for intermittent and slow connectivity and modest devices: bounded payloa
 
 - **FieldMarketer (deferred until the product is stable and the owner authorizes activation):** a separate role-focused smartphone experience for independent field marketers, without compulsory hours or salary under the intended model (subject to legal approval). Recruit merchants, vehicle owners and taxi drivers through referral links, codes, QR and approved onboarding offers. Region/campaign-specific rewards may accrue in stages on verified activation, real eligible sales or trips and continued activity. Provide transparent referral attribution, entitlement, balance and payout-request views; reject duplicate, self-dealing, collusive, fictitious or otherwise ineligible activity. No recruitment-chain or pyramid rewards. Keep pending eligibility distinct from financial entitlement and settlement; use verified owning operational events and existing financial authority, not FieldMarketer assertions. Reward rates, eligibility thresholds, legal terms and actual payouts require owner approval. Evaluate existing promotion, invitation and ledger capabilities and suitable external referral/attribution/fraud/offline components before building new ones.
 
-Do not scaffold FieldMarketer apps, referral engines, campaign reward infrastructure or payout features now. Keep its existing product requirements and research for post-stability prioritization. Ordinary promotion, invitation and finance functionality is evaluated independently of the deferred FieldMarketer application.
+Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout infrastructure now. Keep its existing product requirements and research for post-stability prioritization. Ordinary promotion, invitation and finance functionality is evaluated independently of the deferred FieldMarketer application.
+
 - **Open classifieds marketplace (future):** real estate, vehicles, goods and services within the customer experience. Evaluate existing commerce assets and specialized alternatives; listings, publication/moderation, location, category attributes, inquiry/negotiation, expiry, abuse and optional paid promotion have different lifecycles from stock and checkout. Do not force classifieds into an incompatible inventory/order model.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
 
@@ -211,4 +467,4 @@ Accept each incremental change against 100% of its applicable mandatory criteria
 - [Sambthwani](https://github.com/bthwani3-netizen/Sambthwani), [Samrim](https://github.com/bthwani3-netizen/samrim), [historical work tracking](https://github.com/bthwani3-netizen/bthwani-work-tracking): ideas only.
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
-- [Laravel Referrals](https://github.com/pdazcom/laravel-referrals), [RefRef](https://github.com/amicalhq/refref), [Laravel Affiliate](https://github.com/a2zwebltd/laravel-affiliate), [AffiliateTracking](https://github.com/thebigasif/affiliate-tracking), [OpenPartner](https://github.com/getcoherence/openpartner), [Dub](https://github.com/dubinc/dub.link), [MicroPowerManager Field App](https://github.com/EnAccess/micropowermanager-field-app) — FieldMarketer research candidates only, not approved dependencies. Recheck availability, license, compatibility and actual behavior; discover better alternatives as needed.
+- [Laravel Referrals](https://github.com/pdazcom/laravel-referrals), [RefRef](https://github.com/amicalhq/refref), [Laravel Affiliate](https://github.com/a2zwebltd/laravel-affiliate), [AffiliateTracking](https://github.com/thebigasif/affiliate-tracking), [OpenPartner](https://github.com/getcoherence/openpartner), [Dub](https://github.com/dubinc/dub.link) — Referral research candidates only, not approved dependencies. Recheck availability, license, compatibility and actual behavior; discover better alternatives as needed.

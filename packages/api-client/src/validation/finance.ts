@@ -54,7 +54,7 @@ export function parseLedgerEntrySummaries(value:unknown):LedgerEntrySummary[]{
 export function isValidBps(v:unknown):v is number{
  return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=5000;
 }
-export function parseStoreCommission(value:unknown):StoreCommission{
+function parseStoreCommission(value:unknown):StoreCommission{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
   !storeId(value.storeId)||!isValidBps(value.commissionBps))throw new ServiceError(503);
  return {
@@ -204,14 +204,22 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)+Number(item.paymentAllocation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||
    typeof item.inspectedAt!=='string'||!Number.isFinite(Date.parse(item.inspectedAt))||
    typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
    typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
-   typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
+   typeof item.paymentState!=='string'||!['not_required','no_evidence','held','collected','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
+  if(item.paymentAllocation!==undefined){
+   const allocation=item.paymentAllocation;
+   if(!record(allocation)||Array.isArray(allocation)||Object.keys(allocation).length!==3||
+    !nonnegativeMinor(allocation.walletMinor)||!storeId(allocation.cashMinor)||
+    BigInt(allocation.walletMinor)+BigInt(allocation.cashMinor)!==BigInt(item.orderTotalMinor)||
+    (allocation.collectionEntryId!==null&&!storeId(allocation.collectionEntryId))||
+    (item.paymentState==='settled'&&allocation.collectionEntryId===null))throw new ServiceError(503);
+  }
   if(item.measuredQuantity!==undefined){
    const m=parseMeasuredQuantity(item.measuredQuantity);
    if(item.soldQuantity!==1||item.returnedQuantity!==1||item.coupon!==undefined||
@@ -226,12 +234,15 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
   const entries=[item.holdEntryId,item.releaseEntryId,item.settlementEntryId].filter(id=>id!==null);
   if(new Set(entries).size!==entries.length)throw new ServiceError(503);
   const [hold,release,settle]=[item.holdEntryId!==null,item.releaseEntryId!==null,item.settlementEntryId!==null];
+  const paymentAllocation=record(item.paymentAllocation)?item.paymentAllocation:undefined;
   switch(item.paymentState){
    case 'not_required':if(item.orderTotalMinor!==0||hold||release||settle)throw new ServiceError(503);break;
    case 'no_evidence':if(item.orderTotalMinor===0||hold||release||settle)throw new ServiceError(503);break;
    case 'held':if(item.orderTotalMinor===0||!hold||release||settle)throw new ServiceError(503);break;
    case 'released':if(item.orderTotalMinor===0||!hold||!release||settle)throw new ServiceError(503);break;
-   case 'settled':if(item.orderTotalMinor===0||!hold||release||!settle)throw new ServiceError(503);break;
+   case 'collected':if(paymentAllocation?.walletMinor!==0||
+    !storeId(paymentAllocation.collectionEntryId)||hold||release||settle)throw new ServiceError(503);break;
+   case 'settled':if(item.orderTotalMinor===0||(paymentAllocation?.walletMinor===0?hold:!hold)||release||!settle)throw new ServiceError(503);break;
   }
   if(item.attestation!==undefined)parseReturnEvidenceAttestation(item.attestation);
   const id=item.orderId+':'+item.itemId;

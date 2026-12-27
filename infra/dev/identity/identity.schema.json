@@ -10,6 +10,7 @@
         "email": {
           "type": "string",
           "format": "email",
+          "pattern": "^[^@\\s]+@example\\.invalid$",
           "ory.sh/kratos": {
             "credentials": {
               "password": {

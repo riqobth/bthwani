@@ -19,8 +19,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
+	"github.com/riqobth/bthwani/backend/internal/deliverystudy"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+	"github.com/riqobth/bthwani/backend/internal/web/customerstore"
 )
 
 var sessionID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -133,6 +134,7 @@ func main() {
 		}}
 	mux := http.NewServeMux()
 	registerProductRoutes(mux, productRoutes)
+	deliverystudy.New().Register(mux, a.Identity)
 	scopedIdentityMutation := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) == 0 &&
 			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
@@ -181,6 +183,9 @@ func main() {
 	mux.HandleFunc("POST /self-service/recovery", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
+	if os.Getenv("BTHWANI_API_CUSTOMER_WEB_ORIGIN") != "" && os.Getenv("BTHWANI_API_WEB_ROOT") == "" {
+		panic("Customer Web origin requires a web export root")
+	}
 	if webRoot := os.Getenv("BTHWANI_API_WEB_ROOT"); webRoot != "" {
 		root, err := os.OpenRoot(webRoot)
 		if err != nil {
@@ -191,6 +196,13 @@ func main() {
 		index, err := fs.Stat(assets, "index.html")
 		if err != nil || !index.Mode().IsRegular() {
 			panic("web export index missing")
+		}
+		if origin := os.Getenv("BTHWANI_API_CUSTOMER_WEB_ORIGIN"); origin != "" {
+			page, err := customerstore.New(assets, origin, a.Merchants.ReadPublicStorePage)
+			if err != nil {
+				panic("invalid Customer Web page configuration")
+			}
+			mux.Handle("GET /store/{id}", page)
 		}
 		serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
 			if !fs.ValidPath(name) {
@@ -227,21 +239,8 @@ func main() {
 	}), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
 	stop, release := signal.NotifyContext(lifetime, os.Interrupt, syscall.SIGTERM)
 	defer release()
-	var pushDone chan struct{}
-	if project := os.Getenv("BTHWANI_FCM_PROJECT_ID"); project != "" {
-		sender, err := notifications.NewFCM(stop, project)
-		if err != nil {
-			panic("FCM configuration")
-		}
-		pushDone = make(chan struct{})
-		go func() { defer close(pushDone); a.Notifications.Run(stop, sender) }()
-	}
 	if err := serveUntilStopped(&srv, l, stop, 4*time.Second); err != nil {
 		panic("serve")
-	}
-	if pushDone != nil {
-		release()
-		<-pushDone
 	}
 }
 

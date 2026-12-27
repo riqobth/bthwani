@@ -10,8 +10,8 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
-import { vehicleTypeLabels } from "./vehicleLabels";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { vehicleTypeLabels } from "./vehicle-labels";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 const docTypeLabels: Record<CaptainVehicleDocumentType, string> = {
   driver_license: "رخصة القيادة",

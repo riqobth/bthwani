@@ -7,7 +7,7 @@ export type ShoppingFinanceEvidencePage=components['schemas']['ShoppingFinanceEv
 const fail=():never=>{throw new ServiceError(503)};
 const fields=['evidenceId','requestId','groupId','itemRevision','outcome','occurredAt','quoteRevision','currency',
  'productMinor','internationalShipMinor','dutiesFeesMinor','localDeliveryMinor','purchaseAttemptId','hubReceiptId','settlementState'];
-export function parseShoppingFinanceEvidence(value:unknown,before?:number):ShoppingFinanceEvidencePage {
+export function parseShoppingFinanceEvidence(value:unknown,before?:number,state?:'policy_required'):ShoppingFinanceEvidencePage {
  if(!record(value)||Object.keys(value).length!==2||!Array.isArray(value.items)||value.items.length>50||
   (value.next!==null&&!storeId(value.next)))return fail();
  let previous=before;
@@ -17,6 +17,7 @@ export function parseShoppingFinanceEvidence(value:unknown,before?:number):Shopp
    ![item.groupId,item.itemRevision,item.quoteRevision,item.purchaseAttemptId,item.hubReceiptId].every(storeId)||
    !isTimestamp(item.occurredAt)||!validCurrencyCode(item.currency)||!storeId(item.productMinor)||
    ![item.internationalShipMinor,item.dutiesFeesMinor,item.localDeliveryMinor].every(nonnegativeMinor)||
+   (state==='policy_required'&&item.settlementState!=='policy_required')||
    !((item.outcome==='delivered'&&item.settlementState==='policy_required')||
      (item.outcome==='returned'&&item.settlementState==='not_delivered')))return fail();
   let total=item.productMinor;

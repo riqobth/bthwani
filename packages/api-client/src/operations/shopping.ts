@@ -6,6 +6,9 @@ import {isNonNilUuid,isTimestamp,nonnegativeMinor,record,storeId,validCurrencyCo
 
 type Schemas=components['schemas'];
 export type ShoppingRequest=Schemas['ShoppingRequest'];
+export type ShoppingSite=Schemas['ShoppingSite'];
+export type ShoppingSiteCreate=Schemas['ShoppingSiteCreate'];
+export type ShoppingSiteUpdate=Schemas['ShoppingSiteUpdate'];
 export type ShoppingQuote=Schemas['ShoppingQuote'];
 export type CreateShoppingRequestInput=Schemas['CreateShoppingRequestInput'];
 export type IssueShoppingQuoteInput=Schemas['IssueShoppingQuoteInput'];
@@ -60,11 +63,12 @@ function destination(v:unknown,customer:boolean) {
   customer&&(!text(v.address,240)||!text(v.recipientName,100)||!coordinates(v)))fail();
 }
 function request(v:unknown,customer:boolean):ShoppingRequest {
- if(!record(v)||!keys(v,['id','productUrl','optionsText','quantity','state','quote','acceptedQuoteRevision','revision','createdAt','updatedAt','destination'])||
+ if(!record(v)||!keys(v,['id','productUrl','optionsText','quantity','state','quote','acceptedQuoteRevision','revision','createdAt','updatedAt','destination',...('siteName' in v?['siteName']:[])])||
   !storeId(v.id)||!storeId(v.quantity)||!storeId(v.revision)||typeof v.productUrl!=='string'||
   !/^https?:\/\//.test(v.productUrl)||v.productUrl.length>2048||typeof v.optionsText!=='string'||Array.from(v.optionsText).length>500||
   typeof v.state!=='string'||!states.includes(v.state)||!isTimestamp(v.createdAt)||!isTimestamp(v.updatedAt)||
   (v.acceptedQuoteRevision!==null&&!storeId(v.acceptedQuoteRevision)))return fail();
+ if(v.siteName!==undefined&&v.siteName!==null&&(typeof v.siteName!=='string'||!v.siteName.trim()))return fail();
  destination(v.destination,customer);
  const q=v.quote===null?null:quote(v.quote);
  if(v.state==='quoted'&&!q)return fail();
@@ -122,8 +126,18 @@ function result(r:{response:Response;data?:unknown}):unknown {
 }
 function id(v:unknown){if(!storeId(v))bad()}
 function cursor(v?:number){if(v!==undefined)id(v)}
+function site(v:unknown):ShoppingSite {
+ if(!record(v)||!keys(v,['id','name','domain','active','revision'])||!storeId(v.id)||typeof v.name!=='string'||!v.name.trim()||
+ typeof v.domain!=='string'||!(/^[a-z0-9.-]+$/).test(v.domain)||typeof v.active!=='boolean'||typeof v.revision!=='string'||!(/^[1-9][0-9]*$/).test(v.revision))return fail();
+ return v as ShoppingSite;
+}
+function sites(v:unknown):ShoppingSite[]{if(!Array.isArray(v)||v.length>100)return fail();return v.map(site)}
 export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  shoppingSites:()=>bounded(async signal=>sites(result(await api.GET('/shopping/sites',{signal})))),
+  operatorShoppingSites:(s:Session)=>bounded(async signal=>sites(result(await api.GET('/operator/shopping/sites',{signal,headers:headers(s)})))),
+  createOperatorShoppingSite:(s:Session,b:ShoppingSiteCreate)=>bounded(async signal=>site(result(await api.POST('/operator/shopping/sites',{signal,headers:writeHeaders(s),body:b})))),
+  updateOperatorShoppingSite:(s:Session,id:number,b:ShoppingSiteUpdate)=>bounded(async signal=>{if(!storeId(id))bad();return site(result(await api.PUT('/operator/shopping/sites/{id}',{signal,headers:writeHeaders(s),params:{path:{id}},body:b})))}),
   operatorShoppingHubRequests:(s:Session,before?:number)=>bounded(async signal=>{
    cursor(before);
    const v=result(await api.GET('/operator/shopping/hub-requests',{signal,headers:headers(s),params:{query:before===undefined?{}:{before}}}));
@@ -161,8 +175,8 @@ export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientCont
    return request(result(await api.GET('/shopping/requests/by-key/{requestId}',{signal,headers:headers(s),params:{path:{requestId:key}}})),true);
   }),
   createShoppingRequest:(s:Session,b:CreateShoppingRequestInput)=>bounded(async signal=>{
-   if(!record(b)||!isNonNilUuid(b.requestId)||typeof b.productUrl!=='string'||b.productUrl.length>2048||
-    !/^https?:\/\//.test(b.productUrl)||!storeId(b.quantity)||(b.optionsText!==undefined&&
+   if(!record(b)||!isNonNilUuid(b.requestId)||!storeId(b.siteId)||typeof b.productUrl!=='string'||b.productUrl.length>2048||
+    !/^https:\/\//i.test(b.productUrl)||!storeId(b.quantity)||(b.optionsText!==undefined&&
      (typeof b.optionsText!=='string'||Array.from(b.optionsText).length>500)))bad();
    destinationInput(b.destination);
    return mutation(result(await api.POST('/shopping/requests',{signal,headers:writeHeaders(s),body:b})));

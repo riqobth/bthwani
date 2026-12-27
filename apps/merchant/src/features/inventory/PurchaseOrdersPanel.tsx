@@ -1,34 +1,16 @@
-import {PurchaseReceiptHistoryPanel} from './PurchaseReceiptHistoryPanel';
-import {ReplenishmentPanel} from './ReplenishmentPanel';
-import type {ReplenishmentEvidence} from '@bthwani/api-client';
-import type {LotCountActions} from './LotCountPanel';
-import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type StockLotBalance,type StockLotAdjustmentInput,
- type PurchaseOrderProgress,type PurchaseReceiptHistoryEntry,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import type {StockLocationActions} from './StockTransferPanel';
-import type {PurchaseCommand} from './purchase-order-slot';
+import type { PurchaseActions, StockLocationActions, PurchaseCommand } from './contracts';
+import { PurchaseReceiptHistoryPanel } from './PurchaseReceiptHistoryPanel';
+import { ReplenishmentPanel } from './ReplenishmentPanel';
+
+import { parseIntegerInput, ServiceError, validPurchaseLotInput, validRejectionInput, type PurchaseDeliveryRejection, validPurchaseOrderInput, validStockReceiptInput, validSupplierInput, type PurchaseOrderProgress, type PurchaseLot, type StockLocationBalances, type Supplier } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
 function today(){
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
  return ['year','month','day'].map(t=>parts.find(p=>p.type===t)?.value).join('-');
 }
-export type PurchaseActions={
- evidence:(itemId:number)=>Promise<ReplenishmentEvidence>;
- lotCounts:LotCountActions;
- read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
- lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
- searchLots:(code:string,before?:string)=>Promise<PurchaseLot[]>;
- lotBalances:(itemId:number,before?:string)=>Promise<StockLotBalance[]>;
- lotRecovery:(itemId:number,root:string)=>StockLotAdjustmentInput|'unavailable'|null;
- adjustLot:(itemId:number,root:string,input:StockLotAdjustmentInput)=>Promise<void>;
- receipts:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseReceiptHistoryEntry[]>;
- rejections:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseDeliveryRejection[]>;
- suppliers:(after?:string)=>Promise<Supplier[]>;
- recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;
- submit:(command:PurchaseCommand)=>Promise<void>;
-};
 export function PurchaseOrdersPanel({storeId,itemId,stockId,stockVersion,unit,actions,locations,busy}:{storeId:number;itemId:number;stockId:string;stockVersion?:string;unit:string;actions:PurchaseActions;locations:StockLocationActions;busy:boolean}){
  const [rows,setRows]=useState<PurchaseOrderProgress[]|null>(null),[suppliers,setSuppliers]=useState<Supplier[]|null>(null);
  const [supplierName,setSupplierName]=useState(''),[supplierId,setSupplierId]=useState<string|null>(null);

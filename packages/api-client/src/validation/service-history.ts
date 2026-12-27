@@ -2,7 +2,7 @@ import { ServiceError } from "../service-error";
 import { storeId } from "./primitives";
 
 export type HistoryQuery = { before?: number; id?: number };
-export type ServiceHistoryPage<T> = { active: T[]; items: T[]; more: boolean };
+type ServiceHistoryPage<T> = { active: T[]; items: T[]; more: boolean };
 
 export function validateHistoryQuery(query: HistoryQuery) {
   if ((query.before !== undefined && !storeId(query.before)) ||

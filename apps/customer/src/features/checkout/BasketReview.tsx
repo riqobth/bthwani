@@ -1,8 +1,8 @@
 import { formatMoney,ServiceError,type PublishedStore } from '@bthwani/api-client';
 import { Body,Button,Card,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import { useEffect,useState } from 'react';
-import type { Cart,StoreCarts } from '../cart/cart';
+import {draftQuantity,type Cart,type StoreCarts} from '../cart/cart';
 import { basketPage,inspectBasket } from './basket-review';
 import type { ReviewOutcome } from './basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -12,6 +12,7 @@ type Read=Awaited<ReturnType<Shop>>|'unavailable'|'not-found';
 
 function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;busy:boolean;onOpen:(id:number)=>void}){
  const [attempt,setAttempt]=useState(0);
+ const [expanded,setExpanded]=useState(false);
  const idsKey=Object.keys(cart).map(Number).sort((a,b)=>a-b).join(',');
  const [read,setRead]=useState<{shop:Shop;attempt:number;idsKey:string;result:Read}>();
  const result=read?.shop===shop&&read.attempt===attempt&&read.idsKey===idsKey?read.result:undefined;
@@ -23,6 +24,7 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
   return ()=>{active=false};
  },[id,shop,attempt,busy,idsKey]);
  const review=result&&typeof result==='object'?inspectBasket(result.store,result.offers,cart):undefined;
+ const lines=Object.values(cart);
  return <Card testID={`basket-review-${id}`} gap="sm" padding="lg">
   <ItemTitle>{result&&typeof result==='object'?result.store.name:`المتجر رقم ${id}`}</ItemTitle>
   <Body>{Object.keys(cart).length} أصناف</Body>
@@ -32,7 +34,24 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
   {review?.kind==='changed'?<Body role="alert" color="warning">راجع الأسعار أو الكميات في سلة هذا المتجر.</Body>:null}
   {review?.kind==='closed'?<Body role="status" color="warning">المتجر لا يستقبل طلبًا من هذه السلة حاليًا.</Body>:null}
   {review?.kind==='pickup-required'?<Body role="status" color="warning">هذه السلة المجانية تتطلب الاستلام من المتجر، وهو غير متاح الآن.</Body>:null}
-  {review?.kind==='reviewed'?<Body emphasis="strong">مجموع أصناف المتجر: {formatMoney(review.total,review.currency)}</Body>:null}
+  {review?.kind==='reviewed'?<>
+   <Stack gap="xs">
+    {(expanded?lines:lines.slice(0,3)).map(line=>{
+     const quantity=draftQuantity(line);
+     if(quantity===null)return null;
+     return <Row key={line.itemId} alignItems="center" justifyContent="space-between" gap="sm">
+      <Stack flex={1} gap="xs">
+       <Body emphasis="strong">{line.expected.title}</Body>
+       <Body color="muted">{quantity} × {line.expected.unit} · {formatMoney(line.expected.priceMinor,review.currency)}</Body>
+      </Stack>
+      <Body>{formatMoney(Number(BigInt(quantity)*BigInt(line.expected.priceMinor)),review.currency)}</Body>
+     </Row>;
+    })}
+    {lines.length>3?<Button compact variant="ghost" expanded={expanded}
+     onPress={()=>setExpanded(value=>!value)}>{expanded?'إخفاء بعض الأصناف':`عرض بقية الأصناف (${lines.length-3})`}</Button>:null}
+   </Stack>
+   <Body emphasis="strong">مجموع أصناف المتجر: {formatMoney(review.total,review.currency)}</Body>
+  </>:null}
   <Row gap="sm" flexWrap="wrap">
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة المتجر</Button>
    {result!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>:null}
@@ -40,8 +59,8 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
  </Card>;
 }
 
-export function BasketReview({carts,shop,busy,onOpen,onClose,outcomes,stores}:{
- carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void;outcomes:ReviewOutcome[];stores:PublishedStore[];
+export function BasketReview({carts,shop,busy,onOpen,onClose,closeLabel="العودة إلى المتاجر",outcomes,stores}:{
+ carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void;closeLabel?:string;outcomes:ReviewOutcome[];stores:PublishedStore[];
 }){
  const [requested,setRequested]=useState(0);
  const {page,pages,count,entries}=basketPage(carts,requested);
@@ -64,6 +83,6 @@ export function BasketReview({carts,shop,busy,onOpen,onClose,outcomes,stores}:{
    <Body>صفحة {page+1} من {pages}</Body>
    <Button variant="ghost" disabled={page+1>=pages||busy} onPress={()=>setRequested(page+1)}>السلال التالية</Button>
   </Row>:null}
-  <Button variant="ghost" disabled={busy} onPress={onClose}>العودة إلى المتاجر</Button>
+  <Button variant="ghost" disabled={busy} onPress={onClose}>{closeLabel}</Button>
  </Stack>;
 }

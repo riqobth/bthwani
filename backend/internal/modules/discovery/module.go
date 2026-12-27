@@ -3,6 +3,8 @@ package discovery
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -66,12 +68,37 @@ func (d Discovery) SaveFavoriteStore(w http.ResponseWriter, r *http.Request, id 
 func (d Discovery) RemoveFavoriteStore(w http.ResponseWriter, r *http.Request, id int64) {
 	d.state(w, r, id, pgtype.Bool{Bool: false, Valid: true})
 }
+
+func favoriteSelection(value string) ([]int64, map[int64]bool, bool) {
+	if len(value) == 0 || len(value) > 849 {
+		return nil, nil, false
+	}
+	parts := strings.Split(value, ",")
+	if len(parts) > 50 {
+		return nil, nil, false
+	}
+	ids := make([]int64, 0, len(parts))
+	seen := make(map[int64]bool, len(parts))
+	for _, part := range parts {
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || !httpapi.ValidSafeID(id) || strconv.FormatInt(id, 10) != part || seen[id] {
+			return nil, nil, false
+		}
+		ids = append(ids, id)
+		seen[id] = true
+	}
+	return ids, seen, true
+}
+
 func (d Discovery) ListFavoriteStores(w http.ResponseWriter, r *http.Request, p httpapi.ListFavoriteStoresParams) {
 	subject, ok := d.subject(w, r)
 	if !ok {
 		return
 	}
-	if len(r.URL.Query()["before"]) > 1 || (p.Before != nil && !httpapi.ValidSafeID(*p.Before)) {
+	values := r.URL.Query()
+	storeValues, selecting := values["storeIds"]
+	if len(values["before"]) > 1 || (p.Before != nil && !httpapi.ValidSafeID(*p.Before)) ||
+		(selecting && (len(storeValues) != 1 || len(values["before"]) > 0)) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -79,10 +106,22 @@ func (d Discovery) ListFavoriteStores(w http.ResponseWriter, r *http.Request, p 
 	if p.Before != nil {
 		cut = pgtype.Int8{Int64: *p.Before, Valid: true}
 	}
-	raw, err := d.queries.ListFavorites(r.Context(), queries.ListFavoritesParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: cut})
+	var ids []int64
+	var selected map[int64]bool
+	if selecting {
+		var valid bool
+		ids, selected, valid = favoriteSelection(storeValues[0])
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+	}
+	raw, err := d.queries.SelectFavorites(r.Context(), queries.SelectFavoritesParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: cut, StoreIds: ids,
+	})
 	respond(w, raw, err, func(raw []byte) bool {
 		var page httpapi.FavoriteStorePage
-		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && (selected != nil || len(page.Items) != 50)) {
 			return false
 		}
 		for i, item := range page.Items {
@@ -90,7 +129,7 @@ func (d Discovery) ListFavoriteStores(w http.ResponseWriter, r *http.Request, p 
 			if !httpapi.ValidTextField(item.Name, 100) {
 				return false
 			}
-			if !httpapi.ValidSafeID(id) || (p.Before != nil && id >= *p.Before) || (i > 0 && page.Items[i-1].StoreId <= id) {
+			if !httpapi.ValidSafeID(id) || (selected != nil && !selected[id]) || (p.Before != nil && id >= *p.Before) || (i > 0 && page.Items[i-1].StoreId <= id) {
 				return false
 			}
 		}
@@ -131,6 +170,21 @@ func (d Discovery) SetOrderStoreRating(w http.ResponseWriter, r *http.Request, i
 	}
 	d.orderRating(w, r, id, pgtype.Int4{Int32: score, Valid: true})
 }
+func validPublishedStoreRating(v httpapi.StoreRatingSummary, id int64) bool {
+	const maxSafe = int64(9007199254740991)
+	if v.StoreId != id || v.Count < 0 || v.Count > maxSafe || v.Total < 0 || v.Total > maxSafe || len(v.Counts) != 5 {
+		return false
+	}
+	var count, total int64
+	for i, n := range v.Counts {
+		if n < 0 || n > maxSafe {
+			return false
+		}
+		count += n
+		total += int64(i+1) * n
+	}
+	return count == v.Count && total == v.Total
+}
 func (d Discovery) GetPublishedStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
@@ -139,8 +193,26 @@ func (d Discovery) GetPublishedStoreRating(w http.ResponseWriter, r *http.Reques
 	raw, err := d.queries.StoreRating(r.Context(), id)
 	respond(w, raw, err, func(raw []byte) bool {
 		var v httpapi.StoreRatingSummary
-		return json.Unmarshal(raw, &v) == nil && v.StoreId == id && v.Count >= 0 && v.Count <= 9007199254740991 &&
-			v.Total >= v.Count && v.Total <= 9007199254740991 && (v.Count > 1801439850948198 || v.Total <= 5*v.Count)
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) != nil || len(fields) != 4 {
+			return false
+		}
+		for _, key := range []string{"storeId", "count", "total"} {
+			var n *int64
+			if json.Unmarshal(fields[key], &n) != nil || n == nil {
+				return false
+			}
+		}
+		var buckets []*int64
+		if json.Unmarshal(fields["counts"], &buckets) != nil || len(buckets) != 5 {
+			return false
+		}
+		for _, bucket := range buckets {
+			if bucket == nil {
+				return false
+			}
+		}
+		return json.Unmarshal(raw, &v) == nil && validPublishedStoreRating(v, id)
 	})
 }
 

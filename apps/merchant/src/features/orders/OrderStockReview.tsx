@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Body, Button, Stack } from '@bthwani/ui-expo/components';
-import type { Order, OrderTransitionInput, Session } from '@bthwani/api-client';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { Order, OrderTransitionInput, ProductClient as Client, Session } from '@bthwani/api-client';
 
 type Page = Awaited<ReturnType<Client['storeOrderStockReview']>>;
 type Review = {

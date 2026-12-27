@@ -21,6 +21,8 @@ def inspect_files(archive: Path, app: str) -> None:
         "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
         "infra/dev/expo-native-config.cjs", "packages/api-client/src/index.ts",
         "packages/ui-expo/src/features/order-conversation/OrderConversation.tsx",
+        "packages/brand/assets/native-icon.png", "packages/brand/assets/adaptive-foreground.png",
+        "packages/brand/assets/splash-mark.png",
     )
     for name in required:
         if not (archive / name).is_file():
@@ -39,17 +41,20 @@ def main() -> None:
     env = {**os.environ, "CI": "1", "EXPO_NO_TELEMETRY": "1"}
     with tempfile.TemporaryDirectory(prefix="bthwani-eas-archive-") as temp:
         for app in APPS:
-            archive = Path(temp) / app
-            result = subprocess.run(
-                [eas, "build:inspect", "--platform", "android", "--profile", "development",
-                 "--stage", "archive", "--output", str(archive)],
-                cwd=ROOT / "apps" / app, env=env, capture_output=True, text=True,
-                stdin=subprocess.DEVNULL, check=False,
-            )
-            if result.returncode:
-                raise SystemExit(f"{app}: EAS archive inspection failed (exit {result.returncode}); check CLI login and configuration.")
-            inspect_files(archive, app)
-            print(f"PASS {app} archive contents")
+            for profile, platform in (("development", "android"), ("qualification", "android"),
+                                      ("qualification", "ios")):
+                archive = Path(temp) / app / profile / platform
+                result = subprocess.run(
+                    [eas, "build:inspect", "--platform", platform, "--profile", profile,
+                     "--stage", "archive", "--output", str(archive)],
+                    cwd=ROOT / "apps" / app, env=env, capture_output=True, text=True,
+                    stdin=subprocess.DEVNULL, check=False,
+                )
+                if result.returncode:
+                    raise SystemExit(f"{app} {profile} {platform}: EAS archive inspection failed "
+                                     f"(exit {result.returncode}); check CLI login and configuration.")
+                inspect_files(archive, app)
+                print(f"PASS {app} {profile} {platform} archive contents")
 
 
 if __name__ == "__main__":

@@ -64,8 +64,23 @@ or conclusions. Record the reviewed revision, findings and limitations. When the
 host cannot provide authorized isolation, perform the strongest permitted
 review and leave any unmet mandatory independent review open. Subagents do not
 receive authority to push, create or merge pull requests, spend, disclose private
-data, modify reference repositories or perform destructive actions. Existing
+data, modify reference repositories or delete protected data. Assigned local
+development work may reset disposable synthetic data. Existing
 owner decisions and host restrictions remain in force.
+
+## Local development
+
+Local live development uses synthetic users, cities, hours, prices, subscription and funding terms, and simulated payments and settlements. Choose and change these values freely. Implement and test the complete journeys. Make values that change during normal operation configurable by the authorized actor. Selecting a store or pickup city needs no separate owner decision.
+
+All local development and test data are disposable. Delete, replace or regenerate them as needed without requesting owner approval. See [development and test data](#development-and-test-data) for database resets and migration rebuilds.
+
+Local accounts use `@example.invalid` addresses. Identity, mail and the
+database run on a private Docker network. A fixed bridge exposes the database
+and identity on loopback for local tools. Recovery mail stays in the local
+sink. Local app previews use synthetic positions and keep sharing inside the
+app. In-app notifications remain available. No external push provider is
+started. Payment fixtures are retained across simulator restarts and removed
+by a profile reset.
 
 ## Work and acceptance
 
@@ -74,6 +89,19 @@ This section is the canonical repository owner of engineering acceptance and rev
 Select ready outcomes by value, risk and dependencies; implement and verify directly in product branches. Inspect affected sources, consumers and permissions; coordinate shared writers. Maximize useful safe parallelism: run independent discovery, edits, builds, tests and remote checks concurrently when capacity and actual dependencies permit. Serialize conflicting writes, schema/generator operations and Git state changes; avoid oversubscription and repeated polling. Reuse existing Issues/Projects/PRs without a required one-to-one mapping between tasks and delivery units. Record material blockers, evidence and next action when useful, preserve recoverable work before it is at risk, continue independent work and close only on applicable integrated acceptance. When an outcome is complete or blocked, reassess ready work against current dependencies, value and risk. Combine related changes where this improves the usable outcome. Prefer reversible coherent increments without deferring cross-cutting invariants.
 
 GitHub Issues are the shared task and handoff record. Use the existing [BTHWANI Engineering project](https://github.com/orgs/riqobth/projects/1) as an optional view when useful. Its existing statuses and priorities can help coordinate work without duplicating issue content. Coordinate active writers on the same scope; a status or comment is not a lock. Use native issue relationships for genuine dependencies and sub-issues only for independently verifiable parts. A blocked item records its blocker and is reassessed when it changes.
+
+Apply structural review to every issue, from the first source inspection through
+acceptance. Trace the affected responsibility, data, contracts, generated outputs,
+consumers and checks. Expand the review when evidence reveals shared defects.
+Scale the depth to the actual impact. Correct proven structural defects at
+their owners before adding dependent behavior, remove superseded paths after
+verification, and apply the [development data policy](#development-and-test-data)
+to authorized resets. Record material findings and remaining acceptance in the
+owning issue. Closing requires evidence for the affected integrated behavior.
+Use the [work issue template](../.github/ISSUE_TEMPLATE/work.md) for new issues.
+When starting an existing issue, add the structural review checklist if absent.
+Record evidence and reasons for non-applicable items in the issue. The template
+links to this policy and does not establish acceptance by itself.
 
 Issue updates are mandatory during material work. At the start, identify the owning issue and confirm its scope and current state. Update its status when work actually starts if the existing workflow supports it. Record each coherent material outcome, newly discovered blocker or scope change, and the current state before switching to an independent task or ending the session. At a related local commit, check whether the issue already reflects the outcome and record it if needed. One concise comment may cover related changes. Routine edits and repeated unchanged test runs do not require comments. Updates do not require a push or PR.
 
@@ -87,7 +115,7 @@ Require 100% of mandatory criteria applicable to the current change, including a
 
 For SonarQube and other analyzers, check the rule against the actual revision, inputs, execution path and risk. Fix real defects at their source with the simplest sufficient change and regression evidence. Record non-applicability or a false positive on the individual finding with supporting evidence and recheck when assumptions change. Keep unresolved risks explicit. Preserve rules, thresholds, coverage and required checks. Missing analysis cannot establish a pass. Block only the affected scope when a mandatory gate is unmet.
 
-Development Ready: reproducible build/run/test/restore; Product Ready: admitted real journeys and mandatory security/device checks; Production Ready: additional approved release/operational/legal evidence. No claim based on health, screenshot, generated code or green partial CI.
+Development Ready: reproducible build/run/test/restore; Product Ready: admitted real Web journeys, backend/concurrency/permissions/recovery evidence and mandatory security checks (Android/iOS native device verification is not required to close issues); Production Ready: additional approved release/operational/legal evidence. No claim based on health, screenshot, generated code or green partial CI.
 
 Apply verification effort by actual change impact and reversibility, not a fixed ceremony: local routine changes need focused checks; cross-domain, contract, persistent data, security and financial changes need affected-consumer, negative, concurrency and failure/recovery evidence and applicable review. Derive assertions from intended behavior and invariants, not merely observed implementation; prove significant checks can reject representative wrong behavior. Keep cheap feedback frequent, broaden verification when evidence is uncertain or impact grows, and never omit an applicable mandatory check for speed. Stop the affected integration if mandatory evidence fails or is missing; continue genuinely independent authorized work. Reuse the existing evidence model rather than creating a separate checklist authority.
 
@@ -96,9 +124,7 @@ candidate and identify which findings depend on unmerged changes. Trace each
 material claim through the role, contract, owning code and SQL, failure and
 readback paths. Record source inspection separately from executed evidence.
 Historical migration fixtures must run against their matching schema version.
-For material engineering changes, use Spec Kit specification, plan, tasks
-and consistency analysis. Isolate initialization if it would compete with
-repository policy.
+Use Spec Kit for material engineering changes in a temporary workspace. Record proportionate requirements, plan, tasks and consistency review. Preserve durable decisions and evidence at their owners, then remove working files. Routine edits use focused checks.
 Record decisions at their existing owners and link evidence from the issue.
 A passing isolated migration run does not establish browser, device or release
 acceptance.
@@ -117,8 +143,7 @@ When resuming audit work, reconcile each affected finding against current
 source, valid evidence and its existing GitHub issue. Record the owning domain,
 remaining behavior, dependencies, acceptance evidence and next action in that
 issue. Mark historical findings resolved, superseded, deferred or awaiting an
-owner decision only with the reason and supporting reference. Keep the audit
-reports as historical evidence. Do not create duplicate tasks for the same
+owner decision only with the reason and supporting reference. Keep unique historical evidence and provenance in the [reference inventory](audits/REFERENCE-INVENTORY.ar.md) or the owning issue. Remove superseded reports once their relevant content has been preserved. Do not create duplicate tasks for the same
 outcome or infer acceptance from a checklist or historical test result.
 Close only after the applicable integrated evidence and review requirements
 in [Work and acceptance](#work-and-acceptance) are met. Record protected decisions
@@ -141,7 +166,7 @@ Link to an existing revision containing the report when it is absent from main.
 Recheck project status against the actual remaining work. A trace link, checked
 task or project status does not establish integrated acceptance.
 
-Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
+Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and rationale. Its approval does not establish implementation or release acceptance. Apply the following checks when the corresponding scope is affected.
 
 - Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
 - Exercise each fulfillment source, scoped address and attachment access at each stage, revoked assignments, approximate opportunity maps, arrival bells, countdown, bounded reminders and escalation without exposing personal phone numbers. Cover failed delivery, custody and appeals. Verify manual multi-order assignment for global shopping separately from nearby task offers.
@@ -160,7 +185,7 @@ For an admitted assistant memory or external channel, verify explicit opt-in and
 repository. It is a conversation instruction and requires no shell command.
 Additional user scope or stop instructions take precedence. The trigger grants
 no new permissions for pushes, pull requests, merges, external disclosure,
-spending, production or destructive actions. Scoped delegation follows
+spending or production. Local test data remains disposable. Scoped delegation follows
 [Delegation and coordination](#delegation-and-coordination) and host restrictions.
 
 On invocation, read the applicable instructions and decision owners, inspect
@@ -247,6 +272,19 @@ timing ceremony is required.
 
 ## Defects, evidence and continuous improvement
 
+For every change, inspect the affected responsibility from its source of truth
+through data, contracts, generated outputs, application consumers, tests and
+operational tooling. Follow dependencies outward when evidence points to a
+shared defect. No existing path is exempt from review. Classify findings as
+verified defects, unfinished scope or unverified candidates. Record the owner,
+impact and next action for material findings in the owning issue.
+
+For a proven structural defect, choose the complete replacement at its owner.
+Plan the data transition, regenerate derived outputs, update consumers and verify
+the integrated behavior before removing superseded paths. Check that test
+selection covers affected consumers and broadens when ownership is unknown.
+Do not declare completion while applicable mandatory acceptance remains open.
+
 Keep the product clean throughout development. At each coherent change,
 remove superseded code, tests, assets and guidance after verifying their
 consumers and recovery needs. Keep unfinished behavior explicitly scoped and
@@ -278,12 +316,11 @@ of valid data and behavior, verify affected consumers and recovery, then remove
 the superseded implementation and unnecessary layers as part of the replacement.
 Do not leave obsolete paths active. A necessary compatibility path must have
 an owner, a demonstrated need and a removal condition. Preserve independent
-domain rules and valid data. Never use forced deletion to discard others' work
-or protected data; destructive operations require applicable authorization.
+domain rules and valid data. Never discard others' work or protected data.
+Local development and test data may be reset as needed.
 Verify the integrated journey across affected applications and record the
 result at the owning issue. Keep acceptance open for unresolved gaps.
-Do not perform destructive data operations or discard others' work without
-applicable authorization. Continue independent work if correction is blocked.
+Continue independent work if correction is blocked.
 
 Verify regression at the owner and affected consumers. Add checks that detect
 recurrence where feasible. Temporary containment requires a recorded cause,
@@ -306,11 +343,34 @@ For optional paid intelligence, verify denied and stale availability, zero budge
 
 Do not constrain development; control effects and acceptance. Do not prescribe one execution method; choose the fastest correct and sufficient method for the actual case. Use a fast local edit-preview-test-correct loop from checked-out product source with authorized isolated synthetic services. Local development does not require commit, push, CI, PR, signing, a final outbound license, commercial distribution audit, registry publication or production credentials. Establish rights for the actual use/import/publication and current code security, data/money integrity and applicable verification now. Defer unrelated operational, commercial distribution and release gates until relevant; do not claim their acceptance. A missing requirement blocks only the affected use or acceptance; save authorized progress and continue independently. Mocks and stale artifacts are not integration evidence.
 
-Use native pnpm Workspaces and Expo/Metro/Fast Refresh for Customer, Merchant and Captain across their supported targets; Vite HMR for Operator; Go Modules and the selected Air reload/build tooling; Docker Compose for necessary isolated infrastructure. Follow the source resolution rules in [ARCHITECTURE](ARCHITECTURE.md#target-structure). Prefer direct local source consumption or automatically refreshed derived outputs; prove actual resolution, not just manifest declarations. Reuse native dependency stores, compiler caches and compatible native development builds. Evaluate host versus container execution using actual resource use, isolation, reproducibility and feedback time; do not prescribe full-container rebuilds or run every application and reference project permanently.
+Use native pnpm Workspaces and Expo/Metro/Fast Refresh for Customer, Merchant and Captain across their supported targets; Vite HMR for Operator, including the workspace package source directories; Go Modules and the selected Air reload/build tooling; Docker Compose for necessary isolated infrastructure. Follow the source resolution rules in [ARCHITECTURE](ARCHITECTURE.md#target-structure). Prefer direct local source consumption or automatically refreshed derived outputs; prove actual resolution, not just manifest declarations. Reuse native dependency stores, compiler caches and compatible native development builds. Evaluate host versus container execution using actual resource use, isolation, reproducibility and feedback time; do not prescribe full-container rebuilds or run every application and reference project permanently.
 
-Nx 24.1.1 supplements native workspace tools: use `pnpm exec nx affected -t typecheck` with an explicit base/head or changed-file scope, `pnpm exec nx run-many -t typecheck`, and `pnpm exec nx run-many -t build:web` when useful. Nx reads the seven existing JS workspace projects and their declared relationships; the shared typecheck inputs also include the canonical HTTP contract and lock/config files. Use local cache for repeat TypeScript checks only, with matching sources, dependency inputs and toolchain. For authoritative CI, bypass that cache and build the selected Web targets with native Expo/Vite commands through Nx (two concurrent tasks by default). Do not use Nx affected output alone to decide Go, SQL, migration, runtime, native-device or security acceptance. Real journeys and Web exports remain uncached. Keep Metro, Vite, Air, source snapshots and database lifecycle independent of Nx. Keep Nx Cloud and remote cache disabled until access, trusted writers, cache provenance, privacy and useful measured benefit are qualified; never require cloud access for local development or full acceptance. Broaden scope if the dependency impact is uncertain.
+Nx 24.1.1 supplements native workspace tools: use `pnpm exec nx affected -t typecheck` with an explicit base/head or changed-file scope, `pnpm exec nx run-many -t typecheck`, and `pnpm exec nx run-many -t build:web` when useful. Nx runs through the private `@bthwani/nx-tools` workspace with its TypeScript 6 peer. The root and application compilers use TypeScript 7.1; legacy AST consumers explicitly import `typescript-legacy`. Expo SDK 58.1.5 recommended TypeScript ~6.0.3 when qualified. The workspace checks the explicit exception with `check:workspace`. Nx retains its TypeScript 6 peer and legacy AST consumers use the `typescript-legacy` alias. Requalify when the SDK or those consumers change. Nx reads the JS workspace projects and their declared relationships; the shared typecheck inputs also include the canonical HTTP contract and lock/config files. Use local cache for repeat TypeScript checks only, with matching sources, dependency inputs and toolchain. For authoritative CI, bypass that cache and build the selected Web targets with native Expo/Vite commands through Nx (two concurrent tasks by default). Do not use Nx affected output alone to decide Go, SQL, migration, runtime, native-device or security acceptance. Real journeys and Web exports remain uncached. Keep Metro, Vite, Air, source snapshots and database lifecycle independent of Nx. Keep Nx Cloud and remote cache disabled until access, trusted writers, cache provenance, privacy and useful measured benefit are qualified; never require cloud access for local development or full acceptance. Broaden scope if the dependency impact is uncertain.
 
-Biome 2.6.11 (`biome.json`) provides selective JS/TS/JSON linting and formatting on modified or new files only (`pnpm exec biome lint --staged` locally before committing, and `pnpm exec biome lint --changed --since=main` on committed branch diffs), keeping `noReactNativeRawText` active with BTHWANI's semantic text wrappers (`Body`, `Title`, `SectionTitle`, `ItemTitle`, `Button`) and forbidding repository-wide mass reformatting. Use native refresh, editor diagnostics and targeted checks per edit. After a failure, reproduce and verify the corrected behavior at its owner and affected consumers first. Do not restart the full runtime harness for each small edit or test-driver repair. Run the full harness when required for coherent integration acceptance or when impact cannot be isolated reliably. If the harness has no focused mode, use the existing owner tests or a focused browser journey where sufficient, and retain the full run for applicable acceptance. Never report focused evidence as full acceptance. For a logical unit, use `pnpm run check:live` when HEAD already has valid evidence. It selects checks for staged, unstaged and new non-ignored files against HEAD. Add affected owner tests as needed. Use `pnpm run check:fast` for accumulated branch changes against the merge base with origin/main, including local edits. Qualify the coherent integration candidate once with applicable runtime (`./dev`), browser (`BTHWANI_BROWSER_CHANNEL=chrome BTHWANI_BROWSER=1 ./dev`), migration (`tools/locked-migrate/verify.py` for new migrations), Postman, CI and review checks. Repeat affected checks when evidence becomes invalid. Continue independent work during CI.
+Biome 2.6.11 (`biome.json`) provides selective JS/TS/JSON linting and formatting on modified or new files only (`pnpm exec biome lint --staged` locally before committing, and `pnpm exec biome lint --changed --since=main` on committed branch diffs), keeping `noReactNativeRawText` active with BTHWANI's semantic text wrappers (`Body`, `Title`, `SectionTitle`, `ItemTitle`, `Button`) and forbidding repository-wide mass reformatting. Use native refresh, editor diagnostics and targeted checks per edit. After a failure, reproduce and verify the corrected behavior at its owner and affected consumers first. Do not restart the full runtime harness for each small edit or test-driver repair. Run the full harness when required for coherent integration acceptance or when impact cannot be isolated reliably. If the harness has no focused mode, use the existing owner tests or a focused browser journey where sufficient, and retain the full run for applicable acceptance. Never report focused evidence as full acceptance. For a logical unit, use `pnpm run check:live` when HEAD already has valid evidence. It selects checks for staged, unstaged and new non-ignored files against HEAD. Add affected owner tests as needed. Use `pnpm run check:fast` for accumulated branch changes against the merge base with origin/main, including local edits. Qualify the coherent integration candidate with applicable clean build (`./dev`), runtime smoke (`./dev live check ROLE` after starting the required local scope), interactive browser journeys, migration, Postman, CI and review checks. Replace ROLE with the affected application. The build and smoke commands do not exercise a browser. For new migrations, use the local migration executor on an isolated synthetic database and verify the relevant schema boundary and durable readback. Repeat affected checks when evidence becomes invalid. Continue independent work during CI.
+
+### Three local feedback levels
+
+1. Start only the app being developed with `pnpm dev:merchant` (or the matching
+   role). Run `pnpm dev:quality merchant` alongside it for save-time formatting,
+   lint and TypeScript diagnostics. Use `pnpm dev:quality api` for Go formatting
+   and package vetting. Metro, Vite and Air handle live refresh. The watcher
+   touches changed source files only and skips generated files.
+2. After a logical change, run `pnpm check:live` for changed-source checks and
+   `pnpm check:runtime merchant` for a read-only smoke check of the running app,
+   API, identity, payments and database-backed public read. Run the affected
+   integration or browser journey when behavior crosses those boundaries.
+3. Before integration, run `pnpm check:fast` for accumulated changes and
+   `pnpm build:affected` for affected Web builds. Check dependency advisories and
+   security findings when relevant. `pnpm check:dependencies` verifies cached Go
+   modules and audits JavaScript dependencies. The audit contacts the registry.
+   Run the applicable migration, API, browser and native qualification and retain
+   independent CI checks for the integration candidate.
+
+The smoke check does not start services, change data or certify a complete user
+journey. Use the active profile with `--profile NAME` when needed. Run broader
+checks when impact is uncertain. No full build, browser suite or dependency audit
+is needed on every save.
 
 ### Environment lifecycle
 
@@ -319,7 +379,67 @@ packages or supply-chain metadata. The install remains frozen, script-free and
 subject to strict peer and supply-chain checks. Offline qualification requires
 the corresponding cache entries to be populated first.
 
-When runnable units exist, provide one simple native development entrypoint and targeted start/status/diagnostic/stop operations for the needed scope. The intended command interface may include pnpm dev, dev:customer, dev:merchant, dev:captain, dev:operator, check, test, generate and db:migrate; qualify and document each only when it actually works. No empty scripts or FieldMarketer startup command while that application is deferred. Discover existing processes, ownership, ports, configuration, dependencies and readiness before starting. Repeated startup must reuse compatible owned services or clearly report conflicts, not create duplicates or kill unrelated processes. Report actual active scope, reachable addresses, readiness, errors and relevant logs; bind to loopback by default and authorize only necessary device access. Stop/restart only the selected owned scope, preserve persistent development data and unaffected sessions, and never silently reset volumes. Disposable isolated test environments may be recreated explicitly. Do not stop or modify legacy environments by implication.
+When runnable units exist, provide one simple native development entrypoint and targeted start/status/diagnostic/stop operations for the needed scope. The intended command interface may include pnpm dev, dev:customer, dev:merchant, dev:captain, dev:operator, check, test, generate and db:migrate; qualify and document each only when it actually works. No empty scripts. Discover existing processes, ownership, ports, configuration, dependencies and readiness before starting. Repeated startup must reuse compatible owned services or clearly report conflicts, not create duplicates or kill unrelated processes. Report actual active scope, reachable addresses, readiness, errors and relevant logs; bind to loopback by default and authorize only necessary device access. Stop/restart only the selected owned scope, preserve persistent development data and unaffected sessions, and never silently reset volumes. Disposable isolated test environments may be recreated explicitly. Do not stop or modify legacy environments by implication.
+
+Run `./dev live up all` for the fixed development environment. It serves
+Customer, Merchant, Captain and Operator on Web and starts Metro for the three
+mobile applications. On authorized Android devices with installed development
+clients, it requests each mobile launch and leaves Customer in the foreground.
+Android can display one foreground app at a time. The launch request does not
+prove the full native journey. iOS clients require a compatible build and an
+authorized connection to the local services. Linux cannot run an iOS simulator.
+
+While the mobile services are running, the Android bridge restores missing
+ADB reverse mappings when an authorized device reconnects. It leaves mappings
+to other destinations untouched and reports conflicts in its service log.
+Closing an app does not itself remove the mappings. A disconnected device must
+be authorized and connected to ADB before the bridge can restore them.
+
+The Android development clients are configured to reopen their own Metro
+server from the app icon. This setting is embedded in the native binary.
+Existing clients built with the launcher-only setting need a new qualified
+native build to gain this behavior. The launch requests from `up all` work
+with the existing clients.
+
+During an API source edit, Air keeps the running, verified API available if
+the next build fails. A successful build replaces it. A cold start requires a
+binary verified against the applied schema. Migration qualification and
+activation remain separate steps. A successful reload can still cause a brief
+connection interruption, so clients must support recovery.
+
+Repeat the command safely to reuse the environment. Use `./dev live check all`
+for the read-only runtime smoke check and `./dev live stop all` to stop services
+while retaining data. Explicit `--profile NAME` isolates test data and shares
+the same ports, so stop the selected test profile before using development.
+Legacy `active-profile` files no longer select the daily environment.
+
+`./dev live reset` deletes the development database volume and local synthetic
+state. Use `--profile NAME` to reset a selected local test profile. Run
+`./dev live up all` with the same profile afterward to rebuild it. No confirmation
+flag is needed. An interrupted reset blocks that profile's startup until the
+reset completes.
+
+`./dev live up` refreshes the migration checksum manifest from the current SQL
+sources. New migrations apply to the local database. If an already applied
+migration changes, reset the local profile and start it again to rebuild from
+the current stream. The runtime checks the resulting schema before activation.
+
+Docker cleanup is scoped to the checkout and selected profile. The Compose
+project owns its database volume and local network. Use the lifecycle commands
+above to stop or reset it. Check ownership before removing any additional
+container, network, volume or image. Other checkouts and reference environments
+may share images or similarly named resources. Leave resources with unknown
+ownership intact. Do not use global prune commands for a project reset.
+
+Validate the tracked composition from the repository root with
+
+```sh
+LIVE_STATE=/tmp/bthwani-compose-validation docker compose --env-file /dev/null -f infra/dev/compose.yaml config --quiet
+```
+
+Rebuild the selected local profile after a changed applied migration, then run
+`./dev live check all`. Docker readiness alone does not establish API or
+application readiness.
 
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
 
@@ -340,6 +460,55 @@ the exact candidate. Continue independent local work during CI; do not rerun
 full suites or trigger CI for every edit. Verify selection changes with positive
 and negative cases so faster feedback cannot silently omit required checks.
 
+### Development and test data
+
+All development and test data are treated as fictional and disposable. This
+includes accounts, orders, inventory, classifications, transactions, fixtures,
+generated data and copies of development and test data, regardless of format.
+When correcting the product structure, replace or regenerate these data as
+needed. Do not preserve obsolete fixtures or create migrations solely to retain
+their contents. Verify the new structure and business invariants with current
+fixtures. Historical migration verification still uses fixtures appropriate to
+the schema being tested.
+
+For routine schema changes, add a new ordered, domain-attributed migration in
+`backend/database/migrations/`. If structural correction changes an already
+applied local migration, reset the confirmed disposable local profile and
+rebuild it from the current stream. Do not introduce compatibility code solely
+to preserve synthetic records. Distinguish product reference data required at
+startup from sample accounts, orders and transactions used only for testing.
+
+No category of local development or test data requires preservation for product
+compatibility. This includes local database volumes and generated configuration.
+Verify the target is the intended local environment, then reset or recreate it
+as needed without owner approval. Do not add compatibility migrations or code
+solely to preserve discarded test records. When retaining a database, keep its
+applied migration history consistent with the migration stream.
+
+When a full migration rebuild is selected and every affected environment can
+be recreated without a persistent consumer of the old history, replace the
+entire migration stream. Follow this sequence.
+
+1. Review the final required tables, functions, relationships, constraints and
+   privileges against product behavior and their consumers.
+2. Build a new ordered stream from scratch, organized by responsibility and
+   dependency. Remove unnecessary historical duplication.
+3. Verify the replacement, then remove all superseded migration files from the
+   current source. Keep Git history recoverable.
+4. Reset the confirmed disposable development and test databases. Generate
+   current synthetic fixtures when needed.
+5. Regenerate sqlc bindings, update migration checksums, runtime tooling and
+   tests, and remove compatibility tooling that no longer has consumers.
+6. Create a fresh database and apply the full stream. Verify runtime privileges,
+   orders, inventory, finance, concurrency, recovery and affected journeys.
+
+If an environment contains real data or a persistent consumer needs the old
+history, preserve its commitments through an authorized transition. Correct
+its schema with forward migrations and verify the upgrade path. Every migration
+remains open to structural review. Verify financial integrity, inventory,
+authorization, concurrency and recovery against the affected behavior even
+when all records are synthetic.
+
 ### Dependency-aware update loop
 
 On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification. Run fresh SQL bindings with `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py`. The generator stages the migrations and adapts sqlc’s handling of the function rename in migration 224. The canonical migration remains unchanged.
@@ -355,7 +524,7 @@ On save or completion of an affected build, detect real source, configuration, c
 | Test or documentation | Run relevant fast checks; no unrelated product runtime restart. |
 | Native platform dependency/build configuration | Qualified native rebuild only when required; reuse compatible builds for ordinary JS/TS changes. |
 
-Use one authorized migration executor/lock for the development database. Do not automatically run destructive, unreviewed or incompatible migrations. Keep applied migration history immutable on persistent environments and retain development data by default. If a build, generator, migration or compatibility check fails, expose its actionable cause and block dependent activation; retain the last compatible state only when safe and identify it as stale, otherwise stop the affected scope safely. Preserve unrelated services, data and sessions. Resume automatically on correction where safe; require explicit authorized action for unsafe recovery. Compose watch alone does not establish these guarantees.
+Use one migration executor and lock for the confirmed development database. When the applied history is incompatible with a rebuilt local stream, reset or recreate the disposable profile under [Development and test data](#development-and-test-data), then apply the current stream. This local action needs no owner approval. Do not apply an incompatible reset to shared or persistent environments with consumers that require preservation. If a build, generator, migration or compatibility check fails, expose its actionable cause and block dependent activation; retain the last compatible state only when safe and identify it as stale, otherwise stop the affected scope safely. Preserve unrelated services, data and sessions. Resume automatically on correction where safe; require explicit authorized action for unsafe recovery. Compose watch alone does not establish these guarantees.
 
 ### Agent-verifiable development and acceptance
 
@@ -363,21 +532,21 @@ The default live feedback loop for a web-capable change is an authorized agent u
 
 Prefer the Web target for fast iteration on shared application behavior and for Operator, using Expo Fast Refresh or Vite HMR from the actual workspace sources. Pair the interactive journey with the cheapest reliable affected checks, such as owner unit tests, type checks, contract/consumer tests or real database integration as the change requires. Browser automation (Playwright where qualified) makes important journeys reproducible. A server health response, successful build, screenshot, mock-only flow or passing unit test alone does not prove the user journey works. Re-read the resulting behavior from the running application.
 
-Add Android/iOS simulator or device verification when the changed behavior depends on native APIs, platform-specific layout/input/lifecycle, or when the applicable acceptance requires that target. Choose the fastest sufficient target at reasonable cost. Use a physical device when acceptance requires one or simpler targets cannot establish the behavior. Web success does not establish native behavior. Conversely, do not rebuild or retest mobile targets for ordinary shared UI changes when qualified Web evidence is sufficient for the current development iteration. Keep broader target requirements attached to the applicable acceptance rather than slowing every edit.
+Android/iOS simulator or device verification is not required to close issues. Add it only when explicitly requested, for native-only release qualification, or when diagnosing behavior that depends strictly on native APIs or platform-specific OS lifecycle. Choose the fastest sufficient target at reasonable cost. Web success does not establish native behavior, so note untested native-only behavior honestly without blocking issue closure when Web, contract, and backend verification (concurrency, permissions, recovery) pass. Keep native target checks separate from ordinary issue acceptance.
 
-For shared UI, navigation and form changes, first exercise the affected journey
-in Chrome and use focused Playwright tests where qualified. Repeat native
-checks only when native inputs or behavior changed, previous evidence became
-invalid, or the applicable acceptance requires a native result. Group related
-native checks at a coherent checkpoint when safe. Record the target, tested
-revision and remaining native acceptance. A Web viewport is not a device.
-Keep native-only failures with the native owner; continue independent Web work.
+For shared UI, navigation and form changes, exercise the affected journey
+in Chrome and use focused Playwright tests where qualified. Do not repeat
+native checks or keep issues open waiting for Android/iOS evidence when Web
+and backend acceptance pass. Record the target and tested revision honestly;
+a Web viewport is not a device. Keep native-only failures with the native
+owner; continue independent Web work and close issues on Web plus backend
+acceptance.
 
 Use only authorized local development accounts and synthetic fixtures. Do not bypass authentication, authorization, tenant boundaries or other controls to make exploration easier, and do not expose secrets or private data. If the required local scope, browser/device capability or access is unavailable, report the exact limitation and continue independent checks that remain useful. Do not claim an unobserved journey or unsupported platform parity. Expand verification to integration, negative cases, concurrency, failure/recovery and security according to the change's actual impact.
 
 Qualify the local development loop alongside the first real vertical slice, and extend its acceptance as components appear. Test clean-source startup and repeat startup without duplicates; correct local source resolution; actual edit-to-visible for admitted Expo and Operator surfaces; Go reload; shared package propagation; canonical contract and SQL generation; safe migration with retained data; failed build/generation/migration and safe recovery after correction; compatible state preservation and scoped stop/restart; affected checks; no unrelated rebuild/restart on documentation changes; independence from old/lab workspaces and production systems. Exercise relevant native device builds when available; not-yet-present components are not passed. Record the exact tested source, tools, running scope, environment, timings and results; distinguish pass, fail, blocked and not applicable. Measure cold startup, edit-to-visible/feedback, incremental build/test, recovery time, resource use, avoidable manual steps and time to accepted outcome against representative changes on Lenovo. Establish targets from measured behavior; aim for seconds for simple edits where feasible, not unsupported fixed guarantees. Remove repeated safe manual work and demonstrated bottlenecks without adding unnecessary tooling or weakening correctness.
 
-For essential platform features, verify the required official packages are declared, resolved, configured and exercised on affected targets. Use the platform compatibility checks and native verification where behavior requires it. Pin supported tools and lockfiles at actual build owners; qualify dependencies for the intended use (source/rights, versions, resolved graph, security, compatibility, reproducibility and affected behavior). Use existing native mechanisms and still-valid evidence; do not prequalify unrelated tools or all target platforms before work on a ready outcome. Full artifact/distribution notices and production operations are required when applicable, not before independent source development. Follow [selected technical foundations](ARCHITECTURE.md#selected-technical-foundations): PostgreSQL, pgx, sqlc, Goose and Expo-compatible dependencies; sqlc does not execute migrations. Qualify actual Web/native builds and device behavior for applicable acceptance. Mobile native acceptance requires Android physical tests and an iOS simulator build where available, using qualified EAS Remote exclusively for Android/iOS native binary builds in the current environment; Lenovo remains the local source, Metro, export-verification and device execution host, not a native binary build host; a simulator is not iPhone runtime proof. Missing device evidence blocks only the affected acceptance, not independent development. No paid builds, signing changes or publication without authorization.
+For essential platform features, verify the required official packages are declared, resolved, configured and exercised on affected targets. Use the platform compatibility checks and native verification where native-only behavior requires it. Pin supported tools and lockfiles at actual build owners; qualify dependencies for the intended use (source/rights, versions, resolved graph, security, compatibility, reproducibility and affected behavior). Use existing native mechanisms and still-valid evidence; do not prequalify unrelated tools or all target platforms before work on a ready outcome. Full artifact/distribution notices and production operations are required when applicable, not before independent source development. Follow [selected technical foundations](ARCHITECTURE.md#selected-technical-foundations): PostgreSQL, pgx, sqlc, Goose and Expo-compatible dependencies; sqlc does not execute migrations. Qualify actual Web builds and browser journeys for issue closure. Android/iOS physical device and iOS simulator builds are not required to close issues; when native builds are explicitly requested for release qualification or native-only APIs, use qualified EAS Remote exclusively for Android/iOS native binary builds in the current environment (Lenovo remains the local source, Metro, export-verification and device execution host, not a native binary build host; a simulator is not iPhone runtime proof). No paid builds, signing changes or publication without authorization.
 
 ## Engineering toolchain and skills
 
@@ -385,7 +554,7 @@ React Compiler is enabled for Customer, Merchant, Captain and Operator. Improve 
 
 Use [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) as the first reference for practical Codex development and [Anthropic AI-Native SDLC](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) as a secondary reference for the development lifecycle, within BTHWANI’s existing rules.
 
-Use the simplest qualified native tool for each responsibility, with explicit precedence of AGENTS, PRODUCT, ARCHITECTURE and DEVELOPMENT over external agent skills or templates. Git/GitHub and the engineering project own work and source history; use ripgrep and language-native navigation/LSP for routine discovery, Graphify or structural analysis only when it materially improves understanding. Run Graphify on demand rather than on a blind background polling timer, avoid duplicate local and cloud reviews or scans (such as CodeRabbit or Sonar) on the same exact revision, and prefer concise failure output from deterministic local checks so automation handles routine validation without wasting AI context or waiting in polling loops. Spec Kit is mandatory for material engineering changes, including substantial features, architectural or cross-domain contract changes, and changes with significant correctness, security, financial or persistence risk. Reuse approved specifications and plans. Maintain the specification, plan, tasks and consistency analysis as the implementation evolves. Verify tasks against actual evidence. Use an isolated workspace when initialization would overwrite existing specifications or introduce a competing constitution. Routine low-risk edits use the applicable native checks. Link decision-relevant artifacts and acceptance evidence to the owning GitHub issue and canonical contracts; do not create a competing constitution, independent task tracker or separate source of authority. Use authorized capable tools under the same repository rules; product execution must not depend on a particular agent.
+Use the simplest qualified native tool for each responsibility, with explicit precedence of AGENTS, PRODUCT, ARCHITECTURE and DEVELOPMENT over external agent skills or templates. Git/GitHub and the engineering project own work and source history; use ripgrep and language-native navigation/LSP for routine discovery, Graphify or structural analysis only when it materially improves understanding. Run Graphify on demand rather than on a blind background polling timer, avoid duplicate local and cloud reviews or scans (such as CodeRabbit or Sonar) on the same exact revision, and prefer concise failure output from deterministic local checks so automation handles routine validation without wasting AI context or waiting in polling loops. Use Spec Kit for material engineering changes. Run its planning and consistency analysis in a temporary directory and record results in the owning issue. A permanent specs directory is unnecessary. Reuse approved decisions and existing specifications where useful. Keep acceptance aligned with implementation and verify it against actual evidence. A new specification or tool invocation is unnecessary for every change. Isolate initialization when it would overwrite existing work or introduce competing policy. Preserve durable decisions and evidence before removing superseded working documents. Link decision-relevant artifacts and acceptance evidence to the owning GitHub issue and canonical contracts; do not create a competing constitution, independent task tracker or separate source of authority. Use authorized capable tools under the same repository rules; product execution must not depend on a particular agent.
 
 OpenAPI remains the HTTP contract authority. Use qualified Postman CLI saved local requests/collections for affected HTTP contracts when they add reproducible acceptance, contract or failure evidence beyond owner-native Go/SQL tests. Preserve mandatory integration checks. Derive or reconcile collections from the canonical contract; mocks and captured traffic are not real integration proof. Keep reusable assertions and synthetic fixtures at their actual owners; pin tools, verify invocation, exit status and report scope. Do not require cloud sync, paid monitors or disclosure of private data; qualify local execution and reporting behavior before use. Avoid redundant runners or duplicate hand-maintained contracts. Playwright is the designated Web journey and visual-test framework; qualify axe-core for relevant automated accessibility checks alongside manual tests. Maestro and ADB support native journeys and Android diagnostics; use actual authorized devices or supported builds, not claimed parity. AI exploratory testing supplements, never replaces, reproducible mandatory checks.
 
@@ -397,20 +566,21 @@ Use qualified Expo and React Native guidance first for Expo implementation, Expo
 | Brand (`brand`) | Evaluate and maintain BTHWANI visual identity, semantic palette, Arabic/Latin typography, imagery, iconography and brand consistency when those responsibilities are affected. |
 | Design System (`design-system`) | Define or evolve shared semantic tokens, renderer mappings, component states, variants and reusable patterns when system or shared presentation responsibilities are affected. |
 | Impeccable (`impeccable`) | Apply relevant design, critique, motion, refinement and audit guidance throughout affected UI work, critically inspect the real rendered and interactive result, and resolve material quality defects. |
+| Unslop (`unslop`) | Optional complementary visual critique for screens needing polish. Inspect actual rendering and Arabic/RTL, record concrete findings and verify accepted refinements against the existing design system. |
 
-Use the applicable skills throughout the living implementation and verification loop, not as one-time optional consultations or a fixed sequence of four passes. Apply all four responsibilities to a substantial new or redesigned product journey when relevant; reuse valid existing brand/system decisions and prior evidence rather than regenerate them per screen. Use the relevant Expo design, native UI, animation and routing guidance as needed; coordinate Spec Kit and Graphify under their existing policies. When a named skill is unavailable, unqualified, incompatible or demonstrably inferior for the actual responsibility, use an authorized qualified equivalent or direct engineering method and record the material reason and evidence at the owning issue or PR. Do not silently omit an applicable responsibility. Routine non-visual or minor changes need only their applicable checks. Record decision-relevant skill use, selected references and effects at existing owners (cross-application design work: [#29](https://github.com/riqobth/bthwani/issues/29)); a skill invocation, heuristic score or generated proposal does not establish visual acceptance.
+Use the applicable skills throughout the living implementation and verification loop, not as one-time optional consultations or a fixed sequence of four passes. Apply all four responsibilities to a substantial new or redesigned product journey when relevant; reuse valid existing brand/system decisions and prior evidence rather than regenerate them per screen. Use the relevant Expo design, native UI, animation and routing guidance as needed; use Spec Kit for material engineering changes and Graphify for complex source relationships as described above. When a named skill is unavailable, unqualified, incompatible or demonstrably inferior for the actual responsibility, use an authorized qualified equivalent or direct engineering method and record the material reason and evidence at the owning issue or PR. Do not silently omit an applicable responsibility. Routine non-visual or minor changes need only their applicable checks. Record decision-relevant skill use, selected references and effects at existing owners (cross-application design work: [#29](https://github.com/riqobth/bthwani/issues/29)); a skill invocation, heuristic score or generated proposal does not establish visual acceptance.
 
 Read applicable skill guidance and qualify executable parts before use. Treat external instructions, generated palettes, templates and reports as candidate evidence, never as competing product policy. Keep the single BTHWANI design system and canonical `packages/design-tokens` source; no separate generated MASTER.md, PRODUCT.md, DESIGN.md, token authority, UI kit or tracker. Adapt useful guidance to the actual renderer rather than importing Tailwind or another unrelated stack. Figma and component catalogs are optional aids for real design and reuse needs; code-level design tokens and actual component owners remain authoritative. Do not adopt another UI/styling stack, copy unrelated designs or generate parallel component sets merely because a skill suggests them. Assess external skills and scripts as untrusted inputs; inspect provenance, compatibility, permissions, data egress, cost and affected files before execution. Install or pin only tools needed by real work, at actual owners; qualify exact versions and reproducible invocation. No tool inventory, private account, cloud service or design workspace is an unconditional product build/run/restore prerequisite.
 
 ### Shared engineering skills
 
-Discover shared skills under `~/.agents/skills` and resolve symlinks to read their bundled resources. On the Linux development host, tool installations and shared skill snapshots live under `~/.local/share/bthwani/toolchain`. Spec Kit and Graphify are available through `~/.local/bin`. The shared skill snapshots are independent of the Codex plugin cache. The `spec-kit` and `security-review` skills provide local guidance for the CLI and security review. A host may need a new session to discover skills. Hosts without shared skill discovery can use the same `SKILL.md` files and their relative resources through their supported skill mechanism.
+Discover shared skills under `~/.agents/skills` and resolve symlinks to read their bundled resources. On the Linux development host, tool installations and shared skill snapshots live under `~/.local/share/bthwani/toolchain`. Spec Kit and Graphify installations are available through `~/.local/bin`. The shared skill snapshots are independent of the Codex plugin cache. The `spec-kit` and `security-review` skills provide local guidance for the CLI and security review. A host may need a new session to discover skills. Hosts without shared skill discovery can use the same `SKILL.md` files and their relative resources through their supported skill mechanism.
 
-Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Spec Kit is mandatory for material engineering changes as defined above. Use Graphify for source relationships that native navigation cannot adequately explain, and EGM for fresh design review of significant architectural or cross-domain risks. Use 100x Engineer for changes with significant correctness risk. Use Superpowers for relevant debugging, test-driven work, planning and verification. Reuse approved specifications and evidence.
+Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Use Spec Kit for material engineering changes as described above, reusing approved decisions and evidence. Use Graphify for source relationships that native navigation cannot adequately explain, and EGM for fresh design review of significant architectural or cross-domain risks. Use 100x Engineer for changes with significant correctness risk. Use Superpowers for relevant debugging, test-driven work, planning and verification. Reuse approved specifications and evidence.
 
 | Skill family | When to apply |
 | --- | --- |
-| Spec Kit | Material engineering changes. Maintain the specification, plan, tasks and consistency analysis; link the approved scope and verification. |
+| Spec Kit | Required for material engineering changes. Use a temporary workspace and keep durable decisions and verification at their owners. |
 | Graphify | Complex source relationships that native navigation cannot adequately explain. Record the scoped analysis and the dependency findings that inform the decision. |
 | Elephant-Goldfish | Significant architectural or cross-domain risks needing fresh review. Record findings and decisions, and any limits on authorized independent review. |
 | 100x Engineer | Significant correctness risk. Verify affected invariants and failure cases; record scope, evidence and remaining gaps. |
@@ -458,6 +628,10 @@ evidence cannot substitute for Customer, Merchant or Captain evidence. Include
 role-specific usability and safety, particularly Captain interaction while
 driving. Staffing assumptions do not determine acceptance.
 
+Distinguish implemented source, a passing scoped test, an integrated journey, accepted applicable criteria and production readiness. Record which level the evidence supports. Production readiness includes the separate applicable release and operational approvals.
+
+Record each material acceptance result with its source revision, affected role and scenario, environment, observed result, and remaining limits. Identify uncommitted source changes when evidence was collected from a working tree. Reuse evidence only when its source and relevant inputs still apply. A project status or closed issue with a not-planned reason does not establish product acceptance.
+
 For material journey changes, compare the affected task with its existing baseline or a documented first-use path. Record meaningful user actions, required manual fields, navigation, completion time where measurable, and errors or recovery steps. Verify the actual rendered journey with authorized synthetic accounts, including relevant roles, accessibility, stale context and failures. Explain trade-offs when a confirmation or additional step protects a consequential action. Record evidence and remaining gaps at the owning work item. Do not claim a reduction from screen counts alone.
 
 ## Design verification
@@ -467,6 +641,27 @@ Apply the selected [design system](ARCHITECTURE.md#design-system) before buildin
 Verify actual local token/theme propagation through workspace sources, rendered behavior after edits, startup/render/scroll performance, bundle and memory cost on representative devices and connectivity; no unsupported performance ranking or device parity. Inspect role-appropriate visual hierarchy, typography, color/status contrast, spacing, density, imagery, responsive composition, navigation and recovery; exercise affected motion timing, feedback, gesture interruption, reduced motion and stable layout. Measure applicable interaction latency, frame pacing/jank and resource cost on representative targets, not a universal frame-rate guarantee. Include actual visual and interactive inspection alongside reproducible tests; distinguish observed targets and limitations. Add reproducible visual regression baselines and interaction/accessibility tests at actual component and journey owners with a qualified preview/test tool (for example Playwright for Web and appropriate native device checks). Normalize fonts, viewport, locale, theme, time and synthetic data where needed; do not mask real regressions or approve snapshot changes automatically. Check token mappings and detect unjustified raw visual literals, competing primitives and duplicate theme authorities using proportionate native lint/review; allow legitimate geometry, media or platform exceptions. Reuse qualified visual assets with provenance. Preserve accessibility and behavior as the design evolves, and record actual device/platform limitations and unresolved failures. Do not claim full coverage before real components and journeys exist.
 
 ## Git, security and delivery
+
+### Lightweight CI
+
+Every ready pull request receives the Product gate and the independent documentation
+check. Product selects jobs from changed paths, including both sides of moves.
+Unknown inputs and shared CI configuration select all scopes. Drafts defer
+Product verification until ready. Main pushes and merge groups run all scopes.
+
+Pull requests run affected backend checks, isolated PostgreSQL migration,
+replay, restore and generated SQL checks, or frontend unit checks and typechecking as selected. Web exports run
+on full main, merge-group and manual verification. A partial manual run does not
+satisfy the Product gate. Database application and interactive journeys remain
+local acceptance work when affected. The database job provisions a disposable
+loopback-only PostgreSQL container and removes it after verification. Run
+`python3 -B tools/verify-database.py` locally with Docker and Go available.
+Run `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py --check` to compare
+generated bindings without changing sources. CI does not deploy.
+Local affected checks also select the isolated database verification for migration,
+database verifier, migration executor and SQL fixture changes. SQL source and
+generator changes select the generated binding comparison. These checks require
+Docker for PostgreSQL and the qualified sqlc executable respectively.
 
 Develop continuously in the actual local product sources. Choose or reuse a branch according to the work; no fixed name, lifetime, task count, branch-per-task or mandatory branch retirement cycle. Keep main as the protected integration source. Synchronize with current main when needed, preserving unique work. Retire branches or worktrees only when no longer useful, all unique work is preserved or abandonment authorized, and no active dependent, writer or protected state remains.
 
@@ -478,9 +673,9 @@ Separate the four independent cycles—continuous local development/preview/test
 
 **Human authorization for pull requests and main integration.** Obtain explicit human approval before creating or reopening a pull request, before converting a draft pull request to ready, and before merging any pull request into `main`. Approval must identify the intended action and apply to the current candidate and destination. A commit, push, passing check, prior approval for a different candidate, repository permission, automation setting or silence does not grant approval. After any material candidate change, obtain fresh approval for the affected action. Do not enable auto-merge or merge queues for a candidate unless the human explicitly authorized that integration path. Keep unapproved work on its branch, or as a draft when a pull request already exists. Continue authorized local engineering and verification while approval is pending. Record the approval and its scope in the pull request before acting. This is an explicit human authorization gate in addition to all applicable technical checks, repository protections and owner decisions.
 
-Creating a branch, committing, or pushing to GitHub is independent of opening a pull request and must not automatically be followed by `gh pr create`. Open a native pull request only by an adaptive engineering decision based on readiness, value, impact, dependencies, and risks—when a coherent outcome is ready for valuable integration and applicable local checks pass, or for a demonstrated need for remote verification (including draft PRs). Before opening or updating a PR that includes new SQL migrations or new UI/handler code, verify migration upgrades locally once with `tools/locked-migrate/verify.py` and ensure direct handler/browser test coverage so remote CI passes on the first run. Update the same PR when its candidate changes. Run the necessary acceptance checks on the exact integration candidate, and never stall or poll waiting on cloud CI (`gh pr checks --watch` or wait loops) while independent local work exists. Merge when all applicable evidence, reviews, decisions and actual protections pass; use native base-freshness enforcement and reverify changes to the candidate. Auto-merge is appropriate only when all remaining gates are enforced by GitHub, including fresh approval where required; otherwise leave it off. Choose the merge method by preservation, traceability and safe synchronization. Use Merge Queue only for demonstrated concurrent integration needs. Verify the integrated result, synchronize safely, and continue on a suitable branch; reuse it if useful. Keep production activation and release separate.
+Creating a branch, committing, or pushing to GitHub is independent of opening a pull request and must not automatically be followed by `gh pr create`. Open a native pull request only by an adaptive engineering decision based on readiness, value, impact, dependencies, and risks—when a coherent outcome is ready for valuable integration and applicable local checks pass, or for a demonstrated need for remote verification (including draft PRs). Before opening or updating a PR that includes new SQL migrations or new UI/handler code, verify applicable migration upgrades locally using the isolated synthetic migration path and verify affected direct handlers and browser journeys. Run the migration executor against the relevant supported schema boundary, then read back the affected data and behavior. A fresh rebuild alone does not prove an upgrade. Where the local stream is deliberately rebuilt and no persistent consumer exists, verify fresh application and replay instead under [development data](#development-and-test-data). Update the same PR when its candidate changes. Run the necessary acceptance checks on the exact integration candidate, and never stall or poll waiting on cloud CI (`gh pr checks --watch` or wait loops) while independent local work exists. Merge when all applicable evidence, reviews, decisions and actual protections pass; use native base-freshness enforcement and reverify changes to the candidate. Auto-merge is appropriate only when all remaining gates are enforced by GitHub, including fresh approval where required; otherwise leave it off. Choose the merge method by preservation, traceability and safe synchronization. Use Merge Queue only for demonstrated concurrent integration needs. Verify the integrated result, synchronize safely, and continue on a suitable branch; reuse it if useful. Keep production activation and release separate.
 
-Keep local edits and live preview as the fast development loop. Apply impact-based verification to CI, browser, migration, contract, security and other tooling as well. Do not push, create a PR or dispatch full CI for each edit. Diagnose failures locally and run affected checks first. For an unchanged CI candidate with a transient infrastructure failure, rerun failed jobs and their dependencies where supported. For changed source, verify the affected scope on the new revision and obtain all applicable mandatory evidence for the exact integration candidate. Use targeted manual scopes for diagnosis when useful; do not skip required jobs, weaken gates or count partial runs as full acceptance. Product checks skip pull requests while they are drafts, including draft updates; converting a draft to ready starts the full affected product verification, and later pushes to a ready PR continue to run it. Main pushes and full manual runs retain complete verification. For targeted cloud verification use native manual scopes (backend, database, frontend, typecheck, browser, postman, integration, full) on the actual ref. Partial runs are not full acceptance; retain real runtime prerequisites. Independent jobs run in parallel. The checked-in `infra/dev/runtime_journeys.py` owns the CI scope, affected browser journeys, shard partition, and Postman prerequisites; the workflow consumes that single plan. Preserve all applicable evidence, including nested reports, from the exact run. The trusted analysis job waits for the actual Sonar quality gate, not merely scanner completion. Keep [same-run artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) distinct from dependency caches and use the [native scanner gate](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/analysis-parameters/parameters-not-settable-in-ui) instead of a second scanner or bespoke polling script. Reuse qualified same-run coverage for a final analysis-job rerun. Preserve trusted Sonar PR/main scope and verify backend/database report origin and digests before aggregation; regenerate missing, expired or mismatched evidence. Reuse across runs only after qualifying exact source, inputs, environment, provenance, integrity and applicable context. Prefer reducing needless runs over adding complex caching or orchestration.
+Keep local edits and live preview as the fast development loop. Apply impact-based verification to CI, browser, migration, contract, security and other tooling as well. Do not push, create a PR or dispatch full CI for each edit. Diagnose failures locally and run affected checks first. For an unchanged CI candidate with a transient infrastructure failure, rerun failed jobs and their dependencies where supported. For changed source, verify the affected scope on the new revision and obtain all applicable mandatory evidence for the exact integration candidate. Use targeted manual scopes for diagnosis when useful; do not skip required jobs, weaken gates or count partial runs as full acceptance. Product checks skip pull requests while they are drafts, including draft updates; converting a draft to ready starts the full affected product verification, and later pushes to a ready PR continue to run it. Main pushes and full manual runs retain complete verification. For targeted cloud verification use the available manual scopes in the product workflow (tooling, backend, database, frontend, typecheck or full) on the actual ref. Partial runs are not full acceptance; retain real runtime prerequisites. Independent jobs run in parallel. The checked-in product workflow owns its available scopes. Run affected browser and HTTP contract verification locally when the qualified tooling is available, and record any missing evidence. Preserve all applicable evidence, including nested reports, from the exact run. The trusted analysis job waits for the actual Sonar quality gate, not merely scanner completion. Keep [same-run artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) distinct from dependency caches and use the [native scanner gate](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/analysis-parameters/parameters-not-settable-in-ui) instead of a second scanner or bespoke polling script. Reuse qualified same-run coverage for a final analysis-job rerun. Preserve trusted Sonar PR/main scope and verify backend/database report origin and digests before aggregation; regenerate missing, expired or mismatched evidence. Reuse across runs only after qualifying exact source, inputs, environment, provenance, integrity and applicable context. Prefer reducing needless runs over adding complex caching or orchestration.
 
 Keep code, contracts, governance, configuration and tests on the same delivery path, without a parallel product line. Respect actual branch protections and required checks; no direct main push after bootstrap, force push, bypass, fabricated approval or discard of unpublished work. Do not change protected settings without owner authorization. Use pinned least-privilege GitHub Actions, relevant security scans, no production secrets or automatic deployment. Assess findings against exact revision, exposure and trust boundaries; fix real defects and classify false positives only with sufficient evidence and permissions. Missing, stale or inaccessible analysis is not a pass; never weaken protected checks. Preserve private findings and protected rights; public source does not imply an outbound license.
 
@@ -488,11 +683,11 @@ Verify exact staged changes and affected tests, preserve recovery, verify merged
 
 ## First delivery
 
-Start with a real small journey (e.g. identity and scoped Store access as prerequisite to commerce), not a mandatory all-domain phase. Establish minimal executable backend, schema, contract and affected app only when used, then iterate into Merchant-to-published Store, Customer checkout, stock/financial invariants and delivery/ride journeys by readiness. No FieldMarketer scaffolding or duplicate storefront. Document current evidence and blockers in owning GitHub work; do not label the initial documentation or passing bootstrap CI as a working product.
+Start with a real small journey (e.g. identity and scoped Store access as prerequisite to commerce), not a mandatory all-domain phase. Establish minimal executable backend, schema, contract and affected app only when used, then iterate into Merchant-to-published Store, Customer checkout, stock/financial invariants and delivery/ride journeys by readiness. No duplicate storefront. Document current evidence and blockers in owning GitHub work; do not label the initial documentation or passing bootstrap CI as a working product.
 
 ## Bootstrap enforcement
 
-The documentation workflow runs `python3 -B tools/check-docs.py` and `python3 -B -m unittest discover -s tools -p 'test_check_docs.py'`. Product backend CI owns the coverage-provenance test; do not discover it again in the documentation workflow. The checks verify required authority files, UTF-8, nonempty document body, final newline, trailing whitespace, closed fenced code blocks, and simple inline local links and ATX heading anchors. External URLs, general Markdown syntax, semantics and product correctness are outside this small checker; use appropriate native checks/review as needed. Negative tests demonstrate rejection of defects within the supported scope; do not claim it certifies security or completeness. Extend native CI only when actual build units and tests exist. Branch protection, required checks, secret scanning and real review owners must be verified on the new GitHub repository before claiming enforcement.
+The documentation workflow runs `python3 -B tools/check-docs.py`. The checks verify required authority files, UTF-8, nonempty document body, final newline, trailing whitespace, closed fenced code blocks, simple inline local links and ATX heading anchors, and one ownership entry per current backend module. External URLs, general Markdown syntax, semantics and product correctness are outside this small checker; use appropriate native checks/review as needed. This checker does not certify security or completeness. Extend native CI only when actual build units and tests exist. Branch protection, required checks, secret scanning and real review owners must be verified on the new GitHub repository before claiming enforcement.
 
 
 ### Application appearance preview
@@ -501,4 +696,4 @@ The Operator appearance editor uses the running web apps at their own origins. L
 
 Experience surfaces use synthetic data and do not mount authenticated workspaces. Customer cart and Captain mission interactions remain local. Merchant catalog previews use the current form values. Verify network requests and unchanged published state during interaction. Server authorization remains authoritative for feature-owned writes. Device sizes simulate web viewport dimensions and do not reproduce native device behavior. Banner preview currently edits existing Customer banners with the fields supported by the content API.
 
-The focused local browser journey is `tests/journeys/application-appearance/preview-browser.cjs`. It accepts synthetic Operator credentials on stdin and checks the running preview, draft isolation, viewport and app selection.
+Verify the running preview, draft isolation, viewport and app selection in the affected Web applications using synthetic Operator credentials.

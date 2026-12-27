@@ -7,13 +7,14 @@ export type IntakeAction='details'|'review'|'operations'|'hours'|'delivery';
 export function storeIntakeStatus(
  profile:Pick<DraftProfile,'stage'>|null,
  availability:Pick<StoreAvailability,'acceptingOrders'|'scheduleEnabled'|'openNow'|'pickupEnabled'|'deliveryEnabled'|'serviceAreas'>|null,
-):IntakeAction[]|null{
- if(!profile||!availability)return null;
+):{actions:IntakeAction[];complete:boolean}{
  const actions:IntakeAction[]=[];
- if(profile.stage==='draft')actions.push('details');
- if(profile.stage==='submitted')actions.push('review');
- if(!availability.acceptingOrders)actions.push('operations');
- if(availability.scheduleEnabled&&!availability.openNow)actions.push('hours');
- if(!availability.pickupEnabled&&!(availability.deliveryEnabled&&availability.serviceAreas.length>0))actions.push('delivery');
- return actions;
+ if(profile?.stage==='draft')actions.push('details');
+ if(profile?.stage==='submitted')actions.push('review');
+ if(availability){
+  if(!availability.acceptingOrders)actions.push('operations');
+  if(availability.scheduleEnabled&&!availability.openNow)actions.push('hours');
+  if(!availability.pickupEnabled&&!(availability.deliveryEnabled&&availability.serviceAreas.length>0))actions.push('delivery');
+ }
+ return {actions,complete:!!profile&&!!availability};
 }

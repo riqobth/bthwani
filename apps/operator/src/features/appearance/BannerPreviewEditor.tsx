@@ -37,7 +37,7 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
  function edit(value:PreviewBanner){setDraft(value);onChange(value)}
  async function publish(){
   const row=rows.find(r=>r.id===selected);
-  if(!row||!draft||!draft.title.trim()||busy)return;
+  if(!row||!draft?.title.trim()||busy)return;
   setBusy(true);setMessage('');
   try{
    const next=await client.updateOperatorBanner(session,row.id,{revision:row.revision,title:draft.title,subtitle:draft.subtitle,ctaLabel:draft.ctaLabel,tone:draft.tone,targetRoute:draft.targetRoute,status:'published',sortOrder:row.sortOrder});

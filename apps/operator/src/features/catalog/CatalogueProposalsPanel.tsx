@@ -5,8 +5,9 @@ import {PromotionImageReview} from './PromotionImageReview';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;
- onManage:(v:SharedCatalogueVariant)=>void;onProduct:(v:SharedCatalogueVariant)=>void;onImage:(v:SharedCatalogueVariant)=>void};
-export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidden,onManage,onProduct,onImage}:Props){
+ onManage:(v:SharedCatalogueVariant)=>void;onProduct:(v:SharedCatalogueVariant)=>void;onImage:(v:SharedCatalogueVariant)=>void;
+ onCategory:(v:SharedCatalogueVariant)=>void};
+export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidden,onManage,onProduct,onImage,onCategory}:Props){
  const {handle:handleScopedError}=useOperatorScopedAccess(client,session,onUnauthorized,onForbidden);
  const [rows,setRows]=useState<CatalogueProposal[]>([]),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const [current,setCurrent]=useState<CatalogueProposal|null>(null),[query,setQuery]=useState('');
@@ -48,7 +49,7 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
    (action==='link'&&(!selected||!!current.promotionVariants))||(action==='reject'&&!note.trim()))return;
   lock.current=true;setPending(true);setError('');
   try{
-   const result=await client.resolveCatalogueProposal(session,current.id,{action,variantId:action==='link'?selected!:0,note:note.trim()});
+   const result=await client.resolveCatalogueProposal(session,current.id,{action,variantId:action==='link'?(selected??0):0,note:note.trim()});
    setRows(old=>pendingOnly?old.filter(x=>x.id!==result.id):old.map(x=>x.id===result.id?result:x));setCurrent(null);
   }catch(e){report(e)}finally{lock.current=false;setPending(false)}
  }
@@ -61,10 +62,10 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
     {title:'المنتج',render:(_,r)=><Space orientation="vertical" size={0}><Typography.Text strong>{r.title} · {r.label}</Typography.Text><Typography.Text type="secondary">{r.brand||'بدون علامة'} · {r.gtin||'بدون باركود'}</Typography.Text></Space>},
     {title:'النطاق',render:(_,r)=>r.scope==='store'?'خاص بـ '+r.storeName:'مشترك · '+r.storeName},
     {title:'الحالة',render:(_,r)=><Tag>{r.state==='pending'?'قيد المراجعة':r.state==='approved'?'معتمد':'مرفوض'}</Tag>},
-    {title:'إجراء',render:(_,r)=>r.state==='pending'?<Button onClick={()=>open(r)}>مراجعة</Button>:
-     r.variant?<Space><Button onClick={()=>onProduct(r.variant!)}>تعديل المنتج</Button><Button onClick={()=>onManage(r.variant!)}>تعديل المتغير</Button><Button onClick={()=>onImage(r.variant!)}>الصورة</Button></Space>:r.note},
+    {title:'إجراء',render:(_,r)=>{const variant=r.variant;return r.state==='pending'?<Button onClick={()=>open(r)}>مراجعة</Button>:
+     variant?<Space wrap><Button onClick={()=>onCategory(variant)}>تصنيف المنتج</Button><Button onClick={()=>onProduct(variant)}>تعديل المنتج</Button><Button onClick={()=>onManage(variant)}>تعديل المتغير</Button><Button onClick={()=>onImage(variant)}>الصورة</Button></Space>:r.note;}},
    ]}/>
-   {more&&rows.length>0?<Button loading={busy} onClick={()=>void load(rows[rows.length-1]!.id)}>تحميل المزيد</Button>:null}
+   {more&&rows.length>0?<Button loading={busy} onClick={()=>{const last=rows.at(-1);if(last)void load(last.id);}}>تحميل المزيد</Button>:null}
   </Space>
   <Modal open={!!current} title="مراجعة اقتراح المنتج" onCancel={()=>{if(!pending)setCurrent(null)}} footer={<Space wrap>
    <Button disabled={pending} onClick={()=>setCurrent(null)}>إغلاق</Button>
@@ -93,7 +94,7 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
       {v.title} · {v.brand} · {v.label} · {v.gtin||'—'}{conflict?' · باركود غير مطابق':''}
      </Button>;
     })}
-    {options.length>0&&options.length%50===0?<Button onClick={()=>void search(options[options.length-1]!.variantId)}>تحميل المزيد</Button>:null}
+    {options.length>0&&options.length%50===0?<Button onClick={()=>{const last=options.at(-1);if(last)void search(last.variantId);}}>تحميل المزيد</Button>:null}
     <Input.TextArea placeholder="ملاحظة للتاجر، مطلوبة عند الرفض" value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/>
     {error?<Alert type="warning" title={error} showIcon/>:null}
    </Space>:null}

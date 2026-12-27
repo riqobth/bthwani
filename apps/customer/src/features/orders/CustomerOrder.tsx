@@ -4,7 +4,7 @@ import { AssignedVehicleLabel, Badge, Button, Card, ItemTitle, Field, Body, Row,
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
-import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
+import {splitPaymentLabel,orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 import {customerOrderGuidance} from './order-guidance';
 import {canCancelOrder,type OrderActionKind} from './order-action';
 
@@ -12,35 +12,35 @@ const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'
 const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
-export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showPrices?:boolean}){
+export function CustomerOrderSummary({order,showPrices=false,compact=false}:{order:Order;showPrices?:boolean;compact?:boolean}){
  const {id,deliveryStatus:stage}=order;
  return <>
   <ItemTitle>طلب رقم {id}</ItemTitle>
   <Row flexWrap="wrap" gap="xs">
    <Badge tone={stage?progressTone[stage]:statusTone[order.status]}>{stage?progress[stage]:status[order.status]}</Badge>
   </Row>
-  {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-   order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
+  {!compact&&order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+   !compact&&order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
-  <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
-  {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body key={item.itemId}>{item.title} · {item.measuredQuantity?item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit:item.quantity+' × '+item.unit}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
+  {!compact?<AssignedVehicleLabel vehicle={order.assignedVehicle}/>:null}
+  {!compact&&order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
+  {compact?<Body color="muted">{order.items.length} أصناف · {order.handoverMethod==='pickup'?'استلام من المتجر':order.handoverMethod==='delivery'?'توصيل':'طريقة التسليم غير محددة'}</Body>:order.items.map(item=><Body key={item.itemId}>{item.title} · {item.measuredQuantity?item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit:item.quantity+' × '+item.unit}{item.packMeasurement?` · ${orderPackLabel(item.packMeasurement,item.quantity)}`:''}
    {showPrices?item.measuredQuantity?" · "+formatMoney(item.lineTotalMinor,order.currency):` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
-  {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
+  {!compact&&order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
-  {order.paymentSplit?<>
+  {!compact&&order.paymentSplit?<>
    <Body>حصة المحفظة · {formatMoney(order.paymentSplit.walletMinor,order.currency)}</Body>
    <Body>حصة النقد · {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
-   <Body>{{unpaid:'بانتظار حجز حصة المحفظة',wallet_held:'حصة المحفظة محجوزة والنقد مستحق عند التسليم',
-    cash_collected:'سُجل تحصيل النقد',settled:'تمت تسوية الحصتين',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
-  </>:order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
+   <Body>{splitPaymentLabel[order.paymentSplit.state]}</Body>
+  </>:!compact&&order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
 }
 
 export function CustomerOrder({order,send,busy,actionPending,onAction}:{
  order:Order;send:Send;busy:boolean;actionPending:boolean;onAction:(order:Order,kind:OrderActionKind)=>void
 }){
+ const [details,setDetails]=useState(false);
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const [scanning,setScanning]=useState(false);
@@ -50,7 +50,10 @@ export function CustomerOrder({order,send,busy,actionPending,onAction}:{
  const canRequestDelivery=order.handoverMethod==='delivery';
  const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
-  <CustomerOrderSummary order={order}/>
+  <CustomerOrderSummary order={order} compact={!details}/>
+  <Button compact variant="ghost" expanded={details} onPress={()=>setDetails(value=>!value)}>
+   {details?'إخفاء تفاصيل الطلب':'عرض تفاصيل الطلب'}
+  </Button>
   {guidance?<Body color="muted">{guidance}</Body>:null}
   {order.paymentStatus==='unpaid'&&(!order.paymentSplit||order.paymentSplit.state==='unpaid')&&order.totalMinor>0&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy||actionPending} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}

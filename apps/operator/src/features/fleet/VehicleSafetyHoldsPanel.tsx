@@ -8,7 +8,7 @@ import {
   type VehicleSafetyHold,
   type productClient,
 } from "@bthwani/api-client";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;

@@ -184,6 +184,40 @@ func (q *Queries) ListActiveServiceAreas(ctx context.Context) ([]GeographyActive
 	return items, nil
 }
 
+const listCityOperatingHours = `-- name: ListCityOperatingHours :many
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+ORDER BY country_code, city_name COLLATE "C", city_id
+`
+
+func (q *Queries) ListCityOperatingHours(ctx context.Context) ([]GeographyPublicCityOperatingHour, error) {
+	rows, err := q.db.Query(ctx, listCityOperatingHours)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GeographyPublicCityOperatingHour
+	for rows.Next() {
+		var i GeographyPublicCityOperatingHour
+		if err := rows.Scan(
+			&i.CityID,
+			&i.CountryCode,
+			&i.CityName,
+			&i.ScheduleEnabled,
+			&i.OpenNow,
+			&i.WeeklyHours,
+			&i.Revision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCustomerAddresses = `-- name: ListCustomerAddresses :many
 SELECT id, label, service_area_id, city_id, country_code, city_name,
        service_area_name, service_area_active, address, recipient_name, is_default, revision, latitude, longitude
@@ -279,6 +313,27 @@ func (q *Queries) ListOperatorServiceAreas(ctx context.Context) ([]GeographyOper
 		return nil, err
 	}
 	return items, nil
+}
+
+const readCityOperatingHours = `-- name: ReadCityOperatingHours :one
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+WHERE city_id = $1::bigint
+`
+
+func (q *Queries) ReadCityOperatingHours(ctx context.Context, cityID int64) (GeographyPublicCityOperatingHour, error) {
+	row := q.db.QueryRow(ctx, readCityOperatingHours, cityID)
+	var i GeographyPublicCityOperatingHour
+	err := row.Scan(
+		&i.CityID,
+		&i.CountryCode,
+		&i.CityName,
+		&i.ScheduleEnabled,
+		&i.OpenNow,
+		&i.WeeklyHours,
+		&i.Revision,
+	)
+	return i, err
 }
 
 const readOperatorCity = `-- name: ReadOperatorCity :one
@@ -425,6 +480,48 @@ func (q *Queries) UpdateServiceArea(ctx context.Context, arg UpdateServiceAreaPa
 		arg.ExpectedRevision,
 		arg.Name,
 		arg.Active,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const upsertCityOperatingHours = `-- name: UpsertCityOperatingHours :one
+INSERT INTO geography.city_operating_hours (city_id, schedule_enabled, weekly_hours, revision, updated_at, updated_by_subject)
+VALUES (
+    $1::bigint,
+    $2::boolean,
+    $3::jsonb,
+    1,
+    now(),
+    $4::uuid
+)
+ON CONFLICT (city_id) DO UPDATE SET
+    schedule_enabled = EXCLUDED.schedule_enabled,
+    weekly_hours = EXCLUDED.weekly_hours,
+    revision = geography.city_operating_hours.revision + 1,
+    updated_at = now(),
+    updated_by_subject = EXCLUDED.updated_by_subject
+WHERE $5::bigint IS NULL
+   OR geography.city_operating_hours.revision = $5::bigint
+RETURNING revision
+`
+
+type UpsertCityOperatingHoursParams struct {
+	CityID           int64
+	ScheduleEnabled  bool
+	WeeklyHours      []byte
+	OperatorSubject  pgtype.UUID
+	ExpectedRevision pgtype.Int8
+}
+
+func (q *Queries) UpsertCityOperatingHours(ctx context.Context, arg UpsertCityOperatingHoursParams) (int64, error) {
+	row := q.db.QueryRow(ctx, upsertCityOperatingHours,
+		arg.CityID,
+		arg.ScheduleEnabled,
+		arg.WeeklyHours,
+		arg.OperatorSubject,
+		arg.ExpectedRevision,
 	)
 	var revision int64
 	err := row.Scan(&revision)

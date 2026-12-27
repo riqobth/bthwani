@@ -1,6 +1,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+function secureOrigin(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      (value === url.origin || value === url.origin + '/');
+  } catch { return false; }
+}
+
 module.exports = function nativeConfig(config, appDirectory) {
   const servicesFile = process.env.GOOGLE_SERVICES_JSON ||
     path.join(appDirectory, 'google-services.json');
@@ -18,6 +26,10 @@ module.exports = function nativeConfig(config, appDirectory) {
   }
   if (process.env.EAS_BUILD_PLATFORM === 'android' && (!hasServices || !mapsKey)) {
     throw new Error('Android development builds require Firebase configuration and a restricted Maps key.');
+  }
+  if (process.env.EAS_BUILD_PROFILE === 'qualification' && process.env.EAS_BUILD_PLATFORM &&
+    (!secureOrigin(process.env.EXPO_PUBLIC_API_URL) || !secureOrigin(process.env.EXPO_PUBLIC_IDENTITY_URL))) {
+    throw new Error('Qualification builds require HTTPS development API and identity origins.');
   }
   return {
     ...config,

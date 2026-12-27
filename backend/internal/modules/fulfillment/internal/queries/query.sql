@@ -1,5 +1,5 @@
 -- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
+SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,
        coalesce(delivery_address, '')::text AS delivery_address,
        coalesce(recipient_name, '')::text AS recipient_name,
@@ -44,9 +44,6 @@ SELECT fulfillment.write_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target):
 
 -- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint) AS q;
-
--- name: ClearLiveLocation :one
-SELECT fulfillment.clear_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::integer AS status;
 
 -- name: StartLiveLocation :one
 SELECT fulfillment.start_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid)::integer AS status;

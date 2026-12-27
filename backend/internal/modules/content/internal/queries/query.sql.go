@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listCategoryIcons = `-- name: ListCategoryIcons :one
+SELECT content.list_category_icons($1::uuid)::jsonb AS icons
+`
+
+func (q *Queries) ListCategoryIcons(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCategoryIcons, subject)
+	var icons []byte
+	err := row.Scan(&icons)
+	return icons, err
+}
+
 const listPublishedBanners = `-- name: ListPublishedBanners :one
 SELECT content.list_published_banners()::jsonb AS banners
 `
@@ -54,6 +65,22 @@ SELECT content.operator_banner_image($1::bigint)::jsonb AS image
 
 func (q *Queries) OperatorBannerImage(ctx context.Context, target int64) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorBannerImage, target)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
+const operatorCategoryIcon = `-- name: OperatorCategoryIcon :one
+SELECT content.operator_category_icon($1::uuid,$2::text)::bytea AS image
+`
+
+type OperatorCategoryIconParams struct {
+	Subject pgtype.UUID
+	Version string
+}
+
+func (q *Queries) OperatorCategoryIcon(ctx context.Context, arg OperatorCategoryIconParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorCategoryIcon, arg.Subject, arg.Version)
 	var image []byte
 	err := row.Scan(&image)
 	return image, err
@@ -175,6 +202,41 @@ func (q *Queries) PublicBannerPage(ctx context.Context, beforeID int64) ([]byte,
 	var banners []byte
 	err := row.Scan(&banners)
 	return banners, err
+}
+
+const publicCategoryIcon = `-- name: PublicCategoryIcon :one
+SELECT content.public_category_icon($1::text)::bytea AS image
+`
+
+func (q *Queries) PublicCategoryIcon(ctx context.Context, version string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCategoryIcon, version)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
+const saveCategoryIcon = `-- name: SaveCategoryIcon :one
+SELECT content.save_category_icon($1::uuid,$2::bytea,
+ $3::text,$4::text)::jsonb AS icon
+`
+
+type SaveCategoryIconParams struct {
+	Subject pgtype.UUID
+	Image   []byte
+	Label   string
+	Rights  string
+}
+
+func (q *Queries) SaveCategoryIcon(ctx context.Context, arg SaveCategoryIconParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveCategoryIcon,
+		arg.Subject,
+		arg.Image,
+		arg.Label,
+		arg.Rights,
+	)
+	var icon []byte
+	err := row.Scan(&icon)
+	return icon, err
 }
 
 const scheduleOperatorBanner = `-- name: ScheduleOperatorBanner :one

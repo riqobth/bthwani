@@ -78,14 +78,17 @@ func (s *simulator) seedOwnership(w http.ResponseWriter, r *http.Request) {
 		s.ownership = make(map[string]ownershipProof)
 	}
 	if old, exists := s.ownership[p.RequestID]; exists {
-		if old != p {
-			previousStatus := old.Status
-			old.Status = p.Status
-			if previousStatus != "pending" || p.Status == "pending" || old != p {
-				s.mu.Unlock()
-				http.Error(w, "conflicting ownership proof", http.StatusConflict)
-				return
-			}
+		if old == p {
+			s.mu.Unlock()
+			writeJSON(w, http.StatusOK, old)
+			return
+		}
+		previousStatus := old.Status
+		old.Status = p.Status
+		if previousStatus != "pending" || p.Status == "pending" || old != p {
+			s.mu.Unlock()
+			http.Error(w, "conflicting ownership proof", http.StatusConflict)
+			return
 		}
 	} else {
 		if len(s.ownership) >= 10000 {
@@ -101,8 +104,20 @@ func (s *simulator) seedOwnership(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.ownership[p.RequestID] = p
+	next := make(map[string]ownershipProof, len(s.ownership)+1)
+	for k, v := range s.ownership {
+		next[k] = v
+	}
+	next[p.RequestID] = p
+	published, err := writeState(s.evidencePath, evidenceState{Transfers: s.transfers, Ownership: next})
+	if published {
+		s.ownership = next
+	}
 	s.mu.Unlock()
+	if err != nil {
+		http.Error(w, "evidence state unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	writeJSON(w, http.StatusOK, p)
 }
 

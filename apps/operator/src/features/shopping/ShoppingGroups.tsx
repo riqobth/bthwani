@@ -103,7 +103,7 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
  if(allowed===false&&!pending)return null;
  if(allowed===false)return <Card title="إرسال المجموعة المحفوظ">
   <Alert type="warning" title="تحقق من صلاحية الإسناد لاستعادة نتيجة الإرسال." showIcon/>
-  <Button loading={busy} onClick={()=>void send(pending!,true)}>إعادة محاولة العملية المحفوظة</Button>
+  <Button loading={busy} onClick={()=>{if(pending)void send(pending,true);}}>إعادة محاولة العملية المحفوظة</Button>
  </Card>;
  const disabled=busy||!!pending;
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
@@ -147,7 +147,7 @@ export function ShoppingGroups({client,session,scope,active,capture,handle,versi
   {legacy.map(r=><Card key={r.requestId} title={'عهدة سابقة للطلب '+r.requestId}>
    <Space orientation="vertical">
     <Typography.Text>{'الحالة السابقة: '+(r.oldState==='delivered'?'تسليم غير موثق':'إسناد غير محسوم')+' · المجموعة: '+(r.oldGroup??'غير معروفة')+' · الشخص: '+(r.personId??'غير معروف')}</Typography.Text>
-    <Input aria-label={'دليل حيازة الطلب '+r.requestId} placeholder="دليل التحقق من وجود الطرد في المركز" maxLength={500}
+    <Input aria-label={'دليل حيازة الطلب '+r.requestId} placeholder="دليل التحقق من وجود الغرض في المركز" maxLength={500}
      value={notes['legacy:'+r.requestId]??''} onChange={e=>setNotes(v=>({...v,['legacy:'+r.requestId]:e.target.value}))}/>
     <Button disabled={disabled||!notes['legacy:'+r.requestId]?.trim()} onClick={()=>{
      const body={commandId:key(),revision:r.revision,conditionNote:(notes['legacy:'+r.requestId]??'').trim()};

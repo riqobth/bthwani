@@ -12,10 +12,9 @@ export function favoriteOperations({api,writeHeaders,bounded}:ClientContext){
   if(!record(v)||Object.keys(v).length!==2||v.storeId!==target||typeof v.saved!=='boolean')throw new ServiceError(503);
   return {storeId:target,saved:v.saved};
  }
- return {
-  favoriteStores:(s:Session,before?:number)=>bounded(async(signal):Promise<FavoriteStorePage>=>{
-   if(before!==undefined)id(before);
-   const r=await api.GET('/me/favorite-stores',{signal,headers:writeHeaders(s),params:{query:before===undefined?{}:{before}}});
+ function readPage(s:Session,query:{before?:number;storeIds?:string},selection?:ReadonlySet<number>){
+  return bounded(async(signal):Promise<FavoriteStorePage>=>{
+   const r=await api.GET('/me/favorite-stores',{signal,headers:writeHeaders(s),params:{query}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v:unknown=r.data;
    if(!record(v)||Object.keys(v).length!==2||!Array.isArray(v.items)||v.items.length>50||typeof v.more!=='boolean'||(v.more&&v.items.length!==50))throw new ServiceError(503);
@@ -23,9 +22,22 @@ export function favoriteOperations({api,writeHeaders,bounded}:ClientContext){
     if(!record(x)||Object.keys(x).length!==2||!storeId(x.storeId))throw new ServiceError(503);
     return {storeId:x.storeId,name:trimmedText(x.name,100,503)};
    });
-   if(items.some((x,i)=>(before!==undefined&&x.storeId>=before)||(i>0&&(items[i-1]?.storeId??0)<=x.storeId)))throw new ServiceError(503);
+   if((selection&&v.more)||items.some((x,i)=>(selection&&!selection.has(x.storeId))||
+    (query.before!==undefined&&x.storeId>=query.before)||(i>0&&(items[i-1]?.storeId??0)<=x.storeId)))throw new ServiceError(503);
    return {items,more:v.more};
-  }),
+  });
+ }
+ return {
+  favoriteStores:async(s:Session,before?:number)=>{
+   if(before!==undefined)id(before);
+   return readPage(s,before===undefined?{}:{before});
+  },
+  favoriteStorePageStatus:async(s:Session,ids:readonly number[])=>{
+   const selection=new Set(ids);
+   if(ids.length<1||ids.length>50||selection.size!==ids.length||ids.some(value=>!storeId(value)))throw new ServiceError(400);
+   const result=await readPage(s,{storeIds:ids.join(',')},selection);
+   return new Set(result.items.map(item=>item.storeId));
+  },
   favoriteStore:(s:Session,target:number)=>bounded(async(signal)=>{
    id(target);const r=await api.GET('/me/favorite-stores/{id}',{signal,headers:writeHeaders(s),params:{path:{id:target}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);return parse(r.data,target);

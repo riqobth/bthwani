@@ -2,10 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { uuid } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
-import { ServiceError, type PushRole, type Session } from '@bthwani/api-client';
+import { ServiceError, type ProductClient as Client, type PushRole, type Session } from '@bthwani/api-client';
 import { Body, Button, Stack } from '../../components';
-import type { Client } from '../delivery-board';
-import { currentPushToken, listenPushToken, pushAvailable, pushPermission, requestPushToken } from './push-platform';
+import { currentPushToken, listenPushToken, pushAvailable, requestPushToken } from './push-platform';
 
 const enabled: Record<PushRole, boolean> = { customer: false, merchant: false, captain: false };
 const registered: Record<PushRole, boolean> = { customer: false, merchant: false, captain: false };
@@ -19,6 +18,11 @@ export function usePushRegistered(role: PushRole) {
   return useSyncExternalStore(subscribe, () => registered[role], () => false);
 }
 const pref = (role: PushRole) => `bthwani.push.${role}`;
+const pushDescription: Record<PushRole, string> = {
+  customer: 'إشعارات Android في الخلفية لرسائل الطلبات. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.',
+  merchant: 'إشعارات Android في الخلفية لرسائل الطلبات. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.',
+  captain: 'إشعارات Android في الخلفية لعروض الكابتن. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.',
+};
 const idKey = (role: PushRole) => `bthwani.push-installation.${role}`;
 const initialization = new Map<PushRole, Promise<void>>();
 const ids = new Map<PushRole, Promise<string>>();
@@ -103,7 +107,7 @@ export function PushDeviceSettings({ appRole:role, client, session }: { appRole:
     finally { setBusy(false); }
   }
   return <Stack gap="sm">
-    <Body>إشعارات Android في الخلفية للرسائل وعروض الكابتن. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.</Body>
+    <Body>{pushDescription[role]}</Body>
     <Body color="muted">{on ? active ? 'الجهاز مسجّل' : 'بانتظار تسجيل الجهاز' : 'غير مفعّلة'}</Body>
     <Button disabled={busy} onPress={() => void toggle()}>{on ? 'إيقاف إشعارات الخلفية' : 'تفعيل إشعارات الخلفية'}</Button>
     {message ? <Body role="status">{message}</Body> : null}

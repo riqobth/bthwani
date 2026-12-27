@@ -67,3 +67,33 @@ SELECT geography.update_customer_address_with_pin(
 SELECT geography.delete_customer_address(
     sqlc.arg(subject)::uuid, sqlc.arg(id)::bigint, sqlc.arg(expected_revision)::bigint
 )::bigint AS result;
+
+-- name: ListCityOperatingHours :many
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+ORDER BY country_code, city_name COLLATE "C", city_id;
+
+-- name: ReadCityOperatingHours :one
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+WHERE city_id = sqlc.arg(city_id)::bigint;
+
+-- name: UpsertCityOperatingHours :one
+INSERT INTO geography.city_operating_hours (city_id, schedule_enabled, weekly_hours, revision, updated_at, updated_by_subject)
+VALUES (
+    sqlc.arg(city_id)::bigint,
+    sqlc.arg(schedule_enabled)::boolean,
+    sqlc.arg(weekly_hours)::jsonb,
+    1,
+    now(),
+    sqlc.arg(operator_subject)::uuid
+)
+ON CONFLICT (city_id) DO UPDATE SET
+    schedule_enabled = EXCLUDED.schedule_enabled,
+    weekly_hours = EXCLUDED.weekly_hours,
+    revision = geography.city_operating_hours.revision + 1,
+    updated_at = now(),
+    updated_by_subject = EXCLUDED.updated_by_subject
+WHERE sqlc.narg(expected_revision)::bigint IS NULL
+   OR geography.city_operating_hours.revision = sqlc.narg(expected_revision)::bigint
+RETURNING revision;

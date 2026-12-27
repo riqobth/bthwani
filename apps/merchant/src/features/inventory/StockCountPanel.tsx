@@ -1,15 +1,10 @@
-import {parseIntegerInput,ServiceError,type StockCountInput,type StockCountReceipt,type CountApprovalHistory} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {StockTransferStorageError} from './stock-transfer-slot';
-import {validCountReason} from '@bthwani/api-client';
+import type { StockCountActions } from './contracts';
+import { parseIntegerInput, ServiceError, type StockCountReceipt, validCountReason } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import { CommandStorageError } from '../command-slot';
 
-export type StockCountActions={
- history:(itemId:number,stockId:string,before?:string)=>Promise<CountApprovalHistory|null>;
- recovery:(itemId:number,stockId:string)=>StockCountInput|'unverified'|'different-offer'|'unavailable'|null;
- count:(itemId:number,stockId:string,input:StockCountInput)=>Promise<StockCountReceipt>;
-};
 type CountDetail={itemId:number;stockId:string;unit:string;availableQty:number;heldQty:string;
  expectedMovement?:string;branchId?:string;branchName?:string};
 export function StockCountPanel({detail,actions,busy,onReload}:{detail:CountDetail;actions:StockCountActions;busy:boolean;onReload:()=>void}){
@@ -40,7 +35,7 @@ export function StockCountPanel({detail,actions,busy,onReload}:{detail:CountDeta
    setRaw('');setReason('');setMessage('سُجّل الجرد. حدّث الأرصدة قبل جرد جديد.');
    if(detail.branchId)onReload();
   }catch(error){
-   if(error instanceof StockTransferStorageError)setMessage('لم يُرسل الجرد لتعذر حفظ مرجع الاسترجاع.');
+   if(error instanceof CommandStorageError)setMessage('لم يُرسل الجرد لتعذر حفظ مرجع الاسترجاع.');
    else if(error instanceof ServiceError&&[400,409].includes(error.status)){
     setMessage('لم يُسجّل الجرد. حدّث الرصيد وراجع الكمية قبل المحاولة.');onReload();
    }else setMessage('النتيجة غير مؤكدة. أعد التحقق من نفس الجرد.');

@@ -2,18 +2,26 @@ import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 import {CustomerReviewPanel,StoreReviewList} from './StoreReviews';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
 
-export function StoreRatingSummary({client,id}:{client:Client;id:number}){
- const [rating,setRating]=useState<{count:number;total:number}|null>();
+export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:number;compact?:boolean}){
+ const [rating,setRating]=useState<Awaited<ReturnType<Client['storeRating']>>|null>();
  const [version,setVersion]=useState(0);
+ const [open,setOpen]=useState(false);
  useEffect(()=>{
   void version;let live=true;setRating(undefined);
   void client.storeRating(id).then(r=>{if(live)setRating(r)}).catch(()=>{if(live)setRating(null)});
   return ()=>{live=false};
  },[client,id,version]);
- return <Stack gap="xs">{rating===undefined?null:rating===null?<Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>:
-  <Body color="muted">{rating.count?('تقييم المتجر '+(rating.total/rating.count).toFixed(1)+' من 5 · '+rating.count+' تقييم'):'لا توجد تقييمات للمتجر بعد.'}</Body>}<StoreReviewList client={client} id={id}/></Stack>;
+ if(rating===undefined)return <Body role="status" color="muted">جارٍ تحميل التقييم…</Body>;
+ if(rating===null)return <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>;
+ return <>
+  <StorefrontRatingButton count={rating.count} total={rating.total} compact={compact} onPress={()=>setOpen(true)}/>
+  {open?<StorefrontRatingDialog rating={rating} onClose={()=>setOpen(false)}>
+   <StoreReviewList client={client} id={id}/>
+  </StorefrontRatingDialog>:null}
+ </>;
 }
 
 export function OrderStoreRatingPanel({client,session,id}:{client:Client;session:Session;id:number}){

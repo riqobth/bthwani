@@ -11,51 +11,74 @@ DECLARE
     purchase bigint;
     city_id bigint;
     area_id bigint;
+    category_id bigint;
+    consent_revision bigint;
+    indexing_revision bigint;
     wallet_ref uuid := gen_random_uuid();
     transfer_ref uuid := gen_random_uuid();
     receipt jsonb;
 BEGIN
-    IF EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
-       AND EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
-    THEN RETURN; END IF;
+    IF NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
+       OR NOT EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
+    THEN RAISE EXCEPTION 'Demo participants are not provisioned'; END IF;
     SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
-    INSERT INTO identity.people VALUES (7101),(7102),(7103);
-    INSERT INTO identity.identity_links VALUES (buyer,7101),(courier,7102),(reviewer,7103);
-    INSERT INTO operators.operators VALUES (7103,7103,'active');
-    shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
-    IF shop <= 0 OR merchants.save_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي','مخبز','submitted') <> 2 THEN
-        RAISE EXCEPTION 'Demo Store creation failed';
+    IF EXISTS (SELECT FROM identity.people WHERE id=7103) THEN
+        IF NOT EXISTS (SELECT FROM identity.identity_links l JOIN operators.operators o ON o.person_id=l.person_id
+                       WHERE l.person_id=7103) THEN
+            RAISE EXCEPTION 'Conflicting demo reviewer';
+        END IF;
+        SELECT s.id INTO STRICT shop FROM merchants.direct_stores s
+          JOIN merchants.store_owners o ON o.store_id=s.id
+          JOIN merchants.merchants m ON m.id=o.merchant_id AND m.person_id=1
+          WHERE s.name='مخبز التجربة';
+    ELSE
+        INSERT INTO identity.people VALUES (7103);
+        INSERT INTO identity.identity_links VALUES (reviewer,7103);
+        INSERT INTO operators.operators VALUES (7103,7103,'active');
+        SELECT id INTO STRICT category_id FROM merchants.discovery_categories
+          WHERE destination='stores' AND icon='bakery' AND active;
+        shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
+        IF shop <= 0 OR merchants.save_categorized_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي',category_id,'submitted') <> 2 THEN
+            RAISE EXCEPTION 'Demo Store creation failed';
+        END IF;
+        IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3 THEN
+            RAISE EXCEPTION 'Demo Store publication failed';
+        END IF;
+        INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
+        item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
+        city_id := geography.create_city(reviewer,'YE','مدينة تجربة التوصيل');
+        area_id := geography.create_service_area(reviewer,city_id,'منطقة تجربة التوصيل');
+        IF city_id <= 0 OR area_id <= 0 OR
+           merchants.set_store_availability_with_city(merchant,shop,1,true,'',true,true,
+             NULL,NULL,NULL,ARRAY[area_id],false,true,city_id,'delivery_only') <> 2 THEN
+            RAISE EXCEPTION 'Demo destination approval failed';
+        END IF;
+        purchase := commerce.create_order_with_pin(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],
+            'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي','bthwani',
+            NULL,NULL,NULL,'wallet',false,NULL,NULL);
+        INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id)
+        VALUES ('synthetic-a',wallet_ref,7101);
+        receipt := finance.reconcile_synthetic_topup(reviewer,'synthetic-a',transfer_ref,wallet_ref,
+            'confirmed','YER',600,0,600);
+        IF purchase <= 0 OR receipt->>'status' <> 'confirmed' THEN
+            RAISE EXCEPTION 'Demo order creation failed';
+        END IF;
+        UPDATE operators.operators SET state='suspended' WHERE person_id=7103;
+        IF finance.hold_order_payment_fenced(buyer,purchase,gen_random_uuid(),1,600,'YER') <= 0 THEN
+            RAISE EXCEPTION 'Demo hold failed';
+        END IF;
+        IF commerce.transition_store_order(merchant,shop,purchase,1,'accept') <> 2 THEN
+            RAISE EXCEPTION 'Demo acceptance failed';
+        END IF;
+        IF commerce.transition_store_order(merchant,shop,purchase,2,'mark_ready') <> 3 THEN
+            RAISE EXCEPTION 'Demo preparation failed';
+        END IF;
     END IF;
-    IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3 THEN
-        RAISE EXCEPTION 'Demo Store publication failed';
-    END IF;
-    INSERT INTO fulfillment.captains (person_id,active) VALUES (7102,true);
-    INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
-    item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
-    city_id := geography.create_city(reviewer,'YE','مدينة تجربة التوصيل');
-    area_id := geography.create_service_area(reviewer,city_id,'منطقة تجربة التوصيل');
-    IF city_id <= 0 OR area_id <= 0 OR
-       merchants.set_store_availability(merchant,shop,1,true,'',true,true,next_service_area_ids=>ARRAY[area_id]) <> 2 THEN
-        RAISE EXCEPTION 'Demo destination approval failed';
-    END IF;
-    purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],
-        'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي');
-    INSERT INTO finance.synthetic_customer_wallet_bindings(provider,wallet_ref,person_id)
-    VALUES ('synthetic-a',wallet_ref,7101);
-    receipt := finance.reconcile_synthetic_topup(reviewer,'synthetic-a',transfer_ref,wallet_ref,
-        'confirmed','YER',600,0,600);
-    IF purchase <= 0 OR receipt->>'status' <> 'confirmed' THEN
-        RAISE EXCEPTION 'Demo order creation failed';
-    END IF;
-    UPDATE operators.operators SET state='suspended' WHERE person_id=7103;
-    IF finance.hold_order_payment(buyer,purchase,gen_random_uuid()) <= 0 THEN
-        RAISE EXCEPTION 'Demo hold failed';
-    END IF;
-    IF commerce.transition_store_order(merchant,shop,purchase,1,'accept') <> 2 THEN
-        RAISE EXCEPTION 'Demo acceptance failed';
-    END IF;
-    IF commerce.transition_store_order(merchant,shop,purchase,2,'mark_ready') <> 3 THEN
-        RAISE EXCEPTION 'Demo preparation failed';
-    END IF;
+    -- The demo merchant explicitly opts into marketplace discovery.
+    SELECT d.consent_revision,d.search_indexing_revision INTO STRICT consent_revision,indexing_revision
+      FROM merchants.store_drafts d WHERE d.store_id=shop;
+    IF merchants.set_marketplace_consent(merchant,shop,consent_revision,true)<=0
+      OR merchants.set_store_search_indexing(merchant,shop,indexing_revision,true)<=0
+    THEN RAISE EXCEPTION 'Demo discovery consent failed'; END IF;
 END;
 $$;

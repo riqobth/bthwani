@@ -5,7 +5,7 @@ export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandida
 import {shoppingOperations} from "./operations/shopping";
 export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
  ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,
- ShoppingHubRequest,ShoppingHubReceiptInput} from "./operations/shopping";
+ ShoppingHubRequest,ShoppingHubReceiptInput,ShoppingSite,ShoppingSiteCreate,ShoppingSiteUpdate} from "./operations/shopping";
 import {measuredStockOperations} from './operations/measured-stock';
 import {measuredPurchaseOperations} from './operations/measured-purchases';
 export {validMeasuredPurchaseCommand,parseMeasuredPurchasePage,parseMeasuredPurchaseResponse} from './operations/measured-purchases';
@@ -23,17 +23,16 @@ export {validVariableOfferInput} from './operations/variable-offers';
 import {variableOfferOperations} from './operations/variable-offers';
 export {validStockLotCountInput} from './validation/stock-lot-count';
 import { inventoryOperations } from "./operations/inventory";
-export {
-  validBundleAssemblyInput,
-  validPurchaseBatchInput,
-  validPurchaseLotInput,
-  validStockLotAdjustment,
-} from "./operations/inventory";
+export { validBundleAssemblyInput } from "./validation/inventory-bundles";
+export { validPurchaseBatchInput, validPurchaseLotInput } from "./validation/inventory-purchases";
+export { validStockLotAdjustment } from "./validation/inventory-lots";
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
 export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 import { catalogOperations } from "./operations/catalog";
+import {categoryIconOperations} from "./operations/category-icons";
+import { discoveryCategoryOperations } from "./operations/discovery-categories";
 import { productCategoryOperations } from "./operations/product-categories";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
@@ -41,6 +40,8 @@ import { checkoutOperations } from "./operations/checkout";
 import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
+import {offerFavoriteOperations} from './operations/offer-favorites';
+export type {FavoriteOffer,FavoriteOfferSummary,FavoriteOfferPage} from './operations/offer-favorites';
 import { financeOperations } from "./operations/finance";
 import { partialInspectedWalletRefundOperations } from "./operations/partial-inspected-wallet-refund";
 import { inspectedWalletRefundOperations } from "./operations/inspected-wallet-refund";
@@ -64,10 +65,6 @@ import { logisticsOperations } from "./operations/logistics";
 import { parcelPolicyOperations } from "./operations/parcel-policy";
 export type {ParcelPolicy,PublishParcelPolicyInput,ParcelReturnReason} from "./operations/parcel-policy";
 export {parcelReturnAllowed} from "./operations/parcel-policy";
-import { enterpriseServiceOperations } from "./operations/enterprise-services";
-import { serviceCorrespondenceOperations } from "./operations/service-correspondence";
-export type {ServiceCorrespondenceMessage,ServiceCorrespondencePage,SendServiceCorrespondenceInput} from "./operations/service-correspondence";
-export type {ServicePolicy,ServicePolicyPage,SaveServicePolicyInput,ServiceRequest,ServiceRequestPage,CreateServiceRequestInput,UploadServiceDocumentInput,QuoteServiceRequestInput,ServiceRequestTransitionInput,ServiceExecutionInput,ServiceExecutionEvent,ServiceExecutionReceipt} from "./operations/enterprise-services";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { accountRecoveryOperations } from "./operations/account-recovery";
 export type { RecoveryFlow, RecoverySettings } from "./operations/account-recovery";
@@ -88,9 +85,12 @@ import { storesOperations } from "./operations/stores";
 import { applicationAppearanceOperations } from "./operations/application-appearance";
 export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./operations/application-appearance";
 import { storeAppearanceOperations } from "./operations/store-appearance";
+import { storeMediaOperations } from "./operations/store-media";
+export type {StoreMediaState,StoreMediaRevision,StoreMediaChange,PublicStoreMedia,StoreMediaKind} from "./operations/store-media";
 export { validStoreAppearance,defaultStoreAppearance } from "./operations/store-appearance";
 export type { StoreAppearance,StoreAppearanceState,StoreAppearanceChange } from "./operations/store-appearance";
 export type * from "./contracts";
+export {isStoreDiscoveryPoint,validStoreDiscoveryLocationInput} from "./validation/store-discovery-location";
 export type { PushRole } from "./operations/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
 export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
@@ -101,6 +101,7 @@ export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput, trimTrailingZeros } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
+export {validCustomerOrderSearch} from "./validation/customer-order-search";
 export { validStockTransferInput,validStockCountInput,validStockReceiptInput,validCountReason } from "./validation/stock";
 export {
 isValidScheduleClosureDates,
@@ -119,12 +120,15 @@ export function productClient(
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
     ...storeAppearanceOperations(context),
+    ...storeMediaOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...inventoryOperations(context),
     ...bundleRecipeOperations(context),
     ...sharedCatalogueOperations(context),
+    ...categoryIconOperations(context),
     ...productCategoryOperations(context),
+    ...discoveryCategoryOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...marketingOperations(context),
@@ -135,10 +139,8 @@ export function productClient(
     ...deliveryArrivalOperations(context),
     ...logisticsOperations(context),
     ...parcelPolicyOperations(context),
-    ...enterpriseServiceOperations(context),
     ...shoppingOperations(context),
     ...shoppingGroupOperations(context),
-    ...serviceCorrespondenceOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),
@@ -151,6 +153,7 @@ export function productClient(
     ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
+    ...offerFavoriteOperations(context),
     ...financeOperations(context),
     ...captainEarningsOperations(context),
     ...captainPayoutOperations(context),
@@ -184,7 +187,7 @@ export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
 export {formatParcelWeight,parseParcelWeightInput} from './parcel-measurement';
 export {parseCoordinatePairInput} from './coordinate-input';
-export {validRejectionInput} from './operations/inventory';
+export {validRejectionInput} from './validation/inventory-purchases';
 
 export type { SyntheticCaptainPayoutReceipt } from "./operations/captain-payouts";
 
@@ -192,7 +195,21 @@ export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, Inspec
 
 export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./operations/partial-inspected-wallet-refund";
 
-export {storeSections,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
+export {storeSections,sameStoreAppearance,moveStoreSection,defaultStoreSections,type StoreSection} from './store-appearance-value';
 
 export {canonicalGtin} from "./validation/gtin";
 export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './validation/shopping-finance';
+export {productCategoryIcons,isProductCategoryIcon,isBuiltinProductCategoryIcon,categoryIconDigest,productCategoryTree,categoryIsWithin} from './product-category-tree';
+export {discoveryCategoryIcons,discoveryVerticalIcons,isDiscoveryCategoryIcon,isBuiltinDiscoveryCategoryIcon} from './discovery-category-icons';
+export type {ProductCategoryIcon,PublicProductCategory} from './contracts';
+
+export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment} from './contracts';
+export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategoryRequestDecision} from './contracts';
+
+export type {BuiltinProductCategoryIcon,BuiltinDiscoveryCategoryIcon,CategoryIconAsset,CategoryIconUpload} from './contracts';
+
+export {storeFulfillment,availableHandover} from './store-fulfillment';
+
+export {deliveryStudyRequest,type DeliveryStudyPlan,type DeliveryStudySubscription} from "./delivery-study";
+
+export type ProductClient = ReturnType<typeof productClient>;

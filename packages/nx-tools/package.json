@@ -1,0 +1,12 @@
+{
+  "name": "@bthwani/nx-tools",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "nx": "./nx.cjs"
+  },
+  "dependencies": {
+    "nx": "24.1.1",
+    "typescript": "6.0.3"
+  }
+}

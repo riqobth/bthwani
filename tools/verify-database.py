@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Verify migrations and restore against a disposable, loopback-only PostgreSQL."""
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+from threading import Barrier
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "backend/database/migrations"
+IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+BOUNDARY = 54
+RETURN_CONTRACT_BOUNDARY = 55
+RETURN_TESTS = ROOT / "backend/internal/modules/finance/testdata"
+
+
+def run(args, **kwargs):
+    try:
+        return subprocess.run(args, check=True, **kwargs)
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr or ""
+        if isinstance(detail, bytes):
+            detail = detail.decode(errors="replace")
+        raise RuntimeError(f"{args[0]} failed ({error.returncode}): {detail}") from None
+
+
+def main():
+    versions = [int(p.name.split("_", 1)[0]) for p in sorted(MIGRATIONS.glob("*.sql"))]
+    if versions != list(range(1, len(versions) + 1)) or len(versions) <= BOUNDARY:
+        raise SystemExit("Migration versions must be contiguous and include the verified boundary")
+
+    with tempfile.TemporaryDirectory(prefix="bthwani-db-check-") as temporary:
+        executor = str(Path(temporary) / "migrate")
+        run(["go", "build", "-mod=readonly", "-o", executor, "."], cwd=ROOT / "tools/locked-migrate")
+        password = secrets.token_hex(24)
+        name = "bthwani-db-check-" + uuid.uuid4().hex
+        container = None
+        try:
+            container = run([
+                "docker", "run", "--detach", "--rm", "--name", name,
+                "--tmpfs", "/var/lib/postgresql", "--publish", "127.0.0.1::5432",
+                "--env", "POSTGRES_DB=stores", "--env", "POSTGRES_PASSWORD=" + password, IMAGE,
+            ], capture_output=True, text=True).stdout.strip()
+
+            def sql(statement, database="stores"):
+                return run(["docker", "exec", "-i", container, "psql", "-X", "-qAt",
+                            "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database],
+                           input=statement, capture_output=True, text=True).stdout.strip()
+
+            deadline = time.monotonic() + 90
+            while True:
+                ready = subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1",
+                                        "-U", "postgres", "-d", "stores"], capture_output=True)
+                if ready.returncode == 0:
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Isolated PostgreSQL did not become ready")
+                time.sleep(1)
+            port = run(["docker", "port", container, "5432/tcp"], capture_output=True, text=True).stdout.strip()
+            if not re.fullmatch(r"127\.0\.0\.1:[0-9]+", port):
+                raise RuntimeError("Unexpected PostgreSQL binding")
+            sql("CREATE ROLE scope_runtime LOGIN; CREATE ROLE identity_runtime LOGIN; "
+                "REVOKE CONNECT ON DATABASE stores FROM PUBLIC; GRANT CONNECT ON DATABASE stores TO scope_runtime;")
+            env = {**os.environ, "BTHWANI_MIGRATION_DSN": f"postgres://postgres:{password}@{port}/stores?sslmode=disable"}
+
+            def migrate(target=None, expected=0):
+                command = [executor, str(MIGRATIONS), "up"] + ([str(target)] if target else [])
+                result = run(command, env=env, capture_output=True, text=True, timeout=110)
+                if result.stdout.strip() != f"MIGRATION_APPLIED_COUNT {expected}":
+                    raise RuntimeError("Unexpected migration count: " + result.stdout.strip())
+
+            def fingerprint(database="stores"):
+                return sql("SELECT count(*) || ':' || md5(string_agg(row_to_json(c)::text, ',' ORDER BY id)) "
+                           "FROM catalog.product_categories c;", database)
+
+            def privileges(database="stores"):
+                result = sql("SELECT has_table_privilege('scope_runtime','commerce.order_items','SELECT'), "
+                             "has_function_privilege('scope_runtime', "
+                             "'commerce.measured_quantity_projection(bigint,bigint)','EXECUTE'), "
+                             "has_function_privilege('scope_runtime', "
+                             "'finance.read_return_payment_evidence_page(uuid,bigint,bigint,boolean)','EXECUTE'), "
+                             "has_table_privilege('scope_runtime','commerce.refund_line_facts','SELECT'), "
+                             "to_regprocedure('finance.partial_inspected_wallet_refund_candidate_legacy(bigint,bigint)') IS NULL;", database)
+                if result != "f|f|t|f|t":
+                    raise RuntimeError("Unexpected runtime privileges: " + result)
+
+            migrate(BOUNDARY, BOUNDARY)
+            if not fingerprint().startswith("15:"):
+                raise RuntimeError("Reference data was not installed at the migration boundary")
+            sql("UPDATE catalog.product_categories SET name_en='Synthetic migration sentinel' WHERE id=1;")
+            before = fingerprint()
+            migrate(RETURN_CONTRACT_BOUNDARY, RETURN_CONTRACT_BOUNDARY - BOUNDARY)
+            sql((RETURN_TESTS / "return_evidence_seed.sql").read_text())
+            snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "
+                         "FROM commerce.orders WHERE id IN (900001,900002);")
+            old_snapshots = sql(snapshots)
+            if old_snapshots == "" or old_snapshots == "null":
+                raise RuntimeError("Return evidence fixture was not readable before upgrade")
+            migrate(expected=len(versions) - RETURN_CONTRACT_BOUNDARY)
+            if sql(snapshots) != old_snapshots:
+                raise RuntimeError("Return evidence changed across the contract migration")
+            sql((RETURN_TESTS / "return_evidence_verify.sql").read_text())
+            sql((RETURN_TESTS / "return_evidence_cleanup.sql").read_text())
+            if fingerprint() != before:
+                raise RuntimeError("Reference data changed during migration")
+            migrate(expected=0)
+            privileges()
+
+            # Keep committed concurrent refund fixtures out of the restore database.
+            sql("CREATE DATABASE refund_check TEMPLATE stores;")
+            sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "payment_readback_verify.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "refund_verify.sql").read_text(), "refund_check")
+            subject = "00000000-0000-4000-8000-000000000101"
+            version = sql(
+                "SELECT finance.return_evidence_version(finance.return_evidence_snapshot(900103,900103));",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing concurrent refund evidence")
+            attestation = sql(
+                f"SELECT finance.attest_return_evidence('{subject}',900103,900103,'{version}')->>'state';",
+                "refund_check",
+            )
+            if attestation != "recorded":
+                raise RuntimeError("Concurrent refund attestation failed")
+            version = sql(
+                f"SELECT finance.read_partial_inspected_wallet_refund('{subject}',900103,900103)->>'evidenceVersion';",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing concurrent refund version")
+            barrier = Barrier(2)
+            target = 900103
+
+            def refund(request):
+                barrier.wait(timeout=15)
+                return sql(
+                    "SET ROLE scope_runtime; SELECT finance.refund_partial_inspected_wallet_order("
+                    f"'{subject}',{target},{target},'{request}','{version}','partial_return_verified');",
+                    "refund_check",
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(refund, [
+                    "00000000-0000-4000-8000-000000000204",
+                    "00000000-0000-4000-8000-000000000205",
+                ]))
+            if sum(result == "409" for result in results) != 1 or sum(result.startswith("{") for result in results) != 1:
+                raise RuntimeError("Competing refunds did not produce one posting and one conflict")
+            if sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' "
+                   "AND reference_id=900103;", "refund_check") != "1":
+                raise RuntimeError("Competing refunds produced duplicate postings")
+
+            version = sql(
+                "SELECT finance.return_evidence_version(finance.return_evidence_snapshot(900104,900104));",
+                "refund_check",
+            )
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing retry refund evidence")
+            if sql(f"SELECT finance.attest_return_evidence('{subject}',900104,900104,'{version}')->>'state';",
+                   "refund_check") != "recorded":
+                raise RuntimeError("Retry refund attestation failed")
+            version = sql(f"SELECT finance.read_partial_inspected_wallet_refund('{subject}',900104,900104)"
+                          "->>'evidenceVersion';", "refund_check")
+            if not re.fullmatch(r"[a-f0-9]{64}", version):
+                raise RuntimeError("Missing retry refund version")
+            target = 900104
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(refund, ["00000000-0000-4000-8000-000000000206"] * 2))
+            if results[0] != results[1] or not results[0].startswith("{"):
+                raise RuntimeError("Concurrent retries did not return the same refund")
+            if sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_refund' "
+                   "AND reference_id=900104;", "refund_check") != "1":
+                raise RuntimeError("Concurrent retries produced duplicate postings")
+
+            # Exercise the real coupon lock and cancellation trigger in the isolated database.
+            sql((ROOT / "backend/internal/modules/promotions/testdata/coupon_seed.sql").read_text(), "refund_check")
+            redeem = """
+                CREATE FUNCTION pg_temp.try_redeem(target bigint) RETURNS text LANGUAGE plpgsql AS $$
+                BEGIN
+                    RETURN promotions.redeem_order_coupon(900104,'VERIFY',target)::text;
+                EXCEPTION WHEN serialization_failure THEN RETURN 'conflict';
+                END $$;
+                SELECT pg_temp.try_redeem(%d);
+            """
+
+            def redeem_order(order):
+                barrier.wait(timeout=15)
+                return sql(redeem % order, "refund_check")
+
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(redeem_order, [901001, 901002]))
+            if sorted(results) != ["50", "conflict"]:
+                raise RuntimeError("Concurrent coupon limit was not enforced")
+            winner = 901001 if results[0] == "50" else 901002
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "1":
+                raise RuntimeError("Coupon redemption count mismatch")
+            snapshot = sql(
+                "SELECT r.funding_source||':'||r.subtotal_minor||':'||r.discount_minor||':'||"
+                "r.final_total_minor||':'||o.total_minor FROM promotions.order_redemptions r "
+                f"JOIN commerce.orders o ON o.id=r.order_id WHERE r.order_id={winner};", "refund_check"
+            )
+            if snapshot != "merchant:400:50:350:350":
+                raise RuntimeError("Coupon funding or payable snapshot mismatch")
+            sql(f"UPDATE commerce.orders SET status='cancelled' WHERE id={winner};", "refund_check")
+            if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "f":
+                raise RuntimeError("Coupon release was not idempotent")
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "0":
+                raise RuntimeError("Coupon cancellation did not restore exactly one use")
+            sql("UPDATE promotions.coupons SET expires_at=clock_timestamp()-interval '1 second' WHERE id=901001;", "refund_check")
+            if sql(redeem % 901003, "refund_check") != "conflict":
+                raise RuntimeError("Expired coupon was redeemed")
+
+            sql((ROOT / "backend/internal/modules/commerce/testdata/checkout_saleable_verify.sql").read_text(), "refund_check")
+            # Two customers compete for three eligible units; seven expired units
+            # must never satisfy either reservation.
+            barrier = Barrier(2)
+
+            def checkout_saleable(customer):
+                barrier.wait(timeout=15)
+                return sql(
+                    "SELECT commerce.create_order_on_stock("
+                    f"'00000000-0000-4000-8000-000000{customer}',902002,"
+                    f"'00000000-0000-4000-8000-000000{customer + 10}',"
+                    "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                    "refund_check",
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(checkout_saleable, [902001, 902003]))
+            if results.count("-3") != 1 or sum(int(result) > 0 for result in results) != 1:
+                raise RuntimeError("Concurrent checkout did not enforce saleable stock")
+            winner = [902001, 902003][next(i for i, result in enumerate(results) if int(result) > 0)]
+            replay = sql(
+                "SELECT commerce.create_order_on_stock("
+                f"'00000000-0000-4000-8000-000000{winner}',902002,"
+                f"'00000000-0000-4000-8000-000000{winner + 10}',"
+                "ARRAY[902002::bigint],ARRAY[2],NULL,NULL,NULL,NULL,NULL);",
+                "refund_check",
+            )
+            if replay != next(result for result in results if int(result) > 0):
+                raise RuntimeError("Checkout retry did not return the original order")
+            if sql("SELECT quantity FROM inventory.stock_lot_balances WHERE "
+                   "lot_id='00000000-0000-4000-8000-000000902008';", "refund_check") != "7":
+                raise RuntimeError("Concurrent checkout consumed expired stock")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/import_receipts_verify.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
+
+            dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
+                       capture_output=True).stdout
+            sql("CREATE DATABASE restored;")
+            run(["docker", "exec", "-i", container, "pg_restore", "--exit-on-error", "-U", "postgres", "-d", "restored"],
+                input=dump, capture_output=True)
+            if fingerprint("restored") != before:
+                raise RuntimeError("Restored data does not match the migrated database")
+            privileges("restored")
+            print(f"PASS isolated migration 1–{BOUNDARY}, return contract upgrade to {versions[-1]}, "
+                  "refunds, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
+        finally:
+            if container:
+                subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)
+
+
+if __name__ == "__main__":
+    main()

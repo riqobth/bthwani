@@ -48,3 +48,16 @@ SELECT content.public_banner_image(sqlc.arg(target)::bigint,sqlc.arg(version)::t
 
 -- name: PublicBannerPage :one
 SELECT content.public_banner_page(sqlc.arg(before_id)::bigint)::jsonb AS banners;
+
+-- name: ListCategoryIcons :one
+SELECT content.list_category_icons(sqlc.arg(subject)::uuid)::jsonb AS icons;
+
+-- name: SaveCategoryIcon :one
+SELECT content.save_category_icon(sqlc.arg(subject)::uuid,sqlc.arg(image)::bytea,
+ sqlc.arg(label)::text,sqlc.arg(rights)::text)::jsonb AS icon;
+
+-- name: OperatorCategoryIcon :one
+SELECT content.operator_category_icon(sqlc.arg(subject)::uuid,sqlc.arg(version)::text)::bytea AS image;
+
+-- name: PublicCategoryIcon :one
+SELECT content.public_category_icon(sqlc.arg(version)::text)::bytea AS image;

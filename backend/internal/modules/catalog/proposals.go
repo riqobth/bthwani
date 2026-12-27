@@ -53,7 +53,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	f, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "scope", "title", "brand", "label", "attributes", "gtin")
+	f, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "scope", "title", "brand", "label", "attributes", "gtin", "categoryId")
 	key, k := f["requestId"].(string)
 	request, err := uuid.Parse(key)
 	scope, s := f["scope"].(string)
@@ -63,7 +63,8 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	code, c := f["gtin"].(string)
 	attrs, at := f["attributes"].(map[string]any)
 	raw, valid := sharedAttributes(attrs)
-	if !ok || !k || err != nil || request == uuid.Nil || request.String() != key || !s || (scope != "shared" && scope != "store") ||
+	category, categoryOK := httpapi.ParseStrictInt64(f["categoryId"], 1, 9007199254740991)
+	if !categoryOK || !ok || !k || err != nil || request == uuid.Nil || request.String() != key || !s || (scope != "shared" && scope != "store") ||
 		!t || title == "" || !httpapi.ValidTextField(title, 120) || !b || !httpapi.ValidTextField(brand, 120) ||
 		!l || label == "" || !httpapi.ValidTextField(label, 120) || !c || (code != "" && !validGTIN(code)) || !at || !valid {
 		httpapi.WriteError(w, 400)
@@ -71,7 +72,7 @@ func (a Catalog) SubmitCatalogueProposal(w http.ResponseWriter, r *http.Request,
 	}
 	data, err := a.queries.SubmitCatalogueProposal(r.Context(), queries.SubmitCatalogueProposalParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id, RequestID: pgtype.UUID{Bytes: request, Valid: true},
-		Scope: scope, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: code,
+		Scope: scope, Title: title, Brand: brand, Label: label, Attributes: raw, Gtin: code, CategoryID: category,
 	})
 	sharedCatalogueResponse(w, data, err)
 }

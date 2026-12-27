@@ -31,7 +31,8 @@ export function mergeReorder(cart:Cart,rows:ReorderRow[],selected:ReadonlySet<nu
   const offer=row.offer;
   if(!Number.isInteger(row.line.quantity)||row.line.quantity<1)return null;
   if(!offer||row.state==='unavailable')return null;
-  const requested=quantities?.has(row.line.itemId)?parseIntegerInput(quantities.get(row.line.itemId)!,1,10000):row.line.quantity;
+  const rawQty=quantities?.get(row.line.itemId);
+  const requested=rawQty!==undefined?parseIntegerInput(rawQty,1,10000):row.line.quantity;
   if(requested===null||!Number.isInteger(requested)||requested<1)return null;
   const current=next[offer.id];
   if(current&&!sameOffer(current,offer))return null;

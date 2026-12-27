@@ -1,5 +1,22 @@
 # BTHWANI — Architecture
 
+## Category ownership
+
+The Merchants domain owns the platform discovery category registry and Store
+assignment. A discovery category has a typed destination for Stores, «وصل لي» or
+rides. Only Store destinations can be assigned to Stores. Service authorization
+remains with the service that owns the journey. The Catalogue domain owns the
+Product taxonomy, category requests and Product assignment. Both expose read
+models to Customer discovery and scoped management operations to Operator and
+Merchant applications. Product taxonomy and Store merchandising sections retain
+their own identities.
+
+Content owns the immutable, rights-recorded category icon library. Operators
+upload PNGs with bounded dimensions and size. The API decodes and re-encodes
+them while preserving transparency. Category owners validate library references
+within their existing revision and audit operations. Public image access follows
+active category references. Built-in icons remain available without an upload.
+
 ## Foundation
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
@@ -42,9 +59,11 @@ Use these designated defaults for new implementation, rather than reopen a techn
 | Localization | i18next/react-i18next with Intl for formatting and Expo localization/platform direction integration where applicable; shared terms with feature-owned copy |
 | Local storage | Expo SecureStore for appropriate native credentials; Web protected server-managed session cookies when the auth design admits them; SQLite only for justified structured recoverable native data, not default storage of secrets; browser storage only for qualified non-sensitive data |
 | Local live development | Air for Go reload, Metro/Fast Refresh for Expo, Vite HMR for Operator, Compose for required infrastructure; validate dependency ordering and safe recovery independently of watchers |
-| Verification | Go test/race/fuzz and real PostgreSQL integration; TypeScript checks and qualified ESLint; Playwright for Web journeys and visual checks, Maestro for native journeys where supported |
+| Verification | Go and PostgreSQL verification as applicable; TypeScript and Biome checks; Web and native journey verification where qualified |
 
 Selection rationale: PostgreSQL supports relational constraints, transactions and spatial extension paths; pgx/sqlc/Goose have separate, complementary responsibilities. OpenAPI generators preserve one wire source across Go and TS. Expo Router uses the existing Expo routing/platform stack. Go's standard HTTP stack, pnpm and native watchers minimize extra infrastructure. TanStack Query manages remote state, not business truth or durable offline commitments. Use selected tools only for actual consumers; never install a catalogue to satisfy this table.
+
+For Customer, Merchant and Captain, prefer qualified official Expo packages for platform capabilities such as images, camera, location, notifications and secure storage. Select versions compatible with the application's Expo SDK and verify the required behavior on affected targets. Use an alternative when the official package cannot meet the requirement or a reviewed comparison demonstrates a better fit. Record material exceptions with their rationale and evidence.
 
 Reference documentation for qualification: [Go release policy](https://go.dev/doc/devel/release), [PostgreSQL support](https://www.postgresql.org/support/versioning/), [pgx/sqlc](https://docs.sqlc.dev/en/latest/guides/using-go-and-pgx.html), [Goose](https://pressly.github.io/goose/), [Go generation](https://github.com/oapi-codegen/oapi-codegen), [TypeScript generation](https://openapi-ts.dev/), [Expo compatibility](https://docs.expo.dev/versions/latest/), [Expo Router](https://docs.expo.dev/router/introduction/), [pnpm](https://pnpm.io/installation), [TanStack Query native integration](https://tanstack.com/query/latest/docs/framework/react/react-native), [Air](https://github.com/air-verse/air). These are source references, not version-lock or test evidence.
 
@@ -79,13 +98,10 @@ bthwani/
     ui-expo/
     i18n/
     brand/
-  tests/
-    journeys/
   infra/
     dev/
   tools/
     check-docs.py
-    test_check_docs.py
   docs/
     PRODUCT.md
     ARCHITECTURE.md
@@ -105,7 +121,7 @@ bthwani/
   pnpm-workspace.yaml
   pnpm-lock.yaml
   tsconfig.base.json       # when shared configuration is useful
-  eslint.config.mjs        # when qualified
+  biome.json              # workspace lint and formatting configuration
   compose.yaml
   .env.example
   .gitignore
@@ -120,7 +136,6 @@ The four application targets are the only active targets. FieldMarketer may late
 | apps/ | Role-specific experience, routes, interaction, presentation and device integration; not authoritative business rules |
 | backend/ | Domain behavior, access enforcement, transactional authority, data and canonical service contracts |
 | packages/ | Proven reusable software, generated clients and shared design/language assets; not a second business engine |
-| tests/journeys/ | Cross-owner and cross-application acceptance, not a replacement for colocated tests |
 | infra/ | Required runtime/infrastructure configuration, not application code |
 | tools/ | Necessary custom tooling only when native mechanisms are insufficient |
 | docs/ | Durable product/architecture/development knowledge and material decisions, not a parallel tracker |
@@ -202,7 +217,7 @@ backend/internal/modules/
       postgres/
 ~~~
 
-Refine domains according to actual semantics, not application names. Independent logistics may need logistics/ rather than forcing service requests into commerce; workforce/ may be justified for employment; geographic reference data, Captain role admission/affiliation/availability, location tracking and privacy must be allocated by actual authority. Optional intelligence and future classifieds/referrals are not initial scaffolds. Ordinary promotions remain independent of the deferred FieldMarketer role. If an admitted external component owns a capability, integrate it through the owning boundary rather than implement a duplicate. Keep adopted artifact/source and required configuration reproducible from controlled qualified inputs.
+Refine domains according to actual semantics, not application names. Independent logistics may need logistics/ rather than forcing independent transport tasks into commerce; workforce/ may be justified for employment; geographic reference data, Captain role admission/affiliation/availability, location tracking and privacy must be allocated by actual authority. Optional intelligence and future classifieds/referrals are not initial scaffolds. Ordinary promotions remain independent of the deferred FieldMarketer role. If an admitted external component owns a capability, integrate it through the owning boundary rather than implement a duplicate. Keep adopted artifact/source and required configuration reproducible from controlled qualified inputs.
 
 ### Applications and shared packages
 
@@ -215,7 +230,7 @@ Expo Router is the designated router for the three Expo apps. Use src/app/ for r
 | apps/captain/src/features/ | auth, onboarding, eligibility, availability, opportunities, delivery, rides, navigation, tracking, proof, collections, earnings, wallet, vehicles, communications, notifications, support, profile |
 | apps/operator/src/features/ | auth, dashboard, identity, merchants, stores, captains, catalog, inventory, orders, dispatch, mobility, fleet, employees, finance, content, promotions, appearance, support, policies, security, audit, reports, settings |
 
-A feature may start with a few cohesive files (screen, local hook, test). A route connects navigation to the feature. A screen composes the visible sections and coordinates selection and navigation. When a screen owns independent request, recovery or state lifecycles for several domains, move each lifecycle to the feature that owns its UI, with a typed interface for the screen to coordinate it. Keep session and account isolation explicit across these interfaces. A hook must have one cohesive responsibility; moving an entire screen into one hook preserves the same coupling. Keep state with its owner and expose only the operations and read models needed by consumers. For example, Merchant order pagination, transitions and review recovery belong with orders, while catalog creation and stock transfer recovery belong with catalog. The workspace coordinates Store selection and invalidates affected views. Split only for real responsibilities. Do not force components/hooks/services/types subdirectories or duplicate navigation and rules per platform. Direct Store links and marketplace discovery share one Customer Store route and feature. Legacy Customer Portal, Customer Web and Rider supply qualified capabilities, never additional target apps or domain names. App-specific financial views consume Finance, not separate financial authorities. Resource owners enforce permissions even for Operator.
+A feature may start with a few cohesive files (screen, local hook, test). A route connects navigation to the feature. A screen composes the visible sections and coordinates selection and navigation. When a screen owns independent request, recovery or state lifecycles for several domains, move each lifecycle to the feature that owns its UI, with a typed interface for the screen to coordinate it. Keep session and account isolation explicit across these interfaces. A hook must have one cohesive responsibility; moving an entire screen into one hook preserves the same coupling. Keep state with its owner and expose only the operations and read models needed by consumers. For example, Merchant order pagination, transitions and review recovery belong with orders, while catalog creation and stock transfer recovery belong with catalog. The workspace coordinates Store selection and invalidates affected views. Split only for real responsibilities. Do not force components/hooks/services/types subdirectories or duplicate navigation and rules per platform. Direct Store links and marketplace discovery share one Customer Store route and feature. Legacy Customer Web and Rider supply qualified capabilities, never additional target apps or domain names. App-specific financial views consume Finance, not separate financial authorities. Resource owners enforce permissions even for Operator.
 
 ~~~text
 packages/
@@ -236,6 +251,8 @@ Keep Operator-only UI in apps/operator/src/ui/ or its owning feature until real 
 
 ### Design system
 
+Prefer `@expo/ui` for suitable native controls, including switches, pickers, sliders, menus and sheets, when the qualified component meets BTHWANI's design, accessibility and affected Web/Android/iOS requirements. Use React Native primitives for general layout and product-owned composition. Keep BTHWANI tokens authoritative and use platform-specific Expo UI components only when the universal component cannot meet the need. Record material exceptions and avoid adding a parallel general-purpose UI system.
+
 Adopt, adapt and compose before building. Start affected UI/UX work from relevant qualified reference journeys, screen compositions, design systems and interaction patterns, not improvised blank screens or arbitrary primitive assembly. Recover useful historical BTHWANI design assets; adopt or adapt the most beneficial coherent unit without importing competing architectures, business authorities or unqualified dependencies. New design is appropriate when a genuine gap or better overall outcome justifies it. Preserve verified product behavior and contracts, not deficient presentation or navigation; replace these when warranted. Use proportionate evidence, not exhaustive comparison per edit. BTHWANI owns one product design system, with two designated presentation implementations suited to the actual targets. Select [React Native](https://reactnative.dev/) primitives with product-owned semantic components for Customer, Merchant and Captain (Expo/Metro Web, Android and iOS); use [Expo UI](https://docs.expo.dev/versions/latest/sdk/ui/) only for independently qualified responsibilities; select [Ant Design](https://ant.design/) as the default React DOM/Vite UI foundation for Operator. This is the selected architectural direction, not permission to install arbitrary versions or a claim of verified runtime compatibility. Qualify supported stable versions, exact source and direct/transitive rights, security, peer resolution, required behavior and performance before dependency admission. The owner approved removal of Tamagui following the bounded renderer comparison in [#29](https://github.com/riqobth/bthwani/issues/29). Preserve historical design assets and useful behavior, not a legacy renderer dependency. Native and complex interaction acceptance remain evidence-based. Do not reopen library selection per feature; reconsider only on material evidence of a failed requirement or a superior total-cost alternative.
 
 | Responsibility | Design owner and implementation |
@@ -254,6 +271,10 @@ Define semantic tokens (surface, text, action, border, focus, status and domain 
 Build the coherent experience through typography, semantic color roles, iconography, imagery, responsive layouts, navigation and interaction. Compare historical palettes and other qualified candidates on real screens; neither the initial green nor one-color styling is mandatory. Use one semantic color system, including brand, service, neutral and status colors and real light/dark behavior. Standardize only proven reusable patterns: navigation, forms/validation, feedback, dialogs/sheets, search/filter, lists/tables, cards, statuses and loading/empty/error/denied/offline/retry states. Keep transaction correctness and authoritative permissions at backend owners. Distinguish compiled product design tokens from authorized Store appearance/content data. Merchant and Operator editing surfaces preview the actual Customer rendering contract using validated constrained templates and token overrides, scoped permissions, versioned draft/review/publication, and rollback; no arbitrary executable code, remote CSS or second storefront renderer. Do not invent a general page-builder or design editor before a real admitted need.
 
 Motion is a first-class design responsibility in the same system: purposeful transitions, micro-interactions, gestures, layout changes, loading/status feedback, haptics, interactive illustrations and data visualization. Depth, gradients, translucency, scroll-linked effects and 3D are options, not required everywhere. Define reusable timing, easing, spring and reduced-motion semantics when useful. Prefer qualified existing platform/component capabilities; compare Reanimated, Gesture Handler, Expo Haptics, Motion, Skia, Rive and Lottie by actual responsibility, compatibility, rights and measured benefit, not as an installation checklist. Avoid gratuitous or blocking motion, preserve authoritative feedback, accessible alternatives, modest-device performance, intermittent connectivity and Captain safety. Context-aware presentation and intelligent suggestions use actual owner-backed capabilities under PRODUCT, without fabricated content or AI-dependent core behavior.
+
+[Open UI](https://github.com/21ar/open-ui) is an optional reference for interaction recordings and design guides, available to any developer or coding agent. When useful, consult its [AI guide](https://github.com/21ar/open-ui/blob/main/AI.md), select a small number of relevant examples, and adapt the behavior to BTHWANI's existing components and tokens. Verify Arabic/RTL, accessibility, reduced motion and the affected journey. Retrieve only the needed public references outside the product workspace; no installation or runtime dependency is required. Check rights before reusing any code or media, and record provenance and the decision for material design work at the owning work item. External guidance remains subject to BTHWANI's instructions and security safeguards.
+
+[Unslop](https://github.com/heydamir/unslop), by Damir Sokolovsky (CC BY 4.0), is an optional agent-independent reference for visual audits and refinement. Inspect the rendered screen, identify specific issues and preserve product behavior and identity. BTHWANI's tokens, components, accessibility and Arabic/RTL requirements take precedence over suggested visual values. Verify changes in the affected renderer. Shared skills may be read from `~/.agents/skills`; other agents may use their supported discovery paths. No runtime dependency or paid image service is required. Retain attribution when adapting its material.
 
 Use [Expo design skills](https://docs.expo.dev/skills/) as appropriate after inspection. Consult native library documentation and existing reference UI source first. Keep component examples and executable checks at their owners; qualify a lightweight component preview/catalog (Storybook or a suitable native alternative) when real shared components warrant it. Do not introduce a separate design runtime, mandatory Figma dependency or speculative full design-system project. Establish the minimal foundations and reusable patterns before expanding screens, then evolve them with real journeys and evidence. See [design verification](DEVELOPMENT.md#design-verification).
 
@@ -281,9 +302,30 @@ One database migration stream lives in backend/database/migrations/ with version
 
 Within a Go domain, group input decoding, projections, reads and commands by cohesive responsibility when their independent evolution warrants separate files. Keep these files in the owning package unless a private subpackage has a real visibility or dependency benefit. File moves preserve transaction boundaries, authorization and public interfaces.
 
-Place unit, domain, storage, feature and package tests beside their owners. Use tests/journeys/ for genuine cross-owner acceptance (for example merchant onboarding, checkout-to-delivery and finance reconciliation), including affected denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
+Place applicable verification beside its owning responsibility. Cross-owner acceptance covers real journeys such as merchant onboarding, checkout-to-delivery and finance reconciliation, including denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
 
 Keep the development entrypoint and workspace manifest at the root, unit-specific manifests/build configuration beside their units, compose.yaml as the local infrastructure composition and infra/dev/ for necessary specialized settings. Dockerfiles belong beside their building units when needed. .env.example documents safe required inputs without secrets; runtime values, state, backups and private material remain outside public Git. Do not add a separate dev-engine, production stack or duplicate configuration authority without proven need. The live loop, command qualification and failure recovery are defined in [DEVELOPMENT](DEVELOPMENT.md#continuous-live-development).
+
+### Local infrastructure and deployment boundaries
+
+The tracked [Compose file](../infra/dev/compose.yaml) owns the local PostgreSQL,
+Kratos, synthetic mail sink and fixed loopback bridge. PostgreSQL and Kratos
+images are pinned by digest. The bridge exposes only the required loopback
+ports. Local API, payment simulation, gateway and application processes run
+from the workspace under the development lifecycle. Their source and
+configuration remain with their owners.
+
+The checkout and profile identify the Compose project, its database volume
+and the owned transient services. Profiles share listeners and cannot run
+concurrently on the same ports. Local state and credentials are generated
+outside the repository. A reset removes only the selected disposable profile
+after ownership checks. Startup recreates it. See [local lifecycle](DEVELOPMENT.md#environment-lifecycle).
+
+There is no production container stack in the current repository. If a
+deployment requires containers, qualify build units, image inputs and digests,
+runtime configuration, secrets, health checks, migrations and recovery at
+their actual deployment owners. Keep that environment separate from local
+synthetic data and never treat a development Compose run as release evidence.
 
 ### First executable slice and growth
 
@@ -297,20 +339,57 @@ Every file, package, module, tool and configuration has a real purpose, owner an
 
 Review responsibility boundaries when a change adds another independent lifecycle, permission scope, recovery path or dependency to an existing file. Check whether unrelated changes repeatedly touch the same file, and whether its tests need unrelated fixtures. File length can identify candidates for review and does not determine the split. Keep related invariants together and avoid forwarding-only layers.
 
+Every path is open to correction, including migrations, generated inputs,
+verification tools and governance. Assign each responsibility a canonical owner
+and meaningful path. When moving it, update imports, generation inputs, runtime
+discovery and affected consumers together. Remove the superseded path after
+verification. Generated outputs are replaced through their generators. Preserve
+applied migration history needed by persistent environments. A complete stream
+replacement is permitted under the
+[development data policy](DEVELOPMENT.md#development-and-test-data) when all
+affected environments can be recreated and no persistent consumer needs the
+old history.
+
 The API client exposes a stable package entry point. Keep transport, session handling, deadlines and context propagation at the transport owner. Group typed operations and response validation by domain, with validation at the corresponding domain owner. Compose the public client from those groups without duplicating request or authorization behavior. Do not expose private transport modules as package exports solely to make wiring convenient. Generated bindings remain generated and are excluded from manual file-size judgments.
 
 One canonical source per contract, rule, logical fact and effective configuration; distinguish logical ownership from replication. Resolve configuration at one explicit owner with typed validation, documented defaults and precedence; separate deployment inputs, secrets and generated artifacts. Reject ambiguous or missing required values. Do not edit generated code by hand. Enforce import/export visibility, direction and cycles through native language/package tools and qualified linting as components appear; review semantic duplication and ownership where tools cannot prove them. Detect and remove dead code, unused dependencies and obsolete paths only after direct, indirect, generated, dynamic, build/runtime and external consumer checks, compatible transition and recovery. No broad refactor solely for symmetry or tool preference.
 
 ## Canonical ownership
 
-Candidate boundaries, refined by actual rules and dependencies:
-- Identity: stable person, role admission, sessions/grants; resource owners enforce authorization too. Merchant/Store: ownership, membership, publication, market eligibility and operational availability.
-- Catalogue: product/variant/attributes and Store Offer, price/unit basis; Inventory: stock identity/location, reservations and movements; Commerce: cart, checkout intent, per-Store orders, final terms and lifecycle. Define transaction coordination for cross-owner invariants. No duplicate stock or orders.
-- Fulfillment: dispatch, assignment, custody, delivery/pickup; Mobility: passenger booking, matching and fare lifecycle; Fleet: vehicles, devices, assets and operational tracking. Share primitives only when semantics agree; location privacy and retention.
-- Finance: exact financial effects, agreement terms/consent, funding, holds, allocations, collection, reconciliation, settlement and reversal. A qualified adopted ledger may own postings; finance owns policy, not a parallel writable balance. No float for money.
-- Communications, notification delivery, support, content/promotions, derived analytics and optional intelligence as needed. FieldMarketer/referral rewards and classifieds deferred; ordinary commerce promotions independent.
+The current Go domain owners live under `backend/internal/modules`. Each
+owner controls its writes and contracts. Shared views combine authorized reads
+without acquiring write authority over the underlying records.
+
+| Module | Responsibility |
+| --- | --- |
+| `identity` | Person and account identity, role admission, sessions, Store staff grants and revocation. Resource owners enforce their own access. |
+| `merchants` | Merchant and Store ownership, publication, branches, market consent, discovery categories, search-indexing preference and Store operating settings. |
+| `geography` | Cities, service areas, city schedules and Customer addresses. Store selection and service eligibility use these facts. |
+| `catalog` | Product and Variant identities, taxonomy, images, Store Offers, bundle recipes, catalogue import and price/measurement basis. |
+| `inventory` | Physical stock, locations, reservations, movements, lots, counts, transfers, suppliers, purchases, receipts and bundle assembly. |
+| `commerce` | Store checkout attempts, independent Store Orders, captured order terms, transitions, returns, order conversations and their scoped read models. |
+| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival; grouped local distribution of shopping requests. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
+| `logistics` | وصل لي requests, quotes, assignment and delivery evidence for point-to-point item transport. |
+| `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
+| `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
+| `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
+| `promotions` | Coupon and campaign eligibility, funding, redemption, reversal and budget limits. Finance owns resulting postings. |
+| `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
+| `appearance` | Application and Store visual settings, drafts, review, publication and restoration. |
+| `discovery` | Authorized discovery preferences and favorites. Catalogue and Merchants remain the owners of offer and Store facts. |
+| `notifications` | Notification delivery, device registration and preferences. Commerce owns order conversation content. |
+| `support` | Scoped support cases, investigation, escalation and resolution. Financial and custody changes remain with their owners. |
+| `developer` | Integration credentials, webhook configuration, delivery attempts and authorized diagnostics. Domain owners produce the underlying events. |
+
+There is no separate writable Fleet, analytics, intelligence or policy engine.
+Fleet operations currently belong to Fulfillment. Derived metrics and
+recommendations use the owning domain's facts and permissions. Operator policy
+screens compose the owners' authorized workflows. No FieldMarketer or
+classifieds module is admitted for the current applications.
 
 Catalogue identities have one owner and either global visibility or a single Store scope. Store proposals and publication consent are reviewed by Operator through the catalogue owner. Publishing a private product preserves its variant and offer identities and verifies the reviewed snapshot, including image digests. Store access is enforced by the database for search, offers and proposals. Catalogue owns product identities, variant labels, attributes, GTINs and shared images. Operator manages these identities, imports and reviews matches. Merchant selects shared variants and owns Store Offer terms. Inventory owns physical stock. Existing Store-private identities remain readable until an authorized Operator explicitly links them to a shared variant. Linking preserves the Store Offer, stock and order history. Shared identity review excludes private Store products. Existing Store images remain private until an authorized shared image is supplied.
+
+Commerce preserves the requested quantity and accepted price and terms on the order. When fulfillment changes a measured quantity, obtain any required Customer consent through Commerce, coordinate physical stock through Inventory and record financial effects through Finance. Preserve the original references and reconcile uncertain writes before retrying.
 
 The Go `inventory` module (`backend/internal/modules/inventory`) owns stock, locations, counts, lots, shipments, expiry review, suppliers, purchase orders, receipts, rejections, order stock review, bundle availability previews, and prepacked bundle assembly, backed by its own `sqlc` queries against the `inventory` SQL schema. The Go `catalog` module (`backend/internal/modules/catalog`) owns product identities, variants, GTINs, images, search, proposals, Store Offers, and bundle recipes/publication against the `catalog` SQL schema. Fleet vehicle and inspection operations currently live in Fulfillment. Personal Captain maintenance reminders are scoped to the authenticated Captain in Fulfillment. They have no Operator workflow or dispatch authority. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
 
@@ -328,15 +407,27 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 
 ### Store channels, delivery and privacy
 
-Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
+Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
 
-Fulfillment serializes location start, write, replacement and stop under the order lock. Revoked and displaced session IDs cannot restart during the delivery lifetime. Native clients persist start and stop intent before network operations, stop device collection independently, and retain only scoped recovery metadata after logout. Recovery requires the original Captain's authorization. Location read freshness and session expiry remain enforced by the server.
+For shopping groups, selection requires the group grant and verified purchase
+and hub receipt for each request. Selection alone transfers no custody. On
+acceptance, recheck current eligibility and reserve the Captain and vehicle
+once for the group. Record each item's hub release, Captain receipt, customer
+proof or verified return separately. A pending handoff retains custody until
+the authorized receiver confirms it; release the reservation only after all
+items are resolved. Keep proof codes private and bind replay to the original
+actor, command and payload. Finance reads per-request custody evidence and
+posts only under its own captured terms; delivery alone does not settle money.
+Historical unverified custody requires physical reconciliation and cannot
+create a new assignment or financial entitlement by inference.
+
+Fulfillment serializes location start, write, replacement and stop under the order lock. Stop requires the exact session ID and cannot clear a newer session from another device. Revoked and displaced session IDs cannot restart during the delivery lifetime. Native clients persist start and stop intent before network operations, stop device collection independently, and retain only scoped recovery metadata after logout. Recovery requires the original Captain's authorization. Location read freshness and session expiry remain enforced by the server.
 
 Location revocations are bounded per Captain and delivery. At the bound, new starts fail closed while scoped stops preserve any different active session. A retained marker prevents delayed starts from restoring revoked sessions.
 
-Mobility owns passenger fare estimates, the accepted conditions and any later consent to changes. Persist the accepted terms and reasons for differences with the ride. Enforce consent and current ride authority on the server, and recover uncertain writes by reading the original operation. Location selection may use shared geographic services, but a map selection does not authorize disclosure. Captain onboarding presents requirements from the owning identity and vehicle eligibility authorities. Document capture and review do not grant service eligibility on their own. The [Waslny audit](audits/COMPETITOR-WASLNY-2026-12-22.ar.md) informs interaction design only. Bid matching, automatic acceptance and third-party booking require an approved scope and privacy rules before implementing their authoritative contracts.
+Mobility owns passenger fare estimates, the accepted conditions and any later consent to changes. Persist the accepted terms and reasons for differences with the ride. Enforce consent and current ride authority on the server, and recover uncertain writes by reading the original operation. Location selection may use shared geographic services, but a map selection does not authorize disclosure. Captain onboarding presents requirements from the owning identity and vehicle eligibility authorities. Document capture and review do not grant service eligibility on their own. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) informs interaction design only. Bid matching, automatic acceptance and third-party booking require an approved scope and privacy rules before implementing their authoritative contracts.
 
 Read projections enforce task, role, phase and purpose on the server. Merchants receive preparation information; precise delivery details are released only to the parties that need them for the assigned task, and revoked when no longer needed. A Store relationship does not grant access to all customer addresses, phone numbers or messages. Opportunity maps use aggregated Store areas or broad passenger zones without centering on an individual home. Authorized communication and bell events are scoped to the task and its current participants. Arrival verification starts the countdown, bounded reminders and escalation to Operations. Timer expiry alone cannot cancel, charge or transfer custody. Store data access does not imply marketing consent.
 
@@ -349,6 +440,34 @@ Use an isolated synthetic provider simulator in Docker for development and tests
 ### Content, promotions and communication ownership
 
 Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences. FieldMarketer remains deferred under PRODUCT.
+
+### Account and communication boundaries
+
+Identity owns the provider-bound account and session scope. Browser writes
+require the origin guard and the provider's applicable CSRF protection. Bind
+the verified account and captured credential to each operation, including
+session listing, revocation and logout. Reject mismatches and invalid
+identifiers. Session projections exclude tokens and network addresses.
+Use the provider's actual pagination semantics and verify complete, bounded
+readback across pages.
+
+Commerce owns the order message journal and per-role read positions.
+Authorize each read and write against the current order and Store grant.
+Serialize writes with order closure and grant revocation. Message identities
+make identical retries safe and conflicting reuse fails. Use exclusive
+message cursors and monotonic read positions. Support owns its case journal,
+public replies and resolutions, private notes and escalation records.
+Keep private fields out of Customer projections and generate public
+notifications transactionally without duplicates. A support decision does
+not write financial or custody state.
+
+Validate response projections and write receipts against the requested
+subject, resource and intent. Reject inconsistent latest-message pages or
+unexpected private fields. Fence late reads and writes against account,
+resource, navigation and foreground changes. A denied read clears private
+state. A transient failure hides stale data until reauthorization. Keep
+recoverable drafts in session memory and retry uncertain commands with their
+original identity.
 
 ### Platform policy ownership
 
@@ -366,9 +485,54 @@ Use local synthetic state or authorized read-only evaluation for previews. Multi
 
 Validate decoded API values against their declared runtime types before interpreting state or displaying a financial result. A valid type must also satisfy the state-specific evidence relationships. Keep authoritative validation at the server owner and test malformed responses at the shared client boundary.
 
-PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore; do not mutate applied migrations. Shared data reads must be explicitly authorized.
+PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore. Preserve applied migrations needed by persistent environments and follow the [full rebuild procedure](DEVELOPMENT.md#development-and-test-data) for disposable environments. Shared data reads must be explicitly authorized.
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Verify money and security changes against the affected invariants under [DEVELOPMENT](DEVELOPMENT.md#work-and-acceptance). Preserve financial authorization and operational separation of duties.
+
+Money display uses the shared `packages/api-client/src/money-display.ts`
+precision mapping. Its source is the [SIX ISO 4217 List One](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml)
+snapshot published 2026-09-17 with SHA-256
+`33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+Review the mapping when the currency data changes. Use exact integer parsing
+and formatting. Locale display defaults do not determine the monetary scale.
+
+### Variable-measure order adjustments
+
+Commerce owns immutable requested quantities and price snapshots. A Merchant
+proposal records the measured quantities, captured rate and currency, exact
+line amounts, discount and delivery components, total and order revision.
+Proposals have no stock or financial effect. The current payer must accept the
+exact proposal and payment allocation. A new proposal invalidates older
+unaccepted proposals. Record decisions and request receipts against the actor,
+order, proposal revision and payload. Read back the original result after a
+lost response. A repeated identity with a changed payload fails.
+
+Support acceptance only before an active delivery offer, assignment or custody.
+Serialize acceptance with offer, assignment, cancellation and payment changes
+using the order lock. Recheck the current Store grant, payer identity, order
+state and proposal under the transaction locks. Follow the existing identity
+and order lock ordering, then lock affected stock and Finance accounts in
+stable order. Verify that ordering against every affected writer.
+
+Inventory owns the reservation and its lot allocations. Record uniquely
+identified, append-only adjustments against the existing reservation. Reserve
+or release only the difference, preserving lot and expiry evidence. Reject
+insufficient eligible stock. Promotions owns discount recalculation and any
+funding or budget change under the captured terms. Finance owns balanced
+adjustment postings for an existing hold and the explicitly accepted wallet
+and cash shares. No cash has been collected at this stage. Recheck available
+funds and exact currency amounts. A zero difference creates no monetary
+posting. Reject unsupported allocations before committing any effect.
+
+Expose one effective order economics projection built from the original
+snapshot and accepted adjustments. Holds, cancellation, cash coverage,
+qualification, settlement, commission, coupon reversal and inspected refunds
+must use that projection and the corresponding journal evidence. Retain
+original postings and terms. Refund only the affected accepted quantities and
+actual payment shares. Reject a partial allocation without an exact approved
+calculation. Update all affected readers and verify concurrent assignment,
+stock claims, cancellation, retries and durable readback before enabling the
+capability. Existing fixed-pack and historical orders retain their meaning.
 
 ## Integrations, failure and resource efficiency
 
@@ -450,7 +614,7 @@ permission to import code or activate AI.
 
 Inspect existing [BTHWANI assets](https://github.com/bthwani3-netizen?tab=repositories) for local capabilities, contracts, tests and provenance. Historical sources such as [bthwani-suite-next](https://github.com/bthwani3-netizen/bthwani-suite-next), [bthwani-suite](https://github.com/bthwani3-netizen/bthwani-suite) and [bthwani-platform-final](https://github.com/bthwani3-netizen/bthwani-platform-final) are read-only reference assets. Resolve the exact repository and revision rather than assuming renamed repositories are equivalent. The [Fleetbase-derived platform source](https://github.com/samriqobth/platform) is a provenance reference.
 
-After inspecting existing assets, examine [Fleetbase upstream](https://github.com/fleetbase/fleetbase) and the corresponding modules for relevant fixes and behavior. Compare actual component revisions. Study [Shopify](https://shopify.dev/) commerce and merchant experience through official documentation and public engineering sources, and compare other specialized alternatives where useful. Shopify is a learning reference, not a hosted product dependency. Do not import Shopify theme material with incompatible rights or depend on Shopify platform APIs.
+After inspecting existing assets, examine [Fleetbase upstream](https://github.com/fleetbase/fleetbase) and the corresponding modules for relevant fixes and behavior. Compare actual component revisions. Compare [Shopify](https://shopify.dev/) commerce and merchant experience through official documentation and public engineering sources when useful for the affected responsibility. Compare other qualified specialized alternatives where they improve the decision. Shopify is a learning reference, not a hosted product dependency. Do not import Shopify theme material with incompatible rights or depend on Shopify platform APIs.
 
 Sambthwani, Samrim and historical work tracking contribute ideas, requirements and experience only. Apply the qualification and rights rules in this section to other candidates.
 
@@ -461,7 +625,7 @@ This is a flexible research priority, not an adoption ranking, mandatory sequent
 | [Existing BTHWANI](https://github.com/bthwani3-netizen?tab=repositories) | Primary discovery reference: platform integration, Core API/IAM, Storefront, FleetOps, Ledger, Pallet, existing apps, routing and other assets; qualify per responsibility |
 | [Fleetbase upstream](https://github.com/fleetbase/fleetbase) | Compare original components, fixes, improvements and capabilities with the existing portfolio |
 | [Samrim — Intelligent platform implementation reference](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md) | Primary ideas-only reference for Smart by Design, AI Where Needed: embedded intelligence for all four roles, optional Customer/Merchant/Operator assistants, search, matching, recommendations, forecasting, automation, AI-independent core, and cost controls. Reconcile candidate capabilities with current PRODUCT and domain owners; no import of historical code, architecture or governance, and no implied implementation, activation or spending authorization. |
-| [Shopify](https://shopify.dev/docs) / [Help](https://help.shopify.com/) / [Engineering](https://shopify.engineering/) / [public repositories](https://github.com/Shopify) | First-tier external reference for commerce, catalogue, inventory, orders, Store and Merchant experience and engineering practices; study and qualify reusable assets, without platform integration |
+| [Shopify](https://shopify.dev/docs) / [Help](https://help.shopify.com/) / [Engineering](https://shopify.engineering/) / [public repositories](https://github.com/Shopify) | Optional specialized comparison for commerce, catalogue, inventory, orders, Store and Merchant experience and engineering practices. Qualify useful assets without platform integration or a mandatory separate study |
 | [Delivery Plus](https://github.com/Delivery-Plus0) | Primary UI/UX comparison candidate: Arabic/RTL Expo journeys, shared screen patterns, typography, navigation and responsive interaction; qualify and adapt assets |
 | [Enatega](https://github.com/enatega/food-delivery-multivendor) | Primary UI/UX comparison candidate: commerce, role-specific journeys, motion and feedback; no backend or competing stack adoption |
 | [Mercur](https://github.com/mercurjs/mercur) / [Medusa](https://github.com/medusajs/medusa) | Marketplace, catalogue, orders, commerce and administrative experience; assess overlap |

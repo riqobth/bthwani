@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {ScrollView,View,useWindowDimensions} from 'react-native';
 import type {CaptainTask} from '@bthwani/api-client';
-import {Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,} from '@bthwani/ui-expo/components';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {Mission} from './Mission';
 const queries:CaptainPage[]=['mission','rides','parcels','cod','history','vehicle','account'];
@@ -18,7 +18,7 @@ export function CaptainExperience(){
   {width>=840?<View style={{width:220}}><CaptainNavigation page={page} onPage={setPage}/></View>:<CaptainNavigation page={page} onPage={setPage}/>}
   <ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:16}}>
    <Body color="muted">تجربة ببيانات اصطناعية · لا تتغير أي مهمة حقيقية</Body>
-   <CaptainHeading page={page}/>
+   <CaptainHeading page={page} onAccountBack={()=>setPage('mission')}/>
    {page==='mission'?<>
     <Mission task={task} session={{mode:'browser'}} seconds={300} busy={false} simulation
      send={(_,input)=>{if(input.action==='claim'&&stage==='offered')setStage('assigned');

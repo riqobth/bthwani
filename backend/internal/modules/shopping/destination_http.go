@@ -98,13 +98,14 @@ type createRequestInput struct {
 	RequestID               uuid.UUID
 	ProductURL, OptionsText string
 	Quantity                int64
+	SiteID                  int64
 	Destination             DestinationInput
 }
 
 func decodeCreateRequest(r *http.Request) (createRequestInput, bool) {
 	var out createRequestInput
 	f, ok := httpapi.DecodeStrictObjectFieldsWithOptional(r.Body, 8192,
-		[]string{"requestId", "productUrl", "quantity", "destination"}, []string{"optionsText"})
+		[]string{"requestId", "productUrl", "quantity", "destination", "siteId"}, []string{"optionsText"})
 	if !ok {
 		return out, false
 	}
@@ -117,6 +118,10 @@ func decodeCreateRequest(r *http.Request) (createRequestInput, bool) {
 		return out, false
 	}
 	out.RequestID = key
+	out.SiteID, ok = httpapi.ParseStrictInt64(f["siteId"], 1, maxSafeRevision)
+	if !ok {
+		return out, false
+	}
 	out.ProductURL, ok = f["productUrl"].(string)
 	if !ok {
 		return out, false

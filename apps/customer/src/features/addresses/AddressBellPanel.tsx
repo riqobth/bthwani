@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import type {AddressArrivalBell,Session} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
 
 function clockText(minute:number){return `${String(Math.floor(minute/60)).padStart(2,'0')}:${String(minute%60).padStart(2,'0')}`;}
@@ -42,7 +42,7 @@ export function AddressBellPanel({client,session,id}:{client:Client;session:Sess
   setBusy(true);setMessage('');setFailed(false);
   try{
    const result=await client.updateCustomerAddressBell(session,id,{mode,revision:saved.revision,
-    quietStartMinute:quiet?from!:null,quietEndMinute:quiet?to!:null});
+    quietStartMinute:quiet&&from!=null?from:null,quietEndMinute:quiet&&to!=null?to:null});
    apply(result);setMessage('تم حفظ تفضيلات الجرس.');
   }catch{
    setSaved(undefined);setFailed(true);setMessage('لم يتأكد الحفظ. حدّث التفضيلات قبل المحاولة مجددًا.');

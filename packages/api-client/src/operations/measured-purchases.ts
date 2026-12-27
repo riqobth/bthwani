@@ -20,7 +20,7 @@ import {
   parseStockReceipt,
 } from "../validation/stock";
 import { parsePurchaseReceiptHistory } from "../validation/purchase-receipt-history";
-import { parsePurchaseLot } from "./inventory";
+import { parsePurchaseLot } from "../validation/inventory-purchases";
 
 type Schemas = components["schemas"];
 export type MeasuredPurchaseCommand = Schemas["MeasuredPurchaseCommand"];

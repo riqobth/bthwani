@@ -13,7 +13,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func parseShoppingEvidence(raw []byte, before *int64) (httpapi.ShoppingFinanceEvidencePage, bool) {
+func parseShoppingEvidence(raw []byte, before *int64, policyOnly bool) (httpapi.ShoppingFinanceEvidencePage, bool) {
 	var page httpapi.ShoppingFinanceEvidencePage
 	// Generated scalar fields cannot distinguish a missing or null amount from
 	// a real zero. Check the wire shape before decoding those fields.
@@ -48,7 +48,7 @@ func parseShoppingEvidence(raw []byte, before *int64) (httpapi.ShoppingFinanceEv
 		previous = *before
 	}
 	for _, item := range page.Items {
-		if !httpapi.ValidSafeID(item.EvidenceId) || (previous != 0 && item.EvidenceId >= previous) ||
+		if (policyOnly && item.SettlementState != httpapi.PolicyRequired) || !httpapi.ValidSafeID(item.EvidenceId) || (previous != 0 && item.EvidenceId >= previous) ||
 			!httpapi.ValidSafeID(item.RequestId) ||
 			!httpapi.ValidSafeID(item.GroupId) || !httpapi.ValidSafeID(item.ItemRevision) ||
 			!httpapi.ValidSafeID(item.QuoteRevision) || !httpapi.ValidSafeID(item.PurchaseAttemptId) ||
@@ -82,8 +82,17 @@ func (a Finance) ListOperatorShoppingEvidence(w http.ResponseWriter, r *http.Req
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	var before *int64
+	policyOnly := false
 	for key, values := range r.URL.Query() {
-		if key != "before" || len(values) != 1 {
+		if len(values) != 1 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		if key == "state" && values[0] == "policy_required" {
+			policyOnly = true
+			continue
+		}
+		if key != "before" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -99,7 +108,7 @@ func (a Finance) ListOperatorShoppingEvidence(w http.ResponseWriter, r *http.Req
 		cursor = pgtype.Int8{Int64: *before, Valid: true}
 	}
 	raw, err := a.queries.ListOperatorShoppingEvidence(r.Context(), queries.ListOperatorShoppingEvidenceParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: cursor,
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: cursor, PolicyOnly: policyOnly,
 	})
 	if err != nil {
 		var pgerr *pgconn.PgError
@@ -110,7 +119,7 @@ func (a Finance) ListOperatorShoppingEvidence(w http.ResponseWriter, r *http.Req
 		}
 		return
 	}
-	page, valid := parseShoppingEvidence(raw, before)
+	page, valid := parseShoppingEvidence(raw, before, policyOnly)
 	if !valid {
 		httpapi.WriteError(w, 503)
 		return

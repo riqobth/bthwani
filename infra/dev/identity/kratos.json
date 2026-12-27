@@ -15,7 +15,10 @@
     ],
     "methods": {
       "password": {
-        "enabled": true
+        "enabled": true,
+        "config": {
+          "haveibeenpwned_enabled": false
+        }
       },
       "code": {
         "enabled": true

@@ -70,6 +70,9 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	if get("BTHWANI_API_SYNTHETIC_LOCAL") != "1" {
 		return c, errors.New("explicit synthetic local mode required")
 	}
+	if get("BTHWANI_FCM_PROJECT_ID") != "" {
+		return c, errors.New("external FCM is forbidden in synthetic local mode")
+	}
 	var err error
 	c.identity, err = localOrigin(get("BTHWANI_API_IDENTITY_URL"))
 	if err != nil {

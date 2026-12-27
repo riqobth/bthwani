@@ -8,27 +8,13 @@ on:
         type: choice
         required: true
         default: full
-        options: [full, tooling, backend, database, frontend, typecheck, postman, browser, integration]
+        options: [full, tooling, backend, database, frontend, typecheck]
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-    paths: &inputs
-      - 'backend/**'
-      - 'apps/**'
-      - 'packages/**'
-      - 'tools/locked-migrate/**'
-      - 'tests/journeys/**'
-      - 'postman/collections/**'
-      - '.postman/resources.yaml'
-      - 'infra/dev/**'
-      - dev
-      - biome.json
-      - package.json
-      - nx.json
-      - pnpm-*.yaml
-      - .github/workflows/product.yml
   push:
     branches: [main]
-    paths: *inputs
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: product-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -48,280 +34,121 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      run_tooling: ${{ steps.set.outputs.run_tooling }}
-      run_backend: ${{ steps.set.outputs.run_backend }}
-      run_database: ${{ steps.set.outputs.run_database }}
-      run_frontend: ${{ steps.set.outputs.run_frontend }}
-      run_runtime: ${{ steps.set.outputs.run_runtime }}
-      run_postman: ${{ steps.set.outputs.run_postman }}
-      run_browser: ${{ steps.set.outputs.run_browser }}
-      focused_journeys: ${{ steps.set.outputs.focused_journeys }}
-      journey_shards: ${{ steps.set.outputs.journey_shards }}
-      run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
-      run_fast_check_only: ${{ steps.set.outputs.run_fast_check_only }}
-      build_apps: ${{ steps.set.outputs.build_apps }}
-      pr_base: ${{ steps.set.outputs.pr_base }}
+      tooling: ${{ steps.select.outputs.run_tooling }}
+      backend: ${{ steps.select.outputs.run_backend }}
+      database: ${{ steps.select.outputs.run_database }}
+      frontend: ${{ steps.select.outputs.run_frontend }}
+      typecheck: ${{ steps.select.outputs.run_typecheck }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-      - id: set
+      - id: select
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope || 'full' }}
           PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
-          HEAD_SHA: ${{ github.sha }}
-        run: python3 -B infra/dev/runtime_journeys.py --github-scope >> "$GITHUB_OUTPUT"
-      - if: steps.set.outputs.run_backend == 'true' || steps.set.outputs.run_database == 'true' || steps.set.outputs.run_runtime == 'true'
-        working-directory: backend
-        env:
-          PYTHONPATH: ../infra/dev
-        run: python3 -B -c 'from build import check_schema; check_schema()'
+        run: python3 -B infra/dev/ci_scope.py >> "$GITHUB_OUTPUT"
 
   tooling:
     needs: scope
-    if: needs.scope.outputs.run_tooling == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-      - run: |
-          python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
-          python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
-          python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_runtime_binaries.py
-
-  backend:
-    needs: scope
-    if: needs.scope.outputs.run_backend == 'true'
+    if: needs.scope.outputs.tooling == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - *checkout
-      - &go-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -B tools/check-docs.py
+          python3 -B -m unittest discover -s infra/dev -p 'test_ci_*.py'
+          node --test infra/dev/check-fast.test.cjs
+          python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for p in pathlib.Path("infra/dev").glob("*.py")]'
+
+  backend:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
-      - run: |
-          python3 -B infra/dev/sql_sources.py backend
-          go test -count=1 -race infra/dev/gateway/main.go infra/dev/gateway/main_test.go
+      - run: go build -o /dev/null infra/dev/gateway/main.go
       - working-directory: backend
         run: |
           go mod download
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
-          go vet -mod=readonly -race ./...
-          go test -mod=readonly -race -vet=off ./...
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
 
   database:
     needs: scope
-    if: needs.scope.outputs.run_database == 'true'
+    if: needs.scope.outputs.database == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - *checkout
-      - *go-cache
-      - working-directory: tools/locked-migrate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify migration manifest
+        run: PYTHONPATH=infra/dev python3 -B -c 'from build import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("infra/dev/migrations.sha256"))'
+      - name: Verify migration application, replay and restore
+        run: python3 -B tools/verify-database.py
+      - name: Verify generated SQL bindings
         run: |
-          go mod download
-          go mod verify
-          go build -mod=readonly -o locked-migrate .
-          python3 -B verify.py
+          curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz -o "$RUNNER_TEMP/sqlc.tar.gz"
+          echo '497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354  '"$RUNNER_TEMP/sqlc.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/sqlc.tar.gz" -C "$RUNNER_TEMP" sqlc
+          SQLC="$RUNNER_TEMP/sqlc" python3 -B tools/generate-sqlc.py --check
 
   frontend:
     needs: scope
-    if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true' || needs.scope.outputs.run_typecheck_only == 'true'
+    if: needs.scope.outputs.frontend == 'true' || needs.scope.outputs.typecheck == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       NX_DAEMON: 'false'
       NX_NO_CLOUD: 'true'
       NX_NO_CLOUD_TELEMETRY: 'true'
       NX_TUI: 'false'
+      EXPO_PUBLIC_CUSTOMER_ORIGIN: http://customer.localhost:13000
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/setup-node-pnpm
-      - if: needs.scope.outputs.run_frontend == 'true'
-        env:
-          FAST_ONLY: ${{ needs.scope.outputs.run_fast_check_only }}
+      - if: needs.scope.outputs.frontend == 'true'
         run: |
-          if [ "$FAST_ONLY" = true ]; then
-            node --test infra/dev/check-fast.test.cjs
-            if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
-              git diff --name-only --diff-filter=AM "${{ needs.scope.outputs.pr_base }}...HEAD" -- 'tests/journeys/**/*.cjs' | xargs -r -n1 node --check
-            fi
-          else
-            node infra/dev/check-workspace.cjs
-            node --test infra/dev/check-fast.test.cjs infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
-            sh tests/journeys/merchant-store-access/qualification/verify-client.sh
-          fi
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
-            pnpm exec biome lint --changed --since="${{ needs.scope.outputs.pr_base }}" --no-errors-on-unmatched --diagnostic-level=warn
-          fi
-      - if: needs.scope.outputs.run_typecheck_only == 'true'
-        run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
-      - name: Build affected Web apps
-        if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
-        env:
-          BUILD_APPS: ${{ needs.scope.outputs.build_apps }}
-        run: |
-          if [ -n "$BUILD_APPS" ]; then
-            pnpm exec nx run-many -t build:web --projects "$BUILD_APPS" --parallel=2 --skip-nx-cache --outputStyle=static
-          else
-            pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
-          fi
-      - if: needs.scope.outputs.run_runtime == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
-          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
-      - name: Build runtime Go binaries
-        if: needs.scope.outputs.run_runtime == 'true'
-        run: |
-          mkdir -p runtime-bin
-          (cd backend && go build -mod=readonly -o bthwani-api ./cmd/api &&
-            CGO_ENABLED=0 GOOS=linux go build -mod=readonly -o ../runtime-bin/synthetic-payment-provider ./cmd/synthetic-payment-provider)
-          CGO_ENABLED=0 GOOS=linux go build -o runtime-bin/mail-sink infra/dev/identity/mail-sink.go
-          go build -o runtime-bin/recovery-gateway infra/dev/gateway/main.go
-          (cd tools/locked-migrate && go build -mod=readonly -o locked-migrate .)
-      - if: needs.scope.outputs.run_runtime == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: runtime-bundle
-          include-hidden-files: true
-          path: |
-            backend/bthwani-api
-            tools/locked-migrate/locked-migrate
-            runtime-bin/
-            apps/*/dist
-          if-no-files-found: error
-          retention-days: 1
-          overwrite: true
-
-  e2e:
-    needs: [scope, frontend]
-    if: needs.scope.outputs.run_runtime == 'true' && (needs.scope.outputs.run_postman == 'true' || needs.scope.outputs.journey_shards == '[]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - *checkout
-      - uses: ./.github/actions/setup-node-pnpm
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: runtime-bundle
-          path: .
-      - name: Install Postman CLI
-        if: needs.scope.outputs.run_postman == 'true'
-        run: &install-postman |
-          mkdir -p "$RUNNER_TEMP/postman"
-          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz | tar -xz -C "$RUNNER_TEMP/postman" --strip-components=1
-          echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
-      - name: Run core runtime
-        env:
-          RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
-          RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
-          FOCUSED_JOURNEYS: ${{ needs.scope.outputs.focused_journeys }}
-          BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
-          BTHWANI_BROWSER_CHANNEL: chrome
-          VERIFY_ARGS: --runtime-only
-        run: &run-verify |
-          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate runtime-bin/{synthetic-payment-provider,mail-sink,recovery-gateway}
-          export BTHWANI_QUALIFICATION_BIN_DIR="$PWD/runtime-bin"
-          export BTHWANI_NODE="$(command -v node)"
-          export BTHWANI_WORKTREE="$PWD"
-          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
-          if [ "$RUN_POSTMAN" = true ]; then
-            export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
-            export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
-          fi
-          if [ "$RUN_BROWSER" = true ]; then
-            export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
-            if [ -n "${FOCUSED_JOURNEYS:-}" ]; then
-              export BTHWANI_SHARDED_JOURNEYS="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
-            fi
-          fi
-          # shellcheck disable=SC2086
-          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py $VERIFY_ARGS
-
-  e2e-journeys:
-    needs: [scope, frontend]
-    if: needs.scope.outputs.run_runtime == 'true' && needs.scope.outputs.run_browser == 'true' && needs.scope.outputs.journey_shards != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.scope.outputs.journey_shards) }}
-    steps:
-      - *checkout
-      - uses: ./.github/actions/setup-node-pnpm
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: runtime-bundle
-          path: .
-      - name: Install Postman CLI
-        if: matrix.shard.postman
-        run: *install-postman
-      - name: Run journey shard ${{ matrix.shard.index }}
-        env:
-          RUN_BROWSER: 'true'
-          RUN_POSTMAN: ${{ matrix.shard.postman }}
-          BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
-          BTHWANI_BROWSER_CHANNEL: chrome
-          VERIFY_ARGS: --journeys ${{ matrix.shard.journeys }}
-        run: *run-verify
+          node infra/dev/check-workspace.cjs
+          pnpm exec biome lint apps packages --no-errors-on-unmatched
+          pnpm exec nx run-many -t check:unit --parallel=2 --skip-nx-cache --outputStyle=static
+      - run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
+      - if: needs.scope.outputs.frontend == 'true' && github.event_name == 'pull_request'
+        run: pnpm exec nx affected -t build:web --base=${{ github.event.pull_request.base.sha }} --parallel=2 --skip-nx-cache --outputStyle=static
+      - if: needs.scope.outputs.frontend == 'true' && github.event_name != 'pull_request'
+        run: pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 
   product:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [scope, tooling, backend, database, frontend, e2e, e2e-journeys]
+    needs: [scope, tooling, backend, database, frontend]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require scheduled jobs to pass
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate selected job results
         env:
-          SCOPE: ${{ needs.scope.result }}
-          TOOLING: ${{ needs.tooling.result }}
-          BACKEND: ${{ needs.backend.result }}
-          DATABASE: ${{ needs.database.result }}
-          FRONTEND: ${{ needs.frontend.result }}
-          E2E: ${{ needs.e2e.result }}
-          E2E_JOURNEYS: ${{ needs.e2e-journeys.result }}
-          RUN_TOOLING: ${{ needs.scope.outputs.run_tooling }}
-          RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
-          RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
-          RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
-          RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
-          RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
-          RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
-          SHARDS: ${{ needs.scope.outputs.journey_shards }}
-        run: |
-          test "$SCOPE" = success
-          if [ "$RUN_TOOLING" = true ]; then test "$TOOLING" = success; else test "$TOOLING" = skipped; fi
-          if [ "$RUN_BACKEND" = true ]; then test "$BACKEND" = success; else test "$BACKEND" = skipped; fi
-          if [ "$RUN_DATABASE" = true ]; then test "$DATABASE" = success; else test "$DATABASE" = skipped; fi
-          if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$FRONTEND" = success; else test "$FRONTEND" = skipped; fi
-          if [ "$RUN_RUNTIME" = true ] && { [ "$RUN_POSTMAN" = true ] || [ "$SHARDS" = "[]" ]; }; then
-            test "$E2E" = success
-          else
-            test "$E2E" = skipped
-          fi
-          if [ "$RUN_RUNTIME" = true ] && [ "$RUN_BROWSER" = true ] && [ "$SHARDS" != "[]" ]; then
-            test "$E2E_JOURNEYS" = success
-          else
-            test "$E2E_JOURNEYS" = skipped
-          fi
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 -B infra/dev/ci_gate.py

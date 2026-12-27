@@ -1,7 +1,0 @@
-$kind: collection
-name: BTHWANI Customer order qualification
-description: Synthetic isolated Customer qualification readback and authorization.
-variables:
-  baseUrl: ""
-  tokenQualified: ""
-  tokenReview: ""

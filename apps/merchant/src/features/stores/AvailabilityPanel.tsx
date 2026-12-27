@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod, type Session, type productClient } from '@bthwani/api-client';
+import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type Session, type productClient } from '@bthwani/api-client';
 import {StoreSchedulePreview} from './StoreSchedulePreview';
 import {StoreAreaPreview} from './StoreAreaPreview';
-
-type EditablePeriod = WeeklyHoursPeriod & { key: number };
-type EditableWeeklyHours = EditablePeriod[][];
+import {StoreCityHoursPolicyPanel} from './StoreCityHoursPolicyPanel';
+import {WeeklyScheduleEditor, type EditableWeeklyHours} from './WeeklyScheduleEditor';
 
 function toWeeklyHours(hours: EditableWeeklyHours): WeeklyHours {
  return hours.map(day => day.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })));
@@ -308,101 +307,28 @@ export function AvailabilityPanel({ client,session,storeId,section, availability
    </Stack>
    </Stack></Visible>
    <Visible active={section==='hours'}><Stack gap="md">
-   <Stack gap="md" borderTopWidth={1} borderColor="border" padding="sm" testID="weekly-hours-settings">
-    <Stack gap="xs">
-     <SectionTitle>ساعات العمل الأسبوعية</SectionTitle>
-     <Body color="muted">تُحتسب الفترات بتوقيت عدن. أضِف كل فترة ضمن يوم بدايتها حتى إن امتدت إلى اليوم التالي.</Body>
-     <Body color={scheduleEnabled ? 'accent' : 'muted'}>
-      {scheduleEnabled ? 'الجدول مفعّل ويحدد استقبال الطلبات الجديدة.' : 'الجدول غير مفعّل؛ الساعات المحفوظة لا توقف استقبال الطلبات.'}
-     </Body>
-     {availability.scheduleEnabled ? (
-      <Banner tone={availability.openNow ? 'success' : 'warning'} role="status">
-       {availability.openNow ? 'الجدول مفتوح الآن حسب توقيت عدن.' : 'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.'}
-      </Banner>
-     ) : null}
-    </Stack>
-    <Row gap="sm" flexWrap="wrap">
-     <Button
-      compact
-      selected={scheduleEnabled}
-      variant={scheduleEnabled ? 'tonal' : 'secondary'}
-      disabled={busy}
-      onPress={() => setScheduleEnabled(true)}
-     >
-      تطبيق ساعات العمل
-     </Button>
-     <Button
-      compact
-      selected={!scheduleEnabled}
-      variant={!scheduleEnabled ? 'tonal' : 'secondary'}
-      disabled={busy}
-      onPress={() => setScheduleEnabled(false)}
-     >
-      من دون جدول أسبوعي
-     </Button>
-    </Row>
-    {scheduleEnabled && weeklyHours.every(day => day.length === 0) ? (
-     <Banner tone="warning" role="status">لا توجد فترات محفوظة؛ سيبقى المتجر مغلقًا أمام الطلبات الجديدة طوال الأسبوع.</Banner>
-    ) : null}
-    {dayNames.map((dayName, day) => {
-     const periods = weeklyHours[day] ?? [];
-     return <Stack key={dayName} gap="sm" padding="sm" radius="control" background="surface" borderWidth={1} borderColor="border" testID={`weekly-hours-day-${day}`}>
-      <Row alignItems="center" gap="sm">
-       <Body emphasis="strong">{dayName}</Body>
-       <Button compact variant="ghost" disabled={busy || periods.length >= 8} onPress={() => addPeriod(day)}>
-        إضافة فترة
-       </Button>
-      </Row>
-      {!periods.length ? <Body color="muted">لا تبدأ فترات في هذا اليوم.</Body> : null}
-      {periods.map((period, index) => (
-       <Stack key={period.key} gap="xs">
-        <Row alignItems="center" gap="xs" flexWrap="wrap">
-         <Field
-          flex={1}
-          align="center"
-          aria-label={`${dayName} الفترة ${index + 1} وقت الفتح`}
-          placeholder="09:00"
-          maxLength={5}
-          value={period.opensAt}
-          disabled={busy}
-          onChangeText={value => updatePeriod(day, index, 'opensAt', value)}
-         />
-         <Body color="muted">إلى</Body>
-         <Field
-          flex={1}
-          align="center"
-          aria-label={`${dayName} الفترة ${index + 1} وقت الإغلاق`}
-          placeholder="17:00 أو 24:00"
-          maxLength={5}
-          value={period.closesAt}
-          disabled={busy}
-          onChangeText={value => updatePeriod(day, index, 'closesAt', value)}
-         />
-         <Button compact variant="danger" disabled={busy} onPress={() => removePeriod(day, index)}>
-          حذف
-         </Button>
-        </Row>
-        {period.closesAt === '24:00' ? <Body color="muted">24:00 تعني نهاية هذا اليوم.</Body> : null}
-       </Stack>
-      ))}
-     </Stack>;
+   <WeeklyScheduleEditor
+    dayNames={dayNames}
+    weeklyHours={weeklyHours}
+    scheduleEnabled={scheduleEnabled}
+    savedScheduleEnabled={availability.scheduleEnabled}
+    openNow={availability.openNow}
+    hoursValid={hoursValid}
+    hoursChanged={hoursChanged}
+    busy={busy}
+    onSetScheduleEnabled={setScheduleEnabled}
+    onAddPeriod={addPeriod}
+    onUpdatePeriod={updatePeriod}
+    onRemovePeriod={removePeriod}
+    onSave={() => onSave({
+     acceptingOrders: availability.acceptingOrders,
+     pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
+     ...savedMethods,
+     scheduleEnabled,
+     weeklyHours: configuredHours,
+     revision: availability.revision,
     })}
-    {!hoursValid ? <Banner tone="danger" role="alert">أدخل أوقاتًا بصيغة HH:MM، واجعل الفترات غير متداخلة حتى عند امتدادها إلى اليوم التالي.</Banner> : null}
-    <Button
-     variant="primary"
-     disabled={busy || !hoursChanged || !hoursValid}
-     onPress={() => onSave({
-      acceptingOrders: availability.acceptingOrders,
-      pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
-      ...savedMethods,
-      scheduleEnabled,
-      weeklyHours: configuredHours,
-      revision: availability.revision,
-     })}
-    >
-     حفظ ساعات العمل
-    </Button>
-   </Stack>
+   />
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="schedule-closure-settings">
     <SectionTitle>إغلاقات استثنائية</SectionTitle>
     <Body color="muted">أضف التواريخ التي سيغلق فيها المتجر. تُحتسب حسب تقويم عدن وتتجاوز الجدول الأسبوعي عند تفعيله.</Body>
@@ -446,6 +372,8 @@ export function AvailabilityPanel({ client,session,storeId,section, availability
      حفظ تواريخ الإغلاق
     </Button>
    </Stack>
+   {section==='hours'&&client?<StoreCityHoursPolicyPanel key={availability.revision} client={client}
+    availability={availability} busy={busy} onSave={onSave}/>:null}
    {client&&session?<StoreSchedulePreview client={client} session={session} storeId={storeId}
     revision={availability.revision} scheduleEnabled={scheduleEnabled} weeklyHours={configuredHours}
     closedDates={closedDates} valid={!busy&&hoursValid&&isValidScheduleClosureDates(closedDates)}/>:null}

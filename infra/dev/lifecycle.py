@@ -4,6 +4,17 @@ import subprocess
 import time
 
 
+FORBIDDEN_EXTERNAL_ENV_VARS = ("BTHWANI_FCM_PROJECT_ID",)
+
+
+def check_local_isolation_env(environ) -> str | None:
+    """Reject external delivery configuration in synthetic local development."""
+    present = [name for name in FORBIDDEN_EXTERNAL_ENV_VARS if environ.get(name)]
+    if present:
+        return "Forbidden external configuration in synthetic local mode: " + ", ".join(present)
+    return None
+
+
 def service_start_action(active: bool, ready: bool) -> str:
     """Choose whether startup should launch, reuse, or recover an owned unit."""
     if not active:

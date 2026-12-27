@@ -11,8 +11,9 @@ export function AdditionalOfferForm({item,pending,busy,onCreate,onClose}:{item:C
  const amount=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
  const valid=amount!==null&&supportsMerchantRequestId();
  async function submit(){
-  if(busy||submitting||submittingRef.current||(!pending&&!valid))return;
-  const intent=pending??{requestId:merchantRequestId(),sourceRevision:item.revision,priceMinor:amount!,currency:item.currency,available:false};
+  if(busy||submitting||submittingRef.current||(!pending&&(!valid||amount===null)))return;
+  const intent=pending??(amount!==null?{requestId:merchantRequestId(),sourceRevision:item.revision,priceMinor:amount,currency:item.currency,available:false}:null);
+  if(!intent)return;
   submittingRef.current=true;setSubmitting(true);
   try{
    const outcome=await onCreate(item.id,intent);

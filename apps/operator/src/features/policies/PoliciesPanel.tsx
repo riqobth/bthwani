@@ -8,7 +8,6 @@ import {
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
-import { ServicePolicyPanel } from '../services/ServicePolicyPanel';
 import { ParcelPolicyPanel } from '../logistics/ParcelPolicyPanel';
 import { CommissionPolicyPanel } from './CommissionPolicyPanel';
 
@@ -118,8 +117,6 @@ export function PoliciesPanel(props: Props) {
         <Col xs={24} xl={12}><AppearancePolicy {...props} refresh={refresh} /></Col>
         <Col xs={24} xl={12}><CommissionPolicyPanel {...props} refresh={refresh} /></Col>
       </Row>
-      <ServicePolicyPanel client={props.client} session={props.session} active={props.active} refresh={refresh}
-        onUnauthorized={props.onUnauthorized} onForbidden={props.onForbidden} />
       {props.active ? <ParcelPolicyPanel client={props.client} session={props.session}
         onUnauthorized={props.onUnauthorized} onForbidden={props.onForbidden} /> : null}
       <Card title="قرارات لم تُعتمد بعد">

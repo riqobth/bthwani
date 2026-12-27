@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const assignStoreCategory = `-- name: AssignStoreCategory :one
+SELECT merchants.assign_store_category($1::uuid,$2::bigint,$3::bigint,
+ $4::bigint)::jsonb AS result
+`
+
+type AssignStoreCategoryParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	CategoryID int64
+}
+
+func (q *Queries) AssignStoreCategory(ctx context.Context, arg AssignStoreCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assignStoreCategory,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.CategoryID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const changeStoreAppearance = `-- name: ChangeStoreAppearance :one
 SELECT merchants.change_appearance($1::uuid,$2::bigint,$3::boolean,
  $4::bigint,$5::text,$6::jsonb,$7::bigint)::jsonb AS result
@@ -41,6 +65,38 @@ func (q *Queries) ChangeStoreAppearance(ctx context.Context, arg ChangeStoreAppe
 	return result, err
 }
 
+const changeStoreMedia = `-- name: ChangeStoreMedia :one
+SELECT merchants.change_store_media($1::uuid,$2::bigint,$3::boolean,
+ $4::bigint,$5::text,$6::jsonb,$7::bytea,$8::bigint)::jsonb AS result
+`
+
+type ChangeStoreMediaParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+	Expected     int64
+	Command      string
+	Value        []byte
+	Image        []byte
+	Restore      pgtype.Int8
+}
+
+func (q *Queries) ChangeStoreMedia(ctx context.Context, arg ChangeStoreMediaParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeStoreMedia,
+		arg.Subject,
+		arg.Target,
+		arg.OperatorMode,
+		arg.Expected,
+		arg.Command,
+		arg.Value,
+		arg.Image,
+		arg.Restore,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createStoreDraft = `-- name: CreateStoreDraft :one
 SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
 `
@@ -56,6 +112,22 @@ func (q *Queries) CreateStoreDraft(ctx context.Context, arg CreateStoreDraftPara
 	var store_id int64
 	err := row.Scan(&store_id)
 	return store_id, err
+}
+
+const discoveryCategoryPage = `-- name: DiscoveryCategoryPage :one
+SELECT merchants.discovery_category_page($1::uuid,$2::boolean)::jsonb AS result
+`
+
+type DiscoveryCategoryPageParams struct {
+	Subject         pgtype.UUID
+	IncludeInactive bool
+}
+
+func (q *Queries) DiscoveryCategoryPage(ctx context.Context, arg DiscoveryCategoryPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, discoveryCategoryPage, arg.Subject, arg.IncludeInactive)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const getAccessibleStore = `-- name: GetAccessibleStore :one
@@ -101,7 +173,7 @@ func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceC
 }
 
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled, platform_city_id, outside_platform_hours_policy
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
 `
 
@@ -111,19 +183,21 @@ type GetOwnerAvailabilityParams struct {
 }
 
 type GetOwnerAvailabilityRow struct {
-	AcceptingOrders         bool
-	PauseReason             string
-	Revision                int64
-	PickupEnabled           bool
-	DeliveryEnabled         bool
-	ScheduleEnabled         bool
-	OpenNow                 bool
-	TimeZone                string
-	WeeklyHours             []byte
-	ClosedDates             string
-	ServiceAreas            string
-	StoreDeliveryEnabled    bool
-	PlatformDeliveryEnabled bool
+	AcceptingOrders            bool
+	PauseReason                string
+	Revision                   int64
+	PickupEnabled              bool
+	DeliveryEnabled            bool
+	ScheduleEnabled            bool
+	OpenNow                    bool
+	TimeZone                   string
+	WeeklyHours                []byte
+	ClosedDates                string
+	ServiceAreas               string
+	StoreDeliveryEnabled       bool
+	PlatformDeliveryEnabled    bool
+	PlatformCityID             pgtype.Int8
+	OutsidePlatformHoursPolicy string
 }
 
 func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabilityParams) (GetOwnerAvailabilityRow, error) {
@@ -143,17 +217,21 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 		&i.ServiceAreas,
 		&i.StoreDeliveryEnabled,
 		&i.PlatformDeliveryEnabled,
+		&i.PlatformCityID,
+		&i.OutsidePlatformHoursPolicy,
 	)
 	return i, err
 }
 
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled,
+SELECT direct.id, direct.name, direct.city, direct.address, direct.activity, direct.accepting_orders, direct.pause_reason, direct.pickup_enabled, direct.delivery_enabled, direct.schedule_enabled, direct.open_now, direct.time_zone, direct.weekly_hours, direct.service_areas::text AS service_areas, direct.store_delivery_enabled, direct.platform_delivery_enabled,
 CASE WHEN $2::boolean THEN
- coalesce(to_char(merchants.next_store_opening(id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+ coalesce(to_char(merchants.next_store_opening(direct.id, statement_timestamp()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
  ELSE '' END::text AS next_opening_at,
-EXISTS(SELECT FROM merchants.published_stores market WHERE market.id=direct.id) AS indexable
-FROM merchants.direct_stores direct WHERE direct.id = $1
+EXISTS(SELECT FROM merchants.search_indexable_stores indexed WHERE indexed.id=direct.id) AS indexable,
+discovery.store_rating(direct.id)::text AS rating_json,direct.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.direct_stores direct JOIN merchants.public_store_publication_dates dates ON dates.id=direct.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1
 `
 
 type GetPublishedStoreParams struct {
@@ -180,6 +258,11 @@ type GetPublishedStoreRow struct {
 	PlatformDeliveryEnabled bool
 	NextOpeningAt           string
 	Indexable               bool
+	RatingJson              string
+	CategoryID              pgtype.Int8
+	PublishedAt             pgtype.Timestamptz
+	Latitude                pgtype.Float8
+	Longitude               pgtype.Float8
 }
 
 func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStoreParams) (GetPublishedStoreRow, error) {
@@ -204,18 +287,35 @@ func (q *Queries) GetPublishedStore(ctx context.Context, arg GetPublishedStorePa
 		&i.PlatformDeliveryEnabled,
 		&i.NextOpeningAt,
 		&i.Indexable,
+		&i.RatingJson,
+		&i.CategoryID,
+		&i.PublishedAt,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
 
 const getReviewableStore = `-- name: GetReviewableStore :one
-SELECT id, name, city, address, activity, stage, revision, review_note
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
 FROM operators.reviewable_stores WHERE id = $1
 `
 
-func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsReviewableStore, error) {
+type GetReviewableStoreRow struct {
+	ID         int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	ReviewNote string
+	CategoryID pgtype.Int8
+}
+
+func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (GetReviewableStoreRow, error) {
 	row := q.db.QueryRow(ctx, getReviewableStore, id)
-	var i OperatorsReviewableStore
+	var i GetReviewableStoreRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -225,7 +325,63 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsRe
 		&i.Stage,
 		&i.Revision,
 		&i.ReviewNote,
+		&i.CategoryID,
 	)
+	return i, err
+}
+
+const getStoreDiscoveryLocation = `-- name: GetStoreDiscoveryLocation :one
+SELECT city,address,profile_revision,revision,latitude,longitude
+FROM merchants.owner_store_discovery_locations WHERE provider_subject=$1::uuid AND store_id=$2::bigint
+`
+
+type GetStoreDiscoveryLocationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+type GetStoreDiscoveryLocationRow struct {
+	City            string
+	Address         string
+	ProfileRevision int64
+	Revision        int64
+	Latitude        pgtype.Float8
+	Longitude       pgtype.Float8
+}
+
+func (q *Queries) GetStoreDiscoveryLocation(ctx context.Context, arg GetStoreDiscoveryLocationParams) (GetStoreDiscoveryLocationRow, error) {
+	row := q.db.QueryRow(ctx, getStoreDiscoveryLocation, arg.Subject, arg.Target)
+	var i GetStoreDiscoveryLocationRow
+	err := row.Scan(
+		&i.City,
+		&i.Address,
+		&i.ProfileRevision,
+		&i.Revision,
+		&i.Latitude,
+		&i.Longitude,
+	)
+	return i, err
+}
+
+const getStoreSearchIndexing = `-- name: GetStoreSearchIndexing :one
+SELECT search_indexing_enabled,search_indexing_revision
+FROM merchants.owner_store_publication_settings WHERE provider_subject=$1 AND store_id=$2
+`
+
+type GetStoreSearchIndexingParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type GetStoreSearchIndexingRow struct {
+	SearchIndexingEnabled  bool
+	SearchIndexingRevision int64
+}
+
+func (q *Queries) GetStoreSearchIndexing(ctx context.Context, arg GetStoreSearchIndexingParams) (GetStoreSearchIndexingRow, error) {
+	row := q.db.QueryRow(ctx, getStoreSearchIndexing, arg.ProviderSubject, arg.StoreID)
+	var i GetStoreSearchIndexingRow
+	err := row.Scan(&i.SearchIndexingEnabled, &i.SearchIndexingRevision)
 	return i, err
 }
 
@@ -280,21 +436,33 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 }
 
 const listOperatorPublishedStores = `-- name: ListOperatorPublishedStores :many
-SELECT r.id, r.name, r.city, r.address, r.activity, r.stage, r.revision, r.review_note
+SELECT r.id, r.name, r.city, r.address, r.activity::text AS activity, r.stage, r.revision, r.review_note, r.category_id
 FROM operators.reviewable_stores r
 WHERE r.stage = 'published'
 ORDER BY r.id
 `
 
-func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]OperatorsReviewableStore, error) {
+type ListOperatorPublishedStoresRow struct {
+	ID         int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	ReviewNote string
+	CategoryID pgtype.Int8
+}
+
+func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]ListOperatorPublishedStoresRow, error) {
 	rows, err := q.db.Query(ctx, listOperatorPublishedStores)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OperatorsReviewableStore
+	var items []ListOperatorPublishedStoresRow
 	for rows.Next() {
-		var i OperatorsReviewableStore
+		var i ListOperatorPublishedStoresRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -304,6 +472,7 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]OperatorsR
 			&i.Stage,
 			&i.Revision,
 			&i.ReviewNote,
+			&i.CategoryID,
 		); err != nil {
 			return nil, err
 		}
@@ -316,8 +485,10 @@ func (q *Queries) ListOperatorPublishedStores(ctx context.Context) ([]OperatorsR
 }
 
 const listPublishedStores = `-- name: ListPublishedStores :many
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
-FROM merchants.published_stores ORDER BY id
+SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
+discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
+FROM merchants.published_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
+LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
 `
 
 type ListPublishedStoresRow struct {
@@ -337,6 +508,11 @@ type ListPublishedStoresRow struct {
 	ServiceAreas            string
 	StoreDeliveryEnabled    bool
 	PlatformDeliveryEnabled bool
+	RatingJson              string
+	CategoryID              pgtype.Int8
+	PublishedAt             pgtype.Timestamptz
+	Latitude                pgtype.Float8
+	Longitude               pgtype.Float8
 }
 
 func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStoresRow, error) {
@@ -365,6 +541,11 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStore
 			&i.ServiceAreas,
 			&i.StoreDeliveryEnabled,
 			&i.PlatformDeliveryEnabled,
+			&i.RatingJson,
+			&i.CategoryID,
+			&i.PublishedAt,
+			&i.Latitude,
+			&i.Longitude,
 		); err != nil {
 			return nil, err
 		}
@@ -393,19 +574,31 @@ func (q *Queries) ListStoreBranches(ctx context.Context, arg ListStoreBranchesPa
 }
 
 const listStoreSubmissions = `-- name: ListStoreSubmissions :many
-SELECT id, name, city, address, activity, stage, revision, review_note
+SELECT id, name, city, address, activity::text AS activity, stage, revision, review_note, category_id
 FROM operators.submitted_stores ORDER BY id
 `
 
-func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]OperatorsSubmittedStore, error) {
+type ListStoreSubmissionsRow struct {
+	ID         int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	ReviewNote string
+	CategoryID pgtype.Int8
+}
+
+func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]ListStoreSubmissionsRow, error) {
 	rows, err := q.db.Query(ctx, listStoreSubmissions)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OperatorsSubmittedStore
+	var items []ListStoreSubmissionsRow
 	for rows.Next() {
-		var i OperatorsSubmittedStore
+		var i ListStoreSubmissionsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -415,6 +608,7 @@ func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]OperatorsSubmitte
 			&i.Stage,
 			&i.Revision,
 			&i.ReviewNote,
+			&i.CategoryID,
 		); err != nil {
 			return nil, err
 		}
@@ -426,8 +620,50 @@ func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]OperatorsSubmitte
 	return items, nil
 }
 
+const manageDiscoveryCategory = `-- name: ManageDiscoveryCategory :one
+SELECT merchants.manage_discovery_category($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::jsonb)::jsonb AS result
+`
+
+type ManageDiscoveryCategoryParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Expected   pgtype.Int8
+	Payload    []byte
+}
+
+func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscoveryCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, manageDiscoveryCategory,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Payload,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const orderDiscoveryCategories = `-- name: OrderDiscoveryCategories :one
+SELECT merchants.order_discovery_categories($1::uuid,$2::jsonb)::jsonb AS result
+`
+
+type OrderDiscoveryCategoriesParams struct {
+	Subject pgtype.UUID
+	Ordered []byte
+}
+
+func (q *Queries) OrderDiscoveryCategories(ctx context.Context, arg OrderDiscoveryCategoriesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderDiscoveryCategories, arg.Subject, arg.Ordered)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerDraft = `-- name: OwnerDraft :one
-SELECT name, city, address, activity, stage, revision
+SELECT name, city, address, activity::text AS activity, stage, revision, category_id
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2
 `
 
@@ -437,12 +673,13 @@ type OwnerDraftParams struct {
 }
 
 type OwnerDraftRow struct {
-	Name     string
-	City     string
-	Address  string
-	Activity string
-	Stage    string
-	Revision int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	CategoryID pgtype.Int8
 }
 
 func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDraftRow, error) {
@@ -455,6 +692,7 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 		&i.Activity,
 		&i.Stage,
 		&i.Revision,
+		&i.CategoryID,
 	)
 	return i, err
 }
@@ -561,6 +799,34 @@ func (q *Queries) PublicStoreAppearance(ctx context.Context, target int64) ([]by
 	return result, err
 }
 
+const publicStoreMedia = `-- name: PublicStoreMedia :one
+SELECT merchants.public_store_media($1::bigint[])::jsonb AS result
+`
+
+func (q *Queries) PublicStoreMedia(ctx context.Context, targets []int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreMedia, targets)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicStoreMediaImage = `-- name: PublicStoreMediaImage :one
+SELECT merchants.public_store_media_image($1::bigint,$2::text,$3::text)::bytea AS image
+`
+
+type PublicStoreMediaImageParams struct {
+	Target int64
+	Kind   string
+	Digest string
+}
+
+func (q *Queries) PublicStoreMediaImage(ctx context.Context, arg PublicStoreMediaImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreMediaImage, arg.Target, arg.Kind, arg.Digest)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
 const readStoreAppearance = `-- name: ReadStoreAppearance :one
 SELECT merchants.read_appearance($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -573,6 +839,23 @@ type ReadStoreAppearanceParams struct {
 
 func (q *Queries) ReadStoreAppearance(ctx context.Context, arg ReadStoreAppearanceParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, readStoreAppearance, arg.Subject, arg.Target, arg.OperatorMode)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreMedia = `-- name: ReadStoreMedia :one
+SELECT merchants.read_store_media($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type ReadStoreMediaParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+}
+
+func (q *Queries) ReadStoreMedia(ctx context.Context, arg ReadStoreMediaParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreMedia, arg.Subject, arg.Target, arg.OperatorMode)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -605,9 +888,9 @@ func (q *Queries) ReviewSubmission(ctx context.Context, arg ReviewSubmissionPara
 }
 
 const saveDraft = `-- name: SaveDraft :one
-SELECT merchants.save_draft($1::uuid, $2::bigint,
- $3::bigint, $4::text, $5::text,
- $6::text, $7::text, $8::text)::bigint AS revision
+SELECT merchants.save_categorized_draft($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::text,
+ $6::text,$7::bigint,$8::text)::bigint AS revision
 `
 
 type SaveDraftParams struct {
@@ -617,7 +900,7 @@ type SaveDraftParams struct {
 	DisplayName string
 	City        string
 	Address     string
-	Activity    string
+	CategoryID  pgtype.Int8
 	Stage       string
 }
 
@@ -629,7 +912,7 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.DisplayName,
 		arg.City,
 		arg.Address,
-		arg.Activity,
+		arg.CategoryID,
 		arg.Stage,
 	)
 	var revision int64
@@ -697,28 +980,31 @@ func (q *Queries) SetMarketplaceConsent(ctx context.Context, arg SetMarketplaceC
 }
 
 const setStoreAvailability = `-- name: SetStoreAvailability :one
-SELECT merchants.set_store_availability($1::uuid, $2::bigint,
+SELECT merchants.set_store_availability_with_city($1::uuid, $2::bigint,
  $3::bigint, $4::boolean, $5::text,
  $6::boolean, $7::boolean,
  $8::boolean, $9::jsonb,
  $10::jsonb, $11::bigint[],
- $12::boolean, $13::boolean)::bigint AS revision
+ $12::boolean, $13::boolean,
+ $14::bigint, $15::text)::bigint AS revision
 `
 
 type SetStoreAvailabilityParams struct {
-	Subject                 pgtype.UUID
-	Target                  int64
-	Expected                int64
-	Accepting               bool
-	Reason                  string
-	Pickup                  bool
-	Delivery                bool
-	ScheduleEnabled         pgtype.Bool
-	WeeklyHours             []byte
-	ClosedDates             []byte
-	ServiceAreaIds          []int64
-	StoreDeliveryEnabled    pgtype.Bool
-	PlatformDeliveryEnabled pgtype.Bool
+	Subject                    pgtype.UUID
+	Target                     int64
+	Expected                   int64
+	Accepting                  bool
+	Reason                     string
+	Pickup                     bool
+	Delivery                   bool
+	ScheduleEnabled            pgtype.Bool
+	WeeklyHours                []byte
+	ClosedDates                []byte
+	ServiceAreaIds             []int64
+	StoreDeliveryEnabled       pgtype.Bool
+	PlatformDeliveryEnabled    pgtype.Bool
+	PlatformCityID             pgtype.Int8
+	OutsidePlatformHoursPolicy pgtype.Text
 }
 
 func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabilityParams) (int64, error) {
@@ -736,8 +1022,96 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.ServiceAreaIds,
 		arg.StoreDeliveryEnabled,
 		arg.PlatformDeliveryEnabled,
+		arg.PlatformCityID,
+		arg.OutsidePlatformHoursPolicy,
 	)
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const setStoreDiscoveryLocation = `-- name: SetStoreDiscoveryLocation :one
+SELECT merchants.set_store_discovery_location($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::double precision,
+ $6::double precision)::bigint AS revision
+`
+
+type SetStoreDiscoveryLocationParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Expected  int64
+	Profile   int64
+	Latitude  pgtype.Float8
+	Longitude pgtype.Float8
+}
+
+func (q *Queries) SetStoreDiscoveryLocation(ctx context.Context, arg SetStoreDiscoveryLocationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreDiscoveryLocation,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Profile,
+		arg.Latitude,
+		arg.Longitude,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setStoreSearchIndexing = `-- name: SetStoreSearchIndexing :one
+SELECT merchants.set_store_search_indexing($1::uuid,$2::bigint,
+ $3::bigint,$4::boolean)::bigint AS revision
+`
+
+type SetStoreSearchIndexingParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Expected int64
+	Enabled  bool
+}
+
+func (q *Queries) SetStoreSearchIndexing(ctx context.Context, arg SetStoreSearchIndexingParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreSearchIndexing,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Enabled,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const storeCategoryAssignments = `-- name: StoreCategoryAssignments :one
+SELECT merchants.store_category_assignments($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreCategoryAssignmentsParams struct {
+	Subject pgtype.UUID
+	AfterID int64
+}
+
+func (q *Queries) StoreCategoryAssignments(ctx context.Context, arg StoreCategoryAssignmentsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeCategoryAssignments, arg.Subject, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeMediaRevision = `-- name: StoreMediaRevision :one
+SELECT merchants.store_media_revision($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type StoreMediaRevisionParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Revision int64
+}
+
+func (q *Queries) StoreMediaRevision(ctx context.Context, arg StoreMediaRevisionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeMediaRevision, arg.Subject, arg.Target, arg.Revision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
