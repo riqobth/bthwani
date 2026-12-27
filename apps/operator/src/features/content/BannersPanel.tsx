@@ -4,36 +4,20 @@ import {
   type BannerStatus,
   type BannerTone,
   type MerchandisingBanner,
+  type ProductClient as Client,
   type Session,
-  type productClient,
 } from '@bthwani/api-client';
-import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Modal, Segmented, Space, Table, Tag, Typography } from 'antd';
+import { BannerFormFields, bannerRouteOptions as routeOptions, bannerToneMeta as toneMeta } from './BannerFormFields';
 import {BannerImageEditor} from './BannerImageEditor';
 import type { ColumnsType } from 'antd/es/table';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
-
-type Client = ReturnType<typeof productClient>;
 
 const statusMeta: Record<BannerStatus, { label: string; color: string }> = {
   draft: { label: 'مسودة', color: 'default' },
   published: { label: 'منشورة', color: 'success' },
   archived: { label: 'مؤرشفة', color: 'warning' },
 };
-
-const toneMeta: Record<BannerTone, string> = {
-  accent: 'أساسي (أخضر)',
-  highlight: 'مميز (ذهبي)',
-  success: 'إيجابي',
-  info: 'معلوماتي',
-};
-
-const routeOptions = [
-  { value: 'none', label: 'بدون رابط' },
-  { value: 'browse', label: 'تصفح المتاجر' },
-  { value: 'parcels', label: 'وصل لي' },
-  { value: 'rides', label: 'نقل الركاب' },
-  { value: 'store', label: 'متجر محدد' },
-];
 
 type BannerFormValues = {
   title: string;
@@ -427,45 +411,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           initialValues={{ routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
           onFinish={values => void onCreate(values)}
         >
-          <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
-            <Input maxLength={120} placeholder="مثال: عروض نهاية الأسبوع" />
-          </Form.Item>
-          <Form.Item name="subtitle" label="وصف مختصر">
-            <Input maxLength={240} placeholder="نص توضيحي قصير يظهر أسفل العنوان" />
-          </Form.Item>
-          <div className="operator-form-grid">
-            <Form.Item name="ctaLabel" label="نص الزر">
-              <Input maxLength={48} placeholder="مثال: تصفح الآن" />
-            </Form.Item>
-            <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select options={routeOptions} />
-            </Form.Item>
-            {createRouteKind === 'store' ? (
-              <Form.Item
-                name="storeId"
-                label="رقم المتجر"
-                rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
-              >
-                <InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="مثال: 1" />
-              </Form.Item>
-            ) : null}
-            <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
-              <Select
-                options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
-              />
-            </Form.Item>
-            <Form.Item name="status" label="الحالة الأولية" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'draft', label: 'مسودة' },
-                  { value: 'published', label: 'منشورة' },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
-              <InputNumber min={0} max={10000} />
-            </Form.Item>
-          </div>
+          <BannerFormFields routeKind={createRouteKind} statusLabel="الحالة الأولية" withPlaceholders />
           <Button type="primary" htmlType="submit" loading={saving}>
             إنشاء اللافتة
           </Button>
@@ -531,46 +477,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         destroyOnHidden
       >
         <Form form={editForm} name="editBanner" layout="vertical" onFinish={values => void onEditSubmit(values)}>
-          <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
-            <Input maxLength={120} />
-          </Form.Item>
-          <Form.Item name="subtitle" label="وصف مختصر">
-            <Input maxLength={240} />
-          </Form.Item>
-          <Form.Item name="ctaLabel" label="نص الزر">
-            <Input maxLength={48} />
-          </Form.Item>
-          <div className="operator-form-grid">
-            <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select options={routeOptions} />
-            </Form.Item>
-            {editRouteKind === 'store' ? (
-              <Form.Item
-                name="storeId"
-                label="رقم المتجر"
-                rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
-              >
-                <InputNumber min={1} precision={0} style={{ width: "100%" }} />
-              </Form.Item>
-            ) : null}
-            <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
-              <Select
-                options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
-              />
-            </Form.Item>
-            <Form.Item name="status" label="الحالة" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'draft', label: 'مسودة' },
-                  { value: 'published', label: 'منشورة' },
-                  { value: 'archived', label: 'مؤرشفة' },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
-              <InputNumber min={0} max={10000} />
-            </Form.Item>
-          </div>
+          <BannerFormFields routeKind={editRouteKind} statusLabel="الحالة" includeArchived />
         </Form>
       </Modal>
     </Space>
