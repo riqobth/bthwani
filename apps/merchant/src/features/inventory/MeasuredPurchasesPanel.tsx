@@ -12,7 +12,6 @@ import {
   Banner,
   Body,
   Button,
-  Field,
   Stack,
 } from "@bthwani/ui-expo/components";
 import { useEffect, useRef, useState } from "react";
@@ -20,10 +19,8 @@ import { PurchaseReceiptHistoryPanel } from "./PurchaseReceiptHistoryPanel";
 import { ReplenishmentPanel } from "./ReplenishmentPanel";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import type { GTINAccess } from "../catalog/GTINLookup";
-import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
-
-type Mode =
-  "create" | "receive" | "reject" | "cancel" | "supplier" | "supplier_status";
+import { validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
+import { MeasuredPurchaseForm, type MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";
 export function MeasuredPurchasesPanel({
   access,
   locations,
@@ -379,159 +376,39 @@ export function MeasuredPurchasesPanel({
     }
   }
   const form = (
-    <Stack
-      gap="sm"
-      padding="md"
-      radius="card"
-      background="surface"
-      borderWidth={1}
-      borderColor="border"
-    >
-      <Body emphasis="strong">
-        {mode === "create"
-          ? "إنشاء أمر شراء"
-          : mode === "supplier"
-            ? "إضافة مورد"
-            : mode === "supplier_status"
-              ? "حالة المورد"
-              : mode === "receive"
-                ? "استلام من أمر الشراء"
-                : mode === "reject"
-                  ? "تسجيل رفض تسليم"
-                  : "إلغاء المتبقي"}
-      </Body>
-      {mode === "supplier" ? (
-        <Field
-          label="اسم المورد"
-          value={supplierName}
-          disabled={blocked}
-          onChangeText={(v) => edit(setSupplierName, v)}
-        />
-      ) : null}
-      {mode === "supplier_status" && statusTarget ? (
-        <Body>
-          {statusTarget.active ? "تعطيل" : "تفعيل"} {statusTarget.name}
-        </Body>
-      ) : null}
-      {mode === "create" ? (
-        <Body>المورد المختار · {supplier?.name ?? "اختر موردًا نشطًا"}</Body>
-      ) : null}
-      {order && ["receive", "reject", "cancel"].includes(mode) ? (
-        <Body>
-          الأمر · {order.supplier} · متبقٍ {remaining} {unit}
-        </Body>
-      ) : null}
-      {mode === "create" || mode === "receive" || mode === "reject" ? (
-        <Field
-          label={`الكمية ${unit}`}
-          keyboardType="numeric"
-          value={quantity}
-          disabled={blocked}
-          onChangeText={(v) => edit(setQuantity, v)}
-        />
-      ) : null}
-      {mode === "receive" || mode === "reject" ? (
-        <Field
-          label="مرجع التسليم"
-          value={reference}
-          disabled={blocked}
-          onChangeText={(v) => edit(setReference, v)}
-        />
-      ) : null}
-      {mode === "reject" ? (
-        <Field
-          label="سبب الرفض"
-          value={reason}
-          disabled={blocked}
-          onChangeText={(v) => edit(setReason, v)}
-        />
-      ) : null}
-      {mode === "receive" ? (
-        <>
-          <Body>موقع الاستلام · {branchName ?? "الرصيد المركزي"}</Body>
-          <Button
-            variant={!branch ? "primary" : "ghost"}
-            disabled={blocked}
-            onPress={() => {
-              setBranch("");
-              setReview(false);
-            }}
-          >
-            الرصيد المركزي
-          </Button>
-          {locations.branches
-            .filter((b) => b.enabled)
-            .map((b) => (
-              <Button
-                key={b.id}
-                variant={branch === b.id ? "primary" : "ghost"}
-                disabled={blocked}
-                onPress={() => {
-                  setBranch(b.id);
-                  setReview(false);
-                }}
-              >
-                {b.name}
-              </Button>
-            ))}
-          <Button
-            variant="secondary"
-            disabled={blocked}
-            onPress={() => {
-              setLot((v) => !v);
-              setReview(false);
-            }}
-          >
-            {lot ? "استلام دون دفعة" : "تتبع دفعة"}
-          </Button>
-          {lot ? (
-            <>
-              <Field
-                label="رمز الدفعة"
-                value={code}
-                disabled={blocked}
-                onChangeText={(v) => edit(setCode, v)}
-              />
-              <Field
-                label="تاريخ الصلاحية اختياري YYYY-MM-DD"
-                value={expiry}
-                disabled={blocked}
-                onChangeText={(v) => edit(setExpiry, v)}
-              />
-            </>
-          ) : null}
-        </>
-      ) : null}
-      {review && draft ? (
-        <>
-          <Body emphasis="strong">مراجعة العملية</Body>
-          {measuredPurchaseSummary(draft, false).map((line) => (
-            <Body key={line}>{line}</Body>
-          ))}
-          {mode === "receive" ? (
-            <Body>الموقع · {branchName ?? "الرصيد المركزي"}</Body>
-          ) : null}
-          <Button variant="primary" disabled={blocked} onPress={confirm}>
-            تأكيد العملية
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={blocked}
-            onPress={() => setReview(false)}
-          >
-            رجوع
-          </Button>
-        </>
-      ) : (
-        <Button
-          variant="primary"
-          disabled={blocked || !draft}
-          onPress={() => void startReview()}
-        >
-          مراجعة العملية
-        </Button>
-      )}
-    </Stack>
+    <MeasuredPurchaseForm
+      mode={mode}
+      unit={unit}
+      blocked={blocked}
+      supplierName={supplierName}
+      setSupplierName={setSupplierName}
+      statusTarget={statusTarget}
+      supplier={supplier}
+      order={order}
+      remaining={remaining}
+      quantity={quantity}
+      setQuantity={setQuantity}
+      reference={reference}
+      setReference={setReference}
+      reason={reason}
+      setReason={setReason}
+      branch={branch}
+      setBranch={setBranch}
+      branchName={branchName}
+      branches={locations.branches}
+      lot={lot}
+      setLot={setLot}
+      code={code}
+      setCode={setCode}
+      expiry={expiry}
+      setExpiry={setExpiry}
+      review={review}
+      setReview={setReview}
+      draft={draft}
+      onEdit={edit}
+      onStartReview={() => void startReview()}
+      onConfirm={confirm}
+    />
   );
   return (
     <Stack gap="sm" testID={`measured-purchases-${itemId}`}>

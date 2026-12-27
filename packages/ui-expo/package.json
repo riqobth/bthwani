@@ -49,7 +49,7 @@
     "./brand-signature": "./src/brand-signature.tsx",
     "./address-location": "./src/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/features/feedback/confirmation.ts",
-    "./dev-session": "./src/features/dev-session.ts",
+    "./dev-session": "./src/features/dev-session/index.ts",
     "./order-conversation": "./src/features/order-conversation/index.ts",
     "./notification-read": "./src/features/notifications/useNotificationRead.ts",
     "./date-time": "./src/date-time/provider.tsx",
