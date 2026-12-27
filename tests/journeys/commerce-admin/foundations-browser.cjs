@@ -114,6 +114,9 @@ async function verify(){
   await seller.unroute(couponPath);
 
   const buyer=await open('customer',customer,'/?account=1');
+  // Keep the cart visible alongside the catalogue while testing a delayed
+  // coupon response and changing quantities on the same page.
+  await buyer.setViewportSize({width:1280,height:850});
   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
   const denied=await buyer.request.post(origin+'/stores/'+storeId+'/coupons/preview',{
    headers:{Origin:origin},data:{coupon:{code:'PRIVATE',title:'خصم',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true},subtotalMinor:1000,currency:'YER'}
