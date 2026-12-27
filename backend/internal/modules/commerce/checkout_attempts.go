@@ -21,13 +21,13 @@ func checkoutBody(input httpapi.CreateOrderInput) ([]byte, error) {
 // Validate the reviewed intent's own arithmetic before persisting it. Current
 // availability and price are still revalidated by order creation.
 func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
-	if len(input.Items) == 0 || input.Items[0].Expected == nil {
+	if len(input.Items) == 0 {
 		return false
 	}
 	currency := input.Items[0].Expected.Currency
 	var total int64
 	for _, item := range input.Items {
-		if item.Expected == nil || item.Expected.Currency != currency || item.Quantity < 1 {
+		if item.Expected.Currency != currency || item.Quantity < 1 {
 			return false
 		}
 		if item.Expected.PriceMinor < 0 || item.Expected.PriceMinor > (9007199254740991-total)/int64(item.Quantity) {
@@ -35,9 +35,9 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 		}
 		total += item.Expected.PriceMinor * int64(item.Quantity)
 	}
-	if input.ExpectedTotalMinor != nil &&
-		(input.CouponCode == nil && *input.ExpectedTotalMinor != total ||
-			input.CouponCode != nil && *input.ExpectedTotalMinor > total) {
+	if input.ExpectedTotalMinor < 0 ||
+		(input.CouponCode == nil && input.ExpectedTotalMinor != total ||
+			input.CouponCode != nil && input.ExpectedTotalMinor > total) {
 		return false
 	}
 	if input.WalletMinor != nil && *input.WalletMinor >= total {

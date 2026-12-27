@@ -10,8 +10,8 @@ import (
 func TestReviewedOrderRejectsChangedPayableTotal(t *testing.T) {
 	total := int64(175)
 	code := "SAVE"
-	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: &total, CouponCode: &code,
-		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 2, Expected: &httpapi.ExpectedOffer{Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100}}}}
+	input := httpapi.CreateOrderInput{StoreId: 1, ExpectedTotalMinor: total, CouponCode: &code,
+		Items: []httpapi.OrderItemInput{{ItemId: 2, Quantity: 2, Expected: httpapi.ExpectedOffer{Title: "Item", Unit: "unit", Currency: "USD", PriceMinor: 100}}}}
 	order := httpapi.Order{StoreId: 1, Currency: "USD", TotalMinor: 175, AppliedCoupon: &httpapi.AppliedOrderCoupon{Code: code},
 		Items: []httpapi.OrderLineItem{{ItemId: 2, Quantity: 2, Title: "Item", Unit: "unit", UnitPriceMinor: 100, LineTotalMinor: 200}}}
 	if !matchesOffers(input, order) {
@@ -39,7 +39,28 @@ func TestCouponRequiresReviewedTotal(t *testing.T) {
 		t.Fatal("coupon without reviewed total accepted")
 	}
 	body = strings.Replace(body, `"couponCode"`, `"expectedTotalMinor":175,"couponCode"`, 1)
-	if input, _, _, ok := decodeCreateOrder(strings.NewReader(body)); !ok || input.ExpectedTotalMinor == nil || *input.ExpectedTotalMinor != 175 {
+	if input, _, _, ok := decodeCreateOrder(strings.NewReader(body)); !ok || input.ExpectedTotalMinor != 175 {
 		t.Fatal("reviewed coupon total rejected")
+	}
+}
+
+func TestCheckoutRequiresReviewedTerms(t *testing.T) {
+	base := `{"requestId":"00000000-0000-4000-8000-000000000001","storeId":1,"expectedTotalMinor":200,"items":[{"itemId":2,"quantity":2,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(base))
+	if !ok || !validReviewedCheckout(input) {
+		t.Fatal("reviewed checkout rejected")
+	}
+	for _, body := range []string{
+		strings.Replace(base, `"expectedTotalMinor":200,`, "", 1),
+		strings.Replace(base, `,"expected":{"title":"Item","unit":"unit","currency":"USD","priceMinor":100}`, "", 1),
+		strings.Replace(base, `"expectedTotalMinor":200`, `"expectedTotalMinor":null`, 1),
+	} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(body)); ok {
+			t.Fatal("unreviewed checkout accepted")
+		}
+	}
+	input.ExpectedTotalMinor = 199
+	if validReviewedCheckout(input) {
+		t.Fatal("changed total accepted")
 	}
 }

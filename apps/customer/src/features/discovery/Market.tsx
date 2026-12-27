@@ -498,7 +498,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
      reserve(measuredCheckoutBody(detail.store.id,offer,measurement,pickup,requestId));
      return true;
     }}
-    onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+    onCheckout={choice=>{if(!loading&&!checkingStore&&!missingCart&&review.valid&&choice.expectedTotalMinor!==undefined&&acceptsOrders(detail.store))reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice,expectedTotalMinor:choice.expectedTotalMinor})}}/>
    </Stack>:<Loading/>}
  </Stack>;
 }

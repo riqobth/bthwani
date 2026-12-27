@@ -16,7 +16,7 @@ import (
 )
 
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
-	if input.StoreId != order.StoreId || input.ExpectedTotalMinor != nil && *input.ExpectedTotalMinor != order.TotalMinor {
+	if input.StoreId != order.StoreId || input.ExpectedTotalMinor != order.TotalMinor {
 		return false
 	}
 	if input.WalletMinor != nil && (order.PaymentSplit == nil || order.PaymentSplit.WalletMinor != *input.WalletMinor ||
@@ -69,12 +69,8 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		if item.Quantity != line.Quantity {
 			return false
 		}
-		if input.Items[0].Expected == nil {
-			delete(offers, line.ItemId)
-			continue
-		}
 		e := item.Expected
-		if e == nil || e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
+		if e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
 			return false
 		}
 		if !reflect.DeepEqual(item.MeasuredQuantity, line.MeasuredQuantity) {
@@ -95,7 +91,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || input.ExpectedTotalMinor != nil && !validReviewedCheckout(input) || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	if !ok || !validReviewedCheckout(input) || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}

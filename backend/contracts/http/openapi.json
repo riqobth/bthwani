@@ -58401,7 +58401,8 @@
         "additionalProperties": false,
         "required": [
           "itemId",
-          "quantity"
+          "quantity",
+          "expected"
         ],
         "properties": {
           "itemId": {
@@ -58624,7 +58625,8 @@
         "required": [
           "requestId",
           "storeId",
-          "items"
+          "items",
+          "expectedTotalMinor"
         ],
         "properties": {
           "expectedTotalMinor": {
@@ -60513,7 +60515,8 @@
         "required": [
           "requestId",
           "storeId",
-          "items"
+          "items",
+          "expectedTotalMinor"
         ],
         "properties": {
           "expectedTotalMinor": {

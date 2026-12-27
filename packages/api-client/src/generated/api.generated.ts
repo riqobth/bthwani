@@ -7412,7 +7412,7 @@ export interface components {
             itemId: number;
             /** Format: int32 */
             quantity: number;
-            expected?: components["schemas"]["ExpectedOffer"];
+            expected: components["schemas"]["ExpectedOffer"];
             /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
@@ -7467,7 +7467,7 @@ export interface components {
              * Format: int64
              * @description Reviewed payable total after discounts. A changed total rejects the reservation.
              */
-            expectedTotalMinor?: number;
+            expectedTotalMinor: number;
             /** @description Explicit in-app confirmation of the reviewed cash order when required before qualification. */
             riskConfirmed?: boolean;
             /**
@@ -7981,7 +7981,7 @@ export interface components {
              * Format: int64
              * @description Reviewed payable total after discounts. A changed total rejects the reservation.
              */
-            expectedTotalMinor?: number;
+            expectedTotalMinor: number;
             /** @description Explicit confirmation of the reviewed cash order. */
             riskConfirmed?: boolean;
             /** @enum {string} */

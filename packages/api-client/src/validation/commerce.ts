@@ -215,7 +215,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  const riskConfirmed=value.riskConfirmed;
  const walletMinor=value.walletMinor;
  const expectedTotalMinor=value.expectedTotalMinor;
- if(expectedTotalMinor!==undefined&&!nonnegativeMinor(expectedTotalMinor))throw new ServiceError(status);
+ if(!nonnegativeMinor(expectedTotalMinor))throw new ServiceError(status);
  const campaignId=value.campaignId;
  if(campaignId!==undefined&&!storeId(campaignId))throw new ServiceError(status);
  if(riskConfirmed!==undefined&&(typeof riskConfirmed!=='boolean'||(riskConfirmed&&paymentMode!=='cash'&&paymentMode!=='mixed')))throw new ServiceError(status);
@@ -227,7 +227,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
  if(hasCoupon&&(!couponCode||!/^[A-Z0-9_-]{3,32}$/.test(couponCode)))throw new ServiceError(status);
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined)+Number(expectedTotalMinor!==undefined))throw new ServiceError(status);
+ if(Object.keys(value).length!==4+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined)+Number(centralPickup!==undefined)+Number(hasCoupon)+Number(paymentMode!==undefined)+Number(riskConfirmed!==undefined)+Number(savedAddressId!==undefined)+Number(walletMinor!==undefined)+Number(campaignId!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if((pickupSelection||centralPickup)&&handoverMethod!=='pickup'||pickupSelection&&centralPickup)throw new ServiceError(status);
@@ -251,7 +251,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   (pickupSelection===undefined)===(centralPickup===undefined))||centralPickup&&!measured)throw new ServiceError(status);
  const total=items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0);
  if(new Set(items.map(i=>i.itemId)).size!==items.length||items.some(i=>i.expected.currency!==items[0]!.expected.currency)||
-  (expectedTotalMinor!==undefined&&(hasCoupon?expectedTotalMinor>total:expectedTotalMinor!==total))||
+  (hasCoupon?expectedTotalMinor>total:expectedTotalMinor!==total)||
   !Number.isSafeInteger(total)||(typeof walletMinor==='number'&&walletMinor>=total)||(handoverMethod==='delivery'&&total===0))throw new ServiceError(status);
  return {
   requestId:value.requestId.toLowerCase(),
@@ -265,7 +265,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(pickupSelection===undefined?{}:{pickupSelection}),
   ...(centralPickup===undefined?{}:{centralPickup}),
   ...(couponCode===undefined?{}:{couponCode}),
-  ...(expectedTotalMinor===undefined?{}:{expectedTotalMinor:expectedTotalMinor as number}),
+  expectedTotalMinor,
   ...(paymentMode===undefined?{}:{paymentMode}),
   ...(walletMinor===undefined?{}:{walletMinor:walletMinor as number}),
   ...(riskConfirmed===undefined?{}:{riskConfirmed}),
@@ -275,7 +275,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
 
 export function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
- if(body.expectedTotalMinor!==undefined&&body.expectedTotalMinor!==order.totalMinor)throw new ServiceError(503);
+ if(body.expectedTotalMinor!==order.totalMinor)throw new ServiceError(503);
  if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
  if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||
     body.pickupSelection&&order.pickupLocation&&(body.pickupSelection.branchId!==order.pickupLocation.branchId||

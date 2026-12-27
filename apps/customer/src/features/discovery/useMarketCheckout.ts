@@ -18,6 +18,7 @@ export function measuredCheckoutBody(
  return {
   storeId,
   requestId,
+  expectedTotalMinor: measurement.amountMinor,
   items: [{
    itemId: offer.itemId,
    quantity: 1,
