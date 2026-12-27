@@ -235,6 +235,30 @@ function planChecks(files, options = {}) {
       args: ['exec', 'biome', 'lint', '--no-errors-on-unmatched', ...lintFiles],
     });
   }
+  const merchantCommandFiles = files.some(file =>
+    /^apps\/merchant\/src\/features\/(?:command-(?:slot|storage)(?:\.test)?\.|(?:inventory|catalog)\/[^/]*-slot(?:\.test)?\.|catalog\/(?:catalogue-command-storage|SharedCataloguePicker|CatalogueProposals|ProductCategoryRequests|MeasuredOfferManager)\.tsx?$)/.test(file) ||
+    /^packages\/api-client\/src\/(?:validation|operations)\//.test(file) ||
+    file === 'infra/dev/check-fast.cjs');
+  if (merchantCommandFiles) {
+    steps.push({
+      id: 'merchant-command-tests',
+      label: 'Merchant command recovery tests',
+      cmd: process.execPath,
+      args: [
+        '--experimental-transform-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--test',
+        'apps/merchant/src/features/command-slot.test.mjs',
+        'apps/merchant/src/features/catalog/catalogue-command-slot.test.mjs',
+        'apps/merchant/src/features/inventory/lot-count-slot.test.mjs',
+        'apps/merchant/src/features/catalog/measured-offer-slot.test.mjs',
+      ],
+    });
+  }
+  if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
+    steps.push({
+      id: 'check-selection-tests', label: 'Check selection tests', cmd: process.execPath,
+      args: ['--test', 'infra/dev/check-fast.test.cjs'],
+    });
+  }
   if (unknownChanged || files.some(docsFile)) {
     steps.push({
       id: 'docs',
@@ -298,13 +322,13 @@ function planChecks(files, options = {}) {
   if (backendGoFiles.length) {
     const pkgs = resolveGoPackages(backendGoFiles, options.goPackageDeps);
     steps.push({
-      id: 'go-build',
+      id: 'go-test',
       label:
         pkgs.length === 1 && pkgs[0] === './...'
-          ? 'Go backend build'
-          : `Go affected build (${pkgs.length} packages)`,
+          ? 'Go backend tests'
+          : `Go affected tests (${pkgs.length} packages)`,
       cmd: 'go',
-      args: ['build', '-o', '/dev/null', ...pkgs],
+      args: ['test', ...pkgs],
       cwd: 'backend',
     });
   }

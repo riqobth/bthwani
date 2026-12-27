@@ -1,6 +1,6 @@
 import { validStockLotAdjustment, type StockLotAdjustmentInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type { StockTransferStorage } from './stock-transfer-slot';
+import type { CommandStorage } from '../command-slot';
 
 type Pending = { storeId: number; itemId: number; input: StockLotAdjustmentInput };
 function isPending(value: unknown): value is Pending {
@@ -16,7 +16,7 @@ function isPending(value: unknown): value is Pending {
     validStockLotAdjustment(v.input)
   );
 }
-export function stockLotSlot(scope: string, root: string, storage: StockTransferStorage, environment?: string) {
+export function stockLotSlot(scope: string, root: string, storage: CommandStorage, environment?: string) {
   return createCommandSlot<Pending>({
     prefix: 'bthwani.merchant.stock-lot.v1.',
     scope,

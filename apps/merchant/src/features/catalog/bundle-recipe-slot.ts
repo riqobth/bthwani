@@ -1,8 +1,8 @@
 import { validBundleRecipeInput, type BundleRecipeInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type { StockTransferStorage } from '../inventory/stock-transfer-slot';
+import type { CommandStorage } from '../command-slot';
 
-export function bundleRecipeSlot(scope: string, storeId: number, storage: StockTransferStorage, environment?: string) {
+export function bundleRecipeSlot(scope: string, storeId: number, storage: CommandStorage, environment?: string) {
   return createCommandSlot<BundleRecipeInput>({
     prefix: 'bthwani.merchant.bundle-recipe.v1.',
     scope,
@@ -11,6 +11,5 @@ export function bundleRecipeSlot(scope: string, storeId: number, storage: StockT
     environment,
     validate: validBundleRecipeInput,
     requestId: (v) => v.requestId,
-    requireEmpty: true,
   });
 }

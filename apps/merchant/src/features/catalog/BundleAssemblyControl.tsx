@@ -1,20 +1,20 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Platform} from 'react-native';
-import {parseIntegerInput,ServiceError,validBundleAssemblyInput,validDraftText,type BundleAssemblyInput,type BundleAssemblyReceipt,type BundleRecipe,type CatalogItem,type StoreBranch} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
-import {createCommandSlot} from '../command-slot';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
-import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
-import {filterCatalog} from './catalog-list';
-import type {GTINAccess} from './GTINLookup';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { parseIntegerInput, ServiceError, validBundleAssemblyInput, validDraftText, type BundleAssemblyInput, type BundleAssemblyReceipt, type BundleRecipe, type CatalogItem, type StoreBranch } from '@bthwani/api-client';
+import { Banner, Body, Button, Field, ItemTitle, Stack } from '@bthwani/ui-expo/components';
+import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+
+import { nativeCommandStorage, webCommandStorage } from '../command-storage';
+import { filterCatalog } from './catalog-list';
+import type { GTINAccess } from './GTINLookup';
 
 function assemblySlot(access:GTINAccess){
  const scope=access.client.context(access.session);
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
  try{
-  const env=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
-  const storage=Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage;
+  const env=Platform.OS==='web'?undefined:nativeCommandEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const storage=Platform.OS==='web'?webCommandStorage:nativeCommandStorage;
   return createCommandSlot<BundleAssemblyInput>({
    prefix:'bthwani.merchant.bundle-assembly.v1.',
    scope,
@@ -23,7 +23,6 @@ function assemblySlot(access:GTINAccess){
    environment:env,
    validate:validBundleAssemblyInput,
    requestId:v=>v.requestId,
-   requireEmpty:true,
   });
  }catch{return null}
 }

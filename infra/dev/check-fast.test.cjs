@@ -1,0 +1,41 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { planChecks } = require("./check-fast.cjs");
+
+const ids = (files) => planChecks(files).map((step) => step.id);
+
+test("merchant recovery changes run the command tests", () => {
+  assert.ok(
+    ids(["apps/merchant/src/features/command-slot.ts"]).includes(
+      "merchant-command-tests",
+    ),
+  );
+  assert.ok(
+    ids([
+      "apps/merchant/src/features/inventory/lot-count-slot.test.mjs",
+    ]).includes("merchant-command-tests"),
+  );
+  assert.ok(
+    ids(["apps/merchant/src/features/catalog/SharedCataloguePicker.tsx"]).includes(
+      "merchant-command-tests",
+    ),
+  );
+  assert.ok(
+    ids(["packages/api-client/src/operations/variable-offers.ts"]).includes(
+      "merchant-command-tests",
+    ),
+  );
+});
+
+test("backend changes run Go tests", () => {
+  const steps = planChecks([
+    "backend/internal/transport/httpapi/request_test.go",
+  ]);
+  const step = steps.find((value) => value.id === "go-test");
+  assert.ok(step);
+  assert.equal(step.args[0], "test");
+});
+
+test("documentation changes do not run unrelated command tests", () => {
+  assert.ok(!ids(["docs/PRODUCT.md"]).includes("merchant-command-tests"));
+});

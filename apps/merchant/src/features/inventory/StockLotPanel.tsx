@@ -2,9 +2,9 @@ import { parseIntegerInput, ServiceError, type StockLotAdjustmentInput, type Sto
 import { Banner, Body, Button, Card, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
-import type { PurchaseActions } from './PurchaseOrdersPanel';
-import type { StockLocationActions } from './StockTransferPanel';
-import { StockTransferStorageError } from './stock-transfer-slot';
+import type { PurchaseActions, StockLocationActions } from './contracts';
+
+import { CommandStorageError } from '../command-slot';
 
 const reasons = {
   expired: 'انتهاء الصلاحية',
@@ -70,7 +70,7 @@ export function StockLotPanel({ itemId, root, actions, locations, busy }: {
       setMore(false);
       setMessage('سُجّل خفض رصيد الدفعة. حدّث الأرصدة للاطلاع على النتيجة.');
     } catch (error) {
-      setMessage(error instanceof StockTransferStorageError ? 'تعذّر حفظ مرجع العملية. لم تُرسل.' :
+      setMessage(error instanceof CommandStorageError ? 'تعذّر حفظ مرجع العملية. لم تُرسل.' :
         error instanceof ServiceError && [400, 409].includes(error.status) ?
           'تغيّر الرصيد أو لم يُقبل الطلب. حدّث الأرصدة وراجعها.' :
           'النتيجة غير مؤكدة. أعد التحقق من العملية نفسها.');

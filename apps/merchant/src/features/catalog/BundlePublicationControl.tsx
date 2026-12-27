@@ -1,12 +1,12 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Platform} from 'react-native';
-import {ServiceError,validBundlePublicationCommand,isNonNilUuid,type BundlePublication,type BundlePublicationCommand} from '@bthwani/api-client';
-import {Banner,Body,Button,Stack} from '@bthwani/ui-expo/components';
-import {createCommandSlot} from '../command-slot';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
-import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
-import type {GTINAccess} from './GTINLookup';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { ServiceError, validBundlePublicationCommand, isNonNilUuid, type BundlePublication, type BundlePublicationCommand } from '@bthwani/api-client';
+import { Banner, Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+
+import { nativeCommandStorage, webCommandStorage } from '../command-storage';
+import type { GTINAccess } from './GTINLookup';
 
 type Pending={recipeId:string;command:BundlePublicationCommand};
 function valid(v:unknown):v is Pending{
@@ -18,8 +18,8 @@ function publicationSlot(access:GTINAccess){
  const scope=access.client.context(access.session);
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
  try{
-  const env=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
-  const storage=Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage;
+  const env=Platform.OS==='web'?undefined:nativeCommandEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const storage=Platform.OS==='web'?webCommandStorage:nativeCommandStorage;
   return createCommandSlot<Pending>({
    prefix:'bthwani.merchant.bundle-publication.v1.',
    scope,
@@ -28,7 +28,6 @@ function publicationSlot(access:GTINAccess){
    environment:env,
    validate:valid,
    requestId:p=>p.command.requestId,
-   requireEmpty:true,
   });
  }catch{return null}
 }

@@ -1,17 +1,10 @@
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
-import {parseIntegerInput,ServiceError,validStockShipmentInput,type StockShipment,type StockShipmentEvent,type StockShipmentInput,type StockLocationBalances,type ShipmentExpiryReview,type ShipmentLotPage} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import type {ShipmentCommand} from './shipment-slot';
-export type ShipmentActions={
- read:(itemId:number,before?:string)=>Promise<StockShipment[]>;
- events:(itemId:number,shipmentId:string,before?:string)=>Promise<StockShipmentEvent[]>;
- expiry:(itemId:number,shipmentId:string,after?:string)=>Promise<ShipmentExpiryReview>;
- lots:(itemId:number,shipmentId:string,after?:string)=>Promise<ShipmentLotPage>;
- recovery:(itemId:number,stockId:string)=>ShipmentCommand|'unavailable'|null;
- submit:(command:ShipmentCommand)=>Promise<void>;
-};
+import type { ShipmentActions } from './contracts';
+import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import { parseIntegerInput, ServiceError, validStockShipmentInput, type StockShipment, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+
 type Action=StockShipmentInput['action'];
 const labels:Record<Action,string>={dispatch:'إرسال إلى الفرع',receive:'تسجيل وصول',return:'إرجاع إلى الرصيد المركزي',loss:'تسجيل فرق مفقود'};
 export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locations,busy}:{

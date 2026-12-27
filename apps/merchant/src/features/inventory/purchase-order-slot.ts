@@ -1,12 +1,7 @@
-import {validRejectionInput,validPurchaseOrderInput,validStockReceiptInput,validPurchaseLotInput,validSupplierInput,type PurchaseOrderInput,type StockReceiptInput,type SupplierInput} from '@bthwani/api-client';
+import type { PurchaseCommand } from './contracts';
+import { validRejectionInput, validPurchaseOrderInput, validStockReceiptInput, validPurchaseLotInput, validSupplierInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type {StockTransferStorage} from './stock-transfer-slot';
-export type SupplierStatusCommand={requestId:string;supplierId:string;revision:string;active:boolean};
-export type PurchaseCommand={storeId:number;itemId:number;stockId:string}&(
- {kind:'create';input:PurchaseOrderInput}|{kind:'receive';orderId:string;input:StockReceiptInput;lot?:{lotCode:string;expiresOn?:string}}|
- {kind:'cancel';orderId:string;input:{requestId:string;stockId:string;quantity:number}}|
- {kind:'reject';orderId:string;input:{requestId:string;stockId:string;quantity:number;reference:string;reason:string}}|
- {kind:'supplier';input:SupplierInput}|{kind:'supplier-status';input:SupplierStatusCommand});
+import type { CommandStorage } from '../command-slot';
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)&&v!=='00000000-0000-0000-0000-000000000000';
 function valid(v:PurchaseCommand):boolean{
  if(!v||typeof v!=='object'||!Number.isSafeInteger(v.storeId)||v.storeId<1||!Number.isSafeInteger(v.itemId)||v.itemId<1||!uuid(v.stockId))return false;
@@ -22,7 +17,7 @@ function valid(v:PurchaseCommand):boolean{
   uuid(v.input.requestId)&&uuid(v.input.supplierId)&&/^[1-9][0-9]{0,18}$/.test(v.input.revision)&&typeof v.input.active==='boolean';
  return false;
 }
-export function purchaseOrderSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string){
+export function purchaseOrderSlot(scope:string,stockId:string,storage:CommandStorage,environment?:string){
  return createCommandSlot<PurchaseCommand>({
   prefix:'bthwani.merchant.purchase-order.v1.',
   scope,

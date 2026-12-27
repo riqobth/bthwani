@@ -1,6 +1,6 @@
 import { validStockReceiptInput, type StockReceiptInput } from '@bthwani/api-client';
 import { createCommandSlot } from '../command-slot';
-import type { StockTransferStorage } from './stock-transfer-slot';
+import type { CommandStorage } from '../command-slot';
 
 type Pending = { storeId: number; itemId: number; input: StockReceiptInput };
 function isPending(value: unknown, stockId: string, branchId?: string): value is Pending {
@@ -21,7 +21,7 @@ function isPending(value: unknown, stockId: string, branchId?: string): value is
 export function stockReceiptSlot(
   scope: string,
   stockId: string,
-  storage: StockTransferStorage,
+  storage: CommandStorage,
   environment?: string,
   branchId?: string,
 ) {

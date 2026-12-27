@@ -1,15 +1,15 @@
-import {parseIntegerInput,ServiceError,validBundleRecipeInput,type BundleRecipe,type BundleRecipeInput,type CatalogItem} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Platform} from 'react-native';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
-import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
-import {bundleRecipeSlot} from './bundle-recipe-slot';
-import {BundleAssemblyControl} from './BundleAssemblyControl';
-import {BundlePublicationControl} from './BundlePublicationControl';
-import {filterCatalog} from './catalog-list';
-import type {GTINAccess} from './GTINLookup';
+import { parseIntegerInput, ServiceError, validBundleRecipeInput, type BundleRecipe, type BundleRecipeInput, type CatalogItem } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui-expo/components';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import { nativeCommandEnvironment } from '../command-slot';
+import { nativeCommandStorage, webCommandStorage } from '../command-storage';
+import { bundleRecipeSlot } from './bundle-recipe-slot';
+import { BundleAssemblyControl } from './BundleAssemblyControl';
+import { BundlePublicationControl } from './BundlePublicationControl';
+import { filterCatalog } from './catalog-list';
+import type { GTINAccess } from './GTINLookup';
 
 export function BundleAvailabilityPreview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess;onChanged:()=>Promise<void>}){
  const stamp=JSON.stringify(items.map(i=>[i.id,i.revision,i.available,i.stockQty]));
@@ -20,8 +20,8 @@ function Preview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess
   const scope=access.client.context(access.session);
   if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
   try{
-   const env=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
-   return bundleRecipeSlot(scope,access.storeId,Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,env);
+   const env=Platform.OS==='web'?undefined:nativeCommandEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+   return bundleRecipeSlot(scope,access.storeId,Platform.OS==='web'?webCommandStorage:nativeCommandStorage,env);
   }catch{return null}
  },[access.client,access.session,access.storeId]);
  const [pending,setPending]=useState<BundleRecipeInput|'unavailable'|null>(()=>slot?.read()??null);

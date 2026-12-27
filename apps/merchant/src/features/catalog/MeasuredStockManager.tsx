@@ -1,16 +1,13 @@
-import {
- parseIntegerInput,ServiceError,validMeasuredStockCommand,validMeasuredPurchaseCommand,
- type MeasuredPurchaseCommand,type MeasuredStockCommand,type MeasuredStockView,type OwnerVariableOffer,
-} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Platform} from 'react-native';
-import {createCommandSlot} from '../command-slot';
-import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
-import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import type {GTINAccess} from './GTINLookup';
-import {measuredStockSummary} from './measured-stock-summary';
+import { parseIntegerInput, ServiceError, validMeasuredStockCommand, validMeasuredPurchaseCommand, type MeasuredPurchaseCommand, type MeasuredStockCommand, type MeasuredStockView, type OwnerVariableOffer } from '@bthwani/api-client';
+import { Banner, Body, Button, Field, Stack } from '@bthwani/ui-expo/components';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
+
+import { nativeCommandStorage, webCommandStorage } from '../command-storage';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import type { GTINAccess } from './GTINLookup';
+import { measuredStockSummary } from './measured-stock-summary';
 import { MeasuredPurchasesPanel } from './MeasuredPurchasesPanel';
 import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from './measured-purchase-command';
 
@@ -25,10 +22,10 @@ const modes:Record<Mode,string>={
 function stockSlot(scope:string|undefined,storeId:number){
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
  try{
-  const environment=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const environment=Platform.OS==='web'?undefined:nativeCommandEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
   return createCommandSlot<Pending>({
    prefix:'bthwani.merchant.measured-stock.v1.',scope,entityKey:storeId,environment,
-   storage:Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,requireEmpty:true,
+   storage:Platform.OS==='web'?webCommandStorage:nativeCommandStorage,
    validate:(v):v is Pending=>!!v&&typeof v==='object'&&Object.keys(v).length===3&&
     'storeId' in v&&v.storeId===storeId&&'itemId' in v&&typeof v.itemId==='number'&&
     Number.isSafeInteger(v.itemId)&&v.itemId>0&&'command' in v&&

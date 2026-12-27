@@ -1,8 +1,8 @@
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
-import type {CountApprovalHistory} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
-import {useEffect,useRef,useState} from 'react';
-import type {StockCountActions} from './StockCountPanel';
+import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import type { CountApprovalHistory } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
+import { useEffect, useRef, useState } from 'react';
+import type { StockCountActions } from './contracts';
 
 export function CountApprovalHistoryPanel({itemId,stockId,read,busy}:{itemId:number;stockId:string;read:StockCountActions['history'];busy:boolean}){
  const formatDate=useProductDateTime();

@@ -1,13 +1,9 @@
-import {parseIntegerInput,ServiceError,validCountReason,type StockLotCountPage,type StockLotCountInput,type StockLotCountReceipt,type StockLocationBalances} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
-import {useEffect,useRef,useState} from 'react';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import type {LotCountCommand} from './lot-count-slot';
-export type LotCountActions={
- read:(item:number,stock:string,after?:string)=>Promise<StockLotCountPage>;
- recovery:(item:number,root:string)=>LotCountCommand|'unavailable'|null;
- submit:(root:string,command:LotCountCommand)=>Promise<StockLotCountReceipt>;
-};
+import type { LotCountActions } from './contracts';
+import { parseIntegerInput, ServiceError, validCountReason, type StockLotCountPage, type StockLotCountInput, type StockLotCountReceipt, type StockLocationBalances } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useEffect, useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+
 export function LotCountPanel({storeId,itemId,root,actions,locations,busy}:{
  storeId:number;itemId:number;root:string;actions:LotCountActions;
  locations:{read:(item:number)=>Promise<StockLocationBalances>};busy:boolean;

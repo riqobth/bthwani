@@ -1,14 +1,14 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Platform} from 'react-native';
-import {formatMoney,ServiceError,validSharedCatalogueOffer,type CatalogueImportCommand,type CatalogueImportCreate,type CatalogueImportJob,type CatalogItem,type SharedCatalogueVariant,type ProductCategorySuggestion} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
-import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
-import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import {changesExistingOffer,suggestOfferMatches,matchOfferBarcodes,importFields,mapOfferRows,offerImportStore,workbookOfferTable,parseOfferCSV,type ImportField,type ImportMapping,type ImportTable} from './catalog-import';
-import {readOfferFile} from './read-offer-file';
-import {webImportPreferenceStorage} from './import-preferences-storage';
-import type {GTINAccess} from './GTINLookup';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { formatMoney, ServiceError, validSharedCatalogueOffer, type CatalogueImportCommand, type CatalogueImportCreate, type CatalogueImportJob, type CatalogItem, type SharedCatalogueVariant, type ProductCategorySuggestion } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, ItemTitle, Stack } from '@bthwani/ui-expo/components';
+import { nativeCommandEnvironment } from '../command-slot';
+import { nativeCommandStorage, webCommandStorage } from '../command-storage';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import { changesExistingOffer, suggestOfferMatches, matchOfferBarcodes, importFields, mapOfferRows, offerImportStore, workbookOfferTable, parseOfferCSV, type ImportField, type ImportMapping, type ImportTable } from './catalog-import';
+import { readOfferFile } from './read-offer-file';
+import { webImportPreferenceStorage } from './import-preferences-storage';
+import type { GTINAccess } from './GTINLookup';
 
 const labels:Record<ImportField,string>={title:'اسم المنتج',unit:'وحدة البيع',priceMinor:'السعر بالوحدة الصغرى',
  currency:'العملة',stockQty:'عدد وحدات البيع',available:'التوفر',gtin:'الباركود',
@@ -17,8 +17,8 @@ function createStore(access:GTINAccess){
  try{
   const scope=access.client.context(access.session);
   if(!scope)return null;
-  const env=Platform.OS==='web'?'':nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
-  return offerImportStore(Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,scope,access.storeId,env,Platform.OS==='web'?webImportPreferenceStorage:nativeStockTransferStorage);
+  const env=Platform.OS==='web'?'':nativeCommandEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  return offerImportStore(Platform.OS==='web'?webCommandStorage:nativeCommandStorage,scope,access.storeId,env,Platform.OS==='web'?webImportPreferenceStorage:nativeCommandStorage);
  }catch{return null}
 }
 export function CatalogImportPanel({access,items,busy,onChanged,onEdit}:{access:GTINAccess;items:CatalogItem[];busy:boolean;

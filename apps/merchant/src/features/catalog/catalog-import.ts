@@ -1,5 +1,5 @@
-import {measuredPriceMinor,normalizeGTIN,parseIntegerInput,validSharedCatalogueOffer,type CatalogItem,type SharedCatalogueVariant,type SharedCatalogueOfferInput} from '@bthwani/api-client';
-import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
+import { measuredPriceMinor, normalizeGTIN, parseIntegerInput, validSharedCatalogueOffer, type CatalogItem, type SharedCatalogueVariant, type SharedCatalogueOfferInput } from '@bthwani/api-client';
+import type { CommandStorage } from '../command-slot';
 
 export const importFields=['title','unit','priceMinor','currency','stockQty','available','gtin','packKind','baseAmount','rateMinor'] as const;
 export type ImportField=typeof importFields[number];
@@ -128,7 +128,7 @@ export function changesExistingOffer(row:ImportRow,item:CatalogItem){
 
 export type ImportCommand={title:string;input:SharedCatalogueOfferInput};
 export type ImportProgress={count:number;next:number};
-export function offerImportStore(storage:StockTransferStorage,scope:string,storeId:number,environment='',preferences:StockTransferStorage=storage){
+export function offerImportStore(storage:CommandStorage,scope:string,storeId:number,environment='',preferences:CommandStorage=storage){
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(storeId)||storeId<1)throw Error('scope');
  const key='bthwani.merchant.offer-import.v1.'+(environment?environment+'.':'')+scope+'.'+storeId;
  function progress():ImportProgress|null{

@@ -1,17 +1,13 @@
-import { parseIntegerInput,ServiceError,type StockLocationBalances,type StockTransferInput,type StockTransferReceipt } from '@bthwani/api-client';
-import { Banner,Body,Button,Card,Field,Stack } from '@bthwani/ui-expo/components';
-import { useRef,useState } from 'react';
-import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
-import { StockTransferStorageError } from './stock-transfer-slot';
-import {CountApprovalHistoryPanel} from './CountApprovalHistoryPanel';
-import {StockCountPanel,type StockCountActions} from './StockCountPanel';
-import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
+import type { StockLocationActions, StockCountActions, StockReceivingActions } from './contracts';
+import { parseIntegerInput, ServiceError, type StockLocationBalances, type StockTransferInput } from '@bthwani/api-client';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { useRef, useState } from 'react';
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import { CommandStorageError } from '../command-slot';
+import { CountApprovalHistoryPanel } from './CountApprovalHistoryPanel';
+import { StockCountPanel } from './StockCountPanel';
 
-export type StockLocationActions={
- recovery:(itemId:number,stockId:string)=>StockTransferInput|'unverified'|'different-offer'|'unavailable'|null;
- read:(itemId:number)=>Promise<StockLocationBalances>;
- transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
-};
+import { StockReceivingPanel } from './StockReceivingPanel';
 
 class StockChanged extends Error {}
 
@@ -67,7 +63,7 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
     setMessage(error instanceof StockChanged?'سُجّل النقل مرة واحدة. تغيّرت هوية المخزون. حدّث تفاصيل المخزون قبل النقل.':'سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.');
    }
   }catch(error){
-   if(error instanceof StockTransferStorageError){
+   if(error instanceof CommandStorageError){
     setMessage('لم يُرسل النقل لأن التطبيق لم يتمكن من حفظ مرجع الاسترجاع.');
    }else if(error instanceof ServiceError&&[400,409].includes(error.status)){
     setCurrent(undefined);setMessage('لم يُسجّل النقل. حدّث الأرصدة وتحقّق من الكمية والفرع.');
