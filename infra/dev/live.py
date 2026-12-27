@@ -17,7 +17,8 @@ import urllib.error
 import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
-from build import check_schema, check_schema_state, install_fingerprint, refresh_schema_manifest, schema_status
+from build import install_fingerprint
+from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
     check_local_isolation_env,
     database_start_command,
@@ -394,7 +395,7 @@ def ensure_shared(selected_roles):
                   GOMODCACHE=str(cache / "gomod"), GOCACHE=str(cache / "gobuild"),
                   GOPROXY="off", GOTOOLCHAIN="local", LIVE_STATE=str(state))
     env.update(common)
-    manifest = root / "infra/dev/migrations.sha256"
+    manifest = root / "backend/database/migrations.sha256"
     if refresh_schema_manifest(root / "backend", manifest):
         print("Refreshed local migration checksums from SQL sources.", flush=True)
     schema = check_schema(root / "backend", manifest)
@@ -746,7 +747,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         stopped = [name for name in ("api", "gateway", "payments", *selected) if not active(name)]
         if stopped:
             raise SystemExit("Local services stopped: " + ", ".join(stopped) + ". Start the selected app first.")
-        schema, message = check_schema_state(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        schema, message = check_schema_state(root / "backend", root / "backend/database/migrations.sha256", state / "applied")
         if schema != "ok":
             raise SystemExit(message)
         try:
@@ -767,7 +768,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             raise SystemExit(1)
         print(f"PASS local runtime ({len(probes)} checks)")
     elif args.action == "status":
-        schema_msg = schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied")
+        schema_msg = schema_status(root / "backend", root / "backend/database/migrations.sha256", state / "applied")
         print(schema_msg, flush=True)
         api_ready = active("api") and ready(*services["api"])
         for name in names:

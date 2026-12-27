@@ -107,7 +107,7 @@ export type { PushRole } from "./domains/notifications/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./domains/discovery/store-reviews";
 export type { OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
 export { validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
-export { ServiceError } from "./service-error";
+export { ServiceError, isDefiniteWriteRejection } from "./service-error";
 export {rememberRecoveryFlow,consumeRecoveryFlow} from "./domains/identity/recovery-binding";
 export { parseHandoffProofInput } from "./domains/fulfillment/fulfillment-validation";
 export { nativeSessionFromToken } from "./domains/identity/identity-validation";

@@ -1,5 +1,5 @@
 import {parseIntegerInput,categoryIsWithin,productCategoryTree,type PublicProductCategory,type Offer} from '@bthwani/api-client';
-import {searchText} from '../../search-text';
+import {searchText} from '@bthwani/ui/shared/search-text';
 
 export function searchStoreOffers(offers:Offer[],query:string):Offer[]{
  const text=query.trim();

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
-import {ServiceError,validDraftText,type OperatorStoreReview,type productClient,type Session} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,validDraftText,type OperatorStoreReview,type productClient,type Session} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
@@ -49,7 +49,7 @@ function ReviewDecision({review,client,session,onDone,onUnauthorized,onForbidden
   setCommand(intent);writing.current=true;setBusy(true);setNotice('');
   try{await client.decideStoreReview(session,review.id,intent.decision,intent.note);onDone()}
   catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     setCommand(undefined);
     if(e.status===401||e.status===403){
      handleScopedError(e);

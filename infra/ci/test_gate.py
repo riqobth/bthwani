@@ -1,7 +1,7 @@
 import unittest
 
-from ci_gate import gate_errors
-from ci_scope import SCOPES
+from gate import gate_errors
+from scope import SCOPES
 
 
 class ProductGateTests(unittest.TestCase):

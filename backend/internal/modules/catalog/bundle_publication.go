@@ -53,7 +53,7 @@ func (a Catalog) SetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 1024, "requestId", "expectedRevision", "published")
-	request, rok := parseBundleRequestID(f["requestId"])
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
 	expected, eok := httpapi.ParseStrictInt32(f["expectedRevision"], 0, 2147483646)
 	desired, dok := f["published"].(bool)
 	if !ok || !rok || !eok || !dok {

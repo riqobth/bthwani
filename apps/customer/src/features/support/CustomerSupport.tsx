@@ -3,7 +3,7 @@ import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
-import {ServiceError,parseIntegerInput,validOrderMessageBody,type Order,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type Order,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {searchSupportPage} from './support-page-search';
@@ -166,7 +166,7 @@ function ScopedCustomerSupport({client,session,owner,personId,orderId}:Props&{ow
    }
   }catch(e){
    if(!current())return;
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     if([401,403].includes(e.status)){denyScope();return}
     if(e.status===404)clearPrivate();else remember(null);
     setNotice('تعذّر الإرسال. تحقق من حالة الطلب والدعم.');

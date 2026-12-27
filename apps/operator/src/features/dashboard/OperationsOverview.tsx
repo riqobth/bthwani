@@ -8,7 +8,7 @@ import {OperatorIcon} from '../../ui/OperatorIcon';
 import {OrderAttention} from './OrderAttention';
 import {ShoppingAttention} from './ShoppingAttention';
 import type {OperatorSectionView} from '../../ui/operator-destination';
-import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-search';
+import {matchesSearch,searchText} from '@bthwani/ui/shared/search-text';
 
 type Client=ReturnType<typeof productClient>;
 type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
@@ -60,9 +60,9 @@ export function OperationsOverview({client,session,submissions,loading,queueFail
  },[reading,loading,orders,queueFailed,submissions]);
  function reload(){setRefresh(v=>v+1);void onReload()}
  function changeQuery(value:string){filterChosen.current=true;setExactStore(undefined);setQuery(value)}
- const q=operatorSearchText(query);
- const storeRows=submissions.filter(s=>exactStore!==undefined?s.id===exactStore:!q||matchesOperatorSearch(q,[s.id,s.name,s.city,s.activity]));
- const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]))
+ const q=searchText(query);
+ const storeRows=submissions.filter(s=>exactStore!==undefined?s.id===exactStore:!q||matchesSearch(q,[s.id,s.name,s.city,s.activity]));
+ const orderRows=(orders??[]).filter(o=>!q||matchesSearch(q,[o.orderId,o.storeId]))
   .sort((a,b)=>Number(b.commissionBps===null)-Number(a.commissionBps===null)||a.orderId-b.orderId);
  const missingTerms=orders?.filter(order=>order.commissionBps===null).length;
  const failed=(!reading&&orders===null)||[cases,captains,activeParcels,activeRides,publishedBanners].some(value=>value===null);

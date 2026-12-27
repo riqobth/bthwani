@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from ci_scope import SCOPES
+from scope import SCOPES
 
 JOB_SCOPES = {
     "tooling": ("tooling",),

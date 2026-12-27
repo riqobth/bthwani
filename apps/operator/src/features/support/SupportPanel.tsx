@@ -1,12 +1,12 @@
 import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
-import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
 import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Client=ReturnType<typeof productClient>;
@@ -85,7 +85,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    await client.replySupportCase(session,selected,true,command.requestId,command.body);
    pending.current.delete(selected);setLocked(false);setBody('');setBefore(undefined);setBack([]);setVersion(v=>v+1);setNotice('سُجّل الرد.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     pending.current.delete(selected);setLocked(false);setNotice('تعذّر إرسال الرد. حدّث الحالة.');
     if(e.status===401||e.status===403)failure(e);
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الرد نفسه.');
@@ -100,7 +100,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    await client.resolveSupportCase(session,selected,note);
    setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
+   if(isDefiniteWriteRejection(e))setResolutionLocked(false);
    setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
    if(e instanceof ServiceError&&[401,403].includes(e.status)){refreshCounts=false;failure(e)}
   }finally{
@@ -111,7 +111,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
- const visibleCases=list?.items.filter(c=>!query.trim()||matchesOperatorSearch(query,[
+ const visibleCases=list?.items.filter(c=>!query.trim()||matchesSearch(query,[
   c.id,c.orderId,c.subject,c.state==='open'?'مفتوحة':'محلولة',
  ]));
  return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>

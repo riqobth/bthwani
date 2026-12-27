@@ -8,7 +8,7 @@ import socket
 import subprocess
 import sys
 
-from build import check_schema
+from sql_sources import check_schema
 
 BINARY = Path("tmp/backend")
 RECORD = Path("tmp/backend.build.json")

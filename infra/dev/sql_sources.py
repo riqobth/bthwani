@@ -1,5 +1,81 @@
-"""Discover domain-owned SQL source and generated artifacts for the current sqlc layout."""
+"""Manage migration manifests and discover domain-owned sqlc inputs and outputs."""
+import hashlib
 from pathlib import Path
+import shutil
+import tempfile
+
+
+def refresh_schema_manifest(base, manifest):
+    """Regenerate the migration inventory from the current local SQL sources."""
+    migrations = sorted((base / "database/migrations").glob("*.sql"))
+    if not migrations:
+        raise SystemExit("No local SQL migrations found.")
+    content = "".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(base)}\n"
+        for path in migrations
+    ).encode()
+    if manifest.exists() and manifest.read_bytes() == content:
+        return False
+    with tempfile.NamedTemporaryFile(dir=manifest.parent, delete=False) as output:
+        temporary = Path(output.name)
+        output.write(content)
+    try:
+        temporary.chmod(manifest.stat().st_mode & 0o777 if manifest.exists() else 0o644)
+        temporary.replace(manifest)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return True
+
+
+def check_schema(base=Path("."), manifest=Path("database/migrations.sha256")):
+    source = manifest.read_bytes()
+    entries = [line.split() for line in source.decode().splitlines()]
+    expected = [name for _, name in entries]
+    actual = sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql"))
+    if actual != expected:
+        detail = []
+        for label, files in (("Unlisted", set(actual) - set(expected)),
+                             ("Missing", set(expected) - set(actual))):
+            if files:
+                names = ", ".join(sorted(files)[:5])
+                suffix = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
+                detail.append(f"{label}: {names}{suffix}.")
+        if not detail:
+            detail.append("Manifest order differs or contains duplicate entries.")
+        raise SystemExit("Migration set changed. " + " ".join(detail) + " Refresh the local manifest with ./dev live up.")
+    for digest, name in entries:
+        if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Migration checksum changed in {name}; refresh the local manifest with ./dev live up.")
+    return source
+
+
+def check_schema_state(base=Path("."), manifest=Path("database/migrations.sha256"), applied=None):
+    """Classify schema readiness without performing migrations or modifying history."""
+    try:
+        schema = check_schema(base, manifest)
+    except SystemExit as error:
+        return "invalid", "schema validation blocked: " + str(error)
+    except (OSError, ValueError, UnicodeError):
+        return "invalid", "schema manifest unreadable; inspect local inputs"
+    if applied is None:
+        return "ok", "schema manifest valid"
+    if not applied.exists():
+        return "unrecorded", "schema activation not recorded; run ./dev live up"
+    try:
+        recorded = applied.read_bytes()
+    except OSError:
+        return "invalid", "schema activation record unreadable; inspect local inputs"
+    if recorded == schema:
+        return "ok", "schema manifest matches recorded activation"
+    if schema.startswith(recorded):
+        return "pending", "schema activation pending; run ./dev live up"
+    return "corrupted", "applied migration history differs; reset the local profile and run ./dev live up"
+
+
+def schema_status(base, manifest, applied):
+    """Report recorded compatibility without performing migrations or claiming DB health."""
+    _, message = check_schema_state(base, manifest, applied)
+    return message
 
 
 def query_sources(backend):
@@ -40,8 +116,13 @@ def verify_outputs(backend):
     return expected
 
 
-if __name__ == "__main__":
-    import sys
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: sql_sources.py BACKEND_ROOT")
-    print("PASS domain SQL generated artifact inventory:", len(verify_outputs(Path(sys.argv[1]))))
+def stage_sqlc_inputs(base, stage, queries):
+    """Copy the canonical inputs to a disposable sqlc workspace."""
+    base, stage = Path(base), Path(stage)
+    shutil.copytree(base / "database/migrations", stage / "database/migrations")
+    for query in queries:
+        relative = Path(query).relative_to(base)
+        destination = stage / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(base / relative, destination)
+    shutil.copy(base / "sqlc.yaml", stage)

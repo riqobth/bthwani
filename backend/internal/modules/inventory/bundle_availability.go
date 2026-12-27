@@ -43,7 +43,7 @@ func bundlePreviewInput(body io.Reader) ([]int64, []int32, pgtype.UUID, bool) {
 			if d.Decode(&value) != nil {
 				return nil, nil, branch, false
 			}
-			id, valid := stockUUID(value)
+			id, valid := httpapi.ParseCanonicalUUID(value)
 			if !valid {
 				return nil, nil, branch, false
 			}

@@ -1,5 +1,5 @@
 import {parseIntegerInput,type SupportCase} from '@bthwani/api-client';
-import {searchText} from '../../search-text';
+import {searchText} from '@bthwani/ui/shared/search-text';
 
 export function searchSupportPage(cases:SupportCase[],query:string){
  const raw=query.trim();

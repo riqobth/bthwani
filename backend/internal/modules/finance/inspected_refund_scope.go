@@ -73,7 +73,7 @@ func (s inspectedRefundScope) valid(raw []byte) bool {
 		}
 		if v.Status == "recorded" {
 			keys = append(keys, "requestId", "reason", "refundEntryId", "recordedAt")
-			id, ok := canonicalWalletID(v.RequestID)
+			id, ok := httpapi.ParseCanonicalUUID(v.RequestID)
 			reason := "full_return_verified"
 			if s.partial {
 				reason = "partial_return_verified"

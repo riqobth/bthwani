@@ -5,7 +5,7 @@ import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {operatorDestination,type OperatorSectionView} from '../ui/operator-destination';
-import {matchesOperatorSearch} from '../ui/navigation-search';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-system';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
@@ -131,10 +131,10 @@ export function App() {
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
            ...(searchId!==null?[{value:"order:"+searchId,label:"فتح الطلب #"+searchId}]:[]),
-           ...links.filter(([key,label])=>matchesOperatorSearch(search,[label,...(key==='merchants'?['إدارة التجار']:key==='stores'?['مراجعة المتاجر']:key==='content-reviews'?['مراجعات المتاجر']:[])])).map(([key,label])=>({value:'section:'+key,label})),
-           ...campaignMatches.filter(c=>matchesOperatorSearch(search,[c.title,c.storeName,c.id])).slice(0,8)
+           ...links.filter(([key,label])=>matchesSearch(search,[label,...(key==='merchants'?['إدارة التجار']:key==='stores'?['مراجعة المتاجر']:key==='content-reviews'?['مراجعات المتاجر']:[])])).map(([key,label])=>({value:'section:'+key,label})),
+           ...campaignMatches.filter(c=>matchesSearch(search,[c.title,c.storeName,c.id])).slice(0,8)
             .map(c=>({value:'campaign:'+c.id,label:c.title+' · '+c.storeName})),
-           ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
+           ...submissions.filter(s=>matchesSearch(search,[s.name,s.city,s.id])).slice(0,8)
             .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city+' · #'+s.id})),
           ]}
           onSelect={value=>{

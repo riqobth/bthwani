@@ -73,7 +73,8 @@
     "./shared/appearance-preview": "./src/shared/appearance/preview.ts",
     "./shared/payout-tab": "./src/shared/finance/payout-tab.ts",
     "./shared/order-measurement": "./src/shared/formatting/order-measurement.ts",
-    "./shared/product-date-time": "./src/shared/formatting/product-date-time.ts"
+    "./shared/product-date-time": "./src/shared/formatting/product-date-time.ts",
+    "./shared/search-text": "./src/shared/formatting/search-text.ts"
   },
   "peerDependencies": {
     "@expo/ui": "58.2.1",

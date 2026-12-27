@@ -39,8 +39,8 @@ func (a Inventory) ReceiveStoreItemPurchaseLot(w http.ResponseWriter, r *http.Re
 		return
 	}
 	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity", "reference", "lotCode"}, []string{"branchId", "expiresOn"})
-	request, rok := stockUUID(f["requestId"])
-	stock, sok := stockUUID(f["stockId"])
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
+	stock, sok := httpapi.ParseCanonicalUUID(f["stockId"])
 	qty, qok := httpapi.ParseStrictInt32(f["quantity"], 1, math.MaxInt32)
 	reference, refOK := f["reference"].(string)
 	code, cok := f["lotCode"].(string)
@@ -55,7 +55,7 @@ func (a Inventory) ReceiveStoreItemPurchaseLot(w http.ResponseWriter, r *http.Re
 	var branch uuid.UUID
 	if value, present := f["branchId"]; present {
 		var valid bool
-		branch, valid = stockUUID(value)
+		branch, valid = httpapi.ParseCanonicalUUID(value)
 		if !valid {
 			httpapi.WriteError(w, 400)
 			return

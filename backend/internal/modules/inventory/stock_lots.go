@@ -71,9 +71,9 @@ func (a Inventory) AdjustStoreItemStockLot(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	f, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "lotId", "expectedQuantity", "quantity", "reason"}, nil)
-	request, rok := stockUUID(f["requestId"])
-	stock, sok := stockUUID(f["stockId"])
-	lot, lok := stockUUID(f["lotId"])
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
+	stock, sok := httpapi.ParseCanonicalUUID(f["stockId"])
+	lot, lok := httpapi.ParseCanonicalUUID(f["lotId"])
 	expected, eok := httpapi.ParseStrictInt32(f["expectedQuantity"], 1, 2147483647)
 	units, uok := httpapi.ParseStrictInt32(f["quantity"], 1, 2147483647)
 	reason, why := f["reason"].(string)

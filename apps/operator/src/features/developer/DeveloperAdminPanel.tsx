@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Tabs, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ServiceError, type Session, type productClient } from "@bthwani/api-client";
+import { isDefiniteWriteRejection, ServiceError, type Session, type productClient } from "@bthwani/api-client";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
 import { OperatorWriteScope } from "../session/OperatorWriteScope";
-import { developerWriteNeedsReadback } from "./developer-write-recovery";
 
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -137,7 +136,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         if (err.status === 403) setError("لا تتوفر صلاحية إنشاء مفاتيح API لهذا الحساب.");
         return;
       }
-      if (developerWriteNeedsReadback(err instanceof ServiceError ? err.status : undefined)) {
+      if (!isDefiniteWriteRejection(err)) {
         setRecovery(true);
         setRecoveryRead(false);
         await load();
@@ -171,7 +170,7 @@ function DeveloperWorkspace({ client, session, onUnauthorized, onForbidden, scop
         if (err.status === 403) setError("لا تتوفر صلاحية إلغاء مفاتيح API لهذا الحساب.");
         return;
       }
-      if (developerWriteNeedsReadback(err instanceof ServiceError ? err.status : undefined)) {
+      if (!isDefiniteWriteRejection(err)) {
         setRecovery(true);
         setRecoveryRead(false);
         await load();

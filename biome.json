@@ -13,7 +13,7 @@
       "!**/coverage",
       "!packages/api-client/src/generated",
       "!pnpm-lock.yaml",
-      "!infra/dev/migrations.sha256"
+      "!backend/database/migrations.sha256"
     ]
   },
   "formatter": {

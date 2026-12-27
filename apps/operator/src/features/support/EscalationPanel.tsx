@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {MessageValidation} from './MessageValidation';
-import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportEscalation} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type productClient,type Session,type SupportEscalation} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Command={requestId:string;reason:string};
@@ -44,7 +44,7 @@ export function EscalationPanel({client,session,id,open,pending,onUnauthorized,o
    const result=await client.escalateSupportCase(session,id,intent.requestId,intent.reason);
    pending.delete(id);setCommand(undefined);setReason('');setEntry(result);setNotice('سُجّل التصعيد الداخلي.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     pending.delete(id);setCommand(undefined);setNotice('تعذّر تسجيل التصعيد. حدّث الحالة.');setVersion(v=>v+1);auth(e);
    }else setNotice('لم يتأكد التسجيل. أعد محاولة التصعيد نفسه.');
   }finally{writing.current=false;setBusy(false)}

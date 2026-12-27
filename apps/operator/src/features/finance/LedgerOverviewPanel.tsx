@@ -3,7 +3,7 @@ import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {settlementAttention} from './settlement-attention';
-import {matchesOperatorSearch} from '../../ui/navigation-search';
+import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import {ShoppingFinanceEvidencePanel} from './ShoppingFinanceEvidencePanel';
@@ -15,7 +15,7 @@ import { Link } from 'react-router';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
-  formatMoney,ServiceError,
+  formatMoney,isDefiniteWriteRejection, ServiceError,
   type Session,
   type StoreCommission,
   type UnsettledOrder,
@@ -73,7 +73,7 @@ export function LedgerOverviewPanel({
     if(active){setQueueQuery(orderId===undefined?'':String(orderId));setExactOrderId(orderId);setMissingOnly(false)}
   },[active,orderId]);
   const {missing,visible}=settlementAttention(unsettled,missingOnly,exactOrderId);
-  const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
+  const visibleUnsettled=visible.filter(row=>!queueQuery.trim()||matchesSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
   const ledgerRead=useRef(0);
@@ -223,7 +223,7 @@ export function LedgerOverviewPanel({
     try {
       await confirmReceipt(orderId, await client.settleOperatorOrder(session, orderId));
     } catch (err) {
-      if (err instanceof ServiceError && [400,401,403,404,409].includes(err.status)) {
+      if (isDefiniteWriteRejection(err)) {
         handleServiceError(err, 'رُفضت تسوية الطلب.');
       } else {
         setUnknownSettlements(rows => rows.includes(orderId) ? rows : [...rows, orderId]);

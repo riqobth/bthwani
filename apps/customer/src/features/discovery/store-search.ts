@@ -1,6 +1,6 @@
 import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 
-import {searchText} from '../../search-text';
+import {searchText} from '@bthwani/ui/shared/search-text';
 import {storeFulfillment} from '@bthwani/api-client';
 import {straightLineKm,type NearbyOrigin} from './nearby-stores';
 

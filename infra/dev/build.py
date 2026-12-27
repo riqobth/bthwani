@@ -6,10 +6,11 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
-from sql_sources import query_sources, query_inputs, expected_outputs, verify_outputs
-from sqlc_schema import generate_staged_sqlc, stage_sqlc_inputs
+from sql_sources import (query_sources, query_inputs, verify_outputs, stage_sqlc_inputs,
+                         check_schema, schema_status)
 
 
 def install_fingerprint(root):
@@ -32,79 +33,6 @@ def install_fingerprint(root):
         digest.update(str(file.relative_to(root)).encode() + b"\0")
         digest.update(hashlib.sha256(content).digest())
     return digest.digest()
-
-
-def refresh_schema_manifest(base, manifest):
-    """Regenerate the migration inventory from the current local SQL sources."""
-    migrations = sorted((base / "database/migrations").glob("*.sql"))
-    if not migrations:
-        raise SystemExit("No local SQL migrations found.")
-    content = "".join(
-        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(base)}\n"
-        for path in migrations
-    ).encode()
-    if manifest.exists() and manifest.read_bytes() == content:
-        return False
-    with tempfile.NamedTemporaryFile(dir=manifest.parent, delete=False) as output:
-        temporary = Path(output.name)
-        output.write(content)
-    try:
-        temporary.chmod(manifest.stat().st_mode & 0o777 if manifest.exists() else 0o644)
-        temporary.replace(manifest)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return True
-
-
-def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
-    source = manifest.read_bytes()
-    entries = [line.split() for line in source.decode().splitlines()]
-    expected = [name for _, name in entries]
-    actual = sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql"))
-    if actual != expected:
-        detail = []
-        for label, files in (("Unlisted", set(actual) - set(expected)),
-                             ("Missing", set(expected) - set(actual))):
-            if files:
-                names = ", ".join(sorted(files)[:5])
-                suffix = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
-                detail.append(f"{label}: {names}{suffix}.")
-        if not detail:
-            detail.append("Manifest order differs or contains duplicate entries.")
-        raise SystemExit("Migration set changed. " + " ".join(detail) + " Refresh the local manifest with ./dev live up.")
-    for digest, name in entries:
-        if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
-            raise SystemExit(f"Migration checksum changed in {name}; refresh the local manifest with ./dev live up.")
-    return source
-
-
-def check_schema_state(base=Path("."), manifest=Path("../infra/dev/migrations.sha256"), applied=None):
-    """Classify schema readiness without performing migrations or modifying history."""
-    try:
-        schema = check_schema(base, manifest)
-    except SystemExit as error:
-        return "invalid", "schema validation blocked: " + str(error)
-    except (OSError, ValueError, UnicodeError):
-        return "invalid", "schema manifest unreadable; inspect local inputs"
-    if applied is None:
-        return "ok", "schema manifest valid"
-    if not applied.exists():
-        return "unrecorded", "schema activation not recorded; run ./dev live up"
-    try:
-        recorded = applied.read_bytes()
-    except OSError:
-        return "invalid", "schema activation record unreadable; inspect local inputs"
-    if recorded == schema:
-        return "ok", "schema manifest matches recorded activation"
-    if schema.startswith(recorded):
-        return "pending", "schema activation pending; run ./dev live up"
-    return "corrupted", "applied migration history differs; reset the local profile and run ./dev live up"
-
-
-def schema_status(base, manifest, applied):
-    """Report recorded compatibility without performing migrations or claiming DB health."""
-    _, message = check_schema_state(base, manifest, applied)
-    return message
 
 
 def publish_generated(src, dst):
@@ -175,7 +103,6 @@ def sqlc_inputs(base, executable):
         *((p.relative_to(base).as_posix(), p) for p in paths),
         ("@build.py", Path(__file__)),
         ("@sql_sources.py", Path(__file__).with_name("sql_sources.py")),
-        ("@sqlc_schema.py", Path(__file__).with_name("sqlc_schema.py")),
     ]).encode("utf-8"))
     digest.update(b"@sqlc\0" + tool_fingerprint(executable))
     return digest.hexdigest()
@@ -252,7 +179,7 @@ def ensure_sqlc_generated(state, stage, sqlc, queries):
         stage_sqlc_inputs(Path("."), stage, queries)
         if sqlc_inputs(stage, sqlc) != inputs:
             raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
-        generate_staged_sqlc(stage, sqlc)
+        subprocess.run([sqlc, "generate"], cwd=stage, check=True)
     return {"inputs": inputs, "record": record, "cacheable": cacheable, "previous": previous, "reused": reused}
 
 
@@ -279,7 +206,7 @@ def generate():
         fcntl.flock(lock, fcntl.LOCK_EX)
         applied = state / "applied"
         if check_schema() != applied.read_bytes():
-            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
+            raise SystemExit(schema_status(Path("."), Path("database/migrations.sha256"), applied))
         stage = Path(tmp)
         queries = query_inputs(Path("."))
         spec = Path("contracts/http/openapi.json")
@@ -295,7 +222,7 @@ def generate():
             print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
             return
         if check_schema() != applied.read_bytes():
-            raise SystemExit(schema_status(Path("."), Path("../infra/dev/migrations.sha256"), applied))
+            raise SystemExit(schema_status(Path("."), Path("database/migrations.sha256"), applied))
         if sqlc_inputs(Path("."), sqlc) != sqlc_plan["inputs"]:
             raise SystemExit("SQL generation inputs changed during pre-build; retry after the edit")
         outputs = dict(oapi_plan["outputs"])
@@ -332,12 +259,6 @@ def generate():
 
 
 if __name__ == "__main__":
-    import sys
-    if sys.argv[1:] == ["--check-schema"]:
-        state = Path(os.environ["LIVE_STATE"]) if os.environ.get("LIVE_STATE") else None
-        status, message = check_schema_state(
-            Path("."), Path("../infra/dev/migrations.sha256"), state / "applied" if state else None
-        )
-        print(message, flush=True)
-        raise SystemExit(0 if status == "ok" else 2 if status in ("pending", "unrecorded") else 1)
+    if len(sys.argv) != 1:
+        raise SystemExit("usage: build.py")
     generate()

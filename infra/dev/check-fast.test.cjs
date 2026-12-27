@@ -34,7 +34,7 @@ test("backend changes run Go tests", () => {
 test("database changes run their local integration and generated binding checks", () => {
   for (const file of [
     "backend/database/migrations/00058_payment_readback_evidence.sql",
-    "infra/dev/migrations.sha256",
+    "backend/database/migrations.sha256",
     "tools/verify-database.py",
     "tools/locked-migrate/main.go",
     "backend/internal/modules/finance/testdata/payment_readback_verify.sql",
@@ -44,7 +44,6 @@ test("database changes run their local integration and generated binding checks"
     "backend/sqlc.yaml",
     "backend/internal/modules/finance/internal/queries/query.sql",
     "tools/generate-sqlc.py",
-    "infra/dev/sqlc_schema.py",
   ]) assert.ok(ids([file]).includes("sqlc-bindings"), file);
   assert.ok(!ids(["docs/PRODUCT.md"]).includes("database-integration"));
   assert.ok(!ids(["backend/internal/modules/finance/testdata/payment_readback_verify.sql"]).includes("workspace"));
@@ -100,8 +99,8 @@ test("dev Go tooling and locked-migrate changes select their real Go build check
   assert.ok(!migrateIds.includes("locked-migrate-syntax"));
 });
 
-test("ci_scope changes run ci-gate-tests without duplicating ci-scope-tests", () => {
-  const scopeIds = ids(["infra/dev/ci_scope.py"]);
+test("CI scope changes run ci-gate-tests without duplicating ci-scope-tests", () => {
+  const scopeIds = ids(["infra/ci/scope.py"]);
   assert.ok(scopeIds.includes("ci-gate-tests"));
   assert.ok(!scopeIds.includes("ci-scope-tests"));
 });

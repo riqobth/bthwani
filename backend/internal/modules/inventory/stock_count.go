@@ -50,8 +50,8 @@ func (a Inventory) CountStoreItemStock(w http.ResponseWriter, r *http.Request, s
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096,
 		[]string{"requestId", "stockId", "expectedMovement", "physicalQty"}, []string{"branchId", "reason"})
 	reason, reasonOK := countReason(fields)
-	request, requestOK := stockUUID(fields["requestId"])
-	stock, stockOK := stockUUID(fields["stockId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])
 	physical, physicalOK := httpapi.ParseStrictInt32(fields["physicalQty"], 0, math.MaxInt32)
 	movementText, _ := fields["expectedMovement"].(string)
 	movement, err := strconv.ParseInt(movementText, 10, 64)
@@ -60,7 +60,7 @@ func (a Inventory) CountStoreItemStock(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	branchValue, branchPresent := fields["branchId"]
-	branch, branchOK := stockUUID(branchValue)
+	branch, branchOK := httpapi.ParseCanonicalUUID(branchValue)
 	if branchPresent && !branchOK {
 		httpapi.WriteError(w, 400)
 		return

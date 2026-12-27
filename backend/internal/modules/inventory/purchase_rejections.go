@@ -22,8 +22,8 @@ func (a Inventory) RejectStoreItemPurchaseDelivery(w http.ResponseWriter, r *htt
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity", "reference", "reason"}, nil)
-	request, requestOK := stockUUID(fields["requestId"])
-	stock, stockOK := stockUUID(fields["stockId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])
 	quantity, quantityOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	reference, referenceOK := fields["reference"].(string)
 	reason, reasonOK := fields["reason"].(string)

@@ -1,7 +1,7 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import {AppState} from 'react-native';
-import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
+import { isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components/primitives';
 import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
@@ -96,7 +96,7 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
    remember(null);if(command.document)setDocument(null);else if(command.audio)setAudio(null);else setDraft('');setNotice('تم تسجيل الرسالة.');
    setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }catch(error){
-   if(error instanceof ServiceError&&[400,401,403,404,409].includes(error.status)){
+   if(isDefiniteWriteRejection(error)){
     if([401,403,404].includes(error.status))clearPrivateDraft();else remember(null);
     setNotice('تعذّر إرسال الرسالة. حدّث المحادثة وتحقق من حالة الطلب.');
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الرسالة نفسها للتحقق منها.');

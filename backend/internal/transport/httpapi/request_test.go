@@ -36,3 +36,28 @@ func TestDecodeStrictObjectFieldsWithOptional(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeStringFields(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"action":"save","revision":"1"}`, true},
+		{`{"action":"save"}`, false},
+		{`{"action":"save","action":"delete","revision":"1"}`, false},
+		{`{"action":"save","revision":1}`, false},
+		{`{"action":"save","revision":null}`, false},
+		{`{"action":"save","revision":"1","extra":"x"}`, false},
+		{`{"action":"save","revision":"1"}{}`, false},
+		{"{\"action\":\"\xff\"}", false},
+	} {
+		_, ok := DecodeStringFields(strings.NewReader(tc.body), 100, "action", "revision")
+		if ok != tc.ok {
+			t.Errorf("DecodeStringFields(%q) = %v, want %v", tc.body, ok, tc.ok)
+		}
+	}
+	fields, ok := DecodeAllowedStringFields(strings.NewReader(`{"action":"save"}`), 100, "action", "revision")
+	if !ok || fields["action"] != "save" {
+		t.Fatalf("optional fields: %v, %v", fields, ok)
+	}
+}

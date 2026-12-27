@@ -66,14 +66,6 @@ func groupFields(w http.ResponseWriter, r *http.Request, fields ...string) (map[
 	}
 	return data, ok
 }
-func groupCommand(data map[string]any) (uuid.UUID, bool) {
-	raw, ok := data["commandId"].(string)
-	if !ok {
-		return uuid.Nil, false
-	}
-	key, err := uuid.Parse(raw)
-	return key, err == nil && key != uuid.Nil && key.String() == raw
-}
 func groupRevision(v any) (int64, bool) { return httpapi.ParseStrictInt64(v, 1, maxSafeRevision-1) }
 func groupNote(v any) (string, bool) {
 	note, ok := v.(string)
@@ -125,7 +117,7 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	captain, c := groupRevision(data["captainPersonId"])
 	vehicle, v := groupRevision(data["vehicleId"])
 	selection, s := groupRevision(data["selectionRevision"])
@@ -166,7 +158,7 @@ func (h *Handler) respondGroup(w http.ResponseWriter, r *http.Request, id int64,
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	rev, v := groupRevision(data["revision"])
 	if !k || !v {
 		badGroup(w)
@@ -191,7 +183,7 @@ func (h *Handler) groupItemAction(w http.ResponseWriter, r *http.Request, id, re
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	group, g := groupRevision(data["groupRevision"])
 	item, i := groupRevision(data["itemRevision"])
 	if !k || !g || !i {
@@ -233,7 +225,7 @@ func (h *Handler) confirmGroup(w http.ResponseWriter, r *http.Request, id, reque
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	item, i := groupRevision(data["itemRevision"])
 	proof, p := data["proof"].(string)
 	if !k || !i || !p || len(proof) != 8 || strings.Trim(proof, "0123456789ABCDEF") != "" {
@@ -260,7 +252,7 @@ func (h *Handler) resolveLegacy(w http.ResponseWriter, r *http.Request, id int64
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	revision, v := groupRevision(data["revision"])
 	note, n := groupNote(data["conditionNote"])
 	if !k || !v || !n {
@@ -280,7 +272,7 @@ func (h *Handler) confirmLegacy(w http.ResponseWriter, r *http.Request, id int64
 	if !ok {
 		return
 	}
-	key, k := groupCommand(data)
+	key, k := httpapi.ParseCanonicalUUID(data["commandId"])
 	revision, v := groupRevision(data["revision"])
 	if !k || !v {
 		badGroup(w)

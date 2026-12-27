@@ -187,7 +187,7 @@ function planChecks(files, options = {}) {
   const liveMetaFile = (file) =>
     file === 'backend/.air.toml' ||
     file === 'backend/sqlc.yaml' ||
-    file === 'infra/dev/migrations.sha256';
+    file === 'backend/database/migrations.sha256';
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
   const verificationToolFile = file =>
@@ -206,7 +206,7 @@ function planChecks(files, options = {}) {
   const devGoToolFile = (file) =>
     /^infra\/dev\/(?:gateway|local-bridge)\/[^/]+\.go$/.test(file) ||
     file === 'infra/dev/identity/mail-sink.go';
-  const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
+  const devPythonFile = (file) => /^infra\/(?:dev|ci)\/[^/]+\.py$/.test(file);
   const jsWorkspaceFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^(?:apps|packages)\//.test(file) ||
@@ -258,10 +258,10 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(file => file.startsWith('.github/workflows/') || file.startsWith('.github/actions/') ||
-      /^infra\/dev\/(?:ci_|test_ci_)/.test(file))) {
+      /^infra\/ci\//.test(file))) {
     steps.push({
       id: 'ci-gate-tests', label: 'CI gate tests', cmd: 'python3',
-      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_ci_*.py'],
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/ci', '-p', 'test_*.py'],
     });
   }
   if (unknownChanged || files.some(docsFile)) {
@@ -295,6 +295,12 @@ function planChecks(files, options = {}) {
       args: ['build', '-o', '/dev/null', target],
     });
   }
+  if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py'].includes(file))) {
+    steps.push({
+      id: 'sql-source-tests', label: 'SQL source and migration manifest tests', cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_sql_sources.py'],
+    });
+  }
   const pythonFiles = files.filter(file => devPythonFile(file) && (!existingFiles || existingFiles.has(file)));
   if (pythonFiles.length) {
     steps.push({
@@ -302,16 +308,16 @@ function planChecks(files, options = {}) {
       args: ['-B', '-c', 'import ast,pathlib,sys; [ast.parse(pathlib.Path(p).read_text(), filename=p) for p in sys.argv[1:]]', ...pythonFiles],
     });
   }
-  if (files.some(file => dbMigrationFile(file) || file === 'infra/dev/migrations.sha256')) {
+  if (files.some(file => dbMigrationFile(file) || file === 'backend/database/migrations.sha256')) {
     steps.push({
       id: 'schema-manifest',
       label: 'Schema manifest check',
       cmd: 'python3',
-      args: ['-B', '-c', "import sys; sys.path.insert(0,'infra/dev'); from build import check_schema; from pathlib import Path; check_schema(Path('backend'), Path('infra/dev/migrations.sha256'))"],
+      args: ['-B', '-c', "import sys; sys.path.insert(0,'infra/dev'); from sql_sources import check_schema; from pathlib import Path; check_schema(Path('backend'), Path('backend/database/migrations.sha256'))"],
     });
   }
   const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
-    file === 'infra/dev/migrations.sha256' || file === 'tools/verify-database.py' ||
+    file === 'backend/database/migrations.sha256' || file === 'tools/verify-database.py' ||
     lockedMigrateFile(file) || databaseFixtureFile(file));
   if (databaseContractChanged) {
     steps.push({
@@ -320,7 +326,7 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(file => dbMigrationFile(file) || moduleSqlFile(file) ||
-      ['backend/sqlc.yaml', 'tools/generate-sqlc.py', 'infra/dev/sqlc_schema.py',
+      ['backend/sqlc.yaml', 'tools/generate-sqlc.py',
         'infra/dev/sql_sources.py'].includes(file))) {
     const sqlc = process.env.SQLC || resolveBin('sqlc', 'BTHWANI_SQLC', [
       path.join(require('node:os').homedir(), '.local/share/bthwani/toolchain/sqlc-1.31.1/sqlc'),

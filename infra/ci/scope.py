@@ -7,11 +7,11 @@ HTTP_CONTRACT = "backend/contracts/http/openapi.json"
 DOCUMENTS = {"README.md", "AGENTS.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"}
 SHARED_INPUTS = {
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "nx.json", "biome.json",
-    "dev", "infra/dev/ci_scope.py", "infra/dev/ci_gate.py",
+    "dev", "infra/ci/scope.py", "infra/ci/gate.py",
 }
 SQL_GENERATION = {
     "tools/generate-sqlc.py",
-    "infra/dev/sqlc_schema.py", "infra/dev/sql_sources.py",
+    "infra/dev/sql_sources.py",
 }
 DATABASE_VERIFICATION = {"tools/verify-database.py"}
 
@@ -37,13 +37,15 @@ def select_scopes(event, requested, paths):
         if path in DOCUMENTS or path.startswith("docs/"):
             # The documentation workflow runs independently on every event.
             continue
-        if path in SQL_GENERATION:
+        if path in {"infra/ci/test_scope.py", "infra/ci/test_gate.py"}:
+            selected.add("tooling")
+        elif path in SQL_GENERATION:
             selected.update(("tooling", "backend", "database"))
         elif path in DATABASE_VERIFICATION:
             selected.update(("tooling", "database"))
         elif path.startswith("backend/"):
             selected.add("backend")
-            if (path.startswith("backend/database/migrations/") or path == "backend/sqlc.yaml"
+            if (path.startswith("backend/database/migrations/") or path in {"backend/database/migrations.sha256", "backend/sqlc.yaml"}
                     or "/internal/queries/" in path or ("/testdata/" in path and path.endswith(".sql"))):
                 selected.add("database")
             if path == HTTP_CONTRACT:
@@ -56,7 +58,7 @@ def select_scopes(event, requested, paths):
             selected.add("tooling")
             if path.startswith(("infra/dev/gateway/", "infra/dev/local-bridge/")) or path == "infra/dev/identity/mail-sink.go":
                 selected.add("backend")
-            if path in {"infra/dev/migrations.sha256", "infra/dev/build.py", "infra/dev/delivery-demo.sql"}:
+            if path in {"infra/dev/build.py", "infra/dev/delivery-demo.sql"}:
                 selected.add("database")
             if path == "infra/dev/check-workspace.cjs":
                 selected.add("frontend")

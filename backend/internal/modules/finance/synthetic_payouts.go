@@ -57,7 +57,7 @@ func (a Finance) RequestMerchantSyntheticPayout(w http.ResponseWriter, r *http.R
 	request, rOK := fields["requestId"].(string)
 	provider, pOK := fields["provider"].(string)
 	currency, cOK := fields["currency"].(string)
-	id, idOK := canonicalWalletID(request)
+	id, idOK := httpapi.ParseCanonicalUUID(request)
 	amount, amountOK := httpapi.ParseStrictInt64(fields["amountMinor"], 1, 9007199254740991)
 	version, versionOK := httpapi.ParseStrictInt64(fields["bindingVersion"], 0, 9007199254740991)
 	if !rOK || !pOK || !cOK || !idOK || !amountOK || !versionOK || !validPayoutCurrency(currency) ||
@@ -266,8 +266,8 @@ func (a Finance) reconcileSyntheticPayout(w http.ResponseWriter, r *http.Request
 		writePayoutReceipt(w, receipt, readErr)
 		return
 	}
-	wallet, walletOK := canonicalWalletID(dispatch.WalletReference)
-	owner, ownerOK := canonicalWalletID(dispatch.OwnerSubject)
+	wallet, walletOK := httpapi.ParseCanonicalUUID(dispatch.WalletReference)
+	owner, ownerOK := httpapi.ParseCanonicalUUID(dispatch.OwnerSubject)
 	if dispatch.Status != "approved" || !walletOK || !ownerOK ||
 		(dispatch.Provider != "synthetic-a" && dispatch.Provider != "synthetic-b") ||
 		!validPayoutCurrency(dispatch.Currency) || dispatch.AmountMinor < 1 || dispatch.AmountMinor > 9007199254740991 {

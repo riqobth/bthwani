@@ -10,7 +10,7 @@ import {
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
 import {parseIntegerInput} from '@bthwani/api-client';
-import { matchesOperatorSearch } from '../../ui/navigation-search';
+import { matchesSearch } from '@bthwani/ui/shared/search-text';
 import {StoreAppearanceEditor} from './StoreAppearanceEditor';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
@@ -188,7 +188,7 @@ export function StoreReviewQueue({
   const trimmedQuery = query.trim();
   const appearanceId=trimmedQuery?parseIntegerInput(trimmedQuery,1,Number.MAX_SAFE_INTEGER):initialStoreId??null;
   const visibleSubmissions = trimmedQuery
-    ? submissions.filter((s) => matchesOperatorSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
+    ? submissions.filter((s) => matchesSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
     : initialStoreId !== undefined
       ? submissions.filter((s) => s.id === initialStoreId)
       : submissions;

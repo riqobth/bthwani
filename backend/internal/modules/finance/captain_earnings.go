@@ -51,7 +51,7 @@ func (a Finance) ApproveCaptainPayPolicy(w http.ResponseWriter, r *http.Request)
 	}
 	request, rOK := fields["requestId"].(string)
 	currency, cOK := fields["currency"].(string)
-	id, idOK := canonicalWalletID(request)
+	id, idOK := httpapi.ParseCanonicalUUID(request)
 	amount, amountOK := httpapi.ParseStrictInt64(fields["amountMinor"], 1, 9007199254740991)
 	if !rOK || !cOK || !idOK || !amountOK || !validPayoutCurrency(currency) {
 		httpapi.WriteError(w, 400)
@@ -88,7 +88,7 @@ func (a Finance) ResolveLegacyCaptainPay(w http.ResponseWriter, r *http.Request)
 	}
 	request, rOK := fields["requestId"].(string)
 	reason, reasonOK := fields["reason"].(string)
-	id, idOK := canonicalWalletID(request)
+	id, idOK := httpapi.ParseCanonicalUUID(request)
 	order, orderOK := httpapi.ParseStrictInt64(fields["orderId"], 1, 9007199254740991)
 	revision, revisionOK := httpapi.ParseStrictInt64(fields["assignmentRevision"], 1, 9007199254740991)
 	policy, policyOK := httpapi.ParseStrictInt64(fields["policyVersion"], 1, 9007199254740991)

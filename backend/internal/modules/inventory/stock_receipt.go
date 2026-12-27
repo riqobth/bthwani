@@ -22,8 +22,8 @@ func (a Inventory) ReceiveStoreItemStock(w http.ResponseWriter, r *http.Request,
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096,
 		[]string{"requestId", "stockId", "quantity", "reference"}, []string{"branchId"})
-	request, requestOK := stockUUID(fields["requestId"])
-	stock, stockOK := stockUUID(fields["stockId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	stock, stockOK := httpapi.ParseCanonicalUUID(fields["stockId"])
 	quantity, qtyOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	reference, refOK := fields["reference"].(string)
 	if !ok || !requestOK || !stockOK || !qtyOK || !refOK || reference == "" || !httpapi.ValidTextField(reference, 120) || strings.TrimSpace(reference) != reference {
@@ -31,7 +31,7 @@ func (a Inventory) ReceiveStoreItemStock(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	branchValue, branchPresent := fields["branchId"]
-	branch, branchOK := stockUUID(branchValue)
+	branch, branchOK := httpapi.ParseCanonicalUUID(branchValue)
 	var raw []byte
 	var err error
 	if branchPresent {

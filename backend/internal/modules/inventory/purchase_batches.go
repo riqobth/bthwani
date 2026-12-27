@@ -46,8 +46,8 @@ func (a Inventory) CreateStorePurchaseBatch(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFields(bytes.NewReader(rawBody), 32768, "requestId", "supplierId", "lines")
-	request, rok := stockUUID(fields["requestId"])
-	supplier, sok := stockUUID(fields["supplierId"])
+	request, rok := httpapi.ParseCanonicalUUID(fields["requestId"])
+	supplier, sok := httpapi.ParseCanonicalUUID(fields["supplierId"])
 	var input struct {
 		Lines []json.RawMessage `json:"lines"`
 	}

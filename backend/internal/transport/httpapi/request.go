@@ -153,38 +153,19 @@ func DecodeStringFields(body io.Reader, limit int, names ...string) (map[string]
 }
 
 func DecodeAllowedStringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
-	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
-	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
+	fields, ok := DecodeObjectFieldsWithOptional(body, limit, nil, names)
+	if !ok {
 		return nil, false
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
-		return nil, false
-	}
-	fields := map[string]string{}
-	for dec.More() {
-		key, err := dec.Token()
-		k, valid := key.(string)
-		if err != nil || !valid || !slices.Contains(names, k) {
+	result := make(map[string]string, len(fields))
+	for name, value := range fields {
+		text, ok := value.(string)
+		if !ok {
 			return nil, false
 		}
-
-		if _, exists := fields[k]; exists {
-			return nil, false
-		}
-		var value *string
-		if dec.Decode(&value) != nil || value == nil {
-			return nil, false
-		}
-		fields[k] = *value
+		result[name] = text
 	}
-	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
-		return nil, false
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, false
-	}
-	return fields, true
+	return result, true
 }
 
 func ValidTextField(value string, limit int) bool {

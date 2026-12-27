@@ -40,15 +40,6 @@ func (a Inventory) GetStoreItemStockLocations(w http.ResponseWriter, r *http.Req
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func stockUUID(value any) (uuid.UUID, bool) {
-	s, ok := value.(string)
-	if !ok {
-		return uuid.Nil, false
-	}
-	id, err := uuid.Parse(s)
-	return id, err == nil && id != uuid.Nil && id.String() == s
-}
-
 func (a Inventory) TransferStoreItemStock(w http.ResponseWriter, r *http.Request, id, itemId int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -59,8 +50,8 @@ func (a Inventory) TransferStoreItemStock(w http.ResponseWriter, r *http.Request
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "branchId", "direction", "quantity", "revision")
-	request, requestOK := stockUUID(fields["requestId"])
-	branch, branchOK := stockUUID(fields["branchId"])
+	request, requestOK := httpapi.ParseCanonicalUUID(fields["requestId"])
+	branch, branchOK := httpapi.ParseCanonicalUUID(fields["branchId"])
 	quantity, qtyOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
 	flow, flowOK := fields["direction"].(string)
 	revisionStr, _ := fields["revision"].(string)

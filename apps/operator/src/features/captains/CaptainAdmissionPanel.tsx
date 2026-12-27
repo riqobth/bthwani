@@ -12,10 +12,9 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import {captainUpdateNeedsReadback} from './captain-update-recovery';
 import {
   type CaptainAccount,
-  ServiceError,
+  isDefiniteWriteRejection, ServiceError,
   parseIntegerInput,
   type Session,
   type productClient,
@@ -109,7 +108,7 @@ export function CaptainAdmissionPanel({
         text: `تم تحديث حالة الكابتن للشخص رقم ${saved.personId} إلى ${saved.active ? 'نشط' : 'موقوف'}.${refreshed?'':' تعذر تحديث القائمة.'}`,
       });
     } catch (err) {
-      if (captainUpdateNeedsReadback(err instanceof ServiceError?err.status:undefined)) {
+      if (!isDefiniteWriteRejection(err)) {
         const refreshed=await loadCaptains();
         setNotice({type:'warning',text:refreshed
           ?'لم تتأكد نتيجة التحديث. راجع حالة الكابتن الحالية قبل إعادة المحاولة.'

@@ -57,7 +57,7 @@ func (a Inventory) CreateStoreSupplier(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "name")
-	request, rok := stockUUID(f["requestId"])
+	request, rok := httpapi.ParseCanonicalUUID(f["requestId"])
 	name, nok := f["name"].(string)
 	if !ok || !rok || !nok || name == "" || !httpapi.ValidTextField(name, 120) || strings.TrimSpace(name) != name {
 		httpapi.WriteError(w, 400)

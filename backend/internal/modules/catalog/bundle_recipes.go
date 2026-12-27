@@ -57,15 +57,6 @@ func writeBundleStatus(w http.ResponseWriter, raw []byte, err error) bool {
 	return true
 }
 
-func parseBundleRequestID(value any) (uuid.UUID, bool) {
-	s, ok := value.(string)
-	if !ok {
-		return uuid.Nil, false
-	}
-	id, err := uuid.Parse(s)
-	return id, err == nil && id != uuid.Nil && id.String() == s
-}
-
 func bundleComponents(body io.Reader) ([]int64, []int32, bool) {
 	raw, err := io.ReadAll(io.LimitReader(body, 16385))
 	if err != nil || len(raw) > 16384 {
@@ -157,7 +148,7 @@ func recipeInput(body io.Reader) (uuid.UUID, string, []int64, []int32, bool) {
 		name == "" || !httpapi.ValidTextField(name, 120) {
 		return uuid.Nil, "", nil, nil, false
 	}
-	id, ok := parseBundleRequestID(request)
+	id, ok := httpapi.ParseCanonicalUUID(request)
 	if !ok {
 		return uuid.Nil, "", nil, nil, false
 	}

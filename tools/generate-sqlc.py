@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -11,8 +12,7 @@ root = Path(__file__).resolve().parents[1]
 backend = root / "backend"
 sys.path.insert(0, str(root / "infra/dev"))
 from build import publish_generated
-from sql_sources import expected_outputs, query_inputs, verify_outputs
-from sqlc_schema import generate_staged_sqlc, stage_sqlc_inputs
+from sql_sources import expected_outputs, query_inputs, verify_outputs, stage_sqlc_inputs
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="compare generated bindings without changing sources")
@@ -25,7 +25,7 @@ if not sqlc:
 with tempfile.TemporaryDirectory(prefix="bthwani-sqlc-") as temporary:
     shadow = Path(temporary)
     stage_sqlc_inputs(backend, shadow, query_inputs(backend))
-    generate_staged_sqlc(shadow, str(Path(sqlc).resolve()))
+    subprocess.run([str(Path(sqlc).resolve()), "generate"], cwd=shadow, check=True)
     generated = verify_outputs(shadow)
     if generated != expected_outputs(backend):
         raise SystemExit("SQL generation did not cover the original sources.")

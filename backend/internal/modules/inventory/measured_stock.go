@@ -151,24 +151,24 @@ func parseMeasuredCommand(raw []byte) (measuredCommand, bool) {
 	}
 	c.action = discriminator.Action
 	c.kind, _ = f["kind"].(string)
-	c.request, ok = stockUUID(f["requestId"])
+	c.request, ok = httpapi.ParseCanonicalUUID(f["requestId"])
 	if !ok || measuredStockUnit(c.kind) == "" {
 		return c, false
 	}
 	if v, present := f["stockId"]; present {
-		c.stock, ok = stockUUID(v)
+		c.stock, ok = httpapi.ParseCanonicalUUID(v)
 		if !ok {
 			return c, false
 		}
 	}
 	if v, present := f["branchId"]; present {
-		c.branch, ok = stockUUID(v)
+		c.branch, ok = httpapi.ParseCanonicalUUID(v)
 		if !ok {
 			return c, false
 		}
 	}
 	if v, present := f["lotId"]; present && v != nil {
-		c.lot, ok = stockUUID(v)
+		c.lot, ok = httpapi.ParseCanonicalUUID(v)
 		if !ok {
 			return c, false
 		}

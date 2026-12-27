@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from ci_scope import SCOPES, select_scopes
+from scope import SCOPES, select_scopes
 
 
 class ProductScopeTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class ProductScopeTests(unittest.TestCase):
             git("commit", "-qm", "move")
 
             result = subprocess.check_output(
-                [sys.executable, "-B", str(Path(__file__).with_name("ci_scope.py").resolve())],
+                [sys.executable, "-B", str(Path(__file__).with_name("scope.py").resolve())],
                 cwd=root,
                 env={**os.environ, "EVENT_NAME": "pull_request", "PR_BASE": base},
                 text=True,
@@ -68,15 +68,20 @@ class ProductScopeTests(unittest.TestCase):
 
     def test_database_verification_inputs_select_their_consumers(self):
         for path in ("tools/verify-database.py", "tools/locked-migrate/main.go",
-                     "tools/generate-sqlc.py", "infra/dev/sqlc_schema.py", "infra/dev/sql_sources.py"):
+                     "tools/generate-sqlc.py", "infra/dev/sql_sources.py"):
             with self.subTest(path=path):
                 self.assertTrue({"tooling", "database"} <= select_scopes("pull_request", "", [path]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/sqlc.yaml"]))
+        self.assertIn("database", select_scopes("pull_request", "", ["backend/database/migrations.sha256"]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/internal/queries/query.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/testdata/return_evidence_verify.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["infra/dev/build.py"]))
         self.assertEqual(select_scopes("pull_request", "", ["infra/dev/delivery-demo.sql"]),
                          {"tooling", "database"})
+
+    def test_ci_test_changes_select_tooling(self):
+        self.assertEqual(select_scopes("pull_request", "", ["infra/ci/test_scope.py"]), {"tooling"})
+        self.assertEqual(select_scopes("pull_request", "", ["infra/ci/scope.py"]), set(SCOPES))
 
     def test_main_and_merge_queue_run_all_scopes(self):
         for event in ("push", "merge_group"):

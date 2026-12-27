@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
 import {MessageValidation} from './MessageValidation';
-import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportNotePage} from '@bthwani/api-client';
+import {isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type productClient,type Session,type SupportNotePage} from '@bthwani/api-client';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 type Command={requestId:string;body:string};
@@ -46,7 +46,7 @@ export function InternalNotes({client,session,id,open,pending,onUnauthorized,onF
    pending.delete(id);setCommand(undefined);setBody('');setBefore(undefined);setBack([]);setVersion(v=>v+1);
    setNotice('سُجّلت الملاحظة الداخلية.');
   }catch(e){
-   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+   if(isDefiniteWriteRejection(e)){
     pending.delete(id);setCommand(undefined);setNotice('تعذّر تسجيل الملاحظة. حدّث الحالة.');auth(e);
    }else setNotice('لم يتأكد التسجيل. أعد محاولة الملاحظة نفسها.');
   }finally{writing.current=false;setBusy(false)}

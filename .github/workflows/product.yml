@@ -49,7 +49,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope || 'full' }}
           PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
-        run: python3 -B infra/dev/ci_scope.py >> "$GITHUB_OUTPUT"
+        run: python3 -B infra/ci/scope.py >> "$GITHUB_OUTPUT"
 
   tooling:
     needs: scope
@@ -62,9 +62,10 @@ jobs:
           persist-credentials: false
       - run: |
           python3 -B tools/check-docs.py
-          python3 -B -m unittest discover -s infra/dev -p 'test_ci_*.py'
+          python3 -B -m unittest discover -s infra/ci -p 'test_*.py'
+          python3 -B -m unittest discover -s infra/dev -p 'test_sql_sources.py'
           node --test infra/dev/check-fast.test.cjs
-          python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for p in pathlib.Path("infra/dev").glob("*.py")]'
+          python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text(), filename=str(p)) for root in ("infra/dev", "infra/ci") for p in pathlib.Path(root).glob("*.py")]'
 
   backend:
     needs: scope
@@ -108,7 +109,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify migration manifest
-        run: PYTHONPATH=infra/dev python3 -B -c 'from build import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("infra/dev/migrations.sha256"))'
+        run: PYTHONPATH=infra/dev python3 -B -c 'from sql_sources import check_schema; from pathlib import Path; check_schema(Path("backend"), Path("backend/database/migrations.sha256"))'
       - name: Verify migration application, replay and restore
         run: python3 -B tools/verify-database.py
       - name: Verify generated SQL bindings
@@ -158,4 +159,4 @@ jobs:
       - name: Validate selected job results
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 -B infra/dev/ci_gate.py
+        run: python3 -B infra/ci/gate.py
