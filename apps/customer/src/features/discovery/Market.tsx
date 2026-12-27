@@ -3,26 +3,24 @@ import {StoreMetadata} from './StoreMetadata';
 import {PublicBannerBrowser} from './PublicBannerBrowser';
 import {usePublicContentPage} from './usePublicContentFeed';
 import {PublicCampaignBrowser,useFeaturedCampaigns} from './MarketingCampaigns';
-import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MeasuredQuantity,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout,type VariableOffer } from '@bthwani/api-client';
+import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type MerchandisingBanner,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
-import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
 import { router,useGlobalSearchParams } from 'expo-router';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
+import { addBundleToCart,draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
-import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
+import type { BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import {CustomerOrderTabs} from '../orders/CustomerOrderTabs';
 import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
 import { RecoveryPickup } from '../stores/RecoveryPickup';
-import {type MeasuredPickup} from '../stores/measured-pickup';
 import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import {FavoriteOffers} from './FavoriteOffers';
 import { MarketplaceResults } from './MarketplaceResults';
@@ -30,20 +28,13 @@ import {useMarketplaceProductSearch} from './MarketplaceProductSearch';
 import { acceptsOrders,searchPublishedStores,type StoreFilters,type StoreOrder } from './store-search';
 import {usePublishedStoreRefresh} from './usePublishedStoreRefresh';
 import {useMarketplaceFavoriteIds} from './useMarketplaceFavoriteIds';
+import {measuredCheckoutBody,useMarketCheckout} from './useMarketCheckout';
 import type {NearbyOrigin} from './nearby-stores';
 
 type Props={searchMode?:boolean;browsingLocation:BrowsingLocation|null;onBrowsingLocation:(location:BrowsingLocation|null)=>void;page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;onRetryCheckoutRead:()=>void;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 type ServiceAreasRead={api:Client;refresh:number;status:'loading'|'ready'|'error';items:ActiveServiceArea[]};
-
-function measuredCheckoutBody(storeId:number,offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string):ReviewedCheckout{
- return {storeId,requestId,items:[{itemId:offer.itemId,quantity:1,
-  expected:{title:offer.title,unit:`${measurement.requestedBase} ${measurement.baseUnit}`,
-   priceMinor:measurement.amountMinor,currency:measurement.currency},measuredQuantity:measurement}],
-  handoverMethod:'pickup',...(pickup.type==='branch'?{pickupSelection:{branchId:pickup.location.branchId,revision:pickup.location.revision}}:
-   {centralPickup:{name:pickup.name,city:pickup.city,address:pickup.address}})};
-}
 
 export function Market({searchMode=false,page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,onRetryCheckoutRead,draftBook,savedAddresses,browsingLocation,onBrowsingLocation}:Props){
  const formatDate=useProductDateTime();
@@ -90,8 +81,6 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  const campaigns=useFeaturedCampaigns(api,refresh);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
- const [recentReceipt,setRecentReceipt]=useState<{scope:string;id:number}>();
- const confirmed=recentReceipt?.scope===scope?recentReceipt:undefined;
  const [historyView,setHistoryView]=useState<{scope:string|undefined;open:boolean;count:number}>({scope,open:false,count:5});
  const historyOpen=historyView.scope===scope&&historyView.open;
  const historyCount=historyView.scope===scope?historyView.count:5;
@@ -129,39 +118,14 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
  useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
  useEffect(()=>{
   setReviewFlow(value=>value?.owner===owner?value:undefined);
-  setRecentReceipt(value=>value?.scope===owner?value:undefined);
  },[owner]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
- const [recoveryView,setRecoveryView]=useState<{scope:string;requestId:string|null}>();
- const [measuredRecovery,setMeasuredRecovery]=useState<{scope:string;body:ReviewedCheckout}>();
- const activeAttempts=scope?pending:[];
- const recovery=recoveryView?.scope===scope?recoveryView:undefined;
- // A saved attempt owns its Store, not the rest of the Customer workspace.
- const savedRetry=shop!==undefined?activeAttempts.find(attempt=>String(attempt.storeId)===shop):
-  page!=='market'?undefined:recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
- const localRetry=shop===undefined&&page==='market'&&measuredRecovery?.scope===scope&&
-  recovery?.requestId===measuredRecovery?.body.requestId?measuredRecovery?.body:undefined;
- const retry=savedRetry??localRetry;
- const localOnly=!!localRetry&&!savedRetry;
- function showRecovery(requestId:string|null){
-  if(!scope||!canCheckout)return;
-  setCloseConfirmation(undefined);
-  setRecoveryView({scope,requestId});router.replace('/');
- }
- // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
- useEffect(()=>{setRecoveryView(undefined);setMeasuredRecovery(undefined)},[owner]);
- const [closeConfirmation,setCloseConfirmation]=useState<{scope:string;requestId:string}>();
- const confirmClose=!!scope&&!!retry&&closeConfirmation?.scope===scope&&closeConfirmation.requestId===retry.requestId;
- const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
- const recoveryBlocked=blockedReview?.scope===scope&&blockedReview?.requestId===retry?.requestId;
- // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout revokes a previous close confirmation.
- useEffect(()=>setCloseConfirmation(undefined),[scope,retry?.requestId]);
- // A failed write temporarily clears verified order rows. Preserve the
- // in-memory recovery decision through that refresh, never across owners.
- // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of this in-memory recovery state.
- useEffect(()=>setBlockedReview(undefined),[owner]);
+ const {activeAttempts,confirmed,setMeasuredRecovery,retry,localOnly,confirmClose,setCloseConfirmation,recoveryBlocked,showRecovery,finishCheckout,reserve}=useMarketCheckout({
+  scope,owner,shop,page,canCheckout,pending,commit,reviewFlow,setReviewFlow,
+  journey,previousJourneys,updateCart,onRefresh:()=>setRefresh(n=>n+1),
+ });
  useEffect(()=>{
   let active=true;
   setRead(current=>current?.api===api&&current.shop===shop?current:undefined);
@@ -212,51 +176,6 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   showRecovery(null);
   setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
- }
- async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true,recovered=false){
-  if(!scope)return `تم تسجيل الطلب رقم ${orderId}. راجع طلباتك.`;
-  setMeasuredRecovery(undefined);
-  confirmationFeedback();
-  setRecentReceipt({scope,id:orderId});
-  setReviewFlow(current=>recovered
-   ?recordRecoveredReviewOutcome(current,scope,reviewed.requestId,reviewed.storeId,orderId,
-     [...(journey?[journey]:[]),...previousJourneys])
-   :recordReviewOutcome(current,scope,reviewed.storeId,orderId));
-  let changedCart=false;
-  const retiredCart=updateCart(reviewed.storeId,current=>{
-   if(reviewed.items.some(item=>item.measuredQuantity))return current;
-   const next=retireReviewedCart(current,reviewed.items);
-   changedCart=next===current&&Object.keys(current).length>0;
-   return next;
-  });
-  router.replace('/');setRefresh(n=>n+1);
-  const confirmed=`تم تسجيل الطلب رقم ${orderId} • راجع تفاصيله في طلباتي.`;
-  if(!retiredCart)return `${confirmed} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`;
-  if(closeAttempt){
-   try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
-   catch { return `${confirmed} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`; }
-  }
-  return changedCart?`${confirmed} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.`:confirmed;
- }
- function reserve(body:ReviewedCheckout,reconcile=false){
-  if(!scope||!canCheckout)return;
-  commit(async(client,session)=>{
-   // Persist before sending a reservation. No automatic write on restart.
-   const journeyId=reviewFlow?.owner===scope&&reviewFlow.selectedStore===body.storeId?reviewFlow.journeyId:undefined;
-   const reviewed=reconcile?body:await client.saveCheckoutAttempt(session,body,journeyId);
-   const existing=reconcile?await client.checkoutReceipt(session,reviewed):null;
-   let saved=existing;
-   if(!saved){
-    try { saved=await client.checkout(session,reviewed); }
-    catch(error){
-     if(reconcile&&error instanceof ServiceError&&error.status===409){
-      setBlockedReview({scope,requestId:reviewed.requestId});
-     }
-     throw error;
-    }
-   }
-   return finishCheckout(client,session,reviewed,saved.id,true,reconcile);
-  },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  // Opening the cart tab starts from the cart overview.
  // biome-ignore lint/correctness/useExhaustiveDependencies: navigation to the cart clears the transient review view.

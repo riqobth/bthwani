@@ -3,7 +3,6 @@ import { uuid } from 'expo';
 import {
   ServiceError,
   parseCoordinatePairInput,
-  formatParcelWeight,
   parcelQuoteExpired,
   parseParcelWeightInput,
   type ActiveServiceArea,
@@ -27,6 +26,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { ParcelHistoryRow } from './ParcelHistoryRow';
+import { ParcelPolicyFields } from './ParcelPolicyFields';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
@@ -37,21 +37,6 @@ import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } 
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
 import { useServiceRequestPolling } from '../transport/useServiceRequestPolling';
-
-const itemTypeOptions: {value: ParcelItemType; label: string}[] = [
-  {value: 'documents', label: 'مستندات'},
-  {value: 'food', label: 'أطعمة'},
-  {value: 'electronics', label: 'إلكترونيات'},
-  {value: 'clothing', label: 'ملابس'},
-  {value: 'other', label: 'أخرى'},
-];
-
-const sizeClassOptions: {value: ParcelSizeClass; label: string}[] = [
-  {value: 'small', label: 'صغير'},
-  {value: 'medium', label: 'متوسط'},
-  {value: 'large', label: 'كبير'},
-  {value: 'oversized', label: 'كبير جدًا'},
-];
 
 function requiredParcelPin(latitude: string, longitude: string): { lat: number; lng: number } | null {
   const pair = parseCoordinatePairInput(latitude, longitude);
@@ -481,44 +466,21 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Body size="caption" color="muted">اختر نقطة لكل عنوان أو أدخل إحداثياتها يدويًا. يلزم تحديد النقطتين للإرسال، ولا تحتاج إلى صلاحية موقع الجهاز.</Body>
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الغرض" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
-        {parcelPolicy !== undefined ? <Stack gap="xs">
-          <Body size="caption" color="muted">{parcelPolicy ? 'نوع الشحنة' : 'نوع الشحنة (اختياري)'}</Body>
-          <Row gap="xs" flexWrap="wrap">
-            {itemTypeOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedItemTypes.includes(opt.value)).map(opt => (
-              <Button key={opt.value} compact selected={itemType === opt.value}
-                variant={itemType === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
-                onPress={() => setItemType(prev => prev === opt.value ? null : opt.value)}>
-                {opt.label}
-              </Button>
-            ))}
-          </Row>
-        </Stack> : null}
-        {parcelPolicy !== undefined ? <Stack gap="xs">
-          <Body size="caption" color="muted">{parcelPolicy ? 'الحجم التقريبي' : 'الحجم التقريبي (اختياري)'}</Body>
-          <Row gap="xs" flexWrap="wrap">
-            {sizeClassOptions.filter(opt => !parcelPolicy || parcelPolicy.allowedSizeClasses.includes(opt.value)).map(opt => (
-              <Button key={opt.value} compact selected={sizeClass === opt.value}
-                variant={sizeClass === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
-                onPress={() => setSizeClass(prev => prev === opt.value ? null : opt.value)}>
-                {opt.label}
-              </Button>
-            ))}
-          </Row>
-        </Stack> : null}
-        <Row gap="sm" alignItems="flex-end" flexWrap="wrap">
-          <Field label={parcelPolicy ? 'الوزن بالكيلوجرام' : 'الوزن بالكيلوجرام (اختياري)'} value={weightKg} onChangeText={setWeightKg}
-            keyboardType="decimal-pad" maxLength={8} disabled={busy || !!pending} />
-          <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={busy || !!pending}
-            onPress={() => setFragile(prev => !prev)}>
-            {fragile ? 'قابل للكسر ✓' : 'قابل للكسر'}
-          </Button>
-        </Row>
-        {parcelPolicy ? <Body size="caption" color="muted">
-          {`الحد الأقصى للوزن · ${formatParcelWeight(parcelPolicy.maxWeightGrams)}`}
-        </Body> : null}
-        {parcelPolicy === undefined && !loading ? <Button variant="secondary" disabled={busy} onPress={() => void load()}>
-          إعادة تحميل سياسة وصل لي
-        </Button> : null}
+        <ParcelPolicyFields
+          parcelPolicy={parcelPolicy}
+          itemType={itemType}
+          setItemType={setItemType}
+          sizeClass={sizeClass}
+          setSizeClass={setSizeClass}
+          weightKg={weightKg}
+          setWeightKg={setWeightKg}
+          fragile={fragile}
+          setFragile={setFragile}
+          disabled={busy || !!pending}
+          loading={loading}
+          busy={busy}
+          onReloadPolicy={() => void load()}
+        />
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
