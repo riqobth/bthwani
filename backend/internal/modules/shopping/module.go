@@ -17,6 +17,7 @@ func New(db *pgxpool.Pool, requireCustomer, requireOperator func(http.ResponseWr
 	store := NewStore(db)
 	handler := NewHandler(store, requireCustomer).WithWriter(store).WithOperator(requireOperator)
 	handler.groups = store
+	handler.sites = store
 	return &Shopping{handler: handler}
 }
 

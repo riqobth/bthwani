@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify migrations and restore against a disposable, loopback-only PostgreSQL."""
 import os
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
@@ -115,6 +116,36 @@ def main():
             # Keep committed concurrent refund fixtures out of the restore database.
             sql("CREATE DATABASE refund_check TEMPLATE stores;")
             sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/shopping/testdata/sites_verify.sql").read_text(), "refund_check")
+            # Exercise the runtime role and competing site commands in the isolated database.
+            sql("INSERT INTO shopping.site_publishers(person_id) VALUES (900101);", "refund_check")
+            site_subject = "00000000-0000-4000-8000-000000000101"
+            site_key = "00000000-0000-4000-8000-000000903002"
+
+            def competing_site_commands(commands):
+                barrier = Barrier(2)
+
+                def execute(command):
+                    barrier.wait(timeout=15)
+                    return json.loads(sql("SET ROLE scope_runtime; SELECT " + command + ";", "refund_check"))
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    return list(pool.map(execute, commands))
+
+            create_site = (f"shopping.save_site('{site_subject}',0,'{site_key}',NULL,"
+                           "'Concurrent site','concurrent-site.example',true)")
+            created_sites = competing_site_commands([create_site, create_site])
+            if not isinstance(created_sites[0], dict) or created_sites[0] != created_sites[1]:
+                raise RuntimeError("Concurrent site creation did not replay the same result")
+            site_id = int(created_sites[0]["id"])
+            updates = [f"shopping.save_site('{site_subject}',{site_id},NULL,1,'{name}',"
+                       "'concurrent-site.example',true)" for name in ("First update", "Second update")]
+            updated_sites = competing_site_commands(updates)
+            if sum(isinstance(result, dict) and result.get("revision") == "2" for result in updated_sites) != 1 or 409 not in updated_sites:
+                raise RuntimeError("Concurrent site updates did not enforce the revision")
+            if sql(f"SELECT count(*) FROM shopping.site_revisions WHERE site_id={site_id};", "refund_check") != "2":
+                raise RuntimeError("Concurrent site commands created extra revisions")
+            sql("UPDATE shopping.site_publishers SET active=false WHERE person_id=900101;", "refund_check")
             sql((RETURN_TESTS / "payment_readback_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "refund_verify.sql").read_text(), "refund_check")
             subject = "00000000-0000-4000-8000-000000000101"
@@ -265,7 +296,7 @@ def main():
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
             print(f"PASS isolated migration 1–{BOUNDARY}, return contract upgrade to {versions[-1]}, "
-                  "refunds, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
+                  "refunds, site publishing, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
         finally:
             if container:
                 subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)
