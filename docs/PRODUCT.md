@@ -31,6 +31,16 @@ continues to support price quotes and explicit Customer approval. Historical
 enterprise service records remain protected. See the
 [owner decision](PRODUCT-DECISIONS.ar.md).
 
+City operating schedules are configured independently in Asia/Aden time.
+A Merchant explicitly selects an active canonical city for each Store. When
+a platform city schedule applies, the Store can pause delivery only (the
+default) or all new orders outside those hours. Pickup remains possible under
+the delivery-only policy when the Store itself is open and supports pickup.
+An unbound Store must select an active city before taking new orders once any
+city schedule is enabled. Existing orders and receipt recovery remain
+available. Show only configured city hours and support overnight intervals.
+The [owner decision](PRODUCT-DECISIONS.ar.md) records the scope.
+
 ## Platform policies and daily operations
 
 The authorized primary Operator manages the broad rules that govern how services are offered. Keep the policy area small and understandable in business language, showing the effective rule, scope, permitted changes and responsible owner. Expose sensitive changes only to the authority required for that decision. Routine staff work stays in the relevant Orders, Finance, Fulfillment, Store or other workspace, with no policy visit required.
@@ -226,3 +236,14 @@ Accept each incremental change against 100% of its applicable mandatory criteria
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
 - [Laravel Referrals](https://github.com/pdazcom/laravel-referrals), [RefRef](https://github.com/amicalhq/refref), [Laravel Affiliate](https://github.com/a2zwebltd/laravel-affiliate), [AffiliateTracking](https://github.com/thebigasif/affiliate-tracking), [OpenPartner](https://github.com/getcoherence/openpartner), [Dub](https://github.com/dubinc/dub.link) — Referral research candidates only, not approved dependencies. Recheck availability, license, compatibility and actual behavior; discover better alternatives as needed.
+
+### Role navigation and focused tasks
+
+Group secondary navigation by task while keeping primary destinations and the
+current task visible. Closing a navigation sheet leaves the task unchanged.
+Customer account navigation includes existing services and favorites, with
+orders and saved carts adjacent. Keep invoice totals and confirmation accessible
+while scrolling, subject to checkout validation. Prioritize Captain tasks,
+Merchant order attention and intake warnings, and compact Operator navigation.
+Keep secondary details available on demand, with permission checks and
+accessible controls on narrow and wide screens.
