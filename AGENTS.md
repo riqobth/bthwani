@@ -15,6 +15,8 @@ The active product repository is `/home/bthwani-dev/bthwani`. Make repository ch
 
 ## Product and engineering
 
+- Manage operational reference data through the responsible domain's authorized dashboard and read it dynamically in applications. Do not hardcode these lists in application code or migrations. Local development may populate synthetic data for previews and tests.
+
 For Customer, Merchant and Captain, prefer qualified [official Expo packages](docs/ARCHITECTURE.md#selected-technical-foundations) for platform capabilities. Use [`@expo/ui` for native controls](docs/ARCHITECTURE.md#design-system) whenever a qualified component meets BTHWANI's design, accessibility and affected platform requirements. Document exceptions. Keep React Native for general layout and BTHWANI's design system authoritative.
 
 - Implement complete, low-effort journeys across Customer, Merchant, Captain and Operator. Reuse authorized context, useful defaults and next actions. Preserve consent, accessibility, authorization and recovery. Verify affected applications and domain contracts under [user-effort verification](docs/DEVELOPMENT.md#verification-of-user-effort). Operator evidence cannot substitute for the other applications. Track unmet applicable criteria.
