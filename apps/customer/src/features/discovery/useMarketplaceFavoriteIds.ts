@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import type {Session} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {readFavoriteStoreIds} from './favorite-store-ids';
 
 type Read={client:Client;session:Session;scope:string;revision:number;ids:Set<number>|null};

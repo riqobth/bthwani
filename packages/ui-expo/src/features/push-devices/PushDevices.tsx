@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import { ServiceError, type ProductClient as Client, type PushRole, type Session } from '@bthwani/api-client';
 import { Body, Button, Stack } from '../../components';
-import { currentPushToken, listenPushToken, pushAvailable, pushPermission, requestPushToken } from './push-platform';
+import { currentPushToken, listenPushToken, pushAvailable, requestPushToken } from './push-platform';
 
 const enabled: Record<PushRole, boolean> = { customer: false, merchant: false, captain: false };
 const registered: Record<PushRole, boolean> = { customer: false, merchant: false, captain: false };

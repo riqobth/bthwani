@@ -19,7 +19,7 @@ import {
   SectionTitle,
   Stack,
 } from "@bthwani/ui-expo/components";
-import type { Client } from "@bthwani/ui-expo/delivery-board";
+import type { ProductClient as Client } from "@bthwani/api-client";
 import { useDesignTheme } from "@bthwani/ui-expo/theme";
 import { useProductDateTime } from "@bthwani/ui-expo/date-time";
 

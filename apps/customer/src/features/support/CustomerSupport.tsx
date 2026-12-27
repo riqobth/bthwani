@@ -5,7 +5,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type Order,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {searchSupportPage} from './support-page-search';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {orderStatusLabel} from '../orders/order-receipt-text';

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCoordinatePairInput, type ActiveServiceArea, type CustomerAddress, type Session } from '@bthwani/api-client';
 import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 
 import { savedAddressPin } from './saved-address-pin';
 

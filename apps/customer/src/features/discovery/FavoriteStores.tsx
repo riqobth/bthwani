@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {Pressable} from 'react-native';
 import {Banner,Body,Button,Card,EmptyState,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 
 type FavoritePageRead={key:string;saved:Set<number>|null};
 

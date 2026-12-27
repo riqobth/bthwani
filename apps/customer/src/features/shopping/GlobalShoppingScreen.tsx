@@ -1,7 +1,7 @@
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {controlMetrics} from '@bthwani/design-tokens';
 import {Banner,Body,Button,Card,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {clearShoppingCheckpoint,readShoppingCheckpoint,saveShoppingCheckpoint,upgradeShoppingCheckpoint,type ShoppingCheckpoint} from './shopping-checkpoint';

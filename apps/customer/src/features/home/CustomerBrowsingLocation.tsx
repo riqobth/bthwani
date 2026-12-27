@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Modal,ScrollView,View} from 'react-native';
 import {router} from 'expo-router';
 import type {ActiveServiceArea,CustomerAddress,Session} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';

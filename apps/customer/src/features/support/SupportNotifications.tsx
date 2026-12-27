@@ -3,7 +3,7 @@ import {AppState} from 'react-native';
 import {ServiceError,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Button,Card,EmptyState,Row,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {notificationReadFailure,useNotificationRead} from '@bthwani/ui-expo/notification-read';
 
 export function SupportNotifications({client,session,onOpen,refresh,parentBusy,navigationRevision,onScopeDenied}:{

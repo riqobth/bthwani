@@ -3,7 +3,7 @@ import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, S
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { parseCoordinatePairInput, validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import { AddressBellPanel } from './AddressBellPanel';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import type {Session} from '@bthwani/api-client';
 import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';

@@ -5,7 +5,7 @@ import subprocess
 
 INPUTS = (
     "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "dev",
-    "nx.json", "biome.json", "app.json",
+    "nx.json", "biome.json",
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
     "infra/dev/expo-native-config.cjs",
     "infra/dev/check-workspace.cjs",

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import type {Session} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {LiveLocationMap} from './LiveLocationMap';

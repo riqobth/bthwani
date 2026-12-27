@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {Session} from '@bthwani/api-client';
 import {Button,Stack} from '@bthwani/ui-expo/components';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {WalletReceiptLookup} from './WalletReceiptLookup';
 import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
 

@@ -1,6 +1,6 @@
 import { formatMoney,ServiceError,type PublishedStore } from '@bthwani/api-client';
 import { Body,Button,Card,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import { useEffect,useState } from 'react';
 import {draftQuantity,type Cart,type StoreCarts} from '../cart/cart';
 import { basketPage,inspectBasket } from './basket-review';

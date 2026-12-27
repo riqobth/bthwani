@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type Session} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 import {CustomerReviewPanel,StoreReviewList} from './StoreReviews';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client } from '@bthwani/api-client';
 import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
 
 export function StoreRatingSummary({client,id,compact=false}:{client:Client;id:number;compact?:boolean}){
