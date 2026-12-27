@@ -176,6 +176,25 @@ Merchant order attention and intake warnings, and compact Operator navigation.
 Keep secondary details available on demand, with permission checks and
 accessible controls on narrow and wide screens.
 
+### Workspace state and financial display
+
+Keep the authenticated account controls available while a Store loads or
+changes. Restore an unsaved Store draft only for the same authorized account
+and unchanged draft revision. If the revision changed, show the current draft.
+Submitted Store details remain read-only where required. Preserve unsaved
+fulfillment choices when moving between settings sections.
+
+After an uncertain stock rejection or failed catalogue refresh, hide stale
+stock and read the exact Offer again before offering another action. On Store
+or account change, clear prior staff data immediately. A denied refresh keeps
+staff changes unavailable until access is verified. Logout must revoke the
+session, and other open workspaces must hide prior private data on revalidation.
+Embedded previews remain isolated from the authenticated workspace.
+
+Display money in major units with its currency code. Keep amounts exact in
+minor units in contracts and calculations. If currency precision is unknown,
+label the value as minor units. Do not guess a decimal scale.
+
 ## Ease of completing tasks
 
 Across Customer, Merchant, Captain and Operator, prioritize the simplest safe path to the user's intended outcome. Reuse authorized context and saved preferences, prefill reliable values, present the next relevant action and avoid repeated entry or navigation. Let users inspect and correct suggestions and understand missing or uncertain information. Support keyboard, screen reader, Arabic/RTL and touch use. Preserve explicit confirmation for consequential changes to money, rights, privacy or commitments. Judge success by task completion, effort and errors as well as interaction count, including recovery paths.

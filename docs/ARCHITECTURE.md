@@ -428,6 +428,13 @@ PostgreSQL 18 is the selected initial database release line; qualify exact patch
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Verify money and security changes against the affected invariants under [DEVELOPMENT](DEVELOPMENT.md#work-and-acceptance). Preserve financial authorization and operational separation of duties.
 
+Money display uses the shared `packages/api-client/src/money-display.ts`
+precision mapping. Its source is the [SIX ISO 4217 List One](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml)
+snapshot published 2026-09-17 with SHA-256
+`33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+Review the mapping when the currency data changes. Use exact integer parsing
+and formatting. Locale display defaults do not determine the monetary scale.
+
 ### Variable-measure order adjustments
 
 Commerce owns immutable requested quantities and price snapshots. A Merchant
