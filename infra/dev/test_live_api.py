@@ -69,6 +69,22 @@ class LiveAPITests(unittest.TestCase):
             self.assertFalse(live_api.running_binary_matches(binary, -1))
             self.assertEqual(len(json.loads(record.read_text())["source"]), 64)
 
+    def test_qualification_cleans_its_candidate_on_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            candidate = Path(temporary) / "qualification"
+            serving = Path(temporary) / "backend"
+            serving.write_bytes(b"last working build")
+
+            def fail(_applied, target):
+                target.write_bytes(b"incomplete build")
+                raise RuntimeError("build failed")
+
+            with patch.object(live_api, "QUALIFICATION", candidate), patch.object(live_api, "compile_candidate", side_effect=fail):
+                with self.assertRaisesRegex(RuntimeError, "build failed"):
+                    live_api.qualify_candidate(Path(temporary) / "applied")
+            self.assertFalse(candidate.exists())
+            self.assertEqual(serving.read_bytes(), b"last working build")
+
 
 if __name__ == "__main__":
     unittest.main()

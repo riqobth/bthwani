@@ -13,6 +13,7 @@ from sql_sources import check_schema
 BINARY = Path("tmp/backend")
 RECORD = Path("tmp/backend.build.json")
 CANDIDATE = Path("tmp/backend-candidate")
+QUALIFICATION = Path("tmp/backend-qualification")
 RUNNING = Path("tmp/backend.running.json")
 
 
@@ -92,13 +93,18 @@ def listener_running():
         return False
 
 
+def compile_candidate(applied, target):
+    subprocess.run([sys.executable, "-B", "../infra/dev/build.py"], check=True)
+    source = source_fingerprint(Path("."))
+    subprocess.run(["go", "build", "-mod=readonly", "-o", str(target), "./cmd/api"], check=True)
+    if check_schema() != applied.read_bytes() or source_fingerprint(Path(".")) != source:
+        raise RuntimeError("sources or schema changed during API build")
+    return source
+
+
 def build_candidate(applied):
     try:
-        subprocess.run([sys.executable, "-B", "../infra/dev/build.py"], check=True)
-        source = source_fingerprint(Path("."))
-        subprocess.run(["go", "build", "-mod=readonly", "-o", str(CANDIDATE), "./cmd/api"], check=True)
-        if check_schema() != applied.read_bytes() or source_fingerprint(Path(".")) != source:
-            raise RuntimeError("sources or schema changed during API build")
+        source = compile_candidate(applied, CANDIDATE)
         CANDIDATE.replace(BINARY)
         record_build(BINARY, RECORD, applied, source)
         return
@@ -114,17 +120,27 @@ def build_candidate(applied):
         raise SystemExit(1) from error
 
 
+def qualify_candidate(applied):
+    """Check a replacement without disturbing the currently serving binary."""
+    try:
+        compile_candidate(applied, QUALIFICATION)
+    finally:
+        QUALIFICATION.unlink(missing_ok=True)
+
+
 def main():
     applied = Path(os.environ["LIVE_STATE"]) / "applied"
     if sys.argv[1:] == ["build"]:
         build_candidate(applied)
+    elif sys.argv[1:] == ["validate"]:
+        qualify_candidate(applied)
     elif sys.argv[1:] == ["run"]:
         if not verified(BINARY, RECORD, applied, Path(".")):
             raise SystemExit("No verified API build for the current sources and schema. Fix the build and retry.")
         write_record(RUNNING, {"pid": os.getpid()})
         os.execv(str(BINARY), [str(BINARY)])
     else:
-        raise SystemExit("usage: live_api.py build|run")
+        raise SystemExit("usage: live_api.py build|validate|run")
 
 
 if __name__ == "__main__":

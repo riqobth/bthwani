@@ -403,10 +403,20 @@ def ensure_shared(selected_roles):
     applied = state / "applied"
     if applied.exists() and not schema.startswith(applied.read_bytes()):
         raise SystemExit(f"Applied migration history changed. Run ./dev live reset --profile {profile}, then retry ./dev live up.")
-    if active("api") and (not applied.exists() or schema != applied.read_bytes()
-                          or current_build_error(root / "backend", applied)):
-        # An explicit start must recover an API left on the last successful build.
-        run("systemctl", "--user", "stop", unit("api"))
+    if active("api"):
+        if not applied.exists() or schema != applied.read_bytes():
+            # The old API cannot serve safely across a schema migration.
+            run("systemctl", "--user", "stop", unit("api"))
+        elif current_build_error(root / "backend", applied):
+            # Keep the last working API available if the replacement cannot build.
+            try:
+                run(sys.executable, "-B", root / "infra/dev/live_api.py", "validate",
+                    cwd=root / "backend", env=env)
+            except sp.CalledProcessError:
+                raise SystemExit("API replacement failed validation. The previous API is still running. "
+                                 "Inspect the build output and retry ./dev live up.") from None
+            if current_build_error(root / "backend", applied):
+                run("systemctl", "--user", "stop", unit("api"))
     fingerprint = install_fingerprint(root)
     installed = state / "installed"
     missing_bins = [role for role in selected_roles
