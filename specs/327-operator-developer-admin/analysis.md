@@ -25,7 +25,8 @@ SQL authority, scoped grants and Arabic Operator interface.
 The Operator Web journey at `tests/journeys/developer-admin/verify.py`
 uses an isolated database, identity service and API. It confirms that a
 committed creation with a lost response is read back, remains blocked across
-reload until reviewed, and can be revoked without creating a second key.
+reload until reviewed, and can be revoked without creating a second key. A lost revocation response
+is also reconciled through the persisted revoked state.
 The browser stores only an account-scoped pending marker in session storage.
 The secret is displayed once and is never stored in the browser checkpoint.
 

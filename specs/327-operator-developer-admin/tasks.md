@@ -9,5 +9,5 @@ Owner: [#89](https://github.com/riqobth/bthwani/issues/89).
 - [x] T005 Build `apps/operator/src/features/developer/` using `useOperatorScopedAccess` and `OperatorWriteScope` (`7a9e6626`, `DeveloperAdminPanel.tsx`).
 - [x] T006 Qualify Go unit tests (`go test ./...`), client tests and typecheck; PostgreSQL migration suite tracked via `tools/locked-migrate/verify.py`.
 - [x] T007 Record reference comparison, evidence and remaining scope in #89.
-- [x] Qualify Operator recovery after a committed creation loses its response, including reload and revocation.
+- [x] Qualify Operator recovery after a committed creation loses its response, including reload and a lost revocation response.
 - [ ] Qualify an actual credential consumer, rotation and durable signed webhook delivery after protected dependencies are admitted.

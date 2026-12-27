@@ -44,10 +44,20 @@ const { openOperatorSection } = require('../_shared/operator-navigation.cjs');
     await reviewed.click();
     assert.equal(writes, 1);
     const revoke = page.getByRole('button', { name: 'إلغاء', exact: true });
+    let revocations = 0;
+    await page.route(url => /^\/operator\/developer\/credentials\/\d+\/revoke$/.test(url.pathname), async route => {
+      revocations++;
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      await route.abort();
+    });
     await revoke.click();
     await page.locator('.ant-popconfirm:visible .ant-btn-primary').click();
+    await page.getByText('تعذر تأكيد نتيجة الإجراء', { exact: true }).waitFor();
     await page.getByRole('cell', { name: 'revoked', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'راجعت القائمة', exact: true }).click();
     assert.equal(writes, 1);
+    assert.equal(revocations, 1);
     console.log('PASS Operator lost creation response, readback and revocation');
   } finally {
     await browser.close();
