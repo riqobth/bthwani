@@ -18,6 +18,8 @@ BEGIN
  IF evidence->>'paymentState' IS DISTINCT FROM 'settled'
    OR evidence->>'holdEntryId' IS DISTINCT FROM '9001081'
    OR evidence->>'settlementEntryId' IS DISTINCT FROM '9001083'
+   OR evidence->'paymentAllocation' IS DISTINCT FROM
+      '{"walletMinor":250,"cashMinor":150,"collectionEntryId":9001082}'::jsonb
  THEN RAISE EXCEPTION 'Mixed return evidence did not verify: %',evidence; END IF;
  version:=evidence->'attestation'->>'version';
  IF finance.attest_return_evidence(subject,900108,900108,version)->>'state' IS DISTINCT FROM 'recorded'

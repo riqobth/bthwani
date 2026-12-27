@@ -61579,6 +61579,17 @@
           "settlementEntryId"
         ],
         "properties": {
+          "paymentAllocation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["walletMinor", "cashMinor", "collectionEntryId"],
+            "properties": {
+              "walletMinor": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991 },
+              "cashMinor": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991 },
+              "collectionEntryId": { "type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991, "nullable": true }
+            },
+            "description": "Captured mixed payment shares and verified cash collection reference."
+          },
           "orderId": {
             "type": "integer",
             "format": "int64",

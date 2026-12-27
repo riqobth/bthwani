@@ -113,6 +113,11 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
         {row.coupon.lines.map(line=><div key={line.itemId}>{line.title} · {line.quantity} {line.unit} × {formatMoney(line.unitPriceMinor,row.currency)} · {formatMoney(line.lineTotalMinor,row.currency)}</div>)}
        </details></>:null}
       <span>{row.coupon?'إجمالي الطلب بعد الخصم':'إجمالي الطلب'} {formatMoney(row.orderTotalMinor,row.currency)}</span>
+      {row.paymentAllocation?<Space orientation="vertical" size="small">
+       <span>حصة الرصيد الداخلي {formatMoney(row.paymentAllocation.walletMinor,row.currency)}</span>
+       <span>حصة النقد {formatMoney(row.paymentAllocation.cashMinor,row.currency)}</span>
+       {row.paymentAllocation.collectionEntryId!==null?<span>مرجع تحصيل النقد #{row.paymentAllocation.collectionEntryId}</span>:null}
+      </Space>:null}
      </Space>},
      {title:'الدفع الداخلي',render:(_,row)=><Tag color={row.paymentState==='evidence_conflict'?'error':'default'}>{paymentLabels[row.paymentState]}</Tag>},
      {title:'مراجعة الأدلة',render:(_,row)=>{
@@ -122,6 +127,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
       return <Space wrap>
        {state==='changed'?<Tag color="warning">تغيّرت الأدلة منذ المراجعة</Tag>:null}
        <Popconfirm title="توثيق مراجعة هذه الأدلة؟" description={row.measuredQuantity?`أؤكد مراجعة استلام ${row.measuredQuantity.requestedBase} ${row.measuredQuantity.baseUnit} بالكامل وسعر ${formatMoney(row.measuredQuantity.rateMinor,row.currency)} لكل ${row.measuredQuantity.basisBase} ${row.measuredQuantity.baseUnit} وإجمالي ${formatMoney(row.measuredQuantity.amountMinor,row.currency)}. لا يوافق التوثيق على الاسترداد.`:
+        row.paymentAllocation?"أؤكد مراجعة حصتي النقد والرصيد ومراجع الدفع. لا يوافق هذا الإجراء على الاسترداد.":
         row.coupon?"أؤكد مراجعة القسيمة وبنود الطلب ومبالغ الدفع. لا يوافق هذا الإجراء على الاسترداد.":"لا يوافق هذا الإجراء على الاسترداد ولا يغيّر أي مبلغ."}
         okText="تأكيد التوثيق" cancelText="رجوع" onConfirm={()=>attest(row)}>
         <Button disabled={loading||attesting}>توثيق المراجعة</Button>
@@ -129,8 +135,8 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
       </Space>;
      }},
      {title:'الاسترداد',render:(_,row)=>row.paymentState==='settled'&&row.attestation?.state==='recorded'?
-      row.coupon&&(row.coupon.lineCount!==1||row.returnedQuantity!==row.soldQuantity)?
-       <Typography.Text type="secondary">يتطلب استرداد القسيمة توزيعًا معتمدًا للبنود والكميات</Typography.Text>:
+      row.paymentAllocation?
+       <Typography.Text type="secondary">استرداد الدفع المختلط يحتاج معالجة حصة النقد والرصيد معًا.</Typography.Text>:
        <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
      {title:'مراجع القيود',render:(_,row)=>{
       const refs=[row.holdEntryId===null?null:`حجز #${row.holdEntryId}`,row.releaseEntryId===null?null:`فك حجز #${row.releaseEntryId}`,row.settlementEntryId===null?null:`تسوية #${row.settlementEntryId}`].filter(Boolean);

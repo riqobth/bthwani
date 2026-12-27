@@ -21,6 +21,7 @@ const { parseStorePerformance } = await import("./analytics.ts");
 const { validOperatorOrderMonitorPage } = await import("./operator-order-monitor.ts");
 const { ServiceError } = await import("../service-error.ts");
 const { parseReviewedCheckout } = await import("./commerce.ts");
+const { parseReturnPaymentEvidence } = await import("./finance.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
@@ -75,4 +76,21 @@ test("analytics validates the same order status counts and time window", () => {
   assert.deepEqual(parseStorePerformance(performance, 1, 7), performance);
   invalid(() => parseStorePerformance({ ...performance, storeId: 2 }, 1, 7));
   invalid(() => parseStorePerformance({ ...performance, counts: { ...performance.counts, unknown: 1 } }, 1, 7));
+});
+
+test("mixed return evidence preserves and validates the original payment shares", () => {
+  const row = {
+    orderId: 1, storeId: 2, itemId: 3, title: "Item", unit: "unit",
+    soldQuantity: 4, returnedQuantity: 2, condition: "apparently_intact",
+    inspectedAt: "2026-01-02T00:00:00Z", reason: "damaged_item", currency: "USD",
+    orderTotalMinor: 400, lineTotalMinor: 400, paymentState: "settled",
+    holdEntryId: 10, releaseEntryId: null, settlementEntryId: 11,
+    paymentAllocation: { walletMinor: 250, cashMinor: 150, collectionEntryId: 12 },
+  };
+  const page = { items: [row], more: false };
+  assert.deepEqual(parseReturnPaymentEvidence(page), page);
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
+    paymentAllocation: { ...row.paymentAllocation, cashMinor: 151 } }] }));
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
+    paymentAllocation: { ...row.paymentAllocation, collectionEntryId: null } }] }));
 });

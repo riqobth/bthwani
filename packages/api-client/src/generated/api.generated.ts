@@ -8243,6 +8243,15 @@ export interface components {
             measurement?: components["schemas"]["MeasuredReturnReceiptInput"];
         };
         ReturnPaymentEvidence: {
+            /** @description Captured mixed payment shares and verified cash collection reference. */
+            paymentAllocation?: {
+                /** Format: int64 */
+                walletMinor: number;
+                /** Format: int64 */
+                cashMinor: number;
+                /** Format: int64 */
+                collectionEntryId: number | null;
+            };
             /** Format: int64 */
             orderId: number;
             /** Format: int64 */

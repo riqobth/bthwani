@@ -204,7 +204,7 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)+Number(item.paymentAllocation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||
@@ -212,6 +212,14 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
    typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
    typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
    typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
+  if(item.paymentAllocation!==undefined){
+   const allocation=item.paymentAllocation;
+   if(!record(allocation)||Array.isArray(allocation)||Object.keys(allocation).length!==3||
+    !storeId(allocation.walletMinor)||!storeId(allocation.cashMinor)||
+    BigInt(allocation.walletMinor)+BigInt(allocation.cashMinor)!==BigInt(item.orderTotalMinor)||
+    (allocation.collectionEntryId!==null&&!storeId(allocation.collectionEntryId))||
+    (item.paymentState==='settled'&&allocation.collectionEntryId===null))throw new ServiceError(503);
+  }
   if(item.measuredQuantity!==undefined){
    const m=parseMeasuredQuantity(item.measuredQuantity);
    if(item.soldQuantity!==1||item.returnedQuantity!==1||item.coupon!==undefined||
