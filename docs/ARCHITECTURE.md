@@ -404,6 +404,44 @@ PostgreSQL 18 is the selected initial database release line; qualify exact patch
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Verify money and security changes against the affected invariants under [DEVELOPMENT](DEVELOPMENT.md#work-and-acceptance). Preserve financial authorization and operational separation of duties.
 
+### Variable-measure order adjustments
+
+Commerce owns immutable requested quantities and price snapshots. A Merchant
+proposal records the measured quantities, captured rate and currency, exact
+line amounts, discount and delivery components, total and order revision.
+Proposals have no stock or financial effect. The current payer must accept the
+exact proposal and payment allocation. A new proposal invalidates older
+unaccepted proposals. Record decisions and request receipts against the actor,
+order, proposal revision and payload. Read back the original result after a
+lost response. A repeated identity with a changed payload fails.
+
+Support acceptance only before an active delivery offer, assignment or custody.
+Serialize acceptance with offer, assignment, cancellation and payment changes
+using the order lock. Recheck the current Store grant, payer identity, order
+state and proposal under the transaction locks. Follow the existing identity
+and order lock ordering, then lock affected stock and Finance accounts in
+stable order. Verify that ordering against every affected writer.
+
+Inventory owns the reservation and its lot allocations. Record uniquely
+identified, append-only adjustments against the existing reservation. Reserve
+or release only the difference, preserving lot and expiry evidence. Reject
+insufficient eligible stock. Promotions owns discount recalculation and any
+funding or budget change under the captured terms. Finance owns balanced
+adjustment postings for an existing hold and the explicitly accepted wallet
+and cash shares. No cash has been collected at this stage. Recheck available
+funds and exact currency amounts. A zero difference creates no monetary
+posting. Reject unsupported allocations before committing any effect.
+
+Expose one effective order economics projection built from the original
+snapshot and accepted adjustments. Holds, cancellation, cash coverage,
+qualification, settlement, commission, coupon reversal and inspected refunds
+must use that projection and the corresponding journal evidence. Retain
+original postings and terms. Refund only the affected accepted quantities and
+actual payment shares. Reject a partial allocation without an exact approved
+calculation. Update all affected readers and verify concurrent assignment,
+stock claims, cancellation, retries and durable readback before enabling the
+capability. Existing fixed-pack and historical orders retain their meaning.
+
 ## Integrations, failure and resource efficiency
 
 Keep provider-specific adapters at the owner of the external responsibility, with explicit contracts, bounded timeouts, authenticated inputs/webhooks, validation, failure semantics, retries only when safe, idempotency/reconciliation for unknown effects, and recovery/substitution where required. Independent services cannot be assumed to participate in a local SQL transaction; define durable state and compensations or a suitable transactional protocol across that boundary. No universal integration abstraction, broker or distributed workflow engine in advance.
