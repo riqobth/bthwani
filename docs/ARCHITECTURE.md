@@ -59,7 +59,7 @@ Use these designated defaults for new implementation, rather than reopen a techn
 | Localization | i18next/react-i18next with Intl for formatting and Expo localization/platform direction integration where applicable; shared terms with feature-owned copy |
 | Local storage | Expo SecureStore for appropriate native credentials; Web protected server-managed session cookies when the auth design admits them; SQLite only for justified structured recoverable native data, not default storage of secrets; browser storage only for qualified non-sensitive data |
 | Local live development | Air for Go reload, Metro/Fast Refresh for Expo, Vite HMR for Operator, Compose for required infrastructure; validate dependency ordering and safe recovery independently of watchers |
-| Verification | Go test/race/fuzz and real PostgreSQL integration; TypeScript checks and qualified ESLint; Playwright for Web journeys and visual checks, Maestro for native journeys where supported |
+| Verification | Go and PostgreSQL verification as applicable; TypeScript and Biome checks; Web and native journey verification where qualified |
 
 Selection rationale: PostgreSQL supports relational constraints, transactions and spatial extension paths; pgx/sqlc/Goose have separate, complementary responsibilities. OpenAPI generators preserve one wire source across Go and TS. Expo Router uses the existing Expo routing/platform stack. Go's standard HTTP stack, pnpm and native watchers minimize extra infrastructure. TanStack Query manages remote state, not business truth or durable offline commitments. Use selected tools only for actual consumers; never install a catalogue to satisfy this table.
 
@@ -121,7 +121,7 @@ bthwani/
   pnpm-workspace.yaml
   pnpm-lock.yaml
   tsconfig.base.json       # when shared configuration is useful
-  eslint.config.mjs        # when qualified
+  biome.json              # workspace lint and formatting configuration
   compose.yaml
   .env.example
   .gitignore
@@ -302,7 +302,7 @@ One database migration stream lives in backend/database/migrations/ with version
 
 Within a Go domain, group input decoding, projections, reads and commands by cohesive responsibility when their independent evolution warrants separate files. Keep these files in the owning package unless a private subpackage has a real visibility or dependency benefit. File moves preserve transaction boundaries, authorization and public interfaces.
 
-Place unit, domain, storage, feature and package tests beside their owners. Use tests/journeys/ for genuine cross-owner acceptance (for example merchant onboarding, checkout-to-delivery and finance reconciliation), including affected denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
+Place applicable verification beside its owning responsibility. Cross-owner acceptance covers real journeys such as merchant onboarding, checkout-to-delivery and finance reconciliation, including denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
 
 Keep the development entrypoint and workspace manifest at the root, unit-specific manifests/build configuration beside their units, compose.yaml as the local infrastructure composition and infra/dev/ for necessary specialized settings. Dockerfiles belong beside their building units when needed. .env.example documents safe required inputs without secrets; runtime values, state, backups and private material remain outside public Git. Do not add a separate dev-engine, production stack or duplicate configuration authority without proven need. The live loop, command qualification and failure recovery are defined in [DEVELOPMENT](DEVELOPMENT.md#continuous-live-development).
 

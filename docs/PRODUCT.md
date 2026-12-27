@@ -143,6 +143,17 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
 
+## Role navigation and focused tasks
+
+Group secondary navigation by task while keeping primary destinations and the
+current task visible. Closing a navigation sheet leaves the task unchanged.
+Customer account navigation includes existing services and favorites, with
+orders and saved carts adjacent. Keep invoice totals and confirmation accessible
+while scrolling, subject to checkout validation. Prioritize Captain tasks,
+Merchant order attention and intake warnings, and compact Operator navigation.
+Keep secondary details available on demand, with permission checks and
+accessible controls on narrow and wide screens.
+
 ## Ease of completing tasks
 
 Across Customer, Merchant, Captain and Operator, prioritize the simplest safe path to the user's intended outcome. Reuse authorized context and saved preferences, prefill reliable values, present the next relevant action and avoid repeated entry or navigation. Let users inspect and correct suggestions and understand missing or uncertain information. Support keyboard, screen reader, Arabic/RTL and touch use. Preserve explicit confirmation for consequential changes to money, rights, privacy or commitments. Judge success by task completion, effort and errors as well as interaction count, including recovery paths.
@@ -236,14 +247,3 @@ Accept each incremental change against 100% of its applicable mandatory criteria
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
 - [Laravel Referrals](https://github.com/pdazcom/laravel-referrals), [RefRef](https://github.com/amicalhq/refref), [Laravel Affiliate](https://github.com/a2zwebltd/laravel-affiliate), [AffiliateTracking](https://github.com/thebigasif/affiliate-tracking), [OpenPartner](https://github.com/getcoherence/openpartner), [Dub](https://github.com/dubinc/dub.link) — Referral research candidates only, not approved dependencies. Recheck availability, license, compatibility and actual behavior; discover better alternatives as needed.
-
-### Role navigation and focused tasks
-
-Group secondary navigation by task while keeping primary destinations and the
-current task visible. Closing a navigation sheet leaves the task unchanged.
-Customer account navigation includes existing services and favorites, with
-orders and saved carts adjacent. Keep invoice totals and confirmation accessible
-while scrolling, subject to checkout validation. Prioritize Captain tasks,
-Merchant order attention and intake warnings, and compact Operator navigation.
-Keep secondary details available on demand, with permission checks and
-accessible controls on narrow and wide screens.
