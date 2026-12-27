@@ -10,7 +10,7 @@ from urllib.parse import unquote
 
 REQUIRED = (
     "AGENTS.md", "README.md", "SECURITY.md",
-    "docs/PRODUCT.md", "docs/PRODUCT-DECISIONS.ar.md",
+    "docs/PRODUCT.md", "docs/BTHWANI-PRODUCT-AUDIT.ar.md",
     "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
     "docs/audits/MARKET-DIRECT-STRATEGY.ar.md", "docs/audits/REFERENCE-INVENTORY.ar.md",
     "docs/third-party/expo-native-qualification.md", "THIRD_PARTY_NOTICES.md",

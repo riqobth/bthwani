@@ -2,7 +2,7 @@
 
 [Finance #23](https://github.com/riqobth/bthwani/issues/23) owns external
 wallet bindings. The financial operating decision in
-[the owner audit](../../docs/PRODUCT-DECISIONS.ar.md#قرارات-المالك-المعتمدة-بشأن-التشغيل-المالي)
+[the owner audit](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md#قرارات-المالك-المعتمدة-بشأن-التشغيل-المالي)
 requires a Merchant to request a change and authorized staff to contact the
 Merchant, verify ownership, approve and record it.
 

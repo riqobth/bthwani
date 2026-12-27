@@ -6,7 +6,7 @@ Build the independent BTHWANI product in [riqobth/bthwani](https://github.com/ri
 
 Read the approved current main authorities and applicable scoped instructions. Candidate changes are proposals until accepted through the repository process.
 
-- [PRODUCT](docs/PRODUCT.md) owns product requirements, roles and journeys. [Owner decisions](docs/PRODUCT-DECISIONS.ar.md) preserve detailed approved decisions and their rationale.
+- [PRODUCT](docs/PRODUCT.md) owns product requirements, roles and journeys. [Owner decisions](docs/BTHWANI-PRODUCT-AUDIT.ar.md) preserve detailed approved decisions and their rationale.
 - [ARCHITECTURE](docs/ARCHITECTURE.md) owns domain boundaries, contracts, technical foundations and reference adoption.
 - [DEVELOPMENT](docs/DEVELOPMENT.md) owns engineering acceptance, verification, work records and delivery. [SECURITY](SECURITY.md) owns safeguards.
 - GitHub Issues own current work and acceptance evidence. [Reference research](docs/audits/REFERENCE-INVENTORY.ar.md) and the [market study](docs/audits/MARKET-DIRECT-STRATEGY.ar.md) provide dated evidence. Keep each durable decision at its owning document. Remove superseded reports after preserving unique decisions, sources and limitations. Resolve conflicts at the decision owner. Keep material decisions in the repository and work status in the owning issue.

@@ -3,7 +3,7 @@
 This document owns durable product requirements and scope, not implementation status, a fixed backlog or approval of commercial terms. Discover actual capabilities from owning source, contracts, tests and runtime. Keep detailed executable rules and verification at their existing owners, not in parallel product engines or governance.
 
 The owner-approved behavioral decisions and their rationale are recorded in the
-[owner decision record](PRODUCT-DECISIONS.ar.md), including its unnumbered
+[owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md), including its unnumbered
 decisions. Apply those details to the relevant product journeys and domain
 contracts. Historical implementation reports and reference comparisons do not establish current acceptance. Actual commercial terms, legal agreements,
 provider activation, spending and other protected decisions require the specific
@@ -36,7 +36,7 @@ the delivery-only policy when the Store itself is open and supports pickup.
 An unbound Store must select an active city before taking new orders once any
 city schedule is enabled. Existing orders and receipt recovery remain
 available. Show only configured city hours and support overnight intervals.
-The [owner decision](PRODUCT-DECISIONS.ar.md) records the scope.
+The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md) records the scope.
 
 ## Platform policies and daily operations
 
@@ -119,13 +119,13 @@ Reuse authorized saved addresses and allow correction. Point-to-point item trans
 
 The owner approved a location mismatch warning with permission and a choice to confirm or correct the intended address. Allow orders for another recipient and manual address entry. Support price and discount sorting and price-range filtering on eligible results. Compare compatible sale units on a clear basis and use verified reference prices for discounts. Show nutrition information when reliable data exists, including its measurement basis and estimated status where applicable.
 
-The Customer home page supports operational announcements, image-based promotional banners and an all-offers destination. Content management controls ordering, publication, expiry, appropriate targeting and safe destinations. Provide managed categories with images and a full category view. Keep Store classification, product categories and Store sections distinct. Store cards show the real logo, name, address, order availability, service methods, rating, favorite action and eligible offers. Show distance when reliable location is available with appropriate consent. Display service availability by area and time according to approved rules, independently of Store opening hours and browsing availability. Product cards identify the seller in multi-Store results and show the image, sale unit, price, availability and cart action. Show verified discounts and comparable unit prices where supported. The [owner decision](PRODUCT-DECISIONS.ar.md#قرار-المالك-بشأن-الصفحة-الرئيسية-وبطاقات-الاكتشاف) records the approved scope and priorities.
+The Customer home page supports operational announcements, image-based promotional banners and an all-offers destination. Content management controls ordering, publication, expiry, appropriate targeting and safe destinations. Provide managed categories with images and a full category view. Keep Store classification, product categories and Store sections distinct. Store cards show the real logo, name, address, order availability, service methods, rating, favorite action and eligible offers. Show distance when reliable location is available with appropriate consent. Display service availability by area and time according to approved rules, independently of Store opening hours and browsing availability. Product cards identify the seller in multi-Store results and show the image, sale unit, price, availability and cart action. Show verified discounts and comparable unit prices where supported. The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-الصفحة-الرئيسية-وبطاقات-الاكتشاف) records the approved scope and priorities.
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
-Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](PRODUCT-DECISIONS.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
-Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](PRODUCT-DECISIONS.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
+Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
 ## Identity, finance and transactional integrity
 
@@ -141,6 +141,28 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 - Each Store has one active commercial model under the current decision, commission, subscription or explicit exemption. A hybrid requires a separate commercial decision. Distinguish permanent free access, a time-limited trial and zero commission. Show subscription services, limits, duration, renewal, cancellation, grace period and expiry effects. A paid transition requires explicit acceptance of the new terms.
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
+
+### Order history, receipts and Store activity
+
+Customers can open their orders directly from discovery and return to their
+drafts and selected history context. History is scoped to the signed-in person.
+Support all, active and past views, stable bounded pages, and search across
+owned order and Store numbers and purchased item names. Accept Arabic and
+Persian digits and normalize Arabic search forms. Keep failed reads distinct
+from empty results, discard stale responses, and clear private context on
+account change. An individual receipt remains available independently of the
+history page, wallet or address reads. Unknown and foreign orders reveal no
+private details. Opening a receipt never submits an order or payment. Show
+authorized conversations and eligible live delivery tracking from the receipt.
+
+Store owners and authorized staff can browse their Store's all, active and past
+orders in stable bounded pages, with follow-up actions limited by current
+permissions and state. Preserve completed-order review and return access.
+Merchant overview counts cover all orders created in the selected rolling
+period, independently of the visible page. Counts describe current order
+statuses and do not establish settlement or conversion. The authorized
+performance view defines its periods, currencies and merchandise totals
+explicitly and clears stale results when access or reads fail.
 
 ## Role navigation and focused tasks
 

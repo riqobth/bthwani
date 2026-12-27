@@ -166,7 +166,7 @@ Link to an existing revision containing the report when it is absent from main.
 Recheck project status against the actual remaining work. A trace link, checked
 task or project status does not establish integrated acceptance.
 
-Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [owner decision record](PRODUCT-DECISIONS.ar.md) records decisions and rationale. Its approval does not establish implementation or release acceptance. Apply the following checks when the corresponding scope is affected.
+Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and rationale. Its approval does not establish implementation or release acceptance. Apply the following checks when the corresponding scope is affected.
 
 - Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
 - Exercise each fulfillment source, scoped address and attachment access at each stage, revoked assignments, approximate opportunity maps, arrival bells, countdown, bounded reminders and escalation without exposing personal phone numbers. Cover failed delivery, custody and appeals. Verify manual multi-order assignment for global shopping separately from nearby task offers.
