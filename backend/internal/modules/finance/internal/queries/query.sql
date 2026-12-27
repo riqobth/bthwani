@@ -327,3 +327,7 @@ SELECT finance.merchant_store_payment_readiness(sqlc.arg(subject)::uuid,sqlc.arg
 -- name: ListOperatorShoppingEvidence :one
 SELECT finance.list_operator_shopping_evidence_filtered(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
  sqlc.arg(policy_only)::boolean)::jsonb AS evidence;
+
+-- name: AttestReturnMeasuredEvidence :one
+SELECT finance.attest_return_measured_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text,sqlc.arg(reviewed_quantity)::jsonb)::jsonb AS receipt;

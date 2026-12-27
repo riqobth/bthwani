@@ -13,6 +13,7 @@ SQL_GENERATION = {
     "tools/generate-sqlc.py",
     "infra/dev/sqlc_schema.py", "infra/dev/sql_sources.py",
 }
+DATABASE_VERIFICATION = {"tools/verify-database.py"}
 
 
 def select_scopes(event, requested, paths):
@@ -38,10 +39,12 @@ def select_scopes(event, requested, paths):
             continue
         if path in SQL_GENERATION:
             selected.update(("tooling", "backend", "database"))
+        elif path in DATABASE_VERIFICATION:
+            selected.update(("tooling", "database"))
         elif path.startswith("backend/"):
             selected.add("backend")
             if (path.startswith("backend/database/migrations/") or path == "backend/sqlc.yaml"
-                    or "/internal/queries/" in path):
+                    or "/internal/queries/" in path or ("/testdata/" in path and path.endswith(".sql"))):
                 selected.add("database")
             if path == HTTP_CONTRACT:
                 selected.add("frontend")
@@ -53,7 +56,7 @@ def select_scopes(event, requested, paths):
             selected.add("tooling")
             if path.startswith("infra/dev/gateway/"):
                 selected.add("backend")
-            if path == "infra/dev/migrations.sha256":
+            if path in {"infra/dev/migrations.sha256", "infra/dev/build.py"}:
                 selected.add("database")
             if path == "infra/dev/check-workspace.cjs":
                 selected.add("frontend")

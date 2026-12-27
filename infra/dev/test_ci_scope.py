@@ -64,6 +64,16 @@ class ProductScopeTests(unittest.TestCase):
         self.assertEqual(select_scopes("pull_request", "", [".github/actions/setup-node-pnpm/action.yml"]),
                          set(SCOPES))
 
+    def test_database_verification_inputs_select_their_consumers(self):
+        for path in ("tools/verify-database.py", "tools/locked-migrate/main.go",
+                     "tools/generate-sqlc.py", "infra/dev/sqlc_schema.py", "infra/dev/sql_sources.py"):
+            with self.subTest(path=path):
+                self.assertTrue({"tooling", "database"} <= select_scopes("pull_request", "", [path]))
+        self.assertIn("database", select_scopes("pull_request", "", ["backend/sqlc.yaml"]))
+        self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/internal/queries/query.sql"]))
+        self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/testdata/return_evidence_verify.sql"]))
+        self.assertIn("database", select_scopes("pull_request", "", ["infra/dev/build.py"]))
+
     def test_main_and_merge_queue_run_all_scopes(self):
         for event in ("push", "merge_group"):
             self.assertEqual(select_scopes(event, "", []), set(SCOPES))

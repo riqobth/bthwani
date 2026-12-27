@@ -14,11 +14,10 @@ type Finance struct {
 	payoutToken          string
 	providerClient       *http.Client
 	queries              *queries.Queries
-	db                   *pgxpool.Pool
 	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 }
 
 func New(db *pgxpool.Pool, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool), requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Finance {
-	return &Finance{queries: queries.New(db), db: db, requireLinkedSubject: requireLinkedSubject, requireOperator: requireOperator}
+	return &Finance{queries: queries.New(db), requireLinkedSubject: requireLinkedSubject, requireOperator: requireOperator}
 }

@@ -640,11 +640,15 @@ check. Product selects jobs from changed paths, including both sides of moves.
 Unknown inputs and shared CI configuration select all scopes. Drafts defer
 Product verification until ready. Main pushes and merge groups run all scopes.
 
-Pull requests run affected backend checks, migration manifest and executor
-checks, or frontend unit checks and typechecking as selected. Web exports run
+Pull requests run affected backend checks, isolated PostgreSQL migration,
+replay, restore and generated SQL checks, or frontend unit checks and typechecking as selected. Web exports run
 on full main, merge-group and manual verification. A partial manual run does not
 satisfy the Product gate. Database application and interactive journeys remain
-local acceptance work when affected. CI does not provision a database or deploy.
+local acceptance work when affected. The database job provisions a disposable
+loopback-only PostgreSQL container and removes it after verification. Run
+`python3 -B tools/verify-database.py` locally with Docker and Go available.
+Run `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py --check` to compare
+generated bindings without changing sources. CI does not deploy.
 
 Develop continuously in the actual local product sources. Choose or reuse a branch according to the work; no fixed name, lifetime, task count, branch-per-task or mandatory branch retirement cycle. Keep main as the protected integration source. Synchronize with current main when needed, preserving unique work. Retire branches or worktrees only when no longer useful, all unique work is preserved or abandonment authorized, and no active dependent, writer or protected state remains.
 

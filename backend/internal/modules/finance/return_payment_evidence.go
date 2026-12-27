@@ -54,8 +54,18 @@ func (a Finance) ListReturnPaymentEvidence(w http.ResponseWriter, r *http.Reques
 		seen[[2]int64{beforeOrder.Int64, beforeItem.Int64}] = true
 	}
 	for {
-		raw, err := a.readReturnMeasuredEvidence(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
-			beforeOrder, beforeItem, includeAttestation, includeCoupon)
+		var raw []byte
+		var err error
+		actor := pgtype.UUID{Bytes: subject, Valid: true}
+		if includeCoupon {
+			raw, err = a.queries.ReadReturnPaymentEvidenceWithCoupons(r.Context(), financequeries.ReadReturnPaymentEvidenceWithCouponsParams{
+				Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
+			})
+		} else {
+			raw, err = a.queries.ReadReturnPaymentEvidence(r.Context(), financequeries.ReadReturnPaymentEvidenceParams{
+				Subject: actor, BeforeOrder: beforeOrder, BeforeItem: beforeItem, IncludeAttestation: includeAttestation,
+			})
+		}
 		if err != nil {
 			httpapi.WriteError(w, 503)
 			return
@@ -177,8 +187,10 @@ func (a Finance) AttestReturnPaymentEvidence(w http.ResponseWriter, r *http.Requ
 	var raw []byte
 	var err error
 	if measurement != nil {
-		raw, err = a.attestReturnMeasuredEvidence(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
-			id, itemId, version, measurement)
+		raw, err = a.queries.AttestReturnMeasuredEvidence(r.Context(), financequeries.AttestReturnMeasuredEvidenceParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId,
+			ExpectedVersion: version, ReviewedQuantity: measurement,
+		})
 	} else if couponReviewed {
 		raw, err = a.queries.AttestReturnCouponEvidence(r.Context(), financequeries.AttestReturnCouponEvidenceParams{
 			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, TargetItem: itemId, ExpectedVersion: version,

@@ -149,6 +149,32 @@ func (q *Queries) AttestReturnEvidence(ctx context.Context, arg AttestReturnEvid
 	return receipt, err
 }
 
+const attestReturnMeasuredEvidence = `-- name: AttestReturnMeasuredEvidence :one
+SELECT finance.attest_return_measured_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text,$5::jsonb)::jsonb AS receipt
+`
+
+type AttestReturnMeasuredEvidenceParams struct {
+	Subject          pgtype.UUID
+	TargetOrder      int64
+	TargetItem       int64
+	ExpectedVersion  string
+	ReviewedQuantity []byte
+}
+
+func (q *Queries) AttestReturnMeasuredEvidence(ctx context.Context, arg AttestReturnMeasuredEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attestReturnMeasuredEvidence,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.ExpectedVersion,
+		arg.ReviewedQuantity,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const authorizeSyntheticWalletReviewer = `-- name: AuthorizeSyntheticWalletReviewer :one
 SELECT finance.authorize_synthetic_wallet_reviewer($1::uuid)::boolean AS authorized
 `
