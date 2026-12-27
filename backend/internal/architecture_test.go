@@ -74,16 +74,6 @@ var allowedCrossModuleImports = map[string]map[string]bool{
 	},
 }
 
-// allowedCmdAPIFiles defines the bootstrap-only files permitted in cmd/api.
-// Domain simulations and business handlers must live under backend/internal/.
-var allowedCmdAPIFiles = map[string]bool{
-	"browser_write.go":  true,
-	"composition.go":    true,
-	"config.go":         true,
-	"main.go":           true,
-	"product_routes.go": true,
-}
-
 func TestBackendModuleBoundaries(t *testing.T) {
 	fset := token.NewFileSet()
 	modulesRoot := filepath.Join("modules")
@@ -129,19 +119,30 @@ func TestBackendModuleBoundaries(t *testing.T) {
 	}
 }
 
-func TestCmdAPIBootstrapOnly(t *testing.T) {
-	cmdAPIRoot := filepath.Join("..", "cmd", "api")
-	entries, err := filepath.Glob(filepath.Join(cmdAPIRoot, "*.go"))
+// The executable delegates composition to bootstrap rather than importing
+// domain, storage or transport implementations itself.
+func TestCmdAPIImportsOnlyBootstrap(t *testing.T) {
+	const project = "github.com/riqobth/bthwani/backend/"
+	entries, err := filepath.Glob(filepath.Join("..", "cmd", "api", "*.go"))
 	if err != nil {
-		t.Fatalf("glob cmd/api: %v", err)
+		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		name := filepath.Base(entry)
-		if strings.HasSuffix(name, "_test.go") {
+		if strings.HasSuffix(entry, "_test.go") {
 			continue
 		}
-		if !allowedCmdAPIFiles[name] {
-			t.Errorf("unexpected non-bootstrap file in cmd/api: %s (move domain logic under backend/internal/)", name)
+		file, err := parser.ParseFile(token.NewFileSet(), entry, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, imp := range file.Imports {
+			path, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.HasPrefix(path, project) && path != project+"internal/bootstrap" {
+				t.Errorf("%s imports %s; compose the server in bootstrap", entry, path)
+			}
 		}
 	}
 }
