@@ -403,7 +403,10 @@ with the existing clients.
 
 During an API source edit, Air keeps the running, verified API available if
 the next build fails. A successful build replaces it. A cold start requires a
-binary verified against the applied schema. Migration qualification and
+binary verified against the applied schema and current API sources. The live
+check also verifies that the recorded binary is running. A stale build is
+reported by status and rejected by the live check. An explicit `up` restarts
+the owned API to recover it. Migration qualification and
 activation remain separate steps. A successful reload can still cause a brief
 connection interruption, so clients must support recovery.
 

@@ -294,10 +294,11 @@ function planChecks(files, options = {}) {
       args: ['build', '-o', '/dev/null', target],
     });
   }
-  if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py'].includes(file))) {
+  if (files.some(file => ['infra/dev/sql_sources.py', 'infra/dev/test_sql_sources.py',
+    'infra/dev/build.py', 'infra/dev/live.py', 'infra/dev/live_api.py', 'infra/dev/test_live_api.py'].includes(file))) {
     steps.push({
-      id: 'sql-source-tests', label: 'SQL source and migration manifest tests', cmd: 'python3',
-      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_sql_sources.py'],
+      id: 'dev-python-tests', label: 'Development build and source tests', cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_*.py'],
     });
   }
   const pythonFiles = files.filter(file => devPythonFile(file) && (!existingFiles || existingFiles.has(file)));

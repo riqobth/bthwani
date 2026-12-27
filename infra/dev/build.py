@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from sql_sources import (query_sources, query_inputs, verify_outputs, stage_sqlc_inputs,
+from sql_sources import (query_sources, query_inputs, expected_outputs, verify_outputs, stage_sqlc_inputs,
                          check_schema, schema_status)
 
 

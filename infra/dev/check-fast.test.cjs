@@ -31,6 +31,12 @@ test("backend changes run Go tests", () => {
   assert.equal(step.args[0], "test");
 });
 
+test("live build changes run development source tests", () => {
+  for (const file of ["infra/dev/build.py", "infra/dev/live.py", "infra/dev/live_api.py",
+    "infra/dev/test_live_api.py", "infra/dev/sql_sources.py", "infra/dev/test_sql_sources.py"])
+    assert.ok(ids([file]).includes("dev-python-tests"), file);
+});
+
 test("database changes run their local integration and generated binding checks", () => {
   for (const file of [
     "backend/database/migrations/00058_payment_readback_evidence.sql",

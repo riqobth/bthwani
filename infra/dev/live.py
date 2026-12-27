@@ -18,6 +18,7 @@ import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import install_fingerprint
+from live_api import current_build_error
 from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
     check_local_isolation_env,
@@ -402,7 +403,9 @@ def ensure_shared(selected_roles):
     applied = state / "applied"
     if applied.exists() and not schema.startswith(applied.read_bytes()):
         raise SystemExit(f"Applied migration history changed. Run ./dev live reset --profile {profile}, then retry ./dev live up.")
-    if active("api") and (not applied.exists() or schema != applied.read_bytes()):
+    if active("api") and (not applied.exists() or schema != applied.read_bytes()
+                          or current_build_error(root / "backend", applied)):
+        # An explicit start must recover an API left on the last successful build.
         run("systemctl", "--user", "stop", unit("api"))
     fingerprint = install_fingerprint(root)
     installed = state / "installed"
@@ -532,6 +535,9 @@ def ensure_shared(selected_roles):
            "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_URL": "http://127.0.0.1:60283",
            "BTHWANI_SYNTHETIC_PAYMENT_PROVIDER_TOKEN": payment_tokens["read"],
            "BTHWANI_SYNTHETIC_PAYMENT_PAYOUT_TOKEN": payment_tokens["payout"]})
+    api_error = current_build_error(root / "backend", applied)
+    if api_error:
+        raise SystemExit(api_error)
     api_config.write_bytes(api_version)
     routes_json = json.dumps(gateway_routes(), separators=(",", ":"))
     gateway_version = hashlib.sha256((state / "gateway").read_bytes() + routes_json.encode()).digest()
@@ -750,6 +756,9 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         schema, message = check_schema_state(root / "backend", root / "backend/database/migrations.sha256", state / "applied")
         if schema != "ok":
             raise SystemExit(message)
+        api_error = current_build_error(root / "backend", state / "applied")
+        if api_error:
+            raise SystemExit(api_error)
         try:
             running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                           text=True, stderr=sp.DEVNULL).splitlines())
@@ -770,10 +779,13 @@ with (base_state / "lifecycle.lock").open("a") as lock:
     elif args.action == "status":
         schema_msg = schema_status(root / "backend", root / "backend/database/migrations.sha256", state / "applied")
         print(schema_msg, flush=True)
-        api_ready = active("api") and ready(*services["api"])
+        api_current = current_build_error(root / "backend", state / "applied") is None
+        api_ready = active("api") and ready(*services["api"]) and api_current
         for name in names:
             if not active(name):
                 st = "stopped"
+            elif name == "api" and not api_current:
+                st = "stale-build"
             elif ready(*services[name]):
                 st = "ready"
             elif name == "gateway" and not api_ready:
