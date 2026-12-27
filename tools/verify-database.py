@@ -219,6 +219,7 @@ def main():
             if sql(redeem % 901003, "refund_check") != "conflict":
                 raise RuntimeError("Expired coupon was redeemed")
 
+            sql((RETURN_TESTS / "mixed_return_evidence_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
 
