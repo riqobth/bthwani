@@ -658,6 +658,10 @@ loopback-only PostgreSQL container and removes it after verification. Run
 `python3 -B tools/verify-database.py` locally with Docker and Go available.
 Run `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py --check` to compare
 generated bindings without changing sources. CI does not deploy.
+Local affected checks also select the isolated database verification for migration,
+database verifier, migration executor and SQL fixture changes. SQL source and
+generator changes select the generated binding comparison. These checks require
+Docker for PostgreSQL and the qualified sqlc executable respectively.
 
 Develop continuously in the actual local product sources. Choose or reuse a branch according to the work; no fixed name, lifetime, task count, branch-per-task or mandatory branch retirement cycle. Keep main as the protected integration source. Synchronize with current main when needed, preserving unique work. Retire branches or worktrees only when no longer useful, all unique work is preserved or abandonment authorized, and no active dependent, writer or protected state remains.
 

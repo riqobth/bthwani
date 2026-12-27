@@ -188,9 +188,12 @@ function planChecks(files, options = {}) {
     file === 'infra/dev/migrations.sha256';
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
+  const verificationToolFile = file =>
+    ['tools/verify-database.py', 'tools/generate-sqlc.py'].includes(file);
   const docsFile = (file) =>
     /^docs\//.test(file) ||
-    (/^tools\//.test(file) && !lockedMigrateFile(file)) ||
+    (/^tools\//.test(file) && !lockedMigrateFile(file) &&
+      !['tools/verify-database.py', 'tools/generate-sqlc.py'].includes(file)) ||
     file === 'README.md' ||
     file === 'AGENTS.md' ||
     file === 'SECURITY.md';
@@ -215,6 +218,7 @@ function planChecks(files, options = {}) {
   const unknownChanged = files.some(
     (file) =>
       !docsFile(file) &&
+      !verificationToolFile(file) &&
       !lockedMigrateFile(file) &&
       !dbMigrationFile(file) &&
       !liveMetaFile(file) &&
@@ -301,6 +305,26 @@ function planChecks(files, options = {}) {
       args: ['-B', '-c', "import sys; sys.path.insert(0,'infra/dev'); from build import check_schema; from pathlib import Path; check_schema(Path('backend'), Path('infra/dev/migrations.sha256'))"],
     });
   }
+  const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
+    file === 'infra/dev/migrations.sha256' || file === 'tools/verify-database.py' ||
+    lockedMigrateFile(file) || /^backend\/internal\/modules\/[^/]+\/testdata\/.*\.sql$/.test(file));
+  if (databaseContractChanged) {
+    steps.push({
+      id: 'database-integration', label: 'Isolated PostgreSQL migration and contract verification',
+      cmd: 'python3', args: ['-B', 'tools/verify-database.py'],
+    });
+  }
+  if (files.some(file => dbMigrationFile(file) || moduleSqlFile(file) ||
+      ['backend/sqlc.yaml', 'tools/generate-sqlc.py', 'infra/dev/sqlc_schema.py',
+        'infra/dev/sql_sources.py'].includes(file))) {
+    const sqlc = process.env.SQLC || resolveBin('sqlc', 'BTHWANI_SQLC', [
+      path.join(require('node:os').homedir(), '.local/share/bthwani/toolchain/sqlc-1.31.1/sqlc'),
+    ]);
+    steps.push({
+      id: 'sqlc-bindings', label: 'Generated SQL bindings',
+      cmd: 'python3', args: ['-B', 'tools/generate-sqlc.py', '--check'], env: { SQLC: sqlc },
+    });
+  }
   if (files.some(lockedMigrateFile)) {
     const existingMigratePy = files.filter(
       file => lockedMigrateFile(file) && file.endsWith('.py') && (!existingFiles || existingFiles.has(file)),
@@ -379,7 +403,7 @@ async function runSteps(steps, runner, concurrency = 3) {
 function spawnStep(step) {
   return new Promise((resolve) => {
     const cwd = step.cwd ? path.join(ROOT, step.cwd) : ROOT;
-    const child = spawn(step.cmd, step.args, { cwd });
+    const child = spawn(step.cmd, step.args, { cwd, env: { ...process.env, ...step.env } });
     const headLimit = 4000;
     const tailLimit = 12000;
     let head = '';

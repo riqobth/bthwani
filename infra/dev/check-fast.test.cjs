@@ -31,6 +31,24 @@ test("backend changes run Go tests", () => {
   assert.equal(step.args[0], "test");
 });
 
+test("database changes run their local integration and generated binding checks", () => {
+  for (const file of [
+    "backend/database/migrations/00058_payment_readback_evidence.sql",
+    "infra/dev/migrations.sha256",
+    "tools/verify-database.py",
+    "tools/locked-migrate/main.go",
+    "backend/internal/modules/finance/testdata/payment_readback_verify.sql",
+  ]) assert.ok(ids([file]).includes("database-integration"), file);
+  for (const file of [
+    "backend/database/migrations/00058_payment_readback_evidence.sql",
+    "backend/sqlc.yaml",
+    "backend/internal/modules/finance/internal/queries/query.sql",
+    "tools/generate-sqlc.py",
+    "infra/dev/sqlc_schema.py",
+  ]) assert.ok(ids([file]).includes("sqlc-bindings"), file);
+  assert.ok(!ids(["docs/PRODUCT.md"]).includes("database-integration"));
+});
+
 test("documentation changes do not run workspace unit tests", () => {
   assert.deepEqual(ids(["docs/PRODUCT.md"]), ["docs"]);
 });
