@@ -73,6 +73,8 @@ class ProductScopeTests(unittest.TestCase):
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/internal/queries/query.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["backend/internal/modules/finance/testdata/return_evidence_verify.sql"]))
         self.assertIn("database", select_scopes("pull_request", "", ["infra/dev/build.py"]))
+        self.assertEqual(select_scopes("pull_request", "", ["infra/dev/delivery-demo.sql"]),
+                         {"tooling", "database"})
 
     def test_main_and_merge_queue_run_all_scopes(self):
         for event in ("push", "merge_group"):

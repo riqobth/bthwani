@@ -88,7 +88,8 @@ jobs:
           go mod download
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
-          go test -mod=readonly ./...
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
 
   database:
     needs: scope
@@ -125,6 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/setup-node-pnpm
       - if: needs.scope.outputs.frontend == 'true'
         run: |
@@ -132,6 +134,8 @@ jobs:
           pnpm exec biome lint apps packages --no-errors-on-unmatched
           pnpm exec nx run-many -t check:unit --parallel=2 --skip-nx-cache --outputStyle=static
       - run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
+      - if: needs.scope.outputs.frontend == 'true' && github.event_name == 'pull_request'
+        run: pnpm exec nx affected -t build:web --base=${{ github.event.pull_request.base.sha }} --parallel=2 --skip-nx-cache --outputStyle=static
       - if: needs.scope.outputs.frontend == 'true' && github.event_name != 'pull_request'
         run: pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 
