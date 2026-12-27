@@ -6,7 +6,7 @@ const web = Platform.OS === 'web';
 const deviceOnly = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const environment = web ? '' : Array.from(JSON.stringify([
   process.env.EXPO_PUBLIC_API_URL, process.env.EXPO_PUBLIC_IDENTITY_URL,
-]), value => value.codePointAt(0)!.toString(16).padStart(6, '0')).join('');
+]), value => (value.codePointAt(0) ?? 0).toString(16).padStart(6, '0')).join('');
 
 type ServiceKind = 'parcel' | 'ride';
 

@@ -73,7 +73,7 @@ export function MarketplaceBasketComparison({api,storeId,review,disabled}:{
      <Button variant="ghost" disabled={disabled} onPress={()=>router.replace({pathname:'/store/[id]',params:{id:String(store.storeId)}})}>فتح متجر {store.storeName}</Button>
      {store.subtotalMinor!==null?<Body color="muted">{store.subtotalMinor===current.sourceSubtotalMinor?'إجمالي الأصناف متساوٍ':store.subtotalMinor<current.sourceSubtotalMinor?'أقل بمقدار '+formatMoney(current.sourceSubtotalMinor-store.subtotalMinor,current.currency):'أعلى بمقدار '+formatMoney(store.subtotalMinor-current.sourceSubtotalMinor,current.currency)}</Body>:null}
     </Stack>)}
-    {current.nextAfter!==null?<Button variant="secondary" disabled={disabled||loading} onPress={()=>void compare(current.nextAfter!)}>الصفحة التالية</Button>:null}
+    {current.nextAfter!==null?<Button variant="secondary" disabled={disabled||loading} onPress={()=>{const next=current.nextAfter;if(next!==null)void compare(next);}}>الصفحة التالية</Button>:null}
    </Stack>:null}
   </Stack>:null}
  </Stack>;

@@ -74,7 +74,7 @@ function cartItemsCountLabel(count:number){
 // Keep checkout inputs when the Store invoice is dismissed and reopened.
 export function useCartReviewDraft(store:PublishedStore){
  const [deliverySource,setDeliverySource]=useState<DeliverySource>();
- const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]?.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [street,setStreet]=useState<{areaId:number;value:string}>();
  const [savedSelection,setSavedSelection]=useState<{scope?:string;address:CustomerAddress}>();
@@ -114,7 +114,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const effectiveSource=deliverySource===undefined?
   (platformDeliveryOk?'bthwani':storeDeliveryOk?'store':undefined):
   (selectedSourceAvailable?deliverySource:undefined);
- const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]?.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
  const payableTotal=appliedCoupon?.finalSubtotalMinor??review.total;
  const eligibilityScope=signedIn&&scope&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
@@ -229,9 +229,9 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
   </Stack>
   {review.lines.map(line=><Stack key={line.itemId} testID={'cart-line-'+line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
-   {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body color="muted">
-    {`سعر الوحدة \u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069 · المجموع \u2066${formatMoney(review.lineTotals[line.itemId]!,line.expected.currency)}\u2069`}
-   </Body>:null}
+   {(()=>{const lineTotal=review.lineTotals[line.itemId];return lineTotal!==undefined&&!review.overflow?<Body color="muted">
+    {`سعر الوحدة \u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069 · المجموع \u2066${formatMoney(lineTotal,line.expected.currency)}\u2069`}
+   </Body>:null;})()}
    {review.errors[line.itemId]==='missing'?<>
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
     <Button variant="danger" compact disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض غير المتاح</Button>

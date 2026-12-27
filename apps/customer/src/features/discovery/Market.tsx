@@ -258,7 +258,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    <Body emphasis="strong">{i.expected.title}</Body>
    <Body>{i.measuredQuantity?`${i.measuredQuantity.requestedBase} ${i.measuredQuantity.baseUnit}`:`${i.quantity} ${i.expected.unit}`} · {formatMoney(i.expected.priceMinor,i.expected.currency)}</Body>
   </Stack>)}
-  <Body>الإجمالي {formatMoney(retry.items.reduce((sum,i)=>sum+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n),retry.items[0]!.expected.currency)}</Body>
+  {retry.items[0]?<Body>الإجمالي {formatMoney(retry.items.reduce((sum,i)=>sum+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n),retry.items[0].expected.currency)}</Body>:null}
   {retry.handoverMethod==='delivery'?<Body>جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body>توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
@@ -296,7 +296,8 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   if(storeId===undefined)return;
   remember(item);
   updateCart(storeId,prev=>{
-   const qty=prev[item.id]?draftQuantity(prev[item.id]!):0;
+   const current=prev[item.id];
+   const qty=current?draftQuantity(current):0;
    if(qty===null)return prev;
    const next=qty+delta;
    if(next<0||next>10000||(delta>0&&next>item.stockQty))return prev;
@@ -374,7 +375,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   {scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="primary" disabled={busy||!canCheckout} onPress={()=>{setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]});router.replace('/')}}>مراجعة سلال المتاجر</Button>:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
-  {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
+  {activeAttempts[0]?<Button disabled={busy} onPress={()=>{const first=activeAttempts[0];if(first)showRecovery(first.requestId);}}>
    المحاولات المحفوظة ({activeAttempts.length})
   </Button>:null}
   {scope&&previousJourneys.length>0?<Stack gap="md" background="surface" padding="lg" radius="card" borderWidth={1} borderColor="border">

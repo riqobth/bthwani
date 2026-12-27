@@ -110,12 +110,12 @@ export function CustomerExperience(){
      onChange={delta=>quantity(o,(state.quantities[o.id]??0)+delta)}
      onEdit={raw=>{if(/^\d+$/.test(raw))quantity(o,Number(raw))}}
      onReview={()=>{}} onRemove={()=>quantity(o,0)} onInspect={()=>setInspected(o)}/>)}
-    <StoreSections appearance={preview?.store} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>quantity(offers[0]!,(state.quantities[offers[0]!.id]??0)+1)}/>}}/>
+    <StoreSections appearance={preview?.store} content={{campaigns:<StoreSectionSample section="campaigns"/>,bundles:<StoreSectionSample section="bundles" onAddBundle={()=>{const first=offers[0];if(first)quantity(first,(state.quantities[first.id]??0)+1);}}/>}}/>
    </>:null}
    {page==='cart'?<Card gap="md">
     <Title>السلة</Title>
     {review.lines.length?review.items.map(i=><Row key={i.itemId} gap="sm"><Body>{i.expected.title} × {i.quantity}</Body>
-     <Button compact onPress={()=>quantity(offers.find(o=>o.id===i.itemId)!,0)}>إزالة</Button></Row>):<Body>السلة فارغة.</Body>}
+     <Button compact onPress={()=>{const offer=offers.find(o=>o.id===i.itemId);if(offer)quantity(offer,0);}}>إزالة</Button></Row>):<Body>السلة فارغة.</Body>}
     {review.total!==null&&review.currency?<SectionTitle>الإجمالي {formatMoney(review.total,review.currency)}</SectionTitle>:null}
     <Button onPress={()=>{setStore(true);dispatch({type:'navigate',screen:'browse'})}}>متابعة التسوق</Button>
    </Card>:null}

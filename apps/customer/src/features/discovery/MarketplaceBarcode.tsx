@@ -74,7 +74,7 @@ export function MarketplaceBarcode({api,stores,onOpen,busy}:{
    </>:requested!==null?<Body color="warning">الكمية المطلوبة تتجاوز المتاح المعلن.</Body>:null}
    <Button variant="secondary" disabled={busy||requested===null} onPress={()=>onOpen(offer.storeId,search?.code,requested??undefined)}>فتح المتجر</Button>
   </Stack>)}
-  {rows?.length===24?<Button variant="ghost" onPress={()=>setSearch({code:search!.code,after:rows[23]!.id})}>العروض التالية</Button>:null}
+  {rows?.length===24&&search?<Button variant="ghost" onPress={()=>{const last=rows[23];if(last)setSearch({code:search.code,after:last.id});}}>العروض التالية</Button>:null}
   {search&&search.after>0?<Button variant="ghost" onPress={()=>setSearch({code:search.code,after:0})}>العودة للصفحة الأولى</Button>:null}
  </Stack>;
 }

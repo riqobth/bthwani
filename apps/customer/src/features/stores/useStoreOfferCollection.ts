@@ -55,11 +55,11 @@ export function useStoreOfferCollection(
           ids = await api.popularStoreOffers(store);
         else throw new Error("Authentication required");
         const rows = await lookup(ids);
-        if (current === generation.current)
-          setRead({ key: key!, rows, before, more, failed: false });
+        if (current === generation.current && key)
+          setRead({ key, rows, before, more, failed: false });
       } catch {
-        if (current === generation.current)
-          setRead({ key: key!, rows: [], more: false, failed: true });
+        if (current === generation.current && key)
+          setRead({ key, rows: [], more: false, failed: true });
       } finally {
         if (current === generation.current) {
           inFlight.current = false;
