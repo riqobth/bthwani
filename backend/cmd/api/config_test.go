@@ -73,6 +73,7 @@ func TestSyntheticLocalConfig(t *testing.T) {
 	}
 	for _, tc := range []struct{ key, value string }{
 		{"BTHWANI_API_SYNTHETIC_LOCAL", ""}, {"BTHWANI_API_SYNTHETIC_LOCAL", "true"},
+		{"BTHWANI_FCM_PROJECT_ID", "demo-project-123"},
 		{"BTHWANI_API_IDENTITY_URL", "http://external.invalid:123"},
 		{"BTHWANI_API_BROWSER_ORIGIN", "http://external.invalid:123"},
 		{"BTHWANI_API_LISTEN", "0.0.0.0:123"}, {"BTHWANI_API_LISTEN", "127.0.0.1:65536"},

@@ -18,7 +18,13 @@ import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import check_schema, check_schema_state, install_fingerprint, refresh_schema_manifest, schema_status
-from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
+from lifecycle import (
+    check_local_isolation_env,
+    database_start_command,
+    owned_failed_unit,
+    service_start_action,
+    wait_database_ready,
+)
 from synthetic_accounts import provision_accounts
 
 root = Path.cwd()
@@ -697,6 +703,9 @@ with (base_state / "lifecycle.lock").open("a") as lock:
         reset_marker.unlink()
         print(f"Local profile {profile} reset. Run ./dev live up all --profile {profile} to rebuild it.")
     elif args.action == "up":
+        isolation_error = check_local_isolation_env(env)
+        if isolation_error:
+            raise SystemExit(isolation_error)
         up(selected_roles)
         if any(role != "operator" for role in selected_roles):
             from android import connect
@@ -714,6 +723,10 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             run(*compose, "stop")
     elif args.action == "check":
         from runtime_check import check_probe, smoke_probes
+
+        isolation_error = check_local_isolation_env(env)
+        if isolation_error:
+            raise SystemExit(isolation_error)
 
         selected = list(roles) if "all" in args.services else list(dict.fromkeys(args.services))
         if not selected:

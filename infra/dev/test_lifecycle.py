@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-from lifecycle import owned_failed_unit, service_start_action
+from lifecycle import check_local_isolation_env, owned_failed_unit, service_start_action
 
 
 class ServiceStartActionTests(unittest.TestCase):
@@ -27,6 +27,16 @@ class FailedUnitOwnershipTests(unittest.TestCase):
                            ("Transient", "no"), ("FragmentPath", "/etc/systemd/user/" + name)]:
             with self.subTest(key=key):
                 self.assertFalse(owned_failed_unit(name, {**failed, key: wrong}, runtime))
+
+
+class LocalIsolationTests(unittest.TestCase):
+    def test_rejects_external_fcm_configuration(self):
+        self.assertIsNone(check_local_isolation_env({}))
+        self.assertIsNone(check_local_isolation_env({"BTHWANI_FCM_PROJECT_ID": ""}))
+        self.assertIn(
+            "BTHWANI_FCM_PROJECT_ID",
+            check_local_isolation_env({"BTHWANI_FCM_PROJECT_ID": "demo-project-123"}),
+        )
 
 
 if __name__ == "__main__":
