@@ -119,6 +119,10 @@ Development Ready: reproducible build/run/test/restore; Product Ready: admitted 
 
 Apply verification effort by actual change impact and reversibility, not a fixed ceremony: local routine changes need focused checks; cross-domain, contract, persistent data, security and financial changes need affected-consumer, negative, concurrency and failure/recovery evidence and applicable review. Derive assertions from intended behavior and invariants, not merely observed implementation; prove significant checks can reject representative wrong behavior. Keep cheap feedback frequent, broaden verification when evidence is uncertain or impact grows, and never omit an applicable mandatory check for speed. Stop the affected integration if mandatory evidence fails or is missing; continue genuinely independent authorized work. Reuse the existing evidence model rather than creating a separate checklist authority.
 
+Run the Go race detector on affected packages during backend development. Run the full backend race suite for backend release verification and high-risk Go changes, including changes to shared state, concurrency, financial operations or cross-domain behavior. Include affected callers when the change crosses package boundaries. The full backend CI check remains required.
+
+On Linux, race detection requires a C compiler and `CGO_ENABLED=1`. From the repository root, use `CGO_ENABLED=1 go -C backend test -mod=readonly -race ./...` for the full suite, or replace `./...` with the affected package paths for focused checks. Add `-count=1` when a fresh test execution is needed. Record unavailable or failed mandatory checks as gaps. Race detection covers only executed paths, so retain applicable concurrency and integration tests.
+
 For governance audits, compare the approved main authorities with the exact
 candidate and identify which findings depend on unmerged changes. Trace each
 material claim through the role, contract, owning code and SQL, failure and
