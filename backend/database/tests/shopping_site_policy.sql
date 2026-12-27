@@ -1,4 +1,4 @@
--- Site policy starts unpublished and requires a separately provisioned publisher.
+-- Initial sites are withdrawn and publication requires a separately provisioned publisher.
 BEGIN;
 INSERT INTO identity.people(id) VALUES (992971),(992972);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
@@ -43,6 +43,14 @@ BEGIN
  IF shopping.save_site(publisher,(site->>'id')::bigint,NULL,1,'Changed','policy.example',true)<>'409'::jsonb THEN
   RAISE EXCEPTION 'conflicting site update did not fail';
  END IF;
+ PERFORM shopping.save_site(publisher,(site->>'id')::bigint,NULL,2,'Changed','policy.example',true);
+ IF shopping.save_site(publisher,0,key,NULL,'Synthetic','policy.example',true)<>site OR
+    shopping.save_site(publisher,(site->>'id')::bigint,NULL,1,'Synthetic','policy.example',false)<>result THEN
+  RAISE EXCEPTION 'historical publication replay changed after a later revision';
+ END IF;
+ IF shopping.save_site(publisher,(site->>'id')::bigint,NULL,1,'Other','policy.example',false)<>'409'::jsonb THEN
+  RAISE EXCEPTION 'conflicting historical update replay succeeded';
+ END IF;
 END;
 $$;
 RESET ROLE;
@@ -59,7 +67,8 @@ $$;
 RESET ROLE;
 DO $$
 BEGIN
- IF (SELECT count(*) FROM shopping.site_revisions WHERE publisher_id=992971)<>2 THEN
+ IF (SELECT count(*) FROM shopping.site_revisions WHERE publisher_id=992971)<>3 OR
+    (SELECT count(*) FROM shopping.site_revisions WHERE origin='migration' AND publisher_id IS NULL)<>3 THEN
   RAISE EXCEPTION 'publication history is missing or duplicated';
  END IF;
 END;

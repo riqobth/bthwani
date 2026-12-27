@@ -106,13 +106,21 @@ async function verify(){
   await op.getByRole('switch',{name:'إتاحة الموقع للطلبات الجديدة'}).click();
   await op.getByRole('checkbox',{name:'أؤكد اعتماد هذا النطاق لإتاحته للطلبات الجديدة'}).check();
   await op.route(u=>u.pathname==='/operator/shopping/sites',async route=>{
-   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+   const response=await route.fetch();assert.equal(response.status(),200);
+   const createdSite=await response.json();
+   const changed=await op.request.put(origin+'/operator/shopping/sites/'+createdSite.id,{headers:{Origin:origin},data:{
+    name:'Browser synthetic changed',domain:createdSite.domain,active:false,revision:createdSite.revision,
+   }});
+   assert.equal(changed.status(),200);
+   await route.abort('failed');
   },{times:1});
   await siteForm.locator('button[type="submit"]').click();
-  await op.getByText('توجد بيانات مطابقة. أعد المحاولة بالمفتاح نفسه للتحقق من نتيجة الإضافة.',{exact:true}).waitFor();
-  await siteForm.locator('button[type="submit"]').click();
+  await op.getByText('لم تتأكد نتيجة الحفظ. أعد محاولة العملية المحفوظة للتحقق.',{exact:true}).waitFor();
+  await op.reload();
+  await openOperatorSection(op,'الشراء من المواقع العالمية');
+  await button(op,'إعادة محاولة العملية المحفوظة').click();
   const siteRow=(name,domain,state)=>op.locator('.ant-list-item').filter({hasText:name+' · '+domain+' · '+state});
-  await siteRow('Browser synthetic','browser-shopping.example','نشط').waitFor();
+  await siteRow('Browser synthetic changed','browser-shopping.example','متوقف').waitFor();
   stage='publish and withdraw named sites';
   const presets=[['شي إن','shein.com'],['علي بابا','alibaba.com'],['نون','noon.com']];
   const setSiteActive=async (name,domain,active)=>{

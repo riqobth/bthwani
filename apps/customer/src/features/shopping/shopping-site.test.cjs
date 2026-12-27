@@ -14,6 +14,7 @@ test('recognizes only active registered domains and selects the most specific ma
  assert.equal(shoppingSiteForUrl('https://www.shein.com/item',sites)?.id,1);
  assert.equal(shoppingSiteForUrl(' https://shop.shein.com/item?x=1 ',sites)?.id,2);
  assert.equal(shoppingSiteForUrl('https://noon.com/item',sites),undefined);
+ assert.equal(shoppingSiteForUrl('https://other.shein.com/item',sites),undefined);
  assert.equal(shoppingSiteForUrl('https://not-shein.com/item',sites),undefined);
  assert.equal(shoppingSiteForUrl('https://shein.com.evil.example/item',sites),undefined);
 });

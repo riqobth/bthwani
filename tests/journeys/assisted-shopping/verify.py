@@ -189,7 +189,11 @@ def verify(h,operator,customer,other):
             f"SELECT count(*) FROM shopping.requests r JOIN shopping.hub_receipts h ON h.request_id=r.id "
             f"WHERE r.id={int(receipt['id'])} AND r.state='received_hub' AND h.condition_note='sealed browser box'")=="1")
         h.check("Browser site publication recovered without duplication",h.sql(
-            "SELECT count(*) FROM shopping.site_revisions WHERE domain='browser-shopping.example'")=="1")
+            "SELECT count(*) FROM shopping.site_revisions WHERE domain='browser-shopping.example' "
+            "AND ((revision=1 AND name='Browser synthetic' AND active) OR "
+            "(revision=2 AND name='Browser synthetic changed' AND NOT active))")=="2" and h.sql(
+            "SELECT count(*) FROM shopping.sites WHERE domain='browser-shopping.example' "
+            "AND revision=2 AND NOT active")=="1")
         h.check("Browser saved the one-time destination",h.sql(
             f"SELECT address FROM shopping.delivery_destinations WHERE request_id={int(receipt['manualId'])}")=="Browser street")
         h.check("Browser recovered the historical destination attachment",h.sql(

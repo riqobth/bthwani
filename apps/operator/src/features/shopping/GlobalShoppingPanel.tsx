@@ -136,7 +136,7 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
  }
  function next(cursor:number|undefined,trail:(number|undefined)[]){setHistory(trail);setBefore(cursor)}
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
-  <ShoppingSitesPanel {...{client,session,active}}/>
+  <ShoppingSitesPanel {...{client,session,active,scope}}/>
   <ShoppingGroups {...{client,session,scope,active,capture,handle}} version={groupVersion} onChanged={async()=>{setGroupVersion(v=>v+1);await refresh(before)}}/>
   <ShoppingGroupHub {...{client,session,scope,active,capture,handle}} version={groupVersion} onChanged={async()=>{setGroupVersion(v=>v+1);await refresh(before)}}/>
   <ShoppingHubReceipts {...{client,session,scope,active,capture,handle}} changeToken={rows.map(r=>`${r.id}:${r.revision}`).join(',')}

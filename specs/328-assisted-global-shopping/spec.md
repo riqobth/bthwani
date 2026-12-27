@@ -17,8 +17,10 @@ acceptance before any purchase is attempted.
 Customers choose from the active sites maintained in the Operator workspace.
 The form may select a site from a matching product link and lets the Customer
 choose or correct it. A new request requires an active site and an HTTPS link
-under its registered domain. Disabling a site removes it from new requests.
-An identical retry of a previously recorded request returns its original result.
+to its configured host or its `www` alias. Other hosts need their own published
+site entry. Disabling a site removes it from new requests. An identical retry
+of a site-bound request returns its original result. Older requests without a
+site are recovered by request key.
 
 The Customer selects a saved delivery address or enters a one-time address in an
 active service area. A map pin is optional, as in Store checkout. The request
@@ -105,9 +107,28 @@ without verified evidence require authorized recovery.
 ## Site publication authority
 
 The owner approves the assisted shopping journey and requires separate
-authorization for supported sites. Sites start unpublished. Only an active
-Operator with the independently provisioned site publisher grant can publish,
-change or withdraw a site. Each change records the publisher and exact
-revision. Existing requests retain their captured site name and can replay
-after withdrawal. Publishing a site does not authorize a purchase, payment,
-provider integration or commercial terms.
+authorization for supported sites. The Operator form defaults new sites to
+inactive. An active Operator with the independently provisioned site publisher
+grant can publish a site on creation or change or withdraw an existing site.
+Runtime changes record the publisher and revision. Migration 337 withdraws
+initial sites without recorded approval and records those withdrawals as
+migration events. Existing site-bound requests retain their captured site name
+and can replay after withdrawal. Publishing a site does not authorize a
+purchase, payment, provider integration or commercial terms.
+
+The Customer reads active sites from the shopping registry. The Operator uses
+the same registry through the publisher-authorized write contract. The database
+owns the grant check, revision history and request host validation. Replays
+return the original published revision even if a later revision changed it.
+
+Accepting arbitrary product links would bypass site selection. Allowing every
+Operator to edit sites would couple daily sourcing to publication authority.
+The separate publisher grant keeps those responsibilities distinct and requires
+owner provisioning. The registry supports up to 100 entries. Writes serialize
+against other site changes and retain revisions so a lost response can be
+retried safely. Revoked publishers cannot replay writes.
+
+Acceptance covers ungranted and revoked publishers, recorded migration and
+publisher revisions, conflicting writes, replay after later changes, exact-host
+matching, withdrawal for new requests and recovery of existing requests. Site
+publication grants no purchase authority.

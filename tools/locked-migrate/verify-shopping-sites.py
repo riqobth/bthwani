@@ -77,6 +77,10 @@ def main():
                 run("docker", "exec", "-i", name, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
                     "-U", "postgres", "-d", "stores", stdin=stream)
             print("PASS site publication authority, revision, withdrawal and replay", flush=True)
+            with (ROOT / "backend/database/tests/shopping_destination_runtime.sql").open() as stream:
+                run("docker", "exec", "-i", name, "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", "stores", stdin=stream)
+            print("PASS configured host matching and destination recovery", flush=True)
             if not args.fixture_only:
                 sql("""INSERT INTO identity.people(id) VALUES(992981);
                     INSERT INTO identity.identity_links(provider_subject,person_id)

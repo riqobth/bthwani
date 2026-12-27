@@ -39,6 +39,11 @@ BEGIN
   RAISE EXCEPTION 'legacy or direct destination access is available';
  END IF;
  BEGIN
+  PERFORM * FROM shopping.create_request_for_site(customer,gen_random_uuid(),'https://other.shopping.example/item','',1,selected,approved_site);
+  RAISE EXCEPTION 'unpublished subdomain accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+ BEGIN
   PERFORM * FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,
    '{"kind":"saved","addressId":992931,"addressRevision":"1"}',approved_site);
   RAISE EXCEPTION 'foreign address accepted';
@@ -50,7 +55,7 @@ BEGIN
   RAISE EXCEPTION 'unpaired coordinates accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
- SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,selected,approved_site);
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://www.shopping.example/item','',1,selected,approved_site);
  IF NOT EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(customer,key)
   WHERE destination->>'address'='Original street' AND destination->>'latitude'='15.2') THEN
   RAISE EXCEPTION 'customer snapshot missing';
@@ -99,7 +104,7 @@ DECLARE
  selected jsonb := '{"kind":"saved","addressId":992930,"addressRevision":"1"}';
  rid bigint;
 BEGIN
- SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://shopping.example/item','',1,selected,approved_site);
+ SELECT id INTO rid FROM shopping.create_request_for_site(customer,key,'https://www.shopping.example/item','',1,selected,approved_site);
  IF NOT EXISTS (SELECT FROM shopping.customer_request_with_destination_by_key(customer,key)
   WHERE destination->>'address'='Original street') THEN RAISE EXCEPTION 'deleted address changed snapshot'; END IF;
  BEGIN

@@ -116,7 +116,7 @@ own detailed access through its future assignment and custody contract.
   snapshot. The existing Store delivery foreign key cannot serve as that map.
   No Captain access or grouped assignment is enabled by this change.
 
-### Hub intake
+## Hub intake
 
 Migration 300 binds a new receipt to the confirmed purchase attempt for the
 same request. Lock the active operator and grant during the write, then lock
@@ -136,9 +136,11 @@ operations. No reference code or visual assets are imported.
 
 Migration 337 withdraws the unapproved seeded sites, preserves existing
 requests and introduces a separately provisioned publisher grant and
-attributable site revisions. Operator Web requires explicit confirmation
-before publishing. A lost response is reconciled against the registry or
-retried with the original command. No publisher grants or active sites are
+site revisions. It records the initial withdrawals as migration events.
+Operator Web requires explicit confirmation before publishing. A lost response
+is retried against the original revision, including after later changes.
+The registry matches the configured host and its `www` alias. Other hosts
+require their own published entry. No publisher grants or active sites are
 seeded in production migrations.
 
 The Customer creation checkpoint now binds the site and destination to the
