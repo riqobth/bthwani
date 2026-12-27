@@ -219,6 +219,9 @@ def main():
             if sql(redeem % 901003, "refund_check") != "conflict":
                 raise RuntimeError("Expired coupon was redeemed")
 
+            sql((RETURN_TESTS / "discounted_refund_seed.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "discounted_refund_verify.sql").read_text(), "refund_check")
+
             dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
                        capture_output=True).stdout
             sql("CREATE DATABASE restored;")
