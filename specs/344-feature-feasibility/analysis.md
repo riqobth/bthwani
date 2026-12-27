@@ -53,10 +53,19 @@ of the Operator's local study while switching sections. Customer scoped axe
 checks passed. Desktop Operator and compact Customer and Merchant screens
 were inspected visually.
 
-The 100x sample in `verify/mutation/feasibility-scenarios.txt` covered
+The earlier 100x sample covered
 delivery lines 1–79. It caught 38 of 40 planted edits. The two survivors
 changed the unused estimate input from zero to one and the renewal day
 minimum from zero to one. The first does not affect the calculation used
 here. The second rejects day zero, when a valid plan cannot yet renew.
 This sample does not establish complete coverage. No independent review,
 production activation, real billing or cross-domain persistence was verified.
+
+The local comparison now plots savings and platform delivery costs for two
+editable plans and reports the first covered order count that breaks even.
+The prize study can draw a random result using browser cryptographic randomness
+and the existing budget and duplicate checks. These actions remain in memory.
+The current 100x exhaustive sample of lines 18–40 caught 12 of 16 edits.
+Two survivors change TypeScript types and two change the zero-fee branch
+without changing the returned result. The report is in
+`verify/mutation/feasibility-scenarios.txt`.

@@ -15,6 +15,18 @@ export function estimateDelivery(input: { price: number; fee: number; cost: numb
   return { covered, savings: covered * fee - price, margin: price - covered * cost, maximumCost: included * cost };
 }
 
+// First covered order count at which avoided fees meet the proposed price.
+// A null result means the plan cannot break even within its coverage.
+export function deliveryBreakEven(price: number, fee: number, included: number): number | null {
+  integer(price, 0, 1_000_000);
+  integer(fee, 0, 1_000_000);
+  integer(included, 1, 1_000);
+  if (price === 0) return 0;
+  if (fee === 0) return null;
+  const orders = Math.ceil(price / fee);
+  return orders <= included ? orders : null;
+}
+
 type DeliveryPlan = {
   price: number; fee: number; cost: number; included: number;
   durationDays?: number; minimumSubtotal?: number; storeIds?: string[];

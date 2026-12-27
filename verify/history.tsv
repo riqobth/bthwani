@@ -509,3 +509,7 @@ ts	id	event	commit	hash	note	result
 2026-12-27T02:06:32Z	feasibility-scenarios	mutate	30004504	f473db1724345f54	killed 29, survived 11, invalid 0. 40 planted of 125 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 29 of 40
 2026-12-27T02:06:56Z	feasibility-scenarios	run	30004504	f473db1724345f54	exit 0, 0.2 s	holds
 2026-12-27T02:07:03Z	feasibility-scenarios	mutate	30004504	f473db1724345f54	killed 38, survived 2, invalid 0. 40 planted of 125 possible, seed 1. Report in verify/mutation/feasibility-scenarios.txt	killed 38 of 40
+2026-12-27T02:11:52Z	feasibility-scenarios	run	1b56497f	e01a761994d95d41	exit 0, 0.4 s	holds
+2026-12-27T02:12:44Z	feasibility-scenarios	run	1b56497f	e01a761994d95d41	exit 0, 0.2 s	holds
+2026-12-27T02:12:45Z	feasibility-scenarios	sync	1b56497f	e01a761994d95d41	Reviewed delivery break-even bounds and tested zero fee, free plans and coverage limits.	holds
+2026-12-27T02:12:48Z	feasibility-scenarios	mutate	1b56497f	e01a761994d95d41	killed 12, survived 4, invalid 0. 16 planted. Report in verify/mutation/feasibility-scenarios.txt	killed 12 of 16

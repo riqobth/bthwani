@@ -4,10 +4,19 @@ const source = process.env.BTHWANI_CLIENT_TEST_OUTPUT
   ? require('node:path').join(process.env.BTHWANI_CLIENT_TEST_OUTPUT, 'apps/operator/src/features/feasibility/feasibility.js')
   : './feasibility.ts';
 const {
-  estimateDelivery, estimateWheel, drawWheel, createListing, changeListing,
+  estimateDelivery, deliveryBreakEven, estimateWheel, drawWheel, createListing, changeListing,
   startDeliveryPlan, useDeliveryPlan, cancelDeliveryPlan, renewDeliveryPlan,
   createBudget, reserveBudget, markUnknown, settleBudget, stopBudget, estimateIntelligencePlan,
 } = require(source);
+
+test('delivery comparison finds the first covered order count or reports no break-even', () => {
+  assert.equal(deliveryBreakEven(1200, 400, 4), 3);
+  assert.equal(deliveryBreakEven(1201, 400, 4), 4);
+  assert.equal(deliveryBreakEven(1601, 400, 4), null);
+  assert.equal(deliveryBreakEven(0, 0, 1), 0);
+  assert.equal(deliveryBreakEven(1, 0, 1), null);
+  assert.throws(()=>deliveryBreakEven(1, 1, 0));
+});
 
 test('delivery estimates cap covered orders and distinguish customer savings from platform margin', () => {
   assert.deepEqual(estimateDelivery({ price: 1200, fee: 400, cost: 250, included: 4, used: 6 }),

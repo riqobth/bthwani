@@ -24,6 +24,11 @@ async function verify() {
     });
     await page.goto(origin + '/#/delivery-subscriptions');
     await page.getByText('دراسة اشتراك التوصيل', { exact: true }).waitFor();
+    await page.getByRole('button',{name:'مقارنة خطة تجريبية ثانية'}).click();
+    await page.getByLabel('سعر الخطة الثانية').fill('3000');
+    await page.getByRole('img',{name:'رسم صافي التوفير وتكلفة المنصة للخطة الأولى والثانية'}).waitFor();
+    await page.getByText(/التعادل للعميل غير ممكن ضمن الحد/).waitFor();
+    await page.getByRole('button',{name:'إغلاق المقارنة'}).click();
     if (process.env.BTHWANI_FEASIBILITY_SCREENSHOT) {
       await page.getByRole('region', { name: 'اشتراكات التوصيل' }).screenshot({
         path: process.env.BTHWANI_FEASIBILITY_SCREENSHOT,
@@ -71,6 +76,9 @@ async function verify() {
     await page.getByLabel('معرّف المشارك التجريبي').fill('customer-1');
     await page.getByRole('button', { name: 'إجراء سحب تجريبي' }).click();
     await page.getByText('شارك هذا المستخدم في الفترة الحالية').waitFor();
+    await page.getByLabel('معرّف المشارك التجريبي').fill('customer-2');
+    await page.getByRole('button',{name:'سحب عشوائي تجريبي'}).click();
+    await page.getByText('customer-2',{exact:true}).waitFor();
     await page.getByRole('radio', { name: 'الإعلانات المبوبة' }).click();
     await page.getByRole('button', { name: 'حفظ المسودة' }).click();
     await page.getByRole('button', { name: 'إرسال للمراجعة' }).click();

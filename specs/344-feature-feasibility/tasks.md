@@ -12,5 +12,6 @@
   order value, customer preview and explicit renewal simulation.
 - [x] Verify the new destinations in the affected Web applications and record
   the current results.
+- [x] Add local plan comparison, a savings and cost chart, and random prize draws.
 - [ ] Implement any approved production-capable lifecycle after domain and
   commercial decisions. No activation is included in this study.

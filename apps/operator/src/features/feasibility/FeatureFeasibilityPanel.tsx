@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import {useNavigate} from 'react-router';
-import { Alert, Button, Card, Checkbox, Input, InputNumber, Radio, Select, Space, Statistic, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Input, InputNumber, Radio, Select, Space, Statistic, Typography, theme as antTheme } from 'antd';
 import {
-  budgetUsed, changeListing, createBudget, createListing, drawWheel, estimateDelivery, estimateWheel, estimateIntelligencePlan,
+  budgetUsed, changeListing, createBudget, createListing, drawWheel, estimateDelivery, deliveryBreakEven, estimateWheel, estimateIntelligencePlan,
   cancelDeliveryPlan, renewDeliveryPlan, startDeliveryPlan, useDeliveryPlan as consumeDeliveryPlan,
   listingCategories, markUnknown, reserveBudget, settleBudget, stopBudget, wheelPrizes,
   type Budget, type Listing, type ListingAction, type ListingCategory,
@@ -34,8 +34,39 @@ const studyStores = [
   { id: 'restaurant-2', label: 'مطعم تجريبي ٢' },
   { id: 'store-1', label: 'متجر تجريبي ١' },
 ];
+function DeliveryChart({first,second}:{first:typeof initialDelivery;second:typeof initialDelivery}){
+  const {token}=antTheme.useToken();
+  const count=Math.max(first.included,second.included);
+  const estimates=[first,second].map(plan=>Array.from({length:count+1},(_,used)=>estimateDelivery({...plan,used})));
+  const series=estimates.flatMap((values,index)=>[
+    {id:index===0?'first-savings':'second-savings',color:index===0?token.colorPrimary:token.colorSuccess,
+      label:index===0?'توفير الخطة الأولى':'توفير الخطة الثانية',dashed:false,values:values.map(v=>v.savings)},
+    {id:index===0?'first-cost':'second-cost',color:index===0?token.colorPrimary:token.colorSuccess,
+      label:index===0?'تكلفة الخطة الأولى':'تكلفة الخطة الثانية',dashed:true,values:values.map(v=>v.covered*(index===0?first.cost:second.cost))},
+  ]);
+  const all=series.flatMap(s=>s.values);
+  const min=Math.min(0,...all),max=Math.max(0,...all);
+  const x=(n:number)=>12+396*n/count;
+  const y=(n:number)=>12+146*(max-n)/(max-min||1);
+  return <Space orientation="vertical" style={{width:'100%'}}>
+    <Typography.Text strong>توفير العميل وتكلفة المنصة حسب عدد التوصيلات</Typography.Text>
+    <svg viewBox="0 0 420 170" role="img" aria-label="رسم صافي التوفير وتكلفة المنصة للخطة الأولى والثانية"
+      style={{width:'100%',maxHeight:240}}>
+      <line x1="12" x2="408" y1={y(0)} y2={y(0)} stroke={token.colorBorder} strokeDasharray="4 4"/>
+      {series.map(s=><polyline key={s.id} fill="none" stroke={s.color} strokeWidth="2.5" strokeDasharray={s.dashed?'6 4':undefined}
+        points={s.values.map((value,n)=>`${x(n)},${y(value)}`).join(' ')}/>)}
+    </svg>
+    <Typography.Text type="secondary">المحور الأفقي عدد التوصيلات من 0 إلى {count}، وخط الصفر يحدد التعادل. الخطوط المتقطعة تمثل التكلفة.</Typography.Text>
+    <Space wrap>{series.map(s=><Typography.Text key={s.id}>
+      <span style={{display:'inline-block',width:16,borderTop:`3px ${s.dashed?'dashed':'solid'} ${s.color}`,marginInlineEnd:6}}/>
+      {s.label}
+    </Typography.Text>)}</Space>
+  </Space>;
+}
 function DeliveryStudy() {
   const [input, setInput] = useState(initialDelivery);
+  const [comparison, setComparison] = useState(false);
+  const [alternative, setAlternative] = useState({price:1800,included:6});
   const [stores, setStores] = useState<string[]>(['restaurant-1', 'store-1']);
   const [subscription, setSubscription] = useState<ReturnType<typeof startDeliveryPlan> | null>(null);
   const [consent, setConsent] = useState(false);
@@ -81,6 +112,29 @@ function DeliveryStudy() {
       <Card size="small"><Statistic title={'هامش المنصة التقديري (' + units + ')'} value={result.margin} /></Card>
       <Card size="small"><Statistic title={'أقصى تكلفة للخطة (' + units + ')'} value={result.maximumCost} /></Card>
     </div> : <Alert type="warning" title="أدخل عددًا موجبًا للتوصيلات المشمولة" />}
+    <Button aria-expanded={comparison} onClick={()=>setComparison(value=>!value)}>
+      {comparison?'إغلاق المقارنة':'مقارنة خطة تجريبية ثانية'}
+    </Button>
+    {comparison&&result?<Card size="small" title="مقارنة الخطط">
+      <Space orientation="vertical" style={{width:'100%'}}>
+        <Typography.Text>تستخدم الخطتان الرسم والتكلفة والمدة والطلب المتوقع نفسها.</Typography.Text>
+        <div style={grid}>
+          <NumberField label="سعر الخطة الثانية" id="alternative-price" value={alternative.price} max={1_000_000}
+            onChange={price=>setAlternative(old=>({...old,price}))}/>
+          <NumberField label="توصيلات الخطة الثانية" id="alternative-included" value={alternative.included} max={1000}
+            onChange={included=>setAlternative(old=>({...old,included}))}/>
+        </div>
+        {alternative.included>0?([['الخطة الأولى',input],['الخطة الثانية',{...input,...alternative}]] as const).map(([label,plan])=>{
+          const estimate=estimateDelivery(plan);
+          const threshold=deliveryBreakEven(plan.price,plan.fee,plan.included);
+          return <Card key={label} size="small" title={label}>
+            <Typography.Text>التعادل للعميل {threshold===null?'غير ممكن ضمن الحد':threshold+' توصيلات'}</Typography.Text><br/>
+            <Typography.Text>صافي التوفير {estimate.savings} · هامش المنصة {estimate.margin} · أقصى تكلفة {estimate.maximumCost} ({units})</Typography.Text>
+          </Card>;
+        }):<Alert type="warning" title="أدخل عددًا موجبًا لتوصيلات الخطة الثانية"/>}
+        {alternative.included>0?<DeliveryChart first={input} second={{...input,...alternative}}/>:null}
+      </Space>
+    </Card>:null}
     <Space wrap>
       <Button onClick={() => changePlan(() => { setInput(initialDelivery); setStores(['restaurant-1', 'store-1']); })}>إعادة القيم المقترحة</Button>
       <Button aria-expanded={preview} onClick={() => setPreview(value => !value)}>{preview ? 'إغلاق معاينة العميل' : 'معاينة صفحة العميل'}</Button>
@@ -157,8 +211,8 @@ function WheelStudy() {
   const [wheel, setWheel] = useState(initialWheel);
   const [error, setError] = useState('');
   const estimate = estimateWheel(participants);
-  function spin() {
-    attempt(() => drawWheel(wheel, participant, roll, budget), next => {
+  function spin(value=roll) {
+    attempt(() => drawWheel(wheel, participant, value, budget), next => {
       setWheel(next);
       const last = next.draws[next.draws.length - 1];
       if (last) setParticipant('customer-' + (next.draws.length + 1));
@@ -168,7 +222,9 @@ function WheelStudy() {
     const sample = new Uint32Array(1);
     const ceiling = Math.floor(0x1_0000_0000 / 10000) * 10000;
     do { crypto.getRandomValues(sample); } while ((sample[0] ?? ceiling) >= ceiling);
-    setRoll((sample[0] ?? 0) % 10000);
+    const value=(sample[0] ?? 0) % 10000;
+    setRoll(value);
+    return value;
   }
   return <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
     <Typography.Paragraph>عجلة مجانية بمشاركة واحدة لكل عميل في فترة التجربة. تُفحص الميزانية قبل السحب لتغطية أكبر جائزة محتملة. الجوائز هنا قيم افتراضية.</Typography.Paragraph>
@@ -187,7 +243,8 @@ function WheelStudy() {
       <Card size="small"><Statistic title="أقصى تكلفة محتملة" value={estimate.maximum} /></Card>
     </div>
     {estimate.expected > budget ? <Alert type="warning" showIcon title="التكلفة المتوقعة تتجاوز ميزانية الجوائز" /> : null}
-    <Space wrap><Button onClick={randomRoll}>توليد رقم تجريبي</Button><Button type="primary" onClick={spin}>إجراء سحب تجريبي</Button>
+    <Space wrap><Button onClick={randomRoll}>توليد رقم تجريبي</Button><Button type="primary" onClick={()=>spin()}>إجراء سحب تجريبي</Button>
+      <Button onClick={()=>spin(randomRoll())}>سحب عشوائي تجريبي</Button>
       <Button onClick={() => { setWheel(initialWheel); setParticipant('customer-1'); setRoll(0); setError(''); }}>إعادة التجربة</Button></Space>
     {error ? <Alert type="warning" showIcon title={error} /> : null}
     <div style={grid}><Card size="small"><Statistic title="عدد المشاركات" value={wheel.draws.length} /></Card>

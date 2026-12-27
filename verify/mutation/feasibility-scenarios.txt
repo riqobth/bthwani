@@ -1,15 +1,17 @@
 $ node --test apps/operator/src/features/feasibility/feasibility.test.cjs
 mutate feasibility-scenarios
-files apps/operator/src/features/feasibility/feasibility.ts (lines 1 to 79)
-planted 40 of 125 possible edits (sampled, seed 1, at most 40).
-killed    38. The check failed on a planted defect.
-survived  2. The check passed with the defect in place.
+files apps/operator/src/features/feasibility/feasibility.ts (lines 18 to 40)
+planted 16 edits, every one this command can make here.
+killed    12. The check failed on a planted defect.
+survived  4. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     38 of 40 caught of the defects that ran, 95%.
+score     12 of 16 caught of the defects that ran, 75%.
 
 survivors. Each is a defect the check did not notice.
-  apps/operator/src/features/feasibility/feasibility.ts:33  number: 0 becomes 1
-  apps/operator/src/features/feasibility/feasibility.ts:75  number: 0 becomes 1
+  apps/operator/src/features/feasibility/feasibility.ts:25  condition: fee === 0 becomes false
+  apps/operator/src/features/feasibility/feasibility.ts:25  number: 0 becomes 1
+  apps/operator/src/features/feasibility/feasibility.ts:38  word: 'active' becomes 'cancel_scheduled'
+  apps/operator/src/features/feasibility/feasibility.ts:38  word: 'cancel_scheduled' becomes 'active'
 
 next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
@@ -19,43 +21,19 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    apps/operator/src/features/feasibility/feasibility.ts:4  condition: !Number.isSafeInteger(value) || value < min || value > max becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:9  number: 0 becomes 1. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:31  boolean: false becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:32  number: 0 becomes 1. exit 1
-  survived  apps/operator/src/features/feasibility/feasibility.ts:33  number: 0 becomes 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:34  condition: !consent becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:35  number: 365 becomes 366. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:36  condition: day + duration > 36_500 becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:36  arithmetic: + becomes -. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:37  condition: plan.minimumSubtotal !== undefined becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:37  condition: plan.minimumSubtotal !== undefined becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:37  number: 0 becomes 1. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:38  operand: delete && (plan.storeIds.length < 1 || plan.storeIds.length > 100 || new Set(plan.storeIds).size !==.... exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:38  number: 1 becomes 0. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:45  compare: === becomes !==. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:47  compare: === becomes !==. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:54  number: 0 becomes 1. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:56  condition: subscription.plan.storeIds && (!details || !subscription.plan.storeIds.includes(details.storeId)) becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:56  condition: subscription.plan.storeIds && (!details || !subscription.plan.storeIds.includes(details.storeId)) becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:56  operand: delete && (!details || !subscription.plan.storeIds.includes(details.storeId)). exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:59  number: 0 becomes 1. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:60  throw: delete throw new Error('قيمة الطلب أقل من الحد التجريبي');. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:61  condition: day < subscription.startsDay becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:61  compare: < becomes <=. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:62  condition: subscription.orders.includes(order) becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:63  condition: day >= subscription.endsDay becomes true. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:63  condition: day >= subscription.endsDay becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:64  condition: subscription.orders.length >= subscription.plan.included becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:69  number: 0 becomes 1. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:70  operand: delete day < subscription.startsDay ||. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:70  compare: < becomes <=. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:70  compare: >= becomes >. exit 1
-  survived  apps/operator/src/features/feasibility/feasibility.ts:75  number: 0 becomes 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:76  condition: subscription.state !== 'active' || !subscription.renewalConsent || !consent || day <... becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:76  operand: delete subscription.state !== 'active' ||. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:76  operand: delete || !subscription.renewalConsent. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:76  logic: || becomes &&. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:77  throw: delete throw new Error('التجديد غير متاح دون موافقة سابقة وتأكيد الشروط');. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:78  boolean: true becomes false. exit 1
-  killed    apps/operator/src/features/feasibility/feasibility.ts:78  boolean: true becomes false. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:21  number: 0 becomes 1. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:22  number: 0 becomes 1. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:23  number: 1 becomes 0. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:24  condition: price === 0 becomes true. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:24  condition: price === 0 becomes false. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:24  compare: === becomes !==. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:24  number: 0 becomes 1. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:24  number: 0 becomes 1. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:25  condition: fee === 0 becomes true. exit 1
+  survived  apps/operator/src/features/feasibility/feasibility.ts:25  condition: fee === 0 becomes false
+  killed    apps/operator/src/features/feasibility/feasibility.ts:25  compare: === becomes !==. exit 1
+  survived  apps/operator/src/features/feasibility/feasibility.ts:25  number: 0 becomes 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:26  arithmetic: / becomes *. exit 1
+  killed    apps/operator/src/features/feasibility/feasibility.ts:27  compare: <= becomes <. exit 1
+  survived  apps/operator/src/features/feasibility/feasibility.ts:38  word: 'active' becomes 'cancel_scheduled'
+  survived  apps/operator/src/features/feasibility/feasibility.ts:38  word: 'cancel_scheduled' becomes 'active'

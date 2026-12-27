@@ -17,6 +17,10 @@ or call a model provider.
   the Operator's marketing navigation and preview the customer details.
   Customer and Merchant subscription destinations explain the unavailable
   state without publishing the study or enabling a purchase.
+- **Plan comparison.** Compare two editable synthetic plans using the same
+  expected demand and delivery costs. Show break-even coverage, customer
+  savings and platform cost by delivery count. The prize study also supports
+  a local random draw with the existing budget and duplicate checks.
 - **Prize wheel.** A free, limited participation campaign uses published
   odds, one participation per person per campaign period and a funded prize
   ceiling. Compare expected and worst-case costs. Reserve enough for the
