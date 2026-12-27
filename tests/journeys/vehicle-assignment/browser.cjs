@@ -41,7 +41,7 @@ async function verify() {
     await panel.getByText('verified', { exact: true }).waitFor();
 
     // Publish each explicitly reviewed policy, including shopping.
-    for (const [svc, label] of [['store', 'توصيل المتاجر'], ['ride', 'الرحلات'], ['parcel', 'الطرود'], ['shopping', 'التسوق العالمي']]) {
+    for (const [svc, label] of [['store', 'توصيل المتاجر'], ['ride', 'الرحلات'], ['parcel', 'وصل لي'], ['shopping', 'التسوق العالمي']]) {
       if (svc !== 'store') {
         await panel.getByRole('combobox').first().click();
         await op.locator('.ant-select-item-option').filter({ hasText: label }).click();
@@ -134,7 +134,7 @@ async function verify() {
     await capPanel.getByText('فحص فرامل دوري', { exact: false }).waitFor();
     await capPanel.getByText('توصيل المتاجر: إصدار 1', { exact: true }).waitFor();
     await capPanel.getByText('الرحلات: إصدار 1', { exact: true }).waitFor();
-    await capPanel.getByText('الطرود: إصدار 1', { exact: true }).waitFor();
+    await capPanel.getByText('وصل لي: إصدار 1', { exact: true }).waitFor();
     await capPanel.getByText('التسوق العالمي: إصدار 1', { exact: true }).waitFor();
 
     // Denied read clears private assignment context

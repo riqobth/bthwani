@@ -68,7 +68,7 @@ def main() -> int:
         city_id = int(h.sql(f"SELECT geography.create_city('{op.subject}'::uuid, 'YE', 'Aden');"))
         area_id = int(h.sql(f"SELECT geography.create_service_area('{op.subject}'::uuid, {city_id}, 'Crater');"))
         h.sql(
-            f"SELECT merchants.save_draft('{owner.subject}'::uuid, {store_id}, 1, 'Dispatch Store', 'Aden', 'Main St', 'Grocery', 'submitted');"
+            f"SELECT merchants.save_categorized_draft('{owner.subject}'::uuid, {store_id}, 1, 'Dispatch Store', 'Aden', 'Main St', (SELECT id FROM merchants.discovery_categories WHERE destination='stores' AND name_ar='البقالات والسوبر ماركت'), 'submitted');"
             f"SELECT merchants.review_submission('{op.subject}'::uuid, {store_id}, 2, 'publish', '');"
             f"SELECT merchants.set_store_availability('{owner.subject}'::uuid, {store_id}, 1, true, '', true, true, next_service_area_ids => ARRAY[{area_id}]);"
         )
