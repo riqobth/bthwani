@@ -7,9 +7,11 @@ import {
   type ProductClient as Client,
   type Session,
 } from '@bthwani/api-client';
-import { Alert, Button, Card, Form, Input, Modal, Segmented, Space, Table, Tag, Typography } from 'antd';
-import { BannerFormFields, bannerRouteOptions as routeOptions, bannerToneMeta as toneMeta } from './BannerFormFields';
-import {BannerImageEditor} from './BannerImageEditor';
+import { Alert, Button, Card, Form, Modal, Segmented, Space, Table, Tag, Typography } from 'antd';
+import { BannerFormFields, bannerToneMeta as toneMeta } from './BannerFormFields';
+import { BannerImageEditor } from './BannerImageEditor';
+import { BannerScheduleModal } from './BannerScheduleModal';
+import { buildRoute, formatRouteLabel, parseRoute, sortBanners } from './banner-routes';
 import type { ColumnsType } from 'antd/es/table';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';
 
@@ -29,34 +31,6 @@ type BannerFormValues = {
   status: BannerStatus;
   sortOrder: number;
 };
-
-function parseRoute(targetRoute: string): { routeKind: string; storeId?: number } {
-  if (targetRoute.startsWith('store:')) {
-    const id = Number(targetRoute.slice(6));
-    if (Number.isSafeInteger(id) && id > 0) {
-      return { routeKind: 'store', storeId: id };
-    }
-  }
-  return { routeKind: routeOptions.some(o => o.value === targetRoute) ? targetRoute : 'none' };
-}
-
-function buildRoute(routeKind: string, storeId?: number): string {
-  if (routeKind === 'store' && storeId && Number.isSafeInteger(storeId) && storeId > 0) {
-    return `store:${storeId}`;
-  }
-  return routeKind;
-}
-
-function formatRouteLabel(route: string): string {
-  if (route.startsWith('store:')) {
-    return `متجر #${route.slice(6)}`;
-  }
-  return routeOptions.find(o => o.value === route)?.label ?? route;
-}
-
-function sortBanners(items: MerchandisingBanner[]): MerchandisingBanner[] {
-  return [...items].sort((a, b) => a.sortOrder - b.sortOrder || b.id - a.id);
-}
 
 type Props = {
   client: Client;
@@ -454,17 +428,17 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         onSaved={updated=>{setRows(prev=>sortBanners(prev.map(row=>row.id===updated.id?updated:row)));setImageBanner(null);setNotice('تم حفظ صورة اللافتة.');}}
         onUncertain={()=>{setImageBanner(null);setRows([]);void load().then(()=>setError('تعذّر تأكيد حفظ الصورة. راجع القائمة قبل المحاولة.'));}}/>:null}
 
-      <Modal open={scheduling!==null} title="فترة نشر اللافتة" okText="حفظ الفترة" cancelText="إلغاء"
-        confirmLoading={saving} onCancel={()=>setScheduling(null)} onOk={()=>void saveSchedule()}>
-        <Typography.Paragraph>الأوقات بالتوقيت العالمي UTC. اترك الحقل فارغاً لعدم تقييد الطرف المقابل.</Typography.Paragraph>
-        <Form.Item label="بداية النشر" htmlFor="banner-window-start">
-          <Input id="banner-window-start" type="datetime-local" step={1} value={windowStart} onChange={e=>setWindowStart(e.target.value)}/>
-        </Form.Item>
-        <Form.Item label="نهاية النشر" htmlFor="banner-window-end">
-          <Input id="banner-window-end" type="datetime-local" step={1} value={windowEnd} onChange={e=>setWindowEnd(e.target.value)}/>
-        </Form.Item>
-        {error?<Alert type="warning" showIcon title={error}/>:null}
-      </Modal>
+      <BannerScheduleModal
+        open={scheduling !== null}
+        saving={saving}
+        windowStart={windowStart}
+        windowEnd={windowEnd}
+        error={error}
+        onChangeStart={setWindowStart}
+        onChangeEnd={setWindowEnd}
+        onCancel={() => setScheduling(null)}
+        onSave={() => void saveSchedule()}
+      />
 
       <Modal
         open={editing !== null}
