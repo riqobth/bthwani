@@ -1,9 +1,9 @@
 import {useState} from 'react';
 import {Linking} from 'react-native';
 import type {PublishedStore} from '@bthwani/api-client';
-import {Body,Button,Row,Stack} from './components';
+import {Body,Button,Row,Stack} from '../components';
 import {storeMapUrl} from './store-map';
-import {localSimulation} from './local-simulation';
+import {localSimulation} from '../local-simulation';
 
 function MapConfirmation({url,hasPoint,preview,compact}:{url:string;hasPoint:boolean;preview:boolean;compact:boolean}){
  const [confirming,setConfirming]=useState(false);

@@ -184,6 +184,15 @@ function deliveryBoardBoundaryViolation(file, tree) {
  }
  return violations;
 }
+function filenameConventionViolation(file) {
+ const base = path.basename(file);
+ if (!/\.(ts|tsx)$/.test(base) || base.endsWith('.d.ts')) return;
+ const stem = base.replace(/(\.(native|web|test|spec))?\.(ts|tsx)$/, '');
+ // Reject camelCase filenames outside use* React hooks.
+ if (/^[a-z]+[A-Z][a-zA-Z0-9]*$/.test(stem) && !stem.startsWith('use')) {
+  return 'use PascalCase for components or kebab-case for modules/helpers (hooks use use*)';
+ }
+}
 function check() {
  const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
  const resolutionCache=ts.createModuleResolutionCache(root, f=>f, relativeResolutionOptions);
@@ -224,6 +233,8 @@ function check() {
    const {text,tree}=parsed.get(f);
    if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui-expo')
     for(const override of directionOverrides(f,text,tree))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
+   const nameViolation = filenameConventionViolation(f);
+   if (nameViolation) fail(path.relative(root,f),nameViolation);
    if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text,tree))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
    for(const violation of deliveryBoardBoundaryViolation(f,tree))fail(path.relative(root,f),violation);
    for(const spec of imports(f,text,tree)){
@@ -259,5 +270,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles,relativeImportExists,deliveryBoardBoundaryViolation};
+module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles,relativeImportExists,deliveryBoardBoundaryViolation,filenameConventionViolation};
 if(require.main===module)check();

@@ -1,10 +1,10 @@
 import {type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type HandoverMethod} from '@bthwani/api-client';
-import {Badge,Body,Button,Row,Stack} from './components';
+import {Badge,Body,Button,Row,Stack} from '../components';
 import Feather from '@expo/vector-icons/Feather';
 import {useState,type ReactNode} from 'react';
 import {Modal,Pressable,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
-import {useDesignTheme} from './theme/provider';
+import {useDesignTheme} from '../theme/provider';
 import {StoreFulfillment} from './storefront-fulfillment';
 import {StoreMapAction} from './storefront-map-action';
 

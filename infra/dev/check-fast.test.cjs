@@ -5,6 +5,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const test = require("node:test");
 const { collectChangedFiles, planChecks } = require("./check-fast.cjs");
+const { filenameConventionViolation } = require("./check-workspace.cjs");
 
 const ids = (files) => planChecks(files).map((step) => step.id);
 
@@ -58,4 +59,13 @@ test("collects literal paths from the branch, index and working tree", (t) => {
     "deleted.ts", "edited.ts", "old-branch.ts", "old-index.ts",
     "ملف\nمحلي.ts", "ملف الفرع.ts", "ملف المرحلة.ts",
   ]);
+});
+
+test("filename convention rejects camelCase outside use* hooks", () => {
+  assert.ok(filenameConventionViolation("apps/operator/src/features/fleet/vehicleLabels.ts"));
+  assert.ok(filenameConventionViolation("apps/captain/src/features/fleet/assignmentBinding.tsx"));
+  assert.equal(filenameConventionViolation("apps/captain/src/features/fleet/AssignmentBinding.tsx"), undefined);
+  assert.equal(filenameConventionViolation("apps/operator/src/features/fleet/vehicle-labels.ts"), undefined);
+  assert.equal(filenameConventionViolation("apps/merchant/src/features/orders/useMerchantOrders.ts"), undefined);
+  assert.equal(filenameConventionViolation("apps/operator/src/vite-env.d.ts"), undefined);
 });

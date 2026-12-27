@@ -1,8 +1,8 @@
 import {useState,type ReactNode} from 'react';
 import {formatMoney,storeSections,type StoreAppearance,type StoreSection,type StoreCoupon} from '@bthwani/api-client';
-import {Body,Button,ItemTitle,SectionTitle,Stack} from './components';
+import {Body,Button,ItemTitle,SectionTitle,Stack} from '../components';
 import Feather from '@expo/vector-icons/Feather';
-import {useDesignTheme} from './theme/provider';
+import {useDesignTheme} from '../theme/provider';
 
 /** Only optional sections are reorderable. Catalog, warnings and cart remain fixed. */
 export function StoreSections({appearance,content}:{appearance?:StoreAppearance;content:Record<StoreSection,ReactNode>}){

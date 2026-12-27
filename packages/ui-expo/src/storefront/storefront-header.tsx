@@ -2,8 +2,8 @@ import {useState,type ReactNode} from 'react';
 import {Modal,Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
-import {Body,BrandIconAction,Button,Row,Stack} from './components';
-import {useDesignTheme,useDesignTypography} from './theme/provider';
+import {Body,BrandIconAction,Button,Row,Stack} from '../components';
+import {useDesignTheme,useDesignTypography} from '../theme/provider';
 import {onColor,radii,spacing} from '@bthwani/design-tokens';
 import type {StoreAppearance} from '@bthwani/api-client';
 

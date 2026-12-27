@@ -4,8 +4,8 @@ import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,type PublicProductCategory} from '@bthwani/api-client';
-import {Body} from './components';
-import {useDesignTheme} from './theme/provider';
+import {Body} from '../components';
+import {useDesignTheme} from '../theme/provider';
 import {radii,spacing} from '@bthwani/design-tokens';
 export type StoreOfferCollection='all'|'favorites'|'popular';
 

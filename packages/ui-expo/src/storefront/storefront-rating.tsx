@@ -1,8 +1,8 @@
 import {useEffect,type ReactNode} from 'react';
 import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {Body,Button,Row,SectionTitle,Stack} from './components';
-import {useDesignTheme} from './theme/provider';
+import {Body,Button,Row,SectionTitle,Stack} from '../components';
+import {useDesignTheme} from '../theme/provider';
 
 export function StorefrontRatingButton({count,total,onPress,compact=false}:{count:number;total:number;onPress:()=>void;compact?:boolean}){
  const theme=useDesignTheme();

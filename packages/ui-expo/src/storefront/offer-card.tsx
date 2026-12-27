@@ -5,8 +5,8 @@ import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {formatMoney,formatComparisonPrice,parseIntegerInput,type Offer} from '@bthwani/api-client';
 import {controlMetrics,radii,spacing} from '@bthwani/design-tokens';
-import {useDesignTheme} from './theme/provider';
-import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from './components';
+import {useDesignTheme} from '../theme/provider';
+import {Badge,Body,Button,Field,ItemTitle,Row,Stack} from '../components';
 
 // Measure the available pane so the grid also fits beside the cart on wide screens.
 export function StorefrontOfferGrid({children}:{children:ReactNode}){

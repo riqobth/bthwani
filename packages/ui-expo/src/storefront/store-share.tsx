@@ -1,11 +1,11 @@
 import {useState} from 'react';
 import {Platform,Share,Text} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {Body,BrandIconAction,Button,Stack} from './components';
-import {useDesignTheme} from './theme/provider';
+import {Body,BrandIconAction,Button,Stack} from '../components';
+import {useDesignTheme} from '../theme/provider';
 import {storeLink} from './store-link';
-import {QR} from './qr';
-import {localSimulation} from './local-simulation';
+import {QR} from '../qr';
+import {localSimulation} from '../local-simulation';
 
 export function StoreShare({storeId,itemId,campaignId,merchant=false,iconOnly=false,statusColor}:{storeId:number;itemId?:number;campaignId?:number;merchant?:boolean;iconOnly?:boolean;statusColor?:string}){
  const theme=useDesignTheme();

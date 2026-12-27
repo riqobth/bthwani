@@ -1,5 +1,5 @@
 import type {HandoverMethod,PublishedStore} from '@bthwani/api-client';
-import {Body,Button,Row,Stack} from './components';
+import {Body,Button,Row,Stack} from '../components';
 import {useState,type ReactNode} from 'react';
 import {availableHandover,storeFulfillment} from '@bthwani/api-client';
 
