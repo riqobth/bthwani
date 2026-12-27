@@ -36,6 +36,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
  onSettings:(section:StoreSettingsSection)=>Promise<boolean>;onOpenCatalog:(id:number|StockReviewFilter|null)=>Promise<boolean>;onCatalogDenied:()=>void;
 }){
  const t=useDesignTheme();
+ const [showDetails,setShowDetails]=useState(false);
  const formatDate=useProductDateTime();
  const [intakeRevision,setIntakeRevision]=useState(0);
  const [stockRevision,setStockRevision]=useState(0);
@@ -127,12 +128,14 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   </Stack>
   <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
    revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
-  <Card gap="sm">
+  <Button variant="secondary" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
+   {showDetails?'إخفاء تفاصيل المتجر':'تفاصيل المتجر والمخزون والإحصاءات'}</Button>
+  {showDetails?<Card gap="sm">
    <SectionTitle>واجهة المتجر</SectionTitle>
    <Body color="muted">افتح إعدادات المظهر لمعاينة واجهة العميل وتعديل المسودة وإرسالها للمراجعة.</Body>
    <Button variant="secondary" disabled={busy} onPress={()=>openSettings('appearance')}>معاينة مظهر المتجر</Button>
-  </Card>
-  <Card testID="merchant-intake-status" padding="lg" gap="md">
+  </Card>:null}
+  {showDetails||intake.actions.length>0||profile===null||availability===null?<Card testID="merchant-intake-status" padding="lg" gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>حالة استقبال الطلبات</SectionTitle></Stack>
     <Pressable accessibilityRole="button" accessibilityLabel="تحديث حالة الاستقبال" disabled={busy||profile===undefined||availability===undefined}
@@ -155,10 +158,10 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     <Button compact variant="secondary" disabled={busy} onPress={()=>openCatalog(null)}>إدارة العروض</Button>
    </Stack>:null}
    <Body size="caption" color="muted">{currentProfile?.receivedAt&&currentAvailability?.receivedAt?`وقت استلام آخر قراءة للإعدادات · ${formatDate(currentProfile.receivedAt<currentAvailability.receivedAt?currentProfile.receivedAt:currentAvailability.receivedAt)}. `:''}تُراجع صلاحية الأصناف والدفع وموقع العميل عند تأكيد الطلب.</Body>
-  </Card>
-  <StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
-   onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>
-  <Card testID="merchant-stock-review" padding="lg" gap="sm">
+  </Card>:null}
+  {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
+   onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>:null}
+  {showDetails||!!stockReview&&(stockReview.empty+stockReview.low>0)||currentStock?.hasEnabledOffer===false?<Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:
     stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>
@@ -174,8 +177,8 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
     </Stack>:null}
    </>}
    <Button compact variant="ghost" disabled={busy||stockReview===undefined} onPress={()=>setStockRevision(n=>n+1)}>تحديث إشارات المخزون</Button>
-  </Card>
-  <Card>
+  </Card>:null}
+  {showDetails?<Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>
@@ -195,6 +198,6 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
       </Stack>
       <Button compact variant="ghost" disabled={busy} onPress={()=>onOrder(order.id)}>عرض الطلب</Button>
      </Stack>)}
-  </Card>
+  </Card>:null}
  </Stack>;
 }

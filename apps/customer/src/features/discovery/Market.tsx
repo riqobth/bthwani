@@ -18,6 +18,7 @@ import {serviceCities,type BrowsingLocation} from '../home/browsing-location';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordRecoveredReviewOutcome,recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
+import {CustomerOrderTabs} from '../orders/CustomerOrderTabs';
 import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
 import { RecoveryPickup } from '../stores/RecoveryPickup';
@@ -427,6 +428,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
   router.replace({pathname:'/store/[id]',params:{id:String(storeId),from:'banner-offers',...(bannerPageCursor?{bannerCursor:String(bannerPageCursor)}:{})}})}/>;
  if(shop===undefined&&campaignPage==='1')return <PublicCampaignBrowser api={api} cursor={cursor} onOpen={(storeId,campaignId)=>router.push({pathname:'/store/[id]',params:{id:String(storeId),campaign:String(campaignId),from:'campaigns',...(cursor?{campaignCursor:String(cursor)}:{})}})}/>;
  if(shop===undefined&&favorites==='1')return <Stack gap="lg">
+  {from==='more'?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>:null}
   <ItemTitle>المفضلة</ItemTitle>
   {scope&&session?<><FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>
    <FavoriteOffers key={`${scope}:offers`} client={api} session={session} onOpen={openProduct}/></>:
@@ -436,6 +438,7 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    </Stack>}
  </Stack>;
  if(shop===undefined&&cartPage==='1'&&!currentReview)return <Stack gap="lg">
+  {from==='orders'?<CustomerOrderTabs active="carts" disabled={busy}/>:null}
   <Stack gap="xs">
    <ItemTitle>سلتي</ItemTitle>
    <Body color="muted">راجع سلال المتاجر وافتح كل متجر لتعديل أصنافه.</Body>

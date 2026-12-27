@@ -241,7 +241,6 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
   {barcodeOpen?<Stack gap="sm"><Button compact touchTarget variant="ghost" onPress={()=>setBarcodeOpen(false)}>العودة إلى البحث</Button>
    <MarketplaceBarcode api={api} stores={allStores} onOpen={onOpen} busy={busy}/></Stack>:null}
   {!barcodeOpen&&!productSearchOpen?<>
-  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api} rows={campaigns} marketplace onOpen={onOpenCampaign}/>:null}
   {!browseOnly&&!searching&&!filtersOpen?<Stack gap="xs">
    {discoveryCategories===undefined?<Body role="status">جارٍ تحميل التصنيفات…</Body>:discoveryCategories===null?
     <Button variant="secondary" onPress={()=>setDiscoveryCategoryAttempt(n=>n+1)}>إعادة تحميل التصنيفات</Button>:
@@ -253,7 +252,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
       </View>
       <Text numberOfLines={2} ellipsizeMode="tail" style={[typeStyle('caption'),{textAlign:'center',color:t.accent,fontWeight:'700',lineHeight:16,width:'100%'}]}>كل التصنيفات</Text>
      </Pressable>
-     {discoveryCategories.map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}
+     {discoveryCategories.slice(0,8).map(c=><CategoryTile key={c.id} category={c} imageUri={api.categoryIconImageUri} onPress={()=>openDiscoveryCategory(c)}/>)}
     </ScrollView>}
    <Modal visible={categoriesOpen} transparent animationType="fade" onRequestClose={()=>setCategoriesOpen(false)}>
     <View style={{flex:1,backgroundColor:t.overlay,alignItems:'center',justifyContent:'center',padding:16}}>
@@ -272,6 +271,10 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
     </View>
    </Modal>
   </Stack>:null}
+  {!searchMode&&!browseOnly&&!searching&&!filtersOpen?<MarketingCampaigns api={api}
+   rows={filters.serviceAreaId!==undefined||filters.cityId!==undefined
+    ?campaigns.filter(c=>stores.some(store=>store.id===c.storeId)):campaigns}
+   marketplace onOpen={onOpenCampaign}/>:null}
   {!browseOnly&&!searching&&!filtersOpen&&productCategoriesOpen?<Stack gap="sm">
    {categoryRead.loading?<Body role="status">جارٍ تحميل التصنيفات…</Body>:categoryRead.error?
     <Button variant="secondary" onPress={categoryRead.retry}>إعادة تحميل تصنيفات المنتجات</Button>:

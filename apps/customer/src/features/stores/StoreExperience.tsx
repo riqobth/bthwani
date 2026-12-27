@@ -1,3 +1,4 @@
+import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
 import {StoreShare} from '@bthwani/ui-expo/store-share';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
@@ -113,6 +114,7 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
  const wide=width>=1100;
  const detailSheet=width<layout.workspace.breakpoint;
  const [invoiceOpen,setInvoiceOpen]=useState(false);
+ const [invoiceAction,setInvoiceAction]=useState<InvoiceAction|null>(null);
  const checkoutDraft=useCartReviewDraft(store);
  const setDock=useCustomerCartDock();
  const openInvoice=useCallback(()=>setInvoiceOpen(true),[]);
@@ -377,7 +379,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
    <View accessibilityViewIsModal style={{flex:1,justifyContent:'center',alignItems:'center',padding:detailSheet?0:16,backgroundColor:theme.overlay}}>
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInvoiceOpen(false)}/>
     <SafeAreaView edges={detailSheet?['top','bottom']:[]} style={{width:'100%',maxWidth:detailSheet?undefined:560,flex:detailSheet?1:undefined,backgroundColor:theme.surface}}>
-    <ScrollView style={{width:'100%',maxHeight:detailSheet?'100%':'90%'}} contentContainerStyle={{paddingVertical:8}}>
+    <InvoiceFooterContext.Provider value={setInvoiceAction}>
+    <ScrollView style={{width:'100%',flex:detailSheet?1:undefined,maxHeight:detailSheet?'100%':'90%'}} contentContainerStyle={{paddingVertical:8}}>
      <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
       <Row alignItems="center" justifyContent="space-between" gap="sm">
        <SectionTitle>{cartPanel?'تأكيد الطلب':'فاتورة المتجر'}</SectionTitle>
@@ -387,6 +390,8 @@ export function StoreExperience({sharedId,sharedCampaignId,initialQuery,initialQ
       <Button variant="ghost" onPress={()=>{setInvoiceOpen(false);router.push({pathname:'/',params:{cart:'1'}})}}>كل السلات</Button>
      </Stack>
     </ScrollView>
+    <InvoiceFooter action={invoiceAction}/>
+    </InvoiceFooterContext.Provider>
     </SafeAreaView>
    </View>
   </Modal>:null}

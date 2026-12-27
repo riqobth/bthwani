@@ -47,7 +47,7 @@ export function CustomerExperience(){
  const previewStore:PublishedStore={id:1,categoryId:null,name:preview?.storeName??'مخبز التجربة',city:'عدن',address:'شارع تجريبي',activity:'مخبوزات',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:false,platformDeliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:[[],[],[],[],[],[],[]],serviceAreas:[]};
  const {width}=useWindowDimensions();
  const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
- const extra:Record<string,string>={support:'الدعم',notifications:'إشعارات الطلبات',parcels:'وصل لي',rides:'الرحلات',location:'موقع التصفح'};
+ const extra:Record<string,string>={support:'الدعم',notifications:'إشعارات الطلبات',parcels:'وصل لي',rides:'الرحلات',location:'موقع التصفح',shopping:'الشراء من المواقع العالمية',subscriptions:'الاشتراكات'};
  const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
  const review=reviewCart(cart,offers);
  function navigate(next:CustomerPage){setAccountPanel(null);setInspected(null);setStore(false);setPanel(null);setQuery('');setCollection('all');dispatch({type:'navigate',screen:next})}
@@ -65,7 +65,8 @@ export function CustomerExperience(){
     <Button selected={location} onPress={()=>{setLocation(true);navigate(locationFromAccount?'account':'browse')}}>عدن · منطقة التجربة</Button>
     <Button variant="ghost" onPress={()=>{setLocation(false);navigate(locationFromAccount?'account':'browse')}}>إلغاء تحديد الموقع</Button>
     <Button variant="secondary" onPress={()=>navigate(locationFromAccount?'account':'market')}>إغلاق اختيار الموقع</Button>
-   </Card>:extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
+   </Card>:extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body>
+    <Button variant="ghost" onPress={()=>navigate('account')}>العودة إلى إدارة الحساب</Button></Card>:null}
    {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
     {page==='market'?<DiscoveryHero onBrowse={()=>navigate('browse')}/>:<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
     {page==='market'&&preview?.banner?<MarketplaceBanner banner={preview.banner} onOpen={()=>{
@@ -123,7 +124,12 @@ export function CustomerExperience(){
     <Title>{accountPanel==='wallet'?'المحفظة':accountPanel==='addresses'?'العناوين':accountPanel==='appearance'?'مظهر التطبيق':accountPanel==='security'?'الأمان والإشعارات':accountPanel==='subscriptions'?'الاشتراكات':'الدعم'}</Title>
     <Body color="muted">{accountPanel==='appearance'?'يمكن تغيير وضع المعاينة من إعدادات المشغّل.':'لا توجد بيانات شخصية في التجربة.'}</Body>
    </Card>:<CustomerAccountLinks appearanceContent={<Body color="muted">يمكن تغيير وضع المعاينة من إعدادات المشغّل.</Body>}
-    onOpen={destination=>destination==='orders'?navigate('orders'):setAccountPanel(destination)}/>):null}
+    onOpen={destination=>{
+     if(destination==='orders'||destination==='subscriptions'||destination==='favorites')navigate(destination);
+     else if(destination==='support'||destination==='parcels'||destination==='rides'||destination==='shopping')
+      dispatch({type:'navigate',screen:destination});
+     else setAccountPanel(destination);
+    }}/>):null}
   </ScrollView>
   {width<850&&!store?<CustomerMobileNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>:null}
  </View>;

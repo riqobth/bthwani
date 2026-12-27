@@ -95,7 +95,7 @@ export default function Customer() {
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,subscriptions:qSubscriptions,cart:qCart,browse,search:qSearch,favorites,account:qAccount,accountSection,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,shopping,from,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;subscriptions?:string;cart?:string;browse?:string;search?:string;favorites?:string;account?:string;accountSection?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;shopping?:string;from?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const subscriptions = qSubscriptions ?? (routeSegment === 'subscriptions' ? '1' : undefined);
   const searchMode = qSearch === '1';
@@ -112,7 +112,8 @@ export default function Customer() {
   function openAccountDestination(destination:AccountDestination){
     if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
     else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
-    else if(destination==='support')router.push({pathname:'/',params:{support:'1'}});
+    else if(destination==='favorites')router.push({pathname:'/',params:{favorites:'1',from:'more'}});
+    else if(destination==='support'||destination==='parcels'||destination==='rides'||destination==='shopping')router.push({pathname:'/',params:{[destination]:'1',from:'more'}});
     else router.push({pathname:'/',params:{account:'1',accountSection:destination}});
   }
   const storeRoute=id!==undefined||shop!==undefined;
@@ -131,8 +132,8 @@ export default function Customer() {
     );
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
-  if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
-  if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout}/>;
+  if(support!==undefined)return <CustomerSupportPage onLogout={onLogout} fromMore={from==='more'}/>;
+  if(shopping==='1')return <CustomerShoppingPage onLogout={onLogout} fromMore={from==='more'}/>;
 
 
   return (
@@ -174,7 +175,7 @@ export default function Customer() {
         showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
-            <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>
+            <Button variant="ghost" onPress={()=>router.replace(from==='more'?{pathname:'/',params:{account:'1'}}:'/')}>{from==='more'?'العودة إلى إدارة الحساب':'العودة إلى المتاجر'}</Button>
             {reader.scope?(parcels!==undefined?
               <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
               <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}

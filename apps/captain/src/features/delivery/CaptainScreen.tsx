@@ -56,6 +56,7 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
  const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,start,expires,now);
  const tasks=board.tasksState.status==='ready'?prioritizeMissions(taskList,start,expires,now):[];
  const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
+ const [showOffers,setShowOffers]=useState(false);
  const {selection,refresh}=useAssignmentSelection(client,session,taskList);
  const sendWithVehicle: Send = (orderId, input) => {
   if (input.action !== 'claim') return send(orderId, input);
@@ -75,11 +76,9 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    <Body role="alert" color="warning">تعذّر تحميل المهام والعروض الآن. اضغط «تحديث الآن» لإعادة المحاولة.</Body>
   </Card>:null}
   {board.tasksState.status==='ready'&&!active.length&&!offers.length?availability:null}
-  {board.tasksState.status==='ready'&&!active.length&&!offers.length?<Card gap="sm">
-   <SectionTitle>المهمة الحالية</SectionTitle>
+  {board.tasksState.status==='ready'&&!active.length&&!offers.length?
    <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد مهام أو عروض الآن"
-    description={!availabilityReady?'تعذّر التحقق من فترة الاستقبال. اضغط «تحديث الآن».':minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>
-  </Card>:null}
+    description={!availabilityReady?'تعذّر التحقق من فترة الاستقبال. اضغط «تحديث الآن».':minutes?'ستظهر العروض عند توفرها خلال فترة الاستقبال.':'فعّل التوفر عندما تكون مستعدًا لاستقبال العروض.'}/>:null}
   {active.length||offers.length?<Stack flexDirection={wide?'row':'column'} gap="lg">
    {active.length?<Stack flex={wide?1:undefined} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
@@ -87,10 +86,13 @@ function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:Disp
    </Stack>:null}
    {offers.length?<View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
-     <SectionTitle>العروض المتاحة</SectionTitle>
+     {active.length?<Button variant="secondary" expanded={showOffers} onPress={()=>setShowOffers(v=>!v)}>
+      {showOffers?'إخفاء العروض':`العروض المتاحة (${offers.length})`}</Button>:<SectionTitle>العروض المتاحة</SectionTitle>}
+     {(!active.length||showOffers)?<>
      <VehicleConfirmation selection={selection} refresh={refresh}/>
      {offers.map(task=><Mission client={client} seconds={secondsLeft(task)} key={task.orderId} task={task} send={sendWithVehicle} busy={busy} session={session}
       claimBlocked={active.length>0} vehicleBlocked={!selectionReady(selection)} staleVehicle={selection.status==='ready'&&!matchesOffer(selection,task)}/>)}
+     </>:null}
     </Stack>
    </View>:null}
   </Stack>:null}

@@ -181,7 +181,7 @@ export function App() {
         </div>
        </Layout.Content>
       </Layout>
-      <Drawer title="القائمة" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
+      <Drawer title="القائمة" width="min(340px, 90vw)" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
     </Layout>
   );
 }

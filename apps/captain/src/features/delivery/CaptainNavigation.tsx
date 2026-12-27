@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
 import {AccountPageHeading,Body,Button,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
 import {BrandSignature,WorkspaceHeading} from '@bthwani/ui-expo/brand-signature';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
@@ -45,6 +46,11 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const secondary=links.slice(3);
+ const groups=[
+  {label:'الخدمات',items:[links[3]]},
+  {label:'العهدة والأرباح',items:[links[4],links[5],links[6]]},
+  {label:'السجل والحساب',items:[links[7],links[8],links[9]]},
+ ] as const;
  const secondaryActive=secondary.some(([id])=>id===page);
  const link=([id,label,icon]:typeof links[number],compact=false)=><Pressable key={id}
   accessibilityRole="button" accessibilityLabel={label} aria-pressed={page===id}
@@ -57,7 +63,8 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
    color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
  </Pressable>;
  return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderTopColor:t.border,paddingHorizontal:4,paddingVertical:4}}>
-  {more?<Stack gap="xs">{secondary.map(item=>link(item))}</Stack>:null}
+  <NavigationDirectory visible={more} groups={groups} current={page} onClose={()=>setMore(false)}
+   onSelect={id=>{setMore(false);onPage(id)}}/>
   <Stack flexDirection="row" gap="xs">
    {links.slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-expanded={more}

@@ -44,6 +44,7 @@
     "./delivery-board": "./src/features/delivery-board/index.ts",
     "./pwa": "./src/pwa/index.ts",
     "./components": "./src/components.tsx",
+    "./navigation-directory": "./src/NavigationDirectory.tsx",
     "./brand-signature": "./src/brand-signature.tsx",
     "./address-location": "./src/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/features/feedback/confirmation.ts",

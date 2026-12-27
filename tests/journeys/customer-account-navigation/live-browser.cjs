@@ -25,8 +25,8 @@ async function verify(){
   assert.equal(await page.getByText('طلب تغيير محفظة الدفع التجريبية',{exact:true}).count(),0);
   await page.getByRole('button',{name:'طلباتي',exact:true}).first().click();
   await page.getByRole('button',{name:'سلاتي',exact:true}).click();
-  await page.getByText('سلتي',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+  await page.getByText('سلاتي',{exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'طلباتي',exact:true}).first().click();
   await page.getByRole('button',{name:'سلاتي',exact:true}).waitFor();
   await page.getByRole('button',{name:'حسابي',exact:true}).first().click();
   await page.getByText('إدارة الحساب',{exact:true}).waitFor();
@@ -38,6 +38,14 @@ async function verify(){
   await page.getByText('إيصال شحن تجريبي',{exact:true}).waitFor();
   await page.getByRole('button',{name:'العودة إلى رصيدي',exact:true}).click();
   await back();
+  for(const heading of ['الطلبات والخدمات','التسوق','الحساب والمساعدة'])
+   await page.getByText(heading,{exact:true}).waitFor();
+  for(const destination of ['وصل لي','نقل الركاب','الشراء من المواقع العالمية','المفضلة','تواصل معنا']){
+   await page.getByRole('button',{name:destination,exact:true}).click();
+   await page.getByRole('button',{name:'العودة إلى إدارة الحساب',exact:true}).waitFor();
+   await page.getByRole('button',{name:'العودة إلى إدارة الحساب',exact:true}).click();
+   await page.getByText('إدارة الحساب',{exact:true}).waitFor();
+  }
   await page.getByRole('button',{name:'إدارة العناوين',exact:true}).click();
   await page.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).waitFor();
   await back();

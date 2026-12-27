@@ -1,3 +1,4 @@
+import {InvoiceFooterContext} from './InvoiceFooter';
 import type {BudgetQuantities} from '../cart/budget-plan';
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
@@ -6,7 +7,7 @@ import { formatMoney,parseCoordinatePairInput,parseMoneyInput,validDraftText,typ
 import { motion } from '@bthwani/design-tokens';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
-import { useEffect,useMemo,useRef,useState } from 'react';
+import { useContext,useEffect,useMemo,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { type reviewCart,shortageAtLocation } from '../cart/cart';
@@ -209,6 +210,17 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
  const riskBlocked=cashSelected&&(!currentQualification||'failed' in currentQualification||
   (needsCashConfirmation&&!cashConfirmed));
  const checkoutChoice:CheckoutChoice={...baseCheckout,...(needsCashConfirmation&&cashConfirmed?{riskConfirmed:true}:{})};
+ const setInvoiceFooter=useContext(InvoiceFooterContext);
+ const checkoutDisabled=busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress));
+ const submitRef=useRef(()=>{});
+ submitRef.current=()=>onCheckout(checkoutChoice);
+ const submit=useMemo(()=>()=>submitRef.current(),[]);
+ const footerTotal=review.currency&&payableTotal!==null?formatMoney(payableTotal,review.currency):'—';
+ useEffect(()=>{
+  if(!setInvoiceFooter)return;
+  setInvoiceFooter(signedIn&&review.lines.length?{total:footerTotal,disabled:checkoutDisabled,submit}:null);
+  return ()=>setInvoiceFooter(null);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,checkoutDisabled,submit]);
  if(!review.lines.length)return null;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
@@ -372,7 +384,7 @@ export function CartReview({api,session,scope,review,offers,busy,locked,canCheck
      </>:null}
    </Stack>:null}
    {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!canCheckout||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||eligibilityBlocked||riskBlocked||destinationReviewBlocks(locationReview,locationKey)||(effectiveMethod==='delivery'&&(!deliveryValid||staleAddress))} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {signedIn?(!setInvoiceFooter?<Button variant="primary" disabled={checkoutDisabled} onPress={submit}>تأكيد الطلب</Button>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>

@@ -4,6 +4,7 @@ import {Pressable,View} from 'react-native';
 import {spacing} from '@bthwani/design-tokens';
 import {Body,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
 import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
 
 export const workspaceSections=[
@@ -18,6 +19,11 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
  const [more,setMore]=useState(false);
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
+ const groups=[
+  {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4]]},
+  {label:'المالية',items:[workspaceSections[5]]},
+  {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
+ ] as const;
  const countPill=(id:WorkspaceSection,mobile:boolean,brand:boolean)=>{
   if(id!=='orders'||pendingOrderCount<=0)return null;
   const label=pendingOrderCount>99?'99+':String(pendingOrderCount);
@@ -57,7 +63,8 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrder
   {workspaceSections.map(item=>link(item,false,true))}
  </Stack>;
  return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderColor:t.border}}>
-  {more?<Stack padding="sm" gap="xs">{workspaceSections.slice(3).map(item=>link(item))}</Stack>:null}
+  <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
+   onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
   <Stack flexDirection="row" alignItems="center">
    {workspaceSections.slice(0,3).map(item=>link(item,true))}
    <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}

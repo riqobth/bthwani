@@ -7,6 +7,7 @@ import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import type { Client,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
+import {CustomerOrderTabs} from './CustomerOrderTabs';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
@@ -75,11 +76,9 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const page=current&&current!=='unavailable'?current:undefined;
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
+  <CustomerOrderTabs active="orders" savedCount={savedCartCount} disabled={busy}/>
   <OrderActionRecovery actions={actions} busy={busy||actions.busy} onReceipt={onReceipt}/>
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
-  <Button variant="tonal" disabled={busy} onPress={()=>router.push({pathname:'/',params:{cart:'1',from:'orders'}})}>
-   {savedCartCount>0?`سلاتي (${savedCartCount})`:'سلاتي'}
-  </Button>
   <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
@@ -113,7 +112,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
    {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
   </Stack>
-  {page?.items.map(order=><Card key={order.id} padding="md" gap="xs" testID={`customer-history-order-${order.id}`}>
+  {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy||actions.busy}
     actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start}/>
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
@@ -121,7 +120,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    <OrderConversation client={client} session={session} orderId={order.id} canSend={!actions.busy&&['pending','accepted','ready'].includes(order.status)}/>
    <ReorderButton order={order} client={client} scope={scope} book={book} busy={busy||actions.busy}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
-   </Card>)}
+   </Stack>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">
    {before!==undefined?<Button disabled={busy} variant="ghost" onPress={()=>setCursors(value=>value.slice(0,-1))}>الصفحة الأحدث</Button>:null}
    {next!==undefined?<Button disabled={busy} onPress={()=>setCursors(value=>value.at(-1)===next?value:[...value,next])}>عرض طلبات أقدم</Button>:null}
