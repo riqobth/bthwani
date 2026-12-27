@@ -10,7 +10,7 @@ import {useEffect,useState} from 'react';
 import {categoryIconDigest,isBuiltinProductCategoryIcon,isBuiltinDiscoveryCategoryIcon,productCategoryTree,type DiscoveryCategoryIcon,type PublicProductCategory,type DiscoveryCategory} from '@bthwani/api-client';
 import {useProductCategories} from './useProductCategories';
 import type {productClient,ActiveServiceArea,CityOperatingHours,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore,Session} from '@bthwani/api-client';
-import {Badge,Body,Button,EmptyState,ItemTitle,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,EmptyState,Row,SearchField,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {elevation,radii} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
@@ -101,7 +101,7 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
  const barcodeOpen=searchMode&&barcodeRequested;
  useEffect(()=>{if(!searchMode)setBarcodeOpen(false)},[searchMode]);
  const [categoriesOpen,setCategoriesOpen]=useState(false);
- const [productCategoriesOpen,setProductCategoriesOpen]=useState(false);
+ const [productCategoriesOpen]=useState(false);
  const [nearbyOpen,setNearbyOpen]=useState(false);
  const result=browsePublishedStores(stores,order,requestedPage,nearby);
  const storeMedia=useStoreMedia(api,result.items.map(store=>store.id),refreshing);

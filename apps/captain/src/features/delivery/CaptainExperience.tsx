@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {ScrollView,View,useWindowDimensions} from 'react-native';
 import type {CaptainTask} from '@bthwani/api-client';
-import {Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,} from '@bthwani/ui-expo/components';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {Mission} from './Mission';
 const queries:CaptainPage[]=['mission','rides','parcels','cod','history','vehicle','account'];

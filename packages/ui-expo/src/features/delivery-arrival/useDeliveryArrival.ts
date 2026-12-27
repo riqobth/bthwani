@@ -10,7 +10,6 @@ export function useDeliveryArrival(client:Client,session:Session,id:number,actor
  const [now,setNow]=useState(()=>Date.now());
  const refresh=useCallback(()=>setVersion(v=>v+1),[]);
   const current=read?.client===client&&read.session===session&&read.id===id&&read.actor===actor&&read.version===version?read:undefined;
- // biome-ignore lint/correctness/useExhaustiveDependencies: A refresh explicitly restarts the scoped read.
  useEffect(()=>{
   void version;
   let live=true,active=AppState.currentState!=='background'&&AppState.currentState!=='inactive',generation=0;

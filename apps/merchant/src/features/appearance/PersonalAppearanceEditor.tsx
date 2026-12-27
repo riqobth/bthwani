@@ -29,7 +29,7 @@ export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:R
   return ()=>{live=false;generation.current++};
  },[client,session,setPersonalAccent]);
  async function change(value:string|null){
-  if(!data||!data.allowed||inFlight.current||needsReload)return;
+  if(!data?.allowed||inFlight.current||needsReload)return;
   const current=generation.current;
   inFlight.current=true;setBusy(true);onBusyChange?.(true);setMessage('');
   try{

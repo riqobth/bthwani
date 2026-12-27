@@ -1,4 +1,4 @@
-import {type productClient,type Session} from '@bthwani/api-client';
+import type {productClient,Session} from '@bthwani/api-client';
 import {useCallback,useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 

@@ -35,7 +35,7 @@ export function parseOfferCSV(text:string):ImportTable{
 }
 export function offerTableFromRows(rows:string[][]):ImportTable{
  const headers=rows[0];
- if(!headers||!headers.length||headers.length>32||headers.some(h=>!h.trim())||
+ if(!headers?.length||headers.length>32||headers.some(h=>!h.trim())||
   new Set(headers.map(h=>h.trim().toLowerCase())).size!==headers.length)throw Error('أضف عناوين الأعمدة.');
  const data=rows.slice(1).filter(r=>r.some(c=>c.trim()!==''));
  if(!data.length||data.length>100||data.some(r=>r.length!==headers.length))throw Error('تحقق من عدد الصفوف والأعمدة.');

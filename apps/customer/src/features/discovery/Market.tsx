@@ -178,7 +178,6 @@ export function Market({searchMode=false,page,api,session,scope,busy,commit,pend
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
  // Opening the cart tab starts from the cart overview.
- // biome-ignore lint/correctness/useExhaustiveDependencies: navigation to the cart clears the transient review view.
  useEffect(()=>{if(cartPage==='1')setReviewFlow(undefined)},[cartPage]);
  const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
  const [extra,setExtra]=useState<{api:Client;shop:string;refresh:number;offers:Offer[]}>();

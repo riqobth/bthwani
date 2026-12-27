@@ -1,6 +1,6 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {normalizeGTIN,type productClient,type Session,type CatalogItem} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Button,Card,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {BarcodeCamera,cameraAvailable} from './BarcodeCamera';
 
 export type GTINAccess={client:ReturnType<typeof productClient>;session:Session;storeId:number;active:boolean};

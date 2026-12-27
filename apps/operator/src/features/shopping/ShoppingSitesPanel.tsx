@@ -14,7 +14,7 @@ function read(scope:string):Pending|undefined{
  const raw=localStorage.getItem(storage(scope));
  if(!raw)return;
  const p=JSON.parse(raw) as Pending;
- if(!p||!p.values||typeof p.values.name!=='string'||!p.values.name.length||p.values.name.length>80||
+ if(!p?.values||typeof p.values.name!=='string'||!p.values.name.length||p.values.name.length>80||
   typeof p.values.domain!=='string'||p.values.domain.length>253||typeof p.values.active!=='boolean'||
   !(p.kind==='create'&&isNonNilUuid(p.requestId)||
     p.kind==='update'&&Number.isSafeInteger(p.id)&&p.id>0&&typeof p.revision==='string'&&/^[1-9][0-9]{0,18}$/.test(p.revision)))

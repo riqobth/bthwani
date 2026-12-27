@@ -201,7 +201,7 @@ export function startTracking(id:number,token:string,destination?:{latitude:numb
 TaskManager.defineTask<{locations:Location.LocationObject[]}>(task,async({data,error})=>{
  if(localSimulation)return;
  if(error||!data?.locations?.length)return;
- let saved:Saved|null;try{saved=await read();}catch{return;}if(!saved||saved.phase!=='active')return;
+ let saved:Saved|null;try{saved=await read();}catch{return;}if(saved?.phase!=='active')return;
  const point=data.locations[data.locations.length-1];
  if(!point||Date.now()-point.timestamp>90000)return;
  try{

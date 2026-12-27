@@ -111,7 +111,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
         </Button>
       </Row>
       {current?.status === 'failed' ? <Banner tone="warning" role="alert">تعذّر التحقق من الكوبون الآن. أعد المحاولة.</Banner> : null}
-      {result && result.valid ? (
+      {result?.valid ? (
         <Banner tone="success" role="status">
           <Stack gap="xs">
             <Body emphasis="strong" color="success">

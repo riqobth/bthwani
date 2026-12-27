@@ -3,7 +3,7 @@ import {Modal,ScrollView,View} from 'react-native';
 import {router} from 'expo-router';
 import type {ActiveServiceArea,CustomerAddress,Session} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';
 import {serviceCities,visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
@@ -25,7 +25,6 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  const [notice,setNotice]=useState('');
  // biome-ignore lint/correctness/useExhaustiveDependencies: close the picker on account changes.
  useEffect(()=>{setOpen(false)},[scope]);
- // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly requests a fresh read.
  useEffect(()=>{
   if(!open)return;
   let live=true;

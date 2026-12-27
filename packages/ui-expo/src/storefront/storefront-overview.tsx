@@ -1,4 +1,4 @@
-import {type PublicStoreMedia,type StoreMediaKind,type PublishedStore,type HandoverMethod} from '@bthwani/api-client';
+import type {PublicStoreMedia,StoreMediaKind,PublishedStore,HandoverMethod} from '@bthwani/api-client';
 import {Badge,Body,Button,Row,Stack} from '../components';
 import Feather from '@expo/vector-icons/Feather';
 import {useState,type ReactNode} from 'react';

@@ -1,5 +1,5 @@
 import { ServiceError, type Session, type productClient } from '@bthwani/api-client';
-import { Banner, Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Button, Stack } from '@bthwani/ui-expo/components';
 import { useEffect, useMemo, useState } from 'react';
 
 type Client = ReturnType<typeof productClient>;

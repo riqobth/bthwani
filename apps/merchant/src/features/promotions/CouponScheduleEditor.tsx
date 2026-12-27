@@ -1,6 +1,6 @@
 import { useState } from "react";
-import {
-  type StoreCoupon,
+import type {
+  StoreCoupon,
 } from "@bthwani/api-client";
 import {
   Banner,

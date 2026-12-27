@@ -31,7 +31,7 @@ export function MaintenanceReminder({client,session,vehicle,initialOpen=false}:P
    const out=await client.updateCaptainMaintenanceReminder(session,{revision:saved.revision,nextDue});
    if(out.captainPersonId!==vehicle.captainPersonId)throw new ServiceError(503);
    setSaved(out);setDate(out.nextDue??'');setMessage(nextDue?'حُفظ تذكير الصيانة.':'مُسح التذكير.');
-  }catch(e){
+  }catch{
    try{
     const current=await load();
     setMessage(current.nextDue===nextDue?'التذكير محفوظ.':'تغير التذكير. راجع التاريخ الحالي.');

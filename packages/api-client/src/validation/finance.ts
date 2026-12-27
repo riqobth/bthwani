@@ -240,7 +240,7 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
    case 'no_evidence':if(item.orderTotalMinor===0||hold||release||settle)throw new ServiceError(503);break;
    case 'held':if(item.orderTotalMinor===0||!hold||release||settle)throw new ServiceError(503);break;
    case 'released':if(item.orderTotalMinor===0||!hold||!release||settle)throw new ServiceError(503);break;
-   case 'collected':if(!paymentAllocation||paymentAllocation.walletMinor!==0||
+   case 'collected':if(paymentAllocation?.walletMinor!==0||
     !storeId(paymentAllocation.collectionEntryId)||hold||release||settle)throw new ServiceError(503);break;
    case 'settled':if(item.orderTotalMinor===0||(paymentAllocation?.walletMinor===0?hold:!hold)||release||!settle)throw new ServiceError(503);break;
   }

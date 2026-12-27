@@ -108,7 +108,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
   if(!editor||savingRef.current)return;
   let fields:Fields;
   try{fields=await form.validateFields()}catch{return}
-  let attrs:Record<string,string|number|boolean>={};
+  const attrs:Record<string,string|number|boolean>={};
   let gtin='';
   if(editor.kind!=='edit'){
    try{
@@ -149,7 +149,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  }
  const paths=new Map(productCategoryTree(categories??[]).map(({category,path})=>[category.id,{path,active:category.active}]));
  const products=<Space orientation="vertical" size="middle" style={{width:'100%'}}>
-   <Space wrap><Button type="primary" disabled={!categories||!categories.some(c=>c.active)} onClick={()=>open({kind:'create'})}>إضافة منتج</Button>
+   <Space wrap><Button type="primary" disabled={!categories?.some(c=>c.active)} onClick={()=>open({kind:'create'})}>إضافة منتج</Button>
     <CatalogueImport client={client} session={session} categories={categories} onChanged={()=>load(term)}/></Space>
    <Typography.Text type="secondary">تُدار هوية المنتج ومتغيراته هنا. يحدد كل متجر سعره ومخزونه وعروضه.</Typography.Text>
    <Input.Search aria-label="البحث في الكتالوج المشترك" placeholder="الاسم أو العلامة أو الباركود" value={query} onChange={e=>setQuery(e.target.value)} onSearch={v=>void load(v.trim())} enterButton="بحث"/>

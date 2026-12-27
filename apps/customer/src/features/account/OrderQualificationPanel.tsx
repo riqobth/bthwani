@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {type OrderQualification,type Session,productClient} from '@bthwani/api-client';
+import type {OrderQualification,Session,productClient} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 
 type Props={
