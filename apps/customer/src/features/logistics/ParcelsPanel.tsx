@@ -26,13 +26,11 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { ParcelHistoryRow } from './ParcelHistoryRow';
-import { ParcelPolicyFields } from './ParcelPolicyFields';
+import { ParcelRequestForm } from './ParcelRequestForm';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
-import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
+import { useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';
 import { canSubmitTransportRequest, type TransportAreaRead } from '../transport/transport-locations';
-import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../transport/request-checkpoint';
 import { useServiceHistory } from '../transport/useServiceHistory';
 import { readServiceRefresh } from '../transport/service-history-search';
@@ -407,95 +405,50 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
 
   return (
     <Stack gap="lg" testID="customer-parcels-panel">
-      <Card elevated>
-        <SectionTitle>طلب وصل لي جديد</SectionTitle>
-        <Body color="muted">أرسل غرضًا من نقطة إلى أخرى بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
-        <Button variant="secondary" disabled={busy || !!pending || (!pickupAddress && !dropoffAddress)}
-          onPress={swapLocations}>تبديل الاستلام والتسليم</Button>
-        <Body size="caption" color="muted">عند التبديل، أدخل اسم المستلم في موقع التسليم الجديد.</Body>
-        <TransportAreaStatus read={areaRead} disabled={busy} onRetry={() => void load()} />
-        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
-          label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
-          latitude={pickupLat} longitude={pickupLng}
-          disabled={busy || !!pending} onSelect={item => {
-            selectAddress('pickup', item);
-          }} />
-        {areas.length > 0 ? (
-          <Stack gap="xs">
-            <Body emphasis="strong">منطقة الاستلام</Body>
-            <Row gap="xs" flexWrap="wrap">
-              {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) changeArea('pickup', a.serviceAreaId); }}>
-                  {`${a.cityName} — ${a.serviceAreaName}`}
-                </Button>
-              ))}
-            </Row>
-          </Stack>
-        ) : null}
-        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={address => changeLocation('pickup', pickupAreaId, address)} maxLength={240} disabled={busy || !!pending} />
-        <Field label="تفاصيل الوصول للاستلام (اختياري)" value={pickupAccessNote} onChangeText={note => setAccessNote('pickup', note)} maxLength={160} disabled={busy || !!pending} />
-        <LocationPinPicker locationKey={JSON.stringify([pickupAreaId, pickupAddress])} label="اختيار نقطة الاستلام من الخريطة"
-          latitudeLabel="خط عرض الاستلام" longitudeLabel="خط طول الاستلام"
-          disabled={busy || !!pending} latitude={pickupLat} longitude={pickupLng}
-          onSelect={(lat, lng) => setPin('pickup', lat, lng)} />
-        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
-          label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
-          latitude={dropoffLat} longitude={dropoffLng}
-          disabled={busy || !!pending} onSelect={item => {
-            selectAddress('dropoff', item);
-            setRecipientName(item.recipientName);
-          }} />
-        {areas.length > 0 ? (
-          <Stack gap="xs">
-            <Body emphasis="strong">منطقة التسليم</Body>
-            <Row gap="xs" flexWrap="wrap">
-              {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) changeArea('dropoff', a.serviceAreaId); }}>
-                  {`${a.cityName} — ${a.serviceAreaName}`}
-                </Button>
-              ))}
-            </Row>
-          </Stack>
-        ) : null}
-        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={address => changeLocation('dropoff', dropoffAreaId, address)} maxLength={240} disabled={busy || !!pending} />
-        <Field label="تفاصيل الوصول للتسليم (اختياري)" value={dropoffAccessNote} onChangeText={note => setAccessNote('dropoff', note)} maxLength={160} disabled={busy || !!pending} />
-        <LocationPinPicker locationKey={JSON.stringify([dropoffAreaId, dropoffAddress])} label="اختيار نقطة التسليم من الخريطة"
-          latitudeLabel="خط عرض التسليم" longitudeLabel="خط طول التسليم"
-          disabled={busy || !!pending} latitude={dropoffLat} longitude={dropoffLng}
-          onSelect={(lat, lng) => setPin('dropoff', lat, lng)} />
-        <Body size="caption" color="muted">اختر نقطة لكل عنوان أو أدخل إحداثياتها يدويًا. يلزم تحديد النقطتين للإرسال، ولا تحتاج إلى صلاحية موقع الجهاز.</Body>
-        <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
-        <Field label="وصف الغرض" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
-        <ParcelPolicyFields
-          parcelPolicy={parcelPolicy}
-          itemType={itemType}
-          setItemType={setItemType}
-          sizeClass={sizeClass}
-          setSizeClass={setSizeClass}
-          weightKg={weightKg}
-          setWeightKg={setWeightKg}
-          fragile={fragile}
-          setFragile={setFragile}
-          disabled={busy || !!pending}
-          loading={loading}
-          busy={busy}
-          onReloadPolicy={() => void load()}
-        />
-        {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
-          إعادة تحميل العناوين المحفوظة
-        </Button> : null}
-        <Button variant="primary" disabled={busy || restoring || storageBlocked || (!pending && (!canSubmitLocations || !pickupPin || !dropoffPin || parcelPolicy === undefined))} onPress={() => void submit()}>
-          {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب وصل لي'}
-        </Button>
-        {checkpointId || storageBlocked ? (
-          <Button variant="ghost" disabled={busy || restoring} onPress={() => void restore(checkpointId)}>
-            تحقّق من حالة الطلب المحفوظ
-          </Button>
-        ) : null}
-        {recoveryMessage ? <Banner tone="warning" role="alert">{recoveryMessage}</Banner> : null}
-        {notice ? <Banner tone="success">{notice}</Banner> : null}
-        {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Card>
+      <ParcelRequestForm
+        areaRead={areaRead}
+        areas={areas}
+        savedAddresses={savedAddresses}
+        pickup={pickup}
+        dropoff={dropoff}
+        pickupPin={pickupPin}
+        dropoffPin={dropoffPin}
+        canSubmitLocations={canSubmitLocations}
+        onSwapLocations={swapLocations}
+        onReload={() => void load()}
+        onSelectAddress={(side, item) => {
+          selectAddress(side, item);
+          if (side === 'dropoff') setRecipientName(item.recipientName);
+        }}
+        onChangeArea={changeArea}
+        onChangeLocation={changeLocation}
+        onSetAccessNote={setAccessNote}
+        onSetPin={setPin}
+        recipientName={recipientName}
+        setRecipientName={setRecipientName}
+        description={description}
+        setDescription={setDescription}
+        parcelPolicy={parcelPolicy}
+        itemType={itemType}
+        setItemType={setItemType}
+        sizeClass={sizeClass}
+        setSizeClass={setSizeClass}
+        weightKg={weightKg}
+        setWeightKg={setWeightKg}
+        fragile={fragile}
+        setFragile={setFragile}
+        busy={busy}
+        loading={loading}
+        restoring={restoring}
+        storageBlocked={storageBlocked}
+        hasPending={!!pending}
+        checkpointId={checkpointId}
+        recoveryMessage={recoveryMessage}
+        notice={notice}
+        error={error}
+        onSubmit={() => void submit()}
+        onRestore={() => void restore(checkpointId)}
+      />
 
       <Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
