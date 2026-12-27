@@ -209,6 +209,22 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
 
+### Account security and sessions
+
+A signed-in person can reach account security in each role application,
+including before role admission completes. Password changes use the identity provider's settings
+flow, require matching confirmation and clear the inputs after submission.
+Explain reauthentication or an uncertain outcome without replaying the
+password. Never store or log password values.
+
+A signed-in person can review their own active sessions with authentication
+and expiry times, without tokens or network addresses. Use bounded pages and
+refresh. Ending a selected session or all other sessions requires confirmation
+and preserves the current session. Cancellation has no effect. Refresh the
+list after revocation. Recheck the bound account before writing, reject
+foreign or invalid session identifiers, and show a recovery path for an
+uncertain result.
+
 ### Order history, receipts and Store activity
 
 Customers can open their orders directly from discovery and return to their
@@ -280,6 +296,40 @@ Embedded previews remain isolated from the authenticated workspace.
 Display money in major units with its currency code. Keep amounts exact in
 minor units in contracts and calculations. If currency precision is unknown,
 label the value as minor units. Do not guess a decimal scale.
+
+### Conversations, notifications and support
+
+An ordering Customer and currently authorized Merchant can exchange order
+messages while the order is pending, accepted or ready, and read permitted
+history after closure. Keep access to contact details, location, money and
+custody separate. Each role has its own read position. Opening or paging
+a conversation does not mark it read. Explicitly acknowledge only through the
+displayed message so concurrent arrivals remain unread. Notification history exposes scoped identifiers, time and read state and
+opens the authorized conversation without changing the read position.
+
+Keep drafts and uncertain sends in the current verified session, scoped to
+person, Store and order. Retry with the original message identity and text.
+Clear private views on backgrounding, denial, logout or account change, and
+reauthorize before restoring a draft. After a full restart, inspect history
+before sending again. Failed reads remain distinct from empty results.
+
+A Customer can open an order support case from the receipt or marketplace,
+reply and revisit public explanations and notifications. Show the authorized
+order context before creation. An active Operator can reply, resolve with a
+public explanation, and record private investigation notes or an attributable
+internal escalation. Notes and escalation reasons never appear in Customer
+messages or notifications. Resolved cases are read-only and retain their
+history, private notes and escalation record. A matching resolution retry
+returns the recorded result and a conflicting one fails. A case never changes an order, payment or custody obligation.
+
+Order case queues by latest activity. Operators can filter all, open,
+resolved and actively escalated cases, with open cases shown by default.
+Apply filters before bounded cursor paging. Customer support notification
+history includes read and unread entries, at most 50 per page. Acknowledge
+individual entries idempotently after opening the authorized case. Newer
+navigation or a pending write must prevent a delayed notification from
+switching the selected case or acknowledging an obsolete view. Preserve
+the original request identity for an explicit retry after an uncertain write.
 
 ## Ease of completing tasks
 

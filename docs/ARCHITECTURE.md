@@ -408,6 +408,34 @@ Use an isolated synthetic provider simulator in Docker for development and tests
 
 Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences. FieldMarketer remains deferred under PRODUCT.
 
+### Account and communication boundaries
+
+Identity owns the provider-bound account and session scope. Browser writes
+require the origin guard and the provider's applicable CSRF protection. Bind
+the verified account and captured credential to each operation, including
+session listing, revocation and logout. Reject mismatches and invalid
+identifiers. Session projections exclude tokens and network addresses.
+Use the provider's actual pagination semantics and verify complete, bounded
+readback across pages.
+
+Commerce owns the order message journal and per-role read positions.
+Authorize each read and write against the current order and Store grant.
+Serialize writes with order closure and grant revocation. Message identities
+make identical retries safe and conflicting reuse fails. Use exclusive
+message cursors and monotonic read positions. Support owns its case journal,
+public replies and resolutions, private notes and escalation records.
+Keep private fields out of Customer projections and generate public
+notifications transactionally without duplicates. A support decision does
+not write financial or custody state.
+
+Validate response projections and write receipts against the requested
+subject, resource and intent. Reject inconsistent latest-message pages or
+unexpected private fields. Fence late reads and writes against account,
+resource, navigation and foreground changes. A denied read clears private
+state. A transient failure hides stale data until reauthorization. Keep
+recoverable drafts in session memory and retry uncertain commands with their
+original identity.
+
 ### Platform policy ownership
 
 Operator policy management composes authorized views and links to domain workflows. Each domain owns its values, validation, write authority and enforcement. Reuse existing Finance agreements, Identity grants, Commerce transitions, Fulfillment custody, Geography eligibility and Appearance publication as applicable. Do not create a parallel policy writer or copy operational state into a central rules engine.
