@@ -249,6 +249,14 @@ function planChecks(files, options = {}) {
       args: ['--test', 'infra/dev/check-fast.test.cjs'],
     });
   }
+  if (files.includes('infra/dev/ci_scope.py') || files.includes('infra/dev/test_ci_scope.py')) {
+    steps.push({
+      id: 'ci-scope-tests',
+      label: 'Product CI scope tests',
+      cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_ci_scope.py'],
+    });
+  }
   if (unknownChanged || files.some(docsFile)) {
     steps.push({
       id: 'docs',
