@@ -15,7 +15,7 @@ import {
   Stack,
 } from "@bthwani/ui-expo/components";
 import { useEffect, useRef, useState } from "react";
-import { PurchaseReceiptHistoryPanel } from "./PurchaseReceiptHistoryPanel";
+import { MeasuredPurchaseOrderCard } from "./MeasuredPurchaseOrderCard";
 import { ReplenishmentPanel } from "./ReplenishmentPanel";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import type { GTINAccess } from "../catalog/GTINLookup";
@@ -528,102 +528,23 @@ export function MeasuredPurchasesPanel({
             : null}
           <Body emphasis="strong">الأوامر</Body>
           {orders.map((p) => (
-            <Stack
+            <MeasuredPurchaseOrderCard
               key={p.id}
-              gap="sm"
-              padding="md"
-              radius="card"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Body>
-                {p.supplier} · استُلم {p.received} من {p.quantity} {unit}
-              </Body>
-              <Body>
-                المتبقي {p.quantity - p.received - p.cancelled} {unit} · الملغى{" "}
-                {p.cancelled} {unit}
-              </Body>
-              {p.quantity > p.received + p.cancelled ? (
-                <>
-                  <Button
-                    variant="secondary"
-                    disabled={blocked}
-                    onPress={() => change("receive", p.id)}
-                  >
-                    استلام من هذا الأمر
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={blocked}
-                    onPress={() => change("reject", p.id)}
-                  >
-                    تسجيل رفض تسليم
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={blocked}
-                    onPress={() => change("cancel", p.id)}
-                  >
-                    إلغاء المتبقي
-                  </Button>
-                </>
-              ) : null}
-              {selected === p.id &&
-              ["receive", "reject", "cancel"].includes(mode)
-                ? form
-                : null}
-              <PurchaseReceiptHistoryPanel
-                orderId={p.id}
-                busy={blocked}
-                read={async (id, before) => {
-                  const page = await client.measuredPurchases(
-                    session,
-                    storeId,
-                    itemId,
-                    kind,
-                    "receipts",
-                    id,
-                    before,
-                  );
-                  if (page.view !== "receipts") throw new Error("Invalid page");
-                  return page.records;
-                }}
-              />
-              <Button
-                variant="ghost"
-                disabled={blocked}
-                onPress={() => void loadRejections(p.id)}
-              >
-                سجل الرفض
-              </Button>
-              {rejections?.orderId === p.id ? (
-                <>
-                  {rejections.rows.length ? (
-                    rejections.rows.map((r) => (
-                      <Body key={r.requestId}>
-                        {r.reference} · {r.quantity} {unit} · {r.reason}
-                      </Body>
-                    ))
-                  ) : (
-                    <Body>لا توجد عمليات رفض.</Body>
-                  )}
-                  {rejections.more ? (
-                    <Button
-                      variant="ghost"
-                      disabled={blocked}
-                      onPress={() =>
-                        void loadRejections(
-                          p.id,
-                          rejections.rows.at(-1)?.requestId,
-                        )
-                      }
-                    >
-                      سجل أقدم
-                    </Button>
-                  ) : null}
-                </>
-              ) : null}
-            </Stack>
+              order={p}
+              unit={unit}
+              blocked={blocked}
+              selected={selected === p.id}
+              mode={mode}
+              form={form}
+              client={client}
+              session={session}
+              storeId={storeId}
+              itemId={itemId}
+              kind={kind}
+              rejections={rejections}
+              onChangeMode={change}
+              onLoadRejections={(id, before) => void loadRejections(id, before)}
+            />
           ))}
           {!orders.length ? <Body>لا توجد أوامر شراء لهذا الصنف.</Body> : null}
           {orderMore ? (

@@ -15,13 +15,12 @@ import {
   Banner,
   Body,
   Button,
-  Field,
-  Row,
   Stack,
 } from "@bthwani/ui-expo/components";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { merchantMeasuredOfferSlot } from "./catalogue-command-storage";
 import type { MeasuredOfferCommand } from "./measured-offer-slot";
+import { MeasuredOfferForm } from "./MeasuredOfferForm";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
 import type { GTINAccess } from "./GTINLookup";
 
@@ -472,126 +471,36 @@ export function MeasuredOfferManager({
             إضافة عرض بالقياس المتغير
           </Button>
           {(creating || editing) && !pending ? (
-            <Stack gap="sm">
-              {creating ? (
-                <>
-                  <Field
-                    label="اسم المنتج أو الباركود"
-                    value={query}
-                    onChangeText={setQuery}
-                    disabled={disabled}
-                  />
-                  <Button
-                    variant="secondary"
-                    disabled={disabled}
-                    onPress={() => void search()}
-                  >
-                    بحث عن منتج مشترك
-                  </Button>
-                  {matches?.map((row) => (
-                    <Button
-                      key={row.variantId}
-                      variant={
-                        variant?.variantId === row.variantId ? "tonal" : "ghost"
-                      }
-                      selected={variant?.variantId === row.variantId}
-                      disabled={disabled}
-                      onPress={() => setVariant(row)}
-                    >
-                      {row.title} · {row.label}
-                    </Button>
-                  ))}
-                  <Row gap="sm" flexWrap="wrap">
-                    {(["mass", "volume", "length"] as const).map((value) => (
-                      <Button
-                        key={value}
-                        selected={kind === value}
-                        variant={kind === value ? "primary" : "secondary"}
-                        disabled={disabled}
-                        onPress={() => setKind(value)}
-                      >
-                        {kindLabel[value]}
-                      </Button>
-                    ))}
-                  </Row>
-                  <Row gap="sm">
-                    <Button
-                      selected={unit === "base"}
-                      disabled={disabled || availableBase === null}
-                      onPress={() => changeUnit("base")}
-                    >
-                      {measurementUnit(kind)}
-                    </Button>
-                    <Button
-                      selected={unit === "standard"}
-                      disabled={disabled || availableBase === null}
-                      onPress={() => changeUnit("standard")}
-                    >
-                      {standardUnit[kind]}
-                    </Button>
-                  </Row>
-                  <Field
-                    label={
-                      "الرصيد الأولي (" +
-                      (unit === "base"
-                        ? measurementUnit(kind)
-                        : standardUnit[kind]) +
-                      ")"
-                    }
-                    value={stock}
-                    onChangeText={setStock}
-                    keyboardType={unit === "base" ? "numeric" : "decimal-pad"}
-                    disabled={disabled}
-                  />
-                </>
-              ) : (
-                <Body>
-                  {editing?.title} · {kindLabel[kind]}
-                </Body>
-              )}
-              <Field
-                label={
-                  "السعر لكل 1 " +
-                  standardUnit[kind] +
-                  " بالوحدة النقدية الصغرى"
-                }
-                value={rate}
-                onChangeText={setRate}
-                keyboardType="numeric"
-                disabled={disabled}
-              />
-              <Field
-                label="العملة"
-                value={currency}
-                onChangeText={setCurrency}
-                disabled={disabled}
-              />
-              <Button
-                variant="secondary"
-                selected={available}
-                disabled={disabled}
-                onPress={() => setAvailable((v) => !v)}
-              >
-                {available ? "متاح للبيع" : "متوقف"}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={disabled || !valid}
-                onPress={() => void submit()}
-              >
-                حفظ عرض القياس
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={disabled}
-                onPress={() => {
-                  setCreating(false);
-                  setEditing(undefined);
-                }}
-              >
-                إغلاق التحرير
-              </Button>
-            </Stack>
+            <MeasuredOfferForm
+              creating={creating}
+              editing={editing}
+              query={query}
+              setQuery={setQuery}
+              matches={matches}
+              variant={variant}
+              setVariant={setVariant}
+              kind={kind}
+              setKind={setKind}
+              unit={unit}
+              availableBase={availableBase}
+              changeUnit={changeUnit}
+              stock={stock}
+              setStock={setStock}
+              rate={rate}
+              setRate={setRate}
+              currency={currency}
+              setCurrency={setCurrency}
+              available={available}
+              toggleAvailable={() => setAvailable((v) => !v)}
+              disabled={disabled}
+              valid={valid}
+              onSearch={() => void search()}
+              onSubmit={() => void submit()}
+              onClose={() => {
+                setCreating(false);
+                setEditing(undefined);
+              }}
+            />
           ) : null}
         </>
       ) : null}
