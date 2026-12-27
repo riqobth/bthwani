@@ -85,12 +85,8 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !httpapi.ValidJSONContentType(r) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
-	if !ok || !validReviewedCheckout(input) || input.CampaignId != nil && !campaignSourceRequested(r) || input.WalletMinor != nil && !mixedTenderRequested(r) || input.Items[0].MeasuredQuantity != nil && !measuredQuantityRequested(r) {
+	input, itemIDs, quantities, ok := decodeReviewedCheckout(r)
+	if !ok {
 		httpapi.WriteError(w, 400)
 		return
 	}
