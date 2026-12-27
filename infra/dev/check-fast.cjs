@@ -191,7 +191,6 @@ function planChecks(files, options = {}) {
   const docsFile = (file) =>
     /^docs\//.test(file) ||
     (/^tools\//.test(file) && !lockedMigrateFile(file)) ||
-    /^specs\/.+\.md$/.test(file) ||
     file === 'README.md' ||
     file === 'AGENTS.md' ||
     file === 'SECURITY.md';

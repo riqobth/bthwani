@@ -94,7 +94,7 @@ Build new Customer and Captain Expo apps, selectively adopting qualified current
 
 ### Discovery and catalogue
 
-- Platform Operators own discovery categories and the hierarchical Product taxonomy. Operators control names, icons, ordering, visibility and destinations for Store discovery, «وصل لي» and rides. They assign Store destinations to Stores. Merchants select an active Store category during registration and an active Product category when proposing a product. They may request a missing Product category for Operator review. Merchants cannot create private categories. Customer discovery presents active categories in platform order and opens the configured journey. Product filters include descendant categories. Independent services retain their own authorization and journeys.
+- Platform Operators own discovery categories and the hierarchical Product taxonomy. Operators control names, icons, ordering, visibility and destinations for Store discovery, «وصل لي», rides and assisted global shopping. They assign Store destinations to Stores. Merchants select an active Store category during registration and an active Product category when proposing a product. They may request a missing Product category for Operator review. Merchants cannot create private categories. Customer discovery presents active categories in platform order and opens the configured journey. Product filters include descendant categories. Independent services retain their own authorization and journeys.
 
 - One coherent Catalogue owns Product identity, Variant, typed attributes, identifiers/barcodes and shared product images. Operator manages these identities and imports. Identities may be shared or restricted to one Store. A Merchant proposes either scope for Operator review and can track the decision. A Store may request publication of its private product with explicit rights consent covering all variants and images. Operator approval publishes the reviewed version, and changed identities require renewed review.
 - Merchant selects a Catalogue variant for a Store-scoped SKU and Store Offer (price, unit, availability and stock reference). Existing historical Store-private identities remain readable until Operator explicitly links them to a matching Catalogue variant, preserving offers, stock and orders. Avoid duplicated product truth, ambiguous barcode substitution and unnecessary variant duplication for restaurant modifiers.
@@ -102,11 +102,33 @@ Build new Customer and Captain Expo apps, selectively adopting qualified current
 
 - Search Stores and products using Arabic normalization, alternative names and relevance ranking, with product barcodes and contextual filters. Keep a usable manual path without AI. A Store can organize one product in several sections without duplicating its price or stock. Support distinct Store logos, optional covers and product images with safe processing, publication rules and rights review.
 
+- Keep category display names intact while normalizing Arabic search terms and
+  aliases. Prevent ambiguous category aliases, including those of retired
+  categories. Suggestions are read only and require Operator classification.
+  Preserve historical assignments when a category is retired.
+
 ### Stock and procurement
 
 - For each physical stock identity/location there is one authoritative stock writer. Study the reference Storefront Inventory and Pallet integration; preserve warehouse/purchasing/transfer/batch/expiry/count capabilities. Share the same physical stock across eligible direct/market channels; aggregate demand referencing the same stock before an atomic reserve. Verify availability, concurrent holds, consumption, release, receipts, transfers, shortages, corrections and recovery. Distinguish physical stock, reserved, in-transit and unavailable stock. Preserve obligations on shortages; no artificial balances, silent negative/rounding or duplicate independently writable totals.
 
 - Support Store import of Excel and CSV with column mapping, duplicate and error detection, review of matches and new items, and explicit approval before price or stock changes. Remember file mapping and resume interrupted imports without duplicate effects. AI suggestions are optional.
+
+  Workbook preview chooses a visible sheet and rejects unsupported or unsafe
+  files rather than silently truncating them. Preserve raw prices and advise
+  storing barcodes as text. Match exact barcodes before offering name
+  suggestions; neither preview nor a suggestion creates or updates an offer.
+  Scope remembered mappings to the account, Store and service environment.
+
+- Replenishment advice uses authorized stock evidence, counting shared stock
+  once and excluding unavailable or expired stock. Show observed consumption,
+  history coverage and outstanding purchases. Without promised dates, the
+  Merchant explicitly enters expected incoming quantity. Recheck evidence
+  before prefilling the existing purchase form; advice never places an order.
+  Estimate demand as the ceiling of consumption × (lead days + coverage days)
+  divided by complete observed days, capped at 28. Subtract
+  saleable stock and expected incoming, with a minimum suggestion of zero.
+  With no complete observation day, withhold the estimate. Unit changes
+  invalidate old evidence even when the unit name later changes back.
 
 - A Store owner can preview central bundle capacity from component offers, counting shared stock once and excluding expired lots. Save a named draft without changing stock or price. Publish or withdraw a recipe explicitly. Customers see current component prices and can add the components together; checkout revalidates and reserves actual stock. A prepacked bundle uses a separate output stock identity and records assembly movements once. The initial assembly scope excludes tracked lots and branch stock without explicit allocation. Withdrawing a recipe preserves existing carts and orders.
 
@@ -164,6 +186,14 @@ The Customer home page supports operational announcements, image-based promotion
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
 Simulate and evaluate delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. The owner approved feasibility study only. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [owner decision record](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+
+Compare delivery plans using the same demand and cost assumptions: show
+customer savings, contribution, maximum cost, eligible Stores, minimum order
+value, duration and delivery limit. Outside the plan, show the ordinary fee.
+Simulate renewal only with explicit consent and allow cancellation. A prize
+study uses free, bounded participation, visible odds and a funded maximum award;
+reject duplicate participation or an insufficient budget before drawing.
+These values are examples, not approved prices, odds or commercial terms.
 
 Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 
@@ -256,8 +286,9 @@ explicitly and clears stale results when access or reads fail.
 
 Group secondary navigation by task while keeping primary destinations and the
 current task visible. Closing a navigation sheet leaves the task unchanged.
-Customer account navigation includes existing services and favorites, with
-orders and saved carts adjacent. Keep invoice totals and confirmation accessible
+Customer discovery links to independent services without duplicate account
+links. Account navigation includes personal actions and favorites, with orders
+and saved carts adjacent. Keep invoice totals and confirmation accessible
 while scrolling, subject to checkout validation. Prioritize Captain tasks,
 Merchant order attention and intake warnings, and compact Operator navigation.
 Keep secondary details available on demand, with permission checks and
@@ -392,6 +423,14 @@ For admitted media or voice, request purpose-specific permission and provide vis
 Evaluate Arabic dialects, OCR, voice, forecasting and authorized channels only where they improve real tasks. Core build, startup, operation and recovery work without a model, key or budget. Models cannot authorize price, money, identity, publication or security changes. Optional paid capabilities require separately authorized availability and spending limits. Show why a capability is unavailable and keep the ordinary workflow available. Development, verification, deployment, enablement and spending approval are distinct. No paid provider, automatic fallback, or budget increase is authorized by this product direction. Operational work should identify the affected resource, cause and freshness, the permitted next action, its result and recovery path.
 
 Treat persistent assistant memory and external channels such as WhatsApp as optional capabilities for separate qualification. Explain what context is retained, let the user opt in, review, correct and remove it under approved retention rules, and keep sessions and roles isolated. Channel linking requires verified identity and consent. Respect opt-out and distinguish delivery from receipt. Continue the native journey when a channel is unavailable. No provider or channel activation is implied.
+
+For a paid intelligence study, compare a proposed request limit and fee against
+maximum provider cost and contribution before other expenses. Reserve the
+bounded cost once per request, retain an unknown result for reconciliation and
+stop new requests on an overrun or emergency stop. The ordinary workflow
+remains available. Study classifieds as drafts, moderation, publication,
+inquiry and expiry with abuse reporting and contact privacy; no checkout or
+promotion is implied. These studies do not authorize billing or publication.
 
 ## Cross-cutting product constraints
 

@@ -142,3 +142,13 @@
 | الجرد قبل الاختصار | `REFERENCE-INVENTORY-2026-12-26.ar.md` |
 
 تتضمن المقارنات المرجعية أمثلة فصل شحن المخزون عن استلامه في Sambthwani، وعزل ردود الطلب عند تبديل الحساب والمتجر في Samrim، ومراجعة المطابقة قبل اعتماد استيراد الكتالوج. تفحص هذه السلوكيات لدى مالكي المخزون والهوية والكتالوج في بثواني. تبقى حقوق الاستخدام والتكامل والتصرف الفعلي خاضعة للتأهيل عند كل استعمال.
+
+### مراجع دراسة الاشتراكات والجوائز
+
+استُخدمت المقارنات التالية في دراسة محلية ببيانات افتراضية:
+
+- [Fleetbase](https://github.com/fleetbase/storefront/blob/e7e6c706c73aa7b460a9a6dc21f01c883d3b157d/server/src/Promotions/PromotionEngine.php) يفصل أهلية العرض وحدود الاستخدام والميزانية؛ مرجعه بترخيص AGPL، ولم تُستورد شيفرته.
+- [Kill Bill](https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/entitlement/src/main/java/org/killbill/billing/entitlement/api/DefaultEntitlement.java) يميز انتهاء الاستحقاق عن الفوترة؛ مرجعه بترخيص Apache 2.0.
+- [Medusa](https://github.com/medusajs/medusa/blob/3cc37a33724dda477ab13bfe7c950c5c4ba949a1/packages/modules/promotion/src/models/campaign-budget.ts) يربط ميزانية الحملة بحد الاستخدام؛ تُراجع استثناءات الترخيص قبل أي اقتباس.
+
+توضح المقارنة الحدود والحسابات فقط. لا تعني اختيار مزود فوترة أو اعتماد أسعار أو شروط أو تفعيل حملة.

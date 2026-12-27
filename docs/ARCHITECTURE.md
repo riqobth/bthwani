@@ -368,10 +368,10 @@ without acquiring write authority over the underlying records.
 | `catalog` | Product and Variant identities, taxonomy, images, Store Offers, bundle recipes, catalogue import and price/measurement basis. |
 | `inventory` | Physical stock, locations, reservations, movements, lots, counts, transfers, suppliers, purchases, receipts and bundle assembly. |
 | `commerce` | Store checkout attempts, independent Store Orders, captured order terms, transitions, returns, order conversations and their scoped read models. |
-| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
+| `fulfillment` | Store delivery offers, assignment, custody, proof and arrival; grouped local distribution of shopping requests. Vehicle registry, documents, inspections, safety decisions, fuel and private Captain reminders currently live here. |
 | `logistics` | وصل لي requests, quotes, assignment and delivery evidence for point-to-point item transport. |
 | `mobility` | Passenger ride booking, matching, fare decisions, trip state and ratings. |
-| `shopping` | Assisted global-shopping requests, quotes, purchase evidence and distribution groups. Each delivered order retains its own custody. |
+| `shopping` | Assisted global-shopping requests, quotes, purchase evidence and hub receipt. Fulfillment owns distribution groups and individual custody; Finance owns settlement. |
 | `finance` | Agreements, wallets, ledger postings, holds, payment allocations, cash coverage and collection, refunds, settlement and payout. It owns the financial effects of the other domains' events. |
 | `promotions` | Coupon and campaign eligibility, funding, redemption, reversal and budget limits. Finance owns resulting postings. |
 | `content` | Platform banners, category icons, placement and their rights-recorded media. Product and Store media remain with their owners. |
@@ -410,6 +410,18 @@ Finance owns cash collection, applicable handover postings, allocation and benef
 Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Merchants owns the separate external search-indexing preference. Public metadata and the initial Store HTML use the same eligible published Store data. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
 
 Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
+
+For shopping groups, selection requires the group grant and verified purchase
+and hub receipt for each request. Selection alone transfers no custody. On
+acceptance, recheck current eligibility and reserve the Captain and vehicle
+once for the group. Record each item's hub release, Captain receipt, customer
+proof or verified return separately. A pending handoff retains custody until
+the authorized receiver confirms it; release the reservation only after all
+items are resolved. Keep proof codes private and bind replay to the original
+actor, command and payload. Finance reads per-request custody evidence and
+posts only under its own captured terms; delivery alone does not settle money.
+Historical unverified custody requires physical reconciliation and cannot
+create a new assignment or financial entitlement by inference.
 
 Fulfillment serializes location start, write, replacement and stop under the order lock. Stop requires the exact session ID and cannot clear a newer session from another device. Revoked and displaced session IDs cannot restart during the delivery lifetime. Native clients persist start and stop intent before network operations, stop device collection independently, and retain only scoped recovery metadata after logout. Recovery requires the original Captain's authorization. Location read freshness and session expiry remain enforced by the server.
 
