@@ -202,7 +202,7 @@ async function run(){
     await m.getByText('تغير المظهر. أعد التحميل لمراجعة اختيارك.',{exact:true}).waitFor();
     await m.getByRole('dialog').getByRole('button',{name:'إعادة التحميل',exact:true}).click();
     await m.getByRole('dialog').getByRole('button',{name:'استعادة الاختيار',exact:true}).click();
-    await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#2455E6'));
+    await m.getByRole('dialog').locator('input[value="#2455E6"]').waitFor();
     assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
     const savedPersonal=m.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/merchant/appearance'));
     await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).click();
@@ -217,6 +217,20 @@ async function run(){
   }else await m.getByText('التخصيص الشخصي غير متاح حالياً.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).click();
   await m.getByRole('button',{name:'الحساب',exact:true}).waitFor();
+  if(fixture&&input[3]){
+   await openMerchantSettings(m,'مظهر المتجر','متجر سريع');
+   await m.getByRole('button',{name:'تجربة واجهة المتجر',exact:true}).click();
+   const preview=m.getByTestId('catalog-experience');
+   await preview.getByRole('button',{name:'حفظ منتج ترتيب الأقسام في المفضلة',exact:true}).click();
+   await preview.getByRole('button',{name:'حفظ منتج معاينة إضافي في المفضلة',exact:true}).waitFor();
+   await preview.getByRole('button',{name:'المفضلة',exact:true}).click();
+   await preview.getByRole('button',{name:'إزالة منتج ترتيب الأقسام من المفضلة',exact:true}).waitFor();
+   await preview.getByRole('button',{name:'كل المنتجات',exact:true}).click();
+   await preview.getByRole('button',{name:'إضافة منتج معاينة إضافي',exact:true}).click();
+   await preview.getByRole('button',{name:'عرض فاتورة المتجر',exact:true}).click();
+   await preview.getByText(/منتج معاينة إضافي × 1/).waitFor();
+   await preview.getByRole('button',{name:'إغلاق التجربة',exact:true}).click();
+  }
   console.log('PASS Merchant draft, Operator publication and restoration, Customer rendering and account appearance');
   if(globalDefaults){
    // Global publication is exercised only against the disposable database.

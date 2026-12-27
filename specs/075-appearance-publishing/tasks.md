@@ -35,7 +35,7 @@ The isolated migration qualification passed 558 checks. The focused Chrome quali
 
 - [x] Connect the appearance preview to available Merchant offers and preserve local preview interactions.
 - [x] Add catalogue loading, failure and retry states without resetting the appearance draft.
-- [ ] Verify multi-offer preview interaction with a valid synthetic Merchant session.
+- [x] Verify multi-offer preview interaction with a valid synthetic Merchant session.
 
 ## Global editor and draft recovery
 
@@ -50,3 +50,5 @@ The isolated migration qualification passed 558 checks. The focused Chrome quali
 - [x] Exercise conflict, recovery, uncertain successful write and reset in a synthetic Merchant Web component.
 
 The isolated Store appearance qualification passed 27 runtime checks and the Merchant, Operator and Customer browser journeys, including global publication and restoration, personal conflict recovery and media recovery. The disposable containers and volumes were removed.
+
+The isolated qualification was repeated with two scoped offers, local favorites and cart interactions in the Merchant preview. All 28 runtime checks passed.

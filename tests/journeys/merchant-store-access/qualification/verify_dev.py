@@ -1490,6 +1490,9 @@ try:
      st,item=seed_legacy_item(f'/stores/{sid}/items',{'requestId':str(uuidlib.uuid4()),'title':'منتج ترتيب الأقسام',
       'unit':'قطعة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
      check('Section ordering fixture has a scoped product',st==200)
+     st,_=seed_legacy_item(f'/stores/{sid}/items',{'requestId':str(uuidlib.uuid4()),'title':'منتج معاينة إضافي',
+      'unit':'قطعة','priceMinor':125,'currency':'YER','stockQty':8,'available':True},token(a[1]))
+     check('Appearance preview fixture has a second scoped product',st==200)
      st,coupon=call(url,f'/stores/{sid}/coupons','POST',{'code':'SECTION'+str(sid),'title':'خصم الأقسام',
       'discountType':'percent_bps','discountValue':1000,'minSubtotalMinor':0,'active':True},token(a[1]))
      check('Section ordering fixture has a coupon',st==201)
