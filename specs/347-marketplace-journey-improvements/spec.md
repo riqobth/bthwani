@@ -4,7 +4,7 @@
 
 Adapt observed customer navigation and delivery-address confirmation from
 Tawseel One to BTHWANI's existing product and design system. The observation
-record is [the competitor audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md).
+record is [the competitor audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one).
 
 ## Acceptance
 

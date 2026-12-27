@@ -38,7 +38,7 @@ their coordinate system for SVG. General icons use
 [Feather](https://github.com/feathericons/feather/tree/v4.29.2)
 under the [MIT license](docs/third-party/feather-4.29.2-license.txt).
 Vertical icons use [Pictogrammers Material Design Icons](https://pictogrammers.com/library/mdi/)
-under the [Apache 2.0 license](docs/third-party/pictogrammers-apache-2.0.txt).
+under the [Apache 2.0 license](docs/third-party/apache-2.0.txt).
 No competitor artwork is included.
 
 ## Shared brand typography
@@ -56,5 +56,5 @@ licenses cover the runtime dependencies added for XLSX preview.
 | [efp 217b81952dec](https://github.com/xuri/efp/tree/217b81952dec) | [BSD-3-Clause](docs/third-party/efp-217b81952dec-license.txt) |
 | [nfp 2ddeb826f9a9](https://github.com/xuri/nfp/tree/2ddeb826f9a9) | [BSD-3-Clause](docs/third-party/nfp-2ddeb826f9a9-license.txt) |
 | [go-deepcopy v1.7.2](https://github.com/tiendc/go-deepcopy/tree/v1.7.2) | [MIT](docs/third-party/go-deepcopy-1.7.2-license.txt) |
-| [mscfb v1.0.9](https://github.com/richardlehane/mscfb/tree/v1.0.9) | [Apache-2.0](docs/third-party/mscfb-1.0.9-license-txt.txt) |
-| [msoleps v1.0.6](https://github.com/richardlehane/msoleps/tree/v1.0.6) | [Apache-2.0](docs/third-party/msoleps-1.0.6-license-txt.txt) |
+| [mscfb v1.0.9](https://github.com/richardlehane/mscfb/tree/v1.0.9) | [Apache-2.0](docs/third-party/apache-2.0.txt) |
+| [msoleps v1.0.6](https://github.com/richardlehane/msoleps/tree/v1.0.6) | [Apache-2.0](docs/third-party/apache-2.0.txt) |

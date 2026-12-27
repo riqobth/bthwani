@@ -19,7 +19,7 @@ Calculate straight-line distances in
 the client, preserve unknown locations, and clear private choices on account
 changes. Explain the distance basis in the interface.
 
-The [Tawseel One audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+The [Tawseel One audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 records the nearby option. The [navigation plan](../349-marketplace-visual-navigation/plan.md)
 records the Fleetbase reference and adoption decision. Store branch pickup
 addresses are unsuitable as a universal Store location because delivery-only

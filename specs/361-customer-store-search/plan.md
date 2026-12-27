@@ -5,7 +5,7 @@ Store search state with a responsive dialog. Results open the existing offer
 detail or options surface in the same native modal. The existing inline
 search, catalogue eligibility and cart commands remain in place.
 
-The [Tawseel audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+The [Tawseel audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 and supplied screenshot show a search action in the Store header. Fleetbase
 Storefront revision `1b6c0b07a850e8253ec6609632b9af8165a0c3f5` provides header
 search in `addon/components/storefront/page-header.hbs` and scoped search in

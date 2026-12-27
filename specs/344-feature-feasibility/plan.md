@@ -5,7 +5,7 @@
 The existing product audit admits delivery subscriptions and prize wheels for
 feasibility only. It leaves classifieds future and paid intelligence subject to
 privacy and cost approval. See [PRODUCT](../../docs/PRODUCT.md),
-[the owner audit](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md) and
+[the owner audit](../../docs/PRODUCT-DECISIONS.ar.md) and
 [#60](https://github.com/riqobth/bthwani/issues/60). Delivery, promotions and
 finance remain with their existing owners, including
 [#57](https://github.com/riqobth/bthwani/issues/57) and

@@ -1,7 +1,7 @@
 # 205 — Authorized Vehicle Safety Holds and Assignment Enforcement
 
 **Issue:** #55 (`Complete Store fulfilment, dispatch and fleet operations`)
-**Authority:** [PRODUCT](../../docs/PRODUCT.md) (lines 87–91), [BTHWANI-PRODUCT-AUDIT.ar.md](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md) (decisions 54 & 109)
+**Authority:** [PRODUCT](../../docs/PRODUCT.md) (lines 87–91), [PRODUCT-DECISIONS.ar.md](../../docs/PRODUCT-DECISIONS.ar.md) (decisions 54 & 109)
 
 ## Problem Statement
 

@@ -1,6 +1,6 @@
 # Store bundle recipes
 
-[Inventory issue 24](https://github.com/riqobth/bthwani/issues/24) and [owner decision 37](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md).
+[Inventory issue 24](https://github.com/riqobth/bthwani/issues/24) and [owner decision 37](../../docs/PRODUCT-DECISIONS.ar.md).
 
 A Store owner can save a named draft recipe containing existing available offers and the quantity of each required for one bundle. The recipe is owned by the Store, uses the same component limits as availability preview, and can be read back after a lost response. A draft has no independent stock, price, publication or customer purchase path.
 

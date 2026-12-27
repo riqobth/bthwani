@@ -98,13 +98,10 @@ bthwani/
     ui-expo/
     i18n/
     brand/
-  tests/
-    journeys/
   infra/
     dev/
   tools/
     check-docs.py
-    test_check_docs.py
   docs/
     PRODUCT.md
     ARCHITECTURE.md
@@ -139,7 +136,6 @@ The four application targets are the only active targets. FieldMarketer may late
 | apps/ | Role-specific experience, routes, interaction, presentation and device integration; not authoritative business rules |
 | backend/ | Domain behavior, access enforcement, transactional authority, data and canonical service contracts |
 | packages/ | Proven reusable software, generated clients and shared design/language assets; not a second business engine |
-| tests/journeys/ | Cross-owner and cross-application acceptance, not a replacement for colocated tests |
 | infra/ | Required runtime/infrastructure configuration, not application code |
 | tools/ | Necessary custom tooling only when native mechanisms are insufficient |
 | docs/ | Durable product/architecture/development knowledge and material decisions, not a parallel tracker |
@@ -374,7 +370,7 @@ Fulfillment serializes location start, write, replacement and stop under the ord
 
 Location revocations are bounded per Captain and delivery. At the bound, new starts fail closed while scoped stops preserve any different active session. A retained marker prevents delayed starts from restoring revoked sessions.
 
-Mobility owns passenger fare estimates, the accepted conditions and any later consent to changes. Persist the accepted terms and reasons for differences with the ride. Enforce consent and current ride authority on the server, and recover uncertain writes by reading the original operation. Location selection may use shared geographic services, but a map selection does not authorize disclosure. Captain onboarding presents requirements from the owning identity and vehicle eligibility authorities. Document capture and review do not grant service eligibility on their own. The [Waslny audit](audits/COMPETITOR-WASLNY-2026-12-22.ar.md) informs interaction design only. Bid matching, automatic acceptance and third-party booking require an approved scope and privacy rules before implementing their authoritative contracts.
+Mobility owns passenger fare estimates, the accepted conditions and any later consent to changes. Persist the accepted terms and reasons for differences with the ride. Enforce consent and current ride authority on the server, and recover uncertain writes by reading the original operation. Location selection may use shared geographic services, but a map selection does not authorize disclosure. Captain onboarding presents requirements from the owning identity and vehicle eligibility authorities. Document capture and review do not grant service eligibility on their own. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) informs interaction design only. Bid matching, automatic acceptance and third-party booking require an approved scope and privacy rules before implementing their authoritative contracts.
 
 Read projections enforce task, role, phase and purpose on the server. Merchants receive preparation information; precise delivery details are released only to the parties that need them for the assigned task, and revoked when no longer needed. A Store relationship does not grant access to all customer addresses, phone numbers or messages. Opportunity maps use aggregated Store areas or broad passenger zones without centering on an individual home. Authorized communication and bell events are scoped to the task and its current participants. Arrival verification starts the countdown, bounded reminders and escalation to Operations. Timer expiry alone cannot cancel, charge or transfer custody. Store data access does not imply marketing consent.
 

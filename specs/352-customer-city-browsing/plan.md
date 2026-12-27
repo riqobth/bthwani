@@ -5,7 +5,7 @@ Group cities by their stable IDs. Filter published Stores by their active
 delivery service areas and retain the existing area and address selections.
 The Store and Geography owners remain authoritative for eligibility.
 
-The [Tawseel One audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+The [Tawseel One audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 records the city entry point. The [previous plan](../351-customer-browsing-location/plan.md)
 records the Fleetbase Storefront location comparison and the decision to use
 BTHWANI's own Customer address and service-area contracts. No location provider

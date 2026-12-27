@@ -5,7 +5,7 @@ address read. Keep the browsing selection in memory and scope private labels
 to the verified session. The checkout remains responsible for its own
 destination selection and validation.
 
-The [Tawseel One audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+The [Tawseel One audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 records the city and address entry point. The existing BTHWANI address and
 Store contracts own eligibility. No competitor assets or account data are
 imported. Verify the shared header and Customer browsing in Web with

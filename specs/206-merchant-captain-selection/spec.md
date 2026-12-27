@@ -1,7 +1,7 @@
 # 206 — Merchant Selection of a Specific Eligible BTHWANI Captain
 
 **Issue:** #55 (`Complete Store fulfilment, dispatch and fleet operations`)
-**Authority:** [PRODUCT](../../docs/PRODUCT.md) (line 81), [BTHWANI-PRODUCT-AUDIT.ar.md](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md) (line 106)
+**Authority:** [PRODUCT](../../docs/PRODUCT.md) (line 81), [PRODUCT-DECISIONS.ar.md](../../docs/PRODUCT-DECISIONS.ar.md) (line 106)
 
 ## Requirements
 

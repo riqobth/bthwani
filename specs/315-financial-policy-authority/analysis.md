@@ -56,7 +56,7 @@ The [Fleetbase Ledger invoice service at c1c79e1](https://github.com/fleetbase/l
 provides a transaction-bound invoice lifecycle. The inspected local
 `platform/packages/ledger/server/src/Services/InvoiceService.php` matches its
 vendored copy at SHA-256 `28997249e20ea2c381790c8a72e27e4e15e10b245af4a4548caad7de22ac28d3`,
-as recorded in the [historical audit](../../docs/audits/AUDIT-2026-12-20.ar.md).
+as recorded in the [historical audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#historical-product-audit).
 Its invoice workflow does not establish the Store-scoped policy publisher
 authority required here. Retain the BTHWANI SQL boundary and adapt the
 transactional evidence principle. No reference code is imported.

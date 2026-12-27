@@ -3,7 +3,7 @@
 ## Goal
 
 Apply the observed Tawseel One navigation patterns to BTHWANI's Customer
-marketplace and Store experience. The [audit](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+marketplace and Store experience. The [audit](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 and the December 26 read-only Android walkthrough show a category rail, a
 three-column category dialog, compact Store cards, image-led promotions and
 horizontal product browsing. The walkthrough did not submit orders, change

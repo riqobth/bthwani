@@ -2,7 +2,7 @@
 
 - Scope: `apps/customer/src/features/shopping/GlobalShoppingScreen.tsx`,
   `apps/customer/src/features/orders/CustomerOrders.tsx`, and audit record
-  `docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md`.
+  `docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one`.
 - Global shopping UX:
   - Add an accessible quantity stepper (`إنقاص الكمية`, `زيادة الكمية`) beside
     the numeric quantity input, clamped at minimum `1`.

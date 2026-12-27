@@ -10,7 +10,10 @@ from urllib.parse import unquote
 
 REQUIRED = (
     "AGENTS.md", "README.md", "SECURITY.md",
-    "docs/PRODUCT.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
+    "docs/PRODUCT.md", "docs/PRODUCT-DECISIONS.ar.md",
+    "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
+    "docs/audits/MARKET-DIRECT-STRATEGY.ar.md", "docs/audits/REFERENCE-INVENTORY.ar.md",
+    "docs/third-party/expo-native-qualification.md", "THIRD_PARTY_NOTICES.md",
 )
 TICKS = re.compile(r"`+")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")

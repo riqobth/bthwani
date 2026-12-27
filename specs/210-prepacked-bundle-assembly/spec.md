@@ -1,6 +1,6 @@
 # Prepacked bundle assembly
 
-[Issue 24](https://github.com/riqobth/bthwani/issues/24) and [owner decision 37](../../docs/BTHWANI-PRODUCT-AUDIT.ar.md).
+[Issue 24](https://github.com/riqobth/bthwani/issues/24) and [owner decision 37](../../docs/PRODUCT-DECISIONS.ar.md).
 
 A Store owner can record assembly of a saved recipe into a separate existing offer's physical stock. The owner selects the output offer and number of bundles. One output stock unit consumes the recipe quantities once. The output stock identity must differ from every input stock identity.
 

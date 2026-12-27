@@ -5,7 +5,7 @@ public aggregate with five ordered counts through an additive migration and
 the canonical HTTP contract. Validate internal consistency at both Go and
 TypeScript boundaries. Use the existing Customer Store summary and review list.
 
-The [Tawseel observation](../../docs/audits/COMPETITOR-TAWSEELONE-2026-12-21.ar.md)
+The [Tawseel observation](../../docs/audits/REFERENCE-INVENTORY.ar.md#tawseel-one)
 and the supplied screenshot show a rating dialog with five bars. REA observed
 the current Android screen without submitting a write. Craft 0.5.0 compared
 the two observed fulfillment states in Clean Room. No competitor code or
