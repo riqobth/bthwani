@@ -12,6 +12,7 @@ export type StockTransferReceipt=components['schemas']['StockTransferReceipt'];
 export type StockMovementPage=components['schemas']['StockMovementPage'];
 export type StockDetail=components['schemas']['StockDetail'];
 export type PurchaseOrderInput=components['schemas']['PurchaseOrderInput'];
+export type PurchaseOrderCancellationInput=components['schemas']['PurchaseOrderCancellationInput'];
 export type PurchaseOrder=components['schemas']['PurchaseOrder'];
 export type PurchaseOrderProgress=components['schemas']['PurchaseOrderProgress'];
 export type StockShipmentInput=components['schemas']['StockShipmentInput'];

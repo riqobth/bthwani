@@ -24,7 +24,7 @@ import {variableOfferOperations} from './domains/catalog/variable-offers';
 export {validStockLotCountInput} from './domains/inventory/stock-lot-count-validation';
 import { inventoryOperations } from "./domains/inventory/inventory";
 export { validBundleAssemblyInput } from "./domains/inventory/inventory-bundles-validation";
-export { validPurchaseBatchInput, validPurchaseLotInput } from "./domains/inventory/inventory-purchases-validation";
+export { validPurchaseBatchInput, validPurchaseLotInput, validPurchaseCancellationInput } from "./domains/inventory/inventory-purchases-validation";
 export { validStockLotAdjustment } from "./domains/inventory/inventory-lots-validation";
 import { createClientContext } from "./client-context";
 import type {Session} from './domains/identity/contracts';

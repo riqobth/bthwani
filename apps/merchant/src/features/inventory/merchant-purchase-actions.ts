@@ -11,10 +11,8 @@ import type {
 } from "./contracts";
 import type { MerchantInventoryOptions } from "./merchant-inventory-context";
 import { readBackMerchantStock } from "./merchant-stock-readback";
-import { purchaseBatchSlot } from "./purchase-batch-slot";
-import { purchaseOrderSlot } from "./purchase-order-slot";
-import { stockLotSlot } from "./stock-lot-slot";
-import { lotCountSlot } from "./lot-count-slot";
+import { purchaseBatchSlot, purchaseOrderSlot } from "./purchase-command-slots";
+import { lotCountSlot, stockLotSlot } from "./stock-command-slots";
 
 export function createMerchantPurchaseActions(options: MerchantInventoryOptions) {
   const {

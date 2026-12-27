@@ -23,10 +23,23 @@ const { ServiceError } = await import("../service-error.ts");
 const { parseReviewedCheckout } = await import("../domains/commerce/commerce-validation.ts");
 const { parseReturnPaymentEvidence } = await import("../domains/finance/finance-validation.ts");
 const { parseCatalogueImportJob } = await import("../domains/catalog/shared-catalogue.ts");
+const { validPurchaseCancellationInput } = await import("../domains/inventory/inventory-purchases-validation.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
 const split = { walletMinor: 30, cashMinor: 70, currency: "YER", state: "wallet_held" };
+
+test("purchase cancellation validates the same bounded input used by the API and recovery", () => {
+  const input = {
+    requestId: "00000000-0000-4000-8000-000000000001",
+    stockId: "00000000-0000-4000-8000-000000000002",
+    quantity: 2147483647,
+  };
+  assert.equal(validPurchaseCancellationInput(input), true);
+  for (const invalid of [null, { ...input, quantity: 0 }, { ...input, quantity: 2147483648 },
+    { ...input, requestId: "00000000-0000-0000-0000-000000000000" }, { ...input, extra: true }])
+    assert.equal(validPurchaseCancellationInput(invalid), false);
+});
 
 test("catalogue import receipts identify the confirmed row and original revision", () => {
   const command = { title: "Item", input: { requestId: "00000000-0000-4000-8000-000000000002",

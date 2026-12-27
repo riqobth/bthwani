@@ -1,8 +1,13 @@
-import type {PurchaseBatch,PurchaseBatchInput,PurchaseDeliveryRejection,PurchaseDeliveryRejectionInput,PurchaseLot,PurchaseLotInput} from './contracts';
+import type {PurchaseBatch,PurchaseBatchInput,PurchaseDeliveryRejection,PurchaseDeliveryRejectionInput,PurchaseLot,PurchaseLotInput,PurchaseOrderCancellationInput} from './contracts';
 import { ServiceError } from "../../service-error";
 import { isIsoDate as validIsoDate, isNonNilUuid, record, storeId, validDraftText } from "../../validation/primitives";
 import { validStockReceiptInput } from "./stock-validation";
 import { quantity, validLotCode } from "./inventory-primitives-validation";
+
+export function validPurchaseCancellationInput(v: unknown): v is PurchaseOrderCancellationInput {
+  return record(v) && Object.keys(v).length === 3 && isNonNilUuid(v.requestId) &&
+    isNonNilUuid(v.stockId) && quantity(v.quantity);
+}
 
 export function validPurchaseBatchInput(v: unknown): v is PurchaseBatchInput {
   if (

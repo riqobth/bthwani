@@ -2,6 +2,8 @@ import type {
   CountApprovalHistory,
   PurchaseBatch,
   PurchaseBatchInput,
+  PurchaseOrderCancellationInput,
+  PurchaseDeliveryRejectionInput,
   PurchaseDeliveryRejection,
   PurchaseLot,
   PurchaseOrderInput,
@@ -225,18 +227,12 @@ export type PurchaseCommand = {
   | {
       kind: "cancel";
       orderId: string;
-      input: { requestId: string; stockId: string; quantity: number };
+      input: PurchaseOrderCancellationInput;
     }
   | {
       kind: "reject";
       orderId: string;
-      input: {
-        requestId: string;
-        stockId: string;
-        quantity: number;
-        reference: string;
-        reason: string;
-      };
+      input: PurchaseDeliveryRejectionInput;
     }
   | { kind: "supplier"; input: SupplierInput }
   | { kind: "supplier-status"; input: SupplierStatusCommand }

@@ -16,11 +16,12 @@ import type { MerchantInventoryOptions } from "./merchant-inventory-context";
 import { readBackMerchantStock } from "./merchant-stock-readback";
 import { createMerchantPurchaseActions } from "./merchant-purchase-actions";
 
-import { stockTransferSlot } from "./stock-transfer-slot";
-import { stockCountSlot } from "./stock-count-slot";
-import { stockReceiptSlot } from "./stock-receipt-slot";
-
-import { shipmentSlot } from "./shipment-slot";
+import {
+  shipmentSlot,
+  stockCountSlot,
+  stockReceiptSlot,
+  stockTransferSlot,
+} from "./stock-command-slots";
 
 export function createMerchantInventoryActions(
   options: MerchantInventoryOptions,

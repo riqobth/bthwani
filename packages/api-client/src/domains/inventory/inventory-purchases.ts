@@ -1,7 +1,7 @@
 import { parseReplenishmentEvidence } from "./replenishment-validation";
 import { parsePurchaseReceiptHistory } from "./purchase-receipt-history-validation";
 import type { ClientContext } from "../../client-context";
-import type {PurchaseBatchInput,PurchaseDeliveryRejectionInput,PurchaseLotInput,PurchaseOrderInput,StockReceiptInput,SupplierInput} from './contracts';
+import type {PurchaseBatchInput,PurchaseDeliveryRejectionInput,PurchaseLotInput,PurchaseOrderInput,PurchaseOrderCancellationInput,StockReceiptInput,SupplierInput} from './contracts';
 import type {Session} from '../identity/contracts';
 import { ServiceError } from "../../service-error";
 import { isNonNilUuid, record, storeId } from "../../validation/primitives";
@@ -16,7 +16,7 @@ import {
   validStockReceiptInput,
   validSupplierInput,
 } from "./stock-validation";
-import { quantity, validLotCode } from "./inventory-primitives-validation";
+import { validLotCode } from "./inventory-primitives-validation";
 import {
   validPurchaseBatchInput,
   parseBatch,
@@ -24,6 +24,7 @@ import {
   parsePurchaseLot,
   validRejectionInput,
   validRejection,
+  validPurchaseCancellationInput,
 } from "./inventory-purchases-validation";
 
 export function purchaseOperations({ api, headers, writeHeaders, bounded }: ClientContext) {
@@ -296,18 +297,14 @@ export function purchaseOperations({ api, headers, writeHeaders, bounded }: Clie
       id: number,
       itemId: number,
       orderId: string,
-      body: { requestId: string; stockId: string; quantity: number },
+      body: PurchaseOrderCancellationInput,
     ) =>
       bounded(async (signal) => {
         if (
           !storeId(id) ||
           !storeId(itemId) ||
           !isNonNilUuid(orderId) ||
-          !record(body) ||
-          Object.keys(body).length !== 3 ||
-          !isNonNilUuid(body.requestId) ||
-          !isNonNilUuid(body.stockId) ||
-          !quantity(body.quantity)
+          !validPurchaseCancellationInput(body)
         )
           throw new ServiceError(400);
         const r = await api.POST('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/cancel', {
