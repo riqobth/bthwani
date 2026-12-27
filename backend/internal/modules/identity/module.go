@@ -8,12 +8,11 @@ import (
 )
 
 type Identity struct {
-	db          *pgxpool.Pool
 	queries     *queries.Queries
 	identityURL string
 	client      *http.Client
 }
 
 func New(db *pgxpool.Pool, identityURL string, client *http.Client) *Identity {
-	return &Identity{db: db, queries: queries.New(db), identityURL: identityURL, client: client}
+	return &Identity{queries: queries.New(db), identityURL: identityURL, client: client}
 }

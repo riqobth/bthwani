@@ -231,6 +231,25 @@ func (q *Queries) CustomerParcelHistory(ctx context.Context, arg CustomerParcelH
 	return page, err
 }
 
+const getParcelPolicy = `-- name: GetParcelPolicy :one
+SELECT logistics.get_parcel_policy(
+    $1::uuid,
+    $2::boolean
+)::jsonb AS policy
+`
+
+type GetParcelPolicyParams struct {
+	Subject    pgtype.UUID
+	IsOperator bool
+}
+
+func (q *Queries) GetParcelPolicy(ctx context.Context, arg GetParcelPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getParcelPolicy, arg.Subject, arg.IsOperator)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
+}
+
 const getParcelSubmission = `-- name: GetParcelSubmission :one
 SELECT logistics.get_parcel_submission($1::uuid, $2::uuid)::jsonb AS parcel
 `
@@ -332,4 +351,41 @@ func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdatePa
 	var parcel []byte
 	err := row.Scan(&parcel)
 	return parcel, err
+}
+
+const publishParcelPolicy = `-- name: PublishParcelPolicy :one
+SELECT logistics.publish_parcel_policy(
+    $1::uuid,
+    $2::uuid,
+    $3::bigint,
+    $4::text[],
+    $5::text[],
+    $6::integer,
+    $7::text[]
+)::jsonb AS policy
+`
+
+type PublishParcelPolicyParams struct {
+	Subject            pgtype.UUID
+	RequestID          pgtype.UUID
+	ExpectedVersion    int64
+	AllowedItemTypes   []string
+	AllowedSizeClasses []string
+	MaxWeightGrams     int32
+	ReturnReasons      []string
+}
+
+func (q *Queries) PublishParcelPolicy(ctx context.Context, arg PublishParcelPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishParcelPolicy,
+		arg.Subject,
+		arg.RequestID,
+		arg.ExpectedVersion,
+		arg.AllowedItemTypes,
+		arg.AllowedSizeClasses,
+		arg.MaxWeightGrams,
+		arg.ReturnReasons,
+	)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
 }

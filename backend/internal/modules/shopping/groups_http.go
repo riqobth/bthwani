@@ -14,9 +14,8 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-// groupQuery executes only the fixed, scoped RPCs selected by the HTTP adapter.
-func (h *Handler) groupQuery(w http.ResponseWriter, r *http.Request, query string, args ...any) {
-	result, err := h.groups.QueryGroupJSON(r.Context(), query, args...)
+// writeGroupResult writes the JSON response from a scoped shopping group RPC.
+func writeGroupResult(w http.ResponseWriter, result []byte, err error) {
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (len(result) == 0 || string(result) == "null")) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
@@ -103,13 +102,17 @@ func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request, audience st
 	}
 	switch audience {
 	case "candidates":
-		h.groupQuery(w, r, `SELECT shopping.list_group_candidates($1,$2)`, subject, before)
+		result, err := h.groups.ListGroupCandidates(r.Context(), subject, before)
+		writeGroupResult(w, result, err)
 	case "ready":
-		h.groupQuery(w, r, `SELECT shopping.list_group_ready_requests($1,$2)`, subject, before)
+		result, err := h.groups.ListGroupReadyRequests(r.Context(), subject, before)
+		writeGroupResult(w, result, err)
 	case "operator":
-		h.groupQuery(w, r, `SELECT shopping.list_groups($1,'operator',$2)`, subject, before)
+		result, err := h.groups.ListGroups(r.Context(), subject, "operator", before)
+		writeGroupResult(w, result, err)
 	case "captain":
-		h.groupQuery(w, r, `SELECT shopping.list_groups($1,'captain',$2)`, subject, before)
+		result, err := h.groups.ListGroups(r.Context(), subject, "captain", before)
+		writeGroupResult(w, result, err)
 	}
 }
 
@@ -150,7 +153,8 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 		bindings = append(bindings, map[string]int64{"id": id, "revision": revision})
 	}
 	encoded, _ := json.Marshal(bindings)
-	h.groupQuery(w, r, `SELECT shopping.create_group($1,$2,$3,$4,$5,$6,$7::jsonb)`, subject, key, captain, vehicle, selection, identity, string(encoded))
+	result, err := h.groups.CreateGroup(r.Context(), subject, key, captain, vehicle, selection, identity, encoded)
+	writeGroupResult(w, result, err)
 }
 
 func (h *Handler) respondGroup(w http.ResponseWriter, r *http.Request, id int64, action string) {
@@ -168,7 +172,8 @@ func (h *Handler) respondGroup(w http.ResponseWriter, r *http.Request, id int64,
 		badGroup(w)
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.respond_group($1,$2,$3,$4,$5)`, subject, key, id, rev, action)
+	result, err := h.groups.RespondGroup(r.Context(), subject, key, id, rev, action)
+	writeGroupResult(w, result, err)
 }
 
 func (h *Handler) groupItemAction(w http.ResponseWriter, r *http.Request, id, request int64, action string) {
@@ -194,7 +199,8 @@ func (h *Handler) groupItemAction(w http.ResponseWriter, r *http.Request, id, re
 		return
 	}
 	if action == "cancel_item" {
-		h.groupQuery(w, r, `SELECT shopping.cancel_group_item($1,$2,$3,$4,$5,$6)`, subject, key, id, request, group, item)
+		result, err := h.groups.CancelGroupItem(r.Context(), subject, key, id, request, group, item)
+		writeGroupResult(w, result, err)
 		return
 	}
 	var note *string
@@ -206,7 +212,8 @@ func (h *Handler) groupItemAction(w http.ResponseWriter, r *http.Request, id, re
 		}
 		note = &n
 	}
-	h.groupQuery(w, r, `SELECT shopping.act_group_item($1,$2,$3,$4,$5,$6,$7,$8)`, subject, key, id, request, group, item, action, note)
+	result, err := h.groups.ActGroupItem(r.Context(), subject, key, id, request, group, item, action, note)
+	writeGroupResult(w, result, err)
 }
 
 func (h *Handler) groupDetails(w http.ResponseWriter, r *http.Request, id, request int64) {
@@ -214,7 +221,8 @@ func (h *Handler) groupDetails(w http.ResponseWriter, r *http.Request, id, reque
 	if !ok || !validGroupIDs(w, id, request) {
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.captain_group_item_details($1,$2,$3)`, subject, id, request)
+	result, err := h.groups.CaptainGroupItemDetails(r.Context(), subject, id, request)
+	writeGroupResult(w, result, err)
 }
 func (h *Handler) confirmGroup(w http.ResponseWriter, r *http.Request, id, request int64) {
 	subject, ok := h.groupSubject(w, r, false)
@@ -232,14 +240,16 @@ func (h *Handler) confirmGroup(w http.ResponseWriter, r *http.Request, id, reque
 		badGroup(w)
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.confirm_group_delivery($1,$2,$3,$4,$5,$6)`, subject, key, id, request, item, proof)
+	result, err := h.groups.ConfirmGroupDelivery(r.Context(), subject, key, id, request, item, proof)
+	writeGroupResult(w, result, err)
 }
 func (h *Handler) legacyGroups(w http.ResponseWriter, r *http.Request) {
 	subject, ok := h.groupSubject(w, r, true)
 	if !ok {
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.list_legacy_groups($1)`, subject)
+	result, err := h.groups.ListLegacyGroups(r.Context(), subject)
+	writeGroupResult(w, result, err)
 }
 func (h *Handler) resolveLegacy(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := h.groupSubject(w, r, true)
@@ -257,7 +267,8 @@ func (h *Handler) resolveLegacy(w http.ResponseWriter, r *http.Request, id int64
 		badGroup(w)
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.resolve_legacy_group($1,$2,$3,$4,$5)`, subject, key, id, revision, note)
+	result, err := h.groups.ResolveLegacyGroup(r.Context(), subject, key, id, revision, note)
+	writeGroupResult(w, result, err)
 }
 
 func (h *Handler) confirmLegacy(w http.ResponseWriter, r *http.Request, id int64) {
@@ -275,5 +286,6 @@ func (h *Handler) confirmLegacy(w http.ResponseWriter, r *http.Request, id int64
 		badGroup(w)
 		return
 	}
-	h.groupQuery(w, r, `SELECT shopping.confirm_legacy_delivery($1,$2,$3,$4)`, subject, key, id, revision)
+	result, err := h.groups.ConfirmLegacyDelivery(r.Context(), subject, key, id, revision)
+	writeGroupResult(w, result, err)
 }

@@ -144,3 +144,21 @@ sql:
         out: internal/modules/content/internal/queries
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/developer/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/developer/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/shopping/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/shopping/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true

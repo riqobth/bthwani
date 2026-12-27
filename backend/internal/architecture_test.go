@@ -145,3 +145,42 @@ func TestHTTPHandlersNoDirectDB(t *testing.T) {
 		t.Fatalf("walk modules: %v", err)
 	}
 }
+
+func TestModulesUseSqlcNoRawDB(t *testing.T) {
+	modulesRoot := filepath.Join("modules")
+	rawDBNeedles := []string{".db.Query(", ".db.QueryRow(", ".db.Exec(", ".tx.Query(", ".tx.QueryRow(", ".tx.Exec(", "QueryGroupJSON"}
+	rawSQLNeedles := []string{`"SELECT `, "`SELECT "}
+
+	err := filepath.WalkDir(modulesRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		slash := filepath.ToSlash(path)
+		if strings.Contains(slash, "/internal/queries/") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("read %s: %v", path, err)
+			return nil
+		}
+		text := string(src)
+		for _, needle := range rawDBNeedles {
+			if strings.Contains(text, needle) {
+				t.Errorf("%s contains %s; route module database access through sqlc queries", path, needle)
+			}
+		}
+		name := filepath.Base(path)
+		if name == "http.go" || strings.HasSuffix(name, "_http.go") || name == "groups_module.go" {
+			for _, needle := range rawSQLNeedles {
+				if strings.Contains(text, needle) {
+					t.Errorf("%s embeds raw SQL (%s); move query into module sqlc queries", path, needle)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk modules: %v", err)
+	}
+}

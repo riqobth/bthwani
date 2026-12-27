@@ -56,7 +56,8 @@ func (s *Shopping) ListCustomerShoppingDeliveryItems(w http.ResponseWriter, r *h
 	if !ok {
 		return
 	}
-	s.handler.groupQuery(w, r, `SELECT shopping.customer_group_deliveries($1,$2)`, subject, before)
+	result, err := s.handler.groups.CustomerGroupDeliveries(r.Context(), subject, before)
+	writeGroupResult(w, result, err)
 }
 func (s *Shopping) ListOperatorShoppingLegacyGroups(w http.ResponseWriter, r *http.Request) {
 	s.handler.legacyGroups(w, r)
@@ -78,7 +79,8 @@ func (s *Shopping) ListOperatorShoppingGroupHubItems(w http.ResponseWriter, r *h
 	if !ok {
 		return
 	}
-	s.handler.groupQuery(w, r, `SELECT shopping.list_group_hub_items($1,$2)`, subject, before)
+	result, err := s.handler.groups.ListGroupHubItems(r.Context(), subject, before)
+	writeGroupResult(w, result, err)
 }
 
 func (s *Shopping) ConfirmCustomerLegacyShoppingDelivery(w http.ResponseWriter, r *http.Request, id int64) {

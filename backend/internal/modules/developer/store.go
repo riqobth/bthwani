@@ -2,12 +2,15 @@ package developer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/developer/internal/queries"
 )
 
 var ErrAccessDenied = errors.New("developer: access denied")
@@ -40,13 +43,39 @@ type DeliveryRecord struct {
 	UpdatedAt      time.Time  `json:"updatedAt"`
 }
 
+type credentialRowJSON struct {
+	ID         int64      `json:"id"`
+	OwnerScope string     `json:"owner_scope"`
+	KeyPrefix  string     `json:"key_prefix"`
+	Scopes     []string   `json:"scopes"`
+	State      string     `json:"state"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	Revision   int64      `json:"revision"`
+	CreatedAt  time.Time  `json:"created_at"`
+	RevokedAt  *time.Time `json:"revoked_at"`
+}
+
+type deliveryRowJSON struct {
+	ID             int64      `json:"id"`
+	EndpointID     int64      `json:"endpoint_id"`
+	EventID        string     `json:"event_id"`
+	EventType      string     `json:"event_type"`
+	Attempt        int32      `json:"attempt"`
+	Status         string     `json:"status"`
+	HTTPStatus     *int32     `json:"http_status"`
+	DiagnosticCode *string    `json:"diagnostic_code"`
+	NextRetryAt    *time.Time `json:"next_retry_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
 // Store reads authorized developer-administration projections from PostgreSQL.
 type Store struct {
-	db *pgxpool.Pool
+	queries *queries.Queries
 }
 
 func NewStore(db *pgxpool.Pool) *Store {
-	return &Store{db: db}
+	return &Store{queries: queries.New(db)}
 }
 
 func mapPGError(err error) error {
@@ -64,19 +93,49 @@ func mapPGError(err error) error {
 
 var ErrConflict = errors.New("developer: revision conflict or invalid state")
 
+func pgUUID(id uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+func pgOptionalText(s *string) pgtype.Text {
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *s, Valid: true}
+}
+
+func pgOptionalInt8(n *int64) pgtype.Int8 {
+	if n == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *n, Valid: true}
+}
+
+func pgOptionalTime(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *t, Valid: true}
+}
+
 func (s *Store) CreateCredential(ctx context.Context, subject uuid.UUID, ownerScope string, cred Credential, expiresAt *time.Time) (int64, error) {
-	var id int64
-	err := s.db.QueryRow(ctx, `
-		SELECT developer.create_credential($1, $2, $3, $4, $5, $6)
-	`, subject, ownerScope, cred.KeyPrefix, cred.SecretHash, cred.Scopes, expiresAt).Scan(&id)
+	id, err := s.queries.CreateCredential(ctx, queries.CreateCredentialParams{
+		Subject:          pgUUID(subject),
+		TargetOwnerScope: ownerScope,
+		TargetKeyPrefix:  cred.KeyPrefix,
+		TargetSecretHash: cred.SecretHash,
+		TargetScopes:     cred.Scopes,
+		TargetExpiresAt:  pgOptionalTime(expiresAt),
+	})
 	return id, mapPGError(err)
 }
 
 func (s *Store) RevokeCredential(ctx context.Context, subject uuid.UUID, credentialID, expectedRevision int64) (int64, error) {
-	var nextRev int64
-	err := s.db.QueryRow(ctx, `
-		SELECT developer.revoke_credential($1, $2, $3)
-	`, subject, credentialID, expectedRevision).Scan(&nextRev)
+	nextRev, err := s.queries.RevokeCredential(ctx, queries.RevokeCredentialParams{
+		Subject:          pgUUID(subject),
+		CredentialID:     credentialID,
+		ExpectedRevision: expectedRevision,
+	})
 	return nextRev, mapPGError(err)
 }
 
@@ -84,49 +143,72 @@ func (s *Store) CreateWebhookEndpoint(ctx context.Context, subject uuid.UUID, ow
 	if _, err := ValidateWebhookDestination(destinationURL, false); err != nil {
 		return 0, err
 	}
-	var id int64
-	err := s.db.QueryRow(ctx, `
-		SELECT developer.create_webhook_endpoint($1, $2, $3, $4, $5)
-	`, subject, ownerScope, destinationURL, events, signingSecretHash).Scan(&id)
+	id, err := s.queries.CreateWebhookEndpoint(ctx, queries.CreateWebhookEndpointParams{
+		Subject:                 pgUUID(subject),
+		TargetOwnerScope:        ownerScope,
+		TargetUrl:               destinationURL,
+		TargetEvents:            events,
+		TargetSigningSecretHash: signingSecretHash,
+	})
 	return id, mapPGError(err)
 }
 
 func (s *Store) ListCredentials(ctx context.Context, subject uuid.UUID, ownerScope *string) ([]CredentialRecord, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT id, owner_scope, key_prefix, scopes, state, expires_at, revision, created_at, revoked_at
-		FROM developer.list_credentials($1, $2)
-	`, subject, ownerScope)
+	rawRows, err := s.queries.ListCredentials(ctx, queries.ListCredentialsParams{
+		Subject:     pgUUID(subject),
+		TargetScope: pgOptionalText(ownerScope),
+	})
 	if err != nil {
 		return nil, mapPGError(err)
 	}
-	defer rows.Close()
-
 	var out []CredentialRecord
-	for rows.Next() {
-		var r CredentialRecord
-		if err := rows.Scan(&r.ID, &r.OwnerScope, &r.KeyPrefix, &r.Scopes, &r.State, &r.ExpiresAt, &r.Revision, &r.CreatedAt, &r.RevokedAt); err != nil {
+	for _, raw := range rawRows {
+		var row credentialRowJSON
+		if err := json.Unmarshal(raw, &row); err != nil {
 			return nil, err
 		}
-		out = append(out, r)
+		out = append(out, CredentialRecord{
+			ID:         row.ID,
+			OwnerScope: row.OwnerScope,
+			KeyPrefix:  row.KeyPrefix,
+			Scopes:     row.Scopes,
+			State:      row.State,
+			ExpiresAt:  row.ExpiresAt,
+			Revision:   row.Revision,
+			CreatedAt:  row.CreatedAt,
+			RevokedAt:  row.RevokedAt,
+		})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (s *Store) ListRedactedDeliveries(ctx context.Context, subject uuid.UUID, endpointID *int64, beforeID *int64) ([]DeliveryRecord, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT id, endpoint_id, event_id, event_type, attempt, status, http_status, diagnostic_code, next_retry_at, created_at, updated_at
-		FROM developer.list_redacted_deliveries($1, $2, $3)
-	`, subject, endpointID, beforeID)
+	rawRows, err := s.queries.ListRedactedDeliveries(ctx, queries.ListRedactedDeliveriesParams{
+		Subject:        pgUUID(subject),
+		TargetEndpoint: pgOptionalInt8(endpointID),
+		BeforeID:       pgOptionalInt8(beforeID),
+	})
 	if err != nil {
 		return nil, mapPGError(err)
 	}
-	defer rows.Close()
-
 	var out []DeliveryRecord
-	for rows.Next() {
-		var r DeliveryRecord
-		if err := rows.Scan(&r.ID, &r.EndpointID, &r.EventID, &r.EventType, &r.Attempt, &r.Status, &r.HTTPStatus, &r.DiagnosticCode, &r.NextRetryAt, &r.CreatedAt, &r.UpdatedAt); err != nil {
+	for _, raw := range rawRows {
+		var row deliveryRowJSON
+		if err := json.Unmarshal(raw, &row); err != nil {
 			return nil, err
+		}
+		r := DeliveryRecord{
+			ID:             row.ID,
+			EndpointID:     row.EndpointID,
+			EventID:        row.EventID,
+			EventType:      row.EventType,
+			Attempt:        row.Attempt,
+			Status:         row.Status,
+			HTTPStatus:     row.HTTPStatus,
+			DiagnosticCode: row.DiagnosticCode,
+			NextRetryAt:    row.NextRetryAt,
+			CreatedAt:      row.CreatedAt,
+			UpdatedAt:      row.UpdatedAt,
 		}
 		if r.DiagnosticCode != nil {
 			redacted := RedactDiagnostic(*r.DiagnosticCode)
@@ -134,5 +216,5 @@ func (s *Store) ListRedactedDeliveries(ctx context.Context, subject uuid.UUID, e
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	return out, nil
 }

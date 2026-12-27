@@ -58,6 +58,17 @@ func (q *Queries) GetAccountProfile(ctx context.Context, providerSubject pgtype.
 	return i, err
 }
 
+const getLinkedPersonID = `-- name: GetLinkedPersonID :one
+SELECT person_id FROM identity.identity_links WHERE provider_subject = $1::uuid
+`
+
+func (q *Queries) GetLinkedPersonID(ctx context.Context, providerSubject pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, getLinkedPersonID, providerSubject)
+	var person_id int64
+	err := row.Scan(&person_id)
+	return person_id, err
+}
+
 const getOperatorCaptain = `-- name: GetOperatorCaptain :one
 SELECT person_id, active FROM operators.captain_accounts WHERE person_id = $1
 `

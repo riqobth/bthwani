@@ -1,12 +1,15 @@
 package shopping
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/shopping/internal/queries"
 )
 
 // CustomerRequestRecord is the privacy-bounded Customer projection of a shopping request.
@@ -83,92 +86,227 @@ type HubReceipt struct {
 	FromRevision  *int64    `json:"fromRevision"`
 }
 
-func (s *Store) OperatorPurchase(ctx context.Context, subject uuid.UUID, id int64) (PurchaseRecord, error) {
-	var p PurchaseRecord
-	err := s.db.QueryRow(ctx, `SELECT command_id,status,external_ref,diagnostic_code
-		FROM shopping.operator_purchase($1,$2)`, subject, id).Scan(&p.CommandID, &p.Status, &p.ExternalRef, &p.DiagnosticCode)
-	return p, err
+type purchaseRowJSON struct {
+	CommandID      uuid.UUID `json:"command_id"`
+	Status         string    `json:"status"`
+	ExternalRef    *string   `json:"external_ref"`
+	DiagnosticCode *string   `json:"diagnostic_code"`
 }
 
-func (s *Store) BeginPurchase(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID) (int64, error) {
-	var next int64
-	err := s.db.QueryRow(ctx, `SELECT shopping.begin_purchase($1,$2,$3,$4)`, subject, id, revision, command).Scan(&next)
-	return next, err
+type requestResultRowJSON struct {
+	ID       int64 `json:"id"`
+	State    State `json:"state"`
+	Revision int64 `json:"revision"`
 }
 
-func (s *Store) RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID, outcome PurchaseOutcome, ref, diagnostic *string) (int64, error) {
-	var next int64
-	err := s.db.QueryRow(ctx, `SELECT shopping.record_purchase_outcome($1,$2,$3,$4,$5,$6,$7)`,
-		subject, id, revision, command, outcome, ref, diagnostic).Scan(&next)
-	return next, err
+func pgUUID(id uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+func pgOptionalUUID(v any) pgtype.UUID {
+	if id, ok := v.(uuid.UUID); ok && id != uuid.Nil {
+		return pgUUID(id)
+	}
+	return pgtype.UUID{}
+}
+
+func pgOptionalInt8(n *int64) pgtype.Int8 {
+	if n == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *n, Valid: true}
+}
+
+func pgOptionalInt8Any(v any) pgtype.Int8 {
+	if n, ok := v.(int64); ok {
+		return pgtype.Int8{Int64: n, Valid: true}
+	}
+	return pgtype.Int8{}
+}
+
+func pgOptionalText(s *string) pgtype.Text {
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *s, Valid: true}
+}
+
+func pgTextPtr(t pgtype.Text) *string {
+	if !t.Valid {
+		return nil
+	}
+	v := t.String
+	return &v
+}
+
+func pgInt8Ptr(n pgtype.Int8) *int64 {
+	if !n.Valid {
+		return nil
+	}
+	v := n.Int64
+	return &v
+}
+
+func decodeOptionalJSON[T any](raw []byte) (*T, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	var out T
+	if err := json.Unmarshal(trimmed, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func toCustomerRequestRecord(id int64, productURL, optionsText string, quantity int64, state string, acceptedQuoteRev pgtype.Int8, revision int64, createdAt, updatedAt pgtype.Timestamptz, quoteRaw, destRaw []byte, siteName string) (CustomerRequestRecord, error) {
+	quote, err := decodeOptionalJSON[Quote](quoteRaw)
+	if err != nil {
+		return CustomerRequestRecord{}, err
+	}
+	dest, err := decodeOptionalJSON[Destination](destRaw)
+	if err != nil {
+		return CustomerRequestRecord{}, err
+	}
+	var sitePtr *string
+	if siteName != "" {
+		s := siteName
+		sitePtr = &s
+	}
+	return CustomerRequestRecord{
+		ID:               id,
+		SiteName:         sitePtr,
+		ProductURL:       productURL,
+		OptionsText:      optionsText,
+		Quantity:         quantity,
+		State:            State(state),
+		AcceptedQuoteRev: pgInt8Ptr(acceptedQuoteRev),
+		Revision:         revision,
+		CreatedAt:        createdAt.Time,
+		UpdatedAt:        updatedAt.Time,
+		Quote:            quote,
+		Destination:      dest,
+	}, nil
 }
 
 // Store reads authorized assisted global shopping projections from PostgreSQL.
 type Store struct {
-	db *pgxpool.Pool
+	queries *queries.Queries
 }
 
 func NewStore(db *pgxpool.Pool) *Store {
-	return &Store{db: db}
+	return &Store{queries: queries.New(db)}
+}
+
+func (s *Store) OperatorPurchase(ctx context.Context, subject uuid.UUID, id int64) (PurchaseRecord, error) {
+	raw, err := s.queries.OperatorPurchase(ctx, queries.OperatorPurchaseParams{
+		Subject:         pgUUID(subject),
+		TargetRequestID: id,
+	})
+	if err != nil {
+		return PurchaseRecord{}, err
+	}
+	var row purchaseRowJSON
+	if err := json.Unmarshal(raw, &row); err != nil {
+		return PurchaseRecord{}, err
+	}
+	return PurchaseRecord{
+		CommandID:      row.CommandID,
+		Status:         row.Status,
+		ExternalRef:    row.ExternalRef,
+		DiagnosticCode: row.DiagnosticCode,
+	}, nil
+}
+
+func (s *Store) BeginPurchase(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID) (int64, error) {
+	return s.queries.BeginPurchase(ctx, queries.BeginPurchaseParams{
+		Subject:          pgUUID(subject),
+		TargetRequestID:  id,
+		ExpectedRevision: revision,
+		TargetCommandID:  pgUUID(command),
+	})
+}
+
+func (s *Store) RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID, outcome PurchaseOutcome, ref, diagnostic *string) (int64, error) {
+	return s.queries.RecordPurchaseOutcome(ctx, queries.RecordPurchaseOutcomeParams{
+		Subject:          pgUUID(subject),
+		TargetRequestID:  id,
+		ExpectedRevision: revision,
+		TargetCommandID:  pgUUID(command),
+		Outcome:          string(outcome),
+		ExtRef:           pgOptionalText(ref),
+		Diag:             pgOptionalText(diagnostic),
+	})
 }
 
 func (s *Store) ListCustomerRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
-	return s.listRequests(ctx, `
-		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote,destination,shopping.request_site_name($1,p.id) FROM shopping.list_customer_requests_with_destination($1, $2) p
-	`, subject, beforeID)
-}
-
-func (s *Store) ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
-	return s.listRequests(ctx, `
-		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote,destination,shopping.request_site_name($1,p.id) FROM shopping.list_operator_requests($1, $2) p
-	`, subject, beforeID)
-}
-
-func (s *Store) listRequests(ctx context.Context, query string, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
-	rows, err := s.db.Query(ctx, query, subject, beforeID)
+	rows, err := s.queries.ListCustomerRequests(ctx, queries.ListCustomerRequestsParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var out []CustomerRequestRecord
-	for rows.Next() {
-		r, err := scanRequest(rows)
+	out := make([]CustomerRequestRecord, 0, len(rows))
+	for _, r := range rows {
+		rec, err := toCustomerRequestRecord(r.ID, r.ProductUrl, r.OptionsText, r.Quantity, r.State, r.AcceptedQuoteRevision, r.Revision, r.CreatedAt, r.UpdatedAt, r.Quote, r.Destination, r.SiteName)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, r)
+		out = append(out, rec)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
-func scanRequest(row pgx.Row) (CustomerRequestRecord, error) {
-	var r CustomerRequestRecord
-	err := row.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.AcceptedQuoteRev, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.Quote, &r.Destination, &r.SiteName)
-	return r, err
+func (s *Store) ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
+	rows, err := s.queries.ListOperatorRequests(ctx, queries.ListOperatorRequestsParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CustomerRequestRecord, 0, len(rows))
+	for _, r := range rows {
+		rec, err := toCustomerRequestRecord(r.ID, r.ProductUrl, r.OptionsText, r.Quantity, r.State, r.AcceptedQuoteRevision, r.Revision, r.CreatedAt, r.UpdatedAt, r.Quote, r.Destination, r.SiteName)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, nil
 }
 
 func (s *Store) CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID) (CustomerRequestRecord, error) {
-	return scanRequest(s.db.QueryRow(ctx, `
-		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at, quote,destination,shopping.request_site_name($1,p.id)
-		FROM shopping.customer_request_with_destination_by_key($1, $2) p
-	`, subject, key))
+	r, err := s.queries.CustomerRequestByKey(ctx, queries.CustomerRequestByKeyParams{
+		Subject:   pgUUID(subject),
+		TargetKey: pgUUID(key),
+	})
+	if err != nil {
+		return CustomerRequestRecord{}, err
+	}
+	return toCustomerRequestRecord(r.ID, r.ProductUrl, r.OptionsText, r.Quantity, r.State, r.AcceptedQuoteRevision, r.Revision, r.CreatedAt, r.UpdatedAt, r.Quote, r.Destination, r.SiteName)
 }
 
 func (s *Store) AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error) {
-	var next int64
-	err := s.db.QueryRow(ctx, `SELECT shopping.attach_destination($1,$2,$3,$4)`, subject, id, revision, destination).Scan(&next)
-	return next, err
+	selection, err := json.Marshal(destination)
+	if err != nil {
+		return 0, err
+	}
+	return s.queries.AttachDestination(ctx, queries.AttachDestinationParams{
+		Subject:          pgUUID(subject),
+		Target:           id,
+		ExpectedRevision: revision,
+		Selection:        selection,
+	})
 }
 
 func (s *Store) CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error) {
-	var nextRev int64
-	err := s.db.QueryRow(ctx, `
-		SELECT shopping.cancel_request($1, $2, $3)
-	`, subject, requestID, expectedRevision).Scan(&nextRev)
-	return nextRev, err
+	return s.queries.CancelRequest(ctx, queries.CancelRequestParams{
+		Subject:          pgUUID(subject),
+		RequestID:        requestID,
+		ExpectedRevision: expectedRevision,
+	})
 }
 
 func (s *Store) IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error) {
@@ -178,52 +316,69 @@ func (s *Store) IssueQuote(ctx context.Context, subject uuid.UUID, requestID, ex
 		}
 		return 0, err
 	}
-	var nextRev int64
-	err := s.db.QueryRow(ctx, `
-		SELECT shopping.issue_quote_with_estimate($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-	`, subject, requestID, expectedRevision, q.Revision, q.Currency, q.ProductMinor, q.InternationalShipMinor, q.DutiesFeesMinor, q.LocalDeliveryMinor, q.ExpiresAt, q.EstimatedDeliveryAt).Scan(&nextRev)
-	return nextRev, err
+	return s.queries.IssueQuote(ctx, queries.IssueQuoteParams{
+		Subject:                pgUUID(subject),
+		TargetRequestID:        requestID,
+		ExpectedRevision:       expectedRevision,
+		QuoteRevision:          q.Revision,
+		Curr:                   q.Currency,
+		ProductMinor:           q.ProductMinor,
+		InternationalShipMinor: q.InternationalShipMinor,
+		DutiesFeesMinor:        q.DutiesFeesMinor,
+		LocalDeliveryMinor:     q.LocalDeliveryMinor,
+		ExpiresAt:              pgtype.Timestamptz{Time: q.ExpiresAt, Valid: true},
+		EstimatedDeliveryAt:    pgtype.Timestamptz{Time: *q.EstimatedDeliveryAt, Valid: true},
+	})
 }
 
 func (s *Store) AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error) {
-	var nextRev int64
-	err := s.db.QueryRow(ctx, `
-		SELECT shopping.accept_quote($1, $2, $3, $4)
-	`, subject, requestID, expectedRevision, quoteRevision).Scan(&nextRev)
-	return nextRev, err
+	return s.queries.AcceptQuote(ctx, queries.AcceptQuoteParams{
+		Subject:             pgUUID(subject),
+		TargetRequestID:     requestID,
+		ExpectedRevision:    expectedRevision,
+		TargetQuoteRevision: quoteRevision,
+	})
 }
 
 func (s *Store) RecordHubReceipt(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, note string) (int64, error) {
-	var nextRev int64
-	err := s.db.QueryRow(ctx, `
-		SELECT shopping.record_hub_receipt($1, $2, $3, $4)
-	`, subject, requestID, expectedRevision, note).Scan(&nextRev)
-	return nextRev, err
+	return s.queries.RecordHubReceipt(ctx, queries.RecordHubReceiptParams{
+		Subject:          pgUUID(subject),
+		TargetRequestID:  requestID,
+		ExpectedRevision: expectedRevision,
+		Note:             note,
+	})
 }
 
 func (s *Store) ListHubRequests(ctx context.Context, subject uuid.UUID, before *int64) ([]HubRequest, error) {
-	rows, err := s.db.Query(ctx, `SELECT id,product_url,options_text,quantity,state,revision,purchase_ref,
-		condition_note,received_at,from_revision,purchase_verified FROM shopping.list_hub_requests($1,$2)`, subject, before)
+	rows, err := s.queries.ListHubRequests(ctx, queries.ListHubRequestsParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(before),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := make([]HubRequest, 0)
-	for rows.Next() {
-		var r HubRequest
-		var note *string
-		var received *time.Time
-		var revision *int64
-		if err := rows.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.Revision, &r.PurchaseRef,
-			&note, &received, &revision, &r.PurchaseVerified); err != nil {
-			return nil, err
+	out := make([]HubRequest, 0, len(rows))
+	for _, row := range rows {
+		r := HubRequest{
+			ID:               row.ID,
+			ProductURL:       row.ProductUrl,
+			OptionsText:      row.OptionsText,
+			Quantity:         row.Quantity,
+			State:            State(row.State),
+			Revision:         row.Revision,
+			PurchaseRef:      pgTextPtr(row.PurchaseRef),
+			PurchaseVerified: row.PurchaseVerified,
 		}
-		if received != nil && note != nil {
-			r.Receipt = &HubReceipt{*note, *received, revision}
+		if row.ReceivedAt.Valid && row.ConditionNote.Valid {
+			r.Receipt = &HubReceipt{
+				ConditionNote: row.ConditionNote.String,
+				ReceivedAt:    row.ReceivedAt.Time,
+				FromRevision:  pgInt8Ptr(row.FromRevision),
+			}
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (s *Store) CreateRequestForSite(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput, site int64) (RequestResult, error) {
@@ -231,28 +386,168 @@ func (s *Store) CreateRequestForSite(ctx context.Context, subject, key uuid.UUID
 	if err != nil || key == uuid.Nil || site < 1 {
 		return RequestResult{}, ErrInvalidRequest
 	}
-	var result RequestResult
-	err = s.db.QueryRow(ctx, `SELECT id,state,revision FROM shopping.create_request_for_site($1,$2,$3,$4,$5,$6,$7)`, subject, key, normalized, optionsText, quantity, destination, site).Scan(&result.ID, &result.State, &result.Revision)
-	return result, err
+	destJSON, err := json.Marshal(destination)
+	if err != nil {
+		return RequestResult{}, err
+	}
+	raw, err := s.queries.CreateRequestForSite(ctx, queries.CreateRequestForSiteParams{
+		Subject:     pgUUID(subject),
+		TargetKey:   pgUUID(key),
+		ProductUrl:  normalized,
+		OptionsText: optionsText,
+		Quantity:    quantity,
+		Destination: destJSON,
+		Site:        site,
+	})
+	if err != nil {
+		return RequestResult{}, err
+	}
+	var row requestResultRowJSON
+	if err := json.Unmarshal(raw, &row); err != nil {
+		return RequestResult{}, err
+	}
+	return RequestResult{ID: row.ID, State: row.State, Revision: row.Revision}, nil
 }
 
 func (s *Store) ListSites(ctx context.Context, subject any, operator bool) ([]byte, error) {
-	var data []byte
-	err := s.db.QueryRow(ctx, "SELECT shopping.list_sites($1,$2)", subject, operator).Scan(&data)
-	return data, err
+	return s.queries.ListSites(ctx, queries.ListSitesParams{
+		Subject:         pgOptionalUUID(subject),
+		IncludeInactive: operator,
+	})
 }
 
 func (s *Store) SaveSite(ctx context.Context, subject uuid.UUID, id int64, key, revision any, name, domain string, active bool) ([]byte, error) {
-	var data []byte
-	err := s.db.QueryRow(ctx, "SELECT shopping.save_site($1,$2,$3,$4,$5,$6,$7)", subject, id, key, revision, name, domain, active).Scan(&data)
-	return data, err
+	return s.queries.SaveSite(ctx, queries.SaveSiteParams{
+		Subject:          pgUUID(subject),
+		Target:           id,
+		TargetKey:        pgOptionalUUID(key),
+		ExpectedRevision: pgOptionalInt8Any(revision),
+		Name:             name,
+		Domain:           domain,
+		Enabled:          active,
+	})
 }
 
-func (s *Store) QueryGroupJSON(ctx context.Context, query string, args ...any) ([]byte, error) {
-	var result []byte
-	err := s.db.QueryRow(ctx, query, args...).Scan(&result)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
+func (s *Store) ListGroupCandidates(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error) {
+	return s.queries.ListGroupCandidates(ctx, queries.ListGroupCandidatesParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+}
+
+func (s *Store) ListGroupReadyRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error) {
+	return s.queries.ListGroupReadyRequests(ctx, queries.ListGroupReadyRequestsParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+}
+
+func (s *Store) ListGroups(ctx context.Context, subject uuid.UUID, audience string, beforeID *int64) ([]byte, error) {
+	return s.queries.ListGroups(ctx, queries.ListGroupsParams{
+		Subject:  pgUUID(subject),
+		Audience: audience,
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+}
+
+func (s *Store) CreateGroup(ctx context.Context, subject, key uuid.UUID, captain, vehicle, selectionRev, identityRev int64, requests []byte) ([]byte, error) {
+	return s.queries.CreateGroup(ctx, queries.CreateGroupParams{
+		Subject:      pgUUID(subject),
+		TargetKey:    pgUUID(key),
+		Captain:      captain,
+		Vehicle:      vehicle,
+		SelectionRev: selectionRev,
+		IdentityRev:  identityRev,
+		Requests:     requests,
+	})
+}
+
+func (s *Store) RespondGroup(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64, action string) ([]byte, error) {
+	return s.queries.RespondGroup(ctx, queries.RespondGroupParams{
+		Subject:   pgUUID(subject),
+		TargetKey: pgUUID(key),
+		Target:    id,
+		Expected:  expectedRev,
+		Action:    action,
+	})
+}
+
+func (s *Store) CancelGroupItem(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedGroup, expectedItem int64) ([]byte, error) {
+	return s.queries.CancelGroupItem(ctx, queries.CancelGroupItemParams{
+		Subject:       pgUUID(subject),
+		TargetKey:     pgUUID(key),
+		Target:        id,
+		Request:       requestID,
+		ExpectedGroup: expectedGroup,
+		ExpectedItem:  expectedItem,
+	})
+}
+
+func (s *Store) ActGroupItem(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedGroup, expectedItem int64, action string, note *string) ([]byte, error) {
+	return s.queries.ActGroupItem(ctx, queries.ActGroupItemParams{
+		Subject:       pgUUID(subject),
+		TargetKey:     pgUUID(key),
+		Target:        id,
+		Request:       requestID,
+		ExpectedGroup: expectedGroup,
+		ExpectedItem:  expectedItem,
+		Action:        action,
+		Note:          pgOptionalText(note),
+	})
+}
+
+func (s *Store) CaptainGroupItemDetails(ctx context.Context, subject uuid.UUID, id, requestID int64) ([]byte, error) {
+	return s.queries.CaptainGroupItemDetails(ctx, queries.CaptainGroupItemDetailsParams{
+		Subject: pgUUID(subject),
+		Target:  id,
+		Request: requestID,
+	})
+}
+
+func (s *Store) ConfirmGroupDelivery(ctx context.Context, subject, key uuid.UUID, id, requestID, expectedItem int64, proof string) ([]byte, error) {
+	return s.queries.ConfirmGroupDelivery(ctx, queries.ConfirmGroupDeliveryParams{
+		Subject:      pgUUID(subject),
+		TargetKey:    pgUUID(key),
+		Target:       id,
+		Request:      requestID,
+		ExpectedItem: expectedItem,
+		Proof:        proof,
+	})
+}
+
+func (s *Store) CustomerGroupDeliveries(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error) {
+	return s.queries.CustomerGroupDeliveries(ctx, queries.CustomerGroupDeliveriesParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+}
+
+func (s *Store) ListGroupHubItems(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]byte, error) {
+	return s.queries.ListGroupHubItems(ctx, queries.ListGroupHubItemsParams{
+		Subject:  pgUUID(subject),
+		BeforeID: pgOptionalInt8(beforeID),
+	})
+}
+
+func (s *Store) ListLegacyGroups(ctx context.Context, subject uuid.UUID) ([]byte, error) {
+	return s.queries.ListLegacyGroups(ctx, pgUUID(subject))
+}
+
+func (s *Store) ResolveLegacyGroup(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64, note string) ([]byte, error) {
+	return s.queries.ResolveLegacyGroup(ctx, queries.ResolveLegacyGroupParams{
+		Subject:   pgUUID(subject),
+		TargetKey: pgUUID(key),
+		Target:    id,
+		Expected:  expectedRev,
+		Note:      note,
+	})
+}
+
+func (s *Store) ConfirmLegacyDelivery(ctx context.Context, subject, key uuid.UUID, id, expectedRev int64) ([]byte, error) {
+	return s.queries.ConfirmLegacyDelivery(ctx, queries.ConfirmLegacyDeliveryParams{
+		Subject:   pgUUID(subject),
+		TargetKey: pgUUID(key),
+		Target:    id,
+		Expected:  expectedRev,
+	})
 }

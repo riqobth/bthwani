@@ -57,3 +57,6 @@ SELECT identity.revoke_store_staff(
     sqlc.arg(staff_person_id)::bigint,
     sqlc.arg(expected_revision)::bigint
 )::jsonb AS grant;
+
+-- name: GetLinkedPersonID :one
+SELECT person_id FROM identity.identity_links WHERE provider_subject = sqlc.arg(provider_subject)::uuid;
