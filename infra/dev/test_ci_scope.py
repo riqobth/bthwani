@@ -15,11 +15,13 @@ class ProductScopeTests(unittest.TestCase):
             {"backend", "frontend"},
         )
 
-    def test_gateway_change_selects_its_build_job(self):
-        self.assertEqual(
-            select_scopes("pull_request", "", ["infra/dev/gateway/main.go"]),
-            {"tooling", "backend"},
-        )
+    def test_go_dev_tooling_changes_select_backend_job(self):
+        for path in ("infra/dev/gateway/main.go", "infra/dev/local-bridge/main.go", "infra/dev/identity/mail-sink.go"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_scopes("pull_request", "", [path]),
+                    {"tooling", "backend"},
+                )
 
     def test_explicit_dispatch_and_empty_diff(self):
         self.assertEqual(select_scopes("workflow_dispatch", "typecheck", []), {"typecheck"})

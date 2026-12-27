@@ -54,7 +54,7 @@ def select_scopes(event, requested, paths):
             selected.update(("tooling", "backend", "database"))
         elif path.startswith("infra/dev/"):
             selected.add("tooling")
-            if path.startswith("infra/dev/gateway/"):
+            if path.startswith(("infra/dev/gateway/", "infra/dev/local-bridge/")) or path == "infra/dev/identity/mail-sink.go":
                 selected.add("backend")
             if path in {"infra/dev/migrations.sha256", "infra/dev/build.py", "infra/dev/delivery-demo.sql"}:
                 selected.add("database")

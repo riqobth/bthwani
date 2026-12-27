@@ -82,7 +82,14 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
-      - run: go build -o /dev/null infra/dev/gateway/main.go
+      - name: Verify Go tooling and migration runner
+        run: |
+          go build -o /dev/null infra/dev/gateway/main.go
+          go build -o /dev/null infra/dev/local-bridge/main.go
+          go build -o /dev/null infra/dev/identity/mail-sink.go
+          go -C tools/locked-migrate mod verify
+          go -C tools/locked-migrate vet -mod=readonly ./...
+          go -C tools/locked-migrate build -mod=readonly -o /dev/null .
       - working-directory: backend
         run: |
           go mod download

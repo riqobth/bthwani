@@ -88,3 +88,20 @@ test("filename convention rejects camelCase outside use* hooks", () => {
   assert.equal(filenameConventionViolation("apps/merchant/src/features/orders/useMerchantOrders.ts"), undefined);
   assert.equal(filenameConventionViolation("apps/operator/src/vite-env.d.ts"), undefined);
 });
+
+test("dev Go tooling and locked-migrate changes select their real Go build checks", () => {
+  assert.deepEqual(ids(["infra/dev/gateway/main.go"]), ["gateway-build"]);
+  assert.deepEqual(ids(["infra/dev/local-bridge/main.go"]), ["local-bridge-build"]);
+  assert.deepEqual(ids(["infra/dev/identity/mail-sink.go"]), ["mail-sink-build"]);
+  const migrateIds = ids(["tools/locked-migrate/main.go"]);
+  assert.ok(migrateIds.includes("locked-migrate-build"));
+  assert.ok(migrateIds.includes("locked-migrate-compile"));
+  assert.ok(migrateIds.includes("database-integration"));
+  assert.ok(!migrateIds.includes("locked-migrate-syntax"));
+});
+
+test("ci_scope changes run ci-gate-tests without duplicating ci-scope-tests", () => {
+  const scopeIds = ids(["infra/dev/ci_scope.py"]);
+  assert.ok(scopeIds.includes("ci-gate-tests"));
+  assert.ok(!scopeIds.includes("ci-scope-tests"));
+});

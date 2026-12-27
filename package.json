@@ -26,7 +26,7 @@
     "check:expo-prebuild": "python3 -B infra/dev/check-expo-prebuild.py",
     "check:live": "node infra/dev/check-fast.cjs --base=HEAD",
     "check:runtime": "./dev live check",
-    "check:dependencies": "GOTOOLCHAIN=local GOPROXY=off go -C backend mod verify && pnpm audit",
+    "check:dependencies": "GOTOOLCHAIN=local GOPROXY=off go -C backend mod verify && GOTOOLCHAIN=local GOPROXY=off go -C tools/locked-migrate mod verify && pnpm audit",
     "build:affected": "NX_NO_CLOUD=true NX_NO_CLOUD_TELEMETRY=true NX_DAEMON=false NX_TUI=false pnpm exec nx affected -t build:web --base=origin/main --parallel=2 --outputStyle=static-failures-only",
     "check:fast": "node infra/dev/check-fast.cjs"
   },

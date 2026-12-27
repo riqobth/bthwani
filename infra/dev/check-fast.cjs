@@ -203,7 +203,9 @@ function planChecks(files, options = {}) {
     ROOT_BUILD_FILES.has(file) ||
     /^(?:apps|packages)\//.test(file) ||
     /^infra\/dev\/check-workspace/.test(file);
-  const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
+  const devGoToolFile = (file) =>
+    /^infra\/dev\/(?:gateway|local-bridge)\/[^/]+\.go$/.test(file) ||
+    file === 'infra/dev/identity/mail-sink.go';
   const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
   const jsWorkspaceFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
@@ -214,7 +216,6 @@ function planChecks(files, options = {}) {
     moduleSqlFile(file) ||
     file === 'backend/go.mod' ||
     file === 'backend/go.sum' ||
-    /^backend\/database\/queries\//.test(file) ||
     file === 'backend/contracts/http/openapi.json';
 
   const unknownChanged = files.some(
@@ -225,7 +226,7 @@ function planChecks(files, options = {}) {
       !dbMigrationFile(file) &&
       !databaseFixtureFile(file) &&
       !liveMetaFile(file) &&
-      !gatewayFile(file) &&
+      !devGoToolFile(file) &&
       !devPythonFile(file) &&
       !workspaceFile(file) &&
       !jsWorkspaceFile(file) &&
@@ -256,14 +257,6 @@ function planChecks(files, options = {}) {
       args: ['--test', 'infra/dev/check-fast.test.cjs'],
     });
   }
-  if (files.includes('infra/dev/ci_scope.py') || files.includes('infra/dev/test_ci_scope.py')) {
-    steps.push({
-      id: 'ci-scope-tests',
-      label: 'Product CI scope tests',
-      cmd: 'python3',
-      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p', 'test_ci_scope.py'],
-    });
-  }
   if (files.some(file => file.startsWith('.github/workflows/') || file.startsWith('.github/actions/') ||
       /^infra\/dev\/(?:ci_|test_ci_)/.test(file))) {
     steps.push({
@@ -287,10 +280,19 @@ function planChecks(files, options = {}) {
       args: ['check:workspace'],
     });
   }
-  if (files.some(gatewayFile)) {
+  const devGoTools = new Set();
+  for (const file of files) {
+    if (/^infra\/dev\/gateway\/[^/]+\.go$/.test(file)) devGoTools.add('infra/dev/gateway/main.go');
+    else if (/^infra\/dev\/local-bridge\/[^/]+\.go$/.test(file)) devGoTools.add('infra/dev/local-bridge/main.go');
+    else if (file === 'infra/dev/identity/mail-sink.go') devGoTools.add('infra/dev/identity/mail-sink.go');
+  }
+  for (const target of [...devGoTools].sort(lexCompare)) {
+    const toolName = path.posix.basename(target) === 'main.go'
+      ? path.posix.basename(path.posix.dirname(target))
+      : path.posix.basename(target, '.go');
     steps.push({
-      id: 'gateway-build', label: 'Development gateway build', cmd: 'go',
-      args: ['build', '-o', '/dev/null', 'infra/dev/gateway/main.go'],
+      id: `${toolName}-build`, label: `Development ${toolName} build`, cmd: 'go',
+      args: ['build', '-o', '/dev/null', target],
     });
   }
   const pythonFiles = files.filter(file => devPythonFile(file) && (!existingFiles || existingFiles.has(file)));
@@ -329,17 +331,20 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(lockedMigrateFile)) {
-    const existingMigratePy = files.filter(
-      file => lockedMigrateFile(file) && file.endsWith('.py') && (!existingFiles || existingFiles.has(file)),
-    );
-    if (existingMigratePy.length) {
-      steps.push({
-        id: 'locked-migrate-syntax',
-        label: 'Locked-migrate Python syntax check',
-        cmd: 'python3',
-        args: ['-B', '-m', 'py_compile', ...existingMigratePy],
-      });
-    }
+    steps.push({
+      id: 'locked-migrate-build',
+      label: 'Locked-migrate Go vet and build',
+      cmd: 'go',
+      args: ['vet', '-mod=readonly', './...'],
+      cwd: 'tools/locked-migrate',
+    });
+    steps.push({
+      id: 'locked-migrate-compile',
+      label: 'Locked-migrate Go build',
+      cmd: 'go',
+      args: ['build', '-mod=readonly', '-o', '/dev/null', '.'],
+      cwd: 'tools/locked-migrate',
+    });
   }
   if (unknownChanged || files.some(jsWorkspaceFile)) {
     steps.push({
