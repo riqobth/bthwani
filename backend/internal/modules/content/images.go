@@ -92,7 +92,7 @@ func (a Content) SetOperatorBannerImage(w http.ResponseWriter, r *http.Request, 
 		Target: id, Expected: body.Revision, Image: image, Alt: alt, Rights: rights, Actor: pgtype.UUID{Bytes: actor, Valid: true},
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023", "23514":

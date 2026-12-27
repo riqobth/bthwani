@@ -26,6 +26,12 @@ func TestPGErrorCode(t *testing.T) {
 	if code, ok := PGErrorCode(wrapped); !ok || code != "PT409" {
 		t.Fatalf("expected ('PT409', true) for wrapped PgError, got (%q, %v)", code, ok)
 	}
+	if got := PGCode(wrapped); got != "PT409" {
+		t.Fatalf("expected PGCode 'PT409', got %q", got)
+	}
+	if got := PGCode(nil); got != "" {
+		t.Fatalf("expected PGCode '' for nil, got %q", got)
+	}
 }
 
 func TestWriteError(t *testing.T) {

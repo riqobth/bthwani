@@ -28,7 +28,7 @@ func (a Logistics) ApproveCustomerParcelQuote(w http.ResponseWriter, r *http.Req
 	raw, err := a.queries.ApproveCustomerParcelQuote(r.Context(), queries.ApproveCustomerParcelQuoteParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetID: id, ExpectedRevision: revision})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

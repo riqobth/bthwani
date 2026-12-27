@@ -82,7 +82,7 @@ func (a Fulfillment) UpsertCaptainVehicleDocument(w http.ResponseWriter, r *http
 		ExpectedRevision: body.Revision,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":
@@ -169,7 +169,7 @@ func (a Fulfillment) ReviewOperatorVehicleDocument(w http.ResponseWriter, r *htt
 		Note:             note,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":

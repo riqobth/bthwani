@@ -12,7 +12,7 @@ import (
 
 func writeMarketing[T any](w http.ResponseWriter, raw []byte, err error, status int) {
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023", "23514":
 			httpapi.WriteError(w, 400)
 		case "23505", "40001":

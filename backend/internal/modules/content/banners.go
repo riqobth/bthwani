@@ -28,11 +28,6 @@ func decodeBannerBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func bannerPgCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func validTargetRoute(route string) bool {
 	switch route {
 	case "none", "browse", "parcels", "rides":
@@ -98,7 +93,7 @@ func (a Content) CreateOperatorBanner(w http.ResponseWriter, r *http.Request) {
 		SortOrder:   body.SortOrder,
 	})
 	if err != nil {
-		if bannerPgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -144,7 +139,7 @@ func (a Content) UpdateOperatorBanner(w http.ResponseWriter, r *http.Request, id
 		SortOrder:        body.SortOrder,
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -188,7 +183,7 @@ func (a Content) MoveOperatorBanner(w http.ResponseWriter, r *http.Request, id i
 		NeighborExpected: body.NeighborRevision, Direction: string(body.Direction),
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -243,7 +238,7 @@ func (a Content) ScheduleOperatorBanner(w http.ResponseWriter, r *http.Request, 
 		Target: id, Expected: body.Revision, Starts: timestamp(body.StartsAt), Ends: timestamp(body.EndsAt),
 	})
 	if err != nil {
-		switch bannerPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

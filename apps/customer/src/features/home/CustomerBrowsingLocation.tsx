@@ -82,7 +82,7 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
         </Button>
        }):null}
        {!scope?<Button variant="ghost" onPress={()=>{setOpen(false);router.replace({pathname:'/',params:{account:'1'}})}}>الدخول لاستخدام العناوين المحفوظة</Button>:null}
-       {!!current.areas?.length?<SectionTitle>مدن التوصيل</SectionTitle>:null}
+       {current.areas?.length?<SectionTitle>مدن التوصيل</SectionTitle>:null}
        {current.areas?serviceCities(current.areas).map(city=><Button key={city.cityId} variant="secondary"
         selected={selected?.city?.cityId===city.cityId} onPress={()=>choose({city})}>{city.cityName}</Button>):null}
        {current.areas?<SectionTitle>مناطق التوصيل</SectionTitle>:null}

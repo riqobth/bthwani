@@ -10,11 +10,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func vehiclePgCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func (a Fulfillment) GetCaptainVehicle(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {
@@ -69,7 +64,7 @@ func (a Fulfillment) UpsertCaptainVehicle(w http.ResponseWriter, r *http.Request
 		ExpectedRevision: body.Revision,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":
@@ -135,7 +130,7 @@ func (a Fulfillment) ReviewOperatorVehicle(w http.ResponseWriter, r *http.Reques
 		Note:             note,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":

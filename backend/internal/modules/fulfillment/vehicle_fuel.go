@@ -79,7 +79,7 @@ func (a Fulfillment) RecordVehicleFuel(w http.ResponseWriter, r *http.Request) {
 		Captain: body.CaptainPersonId, VehicleRevision: body.VehicleRevision, Fuel: string(body.FuelType),
 		Volume: body.VolumeMl, Odometer: *body.OdometerKm, FueledOn: pgtype.Date{Time: date, Valid: true}, Reference: ref})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":

@@ -174,9 +174,8 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
      {editor==='new'&&uncertain&&pending.current?'إعادة الحفظ بالمرجع نفسه':'حفظ'}</Button>
    </Space>}>
    {error?<Alert type="warning" title={error} showIcon/>:null}
-   <>
-    {pending.current&&error?<Typography.Paragraph>أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.</Typography.Paragraph>:null}
-    <Form name="operatorProductCategory" form={form} layout="vertical" disabled={uncertain}>
+   {pending.current&&error?<Typography.Paragraph>أعد الحفظ بالمرجع نفسه لتأكيد نتيجة الإنشاء.</Typography.Paragraph>:null}
+   <Form name="operatorProductCategory" form={form} layout="vertical" disabled={uncertain}>
      <Form.Item name="nameAr" label="الاسم العربي" rules={[{required:true,whitespace:true,max:120}]}><Input/></Form.Item>
      <Form.Item name="nameEn" label="الاسم الإنجليزي" rules={[{max:120}]}><Input/></Form.Item>
      <Form.Item name="parentId" label="التصنيف الأعلى" getValueProps={v=>({value:v??undefined})} normalize={v=>v??null}>
@@ -195,8 +194,7 @@ export function ProductCategoriesPanel({client,session,target,onTarget,onChanged
       <Button disabled={fields.length>=8||!!pending.current&&!!error} onClick={()=>add('')}>إضافة اسم بديل</Button>
      </Space>}</Form.List>
      {editor!=='new'?<Form.Item name="active" label="نشط" valuePropName="checked"><Switch/></Form.Item>:null}
-    </Form>
-   </>
+   </Form>
   </Modal>
   <Modal open={!!target} title={target?'تصنيف '+target.title:'تصنيف المنتج'} onCancel={()=>{if(!busy){if(uncertain)onNotice('لم تتأكد نتيجة الإسناد. حدّث الكتالوج قبل المحاولة مجددًا.');setUncertain(false);setError('');onTarget(null)}}}
    onOk={()=>void assign()} confirmLoading={busy} okButtonProps={{disabled:busy||!!error||selected===null}} okText="حفظ التصنيف" cancelText="إلغاء">

@@ -15,7 +15,7 @@ var fareCurrencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
 func writeRideResult(w http.ResponseWriter, raw []byte, err error, id int64) {
 	if err != nil {
-		switch ridePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

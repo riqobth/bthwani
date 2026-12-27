@@ -175,8 +175,7 @@ export function CaptainAdmissionPanel({
           <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
         </Space>
       </Card>:null}
-      {personId===undefined&&!activeOnly?<>
-      <Card size="small" title="قبول أو تحديث كابتن">
+      {personId===undefined&&!activeOnly?<Card size="small" title="قبول أو تحديث كابتن">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
             <Input
@@ -209,8 +208,7 @@ export function CaptainAdmissionPanel({
             </Button>
           </Form.Item>
         </Form>
-      </Card>
-      </>:null}
+      </Card>:null}
       <Table<CaptainAccount>
         rowKey="personId"
         columns={columns}

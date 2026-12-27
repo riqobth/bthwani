@@ -37,8 +37,7 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,onRefresh,refre
  const [expandedCover,setExpandedCover]=useState<string>();
  const [details,setDetails]=useState(false);
  const cover=media?.cover&&mediaImageUri?mediaImageUri(store.id,'cover',media.cover.digest):undefined;
- return <>
-  <Stack radius="panel" gap="sm">
+ return <Stack radius="panel" gap="sm">
    {!shopping&&cover&&failedCover!==cover?<Pressable accessibilityRole="button" accessibilityLabel="تكبير صورة غلاف المتجر"
     onPress={()=>setExpandedCover(cover)}>
     <Image source={{uri:cover}} accessibilityLabel={media?.cover?.alt||store.name} contentFit="cover" cachePolicy="none"
@@ -75,6 +74,5 @@ export function StoreOverview({store,media,mediaImageUri,onRetry,onRefresh,refre
      </Stack>:null}
    </Stack>
    {store.scheduleEnabled&&(!shopping||details)?<Stack background="surface" radius="card" padding="xs"><StoreHours hours={store.weeklyHours}/></Stack>:null}
-  </Stack>
- </>;
+  </Stack>;
 }

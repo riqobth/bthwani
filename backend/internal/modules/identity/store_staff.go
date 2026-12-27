@@ -9,11 +9,6 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func staffPgCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func (a Identity) ListStoreStaff(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.RequireLinkedSubject(w, r)
 	if !ok {
@@ -70,7 +65,7 @@ func (a Identity) GrantStoreStaff(w http.ResponseWriter, r *http.Request, id int
 		StaffRole:     string(body.Role),
 	})
 	if err != nil {
-		if staffPgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -116,11 +111,11 @@ func (a Identity) RevokeStoreStaff(w http.ResponseWriter, r *http.Request, id in
 		ExpectedRevision: body.Revision,
 	})
 	if err != nil {
-		if staffPgCode(err) == "40001" {
+		if httpapi.PGCode(err) == "40001" {
 			httpapi.WriteError(w, 409)
 			return
 		}
-		if staffPgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}

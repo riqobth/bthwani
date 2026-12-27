@@ -26,11 +26,6 @@ func decodeRideBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func ridePgCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func (a Mobility) ListCustomerRides(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -141,11 +136,11 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		DropoffLongitude:  dropoffLng,
 	})
 	if err != nil {
-		if ridePgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		if ridePgCode(err) == "23505" {
+		if httpapi.PGCode(err) == "23505" {
 			httpapi.WriteError(w, 409)
 			return
 		}
@@ -215,7 +210,7 @@ func (a Mobility) CancelCustomerRide(w http.ResponseWriter, r *http.Request, id 
 		ExpectedRevision: body.Revision,
 	})
 	if err != nil {
-		switch ridePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -303,7 +298,7 @@ func (a Mobility) TransitionCaptainRide(w http.ResponseWriter, r *http.Request, 
 		})
 	}
 	if err != nil {
-		switch ridePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

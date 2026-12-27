@@ -71,11 +71,6 @@ func decodeParcelJSON(w http.ResponseWriter, data []byte, dst any) bool {
 	return true
 }
 
-func parcelPgCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func (a Logistics) ListCustomerParcels(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -233,7 +228,7 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		DropoffLongitude:  body.DropoffLongitude,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "23505":
@@ -278,7 +273,7 @@ func (a Logistics) CancelCustomerParcel(w http.ResponseWriter, r *http.Request, 
 		ExpectedRevision: body.Revision,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -367,7 +362,7 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 		QuoteExpiresAt:   expires,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -455,7 +450,7 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 		})
 	}
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "42501":
 			httpapi.WriteError(w, 403)
 		case "40001":

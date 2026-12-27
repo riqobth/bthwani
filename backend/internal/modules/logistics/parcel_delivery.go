@@ -32,7 +32,7 @@ func (a Logistics) ConfirmCustomerParcelDelivery(w http.ResponseWriter, r *http.
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetID: id, ExpectedRevision: revision, Proof: proof,
 	})
 	if err != nil {
-		switch parcelPgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

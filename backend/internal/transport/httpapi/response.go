@@ -16,6 +16,11 @@ func PGErrorCode(err error) (string, bool) {
 	return "", false
 }
 
+func PGCode(err error) string {
+	code, _ := PGErrorCode(err)
+	return code
+}
+
 func WriteJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

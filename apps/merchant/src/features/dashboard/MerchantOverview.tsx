@@ -162,7 +162,7 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
   </Card>:null}
   {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
    onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>:null}
-  {showDetails||!!stockReview&&(stockReview.empty+stockReview.low>0)||currentStock?.hasEnabledOffer===false?<Card testID="merchant-stock-review" padding="lg" gap="sm">
+  {showDetails||stockReview&&(stockReview.empty+stockReview.low>0)||currentStock?.hasEnabledOffer===false?<Card testID="merchant-stock-review" padding="lg" gap="sm">
    <SectionTitle>مراجعة المخزون</SectionTitle>
    {stockReview===undefined?<Body role="status" color="muted">جارٍ قراءة إشارات المخزون…</Body>:
     stockReview===null?<Body role="status" color="warning">تعذّر قراءة إشارات المخزون الحالية.</Body>:<>

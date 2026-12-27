@@ -44,7 +44,7 @@ func writeSafetyHoldList(w http.ResponseWriter, raw []byte, err error) {
 
 func writeSafetyHold(w http.ResponseWriter, raw []byte, err error) {
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":
@@ -93,7 +93,7 @@ func (a Fulfillment) ListOperatorVehicleSafetyHolds(w http.ResponseWriter, r *ht
 		Captain: captain,
 	})
 	if err != nil {
-		if vehiclePgCode(err) == "22023" {
+		if httpapi.PGCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
 			return
 		}

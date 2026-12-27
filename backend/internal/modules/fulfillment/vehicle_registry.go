@@ -44,7 +44,7 @@ func registryInput[T any](r *http.Request, required, optional []string) (T, bool
 
 func registryResult(w http.ResponseWriter, raw []byte, err error) bool {
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023", "22P02":
 			httpapi.WriteError(w, 400)
 		case "42501":

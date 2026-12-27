@@ -25,11 +25,6 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func pgErrCode(err error) string {
-	code, _ := httpapi.PGErrorCode(err)
-	return code
-}
-
 func (a Promotions) ListStoreCoupons(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -125,7 +120,7 @@ func (a Promotions) CreateStoreCoupon(w http.ResponseWriter, r *http.Request, id
 		ExpiresAt:        expiresAt,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "23505":
@@ -172,7 +167,7 @@ func (a Promotions) SetStoreCouponState(w http.ResponseWriter, r *http.Request, 
 		NextActive:       body.Active,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":
@@ -279,7 +274,7 @@ func (a Promotions) SetStoreCouponSchedule(w http.ResponseWriter, r *http.Reques
 		ExpectedRevision: revision, StartsAt: start, ExpiresAt: end,
 	})
 	if err != nil {
-		switch pgErrCode(err) {
+		switch httpapi.PGCode(err) {
 		case "40001":
 			httpapi.WriteError(w, 409)
 		case "22023":

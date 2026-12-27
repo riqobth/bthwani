@@ -103,7 +103,7 @@ func (a Fulfillment) SubmitCaptainVehicleInspection(w http.ResponseWriter, r *ht
 		VehicleRevision: body.VehicleRevision, Findings: string(body.Findings), Notes: notes,
 	})
 	if err != nil {
-		switch vehiclePgCode(err) {
+		switch httpapi.PGCode(err) {
 		case "22023":
 			httpapi.WriteError(w, 400)
 		case "40001":
