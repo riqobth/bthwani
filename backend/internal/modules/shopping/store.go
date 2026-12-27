@@ -12,6 +12,7 @@ import (
 // CustomerRequestRecord is the privacy-bounded Customer projection of a shopping request.
 type CustomerRequestRecord struct {
 	ID               int64        `json:"id"`
+	SiteName         *string      `json:"siteName"`
 	ProductURL       string       `json:"productUrl"`
 	OptionsText      string       `json:"optionsText"`
 	Quantity         int64        `json:"quantity"`
@@ -114,14 +115,14 @@ func NewStore(db *pgxpool.Pool) *Store {
 func (s *Store) ListCustomerRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
 	return s.listRequests(ctx, `
 		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote,destination FROM shopping.list_customer_requests_with_destination($1, $2)
+		, quote,destination,shopping.request_site_name($1,p.id) FROM shopping.list_customer_requests_with_destination($1, $2) p
 	`, subject, beforeID)
 }
 
 func (s *Store) ListOperatorRequests(ctx context.Context, subject uuid.UUID, beforeID *int64) ([]CustomerRequestRecord, error) {
 	return s.listRequests(ctx, `
 		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at
-		, quote,destination FROM shopping.list_operator_requests($1, $2)
+		, quote,destination,shopping.request_site_name($1,p.id) FROM shopping.list_operator_requests($1, $2) p
 	`, subject, beforeID)
 }
 
@@ -145,14 +146,14 @@ func (s *Store) listRequests(ctx context.Context, query string, subject uuid.UUI
 
 func scanRequest(row pgx.Row) (CustomerRequestRecord, error) {
 	var r CustomerRequestRecord
-	err := row.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.AcceptedQuoteRev, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.Quote, &r.Destination)
+	err := row.Scan(&r.ID, &r.ProductURL, &r.OptionsText, &r.Quantity, &r.State, &r.AcceptedQuoteRev, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.Quote, &r.Destination, &r.SiteName)
 	return r, err
 }
 
 func (s *Store) CustomerRequestByKey(ctx context.Context, subject, key uuid.UUID) (CustomerRequestRecord, error) {
 	return scanRequest(s.db.QueryRow(ctx, `
-		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at, quote,destination
-		FROM shopping.customer_request_with_destination_by_key($1, $2)
+		SELECT id, product_url, options_text, quantity, state, accepted_quote_revision, revision, created_at, updated_at, quote,destination,shopping.request_site_name($1,p.id)
+		FROM shopping.customer_request_with_destination_by_key($1, $2) p
 	`, subject, key))
 }
 
@@ -235,4 +236,14 @@ func (s *Store) ListHubRequests(ctx context.Context, subject uuid.UUID, before *
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) CreateRequestForSite(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput, site int64) (RequestResult, error) {
+	normalized, err := validateCreation(productURL, optionsText, quantity)
+	if err != nil || key == uuid.Nil || site < 1 {
+		return RequestResult{}, ErrInvalidRequest
+	}
+	var result RequestResult
+	err = s.db.QueryRow(ctx, `SELECT id,state,revision FROM shopping.create_request_for_site($1,$2,$3,$4,$5,$6,$7)`, subject, key, normalized, optionsText, quantity, destination, site).Scan(&result.ID, &result.State, &result.Revision)
+	return result, err
 }

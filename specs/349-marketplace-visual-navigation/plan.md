@@ -15,6 +15,13 @@ Validate with focused browser journeys and affected type checks, then run
 `pnpm run check:live`. Compare desktop and mobile-width previews. Record
 unavailable device-only or external evidence explicitly.
 
+For independent services, extend the discovery destination contract and seed
+the assisted shopping category in a forward migration. Preserve existing
+Operator configuration and the Store-only assignment restriction. Route to
+the existing shopping, parcel and ride journeys, and remove their account
+links. Verify category visibility, ordering and navigation with synthetic
+data and the Customer and Operator Web consumers.
+
 ## Detailed Implementation Plan
 
 ### Customer navigation and presentation

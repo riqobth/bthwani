@@ -97,7 +97,7 @@ export const sectionDescriptions: Record<string,string> = {
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
-  "global-shopping":"إدارة طلبات التسوق العالمي المساعد بشكل منفصل عن نقل الطرود.",
+  "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن نقل الطرود.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -364,7 +364,7 @@ export function OperatorPanels({
           },
           {
             key: "global-shopping",
-            label: "التسوق العالمي المساعد",
+            label: "الشراء من المواقع العالمية",
             children: <GlobalShoppingPanel client={client} session={session} active={activeKey==="global-shopping"}
               onUnauthorized={onUnauthorized} onForbidden={onForbidden}/> ,
           },

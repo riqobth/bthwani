@@ -5,10 +5,11 @@ import {isDiscoveryCategoryIcon} from '../discovery-category-icons';
 import {isNonNilUuid,record,storeId} from '../validation/primitives';
 
 const revision=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v);
+const maxDiscoveryCategories=101;
 function fields(v:unknown):v is Pick<DiscoveryCategory,'nameAr'|'destination'|'icon'|'sortOrder'|'active'>{
  return record(v)&&typeof v.nameAr==='string'&&v.nameAr.trim()===v.nameAr&&
   [...v.nameAr].length>=1&&[...v.nameAr].length<=80&&!/[\p{Cc}]/u.test(v.nameAr)&&
-  (v.destination==='stores'||v.destination==='parcels'||v.destination==='rides')&&isDiscoveryCategoryIcon(v.icon)&&Number.isSafeInteger(v.sortOrder)&&Number(v.sortOrder)>=0&&
+  (v.destination==='stores'||v.destination==='parcels'||v.destination==='rides'||v.destination==='shopping')&&isDiscoveryCategoryIcon(v.icon)&&Number.isSafeInteger(v.sortOrder)&&Number(v.sortOrder)>=0&&
   Number(v.sortOrder)<=10000&&typeof v.active==='boolean';
 }
 function category(v:unknown):DiscoveryCategory{
@@ -16,7 +17,7 @@ function category(v:unknown):DiscoveryCategory{
  return v as DiscoveryCategory;
 }
 function page(v:unknown){
- if(!Array.isArray(v)||v.length>100)throw new ServiceError(503);
+ if(!Array.isArray(v)||v.length>maxDiscoveryCategories)throw new ServiceError(503);
  const rows=v.map(category);
  if(new Set(rows.map(x=>x.id)).size!==rows.length||
   rows.some((x,i)=>i>0&&(x.sortOrder<rows[i-1]!.sortOrder||
@@ -50,7 +51,7 @@ export function discoveryCategoryOperations({api,headers,writeHeaders,bounded}:C
    const row=category(r.data);if(row.id!==id||!same(row,body))throw new ServiceError(503);return row;
   }),
   orderOperatorDiscoveryCategories:(s:Session,order:Pick<DiscoveryCategory,'id'|'revision'>[])=>bounded(async signal=>{
-   if(order.length>100||new Set(order.map(x=>x.id)).size!==order.length||
+   if(order.length>maxDiscoveryCategories||new Set(order.map(x=>x.id)).size!==order.length||
     order.some(x=>!storeId(x.id)||!revision(x.revision)))throw new ServiceError(400);
    const r=await api.PUT('/operator/discovery-categories/order',{signal,headers:writeHeaders(s),body:{order}});
    if(!r.response.ok)throw new ServiceError(r.response.status);

@@ -5961,6 +5961,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shopping/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListShoppingSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorShoppingSites"];
+        put?: never;
+        post: operations["CreateOperatorShoppingSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/shopping/sites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateOperatorShoppingSite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shopping/requests": {
         parameters: {
             query?: never;
@@ -11845,6 +11893,27 @@ export interface components {
             /** Format: int64 */
             quoteRevision: number;
         };
+        ShoppingSite: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            domain: string;
+            active: boolean;
+            revision: string;
+        };
+        ShoppingSiteCreate: {
+            /** Format: uuid */
+            requestId: string;
+            name: string;
+            domain: string;
+            active: boolean;
+        };
+        ShoppingSiteUpdate: {
+            revision: string;
+            name: string;
+            domain: string;
+            active: boolean;
+        };
         ShoppingRequest: {
             /** Format: int64 */
             id: number;
@@ -11860,12 +11929,15 @@ export interface components {
             revision: number;
             createdAt: string;
             updatedAt: string;
+            siteName?: string | null;
             destination: components["schemas"]["ShoppingDestination"] | null;
         };
         ShoppingRequestList: {
             items: components["schemas"]["ShoppingRequest"][];
         };
         CreateShoppingRequestInput: {
+            /** Format: int64 */
+            siteId?: number;
             /** Format: uuid */
             requestId: string;
             productUrl: string;
@@ -12517,7 +12589,7 @@ export interface components {
         };
         ProductCategoryRequestPage: components["schemas"]["ProductCategoryRequest"][];
         /** @enum {string} */
-        DiscoveryDestination: "stores" | "parcels" | "rides";
+        DiscoveryDestination: "stores" | "parcels" | "rides" | "shopping";
         DiscoveryCategoryOrderEntry: {
             /** Format: int64 */
             id: number;
@@ -43608,6 +43680,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListShoppingSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingSite"][];
+                };
+            };
+        };
+    };
+    ListOperatorShoppingSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingSite"][];
+                };
+            };
+        };
+    };
+    CreateOperatorShoppingSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingSiteCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingSite"];
+                };
+            };
+        };
+    };
+    UpdateOperatorShoppingSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingSiteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingSite"];
+                };
             };
         };
     };

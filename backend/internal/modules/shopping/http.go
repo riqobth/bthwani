@@ -211,7 +211,16 @@ func (h *Handler) HandleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid shopping request", http.StatusBadRequest)
 		return
 	}
-	result, err := h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination)
+	var result RequestResult
+	var err error
+	if req.SiteID > 0 && h.groups != nil {
+		result, err = h.groups.CreateRequestForSite(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination, req.SiteID)
+	} else if req.SiteID > 0 {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	} else {
+		result, err = h.writer.CreateRequest(r.Context(), subject, req.RequestID, req.ProductURL, req.OptionsText, req.Quantity, req.Destination)
+	}
 	if err != nil {
 		writeFailure(w, err)
 		return

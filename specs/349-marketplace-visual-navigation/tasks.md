@@ -8,6 +8,9 @@
 - [x] Verify affected cross-application consumers and Web journeys.
 - [x] Record the local outcome and remaining acceptance in [#29](https://github.com/riqobth/bthwani/issues/29#issuecomment-8090731458) and [#58](https://github.com/riqobth/bthwani/issues/58#issuecomment-8090734604).
 
+- [ ] Place the three independent services in discovery and remove their
+  duplicate account links. Verify category management and each destination.
+
 Full competitor parity remains unverified. Checkout scheduling and general
 notes need approved order contracts. Subscription terms remain an owner
 decision. Tracking, account, mobility and other service screens retain their

@@ -49,3 +49,10 @@ Existing transactional and support flows retain their own acceptance criteria.
 Discovery cards show an image-led cover when published. The Store logo,
 availability, rating, service methods and favorite action remain available.
 Stores without a cover retain the compact presentation.
+
+## Independent services
+
+The Customer discovers وصل لي, نقل الركاب and الشراء من المواقع العالمية in
+the platform-managed discovery categories. Each opens its existing service
+journey. The account menu contains account actions and no duplicate service
+links. The Operator controls category visibility, order and icons.

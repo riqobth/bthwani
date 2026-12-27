@@ -127,7 +127,7 @@ func (a Merchants) OrderOperatorDiscoveryCategories(w http.ResponseWriter, r *ht
 	}
 	fields, valid := httpapi.DecodeObjectFields(r.Body, 32768, "order")
 	order, array := fields["order"].([]any)
-	if !valid || !array || len(order) > 100 {
+	if !valid || !array || len(order) > 101 {
 		httpapi.WriteError(w, 400)
 		return
 	}

@@ -5,7 +5,7 @@ export type {ShoppingGroupHubItem,ShoppingGroupReadyRequest,ShoppingGroupCandida
 import {shoppingOperations} from "./operations/shopping";
 export type {ShoppingRequest,ShoppingQuote,CreateShoppingRequestInput,IssueShoppingQuoteInput,AcceptShoppingQuoteInput,ShoppingRequestMutation,
  ShoppingPurchaseRecord,ShoppingPurchaseIntentInput,ShoppingPurchaseOutcomeInput,ShoppingDestinationInput,ShoppingDestination,AttachShoppingDestinationInput,
- ShoppingHubRequest,ShoppingHubReceiptInput} from "./operations/shopping";
+ ShoppingHubRequest,ShoppingHubReceiptInput,ShoppingSite,ShoppingSiteCreate,ShoppingSiteUpdate} from "./operations/shopping";
 import {measuredStockOperations} from './operations/measured-stock';
 import {measuredPurchaseOperations} from './operations/measured-purchases';
 export {validMeasuredPurchaseCommand,parseMeasuredPurchasePage,parseMeasuredPurchaseResponse} from './operations/measured-purchases';

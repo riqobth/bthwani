@@ -10,7 +10,7 @@ INSERT INTO merchants.merchants(id,person_id,state) VALUES (92602,92602,'active'
 DO $$
 DECLARE op uuid:='92601000-0000-4000-8000-000000000001';
  m uuid:='92602000-0000-4000-8000-000000000001'; other uuid:='92603000-0000-4000-8000-000000000001';
- root bigint; child bigint; storecat bigint; servicecat bigint; store bigint; product bigint; variant bigint; item bigint; proposal bigint;
+ root bigint; child bigint; storecat bigint; servicecat bigint; shopcat bigint; store bigint; product bigint; variant bigint; item bigint; proposal bigint;
  key uuid:=gen_random_uuid(); result jsonb; request bigint; requested_category bigint;
  payload jsonb:='{"nameAr":"تصنيف اختبار جذر","nameEn":"","aliases":[],"active":true,"parentId":null,"sortOrder":3,"icon":"grid"}';
  child_payload jsonb; ordering jsonb; reordered jsonb; stale jsonb;
@@ -30,6 +30,9 @@ BEGIN
  storecat:=(SELECT (category_entry.value->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) AS category_entry(value) WHERE category_entry.value->>'nameAr'='المطاعم');
  servicecat:=(SELECT id FROM merchants.discovery_categories WHERE destination='parcels');
  ASSERT servicecat IS NOT NULL;
+ shopcat:=(SELECT (entry->>'id')::bigint FROM jsonb_array_elements(merchants.discovery_category_page(NULL,false)) entry
+  WHERE entry->>'destination'='shopping' AND entry->>'nameAr'='الشراء من المواقع العالمية');
+ ASSERT shopcat IS NOT NULL;
  ASSERT EXISTS(SELECT FROM merchants.discovery_categories WHERE name_ar='المطاعم' AND icon='restaurant');
  key:=gen_random_uuid();
  result:=merchants.manage_discovery_category(op,0,key,NULL,
@@ -39,12 +42,19 @@ BEGIN
   '{"nameAr":"خدمة اختبار","destination":"rides","icon":"map","sortOrder":1,"active":true}')=result;
  ASSERT merchants.manage_discovery_category(m,0,gen_random_uuid(),NULL,
   '{"nameAr":"خدمة أخرى","destination":"rides","icon":"map","sortOrder":1,"active":true}') IS NULL;
+ key:=gen_random_uuid();
+ result:=merchants.manage_discovery_category(op,0,key,NULL,
+  '{"nameAr":"تسوق اختبار","destination":"shopping","icon":"shopping-bag","sortOrder":2,"active":true}');
+ ASSERT result->>'destination'='shopping';
+ ASSERT merchants.manage_discovery_category(op,0,key,NULL,
+  '{"nameAr":"تسوق اختبار","destination":"shopping","icon":"shopping-bag","sortOrder":2,"active":true}')=result;
  ASSERT merchants.manage_discovery_category(op,0,gen_random_uuid(),NULL,
   '{"nameAr":"لحوم اختبار","destination":"stores","icon":"meat","sortOrder":4,"active":true}')->>'icon'='meat';
  store:=merchants.create_draft(m,gen_random_uuid(),'متجر اختبار التصنيف');
  ASSERT merchants.save_categorized_draft(other,store,1,'متجر اختبار التصنيف','مدينة','عنوان',storecat,'submitted')=0;
  ASSERT merchants.save_categorized_draft(m,store,1,'متجر اختبار التصنيف','مدينة','عنوان',NULL,'submitted')=-1;
  ASSERT merchants.save_categorized_draft(m,store,1,'متجر اختبار التصنيف','مدينة','عنوان',servicecat,'submitted')=-1;
+ ASSERT merchants.save_categorized_draft(m,store,1,'متجر اختبار التصنيف','مدينة','عنوان',shopcat,'submitted')=-1;
  ASSERT merchants.save_categorized_draft(m,store,1,'متجر اختبار التصنيف','مدينة','عنوان',storecat,'submitted')=2;
  ASSERT merchants.review_submission(op,store,2,'publish','')=3;
  ASSERT (SELECT category_id FROM merchants.direct_stores WHERE id=store)=storecat;
@@ -116,6 +126,17 @@ BEGIN
  ASSERT reordered->1->>'id'=ordering->1->>'id' AND reordered->1->>'sortOrder'='100';
  ASSERT merchants.order_discovery_categories(op,ordering)='409';
  ASSERT EXISTS(SELECT FROM merchants.discovery_category_events WHERE actor=op AND previous IS NOT NULL);
+ -- A full registry from before assisted shopping can still be ordered.
+ INSERT INTO merchants.discovery_categories(name_ar,destination,icon,sort_order,active)
+ SELECT 'تصنيف سعة '||n,'stores','grid',0,true
+ FROM generate_series(1,101-(SELECT count(*)::integer FROM merchants.discovery_categories)) n;
+ ASSERT jsonb_array_length(merchants.discovery_category_page(NULL,false))=101;
+ SELECT jsonb_agg(jsonb_build_object('id',id,'revision',revision::text) ORDER BY id)
+ INTO ordering FROM merchants.discovery_categories;
+ reordered:=merchants.order_discovery_categories(op,ordering);
+ ASSERT jsonb_array_length(reordered)=101 AND reordered->100->>'sortOrder'='10000';
+ ASSERT merchants.manage_discovery_category(op,0,gen_random_uuid(),NULL,
+  '{"nameAr":"تصنيف زائد","destination":"shopping","icon":"shopping-bag","sortOrder":1,"active":true}')='409';
 END;
 $$;
 ROLLBACK;

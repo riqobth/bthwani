@@ -30,5 +30,6 @@ const suggestions:[RegExp,BuiltinDiscoveryCategoryIcon][]=[
 export function suggestDiscoveryIcon(name:string,destination:DiscoveryDestination):BuiltinDiscoveryCategoryIcon{
  if(destination==='parcels')return 'parcel';
  if(destination==='rides')return 'ride';
+ if(destination==='shopping')return 'shopping-bag';
  return suggestions.find(([pattern])=>pattern.test(name))?.[1]??'grid';
 }

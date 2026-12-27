@@ -132,7 +132,8 @@ export function MarketplaceResults({searchMode=false,api,session,scope,allStores
    onFilters({...filters,categoryId:c.id});
    router.replace({pathname:'/',params:{browse:'1'}});
   }else if(c.destination==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
-  else router.replace({pathname:'/',params:{rides:'1'}});
+  else if(c.destination==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+  else if(c.destination==='shopping')router.replace({pathname:'/',params:{shopping:'1'}});
  }
  function openCategory(c:PublicProductCategory){
   setCategoriesOpen(false);setBarcodeOpen(false);setProductSearchOpen(true);

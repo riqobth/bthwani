@@ -4,6 +4,7 @@ import {
  formatMoney,moneyInputText,parseMoneyInput,parcelQuoteTimeInput,parcelQuoteTimeInstant,
  type productClient,type Session,type ShoppingRequest,type IssueShoppingQuoteInput,
 } from '@bthwani/api-client';
+import {ShoppingSitesPanel} from './ShoppingSitesPanel';
 import {ShoppingPurchaseActions} from './ShoppingPurchaseActions';
 import {ShoppingHubReceipts} from './ShoppingHubReceipts';
 import {ShoppingGroups} from './ShoppingGroups';
@@ -135,11 +136,12 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
  }
  function next(cursor:number|undefined,trail:(number|undefined)[]){setHistory(trail);setBefore(cursor)}
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <ShoppingSitesPanel {...{client,session,active}}/>
   <ShoppingGroups {...{client,session,scope,active,capture,handle}} version={groupVersion} onChanged={async()=>{setGroupVersion(v=>v+1);await refresh(before)}}/>
   <ShoppingGroupHub {...{client,session,scope,active,capture,handle}} version={groupVersion} onChanged={async()=>{setGroupVersion(v=>v+1);await refresh(before)}}/>
   <ShoppingHubReceipts {...{client,session,scope,active,capture,handle}} changeToken={rows.map(r=>`${r.id}:${r.revision}`).join(',')}
    onChanged={()=>refresh(before)}/>
-  <Alert type="info" showIcon title="التسوق العالمي المساعد"
+  <Alert type="info" showIcon title="الشراء من المواقع العالمية"
    description="راجع توفر المنتج وأصدر عرضًا مفصلًا. الشراء الخارجي الفعلي غير مفعل."/>
   {notice?<Alert type="info" showIcon title={notice}/>:null}
   <Button loading={loading} disabled={busy} onClick={()=>void refresh(before)}>تحديث الطلبات</Button>
@@ -148,6 +150,7 @@ function Workspace({client,session,active,onUnauthorized,onForbidden,scope}:Prop
   {pending&&draft?<Button disabled={busy} onClick={()=>void send(pending,draft.row)}>إعادة محاولة العرض نفسه</Button>:null}
   {rows.map(row=><Card key={row.id} title={`طلب #${row.id}`} extra={<Tag>{labels[row.state]}</Tag>}>
    <Space orientation="vertical" style={{width:'100%'}}>
+    {row.siteName?<Typography.Text>{row.siteName}</Typography.Text>:null}
     <Typography.Text copyable>{row.productUrl}</Typography.Text>
     <Typography.Text>{`الكمية ${row.quantity} · ${row.optionsText}`}</Typography.Text>
     {row.state==='legacy_hub_unverified'?<Alert type="warning" showIcon

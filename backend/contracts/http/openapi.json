@@ -51146,6 +51146,111 @@
         }
       }
     },
+      "/shopping/sites": {
+        "get": {
+          "operationId": "ListShoppingSites",
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ShoppingSite"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/operator/shopping/sites": {
+        "get": {
+          "operationId": "ListOperatorShoppingSites",
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ShoppingSite"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "operationId": "CreateOperatorShoppingSite",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingSiteCreate"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ShoppingSite"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/operator/shopping/sites/{id}": {
+        "put": {
+          "operationId": "UpdateOperatorShoppingSite",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingSiteUpdate"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ShoppingSite"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
     "/shopping/requests": {
       "get": {
         "operationId": "ListCustomerShoppingRequests",
@@ -75600,6 +75705,86 @@
           }
         }
       },
+        "ShoppingSite": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "domain",
+            "active",
+            "revision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "name": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "revision": {
+              "type": "string"
+            }
+          }
+        },
+        "ShoppingSiteCreate": {
+          "type": "object",
+          "required": [
+            "requestId",
+            "name",
+            "domain",
+            "active"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "active": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ShoppingSiteUpdate": {
+          "type": "object",
+          "required": [
+            "revision",
+            "name",
+            "domain",
+            "active"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "active": {
+              "type": "boolean"
+            }
+          }
+        },
       "ShoppingRequest": {
         "type": "object",
         "required": [
@@ -75663,6 +75848,7 @@
           "updatedAt": {
             "type": "string"
           },
+          "siteName": {"type": "string", "nullable": true},
           "destination": {
             "allOf": [
               {
@@ -75698,6 +75884,7 @@
         ],
         "additionalProperties": false,
         "properties": {
+          "siteId": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9007199254740991},
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -78021,7 +78208,7 @@
       },
       "DiscoveryCategoryPage": {
         "type": "array",
-        "maxItems": 100,
+        "maxItems": 101,
         "items": {
           "$ref": "#/components/schemas/DiscoveryCategory"
         }
@@ -78292,7 +78479,8 @@
         "enum": [
           "stores",
           "parcels",
-          "rides"
+          "rides",
+          "shopping"
         ]
       },
       "DiscoveryCategoryOrderEntry": {
@@ -78324,7 +78512,7 @@
         "properties": {
           "order": {
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 101,
             "items": {
               "$ref": "#/components/schemas/DiscoveryCategoryOrderEntry"
             }

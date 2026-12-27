@@ -13,7 +13,10 @@ async function verify(){
  const button=(p,name)=>p.getByRole('button',{name,exact:true});
  async function snapshot(p,name){
   const dir=process.env.BTHWANI_SHOPPING_SCREENSHOT_DIR;
-  if(dir)await p.screenshot({path:path.join(dir,name+'.png'),fullPage:true});
+   if(dir){
+    await p.waitForTimeout(600);
+    await p.screenshot({path:path.join(dir,name+'.png'),fullPage:true});
+   }
  }
  async function login(role,credentials){
   const p=await browser.newPage({viewport:role==='customer'?{width:390,height:844}:{width:1280,height:850}});
@@ -30,11 +33,34 @@ async function verify(){
  }
  try{
   const c=await login('customer',customer);
+  stage='service discovery';
+  for(const name of ['وصل لي','خدمة نقل الركاب','الشراء من المواقع العالمية']){
+   assert.equal(await button(c,name).count(),0,'Services must not appear in the account menu');
+  }
+  await snapshot(c,'account-without-services');
+  await c.goto(origin+'/');
+  await button(c,'كل التصنيفات').click();
+  for(const name of ['وصل لي','نقل الركاب','الشراء من المواقع العالمية']){
+   await button(c,name).last().waitFor();
+  }
+  await snapshot(c,'service-categories');
+  await c.setViewportSize({width:1280,height:850});
+  for(const name of ['وصل لي','نقل الركاب','الشراء من المواقع العالمية'])await button(c,name).last().waitFor();
+  await c.setViewportSize({width:390,height:844});
+  await button(c,'وصل لي').last().click();
+  await c.waitForURL(/parcels=1/);
+  await c.goto(origin+'/');
+  await button(c,'كل التصنيفات').click();
+  await button(c,'نقل الركاب').last().click();
+  await c.waitForURL(/rides=1/);
+  await c.goto(origin+'/');
+  await button(c,'كل التصنيفات').click();
+  await button(c,'الشراء من المواقع العالمية').last().click();
   stage='customer creation and lost response';
-  await button(c,'التسوق العالمي المساعد').click();
   await button(c,'طلب تسوق جديد').click();
-  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/item/browser');
-  await c.getByLabel('الخيارات',{exact:true}).fill('blue');
+  await button(c,'شي إن').click();
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shein.com/item/browser');
+  await c.getByLabel('الخيارات (اللون، المقاس أو وصف إضافي)',{exact:true}).fill('blue');
   await c.getByLabel('الكمية',{exact:true}).fill('2');
   await button(c,'Synthetic home · Synthetic area · Changed street').waitFor();
   await button(c,'Synthetic home · Synthetic area · Changed street').click();
@@ -53,8 +79,18 @@ async function verify(){
   await c.reload();
   await c.getByText('تم العثور على الطلب المحفوظ رقم '+created.id+'.',{exact:true}).waitFor();
   const op=await login('operator',operator);
+  stage='operator discovery destination';
+  await openOperatorSection(op,'تصنيفات الصفحة الرئيسية');
+  const shoppingCategory=op.getByRole('row').filter({hasText:'الشراء من المواقع العالمية'});
+  await shoppingCategory.waitFor();
+  await shoppingCategory.getByRole('button',{name:'تعديل',exact:true}).click();
+  const categoryEditor=op.getByRole('dialog',{name:'تعديل التصنيف',exact:true});
+  await categoryEditor.getByLabel('وجهة التصنيف',{exact:true}).click();
+  await op.locator('.ant-select-item-option').filter({hasText:'الشراء من المواقع العالمية'}).last().waitFor();
+  await categoryEditor.getByLabel('وجهة التصنيف',{exact:true}).press('Escape');
+  await categoryEditor.getByRole('button',{name:'إغلاق',exact:true}).click();
   stage='operator quote';
-  await openOperatorSection(op,'التسوق العالمي المساعد');
+  await openOperatorSection(op,'الشراء من المواقع العالمية');
   const card=op.locator('.ant-card').filter({has:op.getByText('طلب #'+created.id,{exact:true})}).first();
   await card.getByRole('button',{name:'مراجعة وإصدار عرض',exact:true}).click();
   await op.getByLabel('العملة',{exact:true}).fill('USD');
@@ -119,7 +155,8 @@ async function verify(){
   await c.getByText('طلب رقم '+created.id+' · وصل إلى المركز',{exact:true}).waitFor();
   stage='one-time destination';
   await button(c,'طلب تسوق جديد').click();
-  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://example.com/manual-browser');
+  await button(c,'شي إن').click();
+  await c.getByLabel('رابط المنتج',{exact:true}).fill('https://shein.com/manual-browser');
   await button(c,'عنوان لمرة واحدة').click();
   await button(c,'Synthetic city — Synthetic area').click();
   await c.getByLabel('اسم المستلم',{exact:true}).fill('Browser recipient');

@@ -200,12 +200,6 @@ export default function Customer() {
                else if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
                else router.push({pathname:'/',params:{support:'1'}});
               }}/>:null}
-              {!accountPanel?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-               <SectionTitle>خدمات بثواني</SectionTitle>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>وصل لي</Button>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
-               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{shopping:'1'}})}>التسوق العالمي المساعد</Button>
-              </Stack>:null}
               {!accountPanel&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
               {accountPanel==='appearance'?<CustomerAppearanceSettings/>:null}
               {(!accountPanel||accountPanel==='addresses')?<AddressesPanel

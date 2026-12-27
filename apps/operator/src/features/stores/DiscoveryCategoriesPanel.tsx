@@ -6,7 +6,7 @@ import {CategoryIconPreview} from '../../ui/CategoryIconPreview';
 import {CategoryIconField} from '../../ui/CategoryIconField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
-const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب'};
+const destinationLabels={stores:'المتاجر',parcels:'وصل لي',rides:'نقل الركاب',shopping:'الشراء من المواقع العالمية'};
 type Fields={nameAr:string;destination:DiscoveryDestination;icon:DiscoveryCategoryIcon;sortOrder:number;active:boolean};
 export function DiscoveryCategoriesPanel({client,session,onUnauthorized,onForbidden}:{
  client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;

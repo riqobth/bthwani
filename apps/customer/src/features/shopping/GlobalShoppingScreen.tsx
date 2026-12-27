@@ -1,6 +1,6 @@
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest} from '@bthwani/api-client';
+import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import Feather from '@expo/vector-icons/Feather';
 import {Banner,Body,Button,Card,EmptyState,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
@@ -26,6 +26,8 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  const [previous,setPrevious]=useState<(number|undefined)[]>([]);
  const [checkpoint,setCheckpoint]=useState<ShoppingCheckpoint>();
  const [creating,setCreating]=useState(false);
+ const [sites,setSites]=useState<ShoppingSite[]>([]),[siteId,setSiteId]=useState<number>(),[sitesError,setSitesError]=useState(false);
+ const loadSites=useCallback(()=>{setSitesError(false);void client.shoppingSites().then(rows=>{if(alive.current)setSites(rows)},()=>{if(alive.current)setSitesError(true)})},[client]);
  const [url,setUrl]=useState(''),[options,setOptions]=useState(''),[quantity,setQuantity]=useState('1');
  const [fieldErrors,setFieldErrors]=useState<{url?:string;options?:string;quantity?:string;destination?:string}>({});
  const [destination,setDestination]=useState<ShoppingDestinationInput>();
@@ -67,9 +69,10 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   catch{if(alive.current)setMessage('تعذر التحقق من الطلبات أو استعادة الإرسال السابق. أعد التحقق.')}
  },[recover,load]);
  useEffect(()=>{
-  alive.current=true;loadAreas();void initialize();
+  alive.current=true;loadAreas();loadSites();void initialize();
   return ()=>{alive.current=false};
- },[initialize,loadAreas]);
+ },[initialize,loadAreas,loadSites]);
+ const [siteError,setSiteError]=useState(false);
  const optionsCount=Array.from(options.trim()).length;
  const parsedQuantity=Number(quantity);
  const validStepperQuantity=Number.isSafeInteger(parsedQuantity)&&parsedQuantity>=1;
@@ -82,8 +85,13 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
  async function submit(){
   const qty=Number(quantity),productUrl=url.trim(),optionsText=options.trim();
   const nextErrors:{url?:string;options?:string;quantity?:string;destination?:string}={};
+  const selected=sites.find(s=>s.id===siteId);
+  if(!selected){setSiteError(true);return}
   if(!productUrl)nextErrors.url='أدخل رابط المنتج.';
-  else if(!/^https?:\/\//.test(productUrl)||productUrl.length>2048)nextErrors.url='أدخل رابطًا يبدأ بـ https:// أو http:// ولا يتجاوز 2048 حرفًا.';
+  else {
+   try {const parsed=new URL(productUrl);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||productUrl.length>2048||!(parsed.hostname===selected.domain||parsed.hostname.endsWith('.'+selected.domain)))nextErrors.url='أدخل رابطًا آمنًا من الموقع المحدد.'}
+   catch{nextErrors.url='أدخل رابطًا صحيحًا من الموقع المحدد.'}
+  }
   if(Array.from(optionsText).length>500)nextErrors.options='يجب ألا تتجاوز الخيارات 500 حرف.';
   if(!Number.isSafeInteger(qty)||qty<1)nextErrors.quantity='أدخل كمية صحيحة أكبر من أو تساوي 1.';
   if(!destination)nextErrors.destination='اختر وجهة التسليم لإصدار عرض السعر.';
@@ -110,10 +118,10 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
     const saved:ShoppingCheckpoint={requestId,fingerprint,version:2};
     upgradeShoppingCheckpoint(scope,person,checkpoint,saved);setCheckpoint(saved);
    }
-   const result=await client.createShoppingRequest(session,{requestId,productUrl,optionsText,quantity:qty,destination});
+   const result=await client.createShoppingRequest(session,{requestId,productUrl,optionsText,quantity:qty,destination,siteId:selected.id});
    clearShoppingCheckpoint(scope,person,requestId);
    if(!alive.current)return;
-   setCheckpoint(readShoppingCheckpoint(scope,person));setUrl('');setOptions('');setQuantity('1');setDestination(undefined);setCreating(false);
+   setCheckpoint(readShoppingCheckpoint(scope,person));setUrl('');setSiteId(undefined);setOptions('');setQuantity('1');setDestination(undefined);setCreating(false);
    setMessage('تم إرسال الطلب رقم '+result.id+'.');setBefore(undefined);setPrevious([]);
    try{await load()}catch{setBlocked(true);setMessage('تم الإرسال. تعذر تحديث القائمة، أعد التحقق.')}
   }catch(error){
@@ -193,6 +201,13 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
     <Body>تُراجع تفاصيل المنتج والشحن الدولي والرسوم والتوصيل المحلي وموعد التسليم المتوقع بتوقيت اليمن ضمن عرض السعر قبل موافقتك.</Body>
    </Banner>
    <Stack gap="xs">
+    <Body emphasis="strong">اختر الموقع العالمي</Body>
+    {sitesError?<Button variant="secondary" onPress={loadSites}>إعادة تحميل المواقع</Button>:null}
+    {!sitesError&&sites.length===0?<Body color="muted">لا توجد مواقع متاحة حاليًا.</Body>:null}
+    <Row gap="sm">{sites.map(site=><Button key={site.id} variant={siteId===site.id?'primary':'secondary'} onPress={()=>{setSiteId(site.id);setSiteError(false)}}>{site.name}</Button>)}</Row>
+    {siteError?<Body role="alert" color="warning">اختر موقعًا أولًا.</Body>:null}
+   </Stack>
+   <Stack gap="xs">
     <Field label="رابط المنتج" value={url} maxLength={2048} onChangeText={value=>{setUrl(value);if(fieldErrors.url)setFieldErrors(current=>({...current,url:undefined}))}} placeholder="https://..." autoCapitalize="none"/>
     {fieldErrors.url?<Body role="alert" color="warning">{fieldErrors.url}</Body>:null}
    </Stack>
@@ -221,7 +236,7 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   <ShoppingDeliveries key={scope} {...{client,session,scope}} onChanged={()=>load(before)}/>
   {items.map(row=><Card key={row.id}><Stack gap="sm">
    <Body emphasis="strong">{'طلب رقم '+row.id+' · '+labels[row.state]}</Body>
-   <Body>{row.productUrl}</Body><Body>{'الكمية: '+row.quantity+' · '+row.optionsText}</Body>
+   {row.siteName?<Body>{row.siteName}</Body>:null}<Body>{row.productUrl}</Body><Body>{'الكمية: '+row.quantity+' · '+row.optionsText}</Body>
    {row.destination?<Body>{'وجهة التسليم · '+row.destination.cityName+' — '+row.destination.serviceAreaName+' · '+row.destination.address+' · '+row.destination.recipientName}</Body>:null}
    {row.state==='delivery_unverified'?<LegacyDeliveryConfirmation key={row.id+':'+row.revision} {...{client,session,scope}} id={row.id} revision={row.revision} onChanged={()=>load(before)}/>:null}
    {!row.destination&&['draft','quoted','accepted'].includes(row.state)?

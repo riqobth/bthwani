@@ -25,9 +25,39 @@ def verify(h,operator,customer,other):
           "(19832813,19832803,'Foreign home',19832811,'Foreign street','Foreign recipient',true);")
     def call(path,actor=None,method="GET",body=None):
         return h.call(path,method,body,actor.headers if actor else {})
+    status,categories=call("/discovery-categories")
+    h.check("Public discovery exposes all three independent services",status==200 and
+            {"parcels","rides","shopping"}<={c["destination"] for c in categories if c["active"]})
+    category_body={"requestId":str(uuid.uuid4()),"nameAr":"تسوق اختبار الظهور",
+                   "destination":"shopping","icon":"shopping-bag","sortOrder":9999,"active":True}
+    h.check("Customer cannot manage discovery categories",
+            call("/operator/discovery-categories",customer,"POST",category_body)[0]==403)
+    status,category=call("/operator/discovery-categories",operator,"POST",category_body)
+    h.check("Operator creates an assisted shopping destination",status==200 and category["destination"]=="shopping")
+    h.check("Discovery category creation replays",
+            call("/operator/discovery-categories",operator,"POST",category_body)==(200,category))
+    update={k:category[k] for k in ("nameAr","destination","icon","sortOrder","active","revision")}
+    update["active"]=False
+    status,hidden=call(f"/operator/discovery-categories/{category['id']}",operator,"PUT",update)
+    h.check("Hidden assisted shopping categories leave public discovery",status==200 and not hidden["active"] and
+            all(c["id"]!=category["id"] for c in call("/discovery-categories")[1]))
+    status,sites=call("/shopping/sites")
+    h.check("Public shopping sites come from the registry",status==200 and len(sites)>=3 and all(x["active"] for x in sites))
+    h.check("Customers cannot manage shopping sites",call("/operator/shopping/sites",customer)[0]==403)
+    site_body={"requestId":str(uuid.uuid4()),"name":"Synthetic site","domain":"synthetic.example","active":True}
+    status,site=call("/operator/shopping/sites",operator,"POST",site_body)
+    h.check("Operator creates a shopping site",status==200 and site["domain"]=="synthetic.example")
+    h.check("Site creation replays",call("/operator/shopping/sites",operator,"POST",site_body)==(200,site))
+    site_update={"name":"Synthetic site updated","domain":"synthetic.example","active":True,"revision":site["revision"]}
+    status,site_updated=call(f"/operator/shopping/sites/{site['id']}",operator,"PUT",site_update)
+    h.check("Operator updates a shopping site",status==200 and site_updated["name"]=="Synthetic site updated")
     payload={"requestId":str(uuid.uuid4()),"productUrl":"https://example.com/item/fixture",
              "optionsText":"blue","quantity":2,
              "destination":{"kind":"saved","addressId":19832812,"addressRevision":"1"}}
+    selected={**payload,"requestId":str(uuid.uuid4()),"siteId":site["id"],"productUrl":"https://synthetic.example/item/fixture"}
+    h.check("Selected site rejects another domain",call("/shopping/requests",customer,"POST",{**selected,"productUrl":"https://other.example/item"})[0]==400)
+    status,selected_result=call("/shopping/requests",customer,"POST",selected)
+    h.check("Selected site is captured on the request",status==201 and call("/shopping/requests/by-key/"+selected["requestId"],customer)[1]["siteName"]=="Synthetic site updated")
     unauth=call("/shopping/requests",method="POST",body=payload)[0]
     h.check(f"Shopping creation requires authentication (HTTP {unauth})",unauth==401)
     status,created=call("/shopping/requests",customer,"POST",payload)
