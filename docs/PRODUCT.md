@@ -6,10 +6,16 @@ The owner-approved behavioral decisions and their rationale are recorded in the
 [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md), including its unnumbered
 decisions. Apply those details to the relevant product journeys and domain
 contracts. Historical implementation reports and reference comparisons in the
-audit do not establish current acceptance. Commercial terms, legal agreements,
+audit do not establish current acceptance. Actual commercial terms, legal agreements,
 provider activation, spending and other protected decisions require the specific
 authorization identified in the audit. Resolve conflicting requirements at their
 owning documents.
+
+Product approval and development permission are separate. Local development may
+implement and verify complete simulated journeys with synthetic data and
+configurable example values under [local development](DEVELOPMENT.md#local-development).
+Experiments do not change the approved product scope or activate a commercial
+offering.
 
 ## Product direction and reference scope
 
@@ -107,9 +113,9 @@ The owner approved a location mismatch warning with permission and a choice to c
 
 The Customer home page supports operational announcements, image-based promotional banners and an all-offers destination. Content management controls ordering, publication, expiry, appropriate targeting and safe destinations. Provide managed categories with images and a full category view. Keep Store classification, product categories and Store sections distinct. Store cards show the real logo, name, address, order availability, service methods, rating, favorite action and eligible offers. Show distance when reliable location is available with appropriate consent. Display service availability by area and time according to approved rules, independently of Store opening hours and browsing availability. Product cards identify the seller in multi-Store results and show the image, sale unit, price, availability and cart action. Show verified discounts and comparable unit prices where supported. The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-الصفحة-الرئيسية-وبطاقات-الاكتشاف) records the approved scope and priorities.
 
-Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details, if separately authorized, must never activate a subscription or charge the customer.
+Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
 
-Delivery subscriptions and prize wheels are approved for feasibility study only. Activation, financial terms, providers and legal conditions require separate owner authorization. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
+Develop and verify delivery subscription and prize-wheel journeys locally with synthetic plans, funding, eligibility, renewal and cancellation. Actual activation, binding financial terms, providers and legal conditions require owner authorization. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
 Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
 

@@ -67,6 +67,12 @@ receive authority to push, create or merge pull requests, spend, disclose privat
 data, modify reference repositories or perform destructive actions. Existing
 owner decisions and host restrictions remain in force.
 
+## Local development
+
+Continue local development when final business inputs are missing. Choose synthetic users, cities, hours, prices, subscription and funding terms, and simulate payments and settlements. Implement and test the complete journeys. Make values that change during normal operation configurable by the authorized actor. Selecting a store or pickup city does not require a separate owner decision for each store.
+
+Keep synthetic data and effects separate from real money, production data and live providers. Retain authorization, financial integrity and recovery checks in the local product. Approval of actual commercial terms, spending and production activation applies when those real actions are proposed. Existing Git delivery and security requirements still apply. Missing launch decisions do not block independent local work.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.
@@ -440,8 +446,9 @@ fixtures. Historical migration verification still uses fixtures appropriate to
 the schema being tested.
 
 No category of development or test data requires preservation for product
-compatibility. Confirm the target environment and authorization before a
-destructive operation. Never reset volumes silently. Applied migration history
+compatibility. Verify the target is an isolated development or test environment
+before replacing synthetic data. This is already authorized and needs no new
+owner approval. Never reset volumes silently. Applied migration history
 remains immutable on persistent environments. Production systems and operational
 access controls remain governed by [SECURITY](../SECURITY.md).
 
