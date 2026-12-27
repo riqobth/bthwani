@@ -38,3 +38,11 @@ passed with the account route preserved and no address writes during the
 location change. The four embedded previews passed their isolation checks.
 All four Web builds, check:live and check:fast passed. Native app rendering
 and manual assistive-technology checks remain open.
+
+## Simplified account directory
+
+The supplied Tawseel One account screenshots show navigation rows. The public
+store listing confirms the customer app's scope. Keep BTHWANI's theme and
+existing domain controls. Open security and wallet tools on demand and keep
+the embedded preview navigation consistent. Use distinct React keys for
+independent account panels.

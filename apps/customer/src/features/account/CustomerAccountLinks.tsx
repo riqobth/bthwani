@@ -4,19 +4,21 @@ import {Body,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {radii,spacing} from '@bthwani/design-tokens';
 
-export type AccountDestination='orders'|'addresses'|'wallet'|'support'|'appearance';
+export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security';
 
 const destinations=[
- {id:'orders',label:'سجل الطلبات',icon:'list'},
- {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
+ {id:'orders',label:'طلباتي',icon:'clipboard'},
+ {id:'subscriptions',label:'الاشتراكات',icon:'award'},
  {id:'wallet',label:'رصيدي',icon:'credit-card'},
- {id:'support',label:'دعم الطلبات والإشعارات',icon:'help-circle'},
+ {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
+ {id:'support',label:'تواصل معنا',icon:'help-circle'},
  {id:'appearance',label:'مظهر التطبيق',icon:'sun'},
+ {id:'security',label:'الأمان والإشعارات',icon:'shield'},
 ] as const;
 
 export function CustomerAccountLinks({onOpen}:{onOpen:(destination:AccountDestination)=>void}){
  const theme=useDesignTheme();
- return <Stack gap="sm">
+ return <Stack gap="sm" width="100%" maxWidth={620} alignSelf="center">
   <SectionTitle>إدارة الحساب</SectionTitle>
   {destinations.map(({id,label,icon})=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    onPress={()=>onOpen(id)} style={({pressed})=>({

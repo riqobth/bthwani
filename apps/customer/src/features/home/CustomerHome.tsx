@@ -17,10 +17,9 @@ import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 import {CustomerAppearanceSettings} from "../account/CustomerAppearanceSettings";
-import {CustomerAccountLinks} from "../account/CustomerAccountLinks";
+import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
-import {WalletReceiptLookup} from "../account/WalletReceiptLookup";
-import {WalletChangePanel} from "../account/WalletChangePanel";
+import {CustomerWalletTools} from "../account/CustomerWalletTools";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
@@ -111,7 +110,13 @@ export default function Customer() {
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':subscriptions==='1'?'subscriptions':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const showOrders=page==='orders';
   const showSubscriptions=page==='subscriptions';
-  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance')?accountSection:null;
+  const accountPanel=page==='account'&&(accountSection==='addresses'||accountSection==='wallet'||accountSection==='appearance'||accountSection==='security')?accountSection:null;
+  function openAccountDestination(destination:AccountDestination){
+    if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
+    else if(destination==='subscriptions')router.push({pathname:'/',params:{subscriptions:'1'}});
+    else if(destination==='support')router.push({pathname:'/',params:{support:'1'}});
+    else router.push({pathname:'/',params:{account:'1',accountSection:destination}});
+  }
   const storeRoute=id!==undefined||shop!==undefined;
   const onLogout=()=>{setBrowsingLocation(null);clearCustomerSupportDrafts();draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} book={draftBook} fromBasket={fromBasket==='1'}/>;
@@ -133,12 +138,13 @@ export default function Customer() {
 
 
   return (
-    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={!accountPanel}
+    <CustomerCartDockProvider><DeliveryBoard<Account|null> showAccountSecurity={accountPanel==='security'}
+      showRefresh={page!=='account'||accountPanel==='addresses'||accountPanel==='wallet'}
       workspaceNotices={(client,session)=><CustomerArrivalInbox key={client.context(session)} client={client} session={session} onOpen={openOrderReceipt}/>}
       workspaceHeader={(client,session,scope)=>storeRoute||searchMode?null:<CustomerBrowsingHeader client={client} session={session} scope={scope} page={page} cartCount={cartCount}
        location={browsingLocation} onChange={setBrowsingLocation}/>}
       workspaceFooter={<><CustomerCartDock/>{storeRoute?null:<CustomerMobileNavigation page={page} cartCount={cartCount}/>}</>}
-      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
+      workspacePage={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||!!accountPanel} workspaceAccount={account==='1'&&(!accountPanel||accountPanel==='security')}
       enrollmentRole="customer"
       title={showOrders?'طلباتي':showSubscriptions?'الاشتراكات':'المتاجر'}
       subtitle={showOrders?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':showSubscriptions?'تفاصيل الباقات والعروض عند تفعيلها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
@@ -164,7 +170,7 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined?loadVerifiedWorkspace:loadCustomer}
+      load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
         showSubscriptions?(
@@ -184,62 +190,46 @@ export default function Customer() {
               <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
               <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
           </Stack>
-        ):showOrders?(reader.scope?<CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
+        ):showOrders?(reader.scope?<Stack gap="md"><CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
           cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
           setCursors={update=>setOrderPages(previous=>{
             const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
             return {scope:reader.scope??'',cursors:typeof update==='function'?update(cursors):update};
           })}
-          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/>:null):
-        account!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
-          return (
-            <Stack key="account" gap="md">
-              {accountPanel?<Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>:null}
-              {!accountPanel?<CustomerAccountLinks onOpen={destination=>{
-               if(destination==='addresses'||destination==='wallet'||destination==='appearance')router.push({pathname:'/',params:{account:'1',accountSection:destination}});
-               else if(destination==='orders')router.push({pathname:'/',params:{orders:'1'}});
-               else router.push({pathname:'/',params:{support:'1'}});
-              }}/>:null}
-              {!accountPanel&&reader.scope?<OrderQualificationPanel key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {accountPanel==='appearance'?<CustomerAppearanceSettings/>:null}
-              {(!accountPanel||accountPanel==='addresses')?<AddressesPanel
-                key={reader.scope??'unlinked'}
-                client={reader.scope?reader.client:undefined}
-                session={reader.scope?reader.session:undefined}
-                addresses={addresses}
-                addressesReady={addressesReady}
-                serviceAreas={serviceAreas}
-                serviceAreasReady={serviceAreasReady}
-                busy={busy}
-                commit={commit}
-              />:null}
-
-              {unavailable.length ? (
-                <Stack
-                  gap="xs"
-                  background="warningSurface"
-                  padding="md"
-                  radius="card"
-                >
-                  <Body role="status">
-                    تعذرت قراءة {unavailable.join("، ")}. البيانات المتاحة أدناه
-                    ما زالت معروضة. استخدم تحديث الآن لإعادة القراءة.
-                  </Body>
-                </Stack>
-              ) : null}
-              {(!accountPanel||accountPanel==='wallet')?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
-               <SectionTitle>المحفظة</SectionTitle>
-               {wallet.length?wallet.map((w) => (
-                <Body key={w.accountId}>
-                  الرصيد المتاح {formatMoney(w.balanceMinor,w.currency)}
-                </Body>
-               )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
-              </Stack>:null}
-              {(!accountPanel||accountPanel==='wallet')&&reader.scope?<WalletReceiptLookup key={reader.scope} client={reader.client} session={reader.session}/>:null}
-              {(!accountPanel||accountPanel==='wallet')&&reader.scope?<WalletChangePanel key={reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
-            </Stack>
-          );
-        })
+          onReceipt={openOrderReceipt} send={send} busy={busy} book={draftBook} scope={reader.scope}/><OrderQualificationPanel key={'qualification:'+reader.scope} client={reader.client} session={reader.session}/></Stack>:null):
+        account!=='1'?null:!accountPanel?(
+          <CustomerAccountLinks onOpen={openAccountDestination}/>
+        ):(
+          <Stack gap="md">
+            <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>العودة إلى إدارة الحساب</Button>
+            {accountPanel==='appearance'?<CustomerAppearanceSettings/>:null}
+            {rows.filter((row):row is Account=>row!==null).map(({wallet,addresses,addressesReady,serviceAreas,serviceAreasReady,unavailable})=>
+              <Stack key="account-details" gap="md">
+                {accountPanel==='addresses'?<AddressesPanel
+                  key={'addresses:'+(reader.scope??'unlinked')}
+                  client={reader.scope?reader.client:undefined}
+                  session={reader.scope?reader.session:undefined}
+                  addresses={addresses} addressesReady={addressesReady}
+                  serviceAreas={serviceAreas} serviceAreasReady={serviceAreasReady}
+                  busy={busy} commit={commit}
+                />:null}
+                {unavailable.length?(
+                  <Stack gap="xs" background="warningSurface" padding="md" radius="card">
+                    <Body role="status">تعذرت قراءة {unavailable.join("، ")}. استخدم تحديث الآن لإعادة القراءة.</Body>
+                  </Stack>
+                ):null}
+                {accountPanel==='wallet'?<>
+                  <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+                    <SectionTitle>المحفظة</SectionTitle>
+                    {wallet.length?wallet.map(w=><Body key={w.accountId+':'+w.currency}>الرصيد المتاح {formatMoney(w.balanceMinor,w.currency)}</Body>):
+                      !unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
+                  </Stack>
+                  {reader.scope?<CustomerWalletTools key={'wallet-tools:'+reader.scope} scope={reader.scope} client={reader.client} session={reader.session}/>:null}
+                </>:null}
+              </Stack>
+            )}
+          </Stack>
+        )
       }
     /></CustomerCartDockProvider>
   );

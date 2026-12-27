@@ -119,7 +119,7 @@ export function CustomerExperience(){
    </Card>:null}
    {page==='orders'?<Card><Title>طلباتي</Title><Body color="muted">لا توجد طلبات بعد.</Body></Card>:null}
    {page==='account'?(accountPanel?<Card gap="sm">
-    <Title>{accountPanel==='wallet'?'المحفظة':accountPanel==='addresses'?'العناوين':accountPanel==='appearance'?'مظهر التطبيق':'الدعم'}</Title>
+    <Title>{accountPanel==='wallet'?'المحفظة':accountPanel==='addresses'?'العناوين':accountPanel==='appearance'?'مظهر التطبيق':accountPanel==='security'?'الأمان والإشعارات':accountPanel==='subscriptions'?'الاشتراكات':'الدعم'}</Title>
     <Body color="muted">{accountPanel==='appearance'?'يمكن تغيير وضع المعاينة من إعدادات المشغّل.':'لا توجد بيانات شخصية في التجربة.'}</Body>
     <Button variant="ghost" onPress={()=>setAccountPanel(null)}>العودة إلى إدارة الحساب</Button>
    </Card>:<CustomerAccountLinks onOpen={destination=>destination==='orders'?navigate('orders'):setAccountPanel(destination)}/>):null}
