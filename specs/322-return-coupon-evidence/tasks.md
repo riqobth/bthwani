@@ -6,7 +6,7 @@
   routing in both UI and Finance.
 - [x] T4 Verify migration, legacy replay, malformed evidence and concurrency
   using isolated PostgreSQL and focused Go and client tests.
-- [ ] T5 Complete integrated Operator browser and full locked migration
+- [x] T5 Complete integrated Operator browser and full locked migration
   qualification on the final candidate.
 
 ## Evidence
@@ -32,9 +32,10 @@ survivors or invalid edits. The property and result are recorded in
 The inspected-refund Postman collection passed 11 requests and 44 named
 assertions against the real API. Three new requests cover the negotiated
 projection, rejection of legacy coupon attestation and exact explicit
-attestation replay. The three-role browser journey passed before the separate
-payment recovery changes. A later combined run passed Postman and stopped
-at the stale Customer export. Full locked migration qualification is running.
+attestation replay. The isolated coupon-inspected-refund browser qualification
+passed 28 runtime checks on the rebuilt four-role Web candidate, including
+Operator confirmation recovery and role readback. The full locked migration
+qualification passed 681 checks. Owned containers and volumes were removed.
 
 Malformed historical captured coupons fail the entire evidence page closed
 with 503. Per-row conflict projection remains an availability improvement
