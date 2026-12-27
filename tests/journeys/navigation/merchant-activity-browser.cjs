@@ -23,10 +23,23 @@ async function run(){
    return (expectedPath?u.pathname===expectedPath:/^\/stores\/\d+\/stock-priorities$/.test(u.pathname))&&u.searchParams.get('days')===String(days);
   };
   const first=page.waitForResponse(performanceResponse(7));
+  const openDetails=async()=>{
+   const expand=page.getByRole('button',{name:'تفاصيل المتجر والمخزون والإحصاءات',exact:true});
+   const collapse=page.getByRole('button',{name:'إخفاء تفاصيل المتجر',exact:true});
+   await expand.or(collapse).first().waitFor();
+   if(await expand.isVisible())await expand.click();
+   await collapse.waitFor();
+   await page.getByTestId('merchant-store-performance').waitFor();
+  };
+  const returnToOverview=async()=>{
+   await openMerchantSection(page,'نظرة عامة',storeName);
+   await openDetails();
+  };
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
+  if(fixture)await returnToOverview();
+  else await openDetails();
   const current=page.getByTestId('merchant-current-orders');
   await current.getByText('بانتظار القبول',{exact:true}).waitFor();
   if(storeId){
@@ -48,7 +61,7 @@ async function run(){
     assert.equal(await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).count(),0);
     await intake.getByRole('button',{name:'فتح بيانات المتجر',exact:true}).click();
     await page.getByLabel('اسم المتجر',{exact:true}).waitFor();
-    await openMerchantSection(page,'نظرة عامة',storeName);
+    await returnToOverview();
    }finally{await page.unroute(profileRoute,draft);await page.unroute(availabilityRoute,unavailable)}
    await refresh.click();
    await intake.getByText('تسمح إعدادات الاستقبال الحالية بطلبات جديدة.',{exact:true}).waitFor();
@@ -72,7 +85,7 @@ async function run(){
    const pending=await pendingResponse.json();
    assert.ok(pending.items.length>0&&pending.items.every(order=>order.status==='pending'&&order.storeId===summary.storeId));
    await page.getByRole('button',{name:'بانتظار القبول',exact:true}).waitFor();
-   await openMerchantSection(page,'نظرة عامة',storeName);
+   await returnToOverview();
   }
   const response=await first;
   assert.equal(response.status(),200);
@@ -138,13 +151,13 @@ async function run(){
     await signal.getByRole('button',{name:'عرض الأصناف النافدة',exact:true}).click();
     await page.getByTestId('catalog-offer-'+emptyItemId).waitFor();
     assert.equal(await page.getByTestId('catalog-offer-'+lowItemId).count(),0);
-    await openMerchantSection(page,'نظرة عامة',storeName);
+    await returnToOverview();
    }
    await signal.getByRole('button',{name:'عرض الأصناف منخفضة المخزون',exact:true}).click();
    await page.getByRole('button',{name:'عرض جميع المنتجات',exact:true}).waitFor();
    await page.getByTestId('catalog-offer-'+lowItemId).waitFor();
    if(emptyItemId)assert.equal(await page.getByTestId('catalog-offer-'+emptyItemId).count(),0);
-   if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
+   if(fixture)await returnToOverview();
   }
   if(stockItemId){
    const index=performance30.topItems.findIndex(item=>item.itemId===stockItemId);
