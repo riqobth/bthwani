@@ -79,7 +79,7 @@ async function run(){
   await sample.getByRole('button',{name:'كل المنتجات',exact:true}).click();
   await sample.getByRole('button',{name:'تفاصيل العرض',exact:true}).click();
   await sample.getByText('خصم تجريبي على السلة',{exact:true}).waitFor();
-  await sample.getByRole('button',{name:'إضافة حزمة حزمة تجريبية',exact:true}).click();
+  assert.equal(await sample.getByRole('button',{name:'إضافة حزمة حزمة تجريبية',exact:true}).isDisabled(),true);
   await m.getByRole('button',{name:'مقارنة بالمنشور',exact:true}).click();
   assert.deepEqual(await order(),['العروض المروّجة','حزم المتجر']);
   await dialog.click();
@@ -181,14 +181,34 @@ async function run(){
      await started;
      assert.equal(await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).isDisabled(),true);
     }finally{release();}
-    await m.getByText('تعذر تأكيد الحفظ. أعد التحميل للتحقق.',{exact:true}).waitFor();
+    await m.getByText('تعذر تأكيد الحفظ. أعد التحميل للتحقق من النتيجة.',{exact:true}).waitFor();
     assert.equal(await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).isDisabled(),true);
     await m.unroute('**/merchant/appearance');
     await m.getByRole('dialog').getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+    await m.getByText('تم التحقق من حفظ اختيارك.',{exact:true}).waitFor();
     await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').waitFor();
     await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#176344'));
     assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
     assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#176344');
+    // A second writer changes the same revision before the user's request arrives.
+    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#2455E6');
+    await m.route('**/merchant/appearance',async route=>{
+     if(route.request().method()!=='POST')return route.continue();
+     const body=route.request().postDataJSON();
+     assert.equal((await route.fetch({postData:JSON.stringify({...body,accent:'#633817'})})).status(),200);
+     return route.continue();
+    },{times:1});
+    await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).click();
+    await m.getByText('تغير المظهر. أعد التحميل لمراجعة اختيارك.',{exact:true}).waitFor();
+    await m.getByRole('dialog').getByRole('button',{name:'إعادة التحميل',exact:true}).click();
+    await m.getByRole('dialog').getByRole('button',{name:'استعادة الاختيار',exact:true}).click();
+    await m.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(input=>input.value==='#2455E6'));
+    assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
+    const savedPersonal=m.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/merchant/appearance'));
+    await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).click();
+    assert.equal((await savedPersonal).status(),200);
+    await m.getByText('حُفظ مظهر تطبيقك.',{exact:true}).waitFor();
+    assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#2455E6');
    }finally{
     const current=await request(m,origins.merchant,'GET','/merchant/appearance');
     if(current.accent!==personal.accent)

@@ -104,7 +104,7 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
     {store?<StoreCategoryNavigation collection={collection} categoryId={null} categories={[]} imageUri={()=>''}
      onCollection={v=>{setCollection(v);setQuery('')}} onCategory={()=>{setCollection('all');setQuery('')}}/>:null}
     <StorefrontOfferGrid>{store&&collection==='popular'?<Body role="status">بيانات الأكثر طلبًا غير متاحة في المعاينة.</Body>:
-     filtered.length===0?<Body role="status">لا توجد منتجات مطابقة في المعاينة.</Body>:
+     filtered.length===0?<Body role="status">{collection==='favorites'&&!query?'لا توجد منتجات مفضلة في المعاينة.':'لا توجد منتجات مطابقة في المعاينة.'}</Body>:
      filtered.slice(0,limit).map(offer=><PreviewOfferCard key={offer.id} storefront={!!store} imageAccess={imageAccess} item={offer}
      line={quantity(offer.id)?{raw:String(quantity(offer.id)),expected:offer}:undefined} issue={undefined}
      favorite={favorites.includes(offer.id)} onFavorite={store?()=>setFavorites(ids=>ids.includes(offer.id)?ids.filter(id=>id!==offer.id):[...ids,offer.id]):undefined}

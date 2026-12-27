@@ -42,9 +42,11 @@ The isolated migration qualification passed 558 checks. The focused Chrome quali
 - [x] Expose the revisioned global Store appearance editor and synthetic preview.
 - [x] Preserve Merchant and Operator appearance drafts through conflict recovery.
 - [x] Verify scoped synthetic Chrome component interaction and publication confirmation.
-- [ ] Run the authenticated global editor publication and restoration journey on a disposable profile.
+- [x] Run the authenticated global editor publication and restoration journey on a disposable profile.
 
 ## Personal appearance recovery
 - [x] Preserve the attempted personal color or reset through conflict and uncertain writes.
 - [x] Verify readback before offering explicit recovery or discarding the choice.
 - [x] Exercise conflict, recovery, uncertain successful write and reset in a synthetic Merchant Web component.
+
+The isolated Store appearance qualification passed 27 runtime checks and the Merchant, Operator and Customer browser journeys, including global publication and restoration, personal conflict recovery and media recovery. The disposable containers and volumes were removed.
