@@ -95,7 +95,7 @@ export function ShoppingSitesPanel({client,session,active,scope}:{client:ReturnT
    <List dataSource={sites} renderItem={site=><List.Item actions={[<Button key="edit" disabled={disabled||!authorized} onClick={()=>edit(site)}>تعديل</Button>]}>{site.name} · {site.domain} · {site.active?'نشط':'متوقف'}</List.Item>}/>
    {editing&&authorized?<Form form={form} layout="vertical" onFinish={save}>
     <Form.Item name="name" label="اسم الموقع" rules={[{required:true,max:80}]}><Input disabled={disabled}/></Form.Item>
-    <Form.Item name="domain" label="نطاق الموقع" rules={[{required:true,pattern:/^[a-z0-9]+([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]+([a-z0-9-]*[a-z0-9])?)+$/}]}><Input disabled={disabled} placeholder="example.com"/></Form.Item>
+    <Form.Item name="domain" label="نطاق الموقع" rules={[{required:true,max:253,pattern:/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/}]}><Input disabled={disabled} placeholder="example.com"/></Form.Item>
     <Form.Item name="active" label="إتاحة الموقع للطلبات الجديدة" valuePropName="checked"><Switch disabled={disabled}/></Form.Item>
     {publishing?<Form.Item name="confirmed" valuePropName="checked" rules={[{validator:(_,v)=>v?Promise.resolve():Promise.reject(new Error('أكد اعتماد النطاق قبل النشر.'))}]}>
      <Checkbox disabled={disabled}>أؤكد اعتماد هذا النطاق لإتاحته للطلبات الجديدة</Checkbox>

@@ -2,6 +2,7 @@ package merchants
 
 import (
 	"io"
+	"math"
 	"sort"
 	"strconv"
 
@@ -97,8 +98,8 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		return out, 0, false
 	}
 	if raw, found := fields["platformCityId"]; found {
-		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
-		if !valid {
+		id, valid := httpapi.ParseStrictInt64(raw, 1, math.MaxInt32)
+		if !valid || id < 1 || id > math.MaxInt32 {
 			return out, 0, false
 		}
 		city := int(id)
