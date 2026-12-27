@@ -12,10 +12,10 @@ root=pathlib.Path(__file__).resolve().parent
 tools=pathlib.Path.home()/".local/share/bthwani/toolchain"
 for key, executable in {
  "GO":"go1.27.5/bin/go", "PNPM":"pnpm-native-12.27.0/pnpm",
- "SQLC":"sqlc-1.31.1/sqlc", "OAPI":"oapi-codegen", "AIR":"air",
- "TS_OPENAPI":"ts-openapi-modules/.bin/openapi-typescript",
+ "SQLC":"sqlc-1.31.1/sqlc", "OAPI":"oapi-codegen-2.9.0/oapi-codegen", "AIR":"air",
 }.items():
  os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
+os.environ.setdefault("BTHWANI_TS_OPENAPI",str(root/"packages/api-client/node_modules/.bin/openapi-typescript"))
 # Non-interactive agent/service shells need not inherit the login PATH.
 os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or
                       shutil.which("node",path=str(pathlib.Path.home()/".local/bin")) or "")
@@ -62,6 +62,8 @@ with tempfile.TemporaryDirectory(prefix="bthwani-product-build-") as td:
  go,pnpm,node=(env["BTHWANI_"+key] for key in ("GO","PNPM","NODE"))
  run([pnpm,"install","--offline","--frozen-lockfile","--ignore-scripts","--strict-peer-dependencies",
       "--store-dir",env["BTHWANI_CACHE"]+"/pnpm-store"])
+ if env["BTHWANI_TS_OPENAPI"]==str(root/"packages/api-client/node_modules/.bin/openapi-typescript"):
+  env["BTHWANI_TS_OPENAPI"]=str(work/"packages/api-client/node_modules/.bin/openapi-typescript")
  run([node,"infra/dev/check-workspace.cjs"])
  run([sys.executable,"-B","../tools/generate-sqlc.py"],work/"backend")
  run([env["BTHWANI_OAPI"],"-generate","types,std-http-server,spec","-package","httpapi",

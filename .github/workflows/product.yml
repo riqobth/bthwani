@@ -8,7 +8,7 @@ on:
         type: choice
         required: true
         default: full
-        options: [full, tooling, backend, database, frontend, typecheck]
+        options: [full, tooling, backend, database, frontend, typecheck, contracts]
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
@@ -39,6 +39,7 @@ jobs:
       database: ${{ steps.select.outputs.run_database }}
       frontend: ${{ steps.select.outputs.run_frontend }}
       typecheck: ${{ steps.select.outputs.run_typecheck }}
+      contracts: ${{ steps.select.outputs.run_contracts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -147,9 +148,24 @@ jobs:
       - if: needs.scope.outputs.frontend == 'true' && github.event_name != 'pull_request'
         run: pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 
+  contracts:
+    needs: scope
+    if: needs.scope.outputs.contracts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Verify generated OpenAPI bindings
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+          OAPI="$RUNNER_TEMP/bin/oapi-codegen" TS_OPENAPI="$GITHUB_WORKSPACE/packages/api-client/node_modules/.bin/openapi-typescript" python3 -B tools/check-openapi-bindings.py
+
   product:
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [scope, tooling, backend, database, frontend]
+    needs: [scope, tooling, backend, database, frontend, contracts]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

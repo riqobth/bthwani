@@ -10,6 +10,7 @@ JOB_SCOPES = {
     "backend": ("backend",),
     "database": ("database",),
     "frontend": ("frontend", "typecheck"),
+    "contracts": ("contracts",),
 }
 
 

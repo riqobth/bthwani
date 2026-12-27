@@ -15,7 +15,6 @@ const LINT_EXCLUDED = [
   /^packages\/api-client\/src\/generated\//,
   /^backend\/contracts\/http\/openapi\.json$/,
   /^pnpm-lock\.yaml$/,
-  /^infra\/dev\/migrations\.sha256$/,
 ];
 const SAFE_NON_CODE = [
   /^(?:\.coderabbit\.yaml|README\.md|THIRD_PARTY_NOTICES\.md|sonar-project\.properties|biome\.json)$/,
@@ -344,10 +343,10 @@ function planChecks(files, options = {}) {
   ].includes(file))) {
     const home = require('node:os').homedir();
     const oapi = process.env.OAPI || resolveBin('oapi-codegen', 'BTHWANI_OAPI', [
-      path.join(home, '.local/share/bthwani/toolchain/oapi-codegen'),
+      path.join(home, '.local/share/bthwani/toolchain/oapi-codegen-2.9.0/oapi-codegen'),
     ]);
     const tsOpenapi = process.env.TS_OPENAPI || resolveBin('openapi-typescript', 'BTHWANI_TS_OPENAPI', [
-      path.join(home, '.local/share/bthwani/toolchain/ts-openapi-modules/.bin/openapi-typescript'),
+      path.join(ROOT, 'packages/api-client/node_modules/.bin/openapi-typescript'),
     ]);
     steps.push({
       id: 'openapi-bindings', label: 'Generated OpenAPI bindings',

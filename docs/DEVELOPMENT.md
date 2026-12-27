@@ -669,6 +669,14 @@ loopback-only PostgreSQL container and removes it after verification. Run
 `python3 -B tools/verify-database.py` locally with Docker and Go available.
 Run `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py --check` to compare
 generated bindings without changing sources. CI does not deploy.
+OpenAPI contract and generated-binding changes select a separate CI job that
+checks both Go and TypeScript outputs. Run
+`python3 -B tools/check-openapi-bindings.py` locally after installing the
+locked workspace dependencies and oapi-codegen v2.9.0. The default local
+executable is `~/.local/share/bthwani/toolchain/oapi-codegen-2.9.0/oapi-codegen`.
+Provision it with `GOBIN="$HOME/.local/share/bthwani/toolchain/oapi-codegen-2.9.0" go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0`
+using the project Go version. `OAPI` and `TS_OPENAPI` can select qualified
+executables explicitly.
 Local affected checks also select the isolated database verification for migration,
 database verifier, migration executor and SQL fixture changes. SQL source and
 generator changes select the generated binding comparison. These checks require

@@ -27,10 +27,10 @@ def resolve(env_names, fallback, cmd_name):
 
 
 def main():
-    oapi = resolve(("OAPI", "BTHWANI_OAPI"), TOOLCHAIN / "oapi-codegen", "oapi-codegen")
+    oapi = resolve(("OAPI", "BTHWANI_OAPI"), TOOLCHAIN / "oapi-codegen-2.9.0/oapi-codegen", "oapi-codegen")
     ts_openapi = resolve(
         ("TS_OPENAPI", "BTHWANI_TS_OPENAPI"),
-        TOOLCHAIN / "ts-openapi-modules/.bin/openapi-typescript",
+        ROOT / "packages/api-client/node_modules/.bin/openapi-typescript",
         "openapi-typescript",
     )
 
@@ -40,6 +40,7 @@ def main():
         subprocess.run(
             [oapi, "-generate", "types,std-http-server,spec", "-package", "httpapi", "-o", str(tmp_go), str(SPEC)],
             check=True,
+            cwd=ROOT / "backend",
             stdout=subprocess.DEVNULL,
         )
         subprocess.run(

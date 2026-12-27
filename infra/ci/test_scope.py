@@ -12,8 +12,16 @@ class ProductScopeTests(unittest.TestCase):
     def test_contract_change_selects_both_contract_consumers(self):
         self.assertEqual(
             select_scopes("pull_request", "", ["backend/contracts/http/openapi.json"]),
-            {"backend", "frontend"},
+            {"backend", "frontend", "contracts"},
         )
+        for path, expected in (
+            ("backend/internal/transport/httpapi/api.gen.go", {"backend", "contracts"}),
+            ("packages/api-client/src/generated/api.generated.ts", {"frontend", "contracts"}),
+            ("packages/api-client/package.json", {"frontend", "contracts"}),
+            ("tools/check-openapi-bindings.py", {"tooling", "contracts"}),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_scopes("pull_request", "", [path]), expected)
 
     def test_go_dev_tooling_changes_select_backend_job(self):
         for path in ("infra/dev/gateway/main.go", "infra/dev/local-bridge/main.go", "infra/dev/identity/mail-sink.go"):

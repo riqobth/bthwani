@@ -2,8 +2,15 @@
 import os
 import subprocess
 
-SCOPES = ("tooling", "backend", "database", "frontend", "typecheck")
+SCOPES = ("tooling", "backend", "database", "frontend", "typecheck", "contracts")
 HTTP_CONTRACT = "backend/contracts/http/openapi.json"
+HTTP_BINDINGS = {
+    HTTP_CONTRACT,
+    "backend/internal/transport/httpapi/api.gen.go",
+    "packages/api-client/src/generated/api.generated.ts",
+    "packages/api-client/package.json",
+    "tools/check-openapi-bindings.py",
+}
 DOCUMENTS = {"README.md", "AGENTS.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"}
 SHARED_INPUTS = {
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "nx.json", "biome.json",
@@ -32,6 +39,8 @@ def select_scopes(event, requested, paths):
 
     selected = set()
     for path in paths:
+        if path in HTTP_BINDINGS:
+            selected.add("contracts")
         if path in SHARED_INPUTS or path.startswith(".github/"):
             return set(SCOPES)
         if path in DOCUMENTS or path.startswith("docs/"):
