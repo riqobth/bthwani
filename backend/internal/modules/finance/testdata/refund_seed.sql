@@ -55,4 +55,22 @@ INSERT INTO finance.postings(entry_id,account_id,amount_minor)
 VALUES (9001051,900101,-400),(9001051,900103,400),(9001052,900101,400),(9001052,900103,-400);
 INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
 VALUES ('00000000-0000-4000-8000-000000000305',900105,900102,1,400,'USD',9001051);
+-- Cash settlement fixture has no wallet payment attempt.
+INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+VALUES (900106,'00000000-0000-4000-8000-000000000106',900102,900104,'completed','USD',400);
+INSERT INTO finance.order_tenders(order_id,mode) VALUES (900106,'cash');
+INSERT INTO finance.order_commission_terms(order_id,commission_bps,source,agreement_version_id)
+VALUES (900106,1250,'preview_agreement','00000000-0000-4000-8000-000000000100');
+INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
+VALUES (900105,'platform',0,'clearing','USD',0);
+INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor,settled_commission_bps)
+VALUES (9001061,'synthetic-cod-collect','cod_collect',900106,'USD',400,NULL),
+       (9001062,'synthetic-cod-handover','cod_handover',900106,'USD',400,NULL),
+       (9001063,'order_settle:900106','order_settle',900106,'USD',400,1250);
+INSERT INTO finance.cod_custody(order_id,captain_person_id,store_id,currency,amount_minor,status,
+ collect_request_id,collect_entry_id,handover_request_id,handover_entry_id,handed_over_by,handed_over_at)
+VALUES (900106,900107,900104,'USD',400,'handed_over','00000000-0000-4000-8000-000000000306',9001061,
+ '00000000-0000-4000-8000-000000000307',9001062,900101,clock_timestamp());
+INSERT INTO finance.postings(entry_id,account_id,amount_minor)
+VALUES (9001063,900105,-400),(9001063,900102,350),(9001063,900104,50);
 SET session_replication_role=origin;

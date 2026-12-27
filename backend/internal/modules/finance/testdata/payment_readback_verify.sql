@@ -13,6 +13,18 @@ BEGIN
 END;
 $$;
 RESET ROLE;
+DO $$
+BEGIN
+ IF NOT finance.has_verified_order_payment(900104) OR NOT finance.has_verified_order_payment(900106)
+ THEN RAISE EXCEPTION 'valid wallet or cash settlement not verified'; END IF;
+END;
+$$;
+UPDATE finance.postings SET amount_minor=amount_minor+1 WHERE entry_id=9001063 AND account_id=900105;
+DO $$
+BEGIN
+ IF finance.has_verified_order_payment(900106) THEN RAISE EXCEPTION 'corrupt cash settlement verified'; END IF;
+END;
+$$;
 UPDATE finance.postings SET amount_minor=amount_minor+1 WHERE entry_id=9001052 AND account_id=900101;
 SET LOCAL ROLE scope_runtime;
 DO $$
@@ -35,6 +47,11 @@ $$;
 RESET ROLE;
 UPDATE finance.postings SET amount_minor=amount_minor-1 WHERE entry_id=9001041 AND account_id=900101;
 UPDATE finance.postings SET amount_minor=amount_minor+1 WHERE entry_id=9001042 AND account_id=900102;
+DO $$
+BEGIN
+ IF finance.has_verified_order_payment(900104) THEN RAISE EXCEPTION 'corrupt settlement marked verified'; END IF;
+END;
+$$;
 SET LOCAL ROLE scope_runtime;
 DO $$
 BEGIN
