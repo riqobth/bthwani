@@ -8,10 +8,11 @@ type Client=ReturnType<typeof productClient>;
 type Cursor={orderId:number;itemId:number};
 const paymentLabels:Record<ReturnPaymentEvidence['paymentState'],string>={
  not_required:'لم يتطلب دفعًا',
- no_evidence:'لا يوجد قيد دفع داخلي',
+ no_evidence:'لا يوجد قيد دفع مثبت',
  held:'حجز داخلي قائم',
+ collected:'تحصيل نقدي مثبت',
  released:'فُك الحجز الداخلي',
- settled:'تسوية داخلية مثبتة',
+ settled:'تسوية مثبتة',
  evidence_conflict:'تعارض في أدلة الدفع',
 };
 const inspectedLabels:Record<ReturnPaymentEvidence['condition'],string>={
@@ -119,7 +120,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
        {row.paymentAllocation.collectionEntryId!==null?<span>مرجع تحصيل النقد #{row.paymentAllocation.collectionEntryId}</span>:null}
       </Space>:null}
      </Space>},
-     {title:'الدفع الداخلي',render:(_,row)=><Tag color={row.paymentState==='evidence_conflict'?'error':'default'}>{paymentLabels[row.paymentState]}</Tag>},
+     {title:'الدفع',render:(_,row)=><Tag color={row.paymentState==='evidence_conflict'?'error':'default'}>{paymentLabels[row.paymentState]}</Tag>},
      {title:'مراجعة الأدلة',render:(_,row)=>{
       const state=row.attestation?.state;
       if(state==='recorded')return <Tag color="success">موثّقة لهذه النسخة</Tag>;
@@ -136,7 +137,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
      }},
      {title:'الاسترداد',render:(_,row)=>row.paymentState==='settled'&&row.attestation?.state==='recorded'?
       row.paymentAllocation?
-       <Typography.Text type="secondary">استرداد الدفع المختلط يحتاج معالجة حصة النقد والرصيد معًا.</Typography.Text>:
+       <Typography.Text type="secondary">يتطلب الاسترداد معالجة حصة النقد وتوثيقها قبل التنفيذ.</Typography.Text>:
        <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
      {title:'مراجع القيود',render:(_,row)=>{
       const refs=[row.holdEntryId===null?null:`حجز #${row.holdEntryId}`,row.releaseEntryId===null?null:`فك حجز #${row.releaseEntryId}`,row.settlementEntryId===null?null:`تسوية #${row.settlementEntryId}`].filter(Boolean);

@@ -24,7 +24,7 @@ func decodeCodRequest(body io.Reader) (uuid.UUID, bool) {
 }
 
 func validCodCustodyRecord(rec httpapi.CodCustodyRecord) bool {
-	if rec.CollectionMode != nil && (*rec.CollectionMode != httpapi.Retain || rec.Status != httpapi.Collected) {
+	if rec.CollectionMode != nil && (*rec.CollectionMode != httpapi.Retain || rec.Status != httpapi.CodCustodyRecordStatusCollected) {
 		return false
 	}
 	if !httpapi.ValidSafeID(rec.OrderId) || !httpapi.ValidSafeID(rec.CaptainPersonId) ||
@@ -33,7 +33,7 @@ func validCodCustodyRecord(rec httpapi.CodCustodyRecord) bool {
 		len(rec.Currency) != 3 || rec.CollectedAt.IsZero() {
 		return false
 	}
-	if rec.Status == httpapi.HandedOver {
+	if rec.Status == httpapi.CodCustodyRecordStatusHandedOver {
 		return rec.HandoverEntryId != nil && httpapi.ValidSafeID(*rec.HandoverEntryId) &&
 			rec.HandedOverAt != nil && !rec.HandedOverAt.IsZero()
 	}

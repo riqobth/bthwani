@@ -94,3 +94,20 @@ test("mixed return evidence preserves and validates the original payment shares"
   invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
     paymentAllocation: { ...row.paymentAllocation, collectionEntryId: null } }] }));
 });
+
+test("cash evidence distinguishes collection and settlement without a wallet hold", () => {
+  const row = {
+    orderId: 1, storeId: 2, itemId: 3, title: "Item", unit: "unit",
+    soldQuantity: 4, returnedQuantity: 2, condition: "apparently_intact",
+    inspectedAt: "2026-01-02T00:00:00Z", reason: "damaged_item", currency: "USD",
+    orderTotalMinor: 400, lineTotalMinor: 400, paymentState: "collected",
+    holdEntryId: null, releaseEntryId: null, settlementEntryId: null,
+    paymentAllocation: { walletMinor: 0, cashMinor: 400, collectionEntryId: 12 },
+  };
+  assert.equal(parseReturnPaymentEvidence({ items: [row], more: false }).items[0].paymentState, "collected");
+  const settled = { ...row, paymentState: "settled", settlementEntryId: 13 };
+  assert.equal(parseReturnPaymentEvidence({ items: [settled], more: false }).items[0].paymentState, "settled");
+  invalid(() => parseReturnPaymentEvidence({ items: [{ ...settled, holdEntryId: 14 }], more: false }));
+  invalid(() => parseReturnPaymentEvidence({ items: [{ ...row, paymentAllocation: {
+    ...row.paymentAllocation, collectionEntryId: null } }], more: false }));
+});

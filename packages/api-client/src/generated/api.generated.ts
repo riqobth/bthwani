@@ -8243,7 +8243,7 @@ export interface components {
             measurement?: components["schemas"]["MeasuredReturnReceiptInput"];
         };
         ReturnPaymentEvidence: {
-            /** @description Captured mixed payment shares and verified cash collection reference. */
+            /** @description Captured cash and wallet payment shares and verified cash collection reference. */
             paymentAllocation?: {
                 /** Format: int64 */
                 walletMinor: number;
@@ -8276,7 +8276,7 @@ export interface components {
             /** Format: int64 */
             lineTotalMinor: number;
             /** @enum {string} */
-            paymentState: "not_required" | "no_evidence" | "held" | "released" | "settled" | "evidence_conflict";
+            paymentState: "not_required" | "no_evidence" | "held" | "collected" | "released" | "settled" | "evidence_conflict";
             /** Format: int64 */
             holdEntryId: number | null;
             /** Format: int64 */
