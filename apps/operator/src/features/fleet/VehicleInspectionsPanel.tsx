@@ -3,7 +3,7 @@ import { Alert, Button, Empty, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type VehicleInspectionReport, type productClient } from "@bthwani/api-client";
 import { vehicleTypeLabels } from "./vehicleLabels";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {
   client: ReturnType<typeof productClient>;

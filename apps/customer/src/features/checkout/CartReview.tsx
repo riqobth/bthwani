@@ -13,7 +13,7 @@ import { AccessibilityInfo,Animated,Platform } from 'react-native';
 import { type reviewCart,shortageAtLocation } from '../cart/cart';
 import { acceptsOrders } from "../discovery/store-search";
 import {storeFulfillment} from "@bthwani/api-client";
-import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
+import { CouponPreview,type AppliedCouponPreview } from '@bthwani/ui-expo/coupon-preview';
 import {BudgetPreview} from './BudgetPreview';
 import {MarketplaceBasketComparison} from './MarketplaceBasketComparison';
 import {cashConfirmationKey} from './cash-confirmation';

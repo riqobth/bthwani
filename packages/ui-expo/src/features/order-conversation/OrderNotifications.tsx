@@ -1,8 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
-import type {Session} from '@bthwani/api-client';
+import type {ProductClient as Client,Session} from '@bthwani/api-client';
 import {useProductDateTime} from '../../date-time/provider';
 import {Badge,Banner,Body,Button,Card,EmptyState,Row,Skeleton,Stack} from '../../components';
-import type {Client} from '../delivery-board';
 import {useNotificationRead} from '../notifications/useNotificationRead';
 
 type Props={

@@ -16,10 +16,10 @@ import {
   Stack,
 } from "@bthwani/ui-expo/components";
 import { useEffect, useRef, useState } from "react";
-import { PurchaseReceiptHistoryPanel } from "../inventory/PurchaseReceiptHistoryPanel";
-import { ReplenishmentPanel } from "../inventory/ReplenishmentPanel";
+import { PurchaseReceiptHistoryPanel } from "./PurchaseReceiptHistoryPanel";
+import { ReplenishmentPanel } from "./ReplenishmentPanel";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";
-import type { GTINAccess } from "./GTINLookup";
+import type { GTINAccess } from "../catalog/GTINLookup";
 import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from "./measured-purchase-command";
 
 type Mode =

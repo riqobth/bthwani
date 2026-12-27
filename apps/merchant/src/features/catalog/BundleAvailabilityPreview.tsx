@@ -6,7 +6,7 @@ import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { nativeCommandEnvironment } from '../command-slot';
 import { nativeCommandStorage, webCommandStorage } from '../command-storage';
 import { bundleRecipeSlot } from './bundle-recipe-slot';
-import { BundleAssemblyControl } from './BundleAssemblyControl';
+import { BundleAssemblyControl } from '../inventory/BundleAssemblyControl';
 import { BundlePublicationControl } from './BundlePublicationControl';
 import { filterCatalog } from './catalog-list';
 import type { GTINAccess } from './GTINLookup';

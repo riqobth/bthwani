@@ -3,7 +3,7 @@ import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Sp
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type productClient } from "@bthwani/api-client";
 import { vehicleTypeLabels } from "./vehicleLabels";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Client = ReturnType<typeof productClient>;
 type Vehicle = Awaited<ReturnType<Client["operatorVehicleRegistry"]>>["items"][number];

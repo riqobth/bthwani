@@ -3,7 +3,7 @@ import type {Session} from '@bthwani/api-client';
 import {Button,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {WalletReceiptLookup} from './WalletReceiptLookup';
-import {WalletChangePanel} from './WalletChangePanel';
+import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
 
 export function CustomerWalletTools({client,session,scope}:{client:Client;session:Session;scope:string}){
  const [tool,setTool]=useState<'receipt'|'change'|null>(null);

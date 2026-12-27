@@ -6,7 +6,7 @@ import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
 
 import { nativeCommandStorage, webCommandStorage } from '../command-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
-import type { GTINAccess } from './GTINLookup';
+import type { GTINAccess } from '../catalog/GTINLookup';
 import { measuredStockSummary } from './measured-stock-summary';
 import { MeasuredPurchasesPanel } from './MeasuredPurchasesPanel';
 import { measuredPurchaseSummary, validLocalSupplierCommand, type LocalSupplierCommand } from './measured-purchase-command';

@@ -211,3 +211,5 @@ export type {BuiltinProductCategoryIcon,BuiltinDiscoveryCategoryIcon,CategoryIco
 export {storeFulfillment,availableHandover} from './store-fulfillment';
 
 export {deliveryStudyRequest,type DeliveryStudyPlan,type DeliveryStudySubscription} from "./delivery-study";
+
+export type ProductClient = ReturnType<typeof productClient>;

@@ -1,10 +1,9 @@
 import {useEffect,useState,useRef} from 'react';
-import type {AccountSessionPage,Session} from '@bthwani/api-client';
+import type {AccountSessionPage,ProductClient,Session} from '@bthwani/api-client';
 import {Body,Button,Stack} from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
-import type {Client} from './useDeliveryBoard';
 
-export function AccountSessions({client,session,refreshSignal=0}:{client:Client;session:Session;refreshSignal?:number}){
+export function AccountSessions({client,session,refreshSignal=0}:{client:ProductClient;session:Session;refreshSignal?:number}){
  const format=useProductDateTime();
  const [open,setOpen]=useState(false),[tokens,setTokens]=useState<(string|undefined)[]>([undefined]);
  const [page,setPage]=useState<AccountSessionPage>(),[error,setError]=useState(''),[notice,setNotice]=useState('');

@@ -1,9 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
-import type { Session } from '@bthwani/api-client';
+import type { ProductClient as Client, Session } from '@bthwani/api-client';
 import { Body, Button, Stack } from '../../components';
-import type { Client } from '../delivery-board';
 import { observeAlerts } from './alert-state';
 import { available, permissionGranted, requestPermission, showAlert } from './device-alerts';
 

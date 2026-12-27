@@ -28,7 +28,7 @@ import type { GTINAccess } from "./GTINLookup";
 import {
   MeasuredStockManager,
   readMeasuredStockPending,
-} from "./MeasuredStockManager";
+} from "../inventory/MeasuredStockManager";
 
 const kindLabel: Record<MeasurementKind, string> = {
   mass: "وزن",

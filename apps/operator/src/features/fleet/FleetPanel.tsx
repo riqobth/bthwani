@@ -7,7 +7,7 @@ import {
   type Session,
   type productClient,
 } from "@bthwani/api-client";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
 import { VehicleFuelPanel } from "./VehicleFuelPanel";

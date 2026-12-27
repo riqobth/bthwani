@@ -1,10 +1,9 @@
 import {useRef,useState} from 'react';
-import {ServiceError,type Session} from '@bthwani/api-client';
+import {ServiceError,type ProductClient,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,Stack} from '../../components';
 import {AccountSessions} from './AccountSessions';
-import type {Client} from './useDeliveryBoard';
 
-export function PasswordPanel({client,session}:{client:Client;session:Session}){
+export function PasswordPanel({client,session}:{client:ProductClient;session:Session}){
  const [open,setOpen]=useState(false),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [shown,setShown]=useState(false),[confirmRevoke,setConfirmRevoke]=useState(false);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);

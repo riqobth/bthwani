@@ -11,8 +11,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { AssignedVehicleLabel, Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
-import type { Session } from '@bthwani/api-client';
-import type { Client } from '@bthwani/ui-expo/delivery-board';
+import type { ProductClient as Client, Session } from '@bthwani/api-client';
 import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
 
 type Props = {

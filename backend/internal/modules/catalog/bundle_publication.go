@@ -33,7 +33,7 @@ func (a Catalog) GetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	raw, err := a.queries.BundlePublication(r.Context(), queries.BundlePublicationParams{Subject: bundleUUID(subject), TargetStore: store, Recipe: bundleUUID(recipe)})
-	if !purchaseStatus(w, raw, err) {
+	if !writeBundleStatus(w, raw, err) {
 		return
 	}
 	var out bundlePublication
@@ -53,7 +53,7 @@ func (a Catalog) SetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	f, ok := httpapi.DecodeObjectFields(r.Body, 1024, "requestId", "expectedRevision", "published")
-	request, rok := stockUUID(f["requestId"])
+	request, rok := parseBundleRequestID(f["requestId"])
 	expected, eok := httpapi.ParseStrictInt32(f["expectedRevision"], 0, 2147483646)
 	desired, dok := f["published"].(bool)
 	if !ok || !rok || !eok || !dok {
@@ -62,7 +62,7 @@ func (a Catalog) SetStoreBundlePublication(w http.ResponseWriter, r *http.Reques
 	}
 	raw, err := a.queries.SetBundlePublication(r.Context(), queries.SetBundlePublicationParams{
 		Subject: bundleUUID(subject), TargetStore: store, Recipe: bundleUUID(recipe), RequestKey: bundleUUID(request), Expected: expected, Desired: desired})
-	if !purchaseStatus(w, raw, err) {
+	if !writeBundleStatus(w, raw, err) {
 		return
 	}
 	var out bundlePublicationReceipt
@@ -123,7 +123,7 @@ func (a Catalog) ListPublicStoreBundleRecipes(w http.ResponseWriter, r *http.Req
 		after = bundleUUID(previous)
 	}
 	raw, err := a.queries.PublicBundleRecipes(r.Context(), queries.PublicBundleRecipesParams{TargetStore: store, AfterID: after})
-	if !purchaseStatus(w, raw, err) {
+	if !writeBundleStatus(w, raw, err) {
 		return
 	}
 	var out []publicBundle

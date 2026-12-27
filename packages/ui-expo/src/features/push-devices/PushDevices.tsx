@@ -2,9 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { uuid } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
-import { ServiceError, type PushRole, type Session } from '@bthwani/api-client';
+import { ServiceError, type ProductClient as Client, type PushRole, type Session } from '@bthwani/api-client';
 import { Body, Button, Stack } from '../../components';
-import type { Client } from '../delivery-board';
 import { currentPushToken, listenPushToken, pushAvailable, pushPermission, requestPushToken } from './push-platform';
 
 const enabled: Record<PushRole, boolean> = { customer: false, merchant: false, captain: false };

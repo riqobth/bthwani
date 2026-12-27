@@ -1,14 +1,13 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import {AppState} from 'react-native';
-import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type Session } from '@bthwani/api-client';
+import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
 import {localSimulation} from '../../local-simulation';
-import type { Client } from '../delivery-board';
 import {conversationCommands,conversationDrafts,type ConversationCommand as Pending} from './conversation-memory';
 
 type ConversationProps={

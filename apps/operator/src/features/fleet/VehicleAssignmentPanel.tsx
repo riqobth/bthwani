@@ -12,7 +12,7 @@ import {
   type VehicleServicePolicyService,
   type productClient,
 } from "@bthwani/api-client";
-import { useFleetScopedAccess } from "./useFleetScopedAccess";
+import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 import { VehiclePolicyEditor } from "./VehiclePolicyEditor";
 
 const serviceLabels: Record<VehicleServicePolicyService, string> = {

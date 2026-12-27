@@ -7,7 +7,7 @@ import type { Session } from '@bthwani/api-client';
 import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
 import {RecoveryEntry} from '../account-recovery';
-import { PasswordPanel } from './PasswordPanel';
+import { PasswordPanel } from '../account-security';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
 import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliveryBoard';

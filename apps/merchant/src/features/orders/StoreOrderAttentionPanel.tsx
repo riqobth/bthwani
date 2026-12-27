@@ -1,7 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import {AppState} from 'react-native';
-import {ServiceError,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
-import type {Client} from '@bthwani/ui-expo/delivery-board';
+import {ServiceError,type ProductClient as Client,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
 import {Body,Button,Card,Stack} from '@bthwani/ui-expo/components';
 
 const labels:Record<StoreOrderAttentionReason,string>={

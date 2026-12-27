@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform } from 'react-native';
-import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
+import { productClient,ServiceError,type ProductClient,type Session,type DeliveryInput } from '@bthwani/api-client';
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
@@ -8,7 +8,7 @@ import { nativeDevelopmentSession } from '../dev-session';
 import {confirmationFeedback} from '../feedback/confirmation';
 import {clearOrderConversationDrafts} from '../order-conversation/conversation-memory';
 
-export type Client = ReturnType<typeof productClient>;
+export type Client = ProductClient;
 export type Send = (id:number, input:DeliveryInput)=>void;
 export type Commit = (write:(api:Client,session:Session)=>Promise<string>,conflict:string)=>void;
 

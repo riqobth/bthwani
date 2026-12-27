@@ -6,8 +6,8 @@ import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
 import { nativeCommandStorage, webCommandStorage } from '../command-storage';
-import { filterCatalog } from './catalog-list';
-import type { GTINAccess } from './GTINLookup';
+import { filterCatalog } from '../catalog/catalog-list';
+import type { GTINAccess } from '../catalog/GTINLookup';
 
 function assemblySlot(access:GTINAccess){
  const scope=access.client.context(access.session);

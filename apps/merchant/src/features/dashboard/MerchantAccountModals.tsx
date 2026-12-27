@@ -1,7 +1,7 @@
 import { Modal, ScrollView, View } from 'react-native';
 import type { Session, productClient as merchantClient } from '@bthwani/api-client';
 import { Body, Button, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
+import { PasswordPanel } from '@bthwani/ui-expo/account-security';
 import { ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
 import { PushDeviceSettings } from '@bthwani/ui-expo/push-devices';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
