@@ -12,6 +12,7 @@ DECLARE
     city_id bigint;
     area_id bigint;
     category_id bigint;
+    category_receipt jsonb;
     consent_revision bigint;
     indexing_revision bigint;
     wallet_ref uuid := gen_random_uuid();
@@ -35,8 +36,17 @@ BEGIN
         INSERT INTO identity.people VALUES (7103);
         INSERT INTO identity.identity_links VALUES (reviewer,7103);
         INSERT INTO operators.operators VALUES (7103,7103,'active');
-        SELECT id INTO STRICT category_id FROM merchants.discovery_categories
-          WHERE destination='stores' AND icon='bakery' AND active;
+        SELECT id INTO category_id FROM merchants.discovery_categories
+          WHERE name_ar='فئة مخبز التجربة المحلية' AND destination='stores' AND active;
+        IF category_id IS NULL THEN
+            category_receipt := merchants.manage_discovery_category(reviewer,0,gen_random_uuid(),NULL,
+                jsonb_build_object('nameAr','فئة مخبز التجربة المحلية','destination','stores',
+                    'icon','bakery','sortOrder',10,'active',true));
+            IF jsonb_typeof(category_receipt) IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION 'Demo discovery category creation failed';
+            END IF;
+            category_id := (category_receipt->>'id')::bigint;
+        END IF;
         shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
         IF shop <= 0 OR merchants.save_categorized_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي',category_id,'submitted') <> 2 THEN
             RAISE EXCEPTION 'Demo Store creation failed';

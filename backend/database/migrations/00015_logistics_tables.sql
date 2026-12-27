@@ -104,3 +104,6 @@ ALTER TABLE logistics.parcel_requests ALTER COLUMN id ADD GENERATED ALWAYS AS ID
     NO MAXVALUE
     CACHE 1
 );
+
+INSERT INTO logistics.parcel_policy_head (singleton, version) VALUES
+	(true, NULL);

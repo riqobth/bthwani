@@ -629,3 +629,6 @@ ALTER TABLE finance.synthetic_captain_pay_policies ALTER COLUMN version ADD GENE
     NO MAXVALUE
     CACHE 1
 );
+
+INSERT INTO finance.captain_pay_cutover (singleton, installed_at) VALUES
+	(true, CURRENT_TIMESTAMP);

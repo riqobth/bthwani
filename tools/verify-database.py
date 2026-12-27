@@ -152,6 +152,10 @@ def main():
             checked_routines = validate_routines()
             if not fingerprint().startswith("0:") or sql("SELECT count(*) FROM catalog.product_category_terms;") != "0":
                 raise RuntimeError("Product categories must be created by an Operator")
+            if sql("SELECT (SELECT count(*) FROM merchants.discovery_categories), "
+                   "(SELECT count(*) FROM shopping.sites), (SELECT count(*) FROM shopping.site_revisions);") != "0|0|0":
+                raise RuntimeError("Discovery categories and shopping sites must be created by their owners")
+            sql((ROOT / "backend/internal/modules/merchants/testdata/discovery_categories_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
             before = fingerprint()
             sql((RETURN_TESTS / "return_evidence_seed.sql").read_text())

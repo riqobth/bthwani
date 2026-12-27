@@ -24,3 +24,10 @@ CREATE TABLE appearance.publications (
     published_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT publications_revision_check CHECK ((revision > 0))
 );
+
+INSERT INTO appearance.applications (app, revision, draft, published, published_revision) VALUES
+	('customer', 0, NULL, NULL, NULL),
+	('merchant', 0, NULL, NULL, NULL),
+	('captain', 0, NULL, NULL, NULL),
+	('operator', 0, NULL, NULL, NULL),
+	('stores', 0, NULL, NULL, NULL);

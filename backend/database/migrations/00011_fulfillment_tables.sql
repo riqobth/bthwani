@@ -636,3 +636,12 @@ ALTER TABLE fulfillment.vehicle_safety_holds ALTER COLUMN id ADD GENERATED ALWAY
     NO MAXVALUE
     CACHE 1
 );
+
+INSERT INTO fulfillment.vehicle_assignment_activation (id, active, revision, activated_by, activated_at) VALUES
+	(1, false, 1, NULL, NULL);
+
+INSERT INTO fulfillment.vehicle_service_policy_heads (service, version, updated_at) VALUES
+	('store', 0, CURRENT_TIMESTAMP),
+	('ride', 0, CURRENT_TIMESTAMP),
+	('parcel', 0, CURRENT_TIMESTAMP),
+	('shopping', 0, CURRENT_TIMESTAMP);
