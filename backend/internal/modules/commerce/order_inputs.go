@@ -31,7 +31,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "expectedTotalMinor"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -48,6 +48,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		out.CampaignId = &id
+	}
+	if raw, found := fields["expectedTotalMinor"]; found {
+		total, valid := httpapi.ParseStrictInt64(raw, 0, 9007199254740991)
+		if !valid {
+			return out, nil, nil, false
+		}
+		out.ExpectedTotalMinor = &total
 	}
 
 	if handoverRaw, hasHandover := fields["handoverMethod"]; hasHandover {
@@ -169,6 +176,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		}
 		out.CouponCode = &norm
 	}
+	if out.CouponCode != nil && out.ExpectedTotalMinor == nil {
+		return out, nil, nil, false
+	}
 
 	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
 	itemIDs := make([]int64, 0, len(rawItems))
@@ -242,6 +252,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
+		ExpectedTotalMinor:  out.ExpectedTotalMinor,
 		CampaignId:          out.CampaignId,
 		RequestId:           reqID,
 		SavedAddressId:      out.SavedAddressId,

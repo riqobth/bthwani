@@ -20,10 +20,24 @@ const { parseOrderTenderSplit } = await import("./order-payment.ts");
 const { parseStorePerformance } = await import("./analytics.ts");
 const { validOperatorOrderMonitorPage } = await import("./operator-order-monitor.ts");
 const { ServiceError } = await import("../service-error.ts");
+const { parseReviewedCheckout } = await import("./commerce.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };
 const split = { walletMinor: 30, cashMinor: 70, currency: "YER", state: "wallet_held" };
+
+test("reviewed checkout preserves the payable total and rejects impossible totals", () => {
+  const body = {
+    requestId: "00000000-0000-4000-8000-000000000001", storeId: 1,
+    items: [{ itemId: 2, quantity: 2, expected: { title: "Item", unit: "unit", priceMinor: 100, currency: "USD" } }],
+    couponCode: "SAVE", expectedTotalMinor: 175,
+  };
+  assert.equal(parseReviewedCheckout(body).expectedTotalMinor, 175);
+  invalid(() => parseReviewedCheckout({ ...body, expectedTotalMinor: 201 }));
+  invalid(() => parseReviewedCheckout({ ...body, expectedTotalMinor: -1 }));
+  const { couponCode, ...withoutCoupon } = body;
+  invalid(() => parseReviewedCheckout(withoutCoupon));
+});
 
 test("public and Store area lists reject duplicate identities", () => {
   assert.deepEqual(parseActiveServiceAreas([area]), [area]);

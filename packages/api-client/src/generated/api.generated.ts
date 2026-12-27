@@ -7463,6 +7463,11 @@ export interface components {
             serviceAreaName: string;
         };
         CreateOrderInput: {
+            /**
+             * Format: int64
+             * @description Reviewed payable total after discounts. A changed total rejects the reservation.
+             */
+            expectedTotalMinor?: number;
             /** @description Explicit in-app confirmation of the reviewed cash order when required before qualification. */
             riskConfirmed?: boolean;
             /**
@@ -7972,6 +7977,11 @@ export interface components {
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
         };
         ReviewedCheckoutInput: {
+            /**
+             * Format: int64
+             * @description Reviewed payable total after discounts. A changed total rejects the reservation.
+             */
+            expectedTotalMinor?: number;
             /** @description Explicit confirmation of the reviewed cash order. */
             riskConfirmed?: boolean;
             /** @enum {string} */

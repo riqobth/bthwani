@@ -58627,6 +58627,13 @@
           "items"
         ],
         "properties": {
+          "expectedTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Reviewed payable total after discounts. A changed total rejects the reservation."
+          },
           "riskConfirmed": {
             "type": "boolean",
             "description": "Explicit in-app confirmation of the reviewed cash order when required before qualification."
@@ -60509,6 +60516,13 @@
           "items"
         ],
         "properties": {
+          "expectedTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Reviewed payable total after discounts. A changed total rejects the reservation."
+          },
           "riskConfirmed": {
             "type": "boolean",
             "description": "Explicit confirmation of the reviewed cash order."

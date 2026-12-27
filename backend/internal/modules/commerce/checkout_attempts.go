@@ -35,6 +35,11 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 		}
 		total += item.Expected.PriceMinor * int64(item.Quantity)
 	}
+	if input.ExpectedTotalMinor != nil &&
+		(input.CouponCode == nil && *input.ExpectedTotalMinor != total ||
+			input.CouponCode != nil && *input.ExpectedTotalMinor > total) {
+		return false
+	}
 	if input.WalletMinor != nil && *input.WalletMinor >= total {
 		return false
 	}
