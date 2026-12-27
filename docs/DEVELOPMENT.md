@@ -471,6 +471,13 @@ their contents. Verify the new structure and business invariants with current
 fixtures. Historical migration verification still uses fixtures appropriate to
 the schema being tested.
 
+For routine schema changes, add a new ordered, domain-attributed migration in
+`backend/database/migrations/`. If structural correction changes an already
+applied local migration, reset the confirmed disposable local profile and
+rebuild it from the current stream. Do not introduce compatibility code solely
+to preserve synthetic records. Distinguish product reference data required at
+startup from sample accounts, orders and transactions used only for testing.
+
 No category of local development or test data requires preservation for product
 compatibility. This includes local database volumes and generated configuration.
 Verify the target is the intended local environment, then reset or recreate it
@@ -498,7 +505,9 @@ entire migration stream. Follow this sequence.
 If an environment contains real data or a persistent consumer needs the old
 history, preserve its commitments through an authorized transition. Correct
 its schema with forward migrations and verify the upgrade path. Every migration
-remains open to structural review.
+remains open to structural review. Verify financial integrity, inventory,
+authorization, concurrency and recovery against the affected behavior even
+when all records are synthetic.
 
 ### Dependency-aware update loop
 
