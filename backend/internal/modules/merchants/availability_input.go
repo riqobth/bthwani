@@ -34,7 +34,7 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 	var out httpapi.SetStoreAvailabilityInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 16384,
 		[]string{"acceptingOrders", "pauseReason", "pickupEnabled", "deliveryEnabled", "revision"},
-		[]string{"scheduleEnabled", "weeklyHours", "closedDates", "serviceAreaIds", "storeDeliveryEnabled", "platformDeliveryEnabled"})
+		[]string{"scheduleEnabled", "weeklyHours", "closedDates", "serviceAreaIds", "storeDeliveryEnabled", "platformDeliveryEnabled", "platformCityId", "outsidePlatformHoursPolicy"})
 	if !ok {
 		return out, 0, false
 	}
@@ -96,17 +96,35 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		out.PlatformDeliveryEnabled != nil && !*out.PlatformDeliveryEnabled {
 		return out, 0, false
 	}
+	if raw, found := fields["platformCityId"]; found {
+		id, valid := httpapi.ParseStrictInt64(raw, 1, 9007199254740991)
+		if !valid {
+			return out, 0, false
+		}
+		city := int(id)
+		out.PlatformCityId = &city
+	}
+	if raw, found := fields["outsidePlatformHoursPolicy"]; found {
+		value, ok := raw.(string)
+		policy := httpapi.SetStoreAvailabilityInputOutsidePlatformHoursPolicy(value)
+		if !ok || !policy.Valid() {
+			return out, 0, false
+		}
+		out.OutsidePlatformHoursPolicy = &policy
+	}
 	return httpapi.SetStoreAvailabilityInput{
-		AcceptingOrders:         accepting,
-		PauseReason:             reason,
-		PickupEnabled:           pickup,
-		DeliveryEnabled:         delivery,
-		Revision:                revStr,
-		ScheduleEnabled:         out.ScheduleEnabled,
-		WeeklyHours:             out.WeeklyHours,
-		ClosedDates:             out.ClosedDates,
-		ServiceAreaIds:          out.ServiceAreaIds,
-		StoreDeliveryEnabled:    out.StoreDeliveryEnabled,
-		PlatformDeliveryEnabled: out.PlatformDeliveryEnabled,
+		AcceptingOrders:            accepting,
+		PauseReason:                reason,
+		PickupEnabled:              pickup,
+		DeliveryEnabled:            delivery,
+		Revision:                   revStr,
+		ScheduleEnabled:            out.ScheduleEnabled,
+		WeeklyHours:                out.WeeklyHours,
+		ClosedDates:                out.ClosedDates,
+		ServiceAreaIds:             out.ServiceAreaIds,
+		StoreDeliveryEnabled:       out.StoreDeliveryEnabled,
+		PlatformDeliveryEnabled:    out.PlatformDeliveryEnabled,
+		PlatformCityId:             out.PlatformCityId,
+		OutsidePlatformHoursPolicy: out.OutsidePlatformHoursPolicy,
 	}, revision, true
 }

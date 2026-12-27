@@ -96,20 +96,30 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 	if input.PlatformDeliveryEnabled != nil {
 		platformDeliveryEnabled = pgtype.Bool{Bool: *input.PlatformDeliveryEnabled, Valid: true}
 	}
+	var city pgtype.Int8
+	var policy pgtype.Text
+	if input.PlatformCityId != nil {
+		city = pgtype.Int8{Int64: int64(*input.PlatformCityId), Valid: true}
+	}
+	if input.OutsidePlatformHoursPolicy != nil {
+		policy = pgtype.Text{String: string(*input.OutsidePlatformHoursPolicy), Valid: true}
+	}
 	next, err := a.queries.SetStoreAvailability(r.Context(), merchantsqueries.SetStoreAvailabilityParams{
-		Subject:                 subj,
-		Target:                  id,
-		Expected:                expected,
-		Accepting:               input.AcceptingOrders,
-		Reason:                  input.PauseReason,
-		Pickup:                  input.PickupEnabled,
-		Delivery:                input.DeliveryEnabled,
-		ScheduleEnabled:         scheduleEnabled,
-		WeeklyHours:             weeklyHours,
-		ClosedDates:             closedDates,
-		ServiceAreaIds:          serviceAreaIDs,
-		StoreDeliveryEnabled:    storeDeliveryEnabled,
-		PlatformDeliveryEnabled: platformDeliveryEnabled,
+		Subject:                    subj,
+		Target:                     id,
+		Expected:                   expected,
+		Accepting:                  input.AcceptingOrders,
+		Reason:                     input.PauseReason,
+		Pickup:                     input.PickupEnabled,
+		Delivery:                   input.DeliveryEnabled,
+		ScheduleEnabled:            scheduleEnabled,
+		WeeklyHours:                weeklyHours,
+		ClosedDates:                closedDates,
+		ServiceAreaIds:             serviceAreaIDs,
+		StoreDeliveryEnabled:       storeDeliveryEnabled,
+		PlatformDeliveryEnabled:    platformDeliveryEnabled,
+		PlatformCityID:             city,
+		OutsidePlatformHoursPolicy: policy,
 	})
 	switch {
 	case err != nil:

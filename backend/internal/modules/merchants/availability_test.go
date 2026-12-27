@@ -43,11 +43,18 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 	if !ok || rev != 6 || got.ServiceAreaIds == nil || *got.ServiceAreaIds == nil || len(*got.ServiceAreaIds) != 0 {
 		t.Fatalf("unexpected empty service area IDs decode: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
+	cityPolicy := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"7","platformCityId":12,"outsidePlatformHoursPolicy":"all_orders"}`
+	got, _, ok = decodeSetStoreAvailability(strings.NewReader(cityPolicy))
+	if !ok || got.PlatformCityId == nil || *got.PlatformCityId != 12 || got.OutsidePlatformHoursPolicy == nil || *got.OutsidePlatformHoursPolicy != "all_orders" {
+		t.Fatalf("unexpected city policy decode: ok=%v got=%+v", ok, got)
+	}
 
 	cases := []struct {
 		name string
 		body string
 	}{
+		{"invalid city", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","platformCityId":0}`},
+		{"invalid city policy", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","outsidePlatformHoursPolicy":"unknown"}`},
 		{"both service methods disabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":false,"deliveryEnabled":false,"revision":"1"}`},
 		{"non-boolean pickupEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":"true","deliveryEnabled":true,"revision":"1"}`},
 		{"non-boolean deliveryEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":1,"revision":"1"}`},

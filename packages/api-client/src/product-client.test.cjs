@@ -1298,8 +1298,8 @@ test('store operating availability and published store eligibility enforce contr
  const area={cityId:1,countryCode:'YE',cityName:'عدن',serviceAreaId:3,serviceAreaName:'المعلا'};
  const pubOpen={categoryId:4,id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,serviceAreas:[]};
  const pubPaused={...pubOpen,id:8,acceptingOrders:false,pauseReason:'جرد المخزون',deliveryEnabled:false};
- const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
- const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
+ const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,outsidePlatformHoursPolicy:'delivery_only',scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
+ const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:true,platformDeliveryEnabled:true,outsidePlatformHoursPolicy:'delivery_only',scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
  try{
   const scheduled={...pubOpen,scheduleEnabled:true,openNow:false,
    weeklyHours:[[{opensAt:'09:00',closesAt:'12:00'}],[],[],[],[],[],[]],
@@ -1391,6 +1391,15 @@ test('store operating availability and published store eligibility enforce contr
 
   fixture(availOpen);
   assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
+  fixture({...availOpen,platformCityId:3,outsidePlatformHoursPolicy:'all_orders',revision:'2'});
+  assert.deepEqual(await client('native').setStoreAvailability(native,7,{...availabilityInput,platformCityId:3,outsidePlatformHoursPolicy:'all_orders'}),
+   {...availOpen,platformCityId:3,outsidePlatformHoursPolicy:'all_orders',revision:'2'});
+  fixture(availOpen);
+  await assert.rejects(client('native').setStoreAvailability(native,7,{...availabilityInput,platformCityId:3}),rejected(503));
+  for(const bad of [{...availOpen,platformCityId:0},{...availOpen,outsidePlatformHoursPolicy:'unknown'}]){
+   fixture(bad);
+   await assert.rejects(client('native').storeAvailability(native,7),rejected(503));
+  }
   for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1},{...availOpen,closedDates:['2027-02-29']},{...availOpen,closedDates:['2027-01-01','2027-01-01']},{...availOpen,scheduleEnabled:false,openNow:false},{...availOpen,scheduleEnabled:true,openNow:true},{...availOpen,serviceAreas:[{...area,cityName:' عدن'}]},{...availOpen,serviceAreas:[area,area]},{...availOpen,storeDeliveryEnabled:'yes'},{...availOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]){
    fixture(bad);
    await assert.rejects(client('native').storeAvailability(native,7),rejected(503));

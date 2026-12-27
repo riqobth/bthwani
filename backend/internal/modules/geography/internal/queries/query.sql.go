@@ -316,29 +316,14 @@ func (q *Queries) ListOperatorServiceAreas(ctx context.Context) ([]GeographyOper
 }
 
 const readCityOperatingHours = `-- name: ReadCityOperatingHours :one
-SELECT c.id AS city_id, c.country_code, c.name AS city_name,
-       COALESCE(h.schedule_enabled, false) AS schedule_enabled,
-       geography.city_platform_open(c.id, now()) AS open_now,
-       COALESCE(h.weekly_hours, '[[],[],[],[],[],[],[]]'::jsonb) AS weekly_hours,
-       COALESCE(h.revision, 1)::bigint AS revision
-FROM geography.cities c
-LEFT JOIN geography.city_operating_hours h ON h.city_id = c.id
-WHERE c.id = $1::bigint
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+WHERE city_id = $1::bigint
 `
 
-type ReadCityOperatingHoursRow struct {
-	CityID          int64
-	CountryCode     string
-	CityName        string
-	ScheduleEnabled bool
-	OpenNow         bool
-	WeeklyHours     []byte
-	Revision        int64
-}
-
-func (q *Queries) ReadCityOperatingHours(ctx context.Context, cityID int64) (ReadCityOperatingHoursRow, error) {
+func (q *Queries) ReadCityOperatingHours(ctx context.Context, cityID int64) (GeographyPublicCityOperatingHour, error) {
 	row := q.db.QueryRow(ctx, readCityOperatingHours, cityID)
-	var i ReadCityOperatingHoursRow
+	var i GeographyPublicCityOperatingHour
 	err := row.Scan(
 		&i.CityID,
 		&i.CountryCode,

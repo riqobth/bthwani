@@ -58035,7 +58035,8 @@
           "openNow",
           "timeZone",
           "weeklyHours",
-          "closedDates"
+          "closedDates",
+          "outsidePlatformHoursPolicy"
         ],
         "properties": {
           "acceptingOrders": {
@@ -58080,6 +58081,15 @@
             "items": {
               "$ref": "#/components/schemas/ActiveServiceArea"
             }
+          },
+          "platformCityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outsidePlatformHoursPolicy": {
+            "type": "string",
+            "enum": ["delivery_only", "all_orders"]
           },
           "storeDeliveryEnabled": {
             "type": "boolean"
@@ -58133,6 +58143,15 @@
           "serviceAreaIds": {
             "$ref": "#/components/schemas/ServiceAreaIdList",
             "description": "Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved."
+          },
+          "platformCityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outsidePlatformHoursPolicy": {
+            "type": "string",
+            "enum": ["delivery_only", "all_orders"]
           },
           "storeDeliveryEnabled": {
             "type": "boolean"

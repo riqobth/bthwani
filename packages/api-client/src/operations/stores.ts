@@ -338,6 +338,10 @@ export function storesOperations(context: ClientContext) {
               : {}),
             ...(hasClosureSettings ? { closedDates } : {}),
             ...(hasServiceAreas ? { serviceAreaIds } : {}),
+            ...(body.platformCityId !== undefined ? { platformCityId: body.platformCityId } : {}),
+            ...(body.outsidePlatformHoursPolicy !== undefined
+              ? { outsidePlatformHoursPolicy: body.outsidePlatformHoursPolicy }
+              : {}),
             ...(hasStoreDelivery
               ? { storeDeliveryEnabled: body.storeDeliveryEnabled }
               : {}),
@@ -365,6 +369,9 @@ export function storesOperations(context: ClientContext) {
           saved.pauseReason !== reason ||
           saved.pickupEnabled !== body.pickupEnabled ||
           saved.deliveryEnabled !== body.deliveryEnabled ||
+          (body.platformCityId !== undefined && saved.platformCityId !== body.platformCityId) ||
+          (body.outsidePlatformHoursPolicy !== undefined &&
+            saved.outsidePlatformHoursPolicy !== body.outsidePlatformHoursPolicy) ||
           (hasStoreDelivery &&
             saved.storeDeliveryEnabled !== body.storeDeliveryEnabled) ||
           (hasPlatformDelivery &&

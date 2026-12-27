@@ -60,19 +60,33 @@ func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow, incl
 		return httpapi.StoreAvailability{}, false
 	}
 	storeDelivery, platformDelivery := deliverySourcesProjection(row.StoreDeliveryEnabled, row.PlatformDeliveryEnabled, includeSources)
+	policy := httpapi.StoreAvailabilityOutsidePlatformHoursPolicy(row.OutsidePlatformHoursPolicy)
+	if !policy.Valid() {
+		return httpapi.StoreAvailability{}, false
+	}
+	var city *int
+	if row.PlatformCityID.Valid {
+		if !httpapi.ValidSafeID(row.PlatformCityID.Int64) {
+			return httpapi.StoreAvailability{}, false
+		}
+		id := int(row.PlatformCityID.Int64)
+		city = &id
+	}
 	return httpapi.StoreAvailability{
-		AcceptingOrders:         row.AcceptingOrders,
-		PauseReason:             row.PauseReason,
-		PickupEnabled:           row.PickupEnabled,
-		DeliveryEnabled:         row.DeliveryEnabled,
-		ScheduleEnabled:         row.ScheduleEnabled,
-		OpenNow:                 row.OpenNow,
-		TimeZone:                httpapi.StoreAvailabilityTimeZone(row.TimeZone),
-		WeeklyHours:             hours,
-		ClosedDates:             httpapi.StoreScheduleClosureDates(closedDates),
-		ServiceAreas:            serviceAreas,
-		StoreDeliveryEnabled:    storeDelivery,
-		PlatformDeliveryEnabled: platformDelivery,
-		Revision:                strconv.FormatInt(row.Revision, 10),
+		AcceptingOrders:            row.AcceptingOrders,
+		PauseReason:                row.PauseReason,
+		PickupEnabled:              row.PickupEnabled,
+		DeliveryEnabled:            row.DeliveryEnabled,
+		ScheduleEnabled:            row.ScheduleEnabled,
+		OpenNow:                    row.OpenNow,
+		TimeZone:                   httpapi.StoreAvailabilityTimeZone(row.TimeZone),
+		WeeklyHours:                hours,
+		ClosedDates:                httpapi.StoreScheduleClosureDates(closedDates),
+		ServiceAreas:               serviceAreas,
+		StoreDeliveryEnabled:       storeDelivery,
+		PlatformDeliveryEnabled:    platformDelivery,
+		PlatformCityId:             city,
+		OutsidePlatformHoursPolicy: policy,
+		Revision:                   strconv.FormatInt(row.Revision, 10),
 	}, true
 }

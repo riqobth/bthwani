@@ -74,14 +74,9 @@ FROM geography.public_city_operating_hours
 ORDER BY country_code, city_name COLLATE "C", city_id;
 
 -- name: ReadCityOperatingHours :one
-SELECT c.id AS city_id, c.country_code, c.name AS city_name,
-       COALESCE(h.schedule_enabled, false) AS schedule_enabled,
-       geography.city_platform_open(c.id, now()) AS open_now,
-       COALESCE(h.weekly_hours, '[[],[],[],[],[],[],[]]'::jsonb) AS weekly_hours,
-       COALESCE(h.revision, 1)::bigint AS revision
-FROM geography.cities c
-LEFT JOIN geography.city_operating_hours h ON h.city_id = c.id
-WHERE c.id = sqlc.arg(city_id)::bigint;
+SELECT city_id, country_code, city_name, schedule_enabled, open_now, weekly_hours, revision
+FROM geography.public_city_operating_hours
+WHERE city_id = sqlc.arg(city_id)::bigint;
 
 -- name: UpsertCityOperatingHours :one
 INSERT INTO geography.city_operating_hours (city_id, schedule_enabled, weekly_hours, revision, updated_at, updated_by_subject)

@@ -17,7 +17,7 @@ from order_payment import pay_order, reviewed_payment
 BATCHABLE_JOURNEYS=('store-staff-scope','notification-scope','dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','account-recovery','customer-order-qualification','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','wallet-ownership','merchant-wallet-ownership','captain-wallet-ownership','merchant-payout','captain-earnings','captain-payout','stock-transfer','after-delivery-review','return-payment-evidence','inspected-refund','partial-inspected-refund','multiline-inspected-refund','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','coupon-concurrency','captain-assignment','marketplace-consent','stock-count','merchant-stock-signals','catalogue-public','embedded-preview','replenishment','shipment-unit','branch-bundle')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','marketplace-basket-only','catalogue-pages-only','stock-count-only','purchase-receipt-history-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only','replenishment-only')
 BATCHABLE_JOURNEYS += ('merchant-order-attention','parcel-policy','vehicle-registry','vehicle-assignment','customer-order-action-recovery','commission-policy','coupon-inspected-refund','store-agreement-gap','measured-quantity','measured-procurement','shopping-attention','operator-expired-offer-attention','customer-order-history-search',)
-BATCHABLE_JOURNEYS += ('store-index-html','platform-categories')
+BATCHABLE_JOURNEYS += ('store-index-html','platform-categories','city-hours')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -1541,6 +1541,44 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
       input=json.dumps([url,*a[2:],'متجر سريع',f_store_id,None,low,empty]),text=True,timeout=110,check=True)
      check('Merchant stock signals open the matching filtered catalogue',True)
+    return
+   if mode=='city-hours':
+    stage='Store city hours policy'
+    city=int(sql(f"SELECT geography.create_city('{c[0]}'::uuid,'YE','مدينة ساعات المتجر')"))
+    endpoint=f'/stores/{f_store_id}/availability'
+    status,current=get(endpoint,a[1])
+    check('owner reads default city policy',status==200 and current['outsidePlatformHoursPolicy']=='delivery_only' and 'platformCityId' not in current)
+    body={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+    check('foreign owner cannot set city policy',call(url,endpoint,'PUT',{**body,'platformCityId':city},token(b[1]))[0]==404)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/store-city-hours-browser.cjs'],
+      input=json.dumps([url,a[2:],f_store_id,'متجر سريع','مدينة ساعات المتجر',city]),text=True,timeout=110,check=True)
+     check('Merchant city policy browser saves the selected city',True)
+     status,current=get(endpoint,a[1]);body={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+    else:
+     status,current=call(url,endpoint,'PUT',{**body,'platformCityId':city,'outsidePlatformHoursPolicy':'all_orders'},token(a[1]))
+     check('owner saves city policy',status==200 and current['platformCityId']==city)
+     body={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+    request={'requestId':str(uuidlib.uuid4()),'storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]}
+    area=int(sql(f"SELECT geography.create_service_area('{c[0]}'::uuid,{city},'منطقة ساعات المتجر')"))
+    status,current=call(url,endpoint,'PUT',{**body,'platformCityId':city,'outsidePlatformHoursPolicy':'all_orders','serviceAreaIds':[area]},token(a[1]))
+    check('owner configures delivery area',status==200)
+    body={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+    delivery={**request,'requestId':str(uuidlib.uuid4()),'handoverMethod':'delivery','deliverySource':'store',
+     'deliveryDestination':{'serviceAreaId':area,'address':'شارع الاختبار','recipientName':'اختبار'}}
+    status,delivered_order=call(url,'/orders','POST',delivery,token(b[1]))
+    check('open city accepts original delivery',status==200)
+    status,order=call(url,'/orders','POST',request,token(b[1]))
+    check('open city accepts original pickup',status==200)
+    hours={'scheduleEnabled':True,'weeklyHours':[[],[],[],[],[],[],[]]}
+    check('Operator closes city',call(url,f'/operator/cities/{city}/hours','PUT',hours,token(c[1]))[0]==200)
+    check('closed city blocks new pickup',call(url,'/orders','POST',{**request,'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==409)
+    check('closed city preserves original receipt',call(url,'/orders','POST',request,token(b[1]))==(200,order))
+    status,current=call(url,endpoint,'PUT',{**body,'platformCityId':city,'outsidePlatformHoursPolicy':'delivery_only'},token(a[1]))
+    check('owner changes outside-hours policy',status==200 and current['outsidePlatformHoursPolicy']=='delivery_only')
+    check('pickup allowed under delivery-only policy',call(url,'/orders','POST',{**request,'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==200)
+    check('delivery-only policy blocks new delivery',call(url,'/orders','POST',{**delivery,'requestId':str(uuidlib.uuid4())},token(b[1]))[0]==409)
+    check('closed city preserves original delivery receipt',call(url,'/orders','POST',delivery,token(b[1]))==(200,delivered_order))
     return
    if mode=='notification-scope':
     st,second=call(url,'/stores','POST',{'requestId':str(uuidlib.uuid4()),'name':'متجر نطاق آخر'},token(a[1]))

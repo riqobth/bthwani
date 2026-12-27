@@ -2552,6 +2552,8 @@ try:
         verify_shopping_hub_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_vehicle_policy_concurrency(sql,cash_writer,finish,wait,sleeping,check)
         verify_shopping_group_concurrency(sql,cash_writer,finish,wait,sleeping,check)
+        sql((P/"store_city_hours.sql").read_text())
+        check("Store city hours binding, ownership, revision and order policies",True)
 
         latest=int(version())
         with (SOURCE.parent/"tests/private_catalogue_images.sql").open() as fixture:

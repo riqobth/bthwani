@@ -30,3 +30,10 @@
    - Verify SQL migration apply/rollback, overnight boundary cases, policy
      enforcement (`delivery_only` vs `all_orders`), Go tests, `check:live`, and
      affected web journeys.
+6. **Canonical binding**:
+   - Migration 338 adds an explicit Store city selection and guards order
+     insertion after replay lookup. No city is inferred from address text.
+   - Extend the existing availability revision and authorized update with
+     the city and policy. Use the public city-hours directory in Merchant.
+   - Read Operator city hours through the permitted public projection.
+     Qualify ownership, stale writes, closed/open methods and order replay.

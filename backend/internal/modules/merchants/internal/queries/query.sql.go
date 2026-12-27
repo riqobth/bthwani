@@ -173,7 +173,7 @@ func (q *Queries) GetMarketplaceConsent(ctx context.Context, arg GetMarketplaceC
 }
 
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled, platform_city_id, outside_platform_hours_policy
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
 `
 
@@ -183,19 +183,21 @@ type GetOwnerAvailabilityParams struct {
 }
 
 type GetOwnerAvailabilityRow struct {
-	AcceptingOrders         bool
-	PauseReason             string
-	Revision                int64
-	PickupEnabled           bool
-	DeliveryEnabled         bool
-	ScheduleEnabled         bool
-	OpenNow                 bool
-	TimeZone                string
-	WeeklyHours             []byte
-	ClosedDates             string
-	ServiceAreas            string
-	StoreDeliveryEnabled    bool
-	PlatformDeliveryEnabled bool
+	AcceptingOrders            bool
+	PauseReason                string
+	Revision                   int64
+	PickupEnabled              bool
+	DeliveryEnabled            bool
+	ScheduleEnabled            bool
+	OpenNow                    bool
+	TimeZone                   string
+	WeeklyHours                []byte
+	ClosedDates                string
+	ServiceAreas               string
+	StoreDeliveryEnabled       bool
+	PlatformDeliveryEnabled    bool
+	PlatformCityID             pgtype.Int8
+	OutsidePlatformHoursPolicy string
 }
 
 func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabilityParams) (GetOwnerAvailabilityRow, error) {
@@ -215,6 +217,8 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 		&i.ServiceAreas,
 		&i.StoreDeliveryEnabled,
 		&i.PlatformDeliveryEnabled,
+		&i.PlatformCityID,
+		&i.OutsidePlatformHoursPolicy,
 	)
 	return i, err
 }
@@ -976,28 +980,31 @@ func (q *Queries) SetMarketplaceConsent(ctx context.Context, arg SetMarketplaceC
 }
 
 const setStoreAvailability = `-- name: SetStoreAvailability :one
-SELECT merchants.set_store_availability($1::uuid, $2::bigint,
+SELECT merchants.set_store_availability_with_city($1::uuid, $2::bigint,
  $3::bigint, $4::boolean, $5::text,
  $6::boolean, $7::boolean,
  $8::boolean, $9::jsonb,
  $10::jsonb, $11::bigint[],
- $12::boolean, $13::boolean)::bigint AS revision
+ $12::boolean, $13::boolean,
+ $14::bigint, $15::text)::bigint AS revision
 `
 
 type SetStoreAvailabilityParams struct {
-	Subject                 pgtype.UUID
-	Target                  int64
-	Expected                int64
-	Accepting               bool
-	Reason                  string
-	Pickup                  bool
-	Delivery                bool
-	ScheduleEnabled         pgtype.Bool
-	WeeklyHours             []byte
-	ClosedDates             []byte
-	ServiceAreaIds          []int64
-	StoreDeliveryEnabled    pgtype.Bool
-	PlatformDeliveryEnabled pgtype.Bool
+	Subject                    pgtype.UUID
+	Target                     int64
+	Expected                   int64
+	Accepting                  bool
+	Reason                     string
+	Pickup                     bool
+	Delivery                   bool
+	ScheduleEnabled            pgtype.Bool
+	WeeklyHours                []byte
+	ClosedDates                []byte
+	ServiceAreaIds             []int64
+	StoreDeliveryEnabled       pgtype.Bool
+	PlatformDeliveryEnabled    pgtype.Bool
+	PlatformCityID             pgtype.Int8
+	OutsidePlatformHoursPolicy pgtype.Text
 }
 
 func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabilityParams) (int64, error) {
@@ -1015,6 +1022,8 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.ServiceAreaIds,
 		arg.StoreDeliveryEnabled,
 		arg.PlatformDeliveryEnabled,
+		arg.PlatformCityID,
+		arg.OutsidePlatformHoursPolicy,
 	)
 	var revision int64
 	err := row.Scan(&revision)

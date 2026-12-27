@@ -4,6 +4,7 @@ import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } fr
 import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod, type Session, type productClient } from '@bthwani/api-client';
 import {StoreSchedulePreview} from './StoreSchedulePreview';
 import {StoreAreaPreview} from './StoreAreaPreview';
+import {StoreCityHoursPolicyPanel} from './StoreCityHoursPolicyPanel';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -446,6 +447,8 @@ export function AvailabilityPanel({ client,session,storeId,section, availability
      حفظ تواريخ الإغلاق
     </Button>
    </Stack>
+   {section==='hours'&&client?<StoreCityHoursPolicyPanel key={availability.revision} client={client}
+    availability={availability} busy={busy} onSave={onSave}/>:null}
    {client&&session?<StoreSchedulePreview client={client} session={session} storeId={storeId}
     revision={availability.revision} scheduleEnabled={scheduleEnabled} weeklyHours={configuredHours}
     closedDates={closedDates} valid={!busy&&hoursValid&&isValidScheduleClosureDates(closedDates)}/>:null}

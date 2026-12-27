@@ -216,6 +216,8 @@ export function matchesStoreAvailabilityInput(input:SetStoreAvailabilityInput,cu
   input.pickupEnabled===current.pickupEnabled&&input.deliveryEnabled===current.deliveryEnabled&&
   (input.storeDeliveryEnabled===undefined||input.storeDeliveryEnabled===current.storeDeliveryEnabled)&&
   (input.platformDeliveryEnabled===undefined||input.platformDeliveryEnabled===current.platformDeliveryEnabled)&&
+  (input.platformCityId===undefined||input.platformCityId===current.platformCityId)&&
+  (input.outsidePlatformHoursPolicy===undefined||input.outsidePlatformHoursPolicy===current.outsidePlatformHoursPolicy)&&
   (input.scheduleEnabled===undefined||input.scheduleEnabled===current.scheduleEnabled)&&
   (input.weeklyHours===undefined||same(hours(input.weeklyHours),hours(current.weeklyHours)))&&
   (input.closedDates===undefined||same([...input.closedDates].sort(),[...current.closedDates].sort()))&&
@@ -225,12 +227,14 @@ export function matchesStoreAvailabilityInput(input:SetStoreAvailabilityInput,cu
 export function validStoreAvailabilityInput(value:unknown):value is SetStoreAvailabilityInput{
  if(!record(value)||Array.isArray(value))return false;
  const allowed=new Set(['acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision',
-  'scheduleEnabled','weeklyHours','closedDates','serviceAreaIds','storeDeliveryEnabled','platformDeliveryEnabled']);
+  'scheduleEnabled','weeklyHours','closedDates','serviceAreaIds','storeDeliveryEnabled','platformDeliveryEnabled','platformCityId','outsidePlatformHoursPolicy']);
  if(Object.keys(value).some(key=>!allowed.has(key))||typeof value.acceptingOrders!=='boolean'||
   typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||(!value.pickupEnabled&&!value.deliveryEnabled)||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.storeDeliveryEnabled!==undefined&&typeof value.storeDeliveryEnabled!=='boolean')||
   (value.platformDeliveryEnabled!==undefined&&typeof value.platformDeliveryEnabled!=='boolean')||
+  (value.platformCityId!==undefined&&(!Number.isSafeInteger(value.platformCityId)||Number(value.platformCityId)<1))||
+  (value.outsidePlatformHoursPolicy!==undefined&&value.outsidePlatformHoursPolicy!=='delivery_only'&&value.outsidePlatformHoursPolicy!=='all_orders')||
   (value.deliveryEnabled&&value.storeDeliveryEnabled===false&&value.platformDeliveryEnabled===false)||
   ((value.scheduleEnabled!==undefined||value.weeklyHours!==undefined)&&
    (typeof value.scheduleEnabled!=='boolean'||!isValidWeeklyHours(value.weeklyHours)))||
@@ -247,7 +251,10 @@ export function parseStoreAvailability(value:unknown):StoreAvailability{
  const hasAreas=Object.hasOwn(value,'serviceAreas');
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==10+Number(hasAreas)+(hasStoreDel?2:0)||typeof value.acceptingOrders!=='boolean'||
+ const hasCity=Object.hasOwn(value,'platformCityId');
+ if((hasCity&&(!Number.isSafeInteger(value.platformCityId)||Number(value.platformCityId)<1))||
+  (value.outsidePlatformHoursPolicy!=='delivery_only'&&value.outsidePlatformHoursPolicy!=='all_orders')||
+  hasStoreDel!==hasPlatDel||Object.keys(value).length!==11+Number(hasCity)+Number(hasAreas)+(hasStoreDel?2:0)||typeof value.acceptingOrders!=='boolean'||
   typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||
   typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||value.timeZone!=='Asia/Aden'||
@@ -262,6 +269,7 @@ export function parseStoreAvailability(value:unknown):StoreAvailability{
  if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  const serviceAreas=hasAreas?parseActiveServiceAreas(value.serviceAreas):[];
  return {acceptingOrders:value.acceptingOrders,pauseReason,pickupEnabled:value.pickupEnabled,
+  ...(hasCity?{platformCityId:value.platformCityId as number}:{}),outsidePlatformHoursPolicy:value.outsidePlatformHoursPolicy,
   deliveryEnabled:value.deliveryEnabled,
   storeDeliveryEnabled:hasStoreDel?value.storeDeliveryEnabled as boolean:true,
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,

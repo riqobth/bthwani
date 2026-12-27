@@ -52,16 +52,17 @@ FROM merchants.direct_stores direct JOIN merchants.public_store_publication_date
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=direct.id WHERE direct.id = $1;
 
 -- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled, platform_city_id, outside_platform_hours_policy
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2;
 
 -- name: SetStoreAvailability :one
-SELECT merchants.set_store_availability(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
+SELECT merchants.set_store_availability_with_city(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(accepting)::boolean, sqlc.arg(reason)::text,
  sqlc.arg(pickup)::boolean, sqlc.arg(delivery)::boolean,
  sqlc.narg(schedule_enabled)::boolean, sqlc.narg(weekly_hours)::jsonb,
  sqlc.narg(closed_dates)::jsonb, sqlc.narg(service_area_ids)::bigint[],
- sqlc.narg(store_delivery_enabled)::boolean, sqlc.narg(platform_delivery_enabled)::boolean)::bigint AS revision;
+ sqlc.narg(store_delivery_enabled)::boolean, sqlc.narg(platform_delivery_enabled)::boolean,
+ sqlc.narg(platform_city_id)::bigint, sqlc.narg(outside_platform_hours_policy)::text)::bigint AS revision;
 
 -- name: IsStoreOwner :one
 SELECT EXISTS(

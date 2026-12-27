@@ -7319,6 +7319,9 @@ export interface components {
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
+            platformCityId?: number;
+            /** @enum {string} */
+            outsidePlatformHoursPolicy: "delivery_only" | "all_orders";
             storeDeliveryEnabled?: boolean;
             platformDeliveryEnabled?: boolean;
         };
@@ -7336,6 +7339,9 @@ export interface components {
             closedDates?: components["schemas"]["StoreScheduleClosureDates"];
             /** @description Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved. */
             serviceAreaIds?: components["schemas"]["ServiceAreaIdList"];
+            platformCityId?: number;
+            /** @enum {string} */
+            outsidePlatformHoursPolicy?: "delivery_only" | "all_orders";
             storeDeliveryEnabled?: boolean;
             platformDeliveryEnabled?: boolean;
         };

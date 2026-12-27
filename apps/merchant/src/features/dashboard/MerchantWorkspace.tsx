@@ -500,6 +500,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }
   setError('');
   setNotice(!normal?'تم التحقق من الإعدادات الحالية المطابقة للتغيير.':
+   input.platformCityId!==undefined||input.outsidePlatformHoursPolicy!==undefined?'تم حفظ مدينة المتجر وسياسة الإغلاق.':
    input.serviceAreaIds!==undefined?'تم حفظ مناطق التوصيل المخدومة.':
    input.closedDates!==undefined?'تم حفظ تواريخ الإغلاق الاستثنائية.':
    input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
