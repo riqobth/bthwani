@@ -180,6 +180,45 @@ def main():
                    "AND reference_id=900104;", "refund_check") != "1":
                 raise RuntimeError("Concurrent retries produced duplicate postings")
 
+            # Exercise the real coupon lock and cancellation trigger in the isolated database.
+            sql((ROOT / "backend/internal/modules/promotions/testdata/coupon_seed.sql").read_text(), "refund_check")
+            redeem = """
+                CREATE FUNCTION pg_temp.try_redeem(target bigint) RETURNS text LANGUAGE plpgsql AS $$
+                BEGIN
+                    RETURN promotions.redeem_order_coupon(900104,'VERIFY',target)::text;
+                EXCEPTION WHEN serialization_failure THEN RETURN 'conflict';
+                END $$;
+                SELECT pg_temp.try_redeem(%d);
+            """
+
+            def redeem_order(order):
+                barrier.wait(timeout=15)
+                return sql(redeem % order, "refund_check")
+
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(redeem_order, [901001, 901002]))
+            if sorted(results) != ["50", "conflict"]:
+                raise RuntimeError("Concurrent coupon limit was not enforced")
+            winner = 901001 if results[0] == "50" else 901002
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "1":
+                raise RuntimeError("Coupon redemption count mismatch")
+            snapshot = sql(
+                "SELECT r.funding_source||':'||r.subtotal_minor||':'||r.discount_minor||':'||"
+                "r.final_total_minor||':'||o.total_minor FROM promotions.order_redemptions r "
+                f"JOIN commerce.orders o ON o.id=r.order_id WHERE r.order_id={winner};", "refund_check"
+            )
+            if snapshot != "merchant:400:50:350:350":
+                raise RuntimeError("Coupon funding or payable snapshot mismatch")
+            sql(f"UPDATE commerce.orders SET status='cancelled' WHERE id={winner};", "refund_check")
+            if sql(f"SELECT promotions.release_order_coupon({winner});", "refund_check") != "f":
+                raise RuntimeError("Coupon release was not idempotent")
+            if sql("SELECT redeemed_count FROM promotions.coupons WHERE id=901001;", "refund_check") != "0":
+                raise RuntimeError("Coupon cancellation did not restore exactly one use")
+            sql("UPDATE promotions.coupons SET expires_at=clock_timestamp()-interval '1 second' WHERE id=901001;", "refund_check")
+            if sql(redeem % 901003, "refund_check") != "conflict":
+                raise RuntimeError("Expired coupon was redeemed")
+
             dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "stores", "-Fc"],
                        capture_output=True).stdout
             sql("CREATE DATABASE restored;")
@@ -189,7 +228,7 @@ def main():
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
             print(f"PASS isolated migration 1–{BOUNDARY}, return contract upgrade to {versions[-1]}, "
-                  "refunds, concurrent retries, evidence, data, privileges and restore")
+                  "refunds, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
         finally:
             if container:
                 subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)
