@@ -51,8 +51,9 @@ export function ProductCategoryRequests({
     ]);
     setCategories(cats);
     setRows(requests);
+    const lastRequest = requests.at(-1);
     setNextAfter(
-      requests.length === 100 ? requests[requests.length - 1]!.id : null,
+      requests.length === 100 && lastRequest ? lastRequest.id : null,
     );
   }, [access.client, access.session, access.storeId]);
   const refresh = useCallback(async () => {
@@ -84,7 +85,8 @@ export function ProductCategoryRequests({
         ...old,
         ...page.filter((r) => !old.some((x) => x.id === r.id)),
       ]);
-      setNextAfter(page.length === 100 ? page[page.length - 1]!.id : null);
+      const lastPage = page.at(-1);
+      setNextAfter(page.length === 100 && lastPage ? lastPage.id : null);
     } catch {
       setMessage("تعذر تحميل المزيد من الطلبات. أعد المحاولة.");
     } finally {

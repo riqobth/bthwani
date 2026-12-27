@@ -104,8 +104,8 @@ export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy
    {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" keyboardType="numeric"
     value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
    {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
-    <Button disabled={!canSend||!selected.enabled||amount!>current.availableQty} onPress={()=>setConfirming('to_branch')}>نقل إلى الفرع</Button>
-    <Button disabled={!canSend||amount!>selected.availableQty} onPress={()=>setConfirming('from_branch')}>إرجاع من الفرع</Button>
+    <Button disabled={!canSend||!selected.enabled||amount===null||amount>current.availableQty} onPress={()=>setConfirming('to_branch')}>نقل إلى الفرع</Button>
+    <Button disabled={!canSend||amount===null||amount>selected.availableQty} onPress={()=>setConfirming('from_branch')}>إرجاع من الفرع</Button>
    </Stack>:null}
    {confirming&&selected?<Stack gap="sm">
     <Body>أكّد فقط بعد نقل {amount} {current.unit} فعليًا {confirming==='to_branch'?'إلى':'من'} {selected.name}.</Body>

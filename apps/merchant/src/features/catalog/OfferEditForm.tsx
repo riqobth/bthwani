@@ -46,7 +46,8 @@ export function OfferEditForm({item,access,busy,onSave,onClose}:Props){
  async function save(){
   if(!canSave||inFlight.current)return;
   if(!attempt&&(!valid||stale||price===null||stock===null))return;
-  const body=attempt??{title,unit,priceMinor:price!,currency,stockQty:stock!,available:draft.available,revision:base.revision};
+  const body=attempt??(price!==null&&stock!==null?{title,unit,priceMinor:price,currency,stockQty:stock,available:draft.available,revision:base.revision}:null);
+  if(!body)return;
   inFlight.current=true;setSubmitting(true);setOutcome(null);setAttempt(body);
   try{
    const result=await onSave(item.id,body);

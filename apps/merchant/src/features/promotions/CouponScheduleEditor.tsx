@@ -37,10 +37,15 @@ export function CouponScheduleEditor({
   const valid =
     startsAt !== undefined &&
     expiresAt !== undefined &&
-    (!startsAt || !expiresAt || time(expiresAt)! > time(startsAt)!) &&
-    (!expiresAt || time(expiresAt)! > Date.now()) &&
-    (time(startsAt) !== time(coupon.startsAt)! ||
-      time(expiresAt) !== time(coupon.expiresAt)!);
+    (() => {
+      const startTime = time(startsAt);
+      const endTime = time(expiresAt);
+      return (
+        (!startsAt || !expiresAt || (endTime !== null && startTime !== null && endTime > startTime)) &&
+        (!expiresAt || (endTime !== null && endTime > Date.now())) &&
+        (startTime !== time(coupon.startsAt) || endTime !== time(coupon.expiresAt))
+      );
+    })();
   async function save() {
     if (
       !valid ||

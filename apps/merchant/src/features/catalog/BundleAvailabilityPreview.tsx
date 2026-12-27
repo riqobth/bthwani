@@ -46,7 +46,7 @@ function Preview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess
  const components=selected.map(s=>({itemId:s.id,quantity:parseIntegerInput(s.raw,1,10000)}));
  const valid=components.length>0&&components.every(c=>c.quantity!==null);
  const input=valid?{requestId:pending&&pending!=='unavailable'?pending.requestId:'00000000-0000-4000-8000-000000000001',
-  name:name.trim(),components:components.map(c=>({itemId:c.itemId,quantity:c.quantity!}))}:null;
+  name:name.trim(),components:components.flatMap(c=>c.quantity!==null?[{itemId:c.itemId,quantity:c.quantity}]:[])}:null;
  const locked=!!pending;
  async function save(){
   if(writeLock.current||!slot||pending==='unavailable'||!access.active)return;
@@ -87,7 +87,7 @@ function Preview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess
   setBusy(true);setError(false);setCapacity(null);
   try{
    const value=await access.client.previewBundleAvailability(access.session,access.storeId,
-    components.map(c=>({itemId:c.itemId,quantity:c.quantity!})));
+    components.flatMap(c=>c.quantity!==null?[{itemId:c.itemId,quantity:c.quantity}]:[]));
    if(token===generation.current)setCapacity(value);
   }catch{if(token===generation.current)setError(true)}
   finally{if(token===generation.current)setBusy(false)}

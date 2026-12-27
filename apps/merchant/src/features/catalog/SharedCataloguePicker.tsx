@@ -229,7 +229,10 @@ export function SharedCataloguePicker({
             <Button
               variant="secondary"
               disabled={busy || blocked || imagePending}
-              onPress={() => void search(rows[rows.length - 1]!.variantId)}
+              onPress={() => {
+                const last = rows.at(-1);
+                if (last) void search(last.variantId);
+              }}
             >
               تحميل المزيد
             </Button>

@@ -30,6 +30,6 @@ export function catalogExportChunks(items:readonly ExportItem[],gtins?:readonly 
 }
 function utf8Length(text:string){
  let size=0;
- for(const c of text){const n=c.codePointAt(0)!;size+=n<0x80?1:n<0x800?2:n<0x10000?3:4;}
+ for(const c of text){const n=c.codePointAt(0)??0;size+=n<0x80?1:n<0x800?2:n<0x10000?3:4;}
  return size;
 }

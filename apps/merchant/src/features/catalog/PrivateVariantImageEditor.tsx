@@ -36,7 +36,7 @@ export function PrivateVariantImageEditor({access,variantId,itemId,blocked,onPen
  }
  async function save(remove=false){
   if(lock.current||blocked||!access.active||!image||(!pending&&!remove&&(!draft||!confirmed)))return;
-  const input=pending??{expected:image.digest,base64:remove?'':draft!,rightsReference:remove?'':rights.trim(),rightsConfirmed:!remove&&confirmed};
+  const input=pending??{expected:image.digest,base64:remove?'':(draft??''),rightsReference:remove?'':rights.trim(),rightsConfirmed:!remove&&confirmed};
   lock.current=true;setBusy(true);setPending(input);setMessage('');
   try{
    const next=itemId!==undefined?await access.client.setStorePrivateItemImage(access.session,access.storeId,itemId,input.expected,input.base64,input.rightsReference,input.rightsConfirmed):

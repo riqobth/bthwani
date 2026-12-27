@@ -14,7 +14,7 @@ const aliases:Record<ImportField,string[]>={
 };
 
 export function parseOfferCSV(text:string):ImportTable{
- let bytes=0;for(const c of text){const n=c.codePointAt(0)!;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
+ let bytes=0;for(const c of text){const n=c.codePointAt(0)??0;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
  if(bytes>65536)throw Error('الحد الأقصى للملف 64 KiB.');
  const input=text.replace(/^\uFEFF/,'');
  const rows:string[][]=[];let row:string[]=[],field='',quoted=false,closed=false;
@@ -102,7 +102,7 @@ export async function suggestOfferMatches(
  });
  const queue=[...titles.entries()];let cursor=0,failed=0;
  const normalize=(s:string)=>Array.from(s.normalize('NFKC').toLowerCase().replace(/[أإآٱ]/g,'ا'))
-  .filter(char=>{const code=char.codePointAt(0)!;return code!==0x640&&!(code>=0x64b&&code<=0x652)&&code!==0x670})
+  .filter(char=>{const code=char.codePointAt(0)??0;return code!==0x640&&!(code>=0x64b&&code<=0x652)&&code!==0x670})
   .join('').trim();
  async function worker(){
   while(!stopped()){
@@ -164,7 +164,7 @@ export function offerImportStore(storage:CommandStorage,scope:string,storeId:num
   saveMapping:(headers:string[],mapping:ImportMapping)=>{
    const value=JSON.stringify({headers,mapping});
    // Keep native secure-store values small, including multibyte headings.
-   let bytes=0;for(const c of value){const n=c.codePointAt(0)!;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
+   let bytes=0;for(const c of value){const n=c.codePointAt(0)??0;bytes+=n<128?1:n<2048?2:n<65536?3:4;}
    if(bytes>1800||headers.length>32||!importFields.every(k=>Number.isInteger(mapping[k])&&mapping[k]>=-1&&mapping[k]<headers.length))throw Error('storage');
    preferences.write(key+'.mapping',value);
    if(preferences!==storage){try{storage.clear(key+'.mapping')}catch{}}
@@ -204,7 +204,7 @@ export async function executeOfferImport(
   const command=store.command(p.next);
   try{await send(command.input)}catch(e){return rejected(e)?'rejected':'unknown'}
   // If persistence fails, replay the same immutable command on the next run.
-  store.advance(p.next);p=store.progress()!;
+  store.advance(p.next);const nextProgress=store.progress();if(!nextProgress)return 'stopped';p=nextProgress;
   changed(p);
  }
  return p.next===p.count?'complete':'stopped';
@@ -221,7 +221,9 @@ export async function matchOfferBarcodes(
   while(!stopped()){
    const index=pending[cursor++];
    if(index===undefined)return;
-   const code=rows[index]!.gtin;
+   const row=rows[index];
+   if(!row)return;
+   const code=row.gtin;
    try{
     const page=await lookup(code);
     if(stopped())return;
