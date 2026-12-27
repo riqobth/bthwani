@@ -38,7 +38,6 @@ CREATE TABLE geography.city_operating_hours (
     CONSTRAINT city_operating_hours_revision_check CHECK ((revision >= 1)),
     CONSTRAINT city_operating_hours_weekly_hours_check CHECK (merchants.valid_weekly_hours(weekly_hours))
 );
-GRANT SELECT,INSERT,UPDATE ON TABLE geography.city_operating_hours TO scope_runtime;
 
 CREATE TABLE geography.customer_addresses (
     id bigint DEFAULT nextval('geography.customer_address_ids'::regclass) NOT NULL,

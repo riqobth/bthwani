@@ -177,6 +177,28 @@ def main():
             # Keep committed concurrent refund fixtures out of the restore database.
             sql("CREATE DATABASE refund_check TEMPLATE stores;")
             sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            # Schedule tests enable a platform-wide policy. Keep them isolated
+            # from the checkout and refund fixtures.
+            sql("CREATE DATABASE geography_check TEMPLATE refund_check;")
+            sql((ROOT / "backend/internal/modules/geography/testdata/city_hours_verify.sql").read_text(), "geography_check")
+            hours_subject = "00000000-0000-4000-8000-000000000101"
+            hours_city = int(sql(f"SET ROLE scope_runtime; SELECT geography.create_city('{hours_subject}',"
+                                 "'YE','Synthetic concurrent hours');", "geography_check"))
+            hours_barrier = Barrier(2)
+
+            def update_city_hours(opening):
+                hours_barrier.wait(timeout=15)
+                hours = json.dumps([[{"opensAt": opening, "closesAt": "18:00"}], [], [], [], [], [], []])
+                return int(sql(f"SET ROLE scope_runtime; SELECT geography.set_city_operating_hours("
+                               f"'{hours_subject}',{hours_city},true,'{hours}'::jsonb,1);", "geography_check"))
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                hours_results = list(pool.map(update_city_hours, ("08:00", "09:00")))
+            if sorted(hours_results) != [-4, 2] or sql(
+                    f"SELECT revision FROM geography.public_city_operating_hours WHERE city_id={hours_city};",
+                    "geography_check") != "2":
+                raise RuntimeError("Concurrent city hours updates did not enforce the revision")
+            sql("DROP DATABASE geography_check;")
             sql((ROOT / "backend/internal/modules/shopping/testdata/sites_verify.sql").read_text(), "refund_check")
             # Exercise the runtime role and competing site commands in the isolated database.
             sql("INSERT INTO shopping.site_publishers(person_id) VALUES (900101);", "refund_check")
@@ -357,7 +379,8 @@ def main():
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
             print(f"PASS isolated fresh migration 1–{versions[-1]}, {checked_routines} validated routines, repeat, "
-                  "refunds, site publishing, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
+                  "city hours, refunds, site publishing, coupon limits and cancellation, concurrent retries, "
+                  "evidence, data, privileges and restore")
         finally:
             if container:
                 subprocess.run(["docker", "rm", "--force", container], check=False, capture_output=True)

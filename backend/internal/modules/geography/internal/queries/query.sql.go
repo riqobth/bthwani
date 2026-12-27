@@ -388,6 +388,35 @@ func (q *Queries) ReadOperatorServiceArea(ctx context.Context, serviceAreaID int
 	return i, err
 }
 
+const setCityOperatingHours = `-- name: SetCityOperatingHours :one
+SELECT geography.set_city_operating_hours(
+    $1::uuid, $2::bigint,
+    $3::boolean, $4::jsonb,
+    $5::bigint
+)::bigint AS revision
+`
+
+type SetCityOperatingHoursParams struct {
+	OperatorSubject  pgtype.UUID
+	CityID           int64
+	ScheduleEnabled  bool
+	WeeklyHours      []byte
+	ExpectedRevision pgtype.Int8
+}
+
+func (q *Queries) SetCityOperatingHours(ctx context.Context, arg SetCityOperatingHoursParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setCityOperatingHours,
+		arg.OperatorSubject,
+		arg.CityID,
+		arg.ScheduleEnabled,
+		arg.WeeklyHours,
+		arg.ExpectedRevision,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const updateCity = `-- name: UpdateCity :one
 SELECT geography.update_city($1::uuid, $2::bigint,
     $3::bigint, $4::text,
@@ -480,48 +509,6 @@ func (q *Queries) UpdateServiceArea(ctx context.Context, arg UpdateServiceAreaPa
 		arg.ExpectedRevision,
 		arg.Name,
 		arg.Active,
-	)
-	var revision int64
-	err := row.Scan(&revision)
-	return revision, err
-}
-
-const upsertCityOperatingHours = `-- name: UpsertCityOperatingHours :one
-INSERT INTO geography.city_operating_hours (city_id, schedule_enabled, weekly_hours, revision, updated_at, updated_by_subject)
-VALUES (
-    $1::bigint,
-    $2::boolean,
-    $3::jsonb,
-    1,
-    now(),
-    $4::uuid
-)
-ON CONFLICT (city_id) DO UPDATE SET
-    schedule_enabled = EXCLUDED.schedule_enabled,
-    weekly_hours = EXCLUDED.weekly_hours,
-    revision = geography.city_operating_hours.revision + 1,
-    updated_at = now(),
-    updated_by_subject = EXCLUDED.updated_by_subject
-WHERE $5::bigint IS NULL
-   OR geography.city_operating_hours.revision = $5::bigint
-RETURNING revision
-`
-
-type UpsertCityOperatingHoursParams struct {
-	CityID           int64
-	ScheduleEnabled  bool
-	WeeklyHours      []byte
-	OperatorSubject  pgtype.UUID
-	ExpectedRevision pgtype.Int8
-}
-
-func (q *Queries) UpsertCityOperatingHours(ctx context.Context, arg UpsertCityOperatingHoursParams) (int64, error) {
-	row := q.db.QueryRow(ctx, upsertCityOperatingHours,
-		arg.CityID,
-		arg.ScheduleEnabled,
-		arg.WeeklyHours,
-		arg.OperatorSubject,
-		arg.ExpectedRevision,
 	)
 	var revision int64
 	err := row.Scan(&revision)
