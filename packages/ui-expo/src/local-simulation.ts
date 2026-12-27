@@ -1,6 +1,21 @@
+const LOCAL_API_ORIGINS = new Set([
+  'http://127.0.0.1:60282',
+  'http://127.0.0.1:60279',
+  'http://customer.localhost:60279',
+  'http://merchant.localhost:60279',
+  'http://captain.localhost:60279',
+]);
+
+const LOCAL_IDENTITY_ORIGINS = new Set([
+  'http://127.0.0.1:60281',
+  'http://127.0.0.1:60279',
+]);
+
 // Only the local live development endpoints enable simulated device services.
 export function isLocalSimulation(development: boolean, api?: string, identity?: string): boolean {
-  return development && api === 'http://127.0.0.1:60282' && identity === 'http://127.0.0.1:60281';
+  return development &&
+    api !== undefined && LOCAL_API_ORIGINS.has(api) &&
+    identity !== undefined && LOCAL_IDENTITY_ORIGINS.has(identity);
 }
 
 export const localSimulation = isLocalSimulation(
