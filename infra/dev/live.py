@@ -18,6 +18,7 @@ import urllib.request
 from uuid import UUID, uuid5, NAMESPACE_URL
 
 from build import install_fingerprint
+from build_artifacts import artifact_identity, build_if_changed
 from live_api import current_build_error
 from sql_sources import check_schema, check_schema_state, refresh_schema_manifest, schema_status
 from lifecycle import (
@@ -356,21 +357,6 @@ def check_profile_ports():
                 raise SystemExit(f"Port {port} is in use outside profile {profile}; stop its owning environment first.") from None
 
 
-def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
-    digest = hashlib.sha256()
-    for p in sorted(source_paths):
-        digest.update(str(p).encode("utf-8") + b"\0")
-        digest.update(hashlib.sha256(p.read_bytes()).digest())
-    expected = digest.hexdigest()
-    binary = state / target_name
-    record = state / (target_name + ".hash")
-    if binary.is_file() and record.is_file() and record.read_text().strip() == expected:
-        return False
-    run(*build_cmd, cwd=cwd)
-    record.write_text(expected + "\n")
-    return True
-
-
 def all_browser_origins():
     origins = []
     for app in apps.values():
@@ -433,25 +419,28 @@ def ensure_shared(selected_roles):
                  "XDG_DATA_HOME": str(cache / "npm-data")}, stdin=sp.DEVNULL)
         installed.write_bytes(fingerprint)
     keys = config()
-    migrate_sources = [root / "tools/locked-migrate/go.mod", root / "tools/locked-migrate/go.sum",
-                       *(root / "tools/locked-migrate").glob("*.go")]
-    build_if_changed("migrate", migrate_sources,
-                     ["go", "build", "-mod=readonly", "-o", state / "migrate", "."],
+    def migrate_sources():
+        directory = root / "tools/locked-migrate"
+        return [directory / "go.mod", directory / "go.sum", *directory.glob("*.go")]
+    build_if_changed(state, "migrate", migrate_sources,
+                     ["go", "build", "-mod=readonly", "-o", "{output}", "."],
                      cwd="tools/locked-migrate")
-    build_if_changed("gateway", [root / "infra/dev/gateway/main.go"],
-                     ["go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go"])
-    build_if_changed("mail-sink", [root / "infra/dev/identity/mail-sink.go"],
-                     ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "mail-sink",
+    build_if_changed(state, "gateway", [root / "infra/dev/gateway/main.go"],
+                     ["go", "build", "-o", "{output}", "infra/dev/gateway/main.go"])
+    build_if_changed(state, "mail-sink", [root / "infra/dev/identity/mail-sink.go"],
+                     ["env", "CGO_ENABLED=0", "go", "build", "-o", "{output}",
                       "infra/dev/identity/mail-sink.go"])
-    bridge_changed = build_if_changed(
-        "local-bridge", [root / "infra/dev/local-bridge/main.go"],
-        ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "local-bridge",
+    build_if_changed(
+        state, "local-bridge", [root / "infra/dev/local-bridge/main.go"],
+        ["env", "CGO_ENABLED=0", "go", "build", "-o", "{output}",
          "infra/dev/local-bridge/main.go"])
-    build_if_changed("synthetic-payment-provider",
-                     [root / "backend/go.mod", root / "backend/go.sum",
-                      *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
-                        if not p.name.endswith("_test.go"))],
-                     ["go", "build", "-mod=readonly", "-o", state / "synthetic-payment-provider",
+    def payment_sources():
+        return [root / "backend/go.mod", root / "backend/go.sum",
+                *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
+                  if not p.name.endswith("_test.go"))]
+
+    build_if_changed(state, "synthetic-payment-provider", payment_sources,
+                     ["go", "build", "-mod=readonly", "-o", "{output}",
                       "./cmd/synthetic-payment-provider"], cwd=root / "backend")
     # Reconcile network changes while retaining the existing database volume.
     try:
@@ -468,9 +457,12 @@ def ensure_shared(selected_roles):
         )
     # Release the old identity port when upgrading from direct publication.
     run(*compose, "up", "--no-start", "--no-deps", "--pull", "never", "identity")
-    bridge_options = ["--force-recreate"] if bridge_changed else []
+    bridge_version = artifact_identity(state / "local-bridge")
+    bridge_record = state / "local-bridge.running"
+    bridge_options = ["--force-recreate"] if not bridge_record.exists() or bridge_record.read_bytes() != bridge_version else []
     run(*compose, "up", "-d", "--wait", "--wait-timeout", "300", "--no-deps",
         "--pull", "never", *bridge_options, "local-bridge")
+    bridge_record.write_bytes(bridge_version)
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
     if not applied.exists() or applied.read_bytes() != schema:
         with tempfile.TemporaryDirectory(dir=state) as tmp:
@@ -490,9 +482,13 @@ def ensure_shared(selected_roles):
         (state / "identity/identity.schema.json").read_bytes() +
         (root / "infra/dev/compose.yaml").read_bytes() +
         (state / "mail-sink-token").read_bytes() +
-        (state / "mail-sink.hash").read_bytes()).digest()
+        artifact_identity(state / "mail-sink")).digest()
     identity_record = state / "identity.running"
     identity_changed = not identity_record.exists() or identity_record.read_bytes() != identity_version
+    if identity_changed:
+        # A bind mount retains the old inode when the executable is replaced.
+        run(*compose, "up", "-d", "--pull", "never", "--no-deps",
+            "--force-recreate", "mail-sink")
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
             "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
@@ -500,10 +496,6 @@ def ensure_shared(selected_roles):
         wait(60281, "/health/ready", 200)
     else:
         if identity_changed:
-            # The executable is bind-mounted. A rebuild replaces its inode, so
-            # an existing container must be recreated to see the new binary.
-            run(*compose, "up", "-d", "--pull", "never", "--no-deps",
-                "--force-recreate", "mail-sink")
             run(*compose, "up", "-d", "--pull", "never", "--no-deps",
                 "--force-recreate", "identity")
             wait(60281, "/health/ready", 200)
@@ -519,7 +511,7 @@ def ensure_shared(selected_roles):
     if args.delivery_demo:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
-    payment_version = hashlib.sha256((state / "synthetic-payment-provider").read_bytes() +
+    payment_version = hashlib.sha256(artifact_identity(state / "synthetic-payment-provider") +
                                      (state / "synthetic-payment-tokens.json").read_bytes()).digest()
     payment_record = state / "payments.running"
     if active("payments") and (not payment_record.exists() or payment_record.read_bytes() != payment_version):
@@ -550,7 +542,7 @@ def ensure_shared(selected_roles):
         raise SystemExit(api_error)
     api_config.write_bytes(api_version)
     routes_json = json.dumps(gateway_routes(), separators=(",", ":"))
-    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + routes_json.encode()).digest()
+    gateway_version = hashlib.sha256(artifact_identity(state / "gateway") + routes_json.encode()).digest()
     running_version = state / "gateway.running"
     if active("gateway") and (not running_version.exists() or running_version.read_bytes() != gateway_version):
         run("systemctl", "--user", "stop", unit("gateway"))
