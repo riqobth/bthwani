@@ -13,6 +13,10 @@ appearance selection and duplicate-key detection. Android inspection covered the
 three account directories and settings views. iOS and manual screen-reader
 verification remain open.
 
+The Web checks also verify the accessible names of the three appearance buttons
+and their selected state. At 320 px the row drops its decorative sun icon to
+keep the controls within the viewport. Large text may wrap the row.
+
 The supplied Tawseel One screens establish the directory hierarchy. The
 [Fleetbase account templates](https://github.com/fleetbase/fleetbase/tree/bf22d4315b424a21f9eaea20916e96309162c832/console/app/templates/console/account)
 at revision `bf22d4315b424a21f9eaea20916e96309162c832` place settings in

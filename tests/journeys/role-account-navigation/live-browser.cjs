@@ -32,11 +32,13 @@ async function verify(){
     await button('إغلاق').click();
     await button('الحساب').first().click();
     await page.getByTestId('appearance-dark').click();
+    await page.getByRole('button',{name:'داكن، محدد',exact:true}).waitFor();
     await page.reload();
     await button('الحساب').first().click();
     await page.getByTestId('appearance-dark').waitFor();
     assert.equal(await page.evaluate(()=>localStorage.getItem('bthwani.merchant.color-scheme.v1')),'dark');
     await page.getByTestId('appearance-system').click();
+    await page.getByRole('button',{name:'حسب الجهاز، محدد',exact:true}).waitFor();
    }else{
     await button('المزيد').click();
     await button('الحساب').click();
@@ -48,12 +50,14 @@ async function verify(){
     await button('العودة إلى إدارة الحساب').click();
     await button('تغيير محفظة الدفع').waitFor();
     await page.getByTestId('appearance-dark').click();
+    await page.getByRole('button',{name:'داكن، محدد',exact:true}).waitFor();
     await page.reload();
     await button('المزيد').click();
     await button('الحساب').click();
     await page.getByTestId('appearance-dark').waitFor();
     assert.equal(await page.evaluate(()=>localStorage.getItem('bthwani.captain.color-scheme.v1')),'dark');
     await page.getByTestId('appearance-system').click();
+    await page.getByRole('button',{name:'حسب الجهاز، محدد',exact:true}).waitFor();
     await button('العودة إلى المهمة').click();
     await page.getByText('مركز المهمة',{exact:true}).waitFor();
    }

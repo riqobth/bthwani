@@ -42,10 +42,17 @@ async function verify(){
   await page.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).waitFor();
   await back();
   await page.getByTestId('appearance-dark').click();
+  await page.getByRole('button',{name:'داكن، محدد',exact:true}).waitFor();
   await page.reload();
   await page.getByTestId('appearance-dark').waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('bthwani.customer.color-scheme.v1')),'dark');
   await page.getByTestId('appearance-system').click();
+  await page.getByRole('button',{name:'حسب الجهاز، محدد',exact:true}).waitFor();
+  await page.setViewportSize({width:320,height:740});
+  for(const mode of ['system','light','dark']){
+   const box=await page.getByTestId('appearance-'+mode).boundingBox();
+   assert.ok(box&&box.x>=0&&box.x+box.width<=320,'Appearance control must fit the narrow viewport');
+  }
   await page.getByRole('button',{name:'الأمان والإشعارات',exact:true}).click();
   await page.getByRole('button',{name:'تغيير كلمة المرور',exact:true}).waitFor();
   assert.deepEqual(duplicateKeys,[]);

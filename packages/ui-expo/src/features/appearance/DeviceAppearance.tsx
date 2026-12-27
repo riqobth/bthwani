@@ -3,7 +3,7 @@ import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {Button,Host,RNHostView} from '@expo/ui';
 import Feather from '@expo/vector-icons/Feather';
-import {View} from 'react-native';
+import {View,useWindowDimensions} from 'react-native';
 import {radii,spacing} from '@bthwani/design-tokens';
 import {Body,Stack,Row as LayoutRow} from '../../components';
 import {useDesignAppearance,useDesignTheme} from '../../theme/provider';
@@ -89,15 +89,19 @@ export function AppearanceSwitch(){
 
 export function AccountAppearanceRow(){
  const theme=useDesignTheme(),{failed}=useDeviceAppearancePreferences();
- return <Stack gap="xs"><LayoutRow gap="xs" alignItems="center" justifyContent="space-between"
+ const [rowWidth,setRowWidth]=useState(400);
+ const {fontScale}=useWindowDimensions();
+ return <View onLayout={event=>setRowWidth(event.nativeEvent.layout.width)}>
+ <Stack gap="xs"><LayoutRow gap="xs" alignItems="center" justifyContent="space-between"
+  flexWrap={fontScale>1.3?'wrap':'nowrap'}
   background="surface" borderColor="border" borderWidth={1} radius="card" padding="sm">
   <LayoutRow gap="sm" alignItems="center">
-   <View style={{backgroundColor:theme.tint,borderRadius:radii.control,padding:spacing.sm}}>
+   {rowWidth>=340?<View style={{backgroundColor:theme.tint,borderRadius:radii.control,padding:spacing.sm}}>
     <Feather name="sun" size={18} color={theme.accent}/>
-   </View>
+   </View>:null}
    <Body emphasis="strong">مظهر التطبيق</Body>
   </LayoutRow>
   <AppearanceSwitch/>
  </LayoutRow>
- {failed?<Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>:null}</Stack>;
+ {failed?<Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>:null}</Stack></View>;
 }
