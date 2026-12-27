@@ -74,6 +74,14 @@ Local live development uses synthetic users, cities, hours, prices, subscription
 
 All local development and test data are disposable. Delete, replace or regenerate them as needed without requesting owner approval. See [development and test data](#development-and-test-data) for database resets and migration rebuilds.
 
+Local accounts use `@example.invalid` addresses. Identity, mail and the
+database run on a private Docker network. A fixed bridge exposes the database
+and identity on loopback for local tools. Recovery mail stays in the local
+sink. Local app previews use synthetic positions and keep sharing inside the
+app. In-app notifications remain available. No external push provider is
+started. Payment fixtures are retained across simulator restarts and removed
+by a profile reset.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.

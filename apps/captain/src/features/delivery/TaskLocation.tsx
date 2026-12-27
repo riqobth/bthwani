@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { Banner, Body, Button, Card } from '@bthwani/ui-expo/components';
 import { TaskMap, type MapCoordinate } from './TaskMap';
+import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
 
 export function TaskLocation() {
   const [coordinate, setCoordinate] = useState<MapCoordinate>();
@@ -21,6 +22,7 @@ export function TaskLocation() {
     setMessage('');
     setCoordinate(undefined);
     try {
+      if(localSimulation){setCoordinate(syntheticLocation);return;}
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!alive.current) return;
       if (permission.status !== 'granted') {
@@ -42,8 +44,9 @@ export function TaskLocation() {
   }
 
   return <Card gap="sm">
-    <Body color="muted">اعرض موقعك الحالي عند الطلب. تستخدم الخريطة خدمة Google أو Apple حسب الجهاز. لا يرسل التطبيق موقعك إلى خادم بثواني من هذه الشاشة.</Body>
-    <Button disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ تحديد الموقع' : coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
+    <Body color="muted">{localSimulation?'يعرض هذا الخيار موقعًا تجريبيًا.':'اعرض موقعك الحالي عند الطلب. تستخدم الخريطة خدمة Google أو Apple حسب الجهاز. لا يرسل التطبيق موقعك إلى خادم بثواني من هذه الشاشة.'}</Body>
+    <Button disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ تحديد الموقع' :
+     localSimulation?'عرض موقع تجريبي':coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
     {message ? <Banner tone="warning" role="status">{message}</Banner> : null}
     {coordinate ? <>
       <TaskMap coordinate={coordinate} />

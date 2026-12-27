@@ -4,17 +4,19 @@ import type {GTINAccess} from './GTINLookup';
 import {catalogExportChunks} from './catalog-export';
 import {readCatalogBarcodes} from './catalog-export-barcodes';
 import {shareCatalogCSV} from './share-offers';
+import {localSimulation} from '@bthwani/ui-expo/local-simulation';
 
 export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean}){
  const [chunks,setChunks]=useState<{number:number;csv:string}[]|null>(null);
  const [message,setMessage]=useState('');
  const [loading,setLoading]=useState(false);
  const [includeBarcodes,setIncludeBarcodes]=useState(false);
+ const [preview,setPreview]=useState('');
  const generation=useRef(0);
  const {client,session,storeId,active}=access;
  // biome-ignore lint/correctness/useExhaustiveDependencies: Discard the snapshot on identity or Store changes.
  useEffect(()=>{
-  generation.current++;setChunks(null);setMessage('');setLoading(false);setIncludeBarcodes(false);
+  generation.current++;setChunks(null);setMessage('');setLoading(false);setIncludeBarcodes(false);setPreview('');
   return ()=>{generation.current++};
  },[client,session,storeId,active]);
  async function prepare(index?:number){
@@ -39,6 +41,7 @@ export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean
     if(!csv)return;
    }
    if(current!==generation.current)return;
+   if(localSimulation){setPreview(csv);return;}
    await shareCatalogCSV(csv,`bthwani-store-offers-${index+1}.csv`);
   }catch{if(current===generation.current){setChunks(null);setMessage('تعذر التصدير. تحقق من الصلاحية والبيانات. النصوص التي تبدأ بعلامات الصيغ غير مدعومة.');}}
   finally{if(current===generation.current)setLoading(false)}
@@ -53,6 +56,7 @@ export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean
   {includeBarcodes?<Body color="muted">تُقرأ باركودات الملف عند التنزيل. احفظ عمود gtin كنص في برامج الجداول للحفاظ على الأصفار الأولى.</Body>:null}
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   <Button disabled={busy||loading||!active} onPress={()=>void prepare()}>تحضير تصدير عروض المتجر</Button>
-  {chunks?.map(file=><Button key={file.number} disabled={busy||loading||!active} onPress={()=>void prepare(file.number-1)}>تنزيل أو مشاركة الملف {file.number} من {chunks.length}</Button>)}
+  {chunks?.map(file=><Button key={file.number} disabled={busy||loading||!active} onPress={()=>void prepare(file.number-1)}>{localSimulation?'معاينة الملف':'تنزيل أو مشاركة الملف'} {file.number} من {chunks.length}</Button>)}
+  {preview?<><Body>{preview}</Body><Button variant="ghost" onPress={()=>setPreview('')}>إخفاء المعاينة</Button></>:null}
  </Card>;
 }

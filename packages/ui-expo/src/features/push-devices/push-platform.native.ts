@@ -1,7 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { localSimulation } from '../../local-simulation';
 
-export const pushAvailable = Platform.OS === 'android';
+export const pushAvailable = Platform.OS === 'android' && !localSimulation;
 export async function pushPermission() { return (await Notifications.getPermissionsAsync()).granted; }
 async function token() {
   const result = await Notifications.getDevicePushTokenAsync();

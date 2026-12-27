@@ -5,6 +5,7 @@ import { Body, Button, Row, Stack } from '../../components';
 import { parseCoordinatePairInput } from '@bthwani/api-client';
 import { LocationPinFields } from './LocationPinFields';
 import type { LocationPinPickerProps } from './location-pin-types';
+import { localSimulation, syntheticLocation } from '../../local-simulation';
 
 type Point = { latitude: number; longitude: number };
 
@@ -15,6 +16,18 @@ function pointFromFields(latitude: string, longitude: string): Point | undefined
 }
 
 export function LocationPinPicker(props: LocationPinPickerProps) {
+  if (localSimulation) return <Stack gap="xs">
+    <Body color="muted">الموقع تجريبي ويمكن تعديل الإحداثيات يدويًا.</Body>
+    <Button variant="secondary" disabled={props.disabled}
+      onPress={() => props.onSelect(String(syntheticLocation.latitude), String(syntheticLocation.longitude))}>
+      استخدام نقطة تجريبية
+    </Button>
+    <LocationPinFields {...props} />
+  </Stack>;
+  return <DeviceLocationPinPicker {...props} />;
+}
+
+function DeviceLocationPinPicker(props: LocationPinPickerProps) {
   const { label, disabled, latitude, longitude, locationKey, onSelect } = props;
   const previousLocation = useRef(locationKey);
   const [manual, setManual] = useState(false);

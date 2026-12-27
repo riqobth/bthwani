@@ -12,6 +12,8 @@ import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
 import {InspectedRefundReadback} from '@bthwani/ui-expo/inspected-refund';
+import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {orderReceiptText} from './order-receipt-text';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -27,6 +29,11 @@ function OrdersLink({fromBasket=false}:{fromBasket?:boolean}){
 function ReceiptDownload({order}:{order:Order}){
  const [error,setError]=useState(false);
  const [busy,setBusy]=useState(false);
+ const [preview,setPreview]=useState(false);
+ if(localSimulation)return <Stack gap="xs">
+  <Button variant="secondary" onPress={()=>setPreview(v=>!v)}>{preview?'إخفاء ملخص الطلب':'عرض ملخص الطلب التجريبي'}</Button>
+  {preview?<Body>{orderReceiptText(order)}</Body>:null}
+ </Stack>;
  async function share(){
   if(busy)return;
   setBusy(true);setError(false);

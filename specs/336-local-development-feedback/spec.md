@@ -36,3 +36,15 @@ it for integration with a short, repeatable local feedback loop.
   from its icon in the next native build.
 - Keep the last verified API running through failed source builds. Never launch
   a binary whose recorded schema differs from the applied schema.
+
+## Synthetic service isolation
+
+- Local accounts use `@example.invalid`. Recovery mail stays in the local sink.
+- The database and identity service use a private Docker network. A fixed local
+  bridge publishes only their loopback endpoints.
+- Local applications use synthetic positions and previews, with in-app
+  notifications. They do not register for FCM or send locations to map providers.
+- Payment, ownership and payout fixtures survive simulator restarts and are
+  removed with the selected local profile on reset.
+- Production behavior and financial, permission and custody rules remain
+  unchanged.

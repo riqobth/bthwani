@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Body,Button,Stack} from '@bthwani/ui-expo/components';
 import {getDeviceLocation} from './device-location';
 import {assessDestinationLocation,type DestinationAssessment,type DestinationPoint} from './destination-distance';
+import {localSimulation} from '@bthwani/ui-expo/local-simulation';
 
 type CheckState=Extract<DestinationAssessment,{meters:number}>|{kind:'confirmed';meters:number};
 
@@ -38,15 +39,15 @@ export function DestinationLocationCheck({point,disabled,onReview,onEdit}:{
  }
  const distance=state&&'meters' in state?new Intl.NumberFormat('ar',{maximumFractionDigits:1}).format(state.meters/1000):null;
  return <Stack gap="xs" testID="checkout-location-check">
-  <Body color="muted">يمكنك مقارنة دبوس التوصيل بموقع جهازك. يُستخدم موقع الجهاز للمقارنة فقط.</Body>
+  <Body color="muted">{localSimulation?'تُقارن الوجهة بنقطة تجريبية.':'يمكنك مقارنة دبوس التوصيل بموقع جهازك. يُستخدم موقع الجهاز للمقارنة فقط.'}</Body>
   <Button compact variant="secondary" disabled={disabled||busy} onPress={()=>void compare()}>
-   {busy?'جارٍ تحديد الموقع…':'مقارنة العنوان بموقعي'}
+   {busy?'جارٍ تحديد الموقع…':localSimulation?'مقارنة العنوان بالموقع التجريبي':'مقارنة العنوان بموقعي'}
   </Button>
   {failure==='denied'?<Body role="status" color="muted">لم يُسمح باستخدام الموقع. يمكنك إعادة المحاولة.</Body>:
    failure==='unavailable'?<Body role="status" color="muted">تعذّرت مقارنة الموقع بدقة كافية. يمكنك إعادة المحاولة.</Body>:null}
-  {state?.kind==='near'?<Body role="status" color="muted">العنوان قريب من موقع جهازك.</Body>:
+  {state?.kind==='near'?<Body role="status" color="muted">{localSimulation?'العنوان قريب من الموقع التجريبي.':'العنوان قريب من موقع جهازك.'}</Body>:
    state?.kind==='far'?<Stack gap="xs">
-    <Body role="alert" color="warning">موقعك مختلف عن عنوان التوصيل. المسافة التقريبية بينهما {distance} كم. تحقق من أن هذا هو عنوان المستلم المقصود.</Body>
+    <Body role="alert" color="warning">{localSimulation?'الموقع التجريبي مختلف عن عنوان التوصيل.':'موقعك مختلف عن عنوان التوصيل.'} المسافة التقريبية بينهما {distance} كم. تحقق من أن هذا هو عنوان المستلم المقصود.</Body>
     <Button variant="secondary" disabled={disabled} onPress={onEdit}>تغيير العنوان أو دبوسه</Button>
     <Button variant="secondary" disabled={disabled||busy} onPress={()=>{setState({...state,kind:'confirmed'});onReview(false)}}>
      متابعة بالعنوان المحدد

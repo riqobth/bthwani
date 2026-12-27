@@ -7,6 +7,7 @@ import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
+import {localSimulation} from '../../local-simulation';
 import type { Client } from '../delivery-board';
 import {conversationCommands,conversationDrafts,type ConversationCommand as Pending} from './conversation-memory';
 
@@ -183,15 +184,17 @@ function MessageDocument({client,session,orderId,storeId,messageId}:{
 }){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState(false);
+ const [saved,setSaved]=useState(false);
  async function share(){
   if(busy)return;
   setBusy(true);setError(false);
-  try{await shareOrderDocument(await client.orderDocument(session,orderId,storeId,messageId))}
+  try{const result=await shareOrderDocument(await client.orderDocument(session,orderId,storeId,messageId));setSaved(result==='saved')}
   catch{setError(true)}
   finally{setBusy(false)}
  }
  return <Stack gap="xs">
-  <Button disabled={busy} onPress={()=>void share()}>تنزيل أو مشاركة المستند</Button>
+  <Button disabled={busy} onPress={()=>void share()}>{localSimulation?'حفظ المستند التجريبي محليًا':'تنزيل أو مشاركة المستند'}</Button>
+  {saved&&localSimulation?<Body role="status">تم حفظ نسخة محلية.</Body>:null}
   {error?<Body role="alert">تعذّر تحميل المستند أو مشاركته.</Body>:null}
  </Stack>;
 }

@@ -7,6 +7,7 @@ import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
 import {AssignedVehicleLabel,Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {localSimulation} from '@bthwani/ui-expo/local-simulation';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import {formatMoney,type CaptainTask,type Session,type productClient} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
@@ -25,7 +26,9 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
  async function toggleTracking(){
   if(trackingBusy||session.mode!=='native')return;
   setTrackingBusy(true);setTrackingError('');
-  try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
+  try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token,
+   task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null?
+    {latitude:task.deliveryDestination.latitude,longitude:task.deliveryDestination.longitude}:undefined);}
   catch(e){setTrackingError(e instanceof Error&&e.message==='location-remote-pending'
    ?'توقف جمع الموقع على الجهاز. ستُعاد محاولة إنهاء الجلسة عند الاتصال.'
    :tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
@@ -114,7 +117,9 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
      <Button variant="ghost" disabled={busy} onPress={()=>setConfirmingPickup(undefined)}>رجوع</Button>
     </>:<Button variant="secondary" disabled={busy} onPress={()=>setConfirmingPickup(revision)}>استلمت الطلب من المتجر</Button>}
    </Stack>):null}
-  {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={orderId} client={client} session={session} id={orderId} pinned={task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null}/>:null}
+  {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={orderId} client={client} session={session} id={orderId}
+   destination={task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null?
+    {latitude:task.deliveryDestination.latitude,longitude:task.deliveryDestination.longitude}:undefined}/>:null}
   {stage==='picked_up'?<Stack gap="sm">
    <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
    {show?<Stack alignItems="center" gap="sm">
@@ -133,7 +138,7 @@ export function Mission({task,send,busy,seconds,session,client,simulation=false,
   </Stack>:null}
   {!simulation&&(stage==='authorized'||stage==='picked_up')?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>
-    <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
+    <Body color="muted">{localSimulation?'تُحاكى مشاركة الموقع أثناء فتح التطبيق.':'يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.'}</Body>
     <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>
     {trackingError?<Banner tone="warning" role="status">{trackingError}</Banner>:null}
    </>:null}

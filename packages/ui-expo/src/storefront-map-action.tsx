@@ -3,15 +3,17 @@ import {Linking} from 'react-native';
 import type {PublishedStore} from '@bthwani/api-client';
 import {Body,Button,Row,Stack} from './components';
 import {storeMapUrl} from './store-map';
+import {localSimulation} from './local-simulation';
 
 function MapConfirmation({url,hasPoint,preview,compact}:{url:string;hasPoint:boolean;preview:boolean;compact:boolean}){
  const [confirming,setConfirming]=useState(false);
  const [failed,setFailed]=useState(false);
  function open(){
-  if(!confirming||preview)return;
+  if(!confirming||preview||localSimulation)return;
   setConfirming(false);setFailed(false);
   void Linking.openURL(url).catch(()=>setFailed(true));
  }
+ if(localSimulation)return <Body color="muted">معاينة الموقع متاحة ضمن بيانات المتجر التجريبية.</Body>;
  return <Stack gap="xs">
   {confirming?<>
    <Body color="muted">{preview?'فتح الخرائط الخارجية غير مفعّل في المعاينة.':hasPoint?'ستُرسل إحداثيات المتجر المنشورة إلى خرائط Google.':'سيُرسل عنوان المتجر ومدينته إلى خرائط Google للبحث عنه.'}</Body>
@@ -29,5 +31,8 @@ function MapConfirmation({url,hasPoint,preview,compact}:{url:string;hasPoint:boo
 
 export function StoreMapAction({store,preview=false,compact=false}:{store:PublishedStore;preview?:boolean;compact?:boolean}){
  const url=storeMapUrl(store);
+ if(localSimulation)return <Body color="muted">{store.discoveryLocation?
+  `موقع تجريبي · ${store.discoveryLocation.latitude}, ${store.discoveryLocation.longitude}`:
+  [store.address,store.city].filter(Boolean).join('، ')}</Body>;
  return <MapConfirmation key={url} url={url} hasPoint={!!store.discoveryLocation} preview={preview} compact={compact}/>;
 }

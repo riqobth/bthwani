@@ -1,5 +1,31 @@
 # Consistency review
 
+## Synthetic isolation
+
+The local profile owns disposable state. PostgreSQL, Kratos and the mail sink
+share a private network. A fixed bridge provides the two loopback endpoints
+needed by local host processes. The API rejects FCM configuration and has no
+external push worker. Local device features use synthetic coordinates and
+in-app previews. Existing production paths retain their behavior.
+
+Payment and ownership evidence is stored next to payout state under the same
+process lock. Atomic writes preserve readback across restarts. The selected
+profile reset removes these files. Local synthetic accounts use the reserved
+`example.invalid` domain. Password breach checks are disabled for this
+isolated profile to avoid external requests.
+
+The profile reset removes server-side synthetic state. Browser storage and
+device application caches can remain on the device until cleared separately.
+Account-scoped recovery is still checked against the current identity.
+
+Before the test files were removed, the isolated Docker test passed with the private network, loopback bridge,
+synthetic registration and rejection of a non-synthetic email. The rebuilt
+development profile passed all eight runtime checks. A Customer Web browser
+check used the synthetic location with device geolocation blocked and no
+external requests observed. All four application type checks passed.
+The Go race detector could not run on this host because a C compiler is
+unavailable. Ordinary Go tests include concurrent request coverage.
+
 ## Local reset and migration updates
 
 The current workflow resets a selected local profile without confirmation and

@@ -7,6 +7,9 @@ export function RouteMapPreview({ points }: { points: Point[] }) {
   const [selected, setSelected] = useState<Point | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const available = points.filter(validMapPoint);
+  const localSimulation = import.meta.env.DEV && typeof window !== 'undefined' &&
+    ['http://operator.localhost:60279','http://localhost:61103','http://127.0.0.1:61103',
+      'http://localhost:13000','http://127.0.0.1:13000'].includes(window.location.origin);
   const key = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
   // The locally provisioned browser key is restricted to these origins.
   const localOrigin = typeof window !== 'undefined' &&
@@ -21,7 +24,9 @@ export function RouteMapPreview({ points }: { points: Point[] }) {
       onClick={() => { setConfirmed(false); setSelected(point); }}>خريطة {point.label}</Button>)}</Space>
     <Modal open={Boolean(selected)} title={`خريطة ${selected?.label ?? ''}`}
       onCancel={close} footer={null} destroyOnHidden width={680}>
-      {!confirmed ? <Space orientation="vertical">
+      {localSimulation && selected ? <Typography.Text>
+        موقع تجريبي · {selected.latitude}, {selected.longitude}
+      </Typography.Text> : !confirmed ? <Space orientation="vertical">
         <Typography.Text>سيُرسل موقع هذه النقطة إلى خرائط Google لعرضها. هل تريد المتابعة؟</Typography.Text>
         <Button type="primary" onClick={() => setConfirmed(true)}>عرض الخريطة</Button>
       </Space> : links ? <Space orientation="vertical" style={{ width: '100%' }}>

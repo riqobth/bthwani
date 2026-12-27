@@ -5,6 +5,7 @@ import {Body,BrandIconAction,Button,Stack} from './components';
 import {useDesignTheme} from './theme/provider';
 import {storeLink} from './store-link';
 import {QR} from './qr';
+import {localSimulation} from './local-simulation';
 
 export function StoreShare({storeId,itemId,campaignId,merchant=false,iconOnly=false,statusColor}:{storeId:number;itemId?:number;campaignId?:number;merchant?:boolean;iconOnly?:boolean;statusColor?:string}){
  const theme=useDesignTheme();
@@ -15,6 +16,7 @@ export function StoreShare({storeId,itemId,campaignId,merchant=false,iconOnly=fa
  const link=url;
  async function share(){
   setStatus(undefined);
+  if(localSimulation){setStatus('manual');return;}
   try{
    if(!web)await Share.share({message:link});
    else if(navigator.share)await navigator.share({url:link});
@@ -26,8 +28,8 @@ export function StoreShare({storeId,itemId,campaignId,merchant=false,iconOnly=fa
  return <Stack gap="sm" alignItems={merchant?'center':undefined}>
   {merchant?<QR payload={link}/>:null}
   {merchant||status==='manual'?<Text selectable style={{color:statusColor??(iconOnly?theme.onBrand:theme.text)}}>{link}</Text>:null}
-  {iconOnly?<BrandIconAction label="مشاركة المتجر" icon={<Feather name="upload" size={21} color={theme.onBrand}/>} onPress={()=>void share()}/>:<Button compact variant="secondary" onPress={()=>void share()}>
-   {(web&&typeof navigator!=='undefined'&&!navigator.share?'نسخ رابط ':'مشاركة ')+(campaignId?'الحملة':itemId?'المنتج':'المتجر')}
+  {iconOnly?<BrandIconAction label={localSimulation?'عرض رابط المتجر':'مشاركة المتجر'} icon={<Feather name="upload" size={21} color={theme.onBrand}/>} onPress={()=>void share()}/>:<Button compact variant="secondary" onPress={()=>void share()}>
+   {(localSimulation?'عرض رابط ':web&&typeof navigator!=='undefined'&&!navigator.share?'نسخ رابط ':'مشاركة ')+(campaignId?'الحملة':itemId?'المنتج':'المتجر')}
   </Button>}
   {status?(statusColor?<Text role="status" accessibilityLiveRegion="polite" style={{color:statusColor}}>{status==='copied'?'تم نسخ الرابط':'يمكنك تحديد الرابط ونسخه يدويًا.'}</Text>:<Body role="status" color={iconOnly?'onBrand':undefined}>{status==='copied'?'تم نسخ الرابط':'يمكنك تحديد الرابط ونسخه يدويًا.'}</Body>):null}
  </Stack>;

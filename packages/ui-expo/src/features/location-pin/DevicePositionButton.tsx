@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {isStoreDiscoveryPoint,type StoreDiscoveryPoint} from '@bthwani/api-client';
 import {Body,Button,Stack} from '../../components';
 import {requestDevicePosition} from './device-position';
+import {localSimulation} from '../../local-simulation';
 
 export function DevicePositionButton({disabled,onLocation,label='استخدام موقع الجهاز'}:{
  disabled?:boolean;onLocation:(point:StoreDiscoveryPoint)=>void;label?:string;
@@ -26,7 +27,8 @@ export function DevicePositionButton({disabled,onLocation,label='استخدام 
   }
  }
  return <Stack gap="xs">
-  <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>{busy?'جارٍ تحديد الموقع…':label}</Button>
+  <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>{busy?'جارٍ تحديد الموقع…':
+   localSimulation?'استخدام موقع تجريبي':label}</Button>
   {message?<Body role="status" color="muted">{message}</Body>:null}
  </Stack>;
 }

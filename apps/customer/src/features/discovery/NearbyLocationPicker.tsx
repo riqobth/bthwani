@@ -5,6 +5,7 @@ import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {DevicePositionButton} from '@bthwani/ui-expo/device-position';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {addressOrigin,stillAuthorizedOrigin,type NearbyOrigin} from './nearby-stores';
+import {localSimulation} from '@bthwani/ui-expo/local-simulation';
 
 export function NearbyLocationPicker({api,session,scope,origin,onSelect,onStale,onClose}:{
  api:ReturnType<typeof productClient>;session?:Session;scope?:string;origin:NearbyOrigin|null;
@@ -30,7 +31,7 @@ export function NearbyLocationPicker({api,session,scope,origin,onSelect,onStale,
     <SectionTitle>موقع ترتيب المتاجر</SectionTitle>
     <Body color="muted">نحسب المسافة التقريبية بخط مستقيم من الموقع الذي تختاره. يبقى موقعك في هذا العرض ولا يُرسل للفرز.</Body>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
-     <DevicePositionButton label="استخدام موقع الجهاز للترتيب" onLocation={point=>onSelect({scope,label:'موقع الجهاز',point})}/>
+     <DevicePositionButton label="استخدام موقع الجهاز للترتيب" onLocation={point=>onSelect({scope,label:localSimulation?'موقع تجريبي':'موقع الجهاز',point})}/>
      {session&&scope?<Stack gap="xs">
       <SectionTitle>العناوين المحفوظة</SectionTitle>
       {current===undefined?<Body role="status">جارٍ تحميل العناوين…</Body>:current===null?<Stack gap="xs">

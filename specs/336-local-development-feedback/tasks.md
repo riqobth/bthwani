@@ -15,3 +15,10 @@
 - [x] T010 Verify each Android development client's launch settings in the generated manifest.
 - [x] T011 Preserve the verified API after failed builds and reject mismatched cold starts.
 - [x] T012 Refresh local migration checksums and support resetting changed migration history.
+
+## Synthetic service isolation
+
+- [x] T013 Isolate database and identity networking and test loopback access.
+- [x] T014 Restrict local identity addresses and keep recovery mail local.
+- [x] T015 Keep local device positions, map previews and exports synthetic.
+- [x] T016 Persist synthetic payment and ownership evidence across restarts.

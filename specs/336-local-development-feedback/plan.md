@@ -30,3 +30,11 @@ the Expo dev launcher with each role's fixed Metro address and verify the
 generated Android manifest. Publish API builds atomically with a binary and
 applied-schema record. Preserve the running process after a failed build and
 allow Air to retry on the next source edit.
+
+## Synthetic isolation
+
+Keep the existing local profile and use a fixed TCP bridge for loopback
+access to the private services. Reuse the local app endpoints to select
+synthetic device behavior. Persist payment evidence beside payout state.
+Verify the boundary with a disposable Compose project, provider restarts
+and focused application checks.

@@ -340,7 +340,8 @@ def check_profile_ports():
     # environment owns any of the shared loopback listeners.
     running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                   text=True).splitlines())
-    ports = {60280: "db" in running, 60281: "identity" in running,
+    ports = {60280: bool({"db", "local-bridge"} & running),
+             60281: bool({"identity", "local-bridge"} & running),
              60282: active("api"), 60283: active("payments"), gateway_port: active("gateway")}
     ports.update({app["ui_port"]: active(role) for role, app in apps.items()})
     for port, owned in ports.items():
@@ -351,7 +352,6 @@ def check_profile_ports():
                     sock.bind(("127.0.0.1", port))
             except OSError:
                 raise SystemExit(f"Port {port} is in use outside profile {profile}; stop its owning environment first.") from None
-    return running
 
 
 def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
@@ -363,9 +363,10 @@ def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
     binary = state / target_name
     record = state / (target_name + ".hash")
     if binary.is_file() and record.is_file() and record.read_text().strip() == expected:
-        return
+        return False
     run(*build_cmd, cwd=cwd)
     record.write_text(expected + "\n")
+    return True
 
 
 def all_browser_origins():
@@ -386,7 +387,7 @@ def gateway_routes():
     ]
 
 
-def ensure_shared(selected_roles, running):
+def ensure_shared(selected_roles):
     cache = Path(env["BTHWANI_CACHE"])
     common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
                   str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
@@ -428,25 +429,34 @@ def ensure_shared(selected_roles, running):
     build_if_changed("mail-sink", [root / "infra/dev/identity/mail-sink.go"],
                      ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "mail-sink",
                       "infra/dev/identity/mail-sink.go"])
+    bridge_changed = build_if_changed(
+        "local-bridge", [root / "infra/dev/local-bridge/main.go"],
+        ["env", "CGO_ENABLED=0", "go", "build", "-o", state / "local-bridge",
+         "infra/dev/local-bridge/main.go"])
     build_if_changed("synthetic-payment-provider",
                      [root / "backend/go.mod", root / "backend/go.sum",
                       *(p for p in (root / "backend/cmd/synthetic-payment-provider").glob("*.go")
                         if not p.name.endswith("_test.go"))],
                      ["go", "build", "-mod=readonly", "-o", state / "synthetic-payment-provider",
                       "./cmd/synthetic-payment-provider"], cwd=root / "backend")
-    if "db" not in running:
-        try:
-            run(*database_start_command(compose))
-        except sp.CalledProcessError:
-            raise SystemExit(
-                "Local PostgreSQL did not become healthy. Its data volume was preserved. "
-                "Inspect the Compose db logs and retry ./dev live up."
-            ) from None
+    # Reconcile network changes while retaining the existing database volume.
+    try:
+        run(*database_start_command(compose))
+    except sp.CalledProcessError:
+        raise SystemExit(
+            "Local PostgreSQL did not become healthy. Its data volume was preserved. "
+            "Inspect the Compose db logs and retry ./dev live up."
+        ) from None
     if not wait_database_ready(compose):
         raise SystemExit(
             "Local PostgreSQL is still unavailable. Its data volume was preserved. "
             "Inspect the Compose db logs and retry ./dev live up."
         )
+    # Release the old identity port when upgrading from direct publication.
+    run(*compose, "up", "--no-start", "--no-deps", "--pull", "never", "identity")
+    bridge_options = ["--force-recreate"] if bridge_changed else []
+    run(*compose, "up", "-d", "--wait", "--wait-timeout", "300", "--no-deps",
+        "--pull", "never", *bridge_options, "local-bridge")
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
     if not applied.exists() or applied.read_bytes() != schema:
         with tempfile.TemporaryDirectory(dir=state) as tmp:
@@ -548,8 +558,8 @@ def up(selected_roles):
         raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
     if version != "v24.24.0":
         raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
-    running = check_profile_ports()
-    common = ensure_shared(selected_roles, running)
+    check_profile_ports()
+    common = ensure_shared(selected_roles)
     launched_roles = []
     try:
         for role in selected_roles:
@@ -744,8 +754,8 @@ with (base_state / "lifecycle.lock").open("a") as lock:
                                           text=True, stderr=sp.DEVNULL).splitlines())
         except (OSError, sp.CalledProcessError):
             raise SystemExit("Cannot inspect the selected local Compose profile.") from None
-        if not {"db", "identity"}.issubset(running):
-            raise SystemExit("The selected local database or identity service is stopped.")
+        if not {"db", "identity", "local-bridge"}.issubset(running):
+            raise SystemExit("The selected local database, identity or bridge service is stopped.")
         failures = 0
         probes = smoke_probes(apps, selected, gateway_port, api_port, identity_port, services["payments"][0])
         for probe in probes:

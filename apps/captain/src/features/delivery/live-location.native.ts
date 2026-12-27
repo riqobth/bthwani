@@ -6,6 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
 import {nativeSessionFromToken,productClient,ServiceError} from '@bthwani/api-client';
 import {canContinueLocation,canRecoverLocation,startLocationCollection,stopLocationCollection} from './stop-location';
+import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
 
 const task='bthwani-captain-live-location';
 const key='bthwani.captain.live-location.v1';
@@ -13,6 +14,8 @@ type Saved={orderId:number;sessionId:string;token?:string;personId?:number;api:s
 export const trackingAvailable=Platform.OS==='android'||Platform.OS==='ios';
 const listeners=new Set<()=>void>();
 let current:number|null=null;
+let simulatedSession:string|null=null;
+let simulatedTimer:ReturnType<typeof setInterval>|undefined;
 let queue:Promise<unknown>=Promise.resolve();
 function serial<T>(work:()=>Promise<T>):Promise<T>{
  const next=queue.catch(()=>{}).then(work);queue=next;return next;
@@ -90,6 +93,8 @@ async function recoverPending(ids:number[],token?:string){
 }
 
 async function stopNative(){
+ if(simulatedTimer){clearInterval(simulatedTimer);simulatedTimer=undefined;}
+ simulatedSession=null;
  if(await Location.hasStartedLocationUpdatesAsync(task))await Location.stopLocationUpdatesAsync(task);
 }
 function connection(v:Saved,token=v.token){
@@ -150,15 +155,17 @@ export function reconcileTracking(ids:number[],token?:string){return serial(asyn
   }
  }
  if(saved.phase!=='active'||!ids.includes(saved.orderId)||
-    !await Location.hasStartedLocationUpdatesAsync(task)){await stopInternal();return;}
+    !(localSimulation?simulatedSession===saved.sessionId:await Location.hasStartedLocationUpdatesAsync(task))){await stopInternal();return;}
  update(saved.orderId);
 });}
-export function startTracking(id:number,token:string){return serial(async()=>{
+export function startTracking(id:number,token:string,destination?:{latitude:number;longitude:number}){return serial(async()=>{
  const {api,identity}=origins();if(!api||!identity||!nativeSessionFromToken(token))throw new Error('configuration');
- const foreground=await Location.requestForegroundPermissionsAsync();
- if(foreground.status!=='granted')throw new Error('permission');
- const background=await Location.requestBackgroundPermissionsAsync();
- if(background.status!=='granted')throw new Error('permission');
+ if(!localSimulation){
+  const foreground=await Location.requestForegroundPermissionsAsync();
+  if(foreground.status!=='granted')throw new Error('permission');
+  const background=await Location.requestBackgroundPermissionsAsync();
+  if(background.status!=='granted')throw new Error('permission');
+ }
  // Keep an unresolved scoped stop without blocking a different session.
  if(!await stopInternal())await quarantineSession();
  const sessionForProfile=nativeSessionFromToken(token);
@@ -166,11 +173,13 @@ export function startTracking(id:number,token:string){return serial(async()=>{
  const profile=await productClient(api,identity,'native').me(sessionForProfile);
  const saved:Saved={orderId:id,sessionId:uuid.v4(),token,personId:profile.personId,api,identity,phase:'starting'};
  const {client,session}=connection(saved);
+ const point=destination&&Number.isFinite(destination.latitude)&&Number.isFinite(destination.longitude)&&
+  Math.abs(destination.latitude)<=90&&Math.abs(destination.longitude)<=180?destination:syntheticLocation;
  // Persist the key before the request, including when its response is lost.
  await startLocationCollection({
   persistStarting:()=>persist(saved),
   startRemote:()=>client.startLiveLocation(session,id,saved.sessionId).then(()=>{}),
-  startNative:()=>Location.startLocationUpdatesAsync(task,{
+  startNative:()=>localSimulation?client.writeLiveLocation(session,id,saved.sessionId,point.latitude,point.longitude).then(()=>{}):Location.startLocationUpdatesAsync(task,{
    accuracy:Location.Accuracy.Balanced,timeInterval:15000,distanceInterval:25,
    showsBackgroundLocationIndicator:true,
    foregroundService:{notificationTitle:'بثواني · مهمة التوصيل',notificationBody:'تتم مشاركة موقعك أثناء المهمة'},
@@ -178,11 +187,19 @@ export function startTracking(id:number,token:string){return serial(async()=>{
   persistActive:()=>persist({...saved,phase:'active'}),
   recover:()=>stopInternal(saved.sessionId)
  });
+ if(localSimulation){
+  simulatedSession=saved.sessionId;
+  simulatedTimer=setInterval(()=>{void serial(async()=>{
+   if(simulatedSession===saved.sessionId)
+    await client.writeLiveLocation(session,id,saved.sessionId,point.latitude,point.longitude);
+  }).catch(()=>{});},15000);
+ }
  update(id);
 });}
 
 // Expo must register the task at module scope, including headless launches.
 TaskManager.defineTask<{locations:Location.LocationObject[]}>(task,async({data,error})=>{
+ if(localSimulation)return;
  if(error||!data?.locations?.length)return;
  let saved:Saved|null;try{saved=await read();}catch{return;}if(!saved||saved.phase!=='active')return;
  const point=data.locations[data.locations.length-1];

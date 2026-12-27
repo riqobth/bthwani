@@ -1,7 +1,9 @@
 import type {StoreDiscoveryPoint} from '@bthwani/api-client';
+import {localSimulation,syntheticLocation} from '../../local-simulation';
 
 // Browsers request permission only after the user selects the location action.
 export function requestDevicePosition():Promise<StoreDiscoveryPoint|null>{
+ if(localSimulation)return Promise.resolve(syntheticLocation);
  if(typeof navigator==='undefined'||!navigator.geolocation)return Promise.reject(new Error('unavailable'));
  return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
   position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude}),

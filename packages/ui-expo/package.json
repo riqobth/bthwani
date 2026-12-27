@@ -63,7 +63,8 @@
     "./storefront-fulfillment": "./src/storefront-fulfillment.tsx",
     "./store-sections": "./src/store-sections.tsx",
     "./location-pin-picker": "./src/features/location-pin/LocationPinPicker.tsx",
-    "./device-position": "./src/features/location-pin/DevicePositionButton.tsx"
+    "./device-position": "./src/features/location-pin/DevicePositionButton.tsx",
+    "./local-simulation": "./src/local-simulation.ts"
   },
   "peerDependencies": {
     "@expo/ui": "58.2.1",
