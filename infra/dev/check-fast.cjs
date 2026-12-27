@@ -191,11 +191,11 @@ function planChecks(files, options = {}) {
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
   const verificationToolFile = file =>
-    ['tools/verify-database.py', 'tools/generate-sqlc.py'].includes(file);
+    ['tools/verify-database.py', 'tools/generate-sqlc.py', 'tools/check-openapi-bindings.py'].includes(file);
   const docsFile = (file) =>
     /^docs\//.test(file) ||
     (/^tools\//.test(file) && !lockedMigrateFile(file) &&
-      !['tools/verify-database.py', 'tools/generate-sqlc.py'].includes(file)) ||
+      !['tools/verify-database.py', 'tools/generate-sqlc.py', 'tools/check-openapi-bindings.py'].includes(file)) ||
     file === 'README.md' ||
     file === 'AGENTS.md' ||
     file === 'SECURITY.md';
@@ -328,6 +328,25 @@ function planChecks(files, options = {}) {
     steps.push({
       id: 'sqlc-bindings', label: 'Generated SQL bindings',
       cmd: 'python3', args: ['-B', 'tools/generate-sqlc.py', '--check'], env: { SQLC: sqlc },
+    });
+  }
+  if (files.some(file => [
+    'backend/contracts/http/openapi.json',
+    'backend/internal/transport/httpapi/api.gen.go',
+    'packages/api-client/src/generated/api.generated.ts',
+    'tools/check-openapi-bindings.py',
+  ].includes(file))) {
+    const home = require('node:os').homedir();
+    const oapi = process.env.OAPI || resolveBin('oapi-codegen', 'BTHWANI_OAPI', [
+      path.join(home, '.local/share/bthwani/toolchain/oapi-codegen'),
+    ]);
+    const tsOpenapi = process.env.TS_OPENAPI || resolveBin('openapi-typescript', 'BTHWANI_TS_OPENAPI', [
+      path.join(home, '.local/share/bthwani/toolchain/ts-openapi-modules/.bin/openapi-typescript'),
+    ]);
+    steps.push({
+      id: 'openapi-bindings', label: 'Generated OpenAPI bindings',
+      cmd: 'python3', args: ['-B', 'tools/check-openapi-bindings.py'],
+      env: { OAPI: oapi, TS_OPENAPI: tsOpenapi },
     });
   }
   if (files.some(lockedMigrateFile)) {

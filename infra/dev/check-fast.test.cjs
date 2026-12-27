@@ -105,3 +105,12 @@ test("ci_scope changes run ci-gate-tests without duplicating ci-scope-tests", ()
   assert.ok(scopeIds.includes("ci-gate-tests"));
   assert.ok(!scopeIds.includes("ci-scope-tests"));
 });
+
+test("OpenAPI contract and binding changes trigger openapi-bindings", () => {
+  for (const file of [
+    "backend/contracts/http/openapi.json",
+    "backend/internal/transport/httpapi/api.gen.go",
+    "packages/api-client/src/generated/api.generated.ts",
+    "tools/check-openapi-bindings.py",
+  ]) assert.ok(ids([file]).includes("openapi-bindings"), file);
+});
