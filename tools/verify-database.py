@@ -115,6 +115,7 @@ def main():
             # Keep committed concurrent refund fixtures out of the restore database.
             sql("CREATE DATABASE refund_check TEMPLATE stores;")
             sql((RETURN_TESTS / "refund_seed.sql").read_text(), "refund_check")
+            sql((RETURN_TESTS / "payment_readback_verify.sql").read_text(), "refund_check")
             sql((RETURN_TESTS / "refund_verify.sql").read_text(), "refund_check")
             subject = "00000000-0000-4000-8000-000000000101"
             version = sql(

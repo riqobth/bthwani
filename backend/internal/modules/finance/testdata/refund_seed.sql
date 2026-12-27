@@ -3,7 +3,8 @@
 SET session_replication_role=replica;
 INSERT INTO identity.people(id) VALUES (900101),(900102),(900103);
 INSERT INTO identity.identity_links(provider_subject,person_id)
-VALUES ('00000000-0000-4000-8000-000000000101',900101);
+VALUES ('00000000-0000-4000-8000-000000000101',900101),
+       ('00000000-0000-4000-8000-000000000102',900102);
 INSERT INTO operators.operators(id,person_id,state) VALUES (900101,900101,'active');
 INSERT INTO finance.synthetic_refund_approvers(person_id) VALUES (900101);
 INSERT INTO merchants.merchants(id,person_id,state) VALUES (900103,900103,'active');
@@ -43,4 +44,15 @@ SELECT n*10+1,900103,400 FROM generate_series(900101,900104) n UNION ALL
 SELECT n*10+2,900103,-400 FROM generate_series(900101,900104) n UNION ALL
 SELECT n*10+2,900102,350 FROM generate_series(900101,900104) n UNION ALL
 SELECT n*10+2,900104,50 FROM generate_series(900101,900104) n;
+INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
+VALUES ('00000000-0000-4000-8000-000000000301',900104,900102,1,400,'USD',9001041);
+INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+VALUES (900105,'00000000-0000-4000-8000-000000000105',900102,900104,'cancelled','USD',400);
+INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor)
+VALUES (9001051,'order_hold:900105','order_hold',900105,'USD',400),
+       (9001052,'order_release:900105','order_release',900105,'USD',400);
+INSERT INTO finance.postings(entry_id,account_id,amount_minor)
+VALUES (9001051,900101,-400),(9001051,900103,400),(9001052,900101,400),(9001052,900103,-400);
+INSERT INTO finance.order_payment_attempts(request_id,order_id,customer_person_id,order_revision,amount_minor,currency,hold_entry_id)
+VALUES ('00000000-0000-4000-8000-000000000305',900105,900102,1,400,'USD',9001051);
 SET session_replication_role=origin;
