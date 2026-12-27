@@ -1,0 +1,374 @@
+import type {
+ ActiveServiceArea,
+ CatalogItem,
+ DraftProfile,
+ MerchantAgreementVersion,
+ productClient,
+ Session,
+ Store,
+ StoreBranch,
+ StoreBranchInput,
+ StoreCaptain,
+ WalletBalance,
+} from '@bthwani/api-client';
+import { Banner, Body, Button, Stack } from '@bthwani/ui-expo/components';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import { FinancePanel } from '../agreements/FinancePanel';
+import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
+import { CaptainsPanel } from '../captains/CaptainsPanel';
+import { visibleCatalogAttempt, type CatalogAttempt } from '../catalog/catalog-attempt';
+import type { StockReviewFilter } from '../catalog/catalog-list';
+import { CatalogPanel } from '../catalog/CatalogPanel';
+import type { useMerchantCatalog } from '../catalog/useMerchantCatalog';
+import type { StockInspection } from '../inventory/contracts';
+import { OrdersPanel } from '../orders/OrdersPanel';
+import type { useMerchantOrders } from '../orders/useMerchantOrders';
+import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
+import { StoreStaffPanel } from '../staff/StoreStaffPanel';
+import { AvailabilityRecovery } from '../stores/AvailabilityRecovery';
+import type { BranchSave } from '../stores/BranchesPanel';
+import { StoreSettingsPanel } from '../stores/StoreSettingsPanel';
+import type { useStoreAvailability } from '../stores/useStoreAvailability';
+import { MerchantOverview } from './MerchantOverview';
+import type { StoreSettingsSection } from './StoreSettingsNavigation';
+import type { useStoreOrderSummary } from './useStoreOrderSummary';
+import type { WorkspaceSection } from './WorkspaceNavigation';
+
+function SectionContent({active, children}: {active: boolean; children: ReactNode}) {
+ return (
+  <View
+   style={{display: active ? 'flex' : 'none'}}
+   accessibilityElementsHidden={!active}
+   importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+  >
+   {children}
+  </View>
+ );
+}
+
+type AvailabilityApi = ReturnType<typeof useStoreAvailability>;
+type CatalogApi = ReturnType<typeof useMerchantCatalog>;
+type OrdersApi = ReturnType<typeof useMerchantOrders>;
+type OrderSummaryApi = ReturnType<typeof useStoreOrderSummary>;
+
+type Props = {
+ client: ReturnType<typeof productClient>;
+ session: Session;
+ selected: Store;
+ section: WorkspaceSection;
+ settingsSection: StoreSettingsSection;
+ onChangeSettingsSection: (section: StoreSettingsSection) => void;
+ onSetSection: (section: WorkspaceSection) => void;
+ wide: boolean;
+ busy: boolean;
+ logoutPending: boolean;
+ workspaceIncomplete: boolean;
+ onReloadWorkspace: () => void;
+ profile: DraftProfile | null;
+ onProfileChange: (next: DraftProfile) => void;
+ onSaveProfile: (input: DraftProfile) => Promise<void>;
+ activeServiceAreas: ActiveServiceArea[] | null;
+ onReloadAreas: () => void;
+ availabilityOps: Pick<AvailabilityApi, 'availability' | 'availabilityVerified' | 'pendingAvailability' | 'saveAvailability' | 'recoverAvailability' | 'reloadAvailability'>;
+ onReadBranches: () => Promise<StoreBranch[] | null>;
+ onSaveBranch: (branchId: string, input: StoreBranchInput) => Promise<BranchSave>;
+ items: CatalogItem[] | null;
+ catalogStockRequest: {scope: string; storeId: number; itemId: number | StockReviewFilter} | null;
+ onStockRequestHandled: () => void;
+ catalogueAttempt: CatalogAttempt | null;
+ stockDetail: StockInspection | null;
+ onCloseStock: () => void;
+ catalog: CatalogApi;
+ orderSummary: OrderSummaryApi;
+ orderOps: Pick<OrdersApi, 'orders' | 'orderFilter' | 'orderLookup' | 'orderCutoffs' | 'moreOrders' | 'refreshOrders' | 'acknowledgeReview' | 'recordReturn' | 'transitionStoreOrder' | 'dispatchCaptain'>;
+ onOpenCatalog: (itemId: number | StockReviewFilter | null) => Promise<boolean>;
+ onClearCatalogAccess: () => void;
+ onRefreshOrderStock: () => void;
+ onRefreshIntake: (section: StoreSettingsSection) => Promise<boolean>;
+ rawSectionIsOverview: () => boolean;
+ wallets: WalletBalance[];
+ walletState: 'ready' | 'unavailable';
+ onRefreshWallets: () => void;
+ agreements: {storeId: number; versions: MerchantAgreementVersion[]} | null;
+ onLoadAgreements: () => void;
+ onConsentAgreement: (versionId: string) => void;
+ onClearAgreementAccess: () => void;
+ captains: StoreCaptain[] | null;
+ onSetStoreCaptain: (personId: number, active: boolean) => Promise<boolean>;
+};
+
+export function MerchantWorkspaceSections({
+ client,
+ session,
+ selected,
+ section,
+ settingsSection,
+ onChangeSettingsSection,
+ onSetSection,
+ wide,
+ busy,
+ logoutPending,
+ workspaceIncomplete,
+ onReloadWorkspace,
+ profile,
+ onProfileChange,
+ onSaveProfile,
+ activeServiceAreas,
+ onReloadAreas,
+ availabilityOps,
+ onReadBranches,
+ onSaveBranch,
+ items,
+ catalogStockRequest,
+ onStockRequestHandled,
+ catalogueAttempt,
+ stockDetail,
+ onCloseStock,
+ catalog,
+ orderSummary,
+ orderOps,
+ onOpenCatalog,
+ onClearCatalogAccess,
+ onRefreshOrderStock,
+ onRefreshIntake,
+ rawSectionIsOverview,
+ wallets,
+ walletState,
+ onRefreshWallets,
+ agreements,
+ onLoadAgreements,
+ onConsentAgreement,
+ onClearAgreementAccess,
+ captains,
+ onSetStoreCaptain,
+}: Props) {
+ const scope = client.context(session);
+ const visibleAttempt = visibleCatalogAttempt(catalogueAttempt, scope, selected.id);
+ const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
+ const {orders} = orderOps;
+ return (
+  <>
+   {workspaceIncomplete ? (
+    <Banner tone="warning">
+     <Stack gap="sm">
+      <Body>تعذّر تحديث بعض بيانات هذا المتجر.</Body>
+      <Button disabled={busy} onPress={onReloadWorkspace}>إعادة تحميل بيانات المتجر</Button>
+     </Stack>
+    </Banner>
+   ) : null}
+   {section === 'overview' && profile?.stage === 'published' ? (
+    <StoreAgreementReadiness
+     client={client}
+     session={session}
+     storeId={selected.id}
+     active
+     onDenied={onClearAgreementAccess}
+     onOpen={() => {
+      onSetSection('finance');
+      void onLoadAgreements();
+     }}
+    />
+   ) : null}
+   {section === 'overview' ? (
+    <MerchantOverview
+     client={client}
+     session={session}
+     storeId={selected.id}
+     wide={wide}
+     orders={orders}
+     summary={orderSummary.summary}
+     attentionRevision={orderSummary.revision}
+     onRefreshSummary={orderSummary.refresh}
+     onOpenCatalog={onOpenCatalog}
+     onCatalogDenied={onClearCatalogAccess}
+     onSettings={async next => {
+      const refreshed = await onRefreshIntake(next);
+      if (refreshed && rawSectionIsOverview()) {
+       onChangeSettingsSection(next);
+       onSetSection('store');
+       return true;
+      }
+      return false;
+     }}
+     busy={busy}
+     onOrders={() => {
+      onSetSection('orders');
+      void orderOps.refreshOrders('all', [], false, null);
+     }}
+     onActiveOrders={() => {
+      onSetSection('orders');
+      void orderOps.refreshOrders('active', [], false, null);
+     }}
+     onPendingOrders={() => {
+      onSetSection('orders');
+      void orderOps.refreshOrders('pending', [], false, null);
+     }}
+     onPastOrders={() => {
+      onSetSection('orders');
+      void orderOps.refreshOrders('past', [], false, null);
+     }}
+     onOrder={id => {
+      onSetSection('orders');
+      void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);
+     }}
+    />
+   ) : null}
+   <SectionContent active={section === 'store'}>
+    <StoreSettingsPanel
+     key={`${scope ?? 'unverified'}:${selected.id}`}
+     client={client}
+     session={session}
+     store={selected}
+     settingsSection={settingsSection}
+     onChangeSection={onChangeSettingsSection}
+     profile={profile}
+     availability={availability}
+     activeServiceAreas={activeServiceAreas}
+     availabilityVerified={!!availability && availabilityVerified}
+     availabilityBlocked={!!pendingAvailability || !availabilityVerified}
+     availabilityRecovery={
+      <AvailabilityRecovery
+       pending={pendingAvailability}
+       verified={!!availability && availabilityVerified}
+       busy={busy}
+       onRecover={action => void availabilityOps.recoverAvailability(action)}
+       onReload={() => void availabilityOps.reloadAvailability()}
+      />
+     }
+     busy={busy}
+     onProfileChange={onProfileChange}
+     onSaveProfile={onSaveProfile}
+     onReloadAreas={onReloadAreas}
+     onSaveAvailability={availabilityOps.saveAvailability}
+     onReadBranches={onReadBranches}
+     onSaveBranch={onSaveBranch}
+    />
+   </SectionContent>
+   <SectionContent active={section === 'catalog'}>
+    {items ? (
+     <CatalogPanel
+      key={`catalogue-${selected.id}`}
+      items={items}
+      gtinAccess={{client, session, storeId: selected.id, active: section === 'catalog' && !logoutPending}}
+      busy={busy}
+      pending={visibleAttempt}
+      creationBlocked={!scope || (!!catalogueAttempt && !visibleAttempt)}
+      onCreateShared={catalog.createSharedOffer}
+      onCatalogueChanged={catalog.refreshSharedCatalogue}
+      detail={stockDetail?.storeId === selected.id ? stockDetail : null}
+      onStock={catalog.loadStock}
+      active={section === 'catalog' && !logoutPending}
+      stockRequest={catalogStockRequest?.scope === scope && catalogStockRequest?.storeId === selected.id ? catalogStockRequest.itemId : null}
+      onStockRequestHandled={onStockRequestHandled}
+      onCloseStock={onCloseStock}
+      stockHistory={catalog.stockHistory}
+      stockLocations={catalog.stockLocations}
+      stockCounts={catalog.stockCounts}
+      stockReceiving={catalog.stockReceiving}
+      purchases={catalog.purchases}
+      purchaseBatches={catalog.purchaseBatches}
+      shipments={catalog.shipments}
+      onUpdate={catalog.updateCatalogItem}
+     />
+    ) : (
+     <Stack gap="sm">
+      <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
+      <Button disabled={busy} onPress={onRefreshOrderStock}>تحديث المنتجات والمخزون</Button>
+     </Stack>
+    )}
+   </SectionContent>
+   <SectionContent active={section === 'orders'}>
+    <Stack gap="lg">
+     {orders ? (
+      <OrdersPanel
+       client={client}
+       session={session}
+       storeId={selected.id}
+       key={selected.id}
+       orders={orders === 'unavailable' ? null : orders}
+       attentionRevision={orderSummary.revision}
+       attentionActive={section === 'orders' && !logoutPending}
+       filter={orderOps.orderFilter}
+       onFilter={filter => orderOps.refreshOrders(filter, [], false, null)}
+       lookup={orderOps.orderLookup}
+       onLookup={id => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, id)}
+       onCloseLookup={() => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs, false, null)}
+       onNewer={orderOps.orderLookup === null && orderOps.orderCutoffs.length ? () => orderOps.refreshOrders(orderOps.orderFilter, orderOps.orderCutoffs.slice(0, -1), false) : undefined}
+       onOlder={
+        orderOps.orderLookup === null && orderOps.moreOrders && Array.isArray(orders) && orders.length
+         ? () => {
+            const last = orders.at(-1)?.id;
+            if (last !== undefined) void orderOps.refreshOrders(orderOps.orderFilter, [...orderOps.orderCutoffs, last], false);
+           }
+         : undefined
+       }
+       pickupEnabled={availabilityVerified ? availability?.pickupEnabled : undefined}
+       busy={busy}
+       onRefresh={() => {
+        orderSummary.refresh();
+        void orderOps.refreshOrders();
+       }}
+       onDispatchCaptain={orderOps.dispatchCaptain}
+       onTransition={orderOps.transitionStoreOrder}
+       onAcknowledgeReview={orderOps.acknowledgeReview}
+       onRecordReturn={orderOps.recordReturn}
+      />
+     ) : null}
+    </Stack>
+   </SectionContent>
+   <SectionContent active={section === 'promotions'}>
+    <MarketingWorkspace
+     key={`marketing-${selected.id}`}
+     active={section === 'promotions' && !logoutPending}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     storeName={selected.name}
+     disabled={busy}
+     onOpenStock={id => {
+      void onOpenCatalog(id);
+     }}
+     onOpenOrders={() => {
+      onSetSection('orders');
+      void orderOps.refreshOrders('all', [], false, null);
+     }}
+    />
+   </SectionContent>
+   <SectionContent active={section === 'finance'}>
+    {profile?.stage === 'published' ? (
+     <StoreAgreementReadiness
+      client={client}
+      session={session}
+      storeId={selected.id}
+      active={section === 'finance'}
+      onDenied={onClearAgreementAccess}
+     />
+    ) : null}
+    <FinancePanel
+     key={`finance-${selected.id}`}
+     wallets={wallets}
+     walletState={walletState}
+     busy={busy}
+     onWallets={onRefreshWallets}
+     versions={agreements?.storeId === selected.id ? agreements.versions : null}
+     onLoad={onLoadAgreements}
+     onConsent={onConsentAgreement}
+    />
+   </SectionContent>
+   <SectionContent active={section === 'staff'}>
+    <StoreStaffPanel
+     key={`staff-${selected.id}`}
+     active={section === 'staff' && !logoutPending}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     disabled={busy}
+    />
+   </SectionContent>
+   <SectionContent active={section === 'captains'}>
+    {captains ? <CaptainsPanel captains={captains} busy={busy} onSetCaptain={onSetStoreCaptain} /> : null}
+   </SectionContent>
+  </>
+ );
+}
