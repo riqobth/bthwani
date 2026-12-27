@@ -87,6 +87,10 @@ INSERT INTO finance.order_tenders(order_id,mode) VALUES (900108,'mixed');
 INSERT INTO finance.order_tender_splits(order_id,wallet_minor,cash_minor,currency) VALUES (900108,250,150,'USD');
 INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
 VALUES (900107,'captain',900107,'earned','USD',0);
+INSERT INTO finance.accounts(id,owner_type,owner_id,account_kind,currency,balance_minor)
+VALUES (900108,'captain',900107,'escrow','USD',0);
+INSERT INTO finance.postings(entry_id,account_id,amount_minor)
+VALUES (9001061,900105,-400),(9001061,900108,400),(9001062,900108,-400),(9001062,900105,400);
 INSERT INTO finance.journal_entries(id,idempotency_key,reference_type,reference_id,currency,amount_minor,settled_commission_bps)
 VALUES (9001081,'order_hold:900108','order_hold',900108,'USD',250,NULL),
        (9001082,'synthetic-mixed-collect','cod_collect',900108,'USD',150,NULL),

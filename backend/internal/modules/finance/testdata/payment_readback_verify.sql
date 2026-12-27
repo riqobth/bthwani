@@ -31,6 +31,12 @@ BEGIN
  THEN RAISE EXCEPTION 'corrupt cash or mixed collection verified'; END IF;
 END;
 $$;
+UPDATE finance.postings SET amount_minor=amount_minor+1 WHERE entry_id=9001041 AND account_id=900101;
+DO $$
+BEGIN
+ IF finance.has_verified_order_payment(900104) THEN RAISE EXCEPTION 'corrupt wallet source verified'; END IF;
+END;
+$$;
 SET LOCAL ROLE scope_runtime;
 DO $$
 BEGIN
