@@ -4,8 +4,10 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO identity.identity_links(provider_subject,person_id)
 VALUES ('00000000-0000-4000-8000-000000902002',902002);
 INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (902002,902002);
+INSERT INTO catalog.product_categories(id,name_ar,name_en,aliases) OVERRIDING SYSTEM VALUE
+VALUES (902002,'تصنيف الاستيراد التجريبي','Synthetic import category','{}');
 INSERT INTO catalog.shared_products(id,title,category_id) OVERRIDING SYSTEM VALUE
-VALUES (902002,'Synthetic import product',1);
+VALUES (902002,'Synthetic import product',902002);
 INSERT INTO catalog.shared_variants(id,product_id,label) OVERRIDING SYSTEM VALUE
 VALUES (902002,902002,'Unit');
 SET LOCAL session_replication_role=origin;

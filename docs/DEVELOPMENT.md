@@ -510,6 +510,11 @@ entire migration stream. Follow this sequence.
 6. Create a fresh database and apply the full stream. Verify runtime privileges,
    orders, inventory, finance, concurrency, recovery and affected journeys.
 
+Routine groups can refer to views and routines created later in the stream.
+The isolated database verifier recompiles every product SQL and PL/pgSQL routine
+with body checking enabled after installation, then rolls back the replacements.
+Behavioral checks remain necessary for SQL executed inside PL/pgSQL routines.
+
 If an environment contains real data or a persistent consumer needs the old
 history, preserve its commitments through an authorized transition. Correct
 its schema with forward migrations and verify the upgrade path. Every migration
@@ -519,7 +524,7 @@ when all records are synthetic.
 
 ### Dependency-aware update loop
 
-On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification. Run fresh SQL bindings with `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py`. The generator stages the migrations and adapts sqlc’s handling of the function rename in migration 224. The canonical migration remains unchanged.
+On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification. Run fresh SQL bindings with `SQLC=/path/to/sqlc python3 -B tools/generate-sqlc.py`. The generator stages the canonical migrations and domain queries in an isolated workspace.
 
 | Changed input | Required local behavior when applicable |
 | --- | --- |

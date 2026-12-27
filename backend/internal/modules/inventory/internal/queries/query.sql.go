@@ -1165,44 +1165,6 @@ func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]b
 	return receipt, err
 }
 
-const recordStockShipment = `-- name: RecordStockShipment :one
-SELECT inventory.record_stock_shipment($1::uuid,$2::bigint,
- $3::bigint,$4::uuid,$5::uuid,
- $6::uuid,$7::uuid,$8::text,$9::integer,
- $10::text)::jsonb AS result
-`
-
-type RecordStockShipmentParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	TargetOffer int64
-	RequestKey  pgtype.UUID
-	ShipmentKey pgtype.UUID
-	Stock       pgtype.UUID
-	Branch      pgtype.UUID
-	Action      string
-	Units       int32
-	Reference   string
-}
-
-func (q *Queries) RecordStockShipment(ctx context.Context, arg RecordStockShipmentParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, recordStockShipment,
-		arg.Subject,
-		arg.TargetStore,
-		arg.TargetOffer,
-		arg.RequestKey,
-		arg.ShipmentKey,
-		arg.Stock,
-		arg.Branch,
-		arg.Action,
-		arg.Units,
-		arg.Reference,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const recordStockShipmentLot = `-- name: RecordStockShipmentLot :one
 SELECT inventory.record_stock_shipment_lot($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,

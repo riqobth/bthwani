@@ -16,8 +16,6 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "backend/database/migrations"
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
-BOUNDARY = 54
-RETURN_CONTRACT_BOUNDARY = 55
 RETURN_TESTS = ROOT / "backend/internal/modules/finance/testdata"
 
 
@@ -33,8 +31,8 @@ def run(args, **kwargs):
 
 def main():
     versions = [int(p.name.split("_", 1)[0]) for p in sorted(MIGRATIONS.glob("*.sql"))]
-    if versions != list(range(1, len(versions) + 1)) or len(versions) <= BOUNDARY:
-        raise SystemExit("Migration versions must be contiguous and include the verified boundary")
+    if not versions or versions != list(range(1, len(versions) + 1)):
+        raise SystemExit("Migration versions must be nonempty and contiguous")
 
     with tempfile.TemporaryDirectory(prefix="bthwani-db-check-") as temporary:
         executor = str(Path(temporary) / "migrate")
@@ -77,7 +75,7 @@ def main():
                     raise RuntimeError("Unexpected migration count: " + result.stdout.strip())
 
             def fingerprint(database="stores"):
-                return sql("SELECT count(*) || ':' || md5(string_agg(row_to_json(c)::text, ',' ORDER BY id)) "
+                return sql("SELECT count(*) || ':' || md5(coalesce(string_agg(row_to_json(c)::text, ',' ORDER BY id), '')) "
                            "FROM catalog.product_categories c;", database)
 
             def privileges(database="stores"):
@@ -90,26 +88,81 @@ def main():
                              "to_regprocedure('finance.partial_inspected_wallet_refund_candidate_legacy(bigint,bigint)') IS NULL;", database)
                 if result != "f|f|t|f|t":
                     raise RuntimeError("Unexpected runtime privileges: " + result)
+                public_routines = sql("""
+                    SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                    CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                    WHERE n.nspname NOT IN ('pg_catalog','information_schema','public')
+                      AND n.nspname !~ '^pg_' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+                      AND NOT EXISTS (SELECT FROM pg_depend d
+                          WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e');
+                """, database)
+                if public_routines != "0":
+                    raise RuntimeError("Product routines must not grant EXECUTE to PUBLIC")
+                private_access = sql("""
+                    SELECT has_function_privilege('scope_runtime','merchants.ensure_store_availability()','EXECUTE'),
+                        has_function_privilege('scope_runtime',
+                            'catalog.insert_shared_catalogue_offer(uuid,bigint,bigint,uuid,text,bigint,text,integer,boolean)','EXECUTE'),
+                        has_function_privilege('scope_runtime',
+                            'inventory.apply_stock_receipt(uuid,bigint,bigint,uuid,uuid,integer,text)','EXECUTE');
+                """, database)
+                if private_access != "f|f|f":
+                    raise RuntimeError("Runtime access must go through the owning authorization routines")
 
-            migrate(BOUNDARY, BOUNDARY)
-            if not fingerprint().startswith("15:"):
-                raise RuntimeError("Reference data was not installed at the migration boundary")
-            sql("UPDATE catalog.product_categories SET name_en='Synthetic migration sentinel' WHERE id=1;")
+            def validate_routines():
+                # Function groups can refer to views and routines created later in the
+                # stream. Recompile them after installation with body checking enabled.
+                # The transaction rolls back all replacements and preserves the schema.
+                checked = int(sql("""
+                    BEGIN;
+                    SET LOCAL check_function_bodies = on;
+                    DO $validation$
+                    DECLARE routine record; checked integer := 0;
+                    BEGIN
+                        FOR routine IN
+                            SELECT p.oid, n.nspname, p.proname,
+                                   pg_get_function_identity_arguments(p.oid) AS arguments
+                            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                            JOIN pg_language l ON l.oid=p.prolang
+                            WHERE n.nspname NOT IN ('pg_catalog','information_schema','public')
+                              AND n.nspname !~ '^pg_' AND p.prokind='f'
+                              AND l.lanname IN ('sql','plpgsql')
+                              AND NOT EXISTS (SELECT FROM pg_depend d
+                                  WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
+                            ORDER BY n.nspname,p.proname,p.oid
+                        LOOP
+                            BEGIN
+                                EXECUTE pg_get_functiondef(routine.oid);
+                            EXCEPTION WHEN OTHERS THEN
+                                RAISE EXCEPTION 'Invalid routine %.%(%) [%] %',
+                                    routine.nspname, routine.proname, routine.arguments, SQLSTATE, SQLERRM;
+                            END;
+                            checked := checked + 1;
+                        END LOOP;
+                        PERFORM set_config('bthwani.validation_count', checked::text, true);
+                    END;
+                    $validation$;
+                    SELECT current_setting('bthwani.validation_count');
+                    ROLLBACK;
+                """))
+                if checked == 0:
+                    raise RuntimeError("No product routines were validated")
+                return checked
+
+            migrate(expected=len(versions))
+            checked_routines = validate_routines()
+            if not fingerprint().startswith("0:") or sql("SELECT count(*) FROM catalog.product_category_terms;") != "0":
+                raise RuntimeError("Product categories must be created by an Operator")
+            sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
             before = fingerprint()
-            migrate(RETURN_CONTRACT_BOUNDARY, RETURN_CONTRACT_BOUNDARY - BOUNDARY)
             sql((RETURN_TESTS / "return_evidence_seed.sql").read_text())
             snapshots = ("SELECT jsonb_agg(finance.return_evidence_snapshot(id,id) ORDER BY id) "
                          "FROM commerce.orders WHERE id IN (900001,900002);")
-            old_snapshots = sql(snapshots)
-            if old_snapshots == "" or old_snapshots == "null":
-                raise RuntimeError("Return evidence fixture was not readable before upgrade")
-            migrate(expected=len(versions) - RETURN_CONTRACT_BOUNDARY)
-            if sql(snapshots) != old_snapshots:
-                raise RuntimeError("Return evidence changed across the contract migration")
+            if sql(snapshots) in ("", "null"):
+                raise RuntimeError("Return evidence fixture was not readable after installation")
             sql((RETURN_TESTS / "return_evidence_verify.sql").read_text())
             sql((RETURN_TESTS / "return_evidence_cleanup.sql").read_text())
             if fingerprint() != before:
-                raise RuntimeError("Reference data changed during migration")
+                raise RuntimeError("Reference data changed during verification")
             migrate(expected=0)
             privileges()
 
@@ -295,7 +348,7 @@ def main():
             if fingerprint("restored") != before:
                 raise RuntimeError("Restored data does not match the migrated database")
             privileges("restored")
-            print(f"PASS isolated migration 1–{BOUNDARY}, return contract upgrade to {versions[-1]}, "
+            print(f"PASS isolated fresh migration 1–{versions[-1]}, {checked_routines} validated routines, repeat, "
                   "refunds, site publishing, coupon limits and cancellation, concurrent retries, evidence, data, privileges and restore")
         finally:
             if container:
