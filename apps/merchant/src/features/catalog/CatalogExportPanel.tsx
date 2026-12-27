@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
-import {Banner,Body,Button,Card,ItemTitle} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,ItemTitle} from '@bthwani/ui/components';
 import type {GTINAccess} from './GTINLookup';
 import {catalogExportChunks} from './catalog-export';
 import {readCatalogBarcodes} from './catalog-export-barcodes';
 import {shareCatalogCSV} from './share-offers';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 
 export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean}){
  const [chunks,setChunks]=useState<{number:number;csv:string}[]|null>(null);

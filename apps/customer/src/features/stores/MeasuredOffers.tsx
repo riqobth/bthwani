@@ -2,7 +2,7 @@ import {
  formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
  type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,
 } from '@bthwani/api-client';
-import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 import {uuid} from 'expo';
 import {useEffect,useRef,useState} from 'react';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/measured-pagination';

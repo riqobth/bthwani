@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Banner,Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 import type {Session,StoreSchedulePreview as Preview,WeeklyHours,productClient} from '@bthwani/api-client';
 
 function currentAdenMinute(){

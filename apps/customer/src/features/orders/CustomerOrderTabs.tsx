@@ -1,5 +1,5 @@
 import {router} from 'expo-router';
-import {Button,Row} from '@bthwani/ui-expo/components';
+import {Button,Row} from '@bthwani/ui/components';
 
 export function CustomerOrderTabs({active,savedCount=0,disabled=false}:{
  active:'orders'|'carts';savedCount?:number;disabled?:boolean;

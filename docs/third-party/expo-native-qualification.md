@@ -5,7 +5,7 @@
 The three apps use Expo SDK 58. Select native modules by BTHWANI responsibility,
 using the installed SDK's bundled native module versions and the workspace lock.
 Keep the shared Expo runtime and TypeScript versions aligned across the three
-apps and ui-expo. Native module changes require a compatible development client
+apps and ui/src/expo. Native module changes require a compatible development client
 to be rebuilt before device verification.
 The historical Samrim archive is an ideas reference only. Its package list is
 not a requirement for this product.

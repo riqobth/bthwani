@@ -1,5 +1,5 @@
 import type { ReplenishmentEvidence } from '@bthwani/api-client';
-import { Banner, Body, Button, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Field, Stack } from '@bthwani/ui/components';
 import { useEffect, useRef, useState } from 'react';
 import { replenishmentEstimate } from './replenishment';
 

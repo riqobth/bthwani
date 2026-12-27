@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type CustomerStoreReview,type PublicStoreReview,type Session,validDraftText} from '@bthwani/api-client';
-import {Banner,Body,Button,EmptyState,Field,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Banner,Body,Button,EmptyState,Field,SkeletonCard,Stack} from '@bthwani/ui/components';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import type { ProductClient as Client } from '@bthwani/api-client';
 
 function validReview(v:string){return !!v&&Array.from(v).length<=500&&validDraftText(v)}

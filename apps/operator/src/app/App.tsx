@@ -1,4 +1,4 @@
-import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
+import { controlMetrics,layout,spacing } from '@bthwani/design-system';
 import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip } from 'antd';
 import {useEffect,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
@@ -7,7 +7,7 @@ import {OperatorIcon} from '../ui/OperatorIcon';
 import {operatorDestination,type OperatorSectionView} from '../ui/operator-destination';
 import {matchesOperatorSearch} from '../ui/navigation-search';
 import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign,type OperatorOrderMonitorFilters} from '@bthwani/api-client';
-import {themes} from '@bthwani/design-tokens';
+import {themes} from '@bthwani/design-system';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import {OperatorProfileMenu} from '../features/auth/OperatorProfileMenu';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import type {productClient,SetStoreAvailabilityInput,StoreAvailability} from '@bthwani/api-client';
 
 type Props={

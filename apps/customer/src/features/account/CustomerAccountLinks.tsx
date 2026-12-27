@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {AccountMenuRow,Body,Stack} from '@bthwani/ui-expo/components';
+import {AccountMenuRow,Body,Stack} from '@bthwani/ui/components';
 
 export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security'|'favorites'|'parcels'|'rides'|'shopping';
 

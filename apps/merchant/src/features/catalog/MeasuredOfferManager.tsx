@@ -15,7 +15,7 @@ import {
   Body,
   Button,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { merchantMeasuredOfferSlot } from "./catalogue-command-storage";
 import type { MeasuredOfferCommand } from "./measured-offer-slot";

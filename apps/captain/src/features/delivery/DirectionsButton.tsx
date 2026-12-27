@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Linking } from 'react-native';
-import { Banner, Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
 import { directionsUrl } from './mission-directions';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 
 type Props = { context: string; destination: string; label: string; busy: boolean };
 

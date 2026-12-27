@@ -6,7 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
 import {nativeSessionFromToken,productClient,ServiceError} from '@bthwani/api-client';
 import {canContinueLocation,canRecoverLocation,startLocationCollection,stopLocationCollection} from './stop-location';
-import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 
 const task='bthwani-captain-live-location';
 const key='bthwani.captain.live-location.v1';

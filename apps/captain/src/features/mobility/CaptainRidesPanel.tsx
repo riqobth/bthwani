@@ -10,8 +10,8 @@ import {
   type Session,
   type productClient,
 } from '@bthwani/api-client';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
 import {
-  AssignedVehicleLabel,
   Badge,
   Body,
   Button,
@@ -22,10 +22,10 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
-import type {Commit} from '@bthwani/ui-expo/delivery-board';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import type {Commit} from '@bthwani/ui/delivery-board';
+import { useDesignTheme } from '@bthwani/ui/theme';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',

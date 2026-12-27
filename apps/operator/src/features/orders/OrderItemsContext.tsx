@@ -1,4 +1,4 @@
-import {orderPackLabel} from '@bthwani/experience';
+import {orderPackLabel} from '@bthwani/ui/shared/order-measurement';
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,List,Space,Typography} from 'antd';
 import {ServiceError,formatMoney,type OrderLineItem,type productClient,type Session} from '@bthwani/api-client';

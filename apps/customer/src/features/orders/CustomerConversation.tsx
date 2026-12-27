@@ -1,9 +1,9 @@
 import {router} from 'expo-router';
 import {useCallback} from 'react';
 import {ServiceError,type Order} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,EmptyState,Row,Stack} from '@bthwani/ui-expo/components';
-import {DeliveryBoard,partialBoardRead,type Client} from '@bthwani/ui-expo/delivery-board';
-import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
+import {Badge,Banner,Body,Button,Card,EmptyState,Row,Stack} from '@bthwani/ui/components';
+import {DeliveryBoard,partialBoardRead,type Client} from '@bthwani/ui/delivery-board';
+import {OrderConversation} from '@bthwani/ui/order-conversation';
 
 export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()=>void}){
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):Number.NaN;

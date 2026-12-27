@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Avatar,Button,Divider,Popover,Radio,Space,Typography} from 'antd';
-import {controlMetrics,spacing,typography} from '@bthwani/design-tokens';
+import {controlMetrics,spacing,typography} from '@bthwani/design-system';
 import {ServiceError,type AccountProfile,type productClient,type Session} from '@bthwani/api-client';
 import {setColorPreference,useColorPreference,type ColorPreference} from '../../ui/color-preference';
 

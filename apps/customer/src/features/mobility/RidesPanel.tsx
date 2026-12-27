@@ -20,7 +20,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import { useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { useTransportLocations } from '../transport/useTransportLocations';

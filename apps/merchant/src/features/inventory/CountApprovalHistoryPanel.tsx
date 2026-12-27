@@ -1,6 +1,6 @@
-import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import { useProductDateTime } from '@bthwani/ui/date-time';
 import type { CountApprovalHistory } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Stack } from '@bthwani/ui/components';
 import { useEffect, useRef, useState } from 'react';
 import type { StockCountActions } from './contracts';
 

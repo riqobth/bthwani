@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {deliveryStudyRequest,type DeliveryStudyPlan,type DeliveryStudySubscription,type Session} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 
 export function CustomerDeliverySubscriptions({session}:{session?:Session}){

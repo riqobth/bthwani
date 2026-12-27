@@ -1,4 +1,4 @@
-import {formatProductDateTime} from '@bthwani/experience';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Checkbox,Descriptions,Form,Input,Radio,Space,Tag,Typography} from 'antd';
 import {isNonNilUuid,ServiceError,type productClient,type Session} from '@bthwani/api-client';

@@ -1,8 +1,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, useWindowDimensions } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import { Body, Row, Stack } from "@bthwani/ui-expo/components";
-import { useDesignTheme } from "@bthwani/ui-expo/theme";
+import { Body, Row, Stack } from "@bthwani/ui/components";
+import { useDesignTheme } from "@bthwani/ui/theme";
 
 type Dock = { total: string; open: () => void };
 type DockContext = { dock: Dock | null; setDock: (value: Dock | null) => void };

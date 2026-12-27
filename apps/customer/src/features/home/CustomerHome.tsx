@@ -6,15 +6,15 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
-import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
+import { Body,Button,SectionTitle,Stack } from "@bthwani/ui/components";
+import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui/delivery-board";
 import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerMobileNavigation} from "./CustomerNavigation";
 import {CustomerCartDock,CustomerCartDockProvider} from './CustomerCartDock';
 import {CustomerBrowsingHeader} from './CustomerBrowsingLocation';
 import {visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
-import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
+import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {CustomerAccountLinks,type AccountDestination} from "../account/CustomerAccountLinks";
 import {CustomerDeliverySubscriptions} from "../account/CustomerDeliverySubscriptions";
 import {OrderQualificationPanel} from "../account/OrderQualificationPanel";
@@ -51,7 +51,7 @@ async function loadVerifiedWorkspace(): Promise<null[]> {
 async function loadCustomer(
   client: Client,
   session: Session,
-): Promise<Account[] | import("@bthwani/ui-expo/delivery-board").PartialBoardRead<Account>> {
+): Promise<Account[] | import("@bthwani/ui/delivery-board").PartialBoardRead<Account>> {
   const [wallet, attempts, journey, journeyHistory, addresses, serviceAreas] = await Promise.allSettled([
     client.wallet(session),
     client.listCheckoutAttempts(session),

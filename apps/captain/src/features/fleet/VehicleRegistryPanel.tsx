@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { uuid } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import { ServiceError, type CaptainVehicleType, type Session, type productClient } from '@bthwani/api-client';
-import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, SkeletonCard, Stack } from '@bthwani/ui/components';
 
 type Client = ReturnType<typeof productClient>;
 type Vehicle = Awaited<ReturnType<Client['captainVehicleRegistry']>>['items'][number];

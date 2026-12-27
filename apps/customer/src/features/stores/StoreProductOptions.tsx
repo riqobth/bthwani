@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {View} from 'react-native';
 import {formatMoney,ServiceError,type Offer,type productClient} from '@bthwani/api-client';
-import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Row,Stack} from '@bthwani/ui/components';
 import {draftQuantity,sameOffer,type Cart} from '../cart/cart';
 
 type Props={

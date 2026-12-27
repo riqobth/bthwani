@@ -10,6 +10,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./store-appearance-value": "./src/store-appearance-value.ts"
+    "./store-appearance-value": "./src/domains/appearance/store-appearance-value.ts"
   }
 }

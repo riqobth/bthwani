@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type Session, type productClient } from '@bthwani/api-client';
 import {StoreSchedulePreview} from './StoreSchedulePreview';
 import {StoreAreaPreview} from './StoreAreaPreview';

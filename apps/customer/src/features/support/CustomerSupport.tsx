@@ -4,10 +4,10 @@ import {router} from 'expo-router';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type Order,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui/components';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {searchSupportPage} from './support-page-search';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import {orderStatusLabel} from '../orders/order-receipt-text';
 
 type Command={requestId:string;subject:string;body:string};

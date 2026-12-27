@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {ServiceError,type Session} from '@bthwani/api-client';
-import {Badge,Banner,Button,Card,EmptyState,Row,Skeleton,Stack} from '@bthwani/ui-expo/components';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Badge,Banner,Button,Card,EmptyState,Row,Skeleton,Stack} from '@bthwani/ui/components';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {notificationReadFailure,useNotificationRead} from '@bthwani/ui-expo/notification-read';
+import {notificationReadFailure,useNotificationRead} from '@bthwani/ui/notification-read';
 
 export function SupportNotifications({client,session,onOpen,refresh,parentBusy,navigationRevision,onScopeDenied}:{
  client:Client;session:Session;onOpen:(id:number)=>boolean;refresh:number;parentBusy:boolean;navigationRevision:()=>number;onScopeDenied:()=>void;

@@ -1,38 +1,38 @@
 import {InvoiceFooter,InvoiceFooterContext,type InvoiceAction} from '../checkout/InvoiceFooter';
-import {StoreShare} from '@bthwani/ui-expo/store-share';
+import {StoreShare} from '@bthwani/ui/store-share';
 import {MeasuredOffers} from './MeasuredOffers';
 import type {MeasuredPickup} from './measured-pickup';
 import type {BudgetQuantities} from '../cart/budget-plan';
-import {StoreSections} from '@bthwani/ui-expo/store-sections';
+import {StoreSections} from '@bthwani/ui/store-sections';
 import {StoreBundles} from './StoreBundles';
 import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
-import {OfferCard,StorefrontOfferGrid,offerDisplayTitle} from '@bthwani/ui-expo/offer-card';
+import {OfferCard,StorefrontOfferGrid,offerDisplayTitle} from '@bthwani/ui/offer-card';
 import {formatMoney,formatComparisonPrice,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,useCartReviewDraft,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
 import type { CustomerAddress,HandoverMethod,Offer,PublishedStore,Session,productClient,VariableOffer,MeasuredQuantity } from '@bthwani/api-client';
-import { layout,onColor,radii,spacing } from '@bthwani/design-tokens';
-import { Body,Button,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { layout,onColor,radii,spacing } from '@bthwani/design-system';
+import { Body,Button,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui/components';
 import { useCallback,useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme} from '@bthwani/ui/theme';
 
 import { draftQuantity,type reviewCart,sameOffer,type Cart } from '../cart/cart';
 import { browseStoreOffers,filterProductCategory,storeProductCategories,type OfferOrder } from "../discovery/offer-search";
 import {useProductCategories} from '../discovery/useProductCategories';
 import {useStoreMedia} from '../discovery/useStoreMedia';
-import { StoreOverview } from '@bthwani/ui-expo/storefront-overview';
+import { StoreOverview } from '@bthwani/ui/storefront-overview';
 import {StoreProductOptions} from './StoreProductOptions';
 import {StoreProductSearch} from './StoreProductSearch';
-import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
-import {StoreCategoryNavigation} from '@bthwani/ui-expo/storefront-categories';
-import {preferredHandover} from '@bthwani/ui-expo/storefront-fulfillment';
+import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header';
+import {StoreCategoryNavigation} from '@bthwani/ui/storefront-categories';
+import {preferredHandover} from '@bthwani/ui/storefront-fulfillment';
 import {availableHandover} from '@bthwani/api-client';
 import { NextOpening } from './NextOpening';
 import {useCustomerCartDock} from '../home/CustomerCartDock';

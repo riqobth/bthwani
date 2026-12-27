@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
 import {formatMoney,moneyInputText,parseMoneyInput,type CouponValidationResult,type CreateStoreCouponInput,type Session,type productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui/components';
 
 /** Read-only evaluation of the current form. No coupon is created or redeemed. */
 export function DraftCouponExperience({client,session,storeId,coupon,onClose}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;coupon:CreateStoreCouponInput;onClose:()=>void}){

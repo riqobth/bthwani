@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {deliveryStudyRequest,type DeliveryStudyPlan,type Session} from '@bthwani/api-client';
-import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 
 export function MerchantDeliveryStudyPlans({session}:{session:Session}){
  const api=useMemo(()=>deliveryStudyRequest(session,process.env.EXPO_PUBLIC_API_URL),[session]);

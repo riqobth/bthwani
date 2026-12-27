@@ -1,7 +1,7 @@
 import {router} from 'expo-router';
 import {useCallback} from 'react';
-import {Button,EmptyState} from '@bthwani/ui-expo/components';
-import {DeliveryBoard,type Client} from '@bthwani/ui-expo/delivery-board';
+import {Button,EmptyState} from '@bthwani/ui/components';
+import {DeliveryBoard,type Client} from '@bthwani/ui/delivery-board';
 import type {Session} from '@bthwani/api-client';
 import {CustomerSupport} from './CustomerSupport';
 

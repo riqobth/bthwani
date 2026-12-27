@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {AppState,View} from 'react-native';
 import {CameraView,useCameraPermissions} from 'expo-camera';
 import {scannedDeliveryCode} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 
 export const deliveryScannerAvailable=true;
 export function DeliveryCodeScanner({orderId,onCode,onClose}:{

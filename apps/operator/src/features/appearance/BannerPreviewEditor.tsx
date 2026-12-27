@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Input,Popconfirm,Select,Space,Typography} from 'antd';
 import {ServiceError,type MerchandisingBanner,type productClient,type Session} from '@bthwani/api-client';
-import type {PreviewBanner} from '@bthwani/experience';
+import type {PreviewBanner} from '@bthwani/ui/shared/appearance-preview';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 
 export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onForbidden}:{

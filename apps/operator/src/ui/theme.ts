@@ -1,4 +1,4 @@
-import { applicationTheme, typography, fontFallback, fontFamilies, type AppearanceFont, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
+import { applicationTheme, typography, fontFallback, fontFamilies, type AppearanceFont, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-system';
 import { theme, type ThemeConfig } from 'antd';
 
 // Ant Design derives its implementation-specific aliases from the product

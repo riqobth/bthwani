@@ -8,8 +8,8 @@ import {
   Spin,
   Typography,
 } from "antd";
-import { layout, spacing } from "@bthwani/design-tokens";
-import { useAccountRecovery } from "@bthwani/experience/account-recovery";
+import { layout, spacing } from "@bthwani/design-system";
+import { useAccountRecovery } from "@bthwani/ui/shared/account-recovery";
 
 export function isOperatorRecoveryPage() {
   return (

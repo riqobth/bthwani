@@ -1,5 +1,5 @@
 import type {productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 import {useCallback,useState} from 'react';
 import {MarketplaceBanner,openMarketplaceBanner} from './MarketplaceBanner';

@@ -13,7 +13,7 @@ import {
   Body,
   Button,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import { useEffect, useRef, useState } from "react";
 import { MeasuredPurchaseOrderCard } from "./MeasuredPurchaseOrderCard";
 import { ReplenishmentPanel } from "./ReplenishmentPanel";

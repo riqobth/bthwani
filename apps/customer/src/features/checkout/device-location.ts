@@ -1,5 +1,5 @@
 import type {DeviceLocationResult} from './destination-distance';
-import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 
 // The browser requests permission only after the Customer presses the check button.
 export function getDeviceLocation():Promise<DeviceLocationResult> {

@@ -13,7 +13,7 @@ import type {
   StoreBranchInput,
   productClient as merchantClient,
 } from '@bthwani/api-client';
-import { Body, Stack, Title } from '@bthwani/ui-expo/components';
+import { Body, Stack, Title } from '@bthwani/ui/components';
 import { StoreSettingsNavigation, type StoreSettingsSection } from '../dashboard/StoreSettingsNavigation';
 import { AvailabilityPanel } from './AvailabilityPanel';
 import { BranchesPanel, type BranchSave } from './BranchesPanel';

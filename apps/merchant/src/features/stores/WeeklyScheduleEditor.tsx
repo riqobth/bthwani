@@ -1,5 +1,5 @@
 import type { WeeklyHoursPeriod } from '@bthwani/api-client';
-import { Banner, Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 
 export type EditablePeriod = WeeklyHoursPeriod & { key: number };
 export type EditableWeeklyHours = EditablePeriod[][];

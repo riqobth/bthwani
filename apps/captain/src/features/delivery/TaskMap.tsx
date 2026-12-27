@@ -1,4 +1,4 @@
-import { Body } from '@bthwani/ui-expo/components';
+import { Body } from '@bthwani/ui/components';
 
 export type MapCoordinate = { latitude: number; longitude: number };
 

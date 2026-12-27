@@ -2,8 +2,8 @@ import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import type {Session} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card} from '@bthwani/ui-expo/components';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Badge,Banner,Body,Button,Card} from '@bthwani/ui/components';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import {LiveLocationMap} from './LiveLocationMap';
 
 type Point={latitude:number;longitude:number;updatedAt:string};

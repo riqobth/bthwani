@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { RegisteredVehicle, Session, productClient } from '@bthwani/api-client';
-import { Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Body, Button, Stack } from '@bthwani/ui/components';
 
 export type VehicleAssignmentBinding = {
   vehicleId: number;

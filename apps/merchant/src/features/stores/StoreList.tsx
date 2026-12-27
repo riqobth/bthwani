@@ -1,8 +1,8 @@
 import {useMemo} from 'react';
 import {Pressable} from 'react-native';
-import {spacing,radii} from '@bthwani/design-tokens';
-import {EmptyState,SearchField,Body,Stack,Title} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {spacing,radii} from '@bthwani/design-system';
+import {EmptyState,SearchField,Body,Stack,Title} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import type {Store} from '@bthwani/api-client';
 import {searchStores} from './store-search';
 

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {AppState,Platform,View} from 'react-native';
 import {CameraView,useCameraPermissions} from 'expo-camera';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 
 export const cameraAvailable=Platform.OS==='android'||Platform.OS==='ios';
 export function BarcodeCamera({onScan,onClose}:{onScan:(value:string)=>void;onClose:()=>void}){

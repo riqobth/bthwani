@@ -5,7 +5,7 @@ import {
   type OwnerVariableOffer,
   type SharedCatalogueVariant,
 } from "@bthwani/api-client";
-import { Body, Button, Field, Row, Stack } from "@bthwani/ui-expo/components";
+import { Body, Button, Field, Row, Stack } from "@bthwani/ui/components";
 
 const kindLabel: Record<MeasurementKind, string> = {
   mass: "وزن",

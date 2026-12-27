@@ -1,8 +1,8 @@
 import type { CatalogItem, CreateSharedOfferInput, UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui/components';
+import { useDesignTheme } from '@bthwani/ui/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { catalogPage, catalogPageSize, catalogNeedingStockReview, filterCatalog, orderCatalog, type CatalogOrder, type StockReviewFilter } from './catalog-list';

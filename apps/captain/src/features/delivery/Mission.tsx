@@ -5,12 +5,13 @@ import {ArrivalPanel} from './ArrivalPanel';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {AssignedVehicleLabel,Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import {formatMoney,type CaptainTask,type Session,type productClient} from '@bthwani/api-client';
-import type {Send} from '@bthwani/ui-expo/delivery-board';
+import type {Send} from '@bthwani/ui/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;

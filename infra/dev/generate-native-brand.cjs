@@ -2,9 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { brandMark } = require('../../packages/design-tokens/src/brand-mark.ts');
-const { themes } = require('../../packages/design-tokens/src/colors.ts');
-const directory = path.resolve(__dirname, '../../packages/brand/assets');
+const { brandMark } = require('../../packages/design-system/src/brand/mark.ts');
+const { themes } = require('../../packages/design-system/src/tokens/colors.ts');
+const directory = path.resolve(__dirname, '../../packages/design-system/src/brand/assets');
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16));
 const colors = { background: rgb(themes.light.brand), foreground: rgb(themes.light.onBrand),
   accent: rgb(themes.light.brandHighlight) };

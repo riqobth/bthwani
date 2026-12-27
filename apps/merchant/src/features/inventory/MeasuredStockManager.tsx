@@ -1,5 +1,5 @@
 import { parseIntegerInput, ServiceError, validMeasuredStockCommand, validMeasuredPurchaseCommand, type MeasuredPurchaseCommand, type MeasuredStockCommand, type MeasuredStockView, type OwnerVariableOffer } from '@bthwani/api-client';
-import { Banner, Body, Button, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Field, Stack } from '@bthwani/ui/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';

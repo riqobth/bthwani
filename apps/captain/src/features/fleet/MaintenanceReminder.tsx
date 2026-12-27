@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,type CaptainVehicle,type CaptainMaintenanceReminder,type Session,type productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui/components';
 import {maintenanceToday,maintenanceAfter,validMaintenanceDate} from './maintenance-date';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;vehicle:CaptainVehicle;initialOpen?:boolean};

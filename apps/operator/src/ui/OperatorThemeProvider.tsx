@@ -1,12 +1,12 @@
-import {subscribeAppearancePreview,isEmbeddedAppearancePreview,type AppearancePreview} from '@bthwani/experience';
+import {subscribeAppearancePreview,isEmbeddedAppearancePreview,type AppearancePreview} from '@bthwani/ui/shared/appearance-preview';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
 import arEG from 'antd/locale/ar_EG';
-import { applicationTheme,parseCachedApplicationAppearance,fontFamilies,fontFallback,validAppearanceFont,type AppearanceFont } from '@bthwani/design-tokens';
+import { applicationTheme,parseCachedApplicationAppearance,fontFamilies,fontFallback,validAppearanceFont,type AppearanceFont } from '@bthwani/design-system';
 import {productClient} from '@bthwani/api-client';
 import { operatorTheme } from './theme';
 import {resolveColorMode,useColorPreference} from './color-preference';
-import '@bthwani/brand/fonts.css';
+import '@bthwani/design-system/fonts.css';
 import './workspace.css';
 
 const darkQuery='(prefers-color-scheme: dark)';

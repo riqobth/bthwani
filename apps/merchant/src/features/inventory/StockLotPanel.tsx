@@ -1,5 +1,5 @@
 import { parseIntegerInput, ServiceError, type StockLotAdjustmentInput, type StockLotBalance } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, Row, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import type { PurchaseActions, StockLocationActions } from './contracts';

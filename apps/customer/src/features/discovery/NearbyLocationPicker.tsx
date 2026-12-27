@@ -1,11 +1,11 @@
 import {useEffect,useState} from 'react';
 import {Modal,ScrollView,View} from 'react-native';
 import type {CustomerAddress,Session,productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {DevicePositionButton} from '@bthwani/ui-expo/device-position';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
+import {DevicePositionButton} from '@bthwani/ui/device-position';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {addressOrigin,stillAuthorizedOrigin,type NearbyOrigin} from './nearby-stores';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 
 export function NearbyLocationPicker({api,session,scope,origin,onSelect,onStale,onClose}:{
  api:ReturnType<typeof productClient>;session?:Session;scope?:string;origin:NearbyOrigin|null;

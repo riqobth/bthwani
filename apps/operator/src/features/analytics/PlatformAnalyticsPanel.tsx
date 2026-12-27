@@ -25,7 +25,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { useOperatorScopedAccess } from "../session/useOperatorScopedAccess";
-import { spacing } from "@bthwani/design-tokens";
+import { spacing } from "@bthwani/design-system";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import type {OperatorSectionView} from "../../ui/operator-destination";
 

@@ -1,6 +1,6 @@
 import type { StockReceivingActions } from './contracts';
 import { parseIntegerInput, ServiceError, validStockReceiptInput, type StockDetail } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { CommandStorageError } from '../command-slot';

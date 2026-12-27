@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { formatMoney, ServiceError, validSharedCatalogueOffer, type CatalogueImportCommand, type CatalogueImportCreate, type CatalogueImportJob, type CatalogItem, type SharedCatalogueVariant, type ProductCategorySuggestion } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, ItemTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, ItemTitle, Stack } from '@bthwani/ui/components';
 import { nativeCommandEnvironment } from '../command-slot';
 import { nativeCommandStorage, webCommandStorage } from '../command-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';

@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import {AppState,useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StoreStockPriorities,type StorePerformanceDays} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui/components';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;

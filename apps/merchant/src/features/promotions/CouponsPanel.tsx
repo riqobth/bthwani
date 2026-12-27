@@ -28,8 +28,8 @@ import {
   SkeletonCard,
   Stack,
   Title,
-} from '@bthwani/ui-expo/components';
-import { useDesignTheme } from '@bthwani/ui-expo/theme';
+} from '@bthwani/ui/components';
+import { useDesignTheme } from '@bthwani/ui/theme';
 
 type Props = {
   client: ReturnType<typeof productClient>;

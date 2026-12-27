@@ -3,8 +3,8 @@ import {Modal,ScrollView,View} from 'react-native';
 import {router} from 'expo-router';
 import type {ActiveServiceArea,CustomerAddress,Session} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {Body,Button,SectionTitle,} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Body,Button,SectionTitle,} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';
 import {serviceCities,visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 

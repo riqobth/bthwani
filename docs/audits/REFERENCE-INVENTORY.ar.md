@@ -25,7 +25,7 @@
 
 | القدرة والمصدر | مقابل بثواني والقرار | ما يبقى للتحقق |
 |---|---|---|
-| رأس المتجر وبطاقاته في `services/dsh/frontend/app-client/store/StoreHero.tsx` و`StoreCardPremium.tsx` في suite | تكييف الغلاف والشعار والبحث والسلة في `packages/ui-expo/src/storefront-header.tsx` وواجهة العميل | صور منشورة وفشل التحميل، أحجام الشاشة، الوصولية ومعاينة التاجر |
+| رأس المتجر وبطاقاته في `services/dsh/frontend/app-client/store/StoreHero.tsx` و`StoreCardPremium.tsx` في suite | تكييف الغلاف والشعار والبحث والسلة في `packages/ui/src/expo/storefront/storefront-header.tsx` وواجهة العميل | صور منشورة وفشل التحميل، أحجام الشاشة، الوصولية ومعاينة التاجر |
 | اكتشاف المنتجات في Samrim المؤرشف `apps/app-client/src/features/store-discovery/home-product-feed.tsx` و`store-product-sheet.tsx` | تكييف البطاقة والتفاصيل والخيارات عبر كتالوج بثواني العام و`StoreExperience` | المقارنة والبحث والكمية والخيارات مع تغير السعر والمخزون |
 | حركة البنرات في `apps/app-client/src/features/store-discovery/looping-hero-banner.tsx` | إبقاء نشر اللافتات ووجهاتها عند مالك المحتوى. تكييف التنقل اليدوي والصور من دون افتراض حركة تلقائية | تقليل الحركة، التركيز، صلاحية النشر والوجهة |
 | عزل الحساب والسلة في `apps/app-client/src/features/access/client-session-scope.ts` و`cart-checkout/cart-session-scope.ts` | إعادة استخدام عزل بثواني في `apps/customer/src/features/cart/cart.ts` و`cart-checkpoint.ts` | تبديل الحساب أثناء القراءة والحفظ، واستعادة المحاولة |

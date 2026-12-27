@@ -1,6 +1,6 @@
 import type { LotCountActions } from './contracts';
 import { parseIntegerInput, ServiceError, validCountReason, type StockLotCountPage, type StockLotCountInput, type StockLotCountReceipt, type StockLocationBalances } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useEffect, useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 

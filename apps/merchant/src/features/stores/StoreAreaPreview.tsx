@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Banner,Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 import type {ActiveServiceArea,Session,StoreAreaPreview as Preview,productClient} from '@bthwani/api-client';
 
 export function StoreAreaPreview({client,session,storeId,revision,areas,selected}:{

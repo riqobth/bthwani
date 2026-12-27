@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
-import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
+import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui/components';
+import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrderSummary } from './CustomerOrder';
-import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
-import {CustomerArrivalNotice} from '@bthwani/ui-expo/delivery-arrival';
+import {OrderConversation} from '@bthwani/ui/order-conversation';
+import {CustomerArrivalNotice} from '@bthwani/ui/delivery-arrival';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {shareOrderReceipt} from './share-order-receipt';
-import {InspectedRefundReadback} from '@bthwani/ui-expo/inspected-refund';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {InspectedRefundReadback} from '@bthwani/ui/inspected-refund';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 import {orderReceiptText} from './order-receipt-text';
 
 type Receipt = Order | 'missing' | 'unavailable';

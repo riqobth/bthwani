@@ -1,11 +1,11 @@
-import {PwaInstall} from '@bthwani/ui-expo/pwa';
+import {PwaInstall} from '@bthwani/ui/pwa';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,Text,View,useWindowDimensions} from 'react-native';
-import {AccountPageHeading,Body,Stack} from '@bthwani/ui-expo/components';
-import {controlMetrics,spacing} from '@bthwani/design-tokens';
-import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
-import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
+import {AccountPageHeading,Body,Stack} from '@bthwani/ui/components';
+import {controlMetrics,spacing} from '@bthwani/design-system';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
+import {BrandSignature} from '@bthwani/ui/brand-signature';
 
 export type CustomerPage='market'|'browse'|'favorites'|'orders'|'subscriptions'|'cart'|'account';
 const links=[['market','الرئيسية','home'],['browse','المتاجر','grid'],['favorites','المفضلة','heart'],['orders','طلباتي','clipboard'],['subscriptions','الاشتراكات','award'],['cart','السلة','shopping-cart'],['account','حسابي','user']] as const;

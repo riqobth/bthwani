@@ -18,7 +18,7 @@ import {
   ItemTitle,
   Row,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import { readStoreMediaFile } from "./read-store-media-file";
 
 export function StoreMediaEditor({

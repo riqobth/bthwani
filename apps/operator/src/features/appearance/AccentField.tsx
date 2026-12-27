@@ -1,5 +1,5 @@
 import {Button,ColorPicker,Input,Space,Typography} from 'antd';
-import {appearanceAccentPresets,appearanceSwatches,defaultApplicationAccent} from '@bthwani/design-tokens';
+import {appearanceAccentPresets,appearanceSwatches,defaultApplicationAccent} from '@bthwani/design-system';
 
 type AccentFieldProps={
  value:string;

@@ -1,6 +1,6 @@
 import {formatMoney} from '@bthwani/api-client';
 import type {WalletBalance,MerchantAgreementVersion} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,MetricTile,Row,Stack,Title,SectionTitle} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,MetricTile,Row,Stack,Title,SectionTitle} from '@bthwani/ui/components';
 import {AgreementPanel} from './AgreementPanel';
 
 export function FinancePanel({wallets,walletState,busy,onWallets,versions,onLoad,onConsent}:{

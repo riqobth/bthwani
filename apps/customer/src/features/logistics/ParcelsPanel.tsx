@@ -24,7 +24,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import { ParcelHistoryRow } from './ParcelHistoryRow';
 import { ParcelRequestForm } from './ParcelRequestForm';
 import type { ProductClient as Client } from '@bthwani/api-client';

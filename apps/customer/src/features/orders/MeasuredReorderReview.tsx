@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Modal,ScrollView} from 'react-native';
 import {router} from 'expo-router';
 import {formatMoney,type Order,type VariableOffer,type productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 
 export function MeasuredReorderReview({order,line,client,busy,onClose}:{
  order:Order;line:Order['items'][number];client:ReturnType<typeof productClient>;busy:boolean;onClose:()=>void;

@@ -3,7 +3,7 @@ import {ApplicationPreview} from '../appearance/ApplicationPreview';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Select,Space,Typography} from 'antd';
 import {defaultStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
-import {defaultApplicationAccent} from '@bthwani/design-tokens';
+import {defaultApplicationAccent} from '@bthwani/design-system';
 import {AccentField} from '../appearance/AccentField';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
 import {OperatorWriteScope} from '../session/OperatorWriteScope';

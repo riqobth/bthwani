@@ -1,5 +1,5 @@
 import type {SetStoreAvailabilityInput} from '@bthwani/api-client';
-import {Banner,Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Stack} from '@bthwani/ui/components';
 
 export type AvailabilityRecoveryAction='check'|'retry'|'retain';
 const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];

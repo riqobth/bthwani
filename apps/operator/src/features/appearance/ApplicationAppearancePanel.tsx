@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Popconfirm,Select,Space,Switch,Typography} from 'antd';
-import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
+import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-system';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
 import {ApplicationPreview} from './ApplicationPreview';
 import {BannerPreviewEditor} from './BannerPreviewEditor';
-import type {PreviewBanner} from '@bthwani/experience';
+import type {PreviewBanner} from '@bthwani/ui/shared/appearance-preview';
 import './appearance.css';
 import {AccentField} from './AccentField';
 import {PersonalizationComparison} from './PersonalizationComparison';

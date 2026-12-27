@@ -1,9 +1,9 @@
 import {useState} from 'react';
 import {useWindowDimensions} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {Badge,Button,Body,Card,Row,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import type {Commit} from '@bthwani/ui-expo/delivery-board';
+import {Badge,Button,Body,Card,Row,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import type {Commit} from '@bthwani/ui/delivery-board';
 export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:number;revision:string;busy:boolean;commit:Commit}){
  const [choosing,setChoosing]=useState(false);
  const t=useDesignTheme();

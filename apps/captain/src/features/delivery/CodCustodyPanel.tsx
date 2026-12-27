@@ -18,10 +18,10 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import type { ProductClient as Client } from "@bthwani/api-client";
-import { useDesignTheme } from "@bthwani/ui-expo/theme";
-import { useProductDateTime } from "@bthwani/ui-expo/date-time";
+import { useDesignTheme } from "@bthwani/ui/theme";
+import { useProductDateTime } from "@bthwani/ui/date-time";
 
 
 type Props = {

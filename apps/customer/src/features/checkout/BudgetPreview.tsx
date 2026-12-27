@@ -1,5 +1,5 @@
 import {formatMoney,moneyInputText,parseIntegerInput,parseMoneyInput,ServiceError,type productClient} from '@bthwani/api-client';
-import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Field,Stack} from '@bthwani/ui/components';
 import {useEffect,useRef,useState} from 'react';
 import type {reviewCart} from '../cart/cart';
 import {budgetPlanTotal,suggestBudget,type BudgetQuantities} from '../cart/budget-plan';

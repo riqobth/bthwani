@@ -1,5 +1,5 @@
 import {canonicalGtin,formatMoney,parseIntegerInput,parseMoneyInput,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui/components';
 import {useEffect,useState} from 'react';
 import {lowestBarcodePrices} from './barcode-comparison';
 import {MeasuredBarcodeResults} from './MeasuredBarcodeResults';

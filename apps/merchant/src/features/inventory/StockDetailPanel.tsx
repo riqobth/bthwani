@@ -2,7 +2,7 @@ import type { StockInspection, ReadStockHistory, StockLocationActions, StockCoun
 import { LotCountPanel } from './LotCountPanel';
 import { StockLotPanel } from './StockLotPanel';
 import type { StockDetail } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, MetricTile, Row, SectionTitle } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { StockTransferPanel } from './StockTransferPanel';
 

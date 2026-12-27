@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {Session,productClient} from '@bthwani/api-client';
-import {Banner,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Button,Stack} from '@bthwani/ui/components';
 import {maintenanceToday} from './maintenance-date';
 
 export function MaintenanceDueNotice({client,session,onOpen}:{

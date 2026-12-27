@@ -1,18 +1,18 @@
-import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
+import {StoreSections,StoreSectionSample} from '@bthwani/ui/store-sections';
 import {StorePreviewSection} from './StorePreviewSections';
-import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
-import {StoreOverview} from '@bthwani/ui-expo/storefront-overview';
-import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
-import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui-expo/storefront-categories';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header';
+import {StoreOverview} from '@bthwani/ui/storefront-overview';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui/storefront-rating';
+import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui/storefront-categories';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
 import type {GTINAccess} from './GTINLookup';
 import {Modal,ScrollView} from 'react-native';
 import {formatMoney,type Offer,type PublicBundle,type StoreAppearance,type PublishedStore,type PublicStoreMedia,type StoreMediaKind} from '@bthwani/api-client';
-import {Body,BrandIconAction,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {OfferCard,StorefrontOfferGrid} from '@bthwani/ui-expo/offer-card';
-import {createExperience,updateExperience} from '@bthwani/experience';
+import {Body,BrandIconAction,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {OfferCard,StorefrontOfferGrid} from '@bthwani/ui/offer-card';
+import {createCatalogPreview,updateCatalogPreview} from '@bthwani/ui/catalog-preview';
 
 /** Preview the current form values with the same product card used by Customer. */
 function PreviewOfferCard({item,imageAccess,...props}:Omit<Parameters<typeof OfferCard>[0],'imageUri'>&{imageAccess?:GTINAccess}){
@@ -45,16 +45,16 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:O
  const [collection,setCollection]=useState<StoreOfferCollection>('all');
  const theme=useDesignTheme();
  const appearance=baseline&&store?.published?store.published:store?.appearance;
- const [session,setSession]=useState(()=>createExperience('product'));
+ const [session,setSession]=useState(()=>createCatalogPreview('product'));
  const offers=items??[item];
  const sampleOffer=offers[0];
  const [limit,setLimit]=useState(12);
  const quantity=(id:number)=>session.quantities[id]??0;
  function change(offer:Offer,n:number){
-  setSession(s=>updateExperience(s,{type:'quantity',id:offer.id,quantity:n,available:offer.stockQty}));
+  setSession(s=>updateCatalogPreview(s,{type:'quantity',id:offer.id,quantity:n,available:offer.stockQty}));
  }
  function resetPreview(){
-  setSession(createExperience('product'));setDetails(undefined);setPanel(null);setQuery('');
+  setSession(createCatalogPreview('product'));setDetails(undefined);setPanel(null);setQuery('');
   setFavorites([]);setStoreFavorite(false);setCollection('all');setLimit(12);
  }
  function addPreviewBundle(bundle:PublicBundle){

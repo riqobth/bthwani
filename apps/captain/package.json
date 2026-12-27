@@ -7,9 +7,8 @@
   "dependencies": {
     "@expo/ui": "58.2.1",
     "@bthwani/api-client": "workspace:*",
-    "@bthwani/design-tokens": "workspace:*",
-    "@bthwani/experience": "workspace:*",
-    "@bthwani/ui-expo": "workspace:*",
+    "@bthwani/design-system": "workspace:*",
+    "@bthwani/ui": "workspace:*",
     "@expo/dom-webview": "58.0.2",
     "@expo/log-box": "58.0.16",
     "@expo/metro-runtime": "58.0.19",
@@ -53,7 +52,9 @@
   },
   "expo": {
     "install": {
-      "exclude": ["typescript"]
+      "exclude": [
+        "typescript"
+      ]
     }
   },
   "scripts": {

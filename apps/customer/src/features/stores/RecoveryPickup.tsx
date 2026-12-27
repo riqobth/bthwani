@@ -1,5 +1,5 @@
 import type {PickupSelection,PublishedStore} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 import {useEffect,useState} from 'react';
 
 export function RecoveryPickup({api,storeId,selection,central}:{

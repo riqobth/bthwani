@@ -1,15 +1,16 @@
 import createClient from "openapi-fetch";
-import type { Session,Store } from "./contracts";
+import type {Session} from './domains/identity/contracts';
+import type {Store} from './domains/merchants/contracts';
 import type { paths } from "./generated/api.generated";
 import { ServiceError } from "./service-error";
-import { nativeSessionFromToken } from "./validation/identity";
+import { nativeSessionFromToken } from "./domains/identity/identity-validation";
 import {
 record,
 serviceOrigin,
 storeId,
 validToken,
 } from "./validation/primitives";
-import { parseStore,parseStores } from "./validation/stores";
+import { parseStore,parseStores } from "./domains/merchants/stores-validation";
 export function createClientContext(
   apiUrl: string,
   identityUrl: string,

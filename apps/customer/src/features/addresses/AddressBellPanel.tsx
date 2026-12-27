@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import type {AddressArrivalBell,Session} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
-import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
 
 function clockText(minute:number){return `${String(Math.floor(minute/60)).padStart(2,'0')}:${String(minute%60).padStart(2,'0')}`;}
 export function parseBellClock(value:string):number|undefined {

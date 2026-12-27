@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {parseCoordinatePairInput,ServiceError,type Session,type StoreDiscoveryLocation,type productClient} from '@bthwani/api-client';
-import {Body,Button,Card,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {LocationPinPicker} from '@bthwani/ui-expo/location-pin-picker';
-import {DevicePositionButton} from '@bthwani/ui-expo/device-position';
+import {Body,Button,Card,Row,SectionTitle,Stack} from '@bthwani/ui/components';
+import {LocationPinPicker} from '@bthwani/ui/location-pin-picker';
+import {DevicePositionButton} from '@bthwani/ui/device-position';
 
 export function StoreDiscoveryLocationPanel({client,session,storeId,busy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;busy:boolean}){
  const [current,setCurrent]=useState<StoreDiscoveryLocation|null>(null);

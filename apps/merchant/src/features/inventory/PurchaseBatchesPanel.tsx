@@ -1,6 +1,6 @@
 import type { PurchaseBatchActions } from './contracts';
 import { parseIntegerInput, ServiceError, validPurchaseBatchInput, type CatalogItem, type PurchaseBatch, type PurchaseBatchInput, type Supplier } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 

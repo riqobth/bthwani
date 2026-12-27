@@ -1,10 +1,10 @@
-import {Body,Button,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import type {PreviewBanner} from '@bthwani/experience';
+import {Body,Button,ItemTitle,Row,Stack} from '@bthwani/ui/components';
+import type {PreviewBanner} from '@bthwani/ui/shared/appearance-preview';
 import {useEffect,useState} from 'react';
 import {router} from 'expo-router';
 import {Modal,Platform,Pressable,View} from 'react-native';
 import {Image} from 'expo-image';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme} from '@bthwani/ui/theme';
 
 export function MarketplaceBanner({banner,onOpen,imageUri,imageAlt}:{banner:PreviewBanner;onOpen:()=>void;imageUri?:string;imageAlt?:string}){
   const theme=useDesignTheme();

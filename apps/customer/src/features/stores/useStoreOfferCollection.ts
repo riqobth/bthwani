@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Offer, Session, productClient } from "@bthwani/api-client";
 
-export type {StoreOfferCollection} from "@bthwani/ui-expo/storefront-categories";
-import type {StoreOfferCollection} from "@bthwani/ui-expo/storefront-categories";
+export type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
+import type {StoreOfferCollection} from "@bthwani/ui/storefront-categories";
 
 export function useStoreOfferCollection(
   api: ReturnType<typeof productClient>,

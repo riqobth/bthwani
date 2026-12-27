@@ -10,7 +10,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 
 type Props = {
   client: ReturnType<typeof productClient>;

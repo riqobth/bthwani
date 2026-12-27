@@ -6,7 +6,8 @@ const { createRequire } = require('node:module');
 const root = path.resolve(__dirname, '../..');
 let cachedTs;
 function getTs() {
- return (cachedTs ??= createRequire(path.join(root, 'package.json'))('typescript-legacy'));
+ cachedTs ??= createRequire(path.join(root, 'package.json'))('typescript-legacy');
+ return cachedTs;
 }
 const read = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const inside = (p, dir) => {
@@ -83,6 +84,15 @@ function dependencyNames(unit) {
  return {...unit.manifest.dependencies,...unit.manifest.devDependencies,...unit.manifest.peerDependencies,...unit.manifest.optionalDependencies};
 }
 function importViolation(unit, file, spec, units) {
+ const sharedUi = path.join(unit.dir, 'src/shared');
+ if (unit.name === '@bthwani/ui' && inside(file, sharedUi)) {
+  if (spec.startsWith('.')) {
+   if (!inside(path.resolve(path.dirname(file), spec), sharedUi))
+    return 'shared UI must remain independent of the Expo renderer';
+  } else if (!/^(?:react(?:\/|$)|@bthwani\/(?:api-client|design-system)(?:\/|$))/.test(spec)) {
+   return 'shared UI may only import React and platform-independent BTHWANI packages';
+  }
+ }
  if (spec.startsWith('.')) {
   if (!inside(path.resolve(path.dirname(file),spec),unit.dir)) return 'relative import crosses its unit boundary';
   return;
@@ -100,7 +110,8 @@ function importViolation(unit, file, spec, units) {
  if (dependencyNames(unit)[name] !== 'workspace:*') return 'internal dependency must be workspace:*';
  const key = spec === name ? '.' : '.' + spec.slice(name.length);
  if (!Object.hasOwn(target.manifest.exports || {},key)) return 'private or missing package export';
- if (unit.name === '@bthwani/operator' && name === '@bthwani/ui-expo') return 'Operator must not depend on Expo UI';
+ if (unit.name === '@bthwani/operator' && name === '@bthwani/ui' && !spec.startsWith('@bthwani/ui/shared/'))
+  return 'Operator may import only platform-independent shared UI';
 }
 function cycles(units) {
  const active=new Set(),done=new Set(),errors=[];
@@ -141,12 +152,13 @@ function featureBoundaryViolation(unit, file, spec) {
 // without TypeScript declarations, so check their actual path as well.
 let cachedRelativeResolutionOptions;
 function getRelativeResolutionOptions() {
- return (cachedRelativeResolutionOptions ??= {
+ cachedRelativeResolutionOptions ??= {
   moduleResolution: getTs().ModuleResolutionKind.Bundler,
   allowJs: true,
   resolveJsonModule: true,
   moduleSuffixes: ['', '.web', '.native', '.ios', '.android'],
- });
+ };
+ return cachedRelativeResolutionOptions;
 }
 function relativeImportExists(file, spec, cache) {
  const ts = getTs();
@@ -182,13 +194,13 @@ function deliveryBoardBoundaryViolation(file, tree) {
  for (const stmt of tree.statements) {
   if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteralLike(stmt.moduleSpecifier)) continue;
   const spec = stmt.moduleSpecifier.text;
-  if (spec !== '@bthwani/ui-expo/delivery-board' && spec !== '../delivery-board') continue;
+  if (spec !== '@bthwani/ui/delivery-board' && spec !== '../delivery-board') continue;
   const named = stmt.importClause?.namedBindings;
   if (!named || !ts.isNamedImports(named)) continue;
   const names = named.elements.map(e => (e.propertyName || e.name).text);
   for (const n of names) {
    if (n === 'PasswordPanel' || n === 'AccountSessions')
-    violations.push(spec + ' must not export ' + n + '; import from @bthwani/ui-expo/account-security');
+    violations.push(spec + ' must not export ' + n + '; import from @bthwani/ui/account-security');
   }
   if (names.length === 1 && names[0] === 'Client')
    violations.push(spec + ' Client-only import; use ProductClient from @bthwani/api-client');
@@ -225,13 +237,21 @@ function check() {
    if(!name.startsWith('@bthwani/'))continue;
    const v=units.get(name);
    if(!v || v.kind!=='packages' || version!=='workspace:*')fail(label,'invalid workspace dependency '+name);
-   else if(u.name==='@bthwani/operator' && name==='@bthwani/ui-expo')fail(label,'Operator must not depend on Expo UI');
+   else if(['@bthwani/api-client','@bthwani/design-system'].includes(u.name) && name==='@bthwani/ui')
+    fail(label,'Platform-independent packages must not depend on UI');
   }
+  if (['@bthwani/operator','@bthwani/api-client','@bthwani/design-system'].includes(u.name))
+   for (const name of Object.keys(dependencyNames(u)))
+    if (/^(?:expo(?:-|$)|@expo\/|react-native(?:-|$))/.test(name))
+     fail(label,'Platform-independent package must not declare '+name);
   if(u.kind==='apps' && u.name!=='@bthwani/operator'){
    if(fs.existsSync(path.join(u.dir,'app')) || !fs.existsSync(path.join(u.dir,'src/app/_layout.tsx')))fail(label,'Expo requires one src/app route root');
   }
   for(const [key,target] of Object.entries(u.manifest.exports || {})) {
    if(typeof target!=='string' || !target.startsWith('./src/') || !inside(path.resolve(u.dir,target),path.join(u.dir,'src')) || !fs.existsSync(path.resolve(u.dir,target)))fail(label,'invalid source export '+key);
+   if(u.name==='@bthwani/ui' && key.startsWith('./shared/') &&
+      (typeof target!=='string' || !target.startsWith('./src/shared/')))
+    fail(label,'Shared UI exports must resolve inside src/shared: '+key);
   }
   const unitFiles=sources(u.dir);
   const parsed=new Map();
@@ -243,11 +263,11 @@ function check() {
   if(u.kind==='apps')for(const cycle of sourceCycles(unitFiles,f=>parsed.get(f).text,trees))fail(label,'source dependency cycle: '+cycle.map(f=>path.relative(root,f)).join(' -> '));
   for(const f of unitFiles){
    const {text,tree}=parsed.get(f);
-   if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui-expo')
+   if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui')
     for(const override of directionOverrides(f,text,tree))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
    const nameViolation = filenameConventionViolation(f);
    if (nameViolation) fail(path.relative(root,f),nameViolation);
-   if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text,tree))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
+   if(u.kind==='apps'||u.name==='@bthwani/ui')for(const color of rawColors(f,text,tree))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
    for(const violation of deliveryBoardBoundaryViolation(f,tree))fail(path.relative(root,f),violation);
    for(const spec of imports(f,text,tree)){
     const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
@@ -264,14 +284,13 @@ function check() {
   }
  }
  for(const c of cycles(units))fail('dependency cycle',c);
- // Platform-neutral contracts and design tokens, and the DOM-only Operator,
- // must remain independent of Expo even through an intermediate package.
- for (const name of ['@bthwani/operator','@bthwani/api-client','@bthwani/design-tokens']) {
-  const chain = dependencyPath(units, name, '@bthwani/ui-expo');
-  if (chain) fail(name, 'Expo UI dependency crosses platform boundary: '+chain.join(' -> '));
+ // Contracts and design sources must not depend on UI, even indirectly.
+ for (const name of ['@bthwani/api-client','@bthwani/design-system']) {
+  const chain = dependencyPath(units, name, '@bthwani/ui');
+  if (chain) fail(name, 'UI dependency crosses platform boundary: '+chain.join(' -> '));
  }
 
- const shared=units.get('@bthwani/ui-expo');
+ const shared=units.get('@bthwani/ui');
  if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','expo','expo-font']){
   const app=units.get('@bthwani/'+role);if(!app)continue;
   try{

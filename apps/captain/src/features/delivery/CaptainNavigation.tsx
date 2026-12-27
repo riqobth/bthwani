@@ -1,10 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
 import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
-import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
+import {AccountPageHeading,Body,Button,Stack,Title} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
+import {BrandSignature} from '@bthwani/ui/brand-signature';
 
 export type CaptainPage='mission'|'rides'|'parcels'|'shopping'|'cod'|'earnings'|'payout'|'history'|'vehicle'|'account';
 const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','وصل لي','package'],['shopping','التسوق العالمي','shopping-bag'],['cod','العهدة','briefcase'],['earnings','الأرباح','dollar-sign'],['payout','سحب الأرباح','credit-card'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;

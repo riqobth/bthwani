@@ -1,6 +1,6 @@
-import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {useProductDateTime} from '@bthwani/ui/date-time';
 import type {PurchaseReceiptHistoryEntry} from '@bthwani/api-client';
-import {Banner,Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Stack} from '@bthwani/ui/components';
 import {useEffect,useRef,useState} from 'react';
 
 export function PurchaseReceiptHistoryPanel({orderId,read,busy}:{orderId:string;read:(orderId:string,before?:string)=>Promise<PurchaseReceiptHistoryEntry[]>;busy:boolean}){

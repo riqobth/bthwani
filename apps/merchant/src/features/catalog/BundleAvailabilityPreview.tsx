@@ -1,5 +1,5 @@
 import { parseIntegerInput, ServiceError, validBundleRecipeInput, type BundleRecipe, type BundleRecipeInput, type CatalogItem } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';

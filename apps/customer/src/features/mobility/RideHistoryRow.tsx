@@ -1,5 +1,6 @@
 import { formatMoney, type ProductClient as Client, type Ride, type RideStatus, type RideVehicleClass, type Session } from '@bthwani/api-client';
-import { AssignedVehicleLabel, Badge, Body, Button, ItemTitle, Row, Stack } from '@bthwani/ui-expo/components';
+import {AssignedVehicleLabel} from '@bthwani/ui/assigned-vehicle';
+import { Badge, Body, Button, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { RideRating } from './RideRating';
 
 export type FareReview = { id: number; revision: number; amount: number; currency: string };

@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Segmented,Select,Space,Typography} from 'antd';
-import {parseAppearancePreview,previewMessage,previewReady,type AppearancePreview,type PreviewBanner} from '@bthwani/experience';
+import {parseAppearancePreview,previewMessage,previewReady,type AppearancePreview,type PreviewBanner} from '@bthwani/ui/shared/appearance-preview';
 import type {AppearanceApp,StoreAppearance} from '@bthwani/api-client';
 
 const screens:Record<AppearanceApp,{value:string;label:string}[]>={

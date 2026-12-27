@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Badge,Menu} from 'antd';
-import {spacing,themes} from '@bthwani/design-tokens';
+import {spacing,themes} from '@bthwani/design-system';
 import {OperatorIcon} from './OperatorIcon';
 import {navigationGroups,operatorGroupFor} from './navigation-groups';
 import {OperatorBrand} from './OperatorBrand';

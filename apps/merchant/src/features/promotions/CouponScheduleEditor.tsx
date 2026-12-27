@@ -9,7 +9,7 @@ import {
   Card,
   Field,
   Row,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import {
   couponDateAfter,
   couponDayAtAden,

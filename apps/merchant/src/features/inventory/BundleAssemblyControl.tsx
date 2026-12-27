@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { parseIntegerInput, ServiceError, validBundleAssemblyInput, validDraftText, type BundleAssemblyInput, type BundleAssemblyReceipt, type BundleRecipe, type CatalogItem, type StoreBranch } from '@bthwani/api-client';
-import { Banner, Body, Button, Field, ItemTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Field, ItemTitle, Stack } from '@bthwani/ui/components';
 import { createCommandSlot, nativeCommandEnvironment } from '../command-slot';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 

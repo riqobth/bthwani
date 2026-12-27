@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from 'react';
 import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
-import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
+import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
 import type {FeaturedMarketingCampaign,PublicCampaignDetail,productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 import {usePublicCampaignFeed,usePublicContentPage} from './usePublicContentFeed';
 

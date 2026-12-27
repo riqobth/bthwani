@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {useWindowDimensions} from 'react-native';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {Badge,Button,Card,EmptyState,MetricTile,Row,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {Badge,Button,Card,EmptyState,MetricTile,Row,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui/components';
 import {parseIntegerInput,type StoreCaptain} from '@bthwani/api-client';
 
 type Props={

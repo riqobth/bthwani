@@ -2,7 +2,7 @@ import type {
   CatalogueProposal,
   SharedCatalogueVariant,
 } from "@bthwani/api-client";
-import { Badge, Body, Button, ItemTitle, Stack } from "@bthwani/ui-expo/components";
+import { Badge, Body, Button, ItemTitle, Stack } from "@bthwani/ui/components";
 
 type Props = {
   rows: CatalogueProposal[];

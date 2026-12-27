@@ -1,6 +1,6 @@
 import {CatalogExperience} from './CatalogExperience';
 import { useRef, useState } from 'react';
-import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
 import { formatMoney,parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
 import type {GTINAccess} from './GTINLookup';
 import {PrivateVariantImageEditor} from './PrivateVariantImageEditor';

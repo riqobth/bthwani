@@ -3,7 +3,7 @@ import {
   Button,
   Field,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import type {
   MeasuredPurchaseCommand,
   MeasuredStockView,

@@ -1,6 +1,6 @@
 import { ServiceError, type MeasuredQuantity, type ReviewedCheckout, type Session, type VariableOffer } from '@bthwani/api-client';
-import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
-import { confirmationFeedback } from '@bthwani/ui-expo/feedback';
+import type { Client, Commit } from '@bthwani/ui/delivery-board';
+import { confirmationFeedback } from '@bthwani/ui/feedback';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { retireReviewedCart, type Cart } from '../cart/cart';

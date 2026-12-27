@@ -1,5 +1,5 @@
 import {formatMoney,ServiceError,type productClient} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 import {useEffect,useRef,useState} from 'react';
 import {router} from 'expo-router';
 import type {reviewCart} from '../cart/cart';

@@ -1,23 +1,23 @@
-import {PwaInstall} from '@bthwani/ui-expo/pwa';
-import {WalletChangePanel} from '@bthwani/ui-expo/wallet-change';
-import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
+import {PwaInstall} from '@bthwani/ui/pwa';
+import {WalletChangePanel} from '@bthwani/ui/wallet-change';
+import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
 import {useCallback,useEffect,useState} from 'react';
 import {router,useGlobalSearchParams,usePathname} from 'expo-router';
 import {reconcileTracking,stopTrackingForLogout} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {AccountMenuRow,Body,Button,Card,EmptyState,SectionTitle,Stack} from '@bthwani/ui/components';
 import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
-import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
+import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui/delivery-board';
 import {Mission} from './Mission';
 import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {MissionHistory} from './MissionHistory';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {CaptainEarningsPanel} from './CaptainEarningsPanel';
-import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui-expo/payout';
+import {PayoutPanel,captainPayoutWorkflow} from '@bthwani/ui/payout';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainShoppingGroups} from '../shopping/CaptainShoppingGroups';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
@@ -112,7 +112,7 @@ export default function Captain(){
   setOpenReminder(false);setAccountSection(null);
   router.setParams({page:next==='mission'?undefined:next});
  },[]);
- const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
+ const load=useCallback(async(client:import('@bthwani/ui/delivery-board').Client,session:Session)=>{
   if(page==='shopping')return [{kind:'shopping' as const}];
   if(page==='payout')return [{kind:'account' as const}];
   if(page==='account')return [{kind:'account' as const}];
@@ -162,7 +162,7 @@ export default function Captain(){
 }
 
 function CaptainAccountEntry({client,session,scope,section,onSection}:{
- client:import('@bthwani/ui-expo/delivery-board').Client;session:Session;scope:string|undefined;
+ client:import('@bthwani/ui/delivery-board').Client;session:Session;scope:string|undefined;
  section:AccountSection|null;onSection:(section:AccountSection|null)=>void;
 }){
  if(section)return <Stack gap="md">

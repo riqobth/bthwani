@@ -210,15 +210,12 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@bthwani/design-tokens':
+      '@bthwani/design-system':
         specifier: workspace:*
-        version: link:../../packages/design-tokens
-      '@bthwani/experience':
+        version: link:../../packages/design-system
+      '@bthwani/ui':
         specifier: workspace:*
-        version: link:../../packages/experience
-      '@bthwani/ui-expo':
-        specifier: workspace:*
-        version: link:../../packages/ui-expo
+        version: link:../../packages/ui
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -343,15 +340,12 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@bthwani/design-tokens':
+      '@bthwani/design-system':
         specifier: workspace:*
-        version: link:../../packages/design-tokens
-      '@bthwani/experience':
+        version: link:../../packages/design-system
+      '@bthwani/ui':
         specifier: workspace:*
-        version: link:../../packages/experience
-      '@bthwani/ui-expo':
-        specifier: workspace:*
-        version: link:../../packages/ui-expo
+        version: link:../../packages/ui
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -482,15 +476,12 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@bthwani/design-tokens':
+      '@bthwani/design-system':
         specifier: workspace:*
-        version: link:../../packages/design-tokens
-      '@bthwani/experience':
+        version: link:../../packages/design-system
+      '@bthwani/ui':
         specifier: workspace:*
-        version: link:../../packages/experience
-      '@bthwani/ui-expo':
-        specifier: workspace:*
-        version: link:../../packages/ui-expo
+        version: link:../../packages/ui
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.1)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -621,15 +612,12 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@bthwani/brand':
+      '@bthwani/design-system':
         specifier: workspace:*
-        version: link:../../packages/brand
-      '@bthwani/design-tokens':
+        version: link:../../packages/design-system
+      '@bthwani/ui':
         specifier: workspace:*
-        version: link:../../packages/design-tokens
-      '@bthwani/experience':
-        specifier: workspace:*
-        version: link:../../packages/experience
+        version: link:../../packages/ui
       antd:
         specifier: 6.7.4
         version: 6.7.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -671,36 +659,7 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
 
-  packages/brand:
-    dependencies:
-      '@bthwani/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
-    devDependencies:
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
-
-  packages/design-tokens: {}
-
-  packages/experience:
-    dependencies:
-      '@bthwani/api-client':
-        specifier: workspace:*
-        version: link:../api-client
-      '@bthwani/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
-    devDependencies:
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
+  packages/design-system: {}
 
   packages/nx-tools:
     dependencies:
@@ -711,20 +670,14 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
-  packages/ui-expo:
+  packages/ui:
     dependencies:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../api-client
-      '@bthwani/brand':
+      '@bthwani/design-system':
         specifier: workspace:*
-        version: link:../brand
-      '@bthwani/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      '@bthwani/experience':
-        specifier: workspace:*
-        version: link:../experience
+        version: link:../design-system
       '@expo/ui':
         specifier: 58.2.1
         version: 58.2.1(@babel/core@7.29.19(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo-router@58.1.2)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)

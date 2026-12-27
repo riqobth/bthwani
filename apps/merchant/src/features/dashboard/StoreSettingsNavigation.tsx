@@ -1,5 +1,5 @@
 import {useWindowDimensions} from 'react-native';
-import {Button,Stack} from '@bthwani/ui-expo/components';
+import {Button,Stack} from '@bthwani/ui/components';
 
 const sections=[
  ['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],

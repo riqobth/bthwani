@@ -1,12 +1,12 @@
-import {StoreShare} from '@bthwani/ui-expo/store-share';
+import {StoreShare} from '@bthwani/ui/store-share';
 import {ServiceError} from '@bthwani/api-client';
 import {couponLimitLabel,discountLabel} from './coupon-display';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {formatMoney,type MarketingDays,type MarketingResults,type Session,type StoreStockPriorities,type StoreCoupon,type StoreMarketingCampaign,type productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui/store-sections';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {CouponsPanel} from './CouponsPanel';
 import {MerchantDeliveryStudyPlans} from './DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';

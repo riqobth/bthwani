@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import * as Location from 'expo-location';
-import {Banner,Body,Button,Card} from '@bthwani/ui-expo/components';
-import {arrivalCountdown,useDeliveryArrival} from '@bthwani/ui-expo/delivery-arrival';
+import {Banner,Body,Button,Card} from '@bthwani/ui/components';
+import {arrivalCountdown,useDeliveryArrival} from '@bthwani/ui/delivery-arrival';
 import {ServiceError,type productClient,type Session} from '@bthwani/api-client';
-import {localSimulation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation} from '@bthwani/ui/local-simulation';
 
 type Client=ReturnType<typeof productClient>;
 export function ArrivalPanel({client,session,id,destination}:{client:Client;session:Session;id:number;

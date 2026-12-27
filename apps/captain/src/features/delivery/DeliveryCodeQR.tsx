@@ -1,5 +1,5 @@
 import {deliveryCodePayload} from '@bthwani/api-client';
-import {QR} from '@bthwani/ui-expo/qr';
+import {QR} from '@bthwani/ui/qr';
 
 export function DeliveryCodeQR({orderId,code}:{orderId:number;code:string}){
  const payload=deliveryCodePayload(orderId,code);

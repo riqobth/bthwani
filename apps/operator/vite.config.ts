@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 // Workspace packages are outside Vite's application root. Watch their source
 // directories so edits invalidate the same modules served to the browser.
-const workspaceSources = ['api-client', 'design-tokens', 'brand'].map(name =>
+const workspaceSources = ['api-client', 'design-system', 'ui'].map(name =>
   fileURLToPath(new URL(`../../packages/${name}/src`, import.meta.url))
 );
 

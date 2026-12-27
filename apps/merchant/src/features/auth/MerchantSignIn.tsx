@@ -1,8 +1,8 @@
 import {useState} from 'react';
-import {RecoveryEntry} from '@bthwani/ui-expo/account-recovery';
-import { Body,Button,SectionTitle,Field,Row,Stack } from '@bthwani/ui-expo/components';
-import {useDesignAppearance} from '@bthwani/ui-expo/theme';
-import {useDeviceAppearancePreferences} from '@bthwani/ui-expo/device-appearance';
+import {RecoveryEntry} from '@bthwani/ui/account-recovery';
+import { Body,Button,SectionTitle,Field,Row,Stack } from '@bthwani/ui/components';
+import {useDesignAppearance} from '@bthwani/ui/theme';
+import {useDeviceAppearancePreferences} from '@bthwani/ui/device-appearance';
 
 type Props={
  identifier:string;

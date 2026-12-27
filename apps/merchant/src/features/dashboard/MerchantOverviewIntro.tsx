@@ -1,7 +1,7 @@
 import {Image,View} from 'react-native';
-import {Body,Stack,Title} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {radii} from '@bthwani/design-tokens';
+import {Body,Stack,Title} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {radii} from '@bthwani/design-system';
 
 const bakeryImage=require('../../../assets/bakery-dashboard.png');
 

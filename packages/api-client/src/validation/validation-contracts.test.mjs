@@ -14,15 +14,15 @@ registerHooks({
     }
   },
 });
-const { parseActiveServiceAreas } = await import("./geography.ts");
-const { parseOperatorOrderItems } = await import("./operator-order-items.ts");
-const { parseOrderTenderSplit } = await import("./order-payment.ts");
-const { parseStorePerformance } = await import("./analytics.ts");
-const { validOperatorOrderMonitorPage } = await import("./operator-order-monitor.ts");
+const { parseActiveServiceAreas } = await import("../domains/geography/geography-validation.ts");
+const { parseOperatorOrderItems } = await import("../domains/commerce/operator-order-items-validation.ts");
+const { parseOrderTenderSplit } = await import("../domains/commerce/order-payment-validation.ts");
+const { parseStorePerformance } = await import("../read-models/analytics-validation.ts");
+const { validOperatorOrderMonitorPage } = await import("../domains/commerce/operator-order-monitor-validation.ts");
 const { ServiceError } = await import("../service-error.ts");
-const { parseReviewedCheckout } = await import("./commerce.ts");
-const { parseReturnPaymentEvidence } = await import("./finance.ts");
-const { parseCatalogueImportJob } = await import("../operations/shared-catalogue.ts");
+const { parseReviewedCheckout } = await import("../domains/commerce/commerce-validation.ts");
+const { parseReturnPaymentEvidence } = await import("../domains/finance/finance-validation.ts");
+const { parseCatalogueImportJob } = await import("../domains/catalog/shared-catalogue.ts");
 
 const invalid = fn => assert.throws(fn, error => error instanceof ServiceError && error.status === 503);
 const area = { cityId: 1, countryCode: "YE", cityName: "مدينة", serviceAreaId: 2, serviceAreaName: "منطقة" };

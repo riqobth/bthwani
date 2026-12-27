@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Banner,Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Stack} from '@bthwani/ui/components';
 import type {BranchPickupPreview as Preview,Session,StoreBranchInput,productClient} from '@bthwani/api-client';
 
 export function BranchPickupPreview({client,session,storeId,branchId,draft,disabled}:{

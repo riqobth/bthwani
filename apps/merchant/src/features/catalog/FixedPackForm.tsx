@@ -1,6 +1,6 @@
 import {formatMoney,parseIntegerInput,type SharedCatalogueOfferInput} from '@bthwani/api-client';
 import {useState} from 'react';
-import {Banner, Button, Card, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
+import {Banner, Button, Card, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui/components';
 import {fixedPack,measurementBase,measurementInput,type FixedPack,type MeasureUnit,type PackKind} from './fixed-pack';
 
 const errors={

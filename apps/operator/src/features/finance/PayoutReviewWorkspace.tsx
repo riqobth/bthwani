@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Checkbox,Descriptions,Form,Input,Radio,Space,Tag,Typography} from 'antd';
 import {formatMoney,isNonNilUuid,ServiceError,type productClient,type Session,type SyntheticMerchantPayoutReceipt,type SyntheticPayoutReview} from '@bthwani/api-client';
-import {browserPayoutTabId,PayoutTabUnavailableError,withAbandonedPayoutTab} from '@bthwani/experience';
+import {browserPayoutTabId,PayoutTabUnavailableError,withAbandonedPayoutTab} from '@bthwani/ui/shared/payout-tab';
 
 type Client=ReturnType<typeof productClient>;
 type Receipt=Omit<SyntheticMerchantPayoutReceipt,'merchantId'> & {merchantId?:number;captainId?:number};

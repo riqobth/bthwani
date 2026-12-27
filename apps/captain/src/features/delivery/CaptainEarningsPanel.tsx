@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {formatMoney,parseIntegerInput,ServiceError,type productClient,type Session} from '@bthwani/api-client';
-import {Body,Button,Card,Field,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Card,Field,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 
 type Client=ReturnType<typeof productClient>;
 type Earnings=Awaited<ReturnType<Client['captainEarnings']>>;

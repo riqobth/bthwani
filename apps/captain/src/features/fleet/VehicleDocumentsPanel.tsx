@@ -17,7 +17,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 
 const docTypeLabels: Record<CaptainVehicleDocumentType, string> = {
   driver_license: 'رخصة القيادة',

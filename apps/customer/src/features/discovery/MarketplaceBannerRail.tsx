@@ -1,7 +1,7 @@
 import type {MerchandisingBanner} from '@bthwani/api-client';
 import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Platform,Pressable,View,type ViewStyle} from 'react-native';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {MarketplaceBanner} from './MarketplaceBanner';
 
 const webTouchStyle={touchAction:'pan-y'} as unknown as ViewStyle;

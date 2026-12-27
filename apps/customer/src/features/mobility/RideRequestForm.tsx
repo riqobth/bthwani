@@ -12,8 +12,8 @@ import {
   Row,
   SectionTitle,
   Stack,
-} from '@bthwani/ui-expo/components';
-import { LocationPinPicker } from '@bthwani/ui-expo/location-pin-picker';
+} from '@bthwani/ui/components';
+import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { ServiceAddressChoices } from '../addresses/ServiceAddressChoices';
 import { TransportAreaStatus } from '../transport/TransportAreaStatus';
 import type { TransportAreaRead, TransportLocation } from '../transport/transport-locations';

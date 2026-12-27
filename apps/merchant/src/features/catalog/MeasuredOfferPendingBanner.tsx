@@ -3,7 +3,7 @@ import {
   measurementUnit,
   type MeasurementKind,
 } from "@bthwani/api-client";
-import { Banner, Body, Button, Stack } from "@bthwani/ui-expo/components";
+import { Banner, Body, Button, Stack } from "@bthwani/ui/components";
 import type { MeasuredOfferCommand } from "./measured-offer-slot";
 
 type Props = {

@@ -1,5 +1,5 @@
 import type { Supplier } from "@bthwani/api-client";
-import { Button, Stack } from "@bthwani/ui-expo/components";
+import { Button, Stack } from "@bthwani/ui/components";
 import type { MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";
 
 type Props = {

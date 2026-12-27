@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {formatMoney,type FeaturedMarketingCampaign,type PublicBundle,type PublicCampaignDetail,type StoreSection,type productClient} from '@bthwani/api-client';
-import {StoreBundleSurface,StoreCampaignSurface,StoreCampaignTerms,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
-import {Body,Button,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {StoreBundleSurface,StoreCampaignSurface,StoreCampaignTerms,StoreSectionSample} from '@bthwani/ui/store-sections';
+import {Body,Button,ItemTitle,Stack} from '@bthwani/ui/components';
 
 type Client=ReturnType<typeof productClient>;
 

@@ -1,6 +1,6 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import type {productClient,Session,Store,WalletBalance} from '@bthwani/api-client';
-import {readAccount,type AccountState} from '@bthwani/ui-expo/enrollment';
+import {readAccount,type AccountState} from '@bthwani/ui/enrollment';
 import {restoreBrowserSession} from './browser-session';
 type Setter<T>=Dispatch<SetStateAction<T>>;
 type Options={

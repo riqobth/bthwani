@@ -3,11 +3,11 @@ import Feather from '@expo/vector-icons/Feather';
 import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {Store} from '@bthwani/api-client';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
-import {AccountMenuRow,AccountPageHeading,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {AccountAppearanceRow} from '@bthwani/ui-expo/device-appearance';
-import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
+import {controlMetrics,spacing,radii} from '@bthwani/design-system';
+import {AccountMenuRow,AccountPageHeading,Body,Button,Field,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {AccountAppearanceRow} from '@bthwani/ui/device-appearance';
+import {BrandSignature} from '@bthwani/ui/brand-signature';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;

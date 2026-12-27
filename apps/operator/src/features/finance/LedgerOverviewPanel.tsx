@@ -4,7 +4,7 @@ import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {settlementAttention} from './settlement-attention';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
-import {formatProductDateTime} from '@bthwani/experience';
+import {formatProductDateTime} from '@bthwani/ui/shared/product-date-time';
 import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import {ShoppingFinanceEvidencePanel} from './ShoppingFinanceEvidencePanel';
 import { useOperatorScopedAccess } from '../session/useOperatorScopedAccess';

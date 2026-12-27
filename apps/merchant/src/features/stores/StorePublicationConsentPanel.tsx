@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Switch} from 'react-native';
 import type {Session,productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,Row,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Banner,Body,Button,Card,Row,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 
 type Client=ReturnType<typeof productClient>;
 type Consent=Awaited<ReturnType<Client['marketplaceConsent']>>;

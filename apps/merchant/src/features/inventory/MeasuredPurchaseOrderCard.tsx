@@ -5,7 +5,7 @@ import type {
   Session,
   productClient,
 } from "@bthwani/api-client";
-import { Body, Button, Stack } from "@bthwani/ui-expo/components";
+import { Body, Button, Stack } from "@bthwani/ui/components";
 import type { ReactNode } from "react";
 import { PurchaseReceiptHistoryPanel } from "./PurchaseReceiptHistoryPanel";
 import type { MeasuredPurchaseMode as Mode } from "./MeasuredPurchaseForm";

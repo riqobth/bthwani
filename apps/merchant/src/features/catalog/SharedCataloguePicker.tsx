@@ -17,7 +17,7 @@ import {
   Field,
   Row,
   Stack,
-} from "@bthwani/ui-expo/components";
+} from "@bthwani/ui/components";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { merchantCatalogueSlot } from "./catalogue-command-storage";
 import { merchantRequestId, supportsMerchantRequestId } from "../request-id";

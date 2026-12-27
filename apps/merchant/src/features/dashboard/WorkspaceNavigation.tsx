@@ -1,11 +1,11 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Pressable,View} from 'react-native';
-import {spacing} from '@bthwani/design-tokens';
-import {Body,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {NavigationDirectory} from '@bthwani/ui-expo/navigation-directory';
-import {BrandSignature} from '@bthwani/ui-expo/brand-signature';
+import {spacing} from '@bthwani/design-system';
+import {Body,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
+import {BrandSignature} from '@bthwani/ui/brand-signature';
 
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],

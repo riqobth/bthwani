@@ -1,7 +1,7 @@
 import type { ShipmentActions } from './contracts';
-import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import { useProductDateTime } from '@bthwani/ui/date-time';
 import { parseIntegerInput, ServiceError, validStockShipmentInput, type StockShipment, type StockShipmentEvent, type StockShipmentInput, type StockLocationBalances, type ShipmentExpiryReview, type ShipmentLotPage } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 

@@ -1,8 +1,8 @@
 import {ProductThumbnail,useSearchProductImages} from './SearchProductImages';
 import {useRef,useState} from 'react';
 import {formatMoney,type Offer,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {Badge,Banner,Body,Button,Card,EmptyState,ItemTitle,Row,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 

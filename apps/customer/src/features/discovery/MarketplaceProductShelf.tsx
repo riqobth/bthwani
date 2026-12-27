@@ -3,8 +3,8 @@ import {AppState,Pressable,ScrollView,Text,View} from 'react-native';
 import {Image} from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {formatMoney,type Offer,type PublicProductCategory,type PublishedStore,type productClient} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme,useDesignTypography} from '@bthwani/ui-expo/theme';
+import {Body,Button,SectionTitle,Stack} from '@bthwani/ui/components';
+import {useDesignTheme,useDesignTypography} from '@bthwani/ui/theme';
 import {useSearchProductImages} from './SearchProductImages';
 
 // Browse published offers from a real category. Opening an offer uses the same

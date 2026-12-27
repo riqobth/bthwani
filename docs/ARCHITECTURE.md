@@ -94,10 +94,8 @@ bthwani/
     go.sum                 # when external Go dependencies require it
   packages/
     api-client/
-    design-tokens/
-    ui-expo/
-    i18n/
-    brand/
+    design-system/
+    ui/
   infra/
     dev/
   tools/
@@ -237,15 +235,20 @@ packages/
   api-client/
     src/
       generated/            # derived from canonical contracts
-      transport.ts
-      transport.test.ts
+      domains/              # typed operations and validation grouped by owner
+      validation/           # shared input and response validation primitives
+      read-models/          # views combining data from multiple domains
+      client-context.ts     # transport, sessions and deadlines
       index.ts
     package.json
-  design-tokens/            # semantic design source
-  ui-expo/                  # shared Expo Web/Android/iOS primitives
-  i18n/                     # shared vocabulary and translations where reused
-  brand/                    # shared approved brand assets
+  design-system/            # semantic tokens, brand assets and font registrations
+  ui/                       # shared workflows and Expo components in separate source trees
 ~~~
+
+Keep Expo-only preview state and platform storage adapters with the Expo
+consumers. Shared browser account recovery, payout tab isolation and appearance
+preview remain renderer-independent under their respective owners in
+`ui/src/shared/`. Expo-specific components remain in `ui/src/expo/`. Operator may import only `ui/shared/` exports. Keep authoritative business decisions with the backend domains.
 
 Keep Operator-only UI in apps/operator/src/ui/ or its owning feature until real additional consumers justify extraction. Share design tokens and platform-neutral primitives with Operator; do not force a universal renderer or duplicate token authority. Store-specific appearance/content configuration is authorized backend data, not a second source of code-level design tokens. Use native workspace resolution (for example workspace:* for internal TS dependencies) and test actual local resolution and compatible peer versions. No package merely to fill this layout.
 
@@ -257,8 +260,8 @@ Adopt, adapt and compose before building. Start affected UI/UX work from relevan
 
 | Responsibility | Design owner and implementation |
 | --- | --- |
-| Brand, semantic color/type/spacing/shape/elevation/motion/breakpoints, system/light/dark | BTHWANI design-tokens/ and brand/; one canonical source, derived mappings to each library |
-| Universal product controls, layout, variants and responsive interaction | React Native primitives and BTHWANI semantic components in ui-expo/ when genuinely reusable; adopt qualified reference patterns and feature-specific composition at the owning app |
+| Brand, semantic color/type/spacing/shape/elevation/motion/breakpoints, system/light/dark | BTHWANI design-system/; one canonical source, derived mappings to each library |
+| Universal product controls, layout, variants and responsive interaction | React Native primitives and BTHWANI semantic components in ui/src/expo/ when genuinely reusable; adopt qualified reference patterns and feature-specific composition at the owning app |
 | Administrative controls, tables, filters, forms, trees and complex desktop workflows | Ant Design with one token/theme mapping in Operator; app/feature-owned composition |
 | Camera, location, notifications, secure storage, image/font and other platform capabilities | Qualified Expo SDK/native facilities; not a second design system |
 | Platform-native controls and system interaction | Qualified `@expo/ui` components are required for suitable native controls. React Native/Expo Router own their respective layout and navigation responsibilities. Document exceptions and designate one implementation per purpose/surface. |
@@ -279,7 +282,7 @@ Motion is a first-class design responsibility in the same system: purposeful tra
 Use [Expo design skills](https://docs.expo.dev/skills/) as appropriate after inspection. Consult native library documentation and existing reference UI source first. Keep component examples and executable checks at their owners; qualify a lightweight component preview/catalog (Storybook or a suitable native alternative) when real shared components warrant it. Do not introduce a separate design runtime, mandatory Figma dependency or speculative full design-system project. Establish the minimal foundations and reusable patterns before expanding screens, then evolve them with real journeys and evidence. See [design verification](DEVELOPMENT.md#design-verification).
 
 
-The shared BTHWANI signature uses the geometry in `design-tokens/brand-mark.ts`.
+The shared BTHWANI signature uses the geometry in `packages/design-system/src/brand/mark.ts`.
 Expo and Operator render the same mark with the published brand colors. Arabic
 wordmarks retain natural letter spacing. Customer discovery uses photography
 and a prominent shopping action. Merchant overview leads with Store operations.
@@ -288,9 +291,9 @@ Operator uses the same identity with compact Ant Design controls and readable
 section headings. The signature is decorative to assistive technology and the
 adjacent Arabic text supplies its name.
 
-Application appearance is published as validated data at the appearance owner. Operator manages the Customer, Merchant, Captain and Operator defaults independently. The shared token resolver maps the published accent to semantic roles in both renderers, derives readable foregrounds and preserves status colors. Application publications may select a qualified font family from the canonical design tokens. Font assets and web/native registrations belong to `packages/brand`; the Expo renderer loads the selected family and Operator maps it into Ant Design. Older publications without a font use Readex Pro. Merchant may set an account-scoped Merchant app accent only while the Operator's published Merchant policy permits it. The server enforces this policy on every write. Personal preferences never change another account or a Store.
+Application appearance is published as validated data at the appearance owner. Operator manages the Customer, Merchant, Captain and Operator defaults independently. The shared token resolver maps the published accent to semantic roles in both renderers, derives readable foregrounds and preserves status colors. Application publications may select a qualified font family from the canonical design tokens. Font assets and web/native registrations belong to `packages/design-system/src/brand`; the Expo renderer loads the selected family and Operator maps it into Ant Design. Older publications without a font use Readex Pro. Merchant may set an account-scoped Merchant app accent only while the Operator's published Merchant policy permits it. The server enforces this policy on every write. Personal preferences never change another account or a Store.
 
-The Operator application appearance editor opens isolated experience surfaces in the web applications. The shared experience package owns transient session state and validated, origin-checked appearance messages. The surfaces reuse product navigation, offer cards, Store headers and mission presentation with synthetic data. They do not mount authenticated workspaces or execute domain commands. Feature owners retain all writes and publication. Store appearance review is reached from Store review, using its existing search. Merchants edit their Store appearance in Store settings. Global Store publication remains available at the owning API. A global Store publication supersedes earlier individual publications. A subsequent individual publication overrides that global version for its Store. Restoring either scope creates a new publication. Store appearance remains scoped to the Customer Store experience. Public application appearance is cached as validated data for offline startup. Account-specific appearance is loaded only with the authenticated account.
+The Operator application appearance editor opens isolated experience surfaces in the web applications. Expo owns transient catalog preview state. Shared UI owns validated, origin-checked appearance messages. The surfaces reuse product navigation, offer cards, Store headers and mission presentation with synthetic data. They do not mount authenticated workspaces or execute domain commands. Feature owners retain all writes and publication. Store appearance review is reached from Store review, using its existing search. Merchants edit their Store appearance in Store settings. Global Store publication remains available at the owning API. A global Store publication supersedes earlier individual publications. A subsequent individual publication overrides that global version for its Store. Restoring either scope creates a new publication. Store appearance remains scoped to the Customer Store experience. Public application appearance is cached as validated data for offline startup. Account-specific appearance is loaded only with the authenticated account.
 
 ### Contracts, data, tests and runtime placement
 
@@ -489,7 +492,7 @@ PostgreSQL 18 is the selected initial database release line; qualify exact patch
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Verify money and security changes against the affected invariants under [DEVELOPMENT](DEVELOPMENT.md#work-and-acceptance). Preserve financial authorization and operational separation of duties.
 
-Money display uses the shared `packages/api-client/src/money-display.ts`
+Money display uses the shared `packages/api-client/src/domains/finance/money-display.ts`
 precision mapping. Its source is the [SIX ISO 4217 List One](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml)
 snapshot published 2026-09-17 with SHA-256
 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.

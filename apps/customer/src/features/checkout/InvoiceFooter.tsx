@@ -1,5 +1,5 @@
 import {createContext,type Dispatch,type SetStateAction} from 'react';
-import {Body,Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Row,Stack} from '@bthwani/ui/components';
 
 export type InvoiceAction={total:string;disabled:boolean;submit:()=>void};
 export const InvoiceFooterContext=createContext<Dispatch<SetStateAction<InvoiceAction|null>>|null>(null);

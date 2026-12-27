@@ -1,7 +1,7 @@
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
 import { useState,useRef } from 'react';
-import { Banner, Button, Card, Field, Body } from '@bthwani/ui-expo/components';
+import { Banner, Button, Card, Field, Body } from '@bthwani/ui/components';
 import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
 
 export function AdditionalOfferForm({item,pending,busy,onCreate,onClose}:{item:CatalogItem;pending:CreateSharedOfferInput|null;busy:boolean;onCreate:(id:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;onClose:()=>void}){

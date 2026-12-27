@@ -17,7 +17,7 @@ import {
   SectionTitle,
   SkeletonCard,
   Stack,
-} from '@bthwani/ui-expo/components';
+} from '@bthwani/ui/components';
 import { MaintenanceReminder } from './MaintenanceReminder';
 import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
 import { VehicleInspectionsPanel } from './VehicleInspectionsPanel';

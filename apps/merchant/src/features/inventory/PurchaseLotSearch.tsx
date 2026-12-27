@@ -1,5 +1,5 @@
 import type { CatalogItem, PurchaseLot } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, Field, ItemTitle, Row, Stack } from '@bthwani/ui/components';
 import { useRef, useState } from 'react';
 
 export function PurchaseLotSearch({ items, search, onStock, disabled }: {

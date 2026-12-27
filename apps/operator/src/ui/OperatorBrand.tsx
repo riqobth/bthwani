@@ -1,4 +1,4 @@
-import {brandMark,radii,spacing} from '@bthwani/design-tokens';
+import {brandMark,radii,spacing} from '@bthwani/design-system';
 
 export function OperatorBrand(){
  return <div className="operator-brand-signature">

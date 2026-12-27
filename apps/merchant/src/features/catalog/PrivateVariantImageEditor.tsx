@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Image} from 'expo-image';
 import {ServiceError} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,Stack} from '@bthwani/ui/components';
 import {readStoreMediaFile} from '../stores/read-store-media-file';
 import type {GTINAccess} from './GTINLookup';
 

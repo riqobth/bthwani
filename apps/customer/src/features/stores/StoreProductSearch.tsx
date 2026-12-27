@@ -2,9 +2,9 @@ import {ProductThumbnail,useSearchProductImages} from '../discovery/SearchProduc
 import {useState} from 'react';
 import {Pressable,ScrollView} from 'react-native';
 import {formatMoney,type Offer,type productClient} from '@bthwani/api-client';
-import {Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {radii,spacing} from '@bthwani/design-tokens';
+import {Body,Button,Field,Row,SectionTitle,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {radii,spacing} from '@bthwani/design-system';
 
 type Props={api:ReturnType<typeof productClient>;query:string;rows?:Offer[];failed:boolean;onChange:(value:string)=>void;
  onRetry:()=>void;onClose:()=>void;onSelect:(offer:Offer)=>void};

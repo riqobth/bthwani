@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {Offer,productClient} from '@bthwani/api-client';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {Image} from 'expo-image';
 import {View} from 'react-native';

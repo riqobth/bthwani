@@ -1,23 +1,23 @@
 import {useReducer,useState} from 'react';
 import {ScrollView,useWindowDimensions,View} from 'react-native';
-import {createExperience,updateExperience} from '@bthwani/experience';
-import {Body,BrandIconAction,Button,Card,Field,Row,SectionTitle,Title} from '@bthwani/ui-expo/components';
+import {createCatalogPreview,updateCatalogPreview} from '@bthwani/ui/catalog-preview';
+import {Body,BrandIconAction,Button,Card,Field,Row,SectionTitle,Title} from '@bthwani/ui/components';
 import Feather from '@expo/vector-icons/Feather';
-import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui-expo/storefront-header';
-import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui-expo/storefront-categories';
-import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui-expo/storefront-rating';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {StorefrontHeader,StorefrontSurface} from '@bthwani/ui/storefront-header';
+import {StoreCategoryNavigation,type StoreOfferCollection} from '@bthwani/ui/storefront-categories';
+import {StorefrontRatingButton,StorefrontRatingDialog} from '@bthwani/ui/storefront-rating';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
 import {DiscoveryHero} from '../discovery/DiscoveryHero';
-import {StoreSections,StoreSectionSample} from '@bthwani/ui-expo/store-sections';
-import {StoreOverview} from '@bthwani/ui-expo/storefront-overview';
+import {StoreSections,StoreSectionSample} from '@bthwani/ui/store-sections';
+import {StoreOverview} from '@bthwani/ui/storefront-overview';
 import {defaultStoreAppearance} from '@bthwani/api-client';
-import {useDesignPreview} from '@bthwani/ui-expo/theme';
+import {useDesignPreview} from '@bthwani/ui/theme';
 import {formatMoney,type Offer,type PublishedStore} from '@bthwani/api-client';
 import {CustomerNavigation,CustomerMobileNavigation,type CustomerPage} from '../home/CustomerNavigation';
 import {editLine,reviewCart,type Cart} from '../cart/cart';
 import {CustomerAccountLinks,type AccountDestination} from '../account/CustomerAccountLinks';
-import {OfferCard} from '@bthwani/ui-expo/offer-card';
+import {OfferCard} from '@bthwani/ui/offer-card';
 
 const offers:Offer[]=[
  {id:1,storeId:1,title:'خبز طازج',unit:'قطعة',priceMinor:250, currency:'YER',stockQty:12},
@@ -31,7 +31,7 @@ function initialPage():string{
 /** Synthetic catalog only. No customer session, checkout, or network client is mounted. */
 export function CustomerExperience(){
  const [start]=useState(initialPage);
- const [state,dispatch]=useReducer(updateExperience,undefined,()=>createExperience(start));
+ const [state,dispatch]=useReducer(updateCatalogPreview,undefined,()=>createCatalogPreview(start));
  const preview=useDesignPreview();
  const [inspected,setInspected]=useState<Offer|null>(null);
  const [accountPanel,setAccountPanel]=useState<AccountDestination|null>(null);

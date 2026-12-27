@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {View} from 'react-native';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {appearanceAccentPresets,appearanceSwatches} from '@bthwani/design-tokens';
-import {Button,Row,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {appearanceAccentPresets,appearanceSwatches} from '@bthwani/design-system';
+import {Button,Row,Stack} from '@bthwani/ui/components';
 
 function Swatch({hex}:{hex:string}){
  const theme=useDesignTheme();

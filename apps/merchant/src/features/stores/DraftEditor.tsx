@@ -1,5 +1,5 @@
-import { Badge, Banner, Button, Card, SectionTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
-import { AddressLocation } from '@bthwani/ui-expo/address-location';
+import { Badge, Banner, Button, Card, SectionTitle, Field, Body, Row, Stack } from '@bthwani/ui/components';
+import { AddressLocation } from '@bthwani/ui/address-location';
 import {useWindowDimensions} from 'react-native';
 import {useEffect,useState} from 'react';
 import type { DraftProfile,DiscoveryCategory,productClient } from '@bthwani/api-client';

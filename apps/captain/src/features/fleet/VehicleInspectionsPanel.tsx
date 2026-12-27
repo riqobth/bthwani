@@ -4,8 +4,8 @@ import {
   ServiceError, type CaptainVehicle, type Session, type SubmitVehicleInspectionInput,
   type VehicleInspectionFindings, type VehicleInspectionReport, type productClient,
 } from '@bthwani/api-client';
-import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
-import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import { Badge, Banner, Body, Button, Card, Field, Row, SectionTitle, SkeletonCard, Stack } from '@bthwani/ui/components';
+import { useProductDateTime } from '@bthwani/ui/date-time';
 import { InvalidInspectionDraft, readInspectionDraft, saveInspectionDraft } from './inspection-storage';
 
 type Props = {

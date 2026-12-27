@@ -11,7 +11,7 @@ import type {
  StoreCaptain,
  WalletBalance,
 } from '@bthwani/api-client';
-import { Banner, Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';

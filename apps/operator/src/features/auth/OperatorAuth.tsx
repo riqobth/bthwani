@@ -1,4 +1,4 @@
-import { layout,spacing } from '@bthwani/design-tokens';
+import { layout,spacing } from '@bthwani/design-system';
 import { useState } from 'react';
 import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd';
 import { ServiceError, type productClient } from '@bthwani/api-client';

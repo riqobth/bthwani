@@ -1,5 +1,5 @@
 import { type productClient, ServiceError, type Session, type Store, type StoreDraft } from '@bthwani/api-client';
-import type { AccountState } from '@bthwani/ui-expo/enrollment';
+import type { AccountState } from '@bthwani/ui/enrollment';
 import { useCallback, useState } from 'react';
 import { merchantRequestId } from '../request-id';
 import { readStoreWorkspace } from './read-store-workspace';

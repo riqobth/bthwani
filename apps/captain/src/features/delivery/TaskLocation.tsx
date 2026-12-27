@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { Banner, Body, Button, Card } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card } from '@bthwani/ui/components';
 import { TaskMap, type MapCoordinate } from './TaskMap';
-import {localSimulation,syntheticLocation} from '@bthwani/ui-expo/local-simulation';
+import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 
 export function TaskLocation() {
   const [coordinate, setCoordinate] = useState<MapCoordinate>();

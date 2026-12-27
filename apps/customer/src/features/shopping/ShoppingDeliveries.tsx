@@ -1,8 +1,8 @@
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,type productClient,type Session,type ShoppingGroupDelivery,type ShoppingGroupConfirmInput} from '@bthwani/api-client';
-import {Body,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui-expo/shopping-group-command';
+import {Body,Button,Card,Field,SectionTitle,Stack} from '@bthwani/ui/components';
+import {clearShoppingGroupCommand,shoppingGroupCommand} from '@bthwani/ui/shopping-group-command';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;scope:string;onChanged:()=>Promise<unknown>};
 export function ShoppingDeliveries({client,session,scope,onChanged}:Props){

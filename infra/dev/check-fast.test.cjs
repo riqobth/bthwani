@@ -5,7 +5,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const test = require("node:test");
 const { collectChangedFiles, planChecks } = require("./check-fast.cjs");
-const { filenameConventionViolation } = require("./check-workspace.cjs");
+const { filenameConventionViolation, importViolation } = require("./check-workspace.cjs");
 
 const ids = (files) => planChecks(files).map((step) => step.id);
 
@@ -14,7 +14,7 @@ test("workspace changes run the unit suites owned by project manifests", () => {
     "apps/merchant/src/features/inventory/merchant-stock-readback.ts",
     "apps/customer/src/features/transport/transport-locations.ts",
     "packages/api-client/src/transport/request.ts",
-    "packages/ui-expo/src/theme/provider.tsx",
+    "packages/ui/src/expo/theme/provider.tsx",
     "pnpm-lock.yaml",
     "infra/dev/check-fast.cjs",
   ]) {
@@ -113,4 +113,23 @@ test("OpenAPI contract and binding changes trigger openapi-bindings", () => {
     "packages/api-client/src/generated/api.generated.ts",
     "tools/check-openapi-bindings.py",
   ]) assert.ok(ids([file]).includes("openapi-bindings"), file);
+});
+
+test("Operator and shared UI cannot reach Expo components", () => {
+  const ui = {name:"@bthwani/ui",kind:"packages",dir:"/workspace/packages/ui",manifest:{
+    dependencies:{react:"19.3.0"},exports:{"./components":"./src/expo/components.tsx",
+      "./shared/appearance-preview":"./src/shared/appearance/preview.ts"}
+  }};
+  const operator = {name:"@bthwani/operator",kind:"apps",dir:"/workspace/apps/operator",
+    manifest:{dependencies:{"@bthwani/ui":"workspace:*"}}};
+  const units = new Map([[ui.name,ui],[operator.name,operator]]);
+  const operatorFile = "/workspace/apps/operator/src/main.tsx";
+  const sharedFile = "/workspace/packages/ui/src/shared/appearance/preview.ts";
+  assert.equal(importViolation(operator,operatorFile,"@bthwani/ui/shared/appearance-preview",units),undefined);
+  assert.match(importViolation(operator,operatorFile,"@bthwani/ui/components",units),/platform-independent/);
+  assert.equal(importViolation(ui,sharedFile,"react",units),undefined);
+  assert.equal(importViolation(ui,sharedFile,"../formatting/product-date-time",units),undefined);
+  assert.match(importViolation(ui,sharedFile,"../../expo/components",units),/independent/);
+  for (const spec of ["react-native","expo","@expo/ui","@bthwani/ui/components"])
+    assert.match(importViolation(ui,sharedFile,spec,units),/shared UI/);
 });

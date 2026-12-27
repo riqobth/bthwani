@@ -1,5 +1,5 @@
 import {formatMoney,type PublishedStore,type VariableOffer,type productClient} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '@bthwani/ui/components';
 import {useEffect,useState} from 'react';
 import {hasNextMeasuredPage} from './measured-pagination';
 

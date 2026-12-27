@@ -1,8 +1,8 @@
 import {useWindowDimensions,View} from 'react-native';
 import {Image} from 'expo-image';
-import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
-import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {radii} from '@bthwani/design-tokens';
+import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
+import {radii} from '@bthwani/design-system';
 
 const foodWide=require('../../../assets/market-food-wide.png');
 const foodMobile=require('../../../assets/market-food-mobile.png');
