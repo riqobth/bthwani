@@ -23,6 +23,9 @@ async function verify(){
   assert.equal(await page.getByText('عناويني المحفوظة',{exact:false}).count(),0);
   assert.equal(await page.getByText('طلب تغيير محفظة الدفع التجريبية',{exact:true}).count(),0);
   const back=()=>page.getByRole('button',{name:'العودة إلى إدارة الحساب',exact:true}).click();
+  await page.getByRole('button',{name:'تغيير المدينة',exact:true}).click();
+  await page.getByText('موقع التصفح',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إغلاق اختيار الموقع',exact:true}).click();
   await page.getByRole('button',{name:'رصيدي',exact:true}).click();
   await page.getByText('المحفظة',{exact:true}).waitFor();
   assert.equal(await page.getByText('إيصال شحن تجريبي',{exact:true}).count(),0);

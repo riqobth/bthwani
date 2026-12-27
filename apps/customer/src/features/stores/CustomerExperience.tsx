@@ -122,7 +122,7 @@ export function CustomerExperience(){
     <Title>{accountPanel==='wallet'?'المحفظة':accountPanel==='addresses'?'العناوين':accountPanel==='appearance'?'مظهر التطبيق':accountPanel==='security'?'الأمان والإشعارات':accountPanel==='subscriptions'?'الاشتراكات':'الدعم'}</Title>
     <Body color="muted">{accountPanel==='appearance'?'يمكن تغيير وضع المعاينة من إعدادات المشغّل.':'لا توجد بيانات شخصية في التجربة.'}</Body>
     <Button variant="ghost" onPress={()=>setAccountPanel(null)}>العودة إلى إدارة الحساب</Button>
-   </Card>:<CustomerAccountLinks onOpen={destination=>destination==='orders'?navigate('orders'):setAccountPanel(destination)}/>):null}
+   </Card>:<CustomerAccountLinks onOpen={destination=>{if(destination==='orders')navigate('orders');else if(destination==='location'){setLocationFromAccount(true);dispatch({type:'navigate',screen:'location'})}else setAccountPanel(destination)}}/>):null}
   </ScrollView>
   {width<850&&!store?<CustomerMobileNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>:null}
  </View>;

@@ -4,13 +4,14 @@ import {Body,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {radii,spacing} from '@bthwani/design-tokens';
 
-export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security';
+export type AccountDestination='orders'|'subscriptions'|'addresses'|'wallet'|'support'|'appearance'|'security'|'location';
 
 const destinations=[
  {id:'orders',label:'طلباتي',icon:'clipboard'},
  {id:'subscriptions',label:'الاشتراكات',icon:'award'},
  {id:'wallet',label:'رصيدي',icon:'credit-card'},
  {id:'addresses',label:'إدارة العناوين',icon:'map-pin'},
+ {id:'location',label:'تغيير المدينة',icon:'navigation'},
  {id:'support',label:'تواصل معنا',icon:'help-circle'},
  {id:'appearance',label:'مظهر التطبيق',icon:'sun'},
  {id:'security',label:'الأمان والإشعارات',icon:'shield'},
