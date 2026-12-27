@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Empty, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type VehicleInspectionReport, type productClient } from "@bthwani/api-client";
-import { vehicleTypeLabels } from "./vehicleLabels";
+import { vehicleTypeLabels } from "./vehicle-labels";
 import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Props = {

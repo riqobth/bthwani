@@ -24,7 +24,7 @@ import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
 import {VehicleRegistryPanel} from '../fleet/VehicleRegistryPanel';
 import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
-import {matchesOffer,selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
+import {matchesOffer,selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
 
 type AvailabilityState={status:'ready';revision:string;start:number;expires:number}|{status:'error'};
 type TasksState={status:'ready';tasks:CaptainTask[]}|{status:'error'};

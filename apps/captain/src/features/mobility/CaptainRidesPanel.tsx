@@ -23,7 +23,7 @@ import {
   SectionTitle,
   Stack,
 } from '@bthwani/ui-expo/components';
-import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/assignmentBinding';
+import {selectionReady,useAssignmentSelection,VehicleConfirmation} from '../fleet/AssignmentBinding';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 

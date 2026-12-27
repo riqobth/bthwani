@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ServiceError, type Session, type productClient } from "@bthwani/api-client";
-import { vehicleTypeLabels } from "./vehicleLabels";
+import { vehicleTypeLabels } from "./vehicle-labels";
 import { useOperatorScopedAccess as useFleetScopedAccess } from "../session/useOperatorScopedAccess";
 
 type Client = ReturnType<typeof productClient>;
