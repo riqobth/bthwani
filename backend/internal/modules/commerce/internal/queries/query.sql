@@ -38,7 +38,7 @@ WITH search AS MATERIALIZED (
     ) END::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
-SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
@@ -71,7 +71,7 @@ WITH page AS MATERIALIZED (
            sqlc.arg(page_state)::text,sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
     WHERE sqlc.arg(page_state)::text<>''
 )
-SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coalesce(o.delivery_status, '')::text AS delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,

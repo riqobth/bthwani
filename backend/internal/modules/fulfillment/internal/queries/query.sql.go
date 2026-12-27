@@ -123,7 +123,7 @@ func (q *Queries) CaptainMissionHistory(ctx context.Context, arg CaptainMissionH
 }
 
 const captainTasks = `-- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
+SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,
        coalesce(delivery_address, '')::text AS delivery_address,
        coalesce(recipient_name, '')::text AS recipient_name,
