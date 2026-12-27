@@ -157,7 +157,7 @@ export function OperatorPanels({
           {key:"discovery-categories",label:"تصنيفات الصفحة الرئيسية",children:<DiscoveryCategoriesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
-          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy/>},
+          {key:"delivery-subscriptions",label:"اشتراكات التوصيل",children:<DeliverySubscriptionStudy session={session}/>},
           {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={session} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},

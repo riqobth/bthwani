@@ -13,5 +13,6 @@
 - [x] Verify the new destinations in the affected Web applications and record
   the current results.
 - [x] Add local plan comparison, a savings and cost chart, and random prize draws.
+- [x] Seed shared local plans and verify customer consent, cancellation and operator edits.
 - [ ] Implement any approved production-capable lifecycle after domain and
   commercial decisions. No activation is included in this study.

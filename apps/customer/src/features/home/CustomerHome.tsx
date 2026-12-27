@@ -171,7 +171,7 @@ export default function Customer() {
       load={showOrders||showSubscriptions||parcels!==undefined||rides!==undefined||(account==='1'&&accountPanel!=='addresses'&&accountPanel!=='wallet')?loadVerifiedWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        showSubscriptions?<CustomerDeliverySubscriptions/>:parcels!==undefined||rides!==undefined?(
+        showSubscriptions?<CustomerDeliverySubscriptions key={reader.scope??"guest"} session={reader.scope?reader.session:undefined}/>:parcels!==undefined||rides!==undefined?(
           <Stack gap="lg">
             <SectionTitle>{parcels!==undefined?'وصل لي':'نقل الركاب'}</SectionTitle>
             <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>

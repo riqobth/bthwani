@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import type {Session} from '@bthwani/api-client';
+import {DeliveryStudyPlans} from './DeliveryStudyPlans';
 import {useNavigate} from 'react-router';
 import { Alert, Button, Card, Checkbox, Input, InputNumber, Radio, Select, Space, Statistic, Typography, theme as antTheme } from 'antd';
 import {
@@ -366,10 +368,11 @@ function IntelligenceStudy() {
   </Space>;
 }
 
-export function DeliverySubscriptionStudy() {
+export function DeliverySubscriptionStudy({session}:{session:Session}) {
   return <section aria-label="اشتراكات التوصيل"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
     <Alert type="info" showIcon title="دراسة اشتراك التوصيل"
-      description="هذه تجربة محلية ببيانات افتراضية. لا تنشر باقات ولا تفعّل اشتراكًا أو دفعًا." />
+      description="هذه تجربة محلية ببيانات افتراضية دون دفع حقيقي." />
+    <DeliveryStudyPlans session={session}/>
     <DeliveryStudy/>
   </Space></section>;
 }

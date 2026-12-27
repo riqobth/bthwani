@@ -25,8 +25,9 @@ async function verify(){
   };
   const customer=await login('customer');
   await customer.getByRole('button',{name:'الاشتراكات',exact:true}).first().click();
-  await customer.getByText('لا توجد باقات توصيل متاحة للاشتراك حاليًا.').waitFor();
-  await customer.getByText('ما الذي توضحه الباقة؟',{exact:true}).waitFor();
+  await customer.getByText('الباقة الأساسية',{exact:true}).waitFor();
+  await customer.getByText('باقة بلس',{exact:true}).waitFor();
+  await customer.getByText('الباقة الذهبية',{exact:true}).waitFor();
   const capture=process.env.BTHWANI_DELIVERY_CAPTURE_DIR;
   if(capture)await customer.screenshot({path:join(capture,'customer.png')});
   const audit=await new AxeBuilder({page:customer}).include('[data-testid="customer-subscriptions"]')
@@ -34,6 +35,10 @@ async function verify(){
   assert.deepEqual(audit.violations.map(v=>v.id),[]);
   const customerWrites=[];
   customer.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method()))customerWrites.push(request.url())});
+  await customer.getByRole('button',{name:'مراجعة الباقة الأساسية',exact:true}).click();
+  await customer.getByText('مراجعة شروط الباقة الأساسية',{exact:true}).waitFor();
+  assert.equal(await customer.getByRole('button',{name:'تأكيد الاشتراك التجريبي'}).isDisabled(),true);
+  await customer.getByRole('button',{name:'رجوع',exact:true}).click();
   await customer.getByRole('button',{name:'تصفح المتاجر',exact:true}).click();
   await customer.waitForURL(url=>url.searchParams.get('browse')==='1');
   assert.deepEqual(customerWrites,[]);
@@ -49,9 +54,10 @@ async function verify(){
   const merchantWrites=[];
   merchant.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method()))merchantWrites.push(request.url())});
   await merchant.getByRole('button',{name:'اشتراكات التوصيل',exact:true}).click();
-  await merchant.getByText(/اشتراك توصيل العميل غير مفعّل حاليًا/).waitFor();
+  await merchant.getByText('الباقة الأساسية',{exact:true}).waitFor();
   if(capture)await merchant.screenshot({path:join(capture,'merchant.png')});
-  await merchant.getByRole('button',{name:'عرض كوبونات المتجر',exact:true}).click();
+  await merchant.getByRole('button',{name:'تحديث الباقات',exact:true}).click();
+  await merchant.getByRole('button',{name:'العروض والكوبونات',exact:true}).click();
   await merchant.getByRole('button',{name:'الحملات',exact:true}).click();
   await merchant.getByText('حملات المتجر',{exact:true}).waitFor();
   assert.deepEqual(merchantWrites,[]);
@@ -59,6 +65,8 @@ async function verify(){
   const operator=await login('operator');
   await openOperatorSection(operator,'اشتراكات التوصيل');
   await operator.getByText('دراسة اشتراك التوصيل',{exact:true}).waitFor();
+  await operator.getByText('الباقات التجريبية المشتركة',{exact:true}).waitFor();
+  await operator.getByRole('button',{name:'حفظ الباقة الأساسية'}).waitFor();
   if(capture)await operator.screenshot({path:join(capture,'operator.png')});
   await operator.getByRole('button',{name:'معاينة صفحة العميل'}).click();
   await operator.getByText('معاينة داخلية فقط').waitFor();

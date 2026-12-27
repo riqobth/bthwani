@@ -134,6 +134,7 @@ func main() {
 		}}
 	mux := http.NewServeMux()
 	registerProductRoutes(mux, productRoutes)
+	newDeliveryStudy().register(mux, a.Identity)
 	scopedIdentityMutation := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) == 0 &&
 			(len(r.Header.Values("Origin")) != 1 || !browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {

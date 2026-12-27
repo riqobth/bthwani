@@ -8,6 +8,7 @@ import {Banner,Body,Button,Card,EmptyState,Field,SectionTitle,Stack} from '@bthw
 import {StoreCampaignSurface,StoreCampaignTerms} from '@bthwani/ui-expo/store-sections';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {CouponsPanel} from './CouponsPanel';
+import {MerchantDeliveryStudyPlans} from './DeliveryStudyPlans';
 import {couponScheduleState,couponDateAfter,couponDateInstant,couponScheduleLabel} from './coupon-schedule';
 
 type Client=ReturnType<typeof productClient>;
@@ -22,13 +23,7 @@ export function MarketingWorkspace(props:Props){
    {([['coupons','العروض والكوبونات'],['campaigns','الحملات'],['delivery','اشتراكات التوصيل'],['results','النتائج'],['share','مشاركة المتجر']] as const).map(([key,label])=>
     <Button key={key} compact selected={tab===key} variant={tab===key?'tonal':'ghost'} onPress={()=>setTab(key)}>{label}</Button>)}
   </Stack>
-  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<Stack gap="md">
-   <SectionTitle>اشتراكات التوصيل</SectionTitle>
-   <Banner tone="info" role="status">اشتراك توصيل العميل غير مفعّل حاليًا.</Banner>
-   <Body>تُراجع المنصة شروط التغطية في دراسة التسويق. عند اعتماد المشاركة ستحتاج أهلية المتجر وشروط تمويله إلى مراجعة مستقلة.</Body>
-   <Body color="muted">تبقى عروض متجرك وكوبوناته مستقلة عن اشتراك التوصيل.</Body>
-   <Button variant="secondary" onPress={()=>setTab('coupons')}>عرض كوبونات المتجر</Button>
-  </Stack>:<Results {...props}/>}
+  {tab==='share'?(props.active?<PublishedLink {...props}/>:null):tab==='coupons'?<CouponsPanel {...props}/>:tab==='campaigns'?<Campaigns {...props}/>:tab==='delivery'?<MerchantDeliveryStudyPlans session={props.session}/>:<Results {...props}/>}
  </Stack>;
 }
 

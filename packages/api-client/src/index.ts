@@ -212,3 +212,5 @@ export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategory
 export type {BuiltinProductCategoryIcon,BuiltinDiscoveryCategoryIcon,CategoryIconAsset,CategoryIconUpload} from './contracts';
 
 export {storeFulfillment,availableHandover} from './store-fulfillment';
+
+export {deliveryStudyRequest,type DeliveryStudyPlan,type DeliveryStudySubscription} from "./delivery-study";

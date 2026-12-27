@@ -15,8 +15,10 @@ or call a model provider.
   maximum delivery cost. Orders outside the terms use the ordinary fee.
   Renewal requires separate consent in the simulation. Open the study from
   the Operator's marketing navigation and preview the customer details.
-  Customer and Merchant subscription destinations explain the unavailable
-  state without publishing the study or enabling a purchase.
+  The local synthetic API seeds three plans for Customer and Merchant.
+  Operators can edit and publish them. Customers review terms and explicitly
+  consent to a simulated subscription or schedule cancellation. No real
+  payment, renewal or delivery entitlement is created.
 - **Plan comparison.** Compare two editable synthetic plans using the same
   expected demand and delivery costs. Show break-even coverage, customer
   savings and platform cost by delivery count. The prize study also supports
@@ -58,4 +60,4 @@ prices, odds, currencies, contractual terms or legal eligibility.
   no writes are sent. The delivery study retains local state while switching
   Operator sections and resets on a page reload.
 - Verify the rendered Operator experience and scoped accessibility. Keep
-  production activation and cross-domain integration open.
+  production activation and real cross-domain integration open.

@@ -43,9 +43,11 @@ subscription management. The delivery study remains in local component state.
 
 ## Review and limits
 
-The scenarios are synchronous, local and temporary. They provide no financial
-concurrency guarantee or durable authorization. Real providers, persistence,
-cross-role journeys and activation need separate implementation and evidence.
+The synthetic API stores study plans and subscriptions in memory and resets
+them on restart. It authenticates reads and writes and serializes updates.
+The local API already requires explicit synthetic mode. No payment, real
+renewal, order pricing or delivery entitlement is affected. Real providers,
+durable persistence, commercial approval and activation remain separate.
 Design review was performed in the current context. Fresh-context reviewers
 were unavailable under the host delegation restriction. No independent review
 is claimed.

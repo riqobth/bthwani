@@ -69,3 +69,11 @@ The current 100x exhaustive sample of lines 18–40 caught 12 of 16 edits.
 Two survivors change TypeScript types and two change the zero-fee branch
 without changing the returned result. The report is in
 `verify/mutation/feasibility-scenarios.txt`.
+
+The local synthetic API now supplies three initial plans to the Operator,
+Customer and Merchant. Operator edits use revisions. Customer consent,
+duplicate subscription handling, cancellation, expiry and unpublished plans
+are covered by the API lifecycle test. The live browser journey verifies
+shared plan visibility and consent review in the affected applications.
+Study state is in memory and resets when the API restarts. No money is
+charged and checkout has no real subscription entitlement.
