@@ -15,7 +15,7 @@ The active product repository is `/home/bthwani-dev/bthwani`. Make repository ch
 
 ## Product and engineering
 
-- Manage operational reference data through the responsible domain's authorized dashboard and read it dynamically in applications. Do not hardcode these lists in application code or migrations. Local development may populate synthetic data for previews and tests.
+- The code is the product. Local development data is synthetic and may be created, changed or deleted freely. Manage business data through the appropriate dashboards and read it dynamically in applications.
 
 For Customer, Merchant and Captain, prefer qualified [official Expo packages](docs/ARCHITECTURE.md#selected-technical-foundations) for platform capabilities. Use [`@expo/ui` for native controls](docs/ARCHITECTURE.md#design-system) whenever a qualified component meets BTHWANI's design, accessibility and affected platform requirements. Document exceptions. Keep React Native for general layout and BTHWANI's design system authoritative.
 
