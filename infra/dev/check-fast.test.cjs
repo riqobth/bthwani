@@ -47,6 +47,7 @@ test("database changes run their local integration and generated binding checks"
     "infra/dev/sqlc_schema.py",
   ]) assert.ok(ids([file]).includes("sqlc-bindings"), file);
   assert.ok(!ids(["docs/PRODUCT.md"]).includes("database-integration"));
+  assert.ok(!ids(["backend/internal/modules/finance/testdata/payment_readback_verify.sql"]).includes("workspace"));
 });
 
 test("documentation changes do not run workspace unit tests", () => {

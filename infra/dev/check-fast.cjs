@@ -182,6 +182,8 @@ function planChecks(files, options = {}) {
     /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file);
   const dbMigrationFile = (file) =>
     /^backend\/database\/migrations\/[^/]+\.sql$/.test(file);
+  const databaseFixtureFile = file =>
+    /^backend\/internal\/modules\/[^/]+\/testdata\/.*\.sql$/.test(file);
   const liveMetaFile = (file) =>
     file === 'backend/.air.toml' ||
     file === 'backend/sqlc.yaml' ||
@@ -221,6 +223,7 @@ function planChecks(files, options = {}) {
       !verificationToolFile(file) &&
       !lockedMigrateFile(file) &&
       !dbMigrationFile(file) &&
+      !databaseFixtureFile(file) &&
       !liveMetaFile(file) &&
       !gatewayFile(file) &&
       !devPythonFile(file) &&
@@ -307,7 +310,7 @@ function planChecks(files, options = {}) {
   }
   const databaseContractChanged = files.some(file => dbMigrationFile(file) ||
     file === 'infra/dev/migrations.sha256' || file === 'tools/verify-database.py' ||
-    lockedMigrateFile(file) || /^backend\/internal\/modules\/[^/]+\/testdata\/.*\.sql$/.test(file));
+    lockedMigrateFile(file) || databaseFixtureFile(file));
   if (databaseContractChanged) {
     steps.push({
       id: 'database-integration', label: 'Isolated PostgreSQL migration and contract verification',
